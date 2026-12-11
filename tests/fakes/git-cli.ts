@@ -31,10 +31,13 @@ const WORKTREE_COMMANDS = Object.keys({
   commitLog: true,
   changedFiles: true,
   isMerged: true,
+  sameContent: true,
   unlockWorktree: true,
   lockWorktree: true,
   removeWorktree: true,
+  forceRemoveWorktree: true,
   deleteBranch: true,
+  forceDeleteBranch: true,
   pruneWorktrees: true,
   listIgnored: true
 } satisfies Record<WorktreeCommand, true>) as WorktreeCommand[]

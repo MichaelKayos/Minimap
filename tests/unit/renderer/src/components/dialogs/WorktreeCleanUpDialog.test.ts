@@ -121,6 +121,16 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     expect(wrapper.get('button.confirm').attributes('disabled')).toBeDefined()
   })
 
+  it('verweigert Git das Entfernen, steht seine erste Zeile unter dem Grund (worktree-management/17)', async () => {
+    const fake = api()
+    fake.answer(git.cleanUp, () => ({ ok: false, reason: 'remove-refused', gitMessage: 'fatal: nein' }))
+    const { wrapper, store } = await open(fake)
+    store.cleanUp(PATH)
+    await wrapper.get('button.confirm').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.git-message').text()).toBe('fatal: nein')
+  })
+
   it('kennt Git den Worktree nicht, lässt sie nichts aufräumen', async () => {
     const fake = createFakeApi()
     fake.answer(git.cleanUpPreview, () => ({ ok: false, reason: 'unknown' }))

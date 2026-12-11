@@ -43,6 +43,20 @@ export const start: StartMessages = {
     // Before the first preparation: the commands from the repository wait for approval (Q34).
     setupAsking: 'Run the preparation commands?',
     setupDeclined: 'Started without preparation',
+    worktreeIncomplete: 'Worktree incomplete',
+    removeIncomplete: 'Remove',
+    recreate: 'Create again',
+    gitMessage: 'Git message',
+    /** Why the half-created worktree stayed (worktree-management/17, Q42). */
+    discardFailed: {
+      unknown: 'Git no longer knows this worktree.',
+      'not-incomplete': 'The worktree is not from this start. Nothing was removed.',
+      ahead: 'The branch has its own commits. Nothing was removed.',
+      git: 'Git did not answer. Nothing was removed.',
+      'remove-refused': 'Git refused to remove it. The worktree stays.',
+      timeout: 'Removing was stopped after too long. The folder may be partly deleted.',
+      'branch-kept': 'The worktree is removed, the branch stayed.'
+    },
     runSetup: 'Run',
     withoutSetup: 'Start without preparation',
     output: 'Output',
@@ -76,7 +90,8 @@ export const start: StartMessages = {
       failed: 'failed',
       skipped: 'failed, skipped',
       asking: 'waiting for you',
-      declined: 'skipped'
+      declined: 'skipped',
+      incomplete: 'incomplete'
     },
     ready: 'Session ready'
   }

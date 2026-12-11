@@ -5,7 +5,7 @@ import type { Page } from '@src/main/ports/page'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
-import { CLEAN, commands, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
+import { CLEAN, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
 
 describe('createWorktrees', () => {
   /** Eine Seite, die mitschreibt, was sie bekommt. */
@@ -282,23 +282,24 @@ describe('createWorktrees', () => {
       rootOf: async () => 'tickets'
     })
     const committedOf = (path: string) => worktrees.viewsOf('/repo').find((view) => view.path === path)?.committed
+    // Die Pfade über alles (`.`) fragt der Vergleich nach einem Squash-Merge (worktree-management/17), nicht das Board.
+    const ticketCalls = () =>
+      cli.calls.filter(({ command, args }) => command === 'committedPaths' && args[3] !== '.').map(({ args }) => args)
     const window = page(9)
     worktrees.show('/repo', window, scopes.scopeOf)
     await vi.waitFor(() => expect(committedOf('/repo.worktrees/a')).toEqual(['tickets/a/issues/04-x.md']))
     // Im Hauptordner, Basis vor dem Branch, nur der Ordner der Tickets seines Features.
-    expect(cli.calls.filter(({ command }) => command === 'committedPaths').map(({ args }) => args)).toEqual([
-      ['/repo', 'main', 'minimap/a/feature', 'tickets/a/issues/']
-    ])
+    expect(ticketCalls()).toEqual([['/repo', 'main', 'minimap/a/feature', 'tickets/a/issues/']])
     expect(committedOf('/repo.worktrees/a-01')).toEqual([])
     // Ohne neuen Commit kein neuer Aufruf.
     worktrees.sessionsChanged('/repo')
     await settle(20)
-    expect(commands(cli, 'committedPaths')).toBe(1)
+    expect(ticketCalls()).toHaveLength(1)
     // Sagt Git nichts Lesbares, gilt der letzte Stand.
     head = 'bbbb'
     diff = gitOutput('', 128)
     worktrees.sessionsChanged('/repo')
-    await vi.waitFor(() => expect(commands(cli, 'committedPaths')).toBe(2))
+    await vi.waitFor(() => expect(ticketCalls()).toHaveLength(2))
     expect(committedOf('/repo.worktrees/a')).toEqual(['tickets/a/issues/04-x.md'])
     // Ein neuer Commit: neu gefragt.
     head = 'cccc'

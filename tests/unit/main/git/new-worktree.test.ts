@@ -206,7 +206,7 @@ describe('Einen Worktree anlegen', () => {
     [
       'Git lehnt ab',
       { addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } },
-      { reason: 'exit' }
+      { reason: 'exit', gitMessage: 'fatal: invalid reference: nope' }
     ],
     ['kein freier Name', { listBranches: gitOutput('refs/heads/minimap\n') }, { reason: 'exists' }]
   ])('%s: ein Grund, nichts gemerkt', async (_name, answers, expected) => {
@@ -218,13 +218,64 @@ describe('Einen Worktree anlegen', () => {
     expect(remembered.remember).not.toHaveBeenCalled()
   })
 
-  it('die Meldung von Git geht nur ins Protokoll, nicht ins Ergebnis', async () => {
+  it('die Meldung von Git ganz ins Protokoll, ins Ergebnis nur ihre erste Zeile (worktree-management/17)', async () => {
     const { parts, log } = sources(
-      repo({ addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } })
+      repo({ addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\nhint: mehr\n', exitCode: 128 } })
     )
     expect(await createWorktree('/repo', { kind: 'new', base: 'nope', short: 'x' }, parts, memory())).toEqual({
-      reason: 'exit'
+      reason: 'exit',
+      gitMessage: 'fatal: invalid reference: nope'
     })
-    expect(log.error).toHaveBeenCalledWith('worktrees.add', new Error('128\nfatal: invalid reference: nope'))
+    expect(log.error).toHaveBeenCalledWith(
+      'worktrees.add',
+      new Error('128\nfatal: invalid reference: nope\nhint: mehr')
+    )
+  })
+})
+
+describe('Anlegen scheitert, der Worktree steht aber halb (worktree-management/17)', () => {
+  const memory = () => ({ remember: vi.fn() })
+  /** Vor `worktree add` fehlt der Worktree in der Liste, danach steht er darin. */
+  const listedAfterAdd = (cli: { calls: { command: string }[] }) => () =>
+    cli.calls.some(({ command }) => command === 'addWorktree')
+      ? list(['/repo.worktrees/session-x', 'minimap/session-x'])
+      : list()
+
+  it.each([
+    ['nach dem Zeitlimit', { reason: 'timeout' as const }, {}],
+    [
+      'nach einem Nein von Git',
+      { stdout: '', stderr: 'error: unable to create file a.txt\n', exitCode: 128 },
+      { gitMessage: 'error: unable to create file a.txt' }
+    ]
+  ])('%s: `incomplete` mit dem Ordner, als eigener gemerkt', async (_name, added, extra) => {
+    const cli = repo({ addWorktree: added })
+    const answered = cli.listWorktrees.bind(cli)
+    const next = listedAfterAdd(cli)
+    cli.listWorktrees = async (folder) => (await answered(folder), next())
+    const { parts } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: 'x' }, parts, remembered)).toEqual({
+      reason: 'incomplete',
+      worktree: '/repo.worktrees/session-x',
+      ...extra
+    })
+    expect(remembered.remember).toHaveBeenCalledWith('/repo', '/repo.worktrees/session-x', {
+      owner: { kind: 'none' },
+      base: 'main'
+    })
+  })
+
+  it('sagt Git danach zur Liste nichts Lesbares, bleibt es beim Grund', async () => {
+    const cli = repo({ addWorktree: { reason: 'timeout' } })
+    const answered = cli.listWorktrees.bind(cli)
+    cli.listWorktrees = async (folder) =>
+      cli.calls.some(({ command }) => command === 'addWorktree') ? { reason: 'timeout' } : answered(folder)
+    const { parts } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: 'x' }, parts, remembered)).toEqual({
+      reason: 'timeout'
+    })
+    expect(remembered.remember).not.toHaveBeenCalled()
   })
 })

@@ -1,0 +1,21 @@
+{
+  "comment": "„Worktree entfernen …“ (worktree-management/17, Q36). `offer`: ob es angeboten wird, aus dem Zustand und der Zahl laufender Sessions. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `expected: null` heißt: darf.",
+  "offer": [
+    { "name": "sauber, keine läuft", "state": { "kind": "clean" }, "running": 0, "expected": true },
+    { "name": "Commits voraus, keine läuft", "state": { "kind": "ahead", "commits": 2 }, "running": 0, "expected": true },
+    { "name": "eine Session läuft", "state": { "kind": "ahead", "commits": 2 }, "running": 1, "expected": false },
+    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
+    { "name": "zusammengeführt: dafür gibt es „Aufräumen“", "state": { "kind": "merged" }, "running": 0, "expected": false },
+    { "name": "per Squash zusammengeführt: dafür gibt es „Aufräumen“", "state": { "kind": "merged", "squash": true }, "running": 0, "expected": false },
+    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "running": 0, "expected": false },
+    { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false }
+  ],
+  "refusal": [
+    { "name": "sauber und eigen gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": true }, "expected": null },
+    { "name": "voraus, fremd angelegt und ungesperrt: wie Git selbst", "facts": { "state": { "kind": "ahead", "commits": 1 }, "running": false, "locked": false, "own": false }, "expected": null },
+    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "running": false, "locked": true, "own": true }, "expected": "changed" },
+    { "name": "Git sagte nichts Lesbares", "facts": { "state": null, "running": false, "locked": true, "own": true }, "expected": "changed" },
+    { "name": "eine Session läuft", "facts": { "state": { "kind": "clean" }, "running": true, "locked": true, "own": true }, "expected": "running" },
+    { "name": "fremd gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": false }, "expected": "locked" }
+  ]
+}

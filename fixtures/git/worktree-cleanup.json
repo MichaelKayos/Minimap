@@ -1,5 +1,5 @@
 {
-  "comment": "Aufräumen und Eintrag entfernen (worktree-management/11, Spec Q4, Q17, Q18, Q25, Q30). `offer`: ob „Aufräumen“ angeboten wird, aus dem Zustand und der Zahl laufender Sessions. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `mergedIntoMain` sagt `merge-base --is-ancestor` gegen den HEAD des Hauptordners, an dem `branch -d` misst, `null`: Git sagte nichts Lesbares; `expected: null` heißt: darf. `prune`: welche Einträge `worktree prune` entfernt, nachdem Minimap die eigenen Sperren gelöst hat (`unlock`: versuchen, bei einem eigenen auch ohne gemeldete Sperre; `locked`: ein Nein beim Entsperren hält auf). `ignored`: die Ausgabe von `ls-files … -z`, NUL als `\\u0000`.",
+  "comment": "Aufräumen und Eintrag entfernen (worktree-management/11, Spec Q4, Q17, Q18, Q25, Q30). `offer`: ob „Aufräumen“ angeboten wird, aus dem Zustand und der Zahl laufender Sessions. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `mergedIntoMain` sagt `merge-base --is-ancestor` gegen den HEAD des Hauptordners, an dem `branch -d` misst, `null`: Git sagte nichts Lesbares; `expected: null` heißt: darf. `deletion`: wie Aufräumen den Branch löscht, aus dem frischen Zustand (`force`: `branch -D` nur nach bestätigtem Squash-Merge, Q37). `prune`: welche Einträge `worktree prune` entfernt, nachdem Minimap die eigenen Sperren gelöst hat (`unlock`: versuchen, bei einem eigenen auch ohne gemeldete Sperre; `locked`: ein Nein beim Entsperren hält auf). `ignored`: die Ausgabe von `ls-files … -z`, NUL als `\\u0000`.",
   "offer": [
     { "name": "zusammengeführt, keine läuft", "state": { "kind": "merged" }, "running": 0, "expected": true },
     { "name": "zusammengeführt, aber eine Session läuft", "state": { "kind": "merged" }, "running": 1, "expected": false },
@@ -7,7 +7,8 @@
     { "name": "ungespeicherte Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
     { "name": "Commits voraus", "state": { "kind": "ahead", "commits": 2 }, "running": 0, "expected": false },
     { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "running": 0, "expected": false },
-    { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false }
+    { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false },
+    { "name": "per Squash zusammengeführt, keine läuft", "state": { "kind": "merged", "squash": true }, "running": 0, "expected": true }
   ],
   "refusal": [
     {
@@ -59,7 +60,27 @@
       "name": "`merge-base` sagte nichts Lesbares",
       "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null },
       "expected": "git"
+    },
+    {
+      "name": "per Squash zusammengeführt (Q37): kein HEAD enthält die Commits, aufräumen darf trotzdem",
+      "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": true, "running": false, "mergedIntoMain": false },
+      "expected": null
+    },
+    {
+      "name": "per Squash zusammengeführt, aber eine Session läuft",
+      "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": true, "running": true, "mergedIntoMain": false },
+      "expected": "running"
+    },
+    {
+      "name": "per Squash zusammengeführt, fremd gesperrt",
+      "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": false, "running": false, "mergedIntoMain": false },
+      "expected": "locked"
     }
+  ],
+  "deletion": [
+    { "name": "zusammengeführt: branch -d", "state": { "kind": "merged" }, "expected": "safe" },
+    { "name": "per Squash zusammengeführt: branch -D (Q37)", "state": { "kind": "merged", "squash": true }, "expected": "force" },
+    { "name": "voraus (die Seite meinte Squash, frisch nicht): nie -D", "state": { "kind": "ahead", "commits": 2 }, "expected": "safe" }
   ],
   "prune": [
     {

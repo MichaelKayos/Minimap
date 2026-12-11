@@ -10,7 +10,9 @@
  * der Arbeitsordner ein Ordner, den es gibt, auch wenn ein Worktree fehlt. Nur
  * `status` und `listIgnored` laufen im Ordner, über den sie etwas sagen (`folder`).
  * Die Ansicht eines Worktrees (worktree-management/16) liest nur: `commitLog`,
- * `changedFiles`, dazu `countCommits` in beide Richtungen und `status`.
+ * `changedFiles`, dazu `countCommits` in beide Richtungen und `status`. Den
+ * Squash-Merge erkennen `committedPaths` (über alles, `.`) und `sameContent`
+ * (worktree-management/17).
  */
 import type { GitRunReason } from '../../shared/git/git-availability'
 import type { ShellResult } from './claude-cli'
@@ -67,6 +69,14 @@ export interface GitCli {
   changedFiles(repo: string, base: string, branch: string): Promise<GitRun>
   /** `git merge-base --is-ancestor -- <branch> <base>`: Exit 0, wenn die Basis den Branch enthält. */
   isMerged(repo: string, branch: string, base: string): Promise<GitRun>
+  /**
+   * `git --literal-pathspecs diff --quiet --no-ext-diff --no-textconv <base> <branch> -- <paths…>`:
+   * Exit 0, wenn die Dateien `paths` (relativ zum Repo, wie `committedPaths` sie
+   * nennt) in Basis und Branch gleich stehen, 1 bei einem Unterschied; nur
+   * lesend (worktree-management/17, Squash-Merge erkennen, Q37). Ohne Pfad
+   * startet kein `git`: Es verglich sonst ganze Bäume.
+   */
+  sameContent(repo: string, base: string, branch: string, paths: readonly string[]): Promise<GitRun>
   /** `git worktree unlock -- <path>`: vor `removeWorktree` und `pruneWorktrees` für Worktrees von Minimap. */
   unlockWorktree(repo: string, path: string): Promise<GitRun>
   /**
@@ -76,8 +86,21 @@ export interface GitCli {
   lockWorktree(repo: string, path: string): Promise<GitRun>
   /** `git worktree remove -- <path>`, ohne `--force`: Git verweigert es bei ungespeicherter Arbeit und Sperre. */
   removeWorktree(repo: string, path: string): Promise<GitRun>
-  /** `git branch -d -- <branch>`, nie `-D`: Git löscht nur einen zusammengeführten Branch. */
+  /**
+   * `git worktree remove --force -- <path>` (worktree-management/17, Q42): nur
+   * für einen Worktree, den Minimap in diesem Lauf selbst halb angelegt hat und
+   * dessen Branch keine eigenen Commits hat (`discardIncomplete`). Sonst nie.
+   */
+  forceRemoveWorktree(repo: string, path: string): Promise<GitRun>
+  /** `git branch -d -- <branch>`: Git löscht nur einen zusammengeführten Branch. */
   deleteBranch(repo: string, branch: string): Promise<GitRun>
+  /**
+   * `git branch -D -- <branch>` (worktree-management/17, Q37): nur beim Aufräumen
+   * eines Worktrees, dessen Squash-Merge der frische Zustand eben bestätigt hat
+   * (`branchDeletion`), nach der Rückfrage, die den Branch nennt; und nach
+   * `forceRemoveWorktree` für den Branch des halben Worktrees (Q42). Sonst nie.
+   */
+  forceDeleteBranch(repo: string, branch: string): Promise<GitRun>
   /** `git worktree prune`: entfernt alle verwaisten, nicht gesperrten Einträge des Repos. */
   pruneWorktrees(repo: string): Promise<GitRun>
   /**

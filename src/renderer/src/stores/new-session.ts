@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
+import type { DiscardIncompleteReason } from '../../../shared/git/incomplete-worktree'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
@@ -9,6 +10,7 @@ import { followOnce } from '../composables/use-followers'
 import { confirmsInTerminal, startsAnyway, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
+import { reportError } from '../errors/report-error'
 import * as steps from '../sessions/start-steps'
 import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
@@ -29,19 +31,39 @@ type BackgroundStart =
   | { kind: 'confirm' }
   /** Ein Dialog ist offen oder ein anderer Start läuft im Vollbild: Nichts gestartet. */
   | { kind: 'busy' }
+  /** Der Worktree steht halb (worktree-management/17): Der Start ist im Vollbild, mit „Entfernen“ und „Erneut anlegen“. */
+  | { kind: 'incomplete' }
+
+/**
+ * Was „Erneut versuchen“ nur im Vollbild zeigt, statt es zu versuchen: „Trotzdem
+ * starten“ nach der Vorbereitung, und beim halb angelegten Worktree „Entfernen“
+ * und „Erneut anlegen“ (worktree-management/17).
+ */
+const onlyInFullscreen = (failure: Failure): boolean => startsAnyway(failure) || failure.kind === 'worktree-incomplete'
 
 /**
  * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
- * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung laufen.
+ * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung
+ * laufen, oder der halb angelegte Worktree (worktree-management/17); dazu
+ * Git's erste Zeile, wenn Anlegen scheiterte.
  */
 function failedStart(
   current: NewSessionState,
-  result: { failure: Failure; setup?: string[] | undefined },
+  result: {
+    failure: Failure
+    setup?: string[] | undefined
+    incomplete?: string | undefined
+    gitMessage?: string | undefined
+  },
   now: number
 ): NewSessionState {
   const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
-  const build = asks ? steps.ask(current.build, asks, now) : steps.fail(current.build, result.failure.message, now)
-  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
+  const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
+  const failed = incomplete
+    ? steps.incomplete(current.build, result.failure.message, now)
+    : steps.fail(current.build, result.failure.message, now)
+  const build = asks ? steps.ask(current.build, asks, now) : steps.withGitMessage(failed, result.gitMessage)
+  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
 }
 
 /**
@@ -57,6 +79,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const startup = useStartupStore()
   const notices = useNoticesStore()
   let requestId = 0
+  /** „Entfernen“ oder „Erneut anlegen“ beim halb angelegten Worktree läuft (worktree-management/17). */
+  let removingIncomplete = false
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
@@ -210,6 +234,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       .start({ request, requestId: state.requestId })
       .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
     if (!result.ok) {
+      if (result.failure.kind === 'worktree-incomplete') return showIncomplete({ ...state, ticket }, result)
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
       // Das Vollbild legt die Anordnung nur beiseite: Es verlässt kein Feld, also fragt nichts.
@@ -335,6 +360,20 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
   }
 
+  /**
+   * Ein Start im Hintergrund, dessen Worktree halb steht (worktree-management/17):
+   * ins Vollbild, dort „Entfernen“ und „Erneut anlegen“; nie ein neuer Versuch
+   * daneben. Ist das Vollbild belegt, bleibt es bei der Meldung im Feld.
+   */
+  function showIncomplete(
+    state: NewSessionState,
+    result: { failure: Failure; incomplete?: string | undefined; gitMessage?: string | undefined }
+  ): BackgroundStart {
+    if (dialogs.busy() || isStarting()) return { kind: 'failed', message: result.failure.message }
+    showNewSession(failedStart(state, result, performance.now()))
+    return { kind: 'incomplete' }
+  }
+
   /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
   function showStarting(): void {
     if (terminals.newSession) showNewSession(terminals.newSession)
@@ -347,7 +386,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function retryNewSession(): Promise<void> {
     const failed = terminals.newSession?.failure
-    if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
+    if (failed && onlyInFullscreen(failed)) return Promise.resolve(showStarting())
     const again = terminals.newSession?.again
     if (failed && again) return again()
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
@@ -381,6 +420,58 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
     showNewSession(state)
     await launch(state)
+  }
+
+  /**
+   * „Entfernen“ (`recreate: false`) und „Erneut anlegen“ beim halb angelegten
+   * Worktree (worktree-management/17): erst der halbe weg, mit `--force` und
+   * samt Branch, wenn der Hauptprozess frisch bestätigt, dass er ihn eben selbst
+   * halb angelegt hat und der Branch keine Commits hat (Q42); dann zurück oder
+   * derselbe Start noch einmal, mit demselben Namen. So entsteht nie ein
+   * zweiter neben ihm. Bleibt nur der Branch, ist der Ordner trotzdem weg.
+   * Verweigert es, steht der Grund mit Git's Zeile unter dem Schritt.
+   */
+  async function removeIncomplete(recreate: boolean): Promise<void> {
+    const failed = incompleteStart()
+    if (!failed) return
+    removingIncomplete = true
+    const removed = await removeWorktreeAt(failed.incomplete)
+    removingIncomplete = false
+    if (terminals.newSession?.requestId !== failed.requestId) return
+    if (!removed?.ok && removed?.reason !== 'branch-kept') return refusedRemoval(failed, removed)
+    if (recreate) return startNewSessionNow(failed.request, failed.ticket)
+    terminals.newSession = undefined
+    void terminals.back()
+  }
+
+  /** Der gescheiterte Start mit halbem Worktree, wenn gerade nichts anderes läuft. */
+  function incompleteStart(): (NewSessionState & { incomplete: string }) | undefined {
+    const failed = terminals.newSession
+    if (failed?.incomplete === undefined || removingIncomplete || dialogs.busy()) return undefined
+    return { ...failed, incomplete: failed.incomplete }
+  }
+
+  /** Git entfernte den halben Worktree nicht: der Grund, dazu Git's Zeile vom Entfernen statt der vom Anlegen. */
+  function refusedRemoval(
+    failed: NewSessionState,
+    removed: { reason: DiscardIncompleteReason; gitMessage?: string } | undefined
+  ) {
+    const reason = m().start.steps.discardFailed[removed?.reason ?? 'git']
+    const { gitMessage: _added, ...build } = failed.build
+    terminals.newSession = {
+      ...failed,
+      build: steps.withGitMessage({ ...build, failure: reason }, removed?.gitMessage)
+    }
+  }
+
+  /** Die Anfrage „halben Worktree verwerfen“; wirft sie, nichts. */
+  async function removeWorktreeAt(path: string) {
+    try {
+      return await api.git.discardIncomplete({ path })
+    } catch (error) {
+      reportError('Halb angelegten Worktree entfernen', error)
+      return undefined
+    }
   }
 
   /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
@@ -454,6 +545,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startAnyway,
     runSetup,
     cancelNewSession,
+    removeIncomplete,
     startInTerminal,
     showStarting,
     onTicketSessionStarted,

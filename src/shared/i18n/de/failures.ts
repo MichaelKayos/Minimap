@@ -74,6 +74,8 @@ export const failures = {
       failed: 'Git lief nicht bis zum Ende',
       refused: 'Name abgelehnt'
     },
+    /** `worktree add` scheiterte, der Ordner steht aber als Worktree (worktree-management/17). */
+    worktreeIncomplete: 'Git hat den Worktree nicht fertig angelegt.',
     notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.',
     /** Die Vorbereitung des Worktrees scheiterte (worktree-management/06); er steht trotzdem. */
     ignoredUnknown: 'Git nannte die ignorierten Dateien nicht. Aus .worktreeinclude wurde nichts kopiert.',

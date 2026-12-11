@@ -81,6 +81,11 @@ Worktree und Branch entfernen, nur wenn er zusammengeführt und sauber ist und k
 _Avoid_: Löschen, Entfernen (allein)
 _English_: Clean up
 
+**Worktree entfernen**:
+Nur den Ordner eines Worktrees entfernen, der Branch bleibt; bei *sauber* und *n Commits voraus*, wenn nichts offen ist und keine Session in ihm läuft. Für Worktrees, die nie *zusammengeführt* werden. Steckt der Inhalt eines Branches mit Commits voraus schon in der Basis (Squash-Merge), heißt sein Zustand *zusammengeführt (Squash)*, und *Aufräumen* löscht dann auch den Branch.
+_Avoid_: Aufräumen (das löscht auch den Branch), Löschen
+_English_: Remove worktree
+
 **Übernehmen**:
 Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.
 _Avoid_: Fortsetzen, Attach, Mitschreiben

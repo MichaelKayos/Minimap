@@ -12,9 +12,11 @@ type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found'
 /**
  * `skipped`: gescheitert, mit „Trotzdem starten“ übergangen (worktree-management/06).
  * `asking`: Die Befehle der Vorbereitung warten auf Zustimmung; `declined`: mit
- * „Ohne Vorbereitung starten“ übergangen (Spec Q34).
+ * „Ohne Vorbereitung starten“ übergangen (Spec Q34). `incomplete`: Anlegen
+ * scheiterte, der Worktree steht aber halb; „Entfernen“ oder „Erneut anlegen“
+ * (worktree-management/17).
  */
-export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped' | 'asking' | 'declined'
+export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped' | 'asking' | 'declined' | 'incomplete'
 
 interface Step {
   key: StepKey
@@ -45,6 +47,8 @@ export interface Build {
   output?: string
   /** Nach der Vorbereitung eines Worktrees zählt „Das dauert länger als üblich.“ erst ab hier. */
   slowSince?: number
+  /** Git's erste Zeile, als Anlegen scheiterte (worktree-management/17); zugeklappt unter dem Schritt. */
+  gitMessage?: string
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
@@ -202,6 +206,28 @@ export function addOutput(current: Build, text: string, limit = OUTPUT_LIMIT): B
   return { ...current, output: output.length > limit ? output.slice(output.length - limit) : output }
 }
 
+/**
+ * Anlegen scheiterte, der Worktree steht aber halb (worktree-management/17):
+ * „Worktree anlegen“ heißt „Worktree unvollständig“, der Grund darunter.
+ */
+export function incomplete(current: Build, message: string, now: number): Build {
+  const steps = current.steps.map((step): Step =>
+    step.key === 'worktree' && step.state === 'running' ? { ...step, state: 'incomplete', endedAt: now } : step
+  )
+  if (!steps.some((step) => step.state === 'incomplete')) return fail(current, message, now)
+  return { ...current, steps, failure: message }
+}
+
+/** Git's erste Zeile zum gescheiterten Schritt (worktree-management/17); ohne Zeile bleibt alles. */
+export function withGitMessage(current: Build, gitMessage: string | undefined): Build {
+  return gitMessage === undefined ? current : { ...current, gitMessage }
+}
+
+/** Zeigt der Schritt die zugeklappte Zeile von Git? Ein gescheitertes oder halbes Anlegen, wenn Git eine gab. */
+export function showsGitMessage(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'gitMessage'>): boolean {
+  return (step.state === 'failed' || step.state === 'incomplete') && !!current.gitMessage
+}
+
 /** Der laufende Schritt scheitert mit `message`. */
 export function fail(current: Build, message: string, now: number): Build {
   const steps = current.steps.map((step): Step =>
@@ -247,6 +273,7 @@ export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build
   }
   if (step.state === 'asking') return steps.setupAsking
   if (step.state === 'declined') return steps.setupDeclined
+  if (step.state === 'incomplete') return steps.worktreeIncomplete
   const forms = steps[step.key]
   if (step.state === 'done') return forms.done
   return step.state === 'failed' || step.state === 'skipped' ? forms.failed : forms.running
@@ -292,7 +319,10 @@ export function startClock(current: Build, key: StepKey, now: number): Build {
 
 /** Der Schritt, der gerade läuft, scheiterte oder auf den Nutzer wartet. */
 export function currentStep(current: Build): Step | undefined {
-  return current.steps.find((step) => step.state === 'running' || step.state === 'failed' || step.state === 'asking')
+  return current.steps.find(
+    (step) =>
+      step.state === 'running' || step.state === 'failed' || step.state === 'asking' || step.state === 'incomplete'
+  )
 }
 
 /**
@@ -335,6 +365,16 @@ export function isSlow(current: Build, now: number): boolean {
 /** Zeigt der Schritt die aufklappbare Ausgabe? Die Vorbereitung, sobald sie begann. */
 export function showsOutput(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'output'>): boolean {
   return step.key === 'setup' && step.state !== 'open' && !!current.output
+}
+
+/** Was sich unter einem Schritt aufklappen lässt (höchstens eins): die Ausgabe der Vorbereitung oder Git's Zeile. */
+export function stepDetails(
+  step: Pick<Step, 'key' | 'state'>,
+  current: Pick<Build, 'output' | 'gitMessage'>
+): { key: 'output' | 'gitMessage'; text: string }[] {
+  if (showsOutput(step, current)) return [{ key: 'output', text: current.output ?? '' }]
+  if (showsGitMessage(step, current)) return [{ key: 'gitMessage', text: current.gitMessage ?? '' }]
+  return []
 }
 
 type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }

@@ -148,6 +148,8 @@ export const environment = {
       dirty: 'ungespeicherte Änderungen',
       ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
       merged: 'zusammengeführt',
+      /** Commits voraus, deren Inhalt in der Basis steckt (worktree-management/17, Q37). */
+      mergedSquash: 'zusammengeführt (Squash)',
       missing: 'fehlt'
     },
     /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */

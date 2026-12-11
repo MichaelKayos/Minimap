@@ -8,8 +8,10 @@
  * bevor sich die Ordner der Umgebung ändern: Seine Sessions bleiben so in der
  * Umgebung, als „Worktree entfernt“.
  */
+import { gitMessageOf } from '../../shared/git/git-message'
 import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import {
+  branchDeletion,
   cleanUpRefusal,
   ignoredFilesOf,
   pruneCandidates,
@@ -39,7 +41,13 @@ type CleanUpPreview =
   | { ok: true; path: string; branch: string | null; ignored: string[] }
   | { ok: false; reason: 'unknown' | 'git' }
 
-type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason }
+/** `gitMessage`: Git's erste Zeile, wenn es `worktree remove` verweigerte (worktree-management/17). */
+type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string }
+
+/** Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“. */
+type RemoveFolderResult =
+  | { ok: true }
+  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout'; gitMessage?: string }
 
 /** Was die Rückfrage bei „Eintrag entfernen …“ nennt: die Einträge, die verschwinden, mit ihren Branches. */
 type RemoveEntriesPreview =
@@ -125,7 +133,7 @@ export async function cleanUpPreview(
 }
 
 /** Der Zustand des Worktrees wie im Beobachter (`stateOf`), aber frisch gezählt: ohne gemerkte Zahlen. */
-async function freshState(
+export async function freshState(
   environmentPath: string,
   { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
   sources: CleanUpSources,
@@ -167,25 +175,52 @@ export async function cleanUpWorktree(
   const { main, entry } = found
   const { cli } = sources
   const own = memory.isOwn(environmentPath, entry.path)
+  const state = await freshState(environmentPath, found, sources, memory)
   const refusal = cleanUpRefusal({
-    state: await freshState(environmentPath, found, sources, memory),
+    state,
     mergedIntoMain: await mergedIntoMain(environmentPath, entry.branch, main, cli),
     locked: entry.locked,
     own,
     running: await running(entry.path)
   })
-  if (refusal) return { ok: false, reason: refusal }
-  const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
-  if (unlocked === 'failed') return { ok: false, reason: 'git' }
-  const removed = await cli.removeWorktree(environmentPath, entry.path)
-  if (!succeeded(removed)) {
-    if (unlocked) await lockAgain(environmentPath, entry.path, sources)
-    return { ok: false, reason: 'reason' in removed && removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
-  }
+  if (refusal || !state) return { ok: false, reason: refusal ?? 'changed' }
+  const removed = await removeFolder(environmentPath, entry, own, sources)
+  if (!removed.ok) return removed
   memory.markRemoved(environmentPath, [entry.path])
-  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“.
-  const deleted = await cli.deleteBranch(environmentPath, entry.branch!)
+  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. `-D` nur
+  // nach dem frischen Squash-Vergleich eben (Q37), nie nach dem, was die Seite meinte.
+  const remove = branchDeletion(state) === 'force' ? cli.forceDeleteBranch : cli.deleteBranch
+  const deleted = await remove(environmentPath, entry.branch!)
   return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
+}
+
+/**
+ * Entfernt den Ordner eines geprüften Worktrees: die eigene Sperre lösen,
+ * `worktree remove` ohne `--force`. Verweigert Git, sperrt Minimap wieder, was
+ * sie entsperrt hat, und nennt Git's erste Zeile. Nach einem Zeitlimit kann der
+ * Ordner halb gelöscht sein. Das Gedächtnis ändert, wer ihn ruft. `force`
+ * nur für den halb angelegten Worktree (`discardIncomplete`, Q42).
+ */
+export async function removeFolder(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  own: boolean,
+  sources: CleanUpSources,
+  force = false
+): Promise<RemoveFolderResult> {
+  const unlocked = own ? await unlockOwn(environmentPath, entry, sources.cli) : false
+  if (unlocked === 'failed') return { ok: false, reason: 'git' }
+  const removed = await (force ? sources.cli.forceRemoveWorktree : sources.cli.removeWorktree)(
+    environmentPath,
+    entry.path
+  )
+  if (succeeded(removed)) return { ok: true }
+  if (unlocked) await lockAgain(environmentPath, entry.path, sources)
+  if ('reason' in removed) return { ok: false, reason: removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
+  const gitMessage = gitMessageOf(removed)
+  return gitMessage === undefined
+    ? { ok: false, reason: 'remove-refused' }
+    : { ok: false, reason: 'remove-refused', gitMessage }
 }
 
 /**

@@ -343,6 +343,8 @@ export interface WorktreeMenuState {
   cleanable: boolean
   /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
   removable: boolean
+  /** „Sauber“ oder „n Commits voraus“ ohne laufende Session: „Worktree entfernen …“ (worktree-management/17, `removeOffered`). */
+  folderRemovable?: boolean
   offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
 }
 
@@ -369,6 +371,13 @@ export const worktreeMenuCommands = {
     title: (m) => m.sidebar.worktreeList.menu.cleanUp,
     visible: present,
     enabled: (s) => s.cleanable && s.offers.cleanUp,
+    section: 'merge',
+    danger: true
+  },
+  'worktree-remove': {
+    title: (m) => m.sidebar.worktreeList.menu.removeWorktree,
+    visible: (s) => present(s) && !s.merged,
+    enabled: (s) => s.folderRemovable === true,
     section: 'merge',
     danger: true
   },

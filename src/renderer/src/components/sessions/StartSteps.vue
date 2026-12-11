@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { confirmsInTerminal, startsAnyway, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -8,7 +8,7 @@ import {
   isComplete,
   isSlow,
   shownSteps,
-  showsOutput,
+  stepDetails,
   stepDuration,
   stepText,
   type Build
@@ -17,6 +17,7 @@ import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
 import StartApproval from './StartApproval.vue'
 import StartFailure from './StartFailure.vue'
+import StartIncomplete from './StartIncomplete.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
@@ -27,7 +28,9 @@ import StartFailure from './StartFailure.vue'
  * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
  * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
  * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
- * starten“ und „Ausführen“ (Q34).
+ * starten“ und „Ausführen“ (Q34). Scheitert das Anlegen, steht Git's erste
+ * Zeile zugeklappt darunter; steht der Worktree halb, „Entfernen“ und „Erneut
+ * anlegen“ (worktree-management/17).
  */
 const props = defineProps<{
   build: Build
@@ -51,15 +54,24 @@ const t = useMessages()
 const now = ref(performance.now())
 
 const shown = computed(() => shownSteps(props.build))
+/** Schrift wie das Terminal; unsichtbar, bis sie geladen ist. */
+const rootStyle = computed(() => ({
+  fontFamily,
+  fontSize: `${fontSize}px`,
+  visibility: terminalFontReady.value ? undefined : ('hidden' as const)
+}))
 const slow = computed(() => isSlow(props.build, now.value))
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
 const anyway = computed(() => !!props.failure && startsAnyway(props.failure))
-/** Die Ausgabe der Vorbereitung ist aufgeklappt; nach einem Scheitern von selbst. */
-const outputOpen = ref(false)
+/**
+ * Aufgeklappt: die Ausgabe der Vorbereitung, nach einem Scheitern von selbst;
+ * Git's Zeile unter einem gescheiterten Anlegen, anfangs zu.
+ */
+const opened = reactive({ output: false, gitMessage: false })
 watch(
   anyway,
   (failed) => {
-    if (failed) outputOpen.value = true
+    if (failed) opened.output = true
   },
   { immediate: true }
 )
@@ -75,6 +87,11 @@ useInterval(
   () => !isComplete(props.build) && props.build.failure === undefined
 )
 
+/** Was unter dem Schritt aufgeklappt ist. */
+function openDetails(step: Build['steps'][number]) {
+  return stepDetails(step, props.build).filter(({ key }) => opened[key])
+}
+
 function keydown(event: KeyboardEvent): void {
   if (event.target !== root.value) return
   emit('key', event)
@@ -85,7 +102,10 @@ function keydown(event: KeyboardEvent): void {
  * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure, .approval, .output-toggle, .step-output'))
+  if (
+    event.target instanceof Element &&
+    event.target.closest('.failure, .approval, .incomplete-actions, .output-toggle, .step-output')
+  )
     return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
@@ -97,14 +117,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="start-steps"
-    :style="{ fontFamily, fontSize: `${fontSize}px`, visibility: terminalFontReady ? undefined : 'hidden' }"
-    tabindex="-1"
-    @keydown="keydown"
-    @mousedown="mousedown"
-  >
+  <div ref="root" class="start-steps" :style="rootStyle" tabindex="-1" @keydown="keydown" @mousedown="mousedown">
     <!-- Angesagt wird im Live-Bereich des Fensters (use-announcer.ts), nicht hier. -->
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
@@ -114,16 +127,18 @@ onMounted(() => {
           >{{ stepText(step, build)
           }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span
           ><button
-            v-if="showsOutput(step, build)"
+            v-for="detail in stepDetails(step, build)"
+            :key="detail.key"
             type="button"
             class="output-toggle"
-            :aria-expanded="outputOpen"
-            @click="outputOpen = !outputOpen"
+            :aria-expanded="opened[detail.key]"
+            @click="opened[detail.key] = !opened[detail.key]"
           >
-            {{ t.start.steps.output }}
+            {{ t.start.steps[detail.key] }}
           </button></span
         >
-        <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
+        <pre v-for="detail in openDetails(step)" :key="detail.key" class="step-output">{{ detail.text }}</pre>
+        <StartIncomplete v-if="step.state === 'incomplete'" :reason="build.failure" />
         <StartApproval
           v-if="step.state === 'asking'"
           :commands="build.failure"
@@ -227,6 +242,16 @@ onMounted(() => {
 .asking .mark::before {
   color: var(--accent);
   content: '?';
+}
+
+/* Halb angelegt (worktree-management/17): wie gescheitert. */
+.incomplete {
+  color: var(--text);
+}
+
+.incomplete .mark::before {
+  color: var(--red);
+  content: '✕';
 }
 
 /* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */

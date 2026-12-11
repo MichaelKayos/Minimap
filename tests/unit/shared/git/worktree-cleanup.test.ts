@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/git/worktree-cleanup.json'
 import {
+  branchDeletion,
   cleanUpOffered,
   cleanUpRefusal,
   ignoredFilesOf,
@@ -21,6 +22,12 @@ describe('Prüfung vor dem Aufräumen (fixtures/git/worktree-cleanup.json)', () 
     const { mergedIntoMain, ...rest } = facts
     const given = { ...rest, mergedIntoMain: mergedIntoMain ?? undefined } as CleanUpFacts
     expect(cleanUpRefusal(given) ?? null).toBe(expected)
+  })
+})
+
+describe('Wie Aufräumen den Branch löscht (fixtures/git/worktree-cleanup.json)', () => {
+  it.each(table.deletion)('$name', ({ state, expected }) => {
+    expect(branchDeletion(state as WorktreeState)).toBe(expected)
   })
 })
 

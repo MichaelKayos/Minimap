@@ -132,4 +132,11 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="worktrees.closeCleanUp"
   />
   <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
+  <WorktreeCleanUpDialog
+    v-if="worktrees.removingWorktree"
+    keeps-branch
+    :key="worktrees.removingWorktree"
+    :path="worktrees.removingWorktree"
+    @close="worktrees.closeRemoveWorktree"
+  />
 </template>

@@ -15,6 +15,7 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     merged: false,
     cleanable: false,
     removable: true,
+    folderRemovable: false,
     offers: all,
     ...fields
   })
@@ -28,7 +29,8 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
       'Im Terminal öffnen',
       'Pfad kopieren',
       'Zusammenführen …',
-      'Aufräumen'
+      'Aufräumen',
+      'Worktree entfernen …'
     ])
     expect(entries.filter(({ separated }) => separated).map(({ id }) => id)).toEqual([
       'worktree-copy-path',
@@ -80,5 +82,18 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
       'worktree-copy-path'
     ])
     expect(enabled(worktree({ offers: none, missing: true }))).toEqual(['worktree-copy-path'])
+  })
+
+  it('„Worktree entfernen …“ (worktree-management/17): sichtbar außer bei „zusammengeführt“ und „fehlt“, frei nur, wenn es geht', () => {
+    expect(ids(menuEntries(worktreeMenuCommands, de, worktree({ merged: true }), 'win32'))).not.toContain(
+      'worktree-remove'
+    )
+    expect(ids(menuEntries(worktreeMenuCommands, de, worktree({ missing: true }), 'win32'))).not.toContain(
+      'worktree-remove'
+    )
+    expect(enabled(worktree())).not.toContain('worktree-remove')
+    expect(enabled(worktree({ folderRemovable: true }))).toContain('worktree-remove')
+    const entry = menuEntries(worktreeMenuCommands, en, worktree(), 'win32').find(({ id }) => id === 'worktree-remove')
+    expect(entry).toMatchObject({ label: 'Remove worktree …', danger: true })
   })
 })

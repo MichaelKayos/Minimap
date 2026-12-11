@@ -73,7 +73,9 @@ export interface CleanUpFacts {
  * Warum nicht aufgeräumt werden darf; `undefined`: darf. Geprüft wird alles,
  * bevor sich etwas ändert: Scheitert ein Schritt erst danach, ist schon etwas
  * weg. Eine fremde Sperre löst Minimap nie (`locked`). Darum auch `unmerged`: `branch -d` misst am HEAD des Hauptordners (die
- * Branches haben keinen Upstream), nicht an der gemerkten Basis.
+ * Branches haben keinen Upstream), nicht an der gemerkten Basis. Nach einem
+ * Squash-Merge (Q37) enthält kein HEAD die Commits des Branches; dann zählt der
+ * frische Vergleich der Dateien, und `branch -D` löscht ihn (`branchDeletion`).
  */
 export function cleanUpRefusal({
   state,
@@ -85,8 +87,18 @@ export function cleanUpRefusal({
   if (state?.kind !== 'merged') return 'changed'
   if (running) return 'running'
   if (locked && !own) return 'locked'
+  if (state.squash) return undefined
   if (mergedIntoMain === undefined) return 'git'
   return mergedIntoMain ? undefined : 'unmerged'
+}
+
+/**
+ * Wie Aufräumen den Branch löscht: `safe` mit `branch -d` (Git löscht nur einen
+ * zusammengeführten), `force` mit `branch -D` nur, wenn der frische Zustand den
+ * Squash-Merge bestätigt (Q37, ADR 0016). Nie nach dem, was die Seite meint.
+ */
+export function branchDeletion(fresh: WorktreeState): 'safe' | 'force' {
+  return fresh.kind === 'merged' && fresh.squash ? 'force' : 'safe'
 }
 
 /** Ein Eintrag aus `git worktree list` mit dem, was Minimap dazu weiß. */

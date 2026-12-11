@@ -2,6 +2,8 @@
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
 import { CLEAN_UP_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
+import { DISCARD_INCOMPLETE_REASONS } from '../git/incomplete-worktree'
+import { REMOVE_WORKTREE_REASONS } from '../git/worktree-remove'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
 import {
   FILE_CHANGES,
@@ -44,7 +46,7 @@ const worktrees = schemaOf<WorktreeView[]>()(
           v.object({ kind: v.literal('clean') }),
           v.object({ kind: v.literal('dirty') }),
           v.object({ kind: v.literal('ahead'), commits: count }),
-          v.object({ kind: v.literal('merged') }),
+          v.object({ kind: v.literal('merged'), squash: v.exactOptional(v.literal(true)) }),
           v.object({ kind: v.literal('missing') })
         ])
       ),
@@ -103,6 +105,8 @@ const opened = v.variant('ok', [
 /** Ein Worktree der Umgebung, wie `worktrees` ihn nennt. */
 const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
 const branchName = v.nullable(v.string())
+/** Git's erste Zeile, wenn es `worktree remove` verweigerte (worktree-management/17); nur zum Zeigen. */
+const gitMessage = v.exactOptional(v.string())
 
 export const git = {
   /**
@@ -182,13 +186,38 @@ export const git = {
   }),
   /**
    * „Aufräumen“ nach der Rückfrage (Q17, Q25): Sperre lösen, `worktree remove`
-   * ohne `--force`, `branch -d`. Die Gründe: `CLEAN_UP_REASONS`.
+   * ohne `--force`, `branch -d`, nach einem Squash-Merge `branch -D` (Q37).
+   * Die Gründe: `CLEAN_UP_REASONS`.
    */
   cleanUp: request('git.clean-up', {
     in: worktreePath,
     out: v.variant('ok', [
       v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(CLEAN_UP_REASONS) })
+      v.object({ ok: v.literal(false), reason: v.picklist(CLEAN_UP_REASONS), gitMessage })
+    ])
+  }),
+  /**
+   * „Worktree entfernen …“ nach der Rückfrage (worktree-management/17, Q36):
+   * Sperre lösen, `worktree remove` ohne `--force`; der Branch bleibt. Die
+   * Rückfrage liest `cleanUpPreview`. Die Gründe: `REMOVE_WORKTREE_REASONS`.
+   */
+  removeWorktree: request('git.remove-worktree', {
+    in: worktreePath,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_WORKTREE_REASONS), gitMessage })
+    ])
+  }),
+  /**
+   * Verwirft den halb angelegten Worktree (worktree-management/17, Q42): mit
+   * `--force` und `branch -D`, nur wenn der Hauptprozess frisch bestätigt, dass
+   * er ihn in diesem Lauf halb angelegt hat und der Branch keine Commits hat.
+   */
+  discardIncomplete: request('git.discard-incomplete', {
+    in: worktreePath,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(DISCARD_INCOMPLETE_REASONS), gitMessage })
     ])
   }),
   /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */

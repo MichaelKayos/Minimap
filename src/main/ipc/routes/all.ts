@@ -75,6 +75,8 @@ export interface RouteDependencies {
     | 'fileIn'
     | 'cleanUpPreview'
     | 'cleanUp'
+    | 'removeWorktree'
+    | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
   > &

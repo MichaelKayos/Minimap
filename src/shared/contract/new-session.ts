@@ -81,7 +81,9 @@ const startResult = schemaOf<StartSessionResult>()(
       ok: v.literal(false),
       failure,
       worktree: v.optional(v.string()),
-      setup: v.optional(v.array(v.string()))
+      setup: v.optional(v.array(v.string())),
+      incomplete: v.optional(v.string()),
+      gitMessage: v.optional(v.string())
     })
   ])
 )
