@@ -175,14 +175,19 @@ async function readWorktrees(
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
     const behind = await behindOf(entry, base, state, inputs)
-    if (behind) view.behind = behind
-    return markLockedByOther(withHead(view, entry.head), {
+    return markLockedByOther(withHead(withBehind(view, behind), entry.head), {
       folder,
       locked: entry.locked,
       own: memory.isOwn(environmentPath, entry.path)
     })
   })
   return { views, changed, committed }
+}
+
+/** „Basis n neuer“ nur, wenn die Basis weitergelaufen ist (worktree-management/24). */
+function withBehind(view: WorktreeView, behind: number | undefined): WorktreeView {
+  if (behind) view.behind = behind
+  return view
 }
 
 /** Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu (worktree-management/16). */
