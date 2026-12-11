@@ -159,9 +159,24 @@ function endsInHalf(text: string): boolean {
 }
 
 /**
+ * Bis zu so vielen Zeichen wartet Ausgabe nicht auf den Takt (terminal/62): Das
+ * Echo eines Tastendrucks kommt in PowerShell als rund sieben kleine Stücke in
+ * 5 ms, das Zeichen erst im dritten, und unter Windows feuert der Takt frühestens
+ * nach rund 15 ms.
+ */
+export const SMALL_OUTPUT_CHARS = 4096
+/**
+ * So viele kleine Stücke gehen je Stoß sofort; danach bündelt der Takt wieder,
+ * bis ein ganzer Takt ruhig war. So bleibt ein steter Strom kleiner Zeilen gebündelt.
+ */
+export const EAGER_SENDS = 16
+
+/**
  * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort, was
  * danach kommt, sammelt der Bündler `milliseconds` lang und schickt es als ein
- * Stück. Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
+ * Stück. Ausnahme (terminal/62): Ist alles Wartende klein (`SMALL_OUTPUT_CHARS`),
+ * geht es sofort, höchstens `EAGER_SENDS`-mal, bis ein Takt ganz ruhig war.
+ * Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
  */
 export function outputBatcher(
   send: (data: string) => void,
@@ -171,6 +186,10 @@ export function outputBatcher(
   let pending = ''
   let timer: unknown
   let waiting = false
+  /** Sofortige Sendungen, die dieser Stoß noch hat. */
+  let eager = EAGER_SENDS
+  /** In diesem Takt ging etwas sofort: Er war nicht ruhig. */
+  let eagerInTick = false
 
   /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte. `true`: Es ging etwas. */
   function flush(final: boolean): boolean {
@@ -187,9 +206,12 @@ export function outputBatcher(
 
   const tick = (): void => {
     waiting = false
+    const busy = eagerInTick
+    eagerInTick = false
     // Nur neu stellen, wenn etwas ging: Eine wartende Zeichenhälfte geht mit dem
     // nächsten Stück, das ohne Timer sofort gesendet wird (Nachlauf 02).
-    if (flush(false)) schedule()
+    if (flush(false) || busy) schedule()
+    else eager = EAGER_SENDS
   }
 
   function schedule(): void {
@@ -202,9 +224,13 @@ export function outputBatcher(
       pending += data
       // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
       // Windows feuert ein Timer frühestens nach rund 15 ms.
-      if (waiting) return
-      flush(false)
-      schedule()
+      if (!waiting) {
+        flush(false)
+        schedule()
+      } else if (eager > 0 && pending.length <= SMALL_OUTPUT_CHARS && flush(false)) {
+        eager--
+        eagerInTick = true
+      }
     },
     end() {
       if (waiting) timers.clear(timer)

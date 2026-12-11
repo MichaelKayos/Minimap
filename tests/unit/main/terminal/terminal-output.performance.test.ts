@@ -3,8 +3,9 @@
  * zählt Vorgänge und misst nie Zeit). Gezählt wird, wie oft `webContents.send` die
  * Ausgabe eines Terminals an die Oberfläche schickt: der Weg von node-pty über
  * `unixPty` (mit `outputBatcher`) und die Terminals bis zur Seite (codebase-quality/92).
- * Die Zahlen sind der Stand von heute (Takt `OUTPUT_BATCH_MS`), nicht eine Grenze,
- * die jemand gewählt hat.
+ * Die Zahlen sind der Stand von heute (Takt `OUTPUT_BATCH_MS`, seit terminal/62
+ * dazu `EAGER_SENDS` sofortige Sendungen kleiner Ausgabe je Stoß), nicht eine
+ * Grenze, die jemand gewählt hat.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
@@ -87,7 +88,7 @@ describe('Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß von 1 
     expect(sent().join('')).toHaveLength(MEGABYTE)
   })
 
-  it('1 MB in Zeilen zu 100 Byte, alle 1 ms eine Zeile (10,5 s), ergibt 2098 Sendungen, eine je 5-ms-Takt', async () => {
+  it('1 MB in Zeilen zu 100 Byte, alle 1 ms eine Zeile (10,5 s), ergibt 2111 Sendungen: eine je 5-ms-Takt, dazu die sofortigen am Anfang', async () => {
     const { sent, push } = counting()
     const line = 'y'.repeat(99) + '\n'
     const lines = Math.floor(MEGABYTE / line.length)
@@ -97,6 +98,22 @@ describe('Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß von 1 
     }
     await vi.advanceTimersByTimeAsync(1_000)
     expect(sent().join('')).toHaveLength(lines * line.length)
-    expect(sent().length).toBe(2098)
+    expect(sent().length).toBe(2111)
+  })
+})
+
+describe('Leistungsvertrag: Sendungen je Tastendruck (terminal/62)', () => {
+  it('100 Tastendrücke wie PowerShell (sieben kleine Stücke in 5 ms, alle 100 ms) ergeben 500 Sendungen', async () => {
+    const { sent, push } = counting()
+    // Verbergen und Zeigen der Schreibmarke fallen in der Session weg (`steadyCursor`), die fünf Stücke dazwischen gehen sofort.
+    const echo = ['\x1b[?25l', '\x1b[93m', 'q', '\x1b[0m', '\x1b[1;5H', '\x1b[?12l', '\x1b[?25h']
+    for (let key = 0; key < 100; key++) {
+      for (const chunk of echo) {
+        push(chunk)
+        await vi.advanceTimersByTimeAsync(0.5)
+      }
+      await vi.advanceTimersByTimeAsync(96.5)
+    }
+    expect(sent()).toHaveLength(500)
   })
 })
