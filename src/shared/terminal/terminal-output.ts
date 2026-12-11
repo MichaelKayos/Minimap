@@ -172,6 +172,7 @@ export const SMALL_OUTPUT_CHARS = 4096
 export const EAGER_SENDS = 16
 
 /** Escape-Folgen (CSI, OSC, Zeichensatz, zwei Zeichen) und Steuerzeichen: alles, was kein sichtbarer Text ist. */
+// oxlint-disable-next-line no-control-regex -- Steuerfolgen des Terminals
 const NOT_TEXT = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][0-9A-Za-z]|.)|[\x00-\x1f\x7f]/g
 
 /** Ob in der Ausgabe etwas Sichtbares steht. */

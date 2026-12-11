@@ -11,7 +11,7 @@ import { emptyLoginHome } from '../../scripts/lib/login-home.mjs'
 const screenshots = process.argv.includes('--screenshots')
 // `--real-only`: nur die zweite Stufe, etwa beim Arbeiten an ihr.
 const realOnly = process.argv.includes('--real-only')
-// `--stage=<name>`: nur diese Stufe (fake, real, sprache, englisch).
+// `--stage=<name>`: nur diese Stufe (fake, real, sprache, englisch, latenz; latenz nur so).
 const only = process.argv.find((arg) => arg.startsWith('--stage='))?.slice('--stage='.length)
 
 const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
@@ -132,27 +132,33 @@ if (!realOnly) {
   })
 }
 
-// Zweite Stufe: echte Plattform, nur `claude` ist nachgebaut und liegt vorn im PATH.
-// Für die Bilder des README braucht es sie nicht.
-if (!screenshots)
-  await runStage('real', async (root, env) => {
-    const project = join(root, 'Polarstern')
-    await mkdir(project, { recursive: true })
-    await mkdir(join(root, 'claude'), { recursive: true })
-    await mkdir(join(root, 'profile'), { recursive: true })
-    await writeFile(
-      join(root, 'profile', 'environments.json'),
-      JSON.stringify([{ path: project, openedAt: Date.now() }])
-    )
-    await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
-    const bin = await installFakeClaude(root)
-    const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
-    env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
-    // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
-    // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
-    // nachgebauten (technik/46). Windows kennt keine Login-Shell.
-    if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
-    return undefined
+/** Echte Plattform, nur `claude` ist nachgebaut und liegt vorn im PATH. */
+async function prepareReal(root, env) {
+  const project = join(root, 'Polarstern')
+  await mkdir(project, { recursive: true })
+  await mkdir(join(root, 'claude'), { recursive: true })
+  await mkdir(join(root, 'profile'), { recursive: true })
+  await writeFile(join(root, 'profile', 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
+  await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
+  const bin = await installFakeClaude(root)
+  const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+  env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
+  // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
+  // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
+  // nachgebauten (technik/46). Windows kennt keine Login-Shell.
+  if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
+  return undefined
+}
+
+// Zweite Stufe: echte Plattform. Für die Bilder des README braucht es sie nicht.
+if (!screenshots) await runStage('real', prepareReal)
+
+// Messung der Eingabe-Latenz (terminal/62), nur mit `--stage=latenz`: echte Plattform,
+// das nachgebaute `claude` gibt jede Taste zurück.
+if (only === 'latenz')
+  await runStage('latenz', (root, env) => {
+    env.MINIMAP_FAKE_CLAUDE_ECHO = '1'
+    return prepareReal(root, env)
   })
 
 // Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da.
