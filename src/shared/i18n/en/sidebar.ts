@@ -1,6 +1,16 @@
 import type { SidebarMessages } from '../de/sidebar'
 import { branchKept, removalFailed } from './worktree-removal'
 
+const removalLabels = {
+  folder: 'Folder',
+  sessions: 'Can no longer be resumed',
+  ending: 'Will be ended',
+  ignored: 'Will be lost',
+  moreIgnored: (count: number) => `and ${count} more`,
+  reading: 'Reading …',
+  retry: 'Try again'
+}
+
 const heldFailed = {
   running: 'A session or terminal is running in it. Nothing was removed.',
   'stop-failed': 'A session could not be stopped. The worktree stays.',
@@ -45,17 +55,11 @@ export const sidebar: SidebarMessages = {
     openFailed: 'The folder could not be opened.',
     mergeFailed: 'Could not start the merge.',
     cleanUpDialog: {
+      ...removalLabels,
       title: (name) => `Clean up ${name}?`,
-      folder: 'Folder',
       branch: 'Branch',
-      sessions: 'Can no longer be resumed',
-      ending: 'Will be ended',
-      ignored: 'Will be lost',
-      moreIgnored: (count) => `and ${count} more`,
-      reading: 'Reading …',
       running: 'Cleaning up …',
       confirm: 'Clean up',
-      retry: 'Try again',
       deleteBranch: 'Delete branch …',
       done: (name) => `${name} cleaned up`,
       failed: {
@@ -68,17 +72,11 @@ export const sidebar: SidebarMessages = {
       }
     },
     removeWorktreeDialog: {
+      ...removalLabels,
       title: (name) => `Remove ${name}?`,
-      folder: 'Folder',
       branch: 'Kept',
-      sessions: 'Can no longer be resumed',
-      ending: 'Will be ended',
-      ignored: 'Will be lost',
-      moreIgnored: (count) => `and ${count} more`,
-      reading: 'Reading …',
       running: 'Removing …',
       confirm: 'Remove',
-      retry: 'Try again',
       done: (name) => `${name} removed`,
       failed: {
         ...removalFailed,

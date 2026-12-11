@@ -1,5 +1,17 @@
 import { branchKept, removalFailed } from './worktree-removal'
 
+/** Was die Rückfragen „Aufräumen“ und „Worktree entfernen …“ gleich nennen. */
+const removalLabels = {
+  folder: 'Ordner',
+  sessions: 'Nicht mehr fortsetzbar',
+  /** Freie Sessions, die Minimap vor dem Entfernen beendet (worktree-management/18, Q38). */
+  ending: 'Wird beendet',
+  ignored: 'Geht verloren',
+  moreIgnored: (count: number) => `und ${count} weitere`,
+  reading: 'Wird gelesen …',
+  retry: 'Erneut versuchen'
+}
+
 /** Was Aufräumen und „Worktree entfernen …“ gleich sperrt. */
 const heldFailed = {
   running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
@@ -50,18 +62,11 @@ export const sidebar = {
     mergeFailed: 'Zusammenführen ließ sich nicht starten.',
     /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
     cleanUpDialog: {
+      ...removalLabels,
       title: (name: string) => `${name} aufräumen?`,
-      folder: 'Ordner',
       branch: 'Branch',
-      sessions: 'Nicht mehr fortsetzbar',
-      /** Freie Sessions, die Minimap vor dem Aufräumen beendet (worktree-management/18, Q38). */
-      ending: 'Wird beendet',
-      ignored: 'Geht verloren',
-      moreIgnored: (count: number) => `und ${count} weitere`,
-      reading: 'Wird gelesen …',
       running: 'Wird aufgeräumt …',
       confirm: 'Aufräumen',
-      retry: 'Erneut versuchen',
       /** Nach `branch-kept`: der nächste Schritt (worktree-management/18). */
       deleteBranch: 'Branch löschen …',
       done: (name: string) => `${name} aufgeräumt`,
@@ -76,17 +81,11 @@ export const sidebar = {
     },
     /** Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36): der Branch bleibt. */
     removeWorktreeDialog: {
+      ...removalLabels,
       title: (name: string) => `${name} entfernen?`,
-      folder: 'Ordner',
       branch: 'Bleibt',
-      sessions: 'Nicht mehr fortsetzbar',
-      ending: 'Wird beendet',
-      ignored: 'Geht verloren',
-      moreIgnored: (count: number) => `und ${count} weitere`,
-      reading: 'Wird gelesen …',
       running: 'Wird entfernt …',
       confirm: 'Entfernen',
-      retry: 'Erneut versuchen',
       done: (name: string) => `${name} entfernt`,
       failed: {
         ...removalFailed,
