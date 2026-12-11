@@ -10,6 +10,7 @@ import type { SessionStatus } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { miniature, MINIATURE } from '../../frame/layout-memory'
 import { useSessionsStore } from '../../stores/sessions'
+import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const settings = useSettingsStore()
 const view = useViewStore()
 const t = useMessages()
 const heading = useTemplateRef('heading')
@@ -78,14 +80,32 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         </button>
       </div>
     </div>
-    <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
-    <StatusCounts
-      v-if="showCounts"
-      :counts="counts"
-      :status-filter="statusFilter"
-      @toggle="(status) => emit('toggle', status)"
-      @show-all="emit('showAll')"
-    />
+    <div class="overview-controls">
+      <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
+      <StatusCounts
+        v-if="showCounts"
+        :counts="counts"
+        :status-filter="statusFilter"
+        @toggle="(status) => emit('toggle', status)"
+        @show-all="emit('showAll')"
+      />
+      <div class="view-switch" role="group" :aria-label="t.environment.view.sessionsLayout.label">
+        <button
+          type="button"
+          :aria-pressed="settings.values.sessionsLayout === 'cards'"
+          @click="settings.set('sessionsLayout', 'cards')"
+        >
+          <AppIcon name="cards" class="small" /> {{ t.environment.view.sessionsLayout.cards }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="settings.values.sessionsLayout === 'table'"
+          @click="settings.set('sessionsLayout', 'table')"
+        >
+          <AppIcon name="table" class="small" /> {{ t.environment.view.sessionsLayout.table }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -98,7 +118,74 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 }
 
 .overview-title {
-  margin-bottom: 17px;
+  margin-bottom: 14px;
+}
+
+.overview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.overview-controls :deep(.counts) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.view-switch {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--inset);
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-switch button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.view-switch button[aria-pressed='true'] {
+  border-color: var(--line-accent);
+  background: var(--selected);
+  color: var(--text);
+}
+
+@container (max-width: 480px) {
+  .view-switch {
+    margin-inline-start: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .view-switch button[aria-pressed='true'] {
+    border-color: Highlight;
+    color: Highlight;
+  }
 }
 
 .open-layout .count {

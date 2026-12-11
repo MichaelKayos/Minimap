@@ -501,19 +501,17 @@ nordlicht(({ openProject }) => {
       const empty = () => find('section.field.active')
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
       await expect(findAll('.choices button', empty())).toHaveText([
-        'Session wählen',
+        'Session oder Terminal wählen',
         'Neue Session',
         'Neues Terminal',
         'Datei wählen'
       ])
 
-      // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
+      // Session oder Terminal wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
       await find('button.choose-session', empty()).click()
-      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')).toBeVisible()
+      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="In leerem Feld öffnen"]]')).toBeVisible()
       await keys(Key.Escape)
-      await expect(
-        find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')
-      ).not.toBeAttached()
+      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="In leerem Feld öffnen"]]')).not.toBeAttached()
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
 
       // Datei wählen: die Dateisuche; die gewählte Datei kommt in dieses Feld.

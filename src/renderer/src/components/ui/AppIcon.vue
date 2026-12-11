@@ -34,6 +34,8 @@ const paths = {
   collapseAll: 'M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4',
   arrow: 'M4 10h11m-5-5 5 5-5 5',
   list: 'M7.5 5.5h9m-9 4.5h9m-9 4.5h9M3.5 5.5h.5m-.5 4.5h.5m-.5 4.5h.5',
+  cards: 'M3.5 3.5h5v5h-5zm8 0h5v5h-5zm-8 8h5v5h-5zm8 0h5v5h-5z',
+  table: 'M3.5 4h13v12h-13zM4 8h12m-12 4h12M9 4v12',
   // Statusbereich unten rechts: Claude Code nicht verfügbar (app-rahmen/32).
   warning: 'M10 3.5 17.5 16.5h-15L10 3.5ZM10 8.5v3.5M10 14.2v.1',
   bug: 'M7.5 6.5a2.5 2.5 0 0 1 5 0M6.5 8.5h7v3.5a3.5 3.5 0 0 1-7 0V8.5ZM10 8.5v7M3.5 9.5h3m7 0h3M4 14.5h2.6m6.8 0H16M6 4l1.5 2.3M14 4l-1.5 2.3'

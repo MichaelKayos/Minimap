@@ -59,9 +59,12 @@ describe('EnvironmentView', () => {
       /<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/
     )
     expect(html.match(/<button class="collapse icon-button square" type="button"/g)).toHaveLength(2)
-    // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
+    // Über dem Session-Baum: Workspace, das Raster (gerade zu sehen) und die Features.
+    expect(html).toContain(
+      '<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row"> <span class="name truncate">Workspace</span>'
+    )
     expect(html).toMatch(
-      /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name truncate">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name truncate">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
+      /<div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name truncate">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name truncate">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
     )
     expect(html).toMatch(
       /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/
@@ -139,10 +142,9 @@ describe('EnvironmentView', () => {
       /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/
     )
     expect(html).not.toContain('context-top')
-    // Keine Übersicht zu sehen: Kein Eintrag über dem Baum ist der aktuelle.
-    expect(html).not.toContain('class="view-row" aria-current')
+    expect(html).toContain('class="view-row" aria-current="page"> <span class="name truncate">Workspace</span>')
     expect(html).toMatch(
-      /<div class="layout-area"> <div class="arrangement" role="group" aria-label="Anordnung der Felder"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane terminal-surface">/
+      /<div class="arrangement" role="group" aria-label="Workspace"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane terminal-surface">/
     )
     // Ein Feld allein: kein ✕, kein Teiler, nicht hervorgehoben.
     expect(html).not.toContain('close-pane')

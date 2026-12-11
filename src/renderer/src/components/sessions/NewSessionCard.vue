@@ -32,6 +32,8 @@ import WorktreeSwitch from './WorktreeSwitch.vue'
 const props = defineProps<{
   /** Der Worktree der Ansicht, in dem die Session startet; `NO_WORKTREE` der Hauptordner, ohne ihn das ganze Raster. */
   worktree?: string | undefined
+  /** Die Startaktionen in einer Werkzeugzeile über der Tabelle. */
+  compact?: boolean
 }>()
 
 const newSessions = useNewSessionStore()
@@ -95,10 +97,11 @@ onBeforeUnmount(() => stopChoices?.())
 </script>
 
 <template>
-  <div class="new-card">
+  <div class="new-card" :class="{ compact }">
     <button
       type="button"
       class="new-session"
+      :class="{ button: compact, primary: compact }"
       :disabled="disabled"
       :title="
         startup.sessionBlockText ??
@@ -157,6 +160,62 @@ onBeforeUnmount(() => stopChoices?.())
   gap: 7px;
   /* Die Knopfzeile hält Abstand zum Rand, auch wenn die schmale Kachel knapp wird. */
   padding-bottom: 16px;
+}
+
+.new-card.compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  min-height: 0;
+  gap: 8px 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.compact .new-session {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 34px;
+  gap: 7px;
+  padding: 6px 11px;
+  color: var(--on-primary);
+  background: var(--primary-fill);
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+}
+
+.compact .new-session:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
+.compact .new-session::after {
+  content: none;
+}
+
+.compact .new-session:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.compact .new-icon {
+  width: 16px;
+  height: 16px;
+  background: transparent;
+  color: inherit;
+}
+
+.compact .quick-choices,
+.compact .claude-unavailable,
+.compact .claude-pending {
+  color: inherit;
+}
+
+.compact .new-actions {
+  justify-content: flex-start;
+  margin: 0;
 }
 
 .quick-choices {

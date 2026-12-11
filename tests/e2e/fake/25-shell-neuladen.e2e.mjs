@@ -72,6 +72,22 @@ nordlicht(({ openProject }) => {
     await sidebarTab('sessions').click()
     await expect(treeRow(name)).toBeVisible()
 
+    // Der Darstellungswechsel behält das Terminal der Kachel und macht die Shell in der Tabelle erreichbar.
+    const host = tile.locator('.shell-terminal .host')
+    await host.evaluate((element) => {
+      element.dataset['keptPreview'] = 'true'
+    })
+    await find('button=Tabelle').click()
+    await expect(find('.terminal-table .row-title')).toHaveText(name, innerText)
+    await expect(tile).not.toBeVisible()
+    const creationRow = find('.new-card.compact')
+    const background = await creationRow.evaluate((element) => getComputedStyle(element).backgroundColor)
+    await find('.new-card.compact .new-session').hover()
+    await expect(creationRow).toHaveCSS('background-color', background)
+    expect(await inPage(() => window.minimap.shell.kept())).toHaveLength(1)
+    await find('button=Karten').click()
+    await expect(host).toHaveAttribute('data-kept-preview', 'true')
+
     // Die Ausgabe von vorher steht wieder da, das Programm lief weiter, und nichts fehlt dazwischen.
     await waitUntil(async () => (await bufferText()).includes('ticken'), { timeoutMsg: 'Der Puffer fehlt.' })
     await waitUntil(async () => Math.max(...(await ticks())) > before + 5, { timeoutMsg: 'Das Programm steht.' })

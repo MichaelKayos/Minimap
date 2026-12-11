@@ -10,6 +10,7 @@ import {
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useItemDetail } from '../composables/use-item-detail'
 import { m } from '../composables/use-i18n'
 import { titleOf } from '../sessions/status'
 import { useDialogsStore } from './dialogs'
@@ -35,6 +36,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const startup = useStartupStore()
   const board = useWorkflowStateStore()
   const view = useViewStore()
+  const { openSession: openDetail } = useItemDetail()
   let requestId = 0
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
@@ -120,7 +122,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
       // aktive Feld, wie ein Klick auf die Kachel; eine behaltene Anordnung kommt dabei zurück (app-rahmen/43).
       void terminals.openSession(session).then(() => terminals.resume(sessionId))
-    } else if (action === 'session-open') void terminals.openSession(session)
+    } else if (action === 'session-open') void openDetail(session)
   }
 
   function showProgress(progress: SessionProgress): void {

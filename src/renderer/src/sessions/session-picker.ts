@@ -25,7 +25,10 @@ export function cardTitle(
 export type NewKind = 'session' | 'shell'
 
 /** Was im Fenster „Daneben“ gewählt ist: eine Session oder eine der beiden neuen Karten. */
-export type PickerChoice = { kind: 'session'; id: string } | { kind: 'new'; what: NewKind }
+export type PickerChoice =
+  | { kind: 'session'; id: string }
+  | { kind: 'shell'; id: string }
+  | { kind: 'new'; what: NewKind }
 
 /** Nur „Neue Session“ braucht Claude Code; „Neues Terminal“ sperrt nichts (Entscheidung 23). */
 export function isNewBlocked(what: NewKind, sessionBlock: string | undefined): boolean {
