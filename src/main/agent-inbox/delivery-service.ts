@@ -1,0 +1,149 @@
+import type {
+  DeliveryCommandResult,
+  DeliveryControl,
+  DeliverySettings,
+  DeliverySnapshot
+} from '../../shared/agent-inbox/delivery'
+import type { InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AbsolutePath } from '../../shared/brands'
+import type { Disposable } from '../ports/disposable'
+import type { OpenInboxJournal } from '../ports/inbox-journal'
+import type { Logger } from '../ports/logger'
+import { DeliveryEngine, emptyDeliverySnapshot } from './delivery-engine'
+import type { DeliveryRuntime } from './delivery-turn'
+import { loadDeliveryJournal } from './delivery-journal'
+
+type Listener = (snapshot: DeliverySnapshot) => void
+type WatchInbox = (
+  root: AbsolutePath,
+  listener: (snapshot: InboxSnapshot) => void
+) => Disposable & { read(): Promise<InboxSnapshot> }
+
+interface DeliveryServiceParts extends DeliveryRuntime {
+  openJournal: OpenInboxJournal
+  watchInbox: WatchInbox
+  log: Pick<Logger, 'error'>
+}
+
+class EnvironmentDelivery {
+  readonly listeners = new Set<Listener>()
+  readonly engine: Promise<DeliveryEngine | undefined>
+  private watch: Disposable | undefined
+  private generation = 0
+  private timer: NodeJS.Timeout | undefined
+
+  private readonly root: AbsolutePath
+  private readonly parts: DeliveryServiceParts
+
+  constructor(root: AbsolutePath, parts: DeliveryServiceParts) {
+    this.root = root
+    this.parts = parts
+    this.engine = this.open().catch((error: unknown) => {
+      this.parts.log.error('Inbox-Journal öffnen', error)
+      return undefined
+    })
+  }
+
+  private async open(): Promise<DeliveryEngine | undefined> {
+    const journal = await loadDeliveryJournal(this.parts.openJournal, this.root)
+    if ('reason' in journal) return undefined
+    const engine = new DeliveryEngine(this.root, journal, this.parts, (snapshot) => {
+      for (const listener of this.listeners) listener(snapshot)
+    })
+    await engine.initialize()
+    return engine
+  }
+
+  follow(): void {
+    if (this.watch) return
+    const generation = ++this.generation
+    let revision = -1
+    const receive = (snapshot: InboxSnapshot) => {
+      if (snapshot.revision < revision || generation !== this.generation) return
+      revision = snapshot.revision
+      void this.engine
+        .then((engine) => {
+          if (engine && generation === this.generation) return engine.observe(snapshot)
+        })
+        .catch((error: unknown) => this.parts.log.error('Inbox-Zustellung abgleichen', error))
+    }
+    const watch = this.parts.watchInbox(this.root, receive)
+    this.watch = watch
+    void this.engine.then((engine) => {
+      if (this.watch === watch) engine?.resume()
+    })
+    void watch
+      .read()
+      .then(receive)
+      .catch((error: unknown) => this.parts.log.error('Inbox für Zustellungen lesen', error))
+    // Bei belegter Session oder fehlender Anmeldung erneut nachsehen. Eine leere Warteschlange bleibt still.
+    this.timer = setInterval(() => {
+      void this.engine
+        .then((engine) => engine?.refresh())
+        .catch((error: unknown) => this.parts.log.error('Inbox aktualisieren', error))
+    }, 30_000)
+    this.timer.unref()
+  }
+
+  unfollow(): Promise<void> {
+    this.generation++
+    if (this.timer) clearInterval(this.timer)
+    this.timer = undefined
+    this.watch?.dispose()
+    this.watch = undefined
+    return this.engine.then((engine) => engine?.suspend()).then(() => undefined)
+  }
+
+  async close(): Promise<void> {
+    await this.unfollow()
+    await (await this.engine)?.close()
+  }
+}
+
+export function createInboxDelivery(parts: DeliveryServiceParts) {
+  const environments = new Map<AbsolutePath, EnvironmentDelivery>()
+  let ending = false
+  let shutdown: Promise<void> | undefined
+
+  function subscribe(root: AbsolutePath, onChange: Listener): Disposable {
+    if (ending) return { dispose() {} }
+    const entry = environments.get(root) ?? new EnvironmentDelivery(root, parts)
+    environments.set(root, entry)
+    entry.listeners.add(onChange)
+    entry.follow()
+    return {
+      dispose() {
+        entry.listeners.delete(onChange)
+        if (!entry.listeners.size) void entry.unfollow()
+      }
+    }
+  }
+
+  const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
+  return {
+    name: 'inbox.shutdown',
+    subscribe,
+    async read(root: AbsolutePath): Promise<DeliverySnapshot> {
+      return (await environments.get(root)?.engine)?.snapshot() ?? emptyDeliverySnapshot
+    },
+    async control(root: AbsolutePath, command: DeliveryControl): Promise<DeliveryCommandResult> {
+      return (await environments.get(root)?.engine)?.control(command) ?? unavailable
+    },
+    async configure(root: AbsolutePath, settings: DeliverySettings): Promise<DeliveryCommandResult> {
+      return (await environments.get(root)?.engine)?.configure(settings) ?? unavailable
+    },
+    async pauseThread(root: AbsolutePath, threadId: string, paused: boolean): Promise<DeliveryCommandResult> {
+      return (await environments.get(root)?.engine)?.pauseThread(threadId, paused) ?? unavailable
+    },
+    shutdown(): Promise<void> {
+      ending = true
+      shutdown ??= Promise.all([...environments.values()].map((env) => env.close())).then(() => undefined)
+      return shutdown
+    },
+    dispose() {
+      void this.shutdown().catch((error: unknown) => parts.log.error('Inbox beenden', error))
+    }
+  }
+}
+
+export type InboxDelivery = ReturnType<typeof createInboxDelivery>

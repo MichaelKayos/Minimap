@@ -109,6 +109,7 @@ const counter = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 export const inboxSnapshotSchema = v.object({
   revision: counter,
   baseline: counter,
+  checkout: v.optional(v.nullable(v.string())),
   threads: v.array(inboxThread),
   profiles: v.array(agentProfileSchema),
   diagnostics: v.array(diagnostic)

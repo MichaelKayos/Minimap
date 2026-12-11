@@ -28,7 +28,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createInboxReadModel } from '../agent-inbox'
+import { createInboxDelivery, createInboxReadModel } from '../agent-inbox'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
@@ -50,6 +50,7 @@ import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
 import type { SessionPreferences } from '../ports/claude-data'
 import { sessionParts } from './session-parts'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
@@ -73,6 +74,7 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
+  inboxJournal(file: AppFiles['file']): OpenInboxJournal
   gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
@@ -222,6 +224,17 @@ function build(
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
+  const inboxDelivery = own(
+    createInboxDelivery({
+      openJournal: parts.inboxJournal(appFiles.file),
+      watchInbox: inbox.subscribe,
+      provider: agentProvider,
+      sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions.listedAfresh(id)),
+      now: Date.now,
+      uuid: () => crypto.randomUUID(),
+      log
+    })
+  )
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
@@ -255,6 +268,7 @@ function build(
     scopeOf,
     leave,
     mayCloseShells,
+    onEnvironmentOpen: (root) => inboxDelivery.subscribe(root, () => undefined),
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -369,6 +383,7 @@ function build(
         watcher,
         board,
         inbox,
+        inboxDelivery,
         leave,
         quit,
         registry,

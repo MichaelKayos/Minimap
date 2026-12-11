@@ -4,6 +4,7 @@
  * Aufzeichnung, Dialoge, Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
  * Nur hier werden Adapter für den Zusammenbau gewählt (technik/168).
  */
+import { inboxJournal } from '../adapters/app-data/inbox-journal'
 import { createAppData } from '../adapters/app-data'
 import { claudeCli } from '../adapters/claude-cli'
 import { claudeProvider } from '../adapters/claude-provider'
@@ -39,6 +40,7 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     platform,
     files: environmentFiles,
     watcher: fileWatcher,
+    inboxJournal,
     gitFiles: nodeGitFiles,
     gitCli: gitCliOn(platform),
     setupShell: setupShellOn(platform),

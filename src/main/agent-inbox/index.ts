@@ -122,11 +122,15 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
       if (after === undefined) return { scan, ready: false }
       if (oldBranch !== after) baseline.reset()
       oldBranch = after
-      return { scan, ready }
+      return { scan, ready: ready && watchReady, checkout: after }
     },
     same: () => false,
     publish(result) {
-      if (result !== undefined) setSnapshot(baseline.apply(result.scan, result.ready))
+      if (result !== undefined) {
+        const resultSnapshot = baseline.apply(result.scan, result.ready)
+        if ('checkout' in result && result.ready && result.scan.complete) resultSnapshot.checkout = result.checkout
+        setSnapshot(resultSnapshot)
+      }
     },
     collectMs: 180,
     failed
@@ -168,6 +172,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
       const { revision: _revision, ...content } = snapshot
       setSnapshot({
         ...content,
+        checkout: undefined,
         threads: content.threads.map((thread) => ({
           ...thread,
           messages: thread.messages.map((message) => ({ ...message, isNew: false }))
@@ -219,3 +224,7 @@ export function createInboxReadModel(parts: InboxDependencies) {
 }
 
 export type InboxReadModel = ReturnType<typeof createInboxReadModel>
+
+export { createInboxDelivery, type InboxDelivery } from './delivery-service'
+export { emptyDeliverySnapshot } from './delivery-engine'
+export type { InboxAnswer } from './delivery-turn'

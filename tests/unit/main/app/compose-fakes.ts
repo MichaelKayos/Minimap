@@ -227,6 +227,7 @@ export function parts(id: PlatformId = 'linux') {
     pty: vi.fn(() => pty),
     platform,
     files: memoryFiles({}),
+    inboxJournal: () => async () => ({ reason: 'unavailable' }),
     watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),

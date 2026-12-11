@@ -1,0 +1,90 @@
+import * as v from 'valibot'
+import { providerAuthStatusSchema, turnFailureReasonSchema } from '../agent-provider'
+import { sessionIdSchema } from '../brands'
+import { inboxIdSchema, profileIdSchema } from './model'
+
+const count = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
+const timestamp = count(0, Number.MAX_SAFE_INTEGER)
+const deliveryStatusSchema = v.picklist([
+  'queued',
+  'awaiting_approval',
+  'running',
+  'completed',
+  'failed',
+  'uncertain',
+  'blocked',
+  'canceled'
+])
+const deliveryReasonSchema = v.union([
+  turnFailureReasonSchema,
+  v.picklist([
+    'manual',
+    'activation-limit',
+    'delegation-limit',
+    'chain-timeout',
+    'provider-unavailable',
+    'source-changed',
+    'unauthorized',
+    'interrupted',
+    'answer-unconfirmed',
+    'journal-unavailable'
+  ])
+])
+
+export const deliverySettingsSchema = v.object({
+  paused: v.boolean(),
+  activations: count(1, 100),
+  delegations: count(0, 100),
+  chainMinutes: count(1, 1_440),
+  concurrent: count(1, 32),
+  turnMinutes: count(1, 1_440)
+})
+
+export const defaultDeliverySettings: DeliverySettings = {
+  paused: false,
+  activations: 8,
+  delegations: 4,
+  chainMinutes: 30,
+  concurrent: 2,
+  turnMinutes: 10
+}
+
+export const deliverySchema = v.object({
+  id: inboxIdSchema,
+  threadId: inboxIdSchema,
+  messageId: inboxIdSchema,
+  recipient: profileIdSchema,
+  status: deliveryStatusSchema,
+  reason: v.optional(deliveryReasonSchema),
+  attempt: timestamp,
+  updatedAt: timestamp,
+  sessionId: v.optional(sessionIdSchema),
+  text: v.optional(v.string())
+})
+
+export const deliverySnapshotSchema = v.object({
+  revision: timestamp,
+  deliveries: v.array(deliverySchema),
+  settings: deliverySettingsSchema,
+  pausedThreads: v.array(inboxIdSchema),
+  authStatus: providerAuthStatusSchema,
+  journalAvailable: v.boolean()
+})
+
+export const deliveryControlSchema = v.object({
+  id: inboxIdSchema,
+  action: v.picklist(['run', 'retry', 'stop', 'cancel'])
+})
+export const pauseThreadSchema = v.object({ threadId: inboxIdSchema, paused: v.boolean() })
+export const deliveryCommandResultSchema = v.union([
+  v.object({ ok: v.literal(true) }),
+  v.object({ reason: v.picklist(['missing', 'unavailable', 'invalid-transition']) })
+])
+
+export type Delivery = v.InferOutput<typeof deliverySchema>
+export type DeliveryStatus = Delivery['status']
+export type DeliveryReason = NonNullable<Delivery['reason']>
+export type DeliverySnapshot = v.InferOutput<typeof deliverySnapshotSchema>
+export type DeliverySettings = v.InferOutput<typeof deliverySettingsSchema>
+export type DeliveryControl = v.InferOutput<typeof deliveryControlSchema>
+export type DeliveryCommandResult = v.InferOutput<typeof deliveryCommandResultSchema>

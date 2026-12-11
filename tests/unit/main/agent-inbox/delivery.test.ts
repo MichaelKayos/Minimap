@@ -1,0 +1,346 @@
+import { appendFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import * as v from 'valibot'
+import { inboxJournal } from '@src/main/adapters/app-data/inbox-journal'
+import { DeliveryEngine } from '@src/main/agent-inbox/delivery-engine'
+import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
+import { loadDeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
+import { routeRecipients } from '@src/main/agent-inbox/delivery-policy'
+import { type TurnEvent, type TurnInput } from '@src/shared/agent-provider'
+import { absolutePath } from '@src/shared/brands'
+import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
+import { inboxSnapshotSchema, type InboxMessage } from '@src/shared/agent-inbox/model'
+
+const root = absolutePath(join(tmpdir(), 'minimap-umgebung'))
+const uid = (number: number): string => '00000000-0000-4000-8000-' + String(number).padStart(12, '0')
+const threadId = uid(900)
+const names = ['architekt', 'tester', 'pruefer']
+const participants = ['human:owner', ...names.map((name) => 'agent:' + name)]
+
+function message(number: number, patch: Partial<InboxMessage> = {}): InboxMessage {
+  return {
+    id: uid(number),
+    threadId,
+    from: 'human:owner',
+    kind: 'question',
+    createdAt: '2026-12-11T00:00:00Z',
+    replyTo: null,
+    references: [],
+    to: ['agent:architekt'],
+    correlationId: uid(number),
+    body: 'Bitte nachsehen.',
+    fingerprint: uid(number),
+    expectsResponse: true,
+    isNew: true,
+    ...patch
+  }
+}
+
+function snapshot(messages: InboxMessage[], opts: { checkout?: string; manual?: string; round?: boolean } = {}) {
+  const groups = new Map<string, InboxMessage[]>()
+  for (const entry of messages) {
+    const group = groups.get(entry.threadId) ?? []
+    groups.set(entry.threadId, [...group, entry])
+  }
+  return v.parse(inboxSnapshotSchema, {
+    revision: 1,
+    baseline: 1,
+    checkout: opts.checkout ?? 'feature/inbox',
+    diagnostics: [],
+    threads: Array.from(groups, ([id, entries]) => ({
+      id,
+      title: 'Rückfrage',
+      createdAt: message(1).createdAt,
+      createdBy: 'human:owner',
+      participants,
+      mode: opts.round ? 'round' : 'addressed',
+      lifecycle: 'open',
+      body: '',
+      messages: entries
+    })),
+    profiles: names.map((name) => ({
+      id: name,
+      name,
+      activation: opts.manual === name ? 'manual' : 'addressed',
+      body: 'Arbeite an der gestellten Frage.',
+      allowedTargets: participants
+    }))
+  })
+}
+
+const noReply = { kind: 'result', decision: { kind: 'no_reply' } } as const
+
+function fixtureRuntime(
+  startTurn: DeliveryRuntime['provider']['turns'] = {
+    async *startTurn() {
+      yield noReply
+    }
+  }
+) {
+  let next = 1_000
+  return {
+    now: () => 10_000,
+    uuid: () => uid(next++),
+    provider: { turns: startTurn, authStatus: vi.fn(async () => 'signed-in' as const) }
+  }
+}
+
+describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
+  let dir: string
+  const engines: DeliveryEngine[] = []
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'minimap-zusteller-'))
+  })
+
+  afterEach(async () => {
+    await Promise.all(engines.splice(0).map((engine) => engine.close()))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  function load() {
+    return loadDeliveryJournal(
+      inboxJournal((...names) => absolutePath(join(dir, ...names))),
+      root
+    )
+  }
+
+  async function build(runtime: DeliveryRuntime) {
+    const journal = await load()
+    if ('reason' in journal) throw new Error(journal.reason)
+    const engine = new DeliveryEngine(root, journal, runtime, () => undefined)
+    engines.push(engine)
+    await engine.initialize()
+    engine.resume()
+    return { engine, journal }
+  }
+
+  async function journalPath() {
+    const journalDir = join(dir, 'agent-inbox')
+    const [file] = await readdir(journalDir)
+    if (!file) throw new Error('Journal fehlt')
+    return join(journalDir, file)
+  }
+
+  it('stellt eine ausdrückliche Runde genau einmal je Empfänger zu und startet Antworten nicht', async () => {
+    const calls: string[] = []
+    const runtime = fixtureRuntime({
+      async *startTurn(input) {
+        calls.push(input.agentId)
+        yield noReply
+      }
+    })
+    const { engine } = await build(runtime)
+    const first = message(1, { to: ['agent:architekt', 'agent:tester', 'agent:pruefer'] })
+    const answer = message(2, {
+      from: 'agent:architekt',
+      to: ['agent:tester'],
+      kind: 'response',
+      correlationId: first.id,
+      replyTo: first.id
+    })
+    const round = snapshot([first, answer], { round: true })
+    await Promise.all([engine.observe(round), engine.observe(round), engine.observe(round)])
+    await vi.waitFor(() =>
+      expect(engine.snapshot().deliveries.filter((row) => row.status === 'completed')).toHaveLength(3)
+    )
+    expect(calls).toEqual(names)
+    await engine.observe(round)
+    expect(calls).toHaveLength(3)
+  })
+
+  it('behält nach Neustart früher vorgemerkte Zustellungen, aber aktiviert keine Historie', async () => {
+    const runtime = fixtureRuntime()
+    const first = await build(runtime)
+    await first.engine.configure({ ...defaultDeliverySettings, paused: true })
+    await first.engine.observe(snapshot([message(1)]))
+    const [waiting] = first.engine.snapshot().deliveries
+    expect(waiting?.status).toBe('queued')
+    await first.engine.close()
+    engines.pop()
+    const second = await build(runtime)
+    await second.engine.observe(snapshot([message(1, { isNew: false }), message(2, { isNew: false })]))
+    await second.engine.configure(defaultDeliverySettings)
+    await vi.waitFor(() => expect(second.engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    expect(second.engine.snapshot().deliveries.map((row) => row.id)).toEqual([waiting?.id])
+  })
+
+  it('startet eine wartende Zustellung nach einem ungeöffneten Branchwechsel nicht', async () => {
+    const runtime = fixtureRuntime()
+    const { engine } = await build(runtime)
+    await engine.configure({ ...defaultDeliverySettings, paused: true })
+    await engine.observe(snapshot([message(1)]))
+    await engine.observe(snapshot([message(1, { isNew: false })], { checkout: 'andere-branche' }))
+    await engine.configure(defaultDeliverySettings)
+    expect(engine.snapshot().deliveries[0]).toMatchObject({ status: 'canceled', reason: 'source-changed', attempt: 0 })
+    expect(runtime.provider.authStatus).not.toHaveBeenCalled()
+  })
+
+  it('verlangt für manuelle Agenten genau eine ausdrückliche Freigabe und erhält die Zustell-ID', async () => {
+    const { engine } = await build(fixtureRuntime())
+    await engine.observe(snapshot([message(1)], { manual: 'architekt' }))
+    const [waiting] = engine.snapshot().deliveries
+    expect(waiting?.status).toBe('awaiting_approval')
+    expect(await engine.control({ id: waiting?.id ?? '', action: 'run' })).toEqual({ ok: true })
+    await vi.waitFor(() =>
+      expect(engine.snapshot().deliveries[0]).toMatchObject({
+        status: 'completed',
+        id: waiting?.id,
+        attempt: 1
+      })
+    )
+    expect(await engine.control({ id: waiting?.id ?? '', action: 'run' })).toEqual({ reason: 'invalid-transition' })
+  })
+
+  it('lässt einen Agenten die Grenze weder mit einem neuen Chat noch mit einer neuen Kausalitäts-ID umgehen', async () => {
+    const { engine } = await build(fixtureRuntime())
+    await engine.configure({ ...defaultDeliverySettings, activations: 1 })
+    await engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    const relay = { from: 'agent:architekt', to: ['agent:tester'], threadId: uid(901) }
+    const continued = message(2, { ...relay, correlationId: uid(1) })
+    const fabricated = message(3, relay)
+    await engine.observe(snapshot([message(1), continued, fabricated]))
+    expect(engine.snapshot().deliveries.map(({ status, reason }) => [status, reason])).toEqual([
+      ['completed', undefined],
+      ['blocked', 'activation-limit'],
+      ['canceled', 'unauthorized']
+    ])
+    await engine.observe(snapshot([message(1), continued, fabricated, message(4)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
+    expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
+  })
+
+  it('behandelt nur den ausgewählten Stopp als bestätigt und schreibt beim Schließen unklar', async () => {
+    const calls: Array<{ input: TurnInput; signal: AbortSignal }> = []
+    const { engine } = await build(
+      fixtureRuntime({
+        async *startTurn(input, signal) {
+          calls.push({ input, signal })
+          await new Promise<void>((end) => signal.addEventListener('abort', () => end(), { once: true }))
+          yield { kind: 'failure', reason: input.agentId === 'architekt' ? 'canceled' : 'unclear' }
+        }
+      })
+    )
+    await engine.observe(snapshot([message(1, { to: ['agent:architekt', 'agent:tester'] })]))
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    const [first, second] = calls
+    expect(await engine.control({ id: first?.input.deliveryId ?? '', action: 'stop' })).toEqual({ ok: true })
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('canceled'))
+    expect(second?.signal.aborted).toBe(false)
+    await engine.suspend()
+    expect(engine.snapshot().deliveries[1]?.status).toBe('uncertain')
+  })
+
+  it('macht einen dauerhaft reservierten Turn nach hartem Abbruch unklar und startet ihn nicht von selbst', async () => {
+    let finish: (() => void) | undefined
+    const runtime = fixtureRuntime({
+      async *startTurn() {
+        await new Promise<void>((end) => {
+          finish = end
+        })
+        yield { kind: 'failure', reason: 'unclear' }
+      }
+    })
+    const first = await build(runtime)
+    await first.engine.observe(snapshot([message(1)]))
+    const [running] = first.engine.snapshot().deliveries
+    expect(running?.status).toBe('running')
+    // Nur den Deskriptor freigeben. Der Zusteller hatte keine Gelegenheit, etwas über das Ende einzutragen.
+    await first.journal.close()
+    const freshRuntime = fixtureRuntime()
+    const second = await build(freshRuntime)
+    await second.engine.observe(snapshot([message(1, { isNew: false })]))
+    expect(second.engine.snapshot().deliveries[0]).toMatchObject({
+      id: running?.id,
+      attempt: 1,
+      status: 'uncertain',
+      reason: 'interrupted'
+    })
+    expect(freshRuntime.provider.authStatus).not.toHaveBeenCalled()
+    await first.engine.suspend()
+    finish?.()
+    expect(await second.engine.control({ id: running?.id ?? '', action: 'retry' })).toEqual({ ok: true })
+    await vi.waitFor(() =>
+      expect(second.engine.snapshot().deliveries[0]).toMatchObject({
+        id: running?.id,
+        attempt: 2,
+        status: 'completed'
+      })
+    )
+  })
+
+  it('erkennt eine fertige Antwort nach einem Absturz zwischen Veröffentlichung und Journalabschluss', async () => {
+    const emitted: InboxMessage[] = []
+    const runtime = {
+      ...fixtureRuntime({
+        async *startTurn(): AsyncIterable<TurnEvent> {
+          yield { kind: 'result', decision: { kind: 'reply', body: 'Antwort' } }
+        }
+      }),
+      writeAnswer: vi.fn<NonNullable<DeliveryRuntime['writeAnswer']>>(async (_root, answer) => {
+        emitted.push(
+          message(3, {
+            id: answer.id,
+            from: 'agent:architekt',
+            to: ['human:owner'],
+            replyTo: answer.message.id,
+            correlationId: answer.message.correlationId,
+            kind: 'response'
+          })
+        )
+        return { reason: 'failed' }
+      })
+    }
+    const first = await build(runtime)
+    await first.engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() => expect(first.engine.snapshot().deliveries[0]?.status).toBe('uncertain'))
+    await first.engine.close()
+    engines.pop()
+    const second = await build(runtime)
+    await second.engine.observe(snapshot([message(1, { isNew: false }), ...emitted]))
+    expect(second.engine.snapshot().deliveries[0]?.status).toBe('completed')
+    expect(runtime.writeAnswer).toHaveBeenCalledTimes(1)
+  })
+
+  it('repariert eine halbe letzte Journalzeile und sperrt ein Journal mit einer kaputten vollen Zeile', async () => {
+    const { engine } = await build(fixtureRuntime())
+    await engine.configure({ ...defaultDeliverySettings, paused: true })
+    await engine.close()
+    engines.pop()
+    const file = await journalPath()
+    const valid = await readFile(file, 'utf8')
+    await appendFile(file, '{"version":1,"deli')
+    const repaired = await build(fixtureRuntime())
+    expect(repaired.engine.snapshot().settings.paused).toBe(true)
+    expect(await readFile(file, 'utf8')).toBe(valid)
+    await repaired.engine.close()
+    engines.pop()
+    await appendFile(file, '{fehler}\n')
+    expect(await load()).toEqual({ reason: 'damaged' })
+  })
+
+  it('verschickt nach ersetztem Journal keine neue Nachricht', async () => {
+    const { engine } = await build(fixtureRuntime())
+    const file = await journalPath()
+    const runtime = fixtureRuntime()
+    await engine.close()
+    engines.pop()
+    const again = await build(runtime)
+    await appendFile(file, 'unerwartet')
+    await again.engine.observe(snapshot([message(1)]))
+    expect(again.engine.snapshot().journalAvailable).toBe(false)
+    expect(runtime.provider.authStatus).not.toHaveBeenCalled()
+  })
+
+  it('ignoriert Selbstadressierung, Status, nicht angeforderte Antworten und Archive', () => {
+    const sending = message(1, { from: 'agent:architekt', to: ['agent:architekt', 'agent:tester'] })
+    const thread = snapshot([sending]).threads[0]!
+    expect(routeRecipients(sending, thread)).toEqual(['tester'])
+    expect(routeRecipients({ ...sending, kind: 'status' }, thread)).toEqual([])
+    expect(routeRecipients({ ...sending, expectsResponse: false }, thread)).toEqual([])
+    expect(routeRecipients(sending, { ...thread, lifecycle: 'archived' })).toEqual([])
+  })
+})

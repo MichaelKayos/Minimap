@@ -6,7 +6,7 @@
 
 **Blocked by:** 03, 04
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07, MI-08, MI-09, MI-10.
 
@@ -21,3 +21,7 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 - [ ] Unit-Tests für Zustände, Routing und Grenzen; Integrationstests mit Kill an jeder Persistenzgrenze; Stryker für Routing-, Grenz- und Dedupe-Regeln.
 
 ## Comments
+
+- Zusteller und Journal in den Nutzerdaten je Umgebung gebaut. Reservierungen werden vor dem Runtime-Aufruf synchronisiert. Die Fensterlaufzeit bleibt bei einem Renderer-Neuladen erhalten. Bei Journalverlust während des Betriebs bleiben weitere Starts gesperrt; nach Neustart behandelt die Baseline vorhandene Dateien als Historie.
+- Tests mit Ersatz-Runtime und echten temporären Journalen prüfen Runde, Dedupe, Wiederanlauf, Freigabe, Kausalitätsgrenze, Pause, einzeln bestätigten Stopp und unterbrochenen Turn. Der Wiederanlauf nach Antwortveröffentlichung und eine abgeschnittene letzte Zeile sind abgedeckt. Die Persistenzgrenzen wurden mit simuliertem Prozessende und gezielt veränderten Dateien geprüft.
+- Der erste Test für abgeschnittene Zeilen fand unter Windows eine gesperrte Kürzung über den Append-Deskriptor. Eine getrennte, auf Dateiidentität geprüfte Reparatur öffnet ihn schreibbar. Die IPC-Kanäle verwenden die Punktform des Hauptvertrags.
