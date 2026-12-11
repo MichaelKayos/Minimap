@@ -1,0 +1,103 @@
+<script setup lang="ts">
+/**
+ * Das Suchfeld der Seitenleiste. Die Reiter bestimmen Text, Kürzel und
+ * Tastaturverhalten.
+ */
+import { useTemplateRef } from 'vue'
+
+defineProps<{ label: string; controls: string; shortcut?: string; ariaShortcut?: string }>()
+
+const query = defineModel<string>({ required: true })
+const emit = defineEmits<{ keydown: [event: KeyboardEvent] }>()
+
+const input = useTemplateRef('input')
+
+defineExpose({
+  focus: (): void => input.value?.focus(),
+  select: (): void => input.value?.select()
+})
+</script>
+
+<template>
+  <div class="tools">
+    <label class="search-field">
+      <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="4.7" />
+        <path d="m12 12 4 4" />
+      </svg>
+      <input
+        ref="input"
+        v-model="query"
+        type="search"
+        :placeholder="label"
+        :aria-label="label"
+        :aria-controls="controls"
+        :aria-keyshortcuts="ariaShortcut"
+        autocomplete="off"
+        spellcheck="false"
+        @keydown="emit('keydown', $event)"
+      />
+      <kbd v-if="shortcut && !query" class="key-hint" aria-hidden="true">{{ shortcut }}</kbd>
+    </label>
+    <!-- Rechts neben dem Feld: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+    <slot />
+  </div>
+</template>
+
+<style scoped>
+.tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 12px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 35px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: text;
+}
+
+.search-field:hover {
+  border-color: var(--line-hover);
+}
+
+.search-field:focus-within {
+  border-color: var(--line-accent);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  /* Ohne den Rahmen der Felder (styles/fields.css): Die Zeile ist das Feld. */
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+}
+
+.search-field input::placeholder {
+  color: var(--muted);
+}
+
+@media (forced-colors: active) {
+  .search-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+</style>
