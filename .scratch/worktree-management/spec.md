@@ -86,6 +86,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 - **Ein Maßstab** (Q39, 2026-12-11, Ticket 18): „Aufräumen“ nur, wenn die Basis im Hauptordner ausgecheckt ist. Sonst „zusammengeführt in <basis> · Hauptordner auf <branch>“ und „Worktree entfernen …“.
 - **Abbrechen beim Anlegen** (Q40, 2026-12-11, Ticket 19): „Worktree anlegen“, „Dateien kopieren“, „Vorbereiten“ und die Rückfrage zur Vorbereitung haben „Abbrechen“. Abgebrochenes Anlegen: Minimap entfernt den halb angelegten Worktree sofort wieder. Abgebrochene, übersprungene oder gescheiterte Vorbereitung: Der Worktree bleibt mit dem Zustand „nicht vorbereitet“ und der Aktion „Vorbereiten“ (Ticket 20).
 - **„offene Änderungen“** (Q41, 2026-12-11, Ticket 24): Das Wort für nicht committete Änderungen, überall statt „ungespeicherte Änderungen“.
+- **Halben Worktree verwerfen** (Q42, 2026-12-11, Ticket 17, wiederverwendet von 19): „Entfernen“ im Schritt „Worktree unvollständig“ darf `git worktree remove --force` nutzen, nur für einen Worktree, den Minimap in diesem Start selbst angelegt hat, der als unvollständig erkannt wurde und dessen Branch keine eigenen Commits hat (`rev-list --count <basis>..<branch>` ist 0); alle drei frisch geprüft im Hauptprozess. Danach löscht Minimap den Branch mit `branch -D`, damit „Erneut anlegen“ denselben Namen nimmt.
 
 ### Aufräumen im Tracker
 
