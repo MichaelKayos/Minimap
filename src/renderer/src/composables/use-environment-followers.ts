@@ -12,9 +12,11 @@ import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
 import { useSessionsStore } from '../stores/sessions'
+import { useShellsStore } from '../stores/shells'
 import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
+import { useWorktreesStore } from '../stores/worktrees'
 import { followOnce, useFollowers } from './use-followers'
 
 /**
@@ -30,19 +32,31 @@ export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void
       onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
     ])
   }
-  useFollowers([
+  useFollowers([...firstFollowers(), ...laterFollowers(), windowCommands])
+}
+
+/** Die Stores in der Folge, in der sie folgen; geteilt nur, damit keine Funktion zu viele Hooks ruft. */
+function firstFollowers() {
+  return [
+    useShellsStore(),
     useEditingStore(),
     useDeletingStore(),
     useTerminalsStore(),
     useNewSessionStore(),
     useDialogsStore(),
-    useSessionMenuStore(),
+    useSessionMenuStore()
+  ]
+}
+
+function laterFollowers() {
+  return [
     useEntryMenuStore(),
     useWorkflowBoardStore(),
+    // Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08).
+    useWorktreesStore(),
     useSessionsStore(),
     useExplorerStore(),
     useLayoutMemoryStore(),
-    useSidebarStore(),
-    windowCommands
-  ])
+    useSidebarStore()
+  ]
 }

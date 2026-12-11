@@ -1896,6 +1896,99 @@
       ]
     },
     {
+      "note": "Start und Anhängen über Worktrees (worktree-management/08): Ein Start in einem Worktree der Umgebung hält ihr Anhängen auf und umgekehrt; der Worktree einer fremden Umgebung nicht",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 2,
+            "environment": "/repo.worktrees/x",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "a",
+            "owner": 1,
+            "environment": "/repo",
+            "folders": [
+              "/repo.worktrees/x"
+            ]
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 2,
+            "owner": 2,
+            "environment": "/repo",
+            "platform": "posix",
+            "folders": [
+              "/repo.worktrees/y"
+            ]
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "b",
+            "owner": 3,
+            "environment": "/repo.worktrees/y"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 3,
+            "sessionId": "c",
+            "owner": 3,
+            "environment": "/anderswo",
+            "folders": [
+              "/anderswo.worktrees/z"
+            ]
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 3
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 2
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
       "note": "Ein Start, dessen Session ihr Fenster schon angehängt hat, reserviert nichts",
       "steps": [
         {
@@ -2171,6 +2264,124 @@
             "attempt": 1
           },
           "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Neuladen (terminal/48): Die Reservierung des Fensters endet wie beim Schließen, seine Shell bleibt mit Frist; beim Schließen endet sie",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "shell-open",
+              "owner": 1,
+              "shellId": "a",
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
         }
       ]
     }

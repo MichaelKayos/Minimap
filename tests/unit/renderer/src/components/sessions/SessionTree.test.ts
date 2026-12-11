@@ -7,6 +7,8 @@ import { renderHtml, sortClasses, squeeze } from '../render.testutil'
 import { fakeApi } from '@tests/unit/api-module'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 import { session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
@@ -55,7 +57,7 @@ describe('SessionTree', () => {
     setActivePinia(createPinia())
   })
 
-  it('zeigt das Suchfeld mit Tastenkürzel und beim Laden keinen Baum', async () => {
+  it('zeigt das Suchfeld mit Tastenkürzel und beim Laden die Terminal-Gruppe', async () => {
     const html = await render()
     expect(html).toMatch(
       /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
@@ -71,9 +73,10 @@ describe('SessionTree', () => {
       spellcheck: 'false'
     })
     expect(html).toContain(
-      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>'
+      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller">'
     )
-    expect(html).not.toContain('role="tree"')
+    expect(html).toContain('role="tree"')
+    expect(html).toContain('data-key="f:terminals"')
     expect(html).not.toContain('class="empty"')
   })
 
@@ -87,7 +90,7 @@ describe('SessionTree', () => {
     useSessionsStore().sessions = []
     const html = await render()
     expect(html).toMatch(
-      /<div class="scroller"> <div class="empty"> <p>In diesem Ordner laufen keine Sessions\.<\/p> <button type="button" class="button quiet"> <svg[^>]*>.*?<\/svg> Neue Session<\/button> <\/div> <\/div> <\/div>$/
+      /<div class="scroller"> <div class="empty"> <p>In diesem Ordner laufen keine Sessions\.<\/p> <button type="button" class="button quiet"> <svg[^>]*>.*?<\/svg> Neue Session<\/button> <\/div>/
     )
   })
 
@@ -96,16 +99,18 @@ describe('SessionTree', () => {
     store.sessions = []
     store.failure = { text: 'Kaputt.' } as never
     const html = await render()
-    expect(html).toContain('<div class="scroller"> <div class="empty" role="alert"> <p>Kaputt.</p> </div> </div>')
+    expect(html).toContain('<div class="scroller"> <div class="empty" role="alert"> <p>Kaputt.</p> </div>')
     expect(html).not.toContain('Neue Session')
   })
 
   it('zeigt Ticket, Sessions, „Ohne Ticket“ und „n beendet“ als Baum', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
-    board.tickets = [{ path: 'issues/01.md', feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: ['a'] }]
+    board.tickets = [
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: sids('a') }
+    ]
     useSessionsStore().sessions = [
       session('a', { status: 'needs-you', waitingFor: 'permission prompt' }),
-      session('b', { startedFrom: 'a', subagents: [{}, {}] as never }),
+      session('b', { startedFrom: sid('a'), subagents: [{}, {}] as never }),
       session('c', { status: 'free' }),
       session('d', { status: 'ended', location: 'nowhere' })
     ]
@@ -113,15 +118,15 @@ describe('SessionTree', () => {
 
     expect(html).toContain('<div class="scroller"> <ul id="session-tree" role="tree" aria-label="Sessions">')
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['t:issues/01.md', 's:a', 's:b', 'f:loose', 's:c', 'fold:f:loose'])
+    expect(keys).toEqual(['t:issues/01.md', 's:a', 's:b', 'f:loose', 's:c', 'fold:f:loose', 'f:terminals'])
 
     // Ein Ticket allein im Feature: „Feature › Nr Titel“, mit Punkt, weil eine Session darunter dich braucht.
     expect(attributesOf(html, 'data-key="t:issues/01.md"')).toEqual({
       role: 'treeitem',
-      class: 'kind-ticket row',
+      class: 'kind-ticket row side-row',
       tabindex: '-1',
       'aria-level': '1',
-      'aria-setsize': '2',
+      'aria-setsize': '3',
       'aria-posinset': '1',
       'aria-expanded': 'true',
       'aria-label': 'Baum, Ticket 01 Ansicht prüfen, 1 braucht dich',
@@ -134,7 +139,7 @@ describe('SessionTree', () => {
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
     expect(attributesOf(html, 'data-key="s:a"')).toMatchObject({
-      class: 'kind-session row status-needs-you',
+      class: 'kind-session row side-row status-needs-you',
       tabindex: '-1',
       'aria-level': '2',
       'aria-setsize': '1',
@@ -150,7 +155,7 @@ describe('SessionTree', () => {
     // Ohne Kinder: kein Pfeil, kein aria-expanded; Subagents im Namen.
     const child = attributesOf(html, 'data-key="s:b"')
     expect(child).toMatchObject({
-      class: 'kind-session row status-running',
+      class: 'kind-session row side-row status-running',
       'aria-level': '3',
       'aria-label': 'Titel b, läuft, 2 Subagents'
     })
@@ -161,7 +166,7 @@ describe('SessionTree', () => {
 
     // „Ohne Ticket“: Überschrift mit Tooltip, ohne Punkt.
     expect(attributesOf(html, 'data-key="f:loose"')).toMatchObject({
-      class: 'kind-loose row',
+      class: 'kind-loose row side-row',
       'aria-level': '1',
       'aria-posinset': '2',
       'aria-label': 'Ohne Ticket'
@@ -172,7 +177,7 @@ describe('SessionTree', () => {
 
     // Die aktuelle Session trägt den Tabindex und aria-current.
     expect(attributesOf(html, 'data-key="s:c"')).toMatchObject({
-      class: 'current kind-session row status-free',
+      class: 'current kind-session row side-row status-free',
       tabindex: '0',
       'aria-current': 'true',
       'aria-level': '2'
@@ -180,7 +185,7 @@ describe('SessionTree', () => {
 
     // „n beendet“ ist zu.
     expect(attributesOf(html, 'data-key="fold:f:loose"')).toMatchObject({
-      class: 'kind-fold row',
+      class: 'kind-fold row side-row',
       tabindex: '-1',
       'aria-expanded': 'false',
       'aria-label': '1 beendete Session'
@@ -202,9 +207,9 @@ describe('SessionTree', () => {
     ]
     const html = await render()
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app'])
+    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app', 'f:terminals'])
     expect(attributesOf(html, 'data-key="f:hosted"')).toMatchObject({
-      class: 'kind-hosted row',
+      class: 'kind-hosted row side-row',
       'aria-level': '1',
       'aria-posinset': '2',
       'aria-label': 'In anderer App'
@@ -225,15 +230,15 @@ describe('SessionTree', () => {
   it('zeigt mehrere Tickets eines Features unter der Überschrift des Features', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
     board.tickets = [
-      { path: 'issues/02.md', feature: 'baum', number: '02', title: 'Zwei', sessions: ['b'] },
-      { path: 'issues/01.md', feature: 'baum', number: '01', title: 'Eins', sessions: ['a'] }
+      { path: entryPath('issues/02.md'), feature: 'baum', number: '02', title: 'Zwei', sessions: sids('b') },
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Eins', sessions: sids('a') }
     ]
     useSessionsStore().sessions = [session('a'), session('b', { status: 'needs-you' })]
     const html = await render()
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b'])
+    expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b', 'f:terminals'])
     expect(attributesOf(html, 'data-key="f:baum"')).toMatchObject({
-      class: 'kind-feature row',
+      class: 'kind-feature row side-row',
       'aria-label': 'Baum, 1 braucht dich'
     })
     expect(rowHtml(html, 'data-key="f:baum"')).toContain(

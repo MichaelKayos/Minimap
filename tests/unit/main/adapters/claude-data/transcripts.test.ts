@@ -7,6 +7,7 @@ import { readTranscriptSummary } from '@src/main/adapters/claude-data/jsonl-read
 import { watchTranscripts } from '@src/main/adapters/claude-data/transcripts'
 import { watchFolder } from '@src/main/adapters/claude-data/watch-folder'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { sid, sids } from '@tests/fakes/session-id'
 
 vi.mock('@src/main/adapters/claude-data/watch-folder', () => ({ watchFolder: vi.fn() }))
 vi.mock('@src/main/adapters/claude-data/jsonl-reader', () => ({ readTranscriptSummary: vi.fn() }))
@@ -25,7 +26,7 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
 
   const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
 
-  expect(index.modifiedAt('abc')).toBe(1_767_000_000_001.25)
+  expect(index.modifiedAt(sid('abc'))).toBe(1_767_000_000_001.25)
 })
 
 describe('Änderungen an den Dateien', () => {
@@ -57,13 +58,13 @@ describe('Änderungen an den Dateien', () => {
   it('erkennt ein Anhängen an dieselbe Datei, sonst nur neue Metadaten', async () => {
     const { index, update } = await watched()
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(10))).toBe('metadata')
-    expect(index.modifiedAt('abc')).toBe(10)
+    expect(index.modifiedAt(sid('abc'))).toBe(10)
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('append')
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(30, 2))).toBe('metadata')
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(15))).toBe('metadata')
     expect(update(['projekt', 'abc.jsonl'], transcript, false)).toBe('metadata')
-    expect(index.modifiedAt('abc')).toBeUndefined()
+    expect(index.modifiedAt(sid('abc'))).toBeUndefined()
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toBe('metadata')
   })
 
@@ -76,25 +77,25 @@ describe('Änderungen an den Dateien', () => {
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
     // Eine Datei, die die Session nicht mehr hat, verschwindet: Sie bleibt bei ihrer.
     expect(update(['anderes', 'abc.jsonl'], other, true)).toBe('metadata')
-    expect(index.modifiedAt('abc')).toBe(20)
+    expect(index.modifiedAt(sid('abc'))).toBe(20)
     expect(update(['projekt', 'abc.jsonl'], transcript, true)).toBe('metadata')
-    expect(index.modifiedAt('abc')).toBeUndefined()
-    await expect(index.historyOf('abc')).resolves.toEqual([])
+    expect(index.modifiedAt(sid('abc'))).toBeUndefined()
+    await expect(index.historyOf(sid('abc'))).resolves.toEqual([])
     expect(readHistoryFile).not.toHaveBeenCalled()
   })
 
   it('liest Zusammenfassung und Verlauf nach jeder Änderung neu', async () => {
     const { index, update } = await watched()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
-    await index.summaryOf('abc')
-    await index.summaryOf('abc')
-    await index.historyOf('abc')
-    await index.historyOf('abc')
+    await index.summaryOf(sid('abc'))
+    await index.summaryOf(sid('abc'))
+    await index.historyOf(sid('abc'))
+    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledOnce()
     expect(readHistoryFile).toHaveBeenCalledOnce()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(20))
-    await index.summaryOf('abc')
-    await index.historyOf('abc')
+    await index.summaryOf(sid('abc'))
+    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledTimes(2)
     expect(readHistoryFile).toHaveBeenCalledTimes(2)
   })
@@ -128,15 +129,15 @@ it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter
     const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
     writeFileSync(file, 'alt\n')
     update(['p', 'abc.jsonl'], file, false, { dev: 1, ino: 1, size: 4, mtimeMs: 1 } as Stats)
-    await index.historyOf('abc')
-    await index.historyOf('abc')
+    await index.historyOf(sid('abc'))
+    await index.historyOf(sid('abc'))
     expect(readHistoryFile).toHaveBeenCalledOnce()
 
     // Neu geschrieben; die Meldung des Wächters steht noch aus (unter macOS spürbar später).
     writeFileSync(file, 'neu und länger\n')
-    await index.historyOf('abc')
+    await index.historyOf(sid('abc'))
     expect(readHistoryFile).toHaveBeenCalledTimes(2)
-    await index.historyOf('abc')
+    await index.historyOf(sid('abc'))
     expect(readHistoryFile).toHaveBeenCalledTimes(2)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -161,21 +162,21 @@ it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', asyn
 
     writeFileSync(file, derived('eltern-alt'))
     update(parts, file, false, stats(1, 7, 100))
-    expect(await index.launchedFrom(['kind'])).toBe('eltern-alt')
+    expect(await index.launchedFrom(sids('kind'))).toBe('eltern-alt')
 
     // Gleiche Datei, nur gewachsen: Die erste Zeile bleibt, der Stand aus dem Speicher gilt.
     writeFileSync(file, derived('eltern-neu'))
     update(parts, file, false, stats(1, 7, 200))
-    expect(await index.launchedFrom(['kind'])).toBe('eltern-alt')
+    expect(await index.launchedFrom(sids('kind'))).toBe('eltern-alt')
 
     // Ersetzt (andere Datei-ID): Nun gilt die neue erste Zeile.
     update(parts, file, false, stats(1, 8, 300))
-    expect(await index.launchedFrom(['kind'])).toBe('eltern-neu')
+    expect(await index.launchedFrom(sids('kind'))).toBe('eltern-neu')
 
     // Gekürzt bei gleicher Datei-ID.
     writeFileSync(file, derived('eltern-kurz'))
     update(parts, file, false, stats(1, 8, 50))
-    expect(await index.launchedFrom(['kind'])).toBe('eltern-kurz')
+    expect(await index.launchedFrom(sids('kind'))).toBe('eltern-kurz')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

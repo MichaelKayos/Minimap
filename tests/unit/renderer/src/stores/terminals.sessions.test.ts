@@ -13,6 +13,8 @@ import { paneNumber } from '@src/shared/pane'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
+import { sid, sids } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -49,7 +51,7 @@ const beside = () => (mainView.panes.length > 1 ? byNumber().at(-1) : undefined)
 /** Die Felder von links nach rechts: welches das erste, welches das jüngste ist. */
 const order = (): string[] => mainView.panes.map(({ id }) => (id === base()?.id ? 'base' : 'beside'))
 /** Am Rand des aktiven Feldes loslassen. */
-const dropAt = (edge: 'left' | 'right', dropped: { sessionId: string } | { path: string }): void =>
+const dropAt = (edge: 'left' | 'right', dropped: { sessionId: SessionId } | { path: string }): void =>
   drag.dropAtEdge({ pane: mainView.activePane!, edge }, dropped)
 
 beforeEach(() => {
@@ -78,7 +80,7 @@ function dragStarted(kind: 'file' | 'session'): void {
 
 describe('Zurück ins Raster aus der Teilung', () => {
   it('behält die Anordnung hinter dem Raster; die Session kommt in ihr Feld zurück (app-rahmen/43)', async () => {
-    await store.open('a')
+    await store.open(sid('a'))
     showFileBeside('README.md')
     await vi.waitFor(() => expect(beside()).toBeDefined())
 
@@ -91,7 +93,7 @@ describe('Zurück ins Raster aus der Teilung', () => {
     expect(store.openIds).toEqual(['a'])
 
     // Dieselbe Session öffnet die Anordnung wieder, mit ihrem Feld aktiv; die Datei steht noch daneben.
-    await store.open('a')
+    await store.open(sid('a'))
     expect(mainView.activeTerminal).toBe('a')
     expect(beside()).toBeDefined()
     expect(mainView.isSplit).toBe(true)
@@ -101,11 +103,11 @@ describe('Zurück ins Raster aus der Teilung', () => {
 
 describe('/clear gibt der Session eine neue ID', () => {
   /** Wie der Hauptprozess die Session nach `/clear` meldet: unter neuer ID, die alte in `replaces`. */
-  const cleared = (location: Session['location'] = 'background') => session('a2', location, { replaces: ['a'] })
+  const cleared = (location: Session['location'] = 'background') => session('a2', location, { replaces: sids('a') })
 
   it('das Vollbild bleibt bei ihr, statt ins Raster zu gehen', async () => {
     store.syncWithSessions([session('a', 'app'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
 
     store.syncWithSessions([cleared(), session('b')])
     expect(mainView.activeTerminal).toBe('a2')
@@ -116,29 +118,29 @@ describe('/clear gibt der Session eine neue ID', () => {
   it('das Ende des alten attach führt danach nicht ins Raster und zeigt keinen Hinweis', async () => {
     store.follow()
     store.syncWithSessions([session('a', 'app')])
-    await store.open('a')
+    await store.open(sid('a'))
     store.syncWithSessions([cleared()])
 
     const exited = api.terminal.onExit.mock.calls.at(-1)![0] as (exit: TerminalExit) => void
-    exited({ sessionId: 'a', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false } })
+    exited({ sessionId: sid('a'), exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false } })
     expect(mainView.activeTerminal).toBe('a2')
     expect(notices.notice).toBeUndefined()
   })
 
   it('in der zweiten Hälfte bleibt ihr Terminal dort', async () => {
     store.syncWithSessions([session('a'), session('b', 'app')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
-    dropAt('right', { sessionId: 'b' })
+    dropAt('right', { sessionId: sid('b') })
 
-    store.syncWithSessions([session('a'), session('b2', 'background', { replaces: ['b'] })])
+    store.syncWithSessions([session('a'), session('b2', 'background', { replaces: sids('b') })])
     expect(beside()?.content).toEqual({ kind: 'session', id: 'b2', reading: false })
     expect(base()?.content).toEqual({ kind: 'session', id: 'a', reading: false })
   })
 
   it('ist die neue ID schon offen, bleibt die Kachel einmal', async () => {
     store.syncWithSessions([session('a', 'app')])
-    await store.open('a')
+    await store.open(sid('a'))
     // Erst ohne Verbindung zur alten: als eigene Session im Hintergrund.
     store.syncWithSessions([session('a', 'app'), session('a2')])
     store.syncWithSessions([cleared()])
@@ -151,11 +153,11 @@ describe('/clear gibt der Session eine neue ID', () => {
 describe('Session an den Rand ziehen', () => {
   it('eine Session außerhalb des Hintergrunds ergibt in der Hälfte die Leseansicht', async () => {
     store.syncWithSessions([session('a'), session('b', 'terminal'), session('c', 'nowhere')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
     expect(drag.zonesShown).toBe(true)
 
-    dropAt('left', { sessionId: 'b' })
+    dropAt('left', { sessionId: sid('b') })
     expect(mainView.activePane).toBe(beside()?.id)
     expect(order()).toEqual(['beside', 'base'])
     expect(beside()).toMatchObject({
@@ -170,35 +172,35 @@ describe('Session an den Rand ziehen', () => {
 
   it('auch eine beendete Session (Ort „nirgends“) öffnet sich zum Lesen', async () => {
     store.syncWithSessions([session('a'), session('c', 'nowhere')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
-    dropAt('right', { sessionId: 'c' })
+    dropAt('right', { sessionId: sid('c') })
     expect(beside()?.content).toEqual({ kind: 'session', id: 'c', reading: true })
   })
 
   it('eine Session im Hintergrund bekommt in der Hälfte ihr Terminal', async () => {
     store.syncWithSessions([session('a'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
-    dropAt('right', { sessionId: 'b' })
+    dropAt('right', { sessionId: sid('b') })
     expect(beside()?.content).toEqual({ kind: 'session', id: 'b', reading: false })
     expect(store.openIds).toContain('b')
   })
 
   it('die Session, die schon im Vollbild ist, lässt sich nicht noch einmal daneben legen', async () => {
     store.syncWithSessions([session('a')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
-    dropAt('right', { sessionId: 'a' })
+    dropAt('right', { sessionId: sid('a') })
     expect(beside()).toBeUndefined()
   })
 
   it('aus dem Popup gewählt, teilt sie genauso', async () => {
     store.syncWithSessions([session('a'), session('b', 'terminal')])
-    await store.open('a')
+    await store.open(sid('a'))
     drag.openPicker()
     expect(drag.pickerOpen).toBe(true)
-    drag.chooseSessionAtEdge('left', 'b')
+    drag.chooseSessionAtEdge('left', sid('b'))
     expect(drag.pickerOpen).toBe(false)
     expect(beside()?.content).toEqual({ kind: 'session', id: 'b', reading: true })
     expect(order()).toEqual(['beside', 'base'])
@@ -208,13 +210,13 @@ describe('Session an den Rand ziehen', () => {
 describe('Felder in zwei Richtungen und am äußeren Rand (app-rahmen/38)', () => {
   it('Datei unter ein Feld, Session an den äußeren Rand: drei Felder, das neue ist aktiv', async () => {
     store.syncWithSessions([session('a'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('file')
     drag.dropAtEdge({ pane: mainView.activePane!, edge: 'bottom' }, { path: 'docs/b.md' })
     expect(mainView.layout?.root).toMatchObject({ direction: 'column' })
     expect(mainView.activeFile).toBe('docs/b.md')
     dragStarted('session')
-    drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: 'b' })
+    drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: sid('b') })
     expect(mainView.layout?.root).toMatchObject({ direction: 'row', shares: [50, 50] })
     expect(mainView.panes.map(({ content }) => content)).toEqual([
       { kind: 'session', id: 'b', reading: false },
@@ -227,24 +229,24 @@ describe('Felder in zwei Richtungen und am äußeren Rand (app-rahmen/38)', () =
 
   it('„Session wählen“ im leeren Feld: Die Session kommt hinein; eine schon offene wird nur aktiv', async () => {
     store.syncWithSessions([session('a'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
     void mainView.navigate({ type: 'split', edge: 'right' })
     drag.openPicker('p2', 'into')
-    drag.chooseSessionInto('b')
+    drag.chooseSessionInto(sid('b'))
     expect(drag.pickerOpen).toBe(false)
     expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'b', reading: false })
     void mainView.navigate({ type: 'split', edge: 'bottom' })
     drag.openPicker(undefined, 'into')
-    drag.chooseSessionInto('a')
+    drag.chooseSessionInto(sid('a'))
     expect(mainView.contentOf('p3')).toBeUndefined()
     expect(mainView.activePane).toBe('p1')
   })
 
   it('✕ eines Feldes gibt den Platz an den Nachbarn; die Session bleibt angehängt', async () => {
     store.syncWithSessions([session('a'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
     dragStarted('session')
-    dropAt('right', { sessionId: 'b' })
+    dropAt('right', { sessionId: sid('b') })
     await store.closePane('p2')
     expect(mainView.panes).toHaveLength(1)
     expect(mainView.activeTerminal).toBe('a')
@@ -288,52 +290,53 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
   it('gewählt öffnet er den Dialog nur, wenn das gerade geht', () => {
     sessionMenu.follow()
     const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: {
-      sessionId: string
+      sessionId: SessionId
       action: string
     }) => void
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
-    chosen({ sessionId: 't', action: 'session-rename' })
+    chosen({ sessionId: sid('t'), action: 'session-rename' })
     expect(dialogs.open).toBeUndefined()
-    chosen({ sessionId: 'f', action: 'session-rename' })
+    chosen({ sessionId: sid('f'), action: 'session-rename' })
     expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 'f' })
   })
 })
 
-describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
+describe('„In Session einfügen“ für die aktive Session', () => {
   const canInsert = (): boolean => (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
   const chosen = (path: string): void => (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
 
-  it('ist die Datei in der zweiten Hälfte aktiv, ist der Eintrag aus; ein Klick in die Session schaltet ihn ein', async () => {
+  // app-rahmen/39, Nacharbeit 2026-12-10: Eine Datei im aktiven Feld lässt die Session aktiv.
+  it('ist die Datei im zweiten Feld aktiv, geht der Text in die zuletzt aktive Session, und der Eintrag nennt sie', async () => {
     entryMenu.follow()
-    await store.open('a')
+    await store.open(sid('a'))
     const insert = vi.fn()
-    entryMenu.setInsertable('a', insert)
+    entryMenu.setInsertable(sid('a'), insert)
     showFileBeside('README.md')
     expect(mainView.activePane).toBe(beside()?.id)
 
     entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
-    expect(canInsert()).toBe(false)
-    chosen('src/b.md')
-    expect(insert).not.toHaveBeenCalled()
-
-    mainView.activate(base()?.id)
-    entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
     expect(canInsert()).toBe(true)
+    expect(api.explorer.showMenu.mock.calls.at(-1)![0]).toHaveProperty('insertTitle')
     chosen('src/b.md')
     expect(insert).toHaveBeenCalledExactlyOnceWith('@src/b.md ')
+
+    // Ohne Pfad zum Einfügen ist der Eintrag aus und nennt keine Session.
+    entryMenu.showEntryMenu('src/b.md', undefined, true)
+    expect(canInsert()).toBe(false)
+    expect(api.explorer.showMenu.mock.calls.at(-1)![0]).not.toHaveProperty('insertTitle')
   })
 
   it('mit zwei Terminals geht der Text in das der aktiven Hälfte', async () => {
     entryMenu.follow()
     store.syncWithSessions([session('a'), session('b')])
-    await store.open('a')
+    await store.open(sid('a'))
     const first = vi.fn()
     const second = vi.fn()
-    entryMenu.setInsertable('a', first)
-    entryMenu.setInsertable('b', second)
+    entryMenu.setInsertable(sid('a'), first)
+    entryMenu.setInsertable(sid('b'), second)
     dragStarted('session')
-    dropAt('right', { sessionId: 'b' })
+    dropAt('right', { sessionId: sid('b') })
     expect(mainView.activePane).toBe(beside()?.id)
 
     expect(entryMenu.insertText('x')).toBe(true)
@@ -345,13 +348,15 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     expect(first).toHaveBeenCalledWith('y')
   })
 
-  it('ohne Terminal in der aktiven Hälfte (Leseansicht) gibt es kein Ziel', async () => {
+  it('mit einer Leseansicht im aktiven Feld geht der Text in die zuletzt aktive Session', async () => {
     store.syncWithSessions([session('a'), session('b', 'terminal')])
-    await store.open('a')
-    entryMenu.setInsertable('a', vi.fn())
+    await store.open(sid('a'))
+    const insert = vi.fn()
+    entryMenu.setInsertable(sid('a'), insert)
     dragStarted('session')
-    dropAt('right', { sessionId: 'b' })
-    expect(entryMenu.insertText('x')).toBe(false)
+    dropAt('right', { sessionId: sid('b') })
+    expect(entryMenu.insertText('x')).toBe(true)
+    expect(insert).toHaveBeenCalledExactlyOnceWith('x')
   })
 })
 
@@ -375,7 +380,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
     vi.useFakeTimers()
     api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
-    await store.open('a')
+    await store.open(sid('a'))
     await sessionMenu.stop(session('a'))
     expect(notices.stopNotice).toMatchObject({ sessionId: 'a', success: true })
 
@@ -391,7 +396,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
   it('geht die Maus weg, läuft die Zeit erst dann ab', async () => {
     vi.useFakeTimers()
     api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
-    await store.open('a')
+    await store.open(sid('a'))
     await sessionMenu.stop(session('a'))
     notices.hold('pointer', true)
     vi.advanceTimersByTime(20_000)
@@ -407,7 +412,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
   it('ohne Maus verschwindet er nach 5 s von selbst', async () => {
     vi.useFakeTimers()
     api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
-    await store.open('a')
+    await store.open(sid('a'))
     await sessionMenu.stop(session('a'))
     vi.advanceTimersByTime(5_100)
     expect(notices.stopNotice).toBeUndefined()
@@ -418,7 +423,7 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
   /** Das Terminal `a` in `p1`, rechts daneben die Datei `x.md` in `p2`. */
   async function twoPanes(): Promise<void> {
     store.syncWithSessions([session('a')])
-    await store.open('a')
+    await store.open(sid('a'))
     void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
   }
   const paneDragStarted = (pane: string): void => {
@@ -485,7 +490,7 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
       ['p1', 'session']
     ])
     dragStarted('session')
-    drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: 'a' })
+    drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: sid('a') })
     expect(contents()).toEqual([
       ['p1', 'session'],
       ['p2', 'file']

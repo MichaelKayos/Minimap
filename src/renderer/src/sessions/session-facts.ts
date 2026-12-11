@@ -11,7 +11,7 @@ import { connectingLine, failureLine, isComplete, stepLine, type Build } from '.
 import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Session): boolean {
+export function canOpen(session: Pick<Session, 'location'>): boolean {
   return session.location !== undefined
 }
 
@@ -22,9 +22,12 @@ export function isStarting(build: Build | undefined): boolean {
 
 /**
  * Der Aufbau scheiterte. `startFailed`: Die neue Session ohne ID scheiterte
- * schon beim Start, bevor es einen Aufbau mit ID gab.
+ * schon beim Start, bevor es einen Aufbau mit ID gab. Wartet die Vorbereitung
+ * auf Zustimmung (Q34), steht das wie ein Fehler im Aufbau und im Start („setup-approval“);
+ * gescheitert ist sie nicht.
  */
 export function hasFailed(build: Build | undefined, startFailed: boolean): boolean {
+  if (build?.steps.some((step) => step.state === 'asking')) return false
   return build?.failure !== undefined || startFailed
 }
 

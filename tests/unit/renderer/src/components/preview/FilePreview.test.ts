@@ -1,62 +1,16 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
-import type { FilePreview as Preview } from '@src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
+import { worker } from './file-preview-worker.testutil'
+import { open, text } from './file-preview.testutil'
 
-// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
-// Ein Test kann ihm ein Ergebnis vorgeben, dann antwortet er sofort.
-const worker = vi.hoisted(() => ({ html: undefined as ((job: { kind: string }) => string) | undefined }))
-vi.mock('@src/renderer/src/preview/renderer', () => ({
-  createRenderer: (done: (job: { kind: string }, result: { html?: string }) => void) => ({
-    render: (job: { kind: string }) => {
-      if (worker.html) done(job, { html: worker.html(job) })
-    },
-    close: vi.fn()
-  })
-}))
-
-// Eine offene Ansicht hört auf Tasten des Fensters: Jeder Test räumt seine weg.
-const views: { unmount(): void }[] = []
-afterEach(() => {
-  for (const view of views.splice(0)) view.unmount()
-  worker.html = undefined
-  vi.useRealTimers()
-})
-
-const text = (value: string, hash = 'h1', truncated = false): Preview => ({
-  kind: 'text',
-  text: value,
-  truncated,
-  hash
-})
-
-interface Options {
-  path?: string
-  props?: Record<string, unknown>
-  attach?: boolean
-}
-
-async function open(preview: Preview, { path = 'docs/notiz.txt', props = {}, attach = false }: Options = {}) {
-  const mounted = mountWithApp(FilePreview, {
-    props: { path, pane: 'p1', ...props },
-    stubs: { CanvasView: true, MarkdownView: true },
-    attach
-  })
-  views.push(mounted.wrapper)
-  const slot = (props['pane'] as string | undefined) ?? 'p1'
-  const send = async (next: Preview) => {
-    mounted.api.emit('preview.update', { slot, path, preview: next })
-    await flushPromises()
-  }
-  await send(preview)
-  const area = () => mounted.wrapper.get('textarea').element as HTMLTextAreaElement
-  return { ...mounted, send, area }
-}
+// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt (`file-preview-worker.testutil.ts`).
+vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
 
@@ -236,6 +190,32 @@ describe('FilePreview', () => {
       await wrapper.get('.nothing button').trigger('click')
       await flushPromises()
       expect(wrapper.get('[role="alert"]').text()).toBe('Ließ sich nicht öffnen: Kein Programm')
+    })
+
+    it('sperrt den Knopf mit „Wird geöffnet …“, solange das Standardprogramm startet', async () => {
+      const { wrapper, api } = await open({ kind: 'none' })
+      let finish: (reason: string | null) => void = () => undefined
+      api.preview.openFile.mockReturnValue(new Promise<string | null>((resolve) => (finish = resolve)))
+      const button = () => wrapper.get('.nothing button')
+      await button().trigger('click')
+      expect(button().attributes('disabled')).toBeDefined()
+      expect(button().attributes('aria-busy')).toBe('true')
+      expect(button().text()).toBe('Wird geöffnet …')
+      await button().trigger('click')
+      expect(api.preview.openFile).toHaveBeenCalledTimes(1)
+      finish(null)
+      await flushPromises()
+      expect(button().attributes('disabled')).toBeUndefined()
+      expect(button().attributes('aria-busy')).toBeUndefined()
+      expect(button().text()).toBe('Im Standardprogramm öffnen')
+    })
+
+    it('sperrt auch den Knopf im Hinweis bei nur dem Anfang einer Datei', async () => {
+      const { wrapper, api } = await open(text('Anfang', 'h1', true))
+      api.preview.openFile.mockReturnValue(new Promise(() => undefined))
+      await wrapper.get('p.banner button').trigger('click')
+      expect(wrapper.get('p.banner button').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('p.banner button').text()).toBe('Wird geöffnet …')
     })
 
     it('weist bei nur dem Anfang einer Datei darauf hin und bietet kein Textfeld', async () => {
@@ -465,134 +445,6 @@ describe('FilePreview', () => {
       wrapper.unmount()
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DELAY_MS * 2)
       expect(api.preview.save).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('HTML', () => {
-    const page = (fields: Partial<Extract<Preview, { kind: 'text' }>> = {}): Preview => ({
-      ...(text('<p>Hallo</p>') as Extract<Preview, { kind: 'text' }>),
-      frameUrl: 'minimap-preview://t/?v=1',
-      ...fields
-    })
-    const tooLarge: Preview = {
-      kind: 'text',
-      text: '<p>Hallo</p>',
-      truncated: true,
-      hash: 'h1',
-      tooLargeToRender: true
-    }
-    // Den Rahmen lädt die Vorschau erst bei Bedarf nach.
-    const loaded = async () => {
-      await vi.dynamicImportSettled()
-      await flushPromises()
-    }
-    const frame = (wrapper: { find(selector: string): { exists(): boolean } }) => wrapper.find('iframe')
-    const openPage = async (preview: Preview = page(), props: Record<string, unknown> = {}) => {
-      const opened = await open(preview, { path: 'docs/seite.html', props })
-      await loaded()
-      return opened
-    }
-    const request = (address: string, slot = 'p1', path = 'docs/seite.html') => ({ slot, path, address })
-
-    it('zeigt die Datei gerendert in einem abgeschotteten Rahmen', async () => {
-      const { wrapper } = await openPage()
-      const iframe = wrapper.get('iframe')
-      expect(iframe.attributes('src')).toBe('minimap-preview://t/?v=1')
-      expect(iframe.attributes('sandbox')).toBe('allow-scripts allow-forms')
-      expect(iframe.attributes('referrerpolicy')).toBe('no-referrer')
-      expect(iframe.attributes('allow')).toBeUndefined()
-      expect(iframe.attributes('title')).toBe('Gerenderte Seite seite.html')
-      expect(wrapper.find('textarea').exists()).toBe(false)
-    })
-
-    it('wechselt zum Quelltext und zurück, auch bei .htm', async () => {
-      const { wrapper } = await open(page(), { path: 'docs/seite.HTM' })
-      await loaded()
-      const [rendered, source] = wrapper.findAll('.modes button')
-      await source!.trigger('click')
-      expect(frame(wrapper).exists()).toBe(false)
-      expect(wrapper.get('textarea').element.value).toBe('<p>Hallo</p>')
-      await rendered!.trigger('click')
-      await loaded()
-      expect(frame(wrapper).exists()).toBe(true)
-    })
-
-    it('lädt mit jeder neuen Adresse neu', async () => {
-      const { wrapper, send } = await openPage()
-      await send(page({ text: '<p>Neu</p>', hash: 'h2', frameUrl: 'minimap-preview://t/?v=2' }))
-      expect(wrapper.get('iframe').attributes('src')).toBe('minimap-preview://t/?v=2')
-    })
-
-    it('sagt im Rahmen nicht, dass nur der Anfang da ist', async () => {
-      const { wrapper } = await openPage(page({ truncated: true }))
-      expect(frame(wrapper).exists()).toBe(true)
-      expect(wrapper.text()).not.toContain('nur der Anfang')
-    })
-
-    it('zeigt bei einer zu großen Datei „Keine Vorschau“ mit Grund; der Quelltext bleibt lesbar', async () => {
-      const { wrapper, api } = await openPage(tooLarge)
-      expect(frame(wrapper).exists()).toBe(false)
-      expect(wrapper.get('.nothing h2').text()).toBe('Keine Vorschau')
-      expect(wrapper.get('.nothing .notice').text()).toBe('Die Datei ist größer als 20 MB.')
-      await wrapper.get('.nothing button').trigger('click')
-      expect(api.preview.openFile).toHaveBeenCalledWith('docs/seite.html')
-
-      await wrapper.findAll('.modes button')[1]!.trigger('click')
-      expect(wrapper.find('.nothing').exists()).toBe(false)
-      expect(wrapper.text()).toContain('nur der Anfang')
-      expect(wrapper.get('pre.code').text()).toBe('<p>Hallo</p>')
-    })
-
-    it('zeigt einen Link nach außen erst als Leiste und öffnet ihn auf Knopfdruck', async () => {
-      const { wrapper, api } = await openPage()
-      api.emit('preview.linkRequested', request('https://example.org/a'))
-      await flushPromises()
-      const bar = wrapper.get('.link-request')
-      expect(bar.text()).toContain('Die Seite möchte https://example.org/a öffnen.')
-      expect(api.app.openExternal).not.toHaveBeenCalled()
-
-      api.emit('preview.linkRequested', request('https://example.org/b'))
-      await flushPromises()
-      expect(wrapper.get('.link-request').text()).toContain('https://example.org/b')
-
-      await wrapper.get('.link-request button.open').trigger('click')
-      expect(api.app.openExternal).toHaveBeenCalledExactlyOnceWith({ url: 'https://example.org/b' })
-      expect(wrapper.find('.link-request').exists()).toBe(false)
-    })
-
-    it('schließt die Leiste, ohne etwas zu öffnen', async () => {
-      const { wrapper, api } = await openPage()
-      api.emit('preview.linkRequested', request('https://example.org/a'))
-      await flushPromises()
-      await wrapper.get('.link-request button.dismiss').trigger('click')
-      expect(wrapper.find('.link-request').exists()).toBe(false)
-      expect(api.app.openExternal).not.toHaveBeenCalled()
-    })
-
-    it('beachtet Anfragen der anderen Hälfte und anderer Dateien nicht', async () => {
-      const { wrapper, api } = await openPage(page(), { pane: 'p2' })
-      api.emit('preview.linkRequested', request('https://example.org/a', 'p1'))
-      api.emit('preview.linkRequested', request('https://example.org/a', 'p2', 'docs/andere.html'))
-      await flushPromises()
-      expect(wrapper.find('.link-request').exists()).toBe(false)
-      api.emit('preview.linkRequested', request('https://example.org/a', 'p2'))
-      await flushPromises()
-      expect(wrapper.find('.link-request').exists()).toBe(true)
-    })
-
-    it('räumt die Leiste beim Wechsel zum Quelltext und meldet sich beim Schließen ab', async () => {
-      const { wrapper, api } = await openPage()
-      api.emit('preview.linkRequested', request('https://example.org/a'))
-      await flushPromises()
-      await wrapper.findAll('.modes button')[1]!.trigger('click')
-      expect(wrapper.find('.link-request').exists()).toBe(false)
-      await wrapper.findAll('.modes button')[0]!.trigger('click')
-      await loaded()
-      expect(frame(wrapper).exists()).toBe(true)
-      expect(wrapper.find('.link-request').exists()).toBe(false)
-      expect(api.listeners('preview.linkRequested')).toBe(1)
-      wrapper.unmount()
-      expect(api.listeners('preview.linkRequested')).toBe(0)
     })
   })
 })

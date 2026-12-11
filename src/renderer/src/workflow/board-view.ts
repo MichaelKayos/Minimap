@@ -15,7 +15,8 @@ import {
   type SessionPhase,
   type TicketSessionState
 } from '../../../shared/workflow/board'
-import { commandForKey, uiCommands, type KeyPress } from '../../../shared/commands'
+import { commandForKey, uiCommands } from '../../../shared/commands'
+import { type KeyPress } from '../../../shared/command-keys'
 import type { HostInfo } from '../../../shared/host'
 import type { Messages } from '../../../shared/i18n'
 import type { Feature, Ticket, WorkflowColumn, WorkflowConfig } from '../../../shared/workflow/model'

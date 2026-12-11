@@ -11,6 +11,7 @@ import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { contract } from '@src/shared/contract'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -54,6 +55,7 @@ const SidePanelStub = defineComponent({
 const stubs = {
   SessionTile: TileStub,
   TerminalPane: true,
+  ShellTerminal: true,
   StartTerminal: true,
   FileExplorer: true,
   ProjectSetup: true,
@@ -249,6 +251,34 @@ describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
     expect(shown(wrapper)).toEqual(all)
   })
 
+  it('Shells stehen als eigener Block hinter den Sessions, zählen nicht und fallen unter jeden Filter (terminal/42)', async () => {
+    const { wrapper } = await view()
+    useShellsStore().shells = [
+      { id: '1', state: 'open', connected: true, folder: '/projekte/demo' },
+      { id: '2', state: 'open', connected: true, folder: '/projekte/demo' }
+    ]
+    await nextTick()
+    const tiles = wrapper.findAll('.raster > article')
+    expect(tiles.map((tile) => tile.classes('shell'))).toEqual([false, false, false, true, true])
+    // Gleiche Titel: die zweite mit Nummer (terminal/47, Entscheidung 19).
+    expect(tiles.slice(3).map((tile) => tile.get('.open-session').text())).toEqual([
+      'Terminal · demo',
+      'Terminal · demo (2)'
+    ])
+    const counts = wrapper.get('ul[aria-label="Sessions je Status"]')
+    expect(counts.findAll('li').map((li) => li.text())).toEqual(['1 braucht dich', '2 frei', '0 laufen'])
+    await counter(wrapper, 'braucht dich').trigger('click')
+    expect(shown(wrapper)).toEqual(['Review'])
+  })
+
+  it('ohne Sessions stehen die Shells trotzdem im Raster (terminal/42)', async () => {
+    const { wrapper } = await view([])
+    useShellsStore().shells = [{ id: '1', state: 'open', connected: true }]
+    await nextTick()
+    expect(wrapper.get('.raster').classes()).not.toContain('empty')
+    expect(wrapper.findAll('.raster > article.shell')).toHaveLength(1)
+  })
+
   it('Esc im Raster hebt den Filter auf und gibt dem Zähler den Fokus', async () => {
     const { wrapper } = await view()
     await counter(wrapper, 'braucht dich').trigger('click')
@@ -354,11 +384,16 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(document.activeElement?.textContent).toBe('Live')
   })
 
-  it('eine Kachel öffnet ihre Session', async () => {
-    const { wrapper, terminals } = await view()
-    const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
+  it('eine Kachel öffnet ihre Session in der Detailansicht und behält den Workspace', async () => {
+    const { wrapper } = await view()
+    const main = useViewStore()
+    await main.open({ kind: 'file', path: 'a.md' })
+    await main.park()
+    const workspace = main.parked
     await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
-    expect(openSession).toHaveBeenCalledWith(finished)
+    expect(main.view.kind).toBe('detail')
+    expect(main.activeTerminal).toBe(finished.id)
+    expect(main.arrangement).toBe(workspace)
   })
 })
 
@@ -434,6 +469,32 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     await flushPromises()
     expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+})
+
+describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/46)', () => {
+  const press = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    window.dispatchEvent(event)
+    return event
+  }
+
+  it('Strg+Umschalt+T öffnet genau eine Shell', async () => {
+    await view()
+    const event = press({ key: 'T', ctrlKey: true, shiftKey: true })
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
+    press({ key: 'Dead', code: 'Backquote', ctrlKey: true, shiftKey: true })
+    press({ key: 't', ctrlKey: true })
+    press({ key: 'T', ctrlKey: true, shiftKey: true, repeat: true })
+    expect(useShellsStore().shells).toHaveLength(1)
+  })
+
+  it('der Eintrag im Menü öffnet eine Shell', async () => {
+    const { api } = await view()
+    api.emit('app.commandRequested', 'new-terminal')
+    expect(useShellsStore().shells).toHaveLength(1)
   })
 })
 

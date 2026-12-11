@@ -27,6 +27,7 @@ import {
   type BoardFilter
 } from '@src/renderer/src/workflow/board-view'
 import { config, standardTickets, ticket } from '../components/workflow/workflow-fixture'
+import { sids } from '@tests/fakes/session-id'
 
 const text = messagesFor('de').workflow
 const noFilter: BoardFilter = { query: '', openOnly: false, attention: undefined, showArchived: false }
@@ -189,7 +190,7 @@ describe('hintsOf mit den Texten des Boards', () => {
           { label: 'b', checked: false }
         ],
         references: ['README.md'],
-        sessions: ['s1', 's2']
+        sessions: sids('s1', 's2')
       }),
       text.board
     )

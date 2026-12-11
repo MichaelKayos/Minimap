@@ -5,8 +5,9 @@ import type { View } from '@src/renderer/src/frame/view-history'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import SplitSessionButton from '@src/renderer/src/components/sessions/SplitSessionButton.vue'
+import { sid } from '@tests/fakes/session-id'
 
-const base: View = openView({ kind: 'session', id: 'a', reading: false })
+const base: View = openView({ kind: 'session', id: sid('a'), reading: false })
 
 function mountButton(props: { disabled?: boolean; pane?: string } = {}) {
   const mounted = mountWithApp(SplitSessionButton, { props })

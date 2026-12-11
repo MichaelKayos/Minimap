@@ -33,7 +33,7 @@ afterEach(() => {
   mounted = undefined
 })
 
-async function view() {
+async function view(realSidebar = false) {
   const pinia = createPinia()
   setActivePinia(pinia)
   vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
@@ -44,7 +44,7 @@ async function view() {
       newSession: { choices: () => Promise.resolve({ folder: '' }) }
     },
     pinia,
-    stubs,
+    stubs: { ...stubs, SidePanel: !realSidebar, Teleport: false },
     attach: true
   })
   mounted = wrapper
@@ -73,22 +73,17 @@ describe('EnvironmentView: Schublade und Fokus im Arbeitsbereich (app-rahmen/51)
     expect(document.activeElement).toBe(wrapper.get('.overview h1').element)
   })
 
-  it('eine Session aus dem Baum: ohne Terminal im Feld geht der Fokus an den Knopf', async () => {
-    const { terminals, drawer } = await narrowView()
-    // Im Vollbild wechselt die gemeinsame Leiste; die Vorschau ist hier ein Stub ohne Ziel für den Fokus.
+  it('eine Session aus dem Baum öffnet die Detailansicht und schließt die Schublade', async () => {
+    const { wrapper, drawer } = await narrowView()
     void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
     drawer.open = true
-    const switchSession = vi.spyOn(terminals, 'switchSession').mockResolvedValue()
-    const button = document.createElement('button')
-    document.body.append(button)
-    drawer.handleFocus(() => button.focus())
-    useSidebarActions().open(review)
+    await useSidebarActions().open(review)
     await flushPromises()
-    expect(switchSession).toHaveBeenCalledWith(review)
+    expect(useViewStore().view.kind).toBe('detail')
+    expect(useViewStore().activeTerminal).toBe(review.id)
     expect(drawer.visible).toBe(false)
-    expect(document.activeElement).toBe(button)
-    button.remove()
+    expect(document.activeElement).toBe(wrapper.get('.item-detail .field').element)
   })
 
   it('ohne offene Schublade setzt Schließen keine Marke', async () => {
@@ -108,4 +103,28 @@ describe('EnvironmentView: Schublade und Fokus im Arbeitsbereich (app-rahmen/51)
     expect(drawer.visible).toBe(false)
     expect(focusToggle).toHaveBeenCalledOnce()
   })
+})
+
+it('der Workspace-Eintrag zählt die behaltenen Felder und stellt dieselbe Anordnung wieder her', async () => {
+  const { wrapper } = await view(true)
+  const main = useViewStore()
+  await main.open({ kind: 'file', path: 'a.md' })
+  await main.open({ kind: 'file', path: 'b.md' })
+  await flushPromises()
+  const workspace = main.arrangement
+  const pane = wrapper.get(`[data-pane="${main.activePane}"]`).element
+  main.toggleMaximized()
+  await main.showDetail({ kind: 'file', path: 'b.md' })
+  await flushPromises()
+  expect(main.maximized).toBeUndefined()
+  expect(wrapper.get('.item-detail .field').element).toBe(pane)
+  const row = wrapper.get('.views .view-row')
+  expect(row.get('.name').text()).toBe('Workspace')
+  expect(row.get('.count').text()).toBe('2')
+  await row.trigger('click')
+  await flushPromises()
+  expect(main.view.kind).toBe('open')
+  expect(main.arrangement).toBe(workspace)
+  expect(wrapper.get(`[data-pane="${main.activePane}"]`).element).toBe(pane)
+  expect(row.attributes('aria-current')).toBe('page')
 })

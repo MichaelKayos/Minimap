@@ -7,7 +7,8 @@
  * Wortsprünge der Eingabezeile, und die gehört der Eingabe. Dort wirken nur die
  * Knöpfe und die Maustasten.
  */
-import { commandKeys, keyLabel } from '../../../shared/commands'
+import { commandKeys } from '../../../shared/commands'
+import { keyLabel } from '../../../shared/command-keys'
 import type { HostInfo } from '../../../shared/host'
 
 type Direction = 'back' | 'forward'

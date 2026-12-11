@@ -8,6 +8,7 @@ import {
   MAX_EPIC_DESCRIPTION,
   MAX_EPIC_TITLE,
   MAX_EPICS,
+  MAX_WORKTREE_LOCATION,
   MAX_PROMPT_TEMPLATE
 } from '../workflow/config'
 import {
@@ -44,7 +45,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import { bytes, entry, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -90,7 +91,9 @@ const config = schemaOf<WorkflowConfig>()(
         })
       ),
       v.maxLength(MAX_EPICS)
-    )
+    ),
+    worktreeDefault: v.boolean(),
+    worktreeLocation: text(MAX_WORKTREE_LOCATION)
   })
 )
 
@@ -152,7 +155,7 @@ const templateContent = schemaOf<TemplateContent>()(
 const rootProblem = schemaOf<RootProblem>()(v.picklist(['invalid', 'outside', 'missing', 'not-folder', 'unreadable']))
 
 const ticket = v.object({
-  path: v.string(),
+  path: entry,
   feature: v.string(),
   number: v.string(),
   title: v.string(),
@@ -164,14 +167,16 @@ const ticket = v.object({
   blockedBy: v.array(v.string()),
   criteria: v.array(v.object({ checked: v.boolean(), label: v.string() })),
   references: v.array(v.string()),
-  sessions: v.array(v.string()),
+  sessions: v.array(sessionId),
   archivedFrom: v.string(),
   resolvedFrom: v.string(),
   sunsetFrom: v.string(),
   sections: v.array(v.object({ heading: v.string(), body: v.string() })),
   comments: v.string(),
   markdown: v.string(),
-  hash: v.string()
+  hash: v.string(),
+  /** Der Worktree, aus dem diese Fassung stammt (worktree-management/12). */
+  worktree: v.optional(v.string())
 })
 
 const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
@@ -182,7 +187,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
     features: v.array(
       v.object({
         id: v.string(),
-        path: v.string(),
+        path: entry,
         title: v.string(),
         description: v.string(),
         hasSpec: v.boolean(),
@@ -191,7 +196,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         sunset: v.boolean(),
         sunsetReason: v.string(),
         epic: v.string(),
-        sessions: v.array(v.string()),
+        sessions: v.array(sessionId),
         specHash: v.string()
       })
     ),
@@ -327,7 +332,8 @@ const seedEntries = schemaOf<SeedEntry[]>()(
  * Ordner eines Features und die Session soll ans Feature selbst.
  */
 export interface PendingLink {
-  sessionId: string
+  /** Die Marke `SessionId`, wie das Schema `sessionId` sie liest. */
+  sessionId: v.InferOutput<typeof sessionId>
   path: string
   stage?: string | undefined
   feature?: true | undefined
@@ -355,7 +361,7 @@ type StoreInRepoResult =
 const pendingLinks = schemaOf<PendingLink[]>()(
   v.array(
     v.object({
-      sessionId: v.string(),
+      sessionId,
       path: v.string(),
       stage: v.optional(v.string()),
       feature: v.optional(v.literal(true))
@@ -435,6 +441,27 @@ export const workflow = {
     in: v.object({ ticket: filledPath, src: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1_000)) }),
     out: ticketImageFile,
     reads: true
+  }),
+  /**
+   * „Datei öffnen“ eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/12): öffnet diese Datei mit dem Programm des Systems.
+   * Welche Datei, bestimmt der Hauptprozess, nie die Seite. `main`: Es gilt die
+   * im Hauptordner, die Seite zeigt sie selbst; `failed`: Das System öffnete sie nicht.
+   */
+  openTicketFile: request('workflow.open-ticket-file', {
+    in: v.object({ path: filledPath }),
+    out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
+  }),
+  /**
+   * Klick auf ein Bild eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/12): öffnet das Bild aus deren Ordner mit dem Programm
+   * des Systems. `src` wie bei `ticketImage`; die Datei bestimmt der
+   * Hauptprozess. `main` und `failed` wie bei `openTicketFile`; `failed` auch,
+   * wenn das Bild dort nicht als Bild im Ordner liegt.
+   */
+  openTicketImage: request('workflow.open-ticket-image', {
+    in: v.object({ ticket: filledPath, src: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1_000)) }),
+    out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
   }),
   /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
   createFeature: request('workflow.create-feature', {

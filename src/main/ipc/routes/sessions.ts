@@ -22,6 +22,7 @@ import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import { showTerminalElsewhere } from './terminal'
 import { environmentPathIn, reportSessionProgress } from './window'
+import type { SessionId } from '../../../shared/brands'
 
 export interface SessionsDependencies {
   resume: ResumeDependencies
@@ -51,7 +52,7 @@ export interface SessionsDependencies {
 async function resumeFrom(
   dependencies: ResumeDependencies,
   { list, registry, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'terminals'>,
-  sessionId: string,
+  sessionId: SessionId,
   asking: Page
 ): Promise<ResumeSessionResult> {
   if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry, terminals }))

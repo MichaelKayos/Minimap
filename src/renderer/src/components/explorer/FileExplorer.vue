@@ -31,7 +31,7 @@ import {
   stillShown
 } from '../../explorer/explorer-view'
 import { entryMention, sessionFiles } from '../../terminal/mention'
-import { nextFocus, rangeOf } from '../../../../shared/explorer-delete'
+import { isWithin, nextFocus, rangeOf } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
 import { useStartReportStore } from '../../stores/start-report'
@@ -186,9 +186,17 @@ const activeDescendant = computed(() =>
   cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`
 )
 
+/** Der Eintrag oder sein Ordner wird gerade gelöscht. */
+const isDeleting = (row: EntryRow): boolean => deleting.inProgress.some((target) => isWithin(row.path, target))
+
 /** `index`: die Stelle der Zeile im ganzen Baum. */
 function rowClass(row: EntryRow, index: number): Record<string, boolean> {
-  return { dotfile: isHiddenPath(row.path), cursor: cursorIndex.value === index, selected: isSelected(row) }
+  return {
+    dotfile: isHiddenPath(row.path),
+    cursor: cursorIndex.value === index,
+    selected: isSelected(row),
+    deleting: isDeleting(row)
+  }
 }
 
 /** Nur Ordner, in die die App hineinsieht, sind auf- oder zugeklappt. */
@@ -197,15 +205,16 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined && !inField(row)
+  return mentionOf(row) !== undefined
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
+  if (mention === undefined || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
-  // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
-  if (row.kind === 'file') drag.fileDragStarted()
+  // Ein Ordner und eine Datei, die schon in einem Feld steht (app-rahmen/39), gehen nur
+  // als `@pfad` ins Terminal: keine Randzonen.
+  if (row.kind === 'file' && !inField(row)) drag.fileDragStarted()
 }
 
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
@@ -242,7 +251,7 @@ function clicked(row: EntryRow): void {
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
     // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
-    void mainView.showFile(row.path).then(() => emit('open-file', row.path))
+    void mainView.showDetail({ kind: 'file', path: row.path }).then((shown) => shown && emit('open-file', row.path))
   }
 }
 
@@ -433,7 +442,6 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
-            :aria-disabled="inField(row) || undefined"
             :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
@@ -444,6 +452,8 @@ function showMenu(row: EntryRow): void {
             :expanded="row.expanded"
             :link="row.link"
             :in-field="inField(row)"
+            :deleting="isDeleting(row)"
+            :aria-busy="isDeleting(row) ? 'true' : undefined"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"

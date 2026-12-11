@@ -2,11 +2,12 @@
  * Die Anordnung merken und wieder laden (app-rahmen/43, Plan
  * `.scratch/app-rahmen/specs/felder.md`, „Merken je Umgebung“). Reine Logik ohne
  * Vue: `toStored` macht aus einer Anordnung, was in `layouts.json` steht (ohne
- * leere Felder, ohne IDs, das aktive Feld als Stelle); `fromStored` baut daraus
+ * leere Felder, ohne IDs, das aktive Feld als Stelle; Shells mit ihrer Nummer,
+ * damit ihr Feld das Neuladen übersteht, terminal/48); `fromStored` baut daraus
  * wieder eine, mit neuen IDs. `refresh` bringt die Inhalte auf den Stand von
  * heute: Was es nicht mehr gibt, fällt weg, und die Nachbarn bekommen den Platz.
  */
-import type { StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
+import type { StoredContent, StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
 import { paneIdOf } from '../../../shared/pane'
 import { sessionByAnyId, type Session } from '../../../shared/session'
 import { close, panes, replace, sameContent, type Content, type Layout, type LayoutNode } from './layout'
@@ -14,15 +15,18 @@ import { close, panes, replace, sameContent, type Content, type Layout, type Lay
 /** Wie ein Inhalt heute aufgeht; `undefined`: Es gibt ihn nicht mehr, sein Feld fällt weg. */
 export type Resolve = (content: Content) => Content | undefined
 
+/** Was gemerkt wird: alles außer leeren Feldern. */
+const storable = (content: Content | undefined): content is StoredContent => content !== undefined
+
 function storeNode(node: LayoutNode): StoredNode {
-  if (node.kind === 'pane') return { kind: 'pane', content: node.content! }
+  if (node.kind === 'pane') return { kind: 'pane', content: node.content as StoredContent }
   return { kind: 'split', direction: node.direction, children: node.children.map(storeNode), shares: [...node.shares] }
 }
 
 /** Die Anordnung, wie sie gemerkt wird: ohne leere Felder. Bleibt keins, gibt es nichts zu merken. */
 export function toStored(layout: Layout): StoredLayout | undefined {
   let kept: Layout | undefined = layout
-  for (const pane of panes(layout)) if (kept && !pane.content) kept = close(kept, pane.id)
+  for (const pane of panes(layout)) if (kept && !storable(pane.content)) kept = close(kept, pane.id)
   if (!kept) return undefined
   const { active } = kept
   return {
@@ -100,15 +104,22 @@ export function storedPaneCount(stored: StoredLayout): number {
  * (`replaces`), als Leseansicht, wenn sie nicht hier laufen kann
  * (`readOnly`). Archivierte fallen weg, ebenso Dateien aus `missing`.
  * Unbekannte Sessions fallen weg; mit `keepUnknown` bleiben sie, etwa
- * solange eine Liste nur noch nicht alles kennt.
+ * solange eine Liste nur noch nicht alles kennt. Eine Shell bleibt nur, solange
+ * sie in `shells` steht, den Shells des Fensters (terminal/42); nach einem
+ * Neustart der App sind es keine, ihre Felder fallen weg (terminal/48).
  */
 export function resolveWith(
   sessions: readonly Session[],
   readOnly: (session: Session) => boolean,
-  { missing = new Set<string>(), keepUnknown = false }: { missing?: ReadonlySet<string>; keepUnknown?: boolean } = {}
+  {
+    missing = new Set<string>(),
+    keepUnknown = false,
+    shells = new Set<string>()
+  }: { missing?: ReadonlySet<string>; keepUnknown?: boolean; shells?: ReadonlySet<string> } = {}
 ): Resolve {
   return (content) => {
     if (content.kind === 'file') return missing.has(content.path) ? undefined : content
+    if (content.kind === 'shell') return shells.has(content.shell) ? content : undefined
     const session = sessionByAnyId([...sessions], content.id)
     if (!session) return keepUnknown ? content : undefined
     if (session.archived) return undefined
@@ -116,7 +127,7 @@ export function resolveWith(
   }
 }
 
-/** Ein Feld der Miniatur im Knopf „Anordnung öffnen“, in den Maßen von `MINIATURE`. */
+/** Ein Feld der Miniatur im Knopf „Workspace öffnen“, in den Maßen von `MINIATURE`. */
 interface MiniatureRect {
   x: number
   y: number

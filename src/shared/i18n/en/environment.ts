@@ -49,7 +49,8 @@ export const environment: EnvironmentMessages = {
     switchFolder: 'Change folder',
     noneNeedsYou: 'No session needs you right now.',
     besideNeedsContent: 'Open a session or file first, then you can split it.',
-    workspace: 'Workspace',
+    mainArea: 'Main area',
+    itemDetail: 'Item details',
     pageLoading: 'Loading …',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',
@@ -60,9 +61,9 @@ export const environment: EnvironmentMessages = {
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
-    openLayout: 'Open layout',
+    openLayout: 'Open Workspace',
     layoutPanes: (count) => `· ${count} ${count === 1 ? 'pane' : 'panes'}`,
-    openLayoutTitle: 'Open the remembered layout',
+    openLayoutTitle: 'Open the Workspace with its remembered pane arrangement',
     inLayout: 'in the layout',
     countsLabel: 'Sessions by status',
     /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
@@ -104,6 +105,20 @@ export const environment: EnvironmentMessages = {
     takeOver: 'Take over',
     stop: 'End',
     closePane: 'Close pane'
+  },
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'clean',
+      dirty: 'uncommitted changes',
+      ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
+      merged: 'merged',
+      missing: 'missing'
+    },
+    removed: 'Worktree removed',
+    view: {
+      ended: (count) => `${count} ended`
+    }
   },
   tile: {
     open: 'Open session',
@@ -186,13 +201,38 @@ export const environment: EnvironmentMessages = {
     rename: 'Rename …',
     splitRight: 'Split right',
     splitDown: 'Split down',
-    arrangement: 'Pane layout',
+    workspace: 'Workspace',
     /** Announced when the active pane changes (app-rahmen/41); `status` is the word, empty when missing. */
     active: (number: number, count: number, title: string, status: string) =>
       `Pane ${number} of ${count}: ${title}${status ? `, ${status}` : ''}`,
     maximize: 'Maximize',
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'
+  },
+  /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'New terminal',
+    rename: 'Rename terminal',
+    name: 'Terminal name',
+    /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'open',
+    ended: 'exited',
+    connecting: 'Connecting terminal',
+    openNamed: (title: string) => `Open terminal: ${title}`,
+    endedCode: (code) => `exited (code ${code})`,
+    endedSignal: (signal) => `exited (signal ${signal})`,
+    stopped: 'ended by Minimap',
+    lost: 'connection lost',
+    startFailed: 'failed to start',
+    numbered: (title, number) => `${title} (${number})`
+  },
+  shellClose: {
+    close: 'Close terminal',
+    reopen: 'Reopen',
+    running: (command) => `"${command}" is still running. Close?`,
+    runningUnnamed: 'A program is still running. Close?',
+    cancel: 'Cancel'
   },
   subagents: {
     label: 'Subagents',

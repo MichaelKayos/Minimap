@@ -7,6 +7,7 @@
  */
 import { open, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { SessionId } from '../../../shared/brands'
 
 const MARKER = Buffer.from('"cwd":"')
 const CHUNK_BYTES = 256 * 1024
@@ -68,7 +69,7 @@ export async function readTranscriptCwd(file: string, maxBytes = MAX_BYTES): Pro
 export function transcriptCwds(claudeDir: string) {
   const known = new Map<string, { cwd?: string | undefined; size: number }>()
 
-  async function fileOf(sessionId: string): Promise<{ file: string; size: number } | undefined> {
+  async function fileOf(sessionId: SessionId): Promise<{ file: string; size: number } | undefined> {
     const projects = join(claudeDir, 'projects')
     const folders = await readdir(projects, { withFileTypes: true }).catch(() => [])
     for (const folder of folders) {
@@ -80,7 +81,7 @@ export function transcriptCwds(claudeDir: string) {
     return undefined
   }
 
-  return async function cwdOf(sessionId: string): Promise<string | undefined> {
+  return async function cwdOf(sessionId: SessionId): Promise<string | undefined> {
     const before = known.get(sessionId)
     if (before?.cwd) return before.cwd
     const located = await fileOf(sessionId)

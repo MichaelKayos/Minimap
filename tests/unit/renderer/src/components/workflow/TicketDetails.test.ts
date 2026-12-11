@@ -4,11 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
-import type { Ticket, TicketChange } from '@src/shared/workflow/model'
+import type { Ticket } from '@src/shared/workflow/model'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
+import { sids } from '@tests/fakes/session-id'
 
 const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`
@@ -30,13 +33,16 @@ async function openDetails(number: string, options: Parameters<typeof openBoard>
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
   const workflow = useWorkflowStateStore()
-  api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
+  api.workflow.update.mockImplementation(({ path: at, change }) => {
     const before = workflow.tickets.find((one) => one.path === at)!
     return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
   })
 }
 
-function applied(before: Ticket, change: TicketChange): Ticket {
+/** Die Änderung, wie sie über den Vertrag kommt (`sessionId` dort noch ungeprüft). */
+type SentChange = Parameters<FakeApi['workflow']['update']>[0]['change']
+
+function applied(before: Ticket, change: SentChange): Ticket {
   switch (change.kind) {
     case 'stage':
       return { ...before, stage: change.stage }
@@ -280,6 +286,40 @@ describe('TicketDetails', () => {
     expect(wrapper.find('aside').exists()).toBe(false)
   })
 
+  it('„Datei öffnen“ bei einer Fassung aus einem Worktree: Der Hauptprozess öffnet diese Datei (worktree-management/12)', async () => {
+    const tickets = standardTickets().map((one) =>
+      one.number === '02' ? { ...one, worktree: '/repo.worktrees/alpha' } : one
+    )
+    const { wrapper, api } = await openDetails('02', { tickets })
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'opened' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    // Nur der Pfad im Hauptordner; welcher Ordner gilt, bestimmt der Hauptprozess.
+    expect(api.workflow.openTicketFile).toHaveBeenCalledWith({ path: path('02') })
+    expect(show).not.toHaveBeenCalled()
+    // Gilt inzwischen wieder der Hauptordner, zeigt die Vorschau sie.
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'main' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    expect(show).toHaveBeenCalledWith(path('02'))
+    // Öffnet das System sie nicht, sagt es ein Hinweis, und die Vorschau zeigt nicht die falsche Datei.
+    show.mockClear()
+    const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'failed' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    expect(notice).toHaveBeenCalledWith('Die Ticketdatei ließ sich nicht öffnen.')
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it('„Datei öffnen“ im Hauptordner fragt den Hauptprozess nicht', async () => {
+    const { wrapper, api } = await openDetails('02')
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    await wrapper.get('button.open-file').trigger('click')
+    expect(api.workflow.openTicketFile).not.toHaveBeenCalled()
+  })
+
   it('ein Pfad außerhalb erscheint als Hinweis, nicht als Fehler', async () => {
     const { wrapper } = await openDetails('02')
     await wrapper
@@ -308,8 +348,34 @@ describe('TicketDetails', () => {
   })
 
   it('verknüpfte Sessions, die es nicht mehr gibt, stehen mit ihrer ID da', async () => {
-    const tickets = [ticket('02', { title: 'Zwei', sessions: ['alt-1'] })]
+    const tickets = [ticket('02', { title: 'Zwei', sessions: sids('alt-1') })]
     const { wrapper } = await openDetails('02', { tickets })
     expect(wrapper.get('.sessions').text()).toContain('alt-1')
+  })
+})
+
+describe('TicketDetails: Schalter „Worktree“ neben dem Start (worktree-management/05)', () => {
+  it('trägt den Namen des Worktrees des Tickets; umgelegt startet es ohne', async () => {
+    const { wrapper } = await openDetails('02')
+    const worktrees = useWorktreesStore()
+    worktrees.support = 'git'
+    worktrees.worktrees = [
+      {
+        path: '/repo.worktrees/alpha-02',
+        branch: 'minimap/alpha/02-t',
+        base: 'main',
+        owner: { kind: 'ticket', feature: 'alpha', number: '02' },
+        state: { kind: 'clean' },
+        since: 1
+      }
+    ]
+    await flushPromises()
+    const toggle = wrapper.get('footer button.worktree-switch')
+    expect(toggle.text()).toBe('alpha-02')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('Worktree alpha-02')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.text()).toBe('Worktree')
   })
 })

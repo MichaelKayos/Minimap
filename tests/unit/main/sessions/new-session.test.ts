@@ -5,87 +5,13 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import { useLanguage } from '@src/shared/i18n/current'
-import { claudeCli } from '@src/main/adapters/claude-cli'
-import { claudeData } from '@src/main/adapters/claude-data'
-import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
-import { createTerminals } from '@src/main/terminal/terminals'
-import { fakePtyPort } from '../../../fakes/pty'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { ClaudeProcess } from '@src/main/ports/claude-cli'
-import { fakeFileWatcher } from '../../../fakes/file-watcher'
-
-/** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
-const folder = absolutePath(import.meta.dirname)
-
-/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
-let lastPageId = 0
-const pageId = (): number => ++lastPageId
-
-/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
-
-/** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
-const terminals = createTerminals({
-  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
-  pty: fakePtyPort().port,
-  log: { info: vi.fn() },
-  scopeOf: scopes.scopeOf
-})
-
-/**
- * Was ein Anhängen von `asking` aus dem Start bekäme: `false`, wenn ein anderes
- * Fenster die Session reserviert hat; sonst die kurze ID aus dem eigenen Start.
- * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
- */
-async function mayAttach(
-  sessionId: string,
-  asking: Page,
-  environment?: string
-): Promise<false | { attachId?: string | undefined }> {
-  let found: { attachId?: string | undefined } | undefined
-  await terminals.attachSession(sessionId, { cols: 80, rows: 24 }, asking, {
-    environment,
-    lookUp: async () => undefined,
-    check: async ({ attachId }) => {
-      found = { attachId }
-      return false
-    }
-  })
-  return found ?? false
-}
-
-/** Gibt frei, was das Fenster noch nicht angehängt hat: Sein Bereich endet. */
-const releaseNewSessionsOf = (owner: Page): void => scopes.endScopeOf(owner)
-
-/** Wie auf dem System, auf dem der Test läuft. */
-const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
-
-/** Ein Start mit diesem `runClaude`. Die Jobs von `claude --bg` liegen unter `claudeDir`. */
-function dependencies(
-  runClaude: ClaudeProcess['runClaude'],
-  sessionIdOf: NewSessionDependencies['sessionIdOf'] = async () => undefined,
-  claudeDir = import.meta.dirname
-): NewSessionDependencies {
-  const places = {
-    claudeDir: () => claudeDir,
-    desktopSessionsDirs: () => [],
-    managedSettingsDir: () => claudeDir,
-    readsLocalSettingsAtRepositoryRoot: false
-  }
-  return {
-    platform: { id: host },
-    cli: claudeCli({ runClaude }),
-    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
-    files: environmentFiles,
-    sessionIdOf,
-    terminals
-  }
-}
+import { startNewSession } from '@src/main/sessions/new-session'
+import { sid } from '@tests/fakes/session-id'
+import { dependencies, folder, mayAttach, pageId, releaseNewSessionsOf } from './new-session-fakes'
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
   const attachId = 'c0ffee12'
-  const sessionId = `${attachId}-aaaa-4bbb-8ccc-123456789012`
+  const sessionId = sid(`${attachId}-aaaa-4bbb-8ccc-123456789012`)
 
   it.each([
     { test: 'verwendet den bestätigten Job', override: {}, cliFallback: false },
@@ -114,13 +40,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
           async () => {
             await writeFile(
               join(job, 'state.json'),
-              JSON.stringify({
-                sessionId,
-                cwd,
-                createdAt: new Date().toISOString(),
-                state: 'working',
-                ...override
-              })
+              JSON.stringify({ sessionId, cwd, createdAt: new Date().toISOString(), state: 'working', ...override })
             )
             return { stdout: `backgrounded · ${attachId}`, stderr: '', exitCode: 0 }
           },
@@ -155,7 +75,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     let finish = (): void => {}
     const waiting = new Promise<void>((resolve) => (finish = resolve))
     const result = startNewSession(
-      dependencies(runClaude, async () => 'neue-session'),
+      dependencies(runClaude, async () => sid('neue-session')),
       environment,
       { folder: '' },
       owner,
@@ -178,7 +98,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', b, environmentB))).toEqual({ attachId: undefined })
+      expect(await answerOrWait(mayAttach(sid('andere-session'), b, environmentB))).toEqual({ attachId: undefined })
     } finally {
       start.finish()
       await start.result
@@ -191,12 +111,12 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      const attached = mayAttach('neue-session', b, environmentA)
+      const attached = mayAttach(sid('neue-session'), b, environmentA)
       expect(await answerOrWait(attached)).toBe('wartet')
       start.finish()
       // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
       expect(await attached).toBe(false)
-      expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('neue-session'), a, environmentA)).toEqual({ attachId: 'e122b841' })
     } finally {
       start.finish()
       await start.result
@@ -211,7 +131,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page(), askingEnvironment))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page(), askingEnvironment))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -223,7 +143,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page()))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page()))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -334,7 +254,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
-    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined))
+    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined))
     const viaTerminal = vi.fn(async () => ({
       // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
       stdout:
@@ -352,7 +272,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder, undefined, undefined)
       expect(runClaude).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -365,7 +285,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     try {
       const result = await startNewSession(
-        dependencies(runClaude, async () => 'gleiche-id'),
+        dependencies(runClaude, async () => sid('gleiche-id')),
         folder,
         { folder: '' },
         owner,
@@ -373,8 +293,8 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'gleiche-id' })
-      expect(await mayAttach('gleiche-id', { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
-      expect(await mayAttach('gleiche-id', same)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('gleiche-id'), { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
+      expect(await mayAttach(sid('gleiche-id'), same)).toEqual({ attachId: 'e122b841' })
     } finally {
       releaseNewSessionsOf(owner)
     }
@@ -420,7 +340,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     }
   }
 
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
 
   it('zeigt den Hinweis interaktiv, beendet nach der Bestätigung und startet dann', () =>
     withFolders(async (claudeDir, cwd) => {
@@ -466,7 +386,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
         ['--dangerously-skip-permissions'],
         cwd,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
+        undefined
       )
     }))
 
@@ -506,6 +427,6 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd, undefined, undefined)
     }))
 })

@@ -38,6 +38,7 @@ import {
   showsModeSwitch,
   type Rendered
 } from '../../preview/file-view'
+import { jumpScroll, type CaretSpot } from '../../preview/line-target'
 import { createRenderer } from '../../preview/renderer'
 import { htmlModeOf } from '../../preview/html-mode'
 import { useEditingStore } from '../../stores/editing'
@@ -49,6 +50,7 @@ import FileGlyph from '../explorer/FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 import { api } from '../../app/api'
+import { useExternalOpen } from '../../composables/use-external-open'
 import { useWindowKey } from '../../composables/use-window-key'
 import { followCommands } from '../../menus/window-commands'
 
@@ -93,8 +95,8 @@ const isHtml = isHtmlFile(name)
 const preview = shallowRef<FilePreview>()
 /** Bei Markdown und HTML: der Quelltext statt der Darstellung. */
 const showSource = ref(false)
-/** Warum sich die Datei nicht im Standardprogramm öffnen ließ. */
-const openFailure = ref('')
+/** Das Öffnen im Standardprogramm: läuft es noch, und warum es nicht ging. */
+const { opening, failure: openFailure, label: openLabel, open: openExternally } = useExternalOpen()
 
 /** Der Text im Editor und was beim Speichern und bei Änderungen von außen gilt. */
 const session = createEditorSession({
@@ -172,6 +174,45 @@ function received(update: FilePreview): void {
   }
 }
 
+const body = useTemplateRef<HTMLElement>('body')
+/** Ein Sprung zur Zeile, der auf dieses Feld wartet (terminal/60). */
+const jump = computed(() => mainView.jumpOf(props.pane))
+
+/** Rollt die Vorschau so, dass die Marke im oberen Drittel steht; gemessen wird hier, gerechnet in `jumpScroll`. */
+function scrollToCaret(spot: CaretSpot): void {
+  const field = content.value?.area?.getBoundingClientRect()
+  const view = body.value
+  if (!field || !view) return
+  const frame = view.getBoundingClientRect()
+  const scroll = jumpScroll(spot, field, {
+    top: frame.top,
+    left: frame.left,
+    scrollTop: view.scrollTop,
+    scrollLeft: view.scrollLeft,
+    width: view.clientWidth,
+    height: view.clientHeight
+  })
+  view.scrollTop = scroll.top
+  view.scrollLeft = scroll.left
+}
+
+/**
+ * Springt zur Zeile, sobald die Vorschau dieser Datei steht, und nur einmal:
+ * Danach bewegt sich die Schreibmarke frei, und ein Neuladen springt nicht
+ * zurück. Ohne Editor (Leseansicht, Bild, Canvas, nur zum Lesen) verfällt das
+ * Ziel still.
+ */
+async function jumpToLine(): Promise<void> {
+  const target = jump.value
+  if (target?.path !== props.path || !preview.value) return
+  await nextTick()
+  if (jump.value !== target) return
+  mainView.takeJump(props.pane, target)
+  const spot = content.value?.place(target)
+  if (spot) scrollToCaret(spot)
+}
+watch([jump, preview], () => void jumpToLine(), { immediate: true })
+
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed(() =>
   showsText.value
@@ -205,10 +246,8 @@ watch(
 // Der Rahmen zeigt die ganze Datei, „zu groß“ sagt selbst warum.
 const truncated = computed(() => showsText.value && isTruncated(preview.value))
 
-async function openFile(): Promise<void> {
-  openFailure.value = ''
-  const failure = await api.preview.openFile(props.path).catch(String)
-  if (failure) openFailure.value = failure
+function openFile(): void {
+  void openExternally(props.path)
 }
 
 /** Zurück zur Übersicht oder, in der geteilten Ansicht, dieses Feld schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
@@ -331,7 +370,9 @@ onBeforeUnmount(() => {
     </header>
     <p v-if="truncated" class="banner notice-banner">
       {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
-      <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
+      <button type="button" class="button" :disabled="opening" :aria-busy="opening" @click="openFile">
+        {{ openLabel }}
+      </button>
     </p>
     <p v-if="openFailure" class="banner notice-banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
     <p v-if="model.notice.value" class="banner notice-banner" role="alert">
@@ -344,6 +385,7 @@ onBeforeUnmount(() => {
     </p>
     <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
     <div
+      ref="body"
       class="body"
       :class="{ 'has-canvas': showCanvas, 'has-frame': frameUrl }"
       tabindex="0"
@@ -371,6 +413,7 @@ onBeforeUnmount(() => {
         :html="renderedHtml"
         :pending="pending"
         :html-too-large="htmlTooLarge"
+        :opening="opening"
         @open="openFile"
         @input="session.input"
       />

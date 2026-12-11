@@ -3,6 +3,7 @@
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
+import type { SessionId } from '../../shared/brands'
 
 // Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude/claude-cli.ts`.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
@@ -11,6 +12,8 @@ interface ClaudeRunOptions {
   cwd?: string
   /** Unter diesem Namen misst die Plattform, wo sie es kann, die Teile des Starts. */
   timing?: string
+  /** Kommt zu den Variablen dazu, mit denen die Plattform `claude` startet (worktree-management/07). */
+  env?: Readonly<Record<string, string>> | undefined
 }
 
 export interface TerminalCommand {
@@ -53,9 +56,17 @@ export interface ClaudeCli {
    * `onUnreadable` hört die Zahl der Einträge, die sich nicht lesen ließen.
    */
   listAgents(options?: { includeStopped?: boolean; onUnreadable?: (count: number) => void }): Promise<ListedAgent[]>
-  startInBackground(input: StartInput, cwd: string): Promise<Backgrounded>
-  /** `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet. */
-  resumeInBackground(sessionId: string, cwd: string): Promise<Backgrounded & { copy: boolean }>
+  /** `env` kommt zu den Variablen der Plattform dazu, etwa die des Worktrees (worktree-management/07). */
+  startInBackground(input: StartInput, cwd: string, env?: Readonly<Record<string, string>>): Promise<Backgrounded>
+  /**
+   * `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet.
+   * `env` wie bei `startInBackground`: Eine Session im Worktree behält ihre Variablen.
+   */
+  resumeInBackground(
+    sessionId: SessionId,
+    cwd: string,
+    env?: Readonly<Record<string, string>>
+  ): Promise<Backgrounded & { copy: boolean }>
   stop(attachId: AttachId): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

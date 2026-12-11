@@ -21,11 +21,11 @@ export function routeCanvas(
   return router.area(canvas, {
     show: ({ slot, path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) canvases.showCanvas(files, environment.path, slot, path, sender, scopeOf, log)
+      if (environment) canvases.showCanvas(environment.path, slot, path, sender)
     },
     watchFiles: ({ slot, canvasPath, files: paths }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) canvases.watchFilesOf(files, environment.path, slot, canvasPath, paths, sender, scopeOf, log)
+      if (environment) canvases.watchFilesOf(environment.path, slot, canvasPath, paths, sender)
     },
     save: ({ path, baseHash, text, create }, sender) =>
       saveCanvas(files, environmentPathOf(sender), path, baseHash, text, create ?? false)

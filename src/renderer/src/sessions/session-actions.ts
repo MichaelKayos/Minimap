@@ -12,13 +12,20 @@ export function stopBlockReason(
   return option?.blocked ?? (stopPending ? stopping : undefined)
 }
 
-/** „Fortsetzen“ steht bei einer Session, die nirgends läuft, und während des Fortsetzens. */
+/**
+ * „Fortsetzen“ steht bei einer Session, die nirgends läuft, und während des
+ * Fortsetzens; nie bei einer aus einem entfernten Worktree (worktree-management/11):
+ * Die ist nur lesbar.
+ */
 export function resumeView(
-  session: Pick<Session, 'id' | 'location'> | undefined,
+  session: Pick<Session, 'id' | 'location' | 'worktreeRemoved'> | undefined,
   resuming: ReadonlySet<string>
 ): { shown: boolean; resuming: boolean } {
   const busy = !!session && resuming.has(session.id)
-  return { shown: !!session && (busy || session.location === 'nowhere'), resuming: busy }
+  return {
+    shown: !!session && (busy || (session.location === 'nowhere' && !session.worktreeRemoved)),
+    resuming: busy
+  }
 }
 
 /** Was eine Liste (Beendet, Archiv) zeigt: Fehler, Laden, leer oder Einträge. */

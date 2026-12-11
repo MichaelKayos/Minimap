@@ -2,25 +2,27 @@ import { describe, expect, it } from 'vitest'
 import table from '@fixtures/session-access/cases.json'
 import { attachIdFrom } from '@src/shared/claude/claude-cli'
 import {
-  isChanging,
   nextAccess,
   noAccess,
-  writersOf,
   type AccessEffect,
   type AccessEvent,
   type SessionAccess
 } from '@src/shared/sessions/session-access'
+import { isChanging, writersOf } from '@src/shared/sessions/session-access-queries'
+import { sid } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
 
 /** Das Ende eines `attach`, das die App beendete. */
 const STOPPED = { kind: 'exited', code: 0, beforeOutput: false, killed: true } as const
 
 /** Jede Session, die irgendwo vorkommt: angehängt, endend (auch unter neuer ID) oder fortgesetzt. */
-function sessionsIn(state: SessionAccess): string[] {
+function sessionsIn(state: SessionAccess): SessionId[] {
   const ending = Object.values(state.terminals.ending).flatMap(({ sessionId, movedTo }) => [
     sessionId,
     ...(movedTo ? [movedTo] : [])
   ])
-  return [...new Set([...Object.keys(state.terminals.attached), ...ending, ...Object.keys(state.resuming)])]
+  const attached = Object.keys(state.terminals.attached).map(sid)
+  return [...new Set([...attached, ...ending, ...Object.keys(state.resuming).map(sid)])]
 }
 
 /** Spielt den Fall durch und prüft die Wirkungen; das Ergebnis nennt die Schritte, nach denen die Invariante nicht hält. */
@@ -56,11 +58,11 @@ describe('Zugang zu einer Session (fixtures/session-access)', () => {
 
 describe('Abfragen', () => {
   it('nennt eine Session im Wandel, solange sie fortgesetzt oder beendet wird', () => {
-    const resuming = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: 's', owner: 1 }).state
-    expect(isChanging(resuming, 's')).toBe(true)
-    const stopping = nextAccess(noAccess, { type: 'stop-begin', sessionId: 's' }).state
-    expect(isChanging(stopping, 's')).toBe(true)
-    expect(isChanging(nextAccess(stopping, { type: 'stop-done', sessionId: 's' }).state, 's')).toBe(false)
+    const resuming = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: sid('s'), owner: 1 }).state
+    expect(isChanging(resuming, sid('s'))).toBe(true)
+    const stopping = nextAccess(noAccess, { type: 'stop-begin', sessionId: sid('s') }).state
+    expect(isChanging(stopping, sid('s'))).toBe(true)
+    expect(isChanging(nextAccess(stopping, { type: 'stop-done', sessionId: sid('s') }).state, sid('s'))).toBe(false)
   })
 
   it('übergeht Antworten für ein unbekanntes Anhängen', () => {
@@ -68,7 +70,7 @@ describe('Abfragen', () => {
       { type: 'looked-up', attempt: 9 },
       { type: 'checked', attempt: 9 },
       { type: 'attach-end', attempt: 9 },
-      { type: 'resume-done', resume: 9, sessionId: 's', keep: true }
+      { type: 'resume-done', resume: 9, sessionId: sid('s'), keep: true }
     ] as const) {
       expect(nextAccess(noAccess, event)).toEqual({ state: noAccess, effects: [] })
     }
@@ -83,18 +85,18 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
   })
   /** Der Wechsel aus dem Hauptprozess, dann das Anhängen der neuen ID (`terminal.attach`) bis zur Prüfung. */
   const rest: AccessEvent[] = [
-    terminal({ type: 'cleared', sessionId: 'alt', movedTo: 'neu' }),
-    { type: 'attach-begin', attempt: 1, sessionId: 'neu', owner: 1, environment: '/u' },
+    terminal({ type: 'cleared', sessionId: sid('alt'), movedTo: sid('neu') }),
+    { type: 'attach-begin', attempt: 1, sessionId: sid('neu'), owner: 1, environment: '/u' },
     { type: 'looked-up', attempt: 1, attachId: attachIdFrom('k')! },
     { type: 'checked', attempt: 1 }
   ]
   /** Die Kachel der alten ID baut ab (`terminal.detach`). */
-  const detach = terminal({ type: 'detach', sessionId: 'alt', owner: 1, movedTo: 'neu' })
+  const detach = terminal({ type: 'detach', sessionId: sid('alt'), owner: 1, movedTo: sid('neu') })
 
   /** Was der Hauptprozess auf `ready` sofort tut: die PTY der neuen ID starten. */
   const onReady = (effect: AccessEffect): AccessEvent[] =>
     effect.kind === 'ready'
-      ? [terminal({ type: 'attach', sessionId: 'neu', owner: 1, size }), { type: 'attach-end', attempt: 1 }]
+      ? [terminal({ type: 'attach', sessionId: sid('neu'), owner: 1, size }), { type: 'attach-end', attempt: 1 }]
       : []
   /** Ein gebetener Prozess endet erst nach allem anderen. */
   const onKill = (effect: AccessEffect): AccessEvent[] =>
@@ -125,7 +127,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
 
   it.each(rest.map((_, at) => at).concat(rest.length))('die Kachel meldet sich nach %i weiteren Ereignissen', (at) => {
     const opened = [
-      terminal({ type: 'attach', sessionId: 'alt', owner: 1, size }),
+      terminal({ type: 'attach', sessionId: sid('alt'), owner: 1, size }),
       terminal({ type: 'started', pty: 1 })
     ]
     const { state, effects } = run([...opened, ...rest.slice(0, at), detach, ...rest.slice(at)])

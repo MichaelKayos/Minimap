@@ -2,7 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
-import { entryPath } from '../brands'
+import { childEntry, ROOT_ENTRY, sessionIdFrom, type EntryPath, type SessionId } from '../brands'
 import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
@@ -88,6 +88,16 @@ export interface WorkflowConfig {
   boardPrompt: string
   /** Die Epics in der Reihenfolge der Übersicht. */
   epics: WorkflowEpic[]
+  /**
+   * Voreinstellung (worktree-management/05): Neue Sessions starten in einem
+   * neuen Worktree, wenn Ticket und Feature keinen haben. Ab Werk aus.
+   */
+  worktreeDefault: boolean
+  /**
+   * Der Ort der Worktrees (Q20), absolut oder relativ zum Ordner; leer: ab Werk
+   * neben dem Ordner unter `<Ordnername>.worktrees`.
+   */
+  worktreeLocation: string
 }
 
 /**
@@ -98,10 +108,18 @@ export interface WorkflowConfig {
 export type ConfigSource = 'repo' | 'local'
 
 /** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
-export const REPO_CONFIG_PATH = entryPath('.minimap/workflow.json')
+export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.json')
 
 /** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
+
+/**
+ * Die Session-IDs aus `sessions:` im Frontmatter (technik/186): ohne Doppelte,
+ * als Marke über das Schema; was keine ID ist, fällt weg.
+ */
+export function sessionIdsIn(values: readonly string[]): SessionId[] {
+  return [...new Set(values.flatMap((value) => sessionIdFrom(value) ?? []))]
+}
 
 /** Die Konfiguration einer Umgebung und woher sie kommt. */
 export interface WorkflowConfigState {
@@ -129,8 +147,8 @@ export interface Criterion {
 }
 
 export interface Ticket {
-  /** Relativ zur Umgebung, identifiziert die Karte. */
-  path: string
+  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (technik/187). */
+  path: EntryPath
   /** Ordnername des Features. */
   feature: string
   /** Die Nummer aus dem Dateinamen, mindestens zweistellig. */
@@ -148,7 +166,8 @@ export interface Ticket {
   blockedBy: string[]
   criteria: Criterion[]
   references: string[]
-  sessions: string[]
+  /** Die IDs aus `sessions:`, als Marke gelesen (`sessionIdsIn`). */
+  sessions: SessionId[]
   /** Die Statuszeile vor dem Archivieren (Frontmatter `archived_from`), sonst leer. */
   archivedFrom: string
   /** Die Statuszeile vor dem Schließen (Frontmatter `resolved_from`), für „Wieder öffnen“, sonst leer. */
@@ -162,13 +181,18 @@ export interface Ticket {
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
+  /**
+   * Der Ordner des Worktrees, aus dem diese Fassung stammt (worktree-management/12); fehlt sie, gilt
+   * die im Hauptordner. Dorthin geht auch jedes Schreiben der App an diesem Ticket.
+   */
+  worktree?: string | undefined
 }
 
 export interface Feature {
   /** Ordnername. */
   id: string
-  /** Ordner relativ zur Umgebung. */
-  path: string
+  /** Ordner relativ zur Umgebung; markiert beim Lesen (technik/187). */
+  path: EntryPath
   title: string
   description: string
   hasSpec: boolean
@@ -188,7 +212,7 @@ export interface Feature {
    * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
    * `spec.md`, sessions/54), ohne Doppelte; leer ohne die Zeile.
    */
-  sessions: string[]
+  sessions: SessionId[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }
@@ -225,12 +249,12 @@ export type TicketChange =
   /** Referenzen als Änderung, nicht als ganze Liste: Was andere ergänzt haben, bleibt. */
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
-  | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+  | { kind: 'linkSession'; sessionId: SessionId; stage?: string | undefined }
   /**
    * Löst eine Session vom Ticket (sessions/55), unter allen ihren IDs (heutige
    * und frühere). Die Spalte bleibt; wird die Liste leer, fällt das Feld weg.
    */
-  | { kind: 'unlinkSession'; sessionIds: string[] }
+  | { kind: 'unlinkSession'; sessionIds: SessionId[] }
   /**
    * Setzt den Status von Hand (workflow-board/43). Ein Kommentar hinter dem
    * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.

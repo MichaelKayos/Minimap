@@ -10,6 +10,7 @@ import type { StartedSession } from '../../ports/claude-data'
 import { followLines } from './follow-lines'
 import { parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
 import { isRecord } from '../../../shared/util/as-object'
+import { type SessionId, sessionIdFrom } from '../../../shared/brands'
 
 /** Ruft der Befehl `claude` mit `--bg` auf? `cat bg.stdout.txt` zählt nicht. */
 const BG_COMMAND = /(?:^|[\s;&|(])claude(?:\.exe)?\b[^\n]*\s--bg\b/
@@ -110,14 +111,14 @@ const FIRST_LINE_BYTES = 64 * 1024
 /** Was die erste Zeile eines Transkripts über die Herkunft der Session sagt. */
 export interface DerivedFrom {
   /** Die Session, die diese gestartet hat. */
-  launchedFrom?: string | undefined
+  launchedFrom?: SessionId | undefined
   /** Die ID, unter der die Session vor `/clear` lief. */
-  clearedFrom?: string | undefined
+  clearedFrom?: SessionId | undefined
 }
 
-function sourceId(sessions: unknown[], via: string): string | undefined {
+function sourceId(sessions: unknown[], via: string): SessionId | undefined {
   const source = sessions.find((entry) => isRecord(entry) && entry['via'] === via && typeof entry['id'] === 'string')
-  return isRecord(source) ? (source['id'] as string) : undefined
+  return isRecord(source) ? sessionIdFrom(source['id']) : undefined
 }
 
 /**

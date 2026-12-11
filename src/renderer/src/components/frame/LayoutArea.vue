@@ -21,11 +21,14 @@ import type { Pane } from '../../frame/layout'
 import { paneAnnouncement, paneFacts, type PaneFacts } from '../../frame/pane-announcement'
 import { startTitle } from '../../sessions/session-facts'
 import { sessionStatusWord } from '../../sessions/status'
+import { shellStateWord } from '../../terminal/shell-facts'
 import { arrange, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import LayoutPane from './LayoutPane.vue'
+import ItemDetailView from './ItemDetailView.vue'
 import SplitDivider from './SplitDivider.vue'
 
 /**
@@ -42,15 +45,17 @@ const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | 
 const mainView = useViewStore()
 const drag = useDragStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const t = useMessages()
 const scroller = useTemplateRef('scroller')
+const detailView = useTemplateRef('detailView')
 const viewport = ref({ width: 0, height: 0 })
 
 const arrangement = computed(() =>
   mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined
 )
 /** Raster, Liste oder Board liegen vorn; die Anordnung wartet dahinter. */
-const away = computed(() => !mainView.layout)
+const away = computed(() => mainView.view.kind !== 'open')
 
 /** Wohin der Hauptbereich beim Vergrößern gerollt war: Das vergrößerte Feld deckt genau diesen Ausschnitt. */
 const scrolled = ref({ x: 0, y: 0 })
@@ -64,27 +69,41 @@ watch(
 )
 
 /** Wo das Feld liegt: an seiner Stelle in der Anordnung, vergrößert auf dem ganzen Ausschnitt. */
-function boxOf(id: string): Box {
+function boxOf(id: string): Box | undefined {
+  if (mainView.detail?.id === id) return undefined
   if (mainView.maximized === id) return { ...scrolled.value, ...viewport.value }
-  return arrangement.value!.panes.get(id)!
+  return arrangement.value?.panes.get(id)
 }
 
 function measure(): void {
   const box = scroller.value
   if (!box) return
-  viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  const size = { width: box.clientWidth, height: box.clientHeight }
+  if (size.width === viewport.value.width && size.height === viewport.value.height) return
+  viewport.value = size
   // Wohin ein neues Feld kommt, hängt an der Größe (terminal/35).
   mainView.measured(viewport.value)
 }
 
 let observer: ResizeObserver | undefined
+let resizeFrame: number | undefined
 onMounted(() => {
   void loadEdgeDropZones()
   measure()
-  observer = new ResizeObserver(measure)
+  // Die neue Anordnung kann die Scrollleisten und damit den sichtbaren Ausschnitt ändern.
+  observer = new ResizeObserver(() => {
+    if (resizeFrame !== undefined) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined
+      measure()
+    })
+  })
   if (scroller.value) observer.observe(scroller.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame)
+})
 
 /** Ein neues, aktiv gewordenes oder mit Zurück und Vor wiederhergestelltes Feld (app-rahmen/44) kommt ins Bild, falls der Hauptbereich rollt. */
 watch(
@@ -101,9 +120,18 @@ watch(
 const factsOf = ({ content }: Pane): PaneFacts =>
   paneFacts(
     content,
-    (id) => {
-      const session = props.sessions.find((candidate) => candidate.id === id)
-      return { title: startTitle(session, terminals.builds.get(id), false), status: sessionStatusWord(session?.status) }
+    {
+      session: (id) => {
+        const session = props.sessions.find((candidate) => candidate.id === id)
+        return {
+          title: startTitle(session, terminals.builds.get(id), false),
+          status: sessionStatusWord(session?.status)
+        }
+      },
+      shell: (id) => {
+        const shell = shells.byId(id) ?? { state: 'ended' as const }
+        return { title: shells.titleOf(id), status: shellStateWord(shell, t.value.environment.shell) }
+      }
     },
     t.value.environment.pane.empty
   )
@@ -119,30 +147,38 @@ watch(
 </script>
 
 <template>
-  <div class="layout-area" :class="{ away }" :inert="away" :aria-hidden="away || undefined">
+  <div class="layout-area" :class="{ inactive: away && !mainView.detail }">
+    <ItemDetailView v-show="mainView.detail" ref="detailView" />
     <div
       ref="scroller"
       class="arrangement"
-      :class="{ maximized: mainView.maximized !== undefined }"
+      :class="{ away, maximized: mainView.maximized !== undefined }"
+      :inert="away"
+      :aria-hidden="away || undefined"
       role="group"
-      :aria-label="t.environment.pane.arrangement"
+      :aria-label="t.environment.pane.workspace"
     >
       <div
-        v-if="arrangement"
         class="canvas"
-        :style="{ width: `${arrangement.width}px`, height: `${arrangement.height}px` }"
+        :style="arrangement && { width: `${arrangement.width}px`, height: `${arrangement.height}px` }"
       >
-        <LayoutPane
-          v-for="pane in mainView.arrangementPanes"
+        <!-- Dasselbe Feld behält Vorschau und Terminal, wenn sein Inhalt allein gezeigt wird. -->
+        <Teleport
+          v-for="pane in mainView.retainedPanes"
           :key="pane.id"
-          :pane="pane"
-          :box="boxOf(pane.id)"
-          :sessions="sessions"
-          @back="emit('back')"
-          @stage="(id, stage) => emit('stage', id, stage)"
-        />
+          :to="detailView?.surface ?? 'body'"
+          :disabled="mainView.detail?.id !== pane.id || !detailView?.surface"
+        >
+          <LayoutPane
+            :pane="pane"
+            :box="boxOf(pane.id)"
+            :sessions="sessions"
+            @back="emit('back')"
+            @stage="(id, stage) => emit('stage', id, stage)"
+          />
+        </Teleport>
         <SplitDivider
-          v-for="divider in mainView.maximized === undefined ? arrangement.dividers : []"
+          v-for="divider in mainView.maximized === undefined ? arrangement?.dividers : []"
           :key="divider.key"
           :divider="divider"
         />
@@ -160,7 +196,8 @@ watch(
 }
 
 /* Nicht `display: none`: Die Felder behalten Größe und Platz, ihre Terminals keine neue Größe. */
-.layout-area.away {
+.layout-area.inactive,
+.arrangement.away {
   visibility: hidden;
 }
 

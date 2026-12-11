@@ -7,6 +7,8 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(
@@ -28,7 +30,7 @@ const titles = {
 }
 const alpha: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,
@@ -108,7 +110,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
         { label: 'b', checked: false }
       ],
       references: ['src/a.ts'],
-      sessions: ['s1']
+      sessions: sids('s1')
     }),
     ticket('02', { type: 'bug', description: 'Kaputt' }),
     ticket('03', { status: 'resolved' }),
@@ -201,5 +203,29 @@ describe('WorkflowBoard: Liste', () => {
     expect(html).toContain('<p class="card-description truncate">Kaputt</p>')
     expect(html).toMatch(/<tr class="done">/)
     expect(html).toMatch(/<button type="button" aria-pressed="true">[\s\S]*?Liste/)
+  })
+})
+
+describe('WorkflowBoard: Tickets aus einem Worktree (worktree-management/12)', () => {
+  const fromWorktree = (): Ticket[] => [
+    ticket('01', { worktree: '/repos/app.worktrees/alpha-01-ein-langer-name' }),
+    ticket('02')
+  ]
+  const hints = (html: string): string[] =>
+    html.match(/<span class="(?:hint in-worktree|in-worktree hint)"[^>]*>/g) ?? []
+
+  it('sagt auf der Karte „im Worktree <Name>“, den Namen ganz im Tooltip', async () => {
+    setup(fromWorktree())
+    const html = await render()
+    expect(hints(html)).toEqual([expect.stringContaining('title="im Worktree alpha-01-ein-langer-name"')])
+    expect(html).toMatch(/im Worktree<\/span>\s*<bdi class="worktree-name">alpha-01-ein-langer-name<\/bdi>/)
+  })
+
+  it('sagt es ebenso in der Liste', async () => {
+    setup(fromWorktree())
+    useWorkflowNavigationStore().setLayout('list')
+    const html = await render()
+    expect(hints(html)).toHaveLength(1)
+    expect(html).toContain('<bdi class="worktree-name">alpha-01-ein-langer-name</bdi>')
   })
 })

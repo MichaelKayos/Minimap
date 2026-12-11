@@ -33,7 +33,7 @@ const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 const tickets = createPreviewTickets()
 const { targetOf } = tickets
-const { showPreview } = createPreviewWatch(tickets)
+const { showPreview } = createPreviewWatch({ files: environmentFiles, scopeOf: scopes.scopeOf, log, tickets })
 
 function watch(path: EntryPath): void {
   close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
@@ -146,7 +146,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
+    showPreview(environment, 'p1', entryPath('a.txt'), contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -166,14 +166,14 @@ describe('showPreview', () => {
       send.mock.calls
         .filter(([, update]) => (update as { path: string }).path === path)
         .map(([, update]) => (update as { slot: string }).slot)
-    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
-    showPreview(environmentFiles, environment, 'p7', entryPath('b.txt'), contents, scopes.scopeOf, log)
+    showPreview(environment, 'p1', entryPath('a.txt'), contents)
+    showPreview(environment, 'p7', entryPath('b.txt'), contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(slotsOf('a.txt')).toEqual(['p1'])
     expect(slotsOf('b.txt')).toEqual(['p7'])
 
     // Das Feld p7 schließt: Die Oberfläche meldet es ohne Pfad.
-    showPreview(environmentFiles, environment, 'p7', undefined, contents, scopes.scopeOf, log)
+    showPreview(environment, 'p7', undefined, contents)
     await writeFile(join(environment, 'b.txt'), 'B, länger')
     await writeFile(join(environment, 'a.txt'), 'zwei, länger')
     await vi.waitFor(() => expect(slotsOf('a.txt')).toEqual(['p1', 'p1']))
@@ -194,15 +194,7 @@ describe('showPreview', () => {
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
     const show = (name?: string): void =>
-      showPreview(
-        environmentFiles,
-        environment,
-        'p1',
-        name === undefined ? undefined : entryPath(name),
-        contents,
-        scopes.scopeOf,
-        log
-      )
+      showPreview(environment, 'p1', name === undefined ? undefined : entryPath(name), contents)
 
     show('a.html')
     await vi.waitFor(() => expect(lastFrameUrl(send)).toBeDefined())

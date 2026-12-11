@@ -1,7 +1,8 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
 import { splitBlockerId, statusLineWord } from './markdown'
-import { sessionRank, type Session, type SessionStatus } from '../session'
+import { sessionRank, unknownRank, type Session, type SessionStatus } from '../session'
 import type { Feature, Ticket, WorkflowConfig } from './model'
+import type { SessionId } from '../brands'
 
 export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'resolved'
 export const isArchived = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'archived'
@@ -263,9 +264,8 @@ export function sessionLookup<T extends LinkedSession>(sessions: readonly T[]): 
   return (id) => byId.get(id)
 }
 
-/** Ohne Status (`'none'`) steht eine Session hinter allen, auch hinter den beendeten. */
-const urgency = (state: TicketSessionState): number =>
-  state === 'none' ? Object.keys(sessionRank).length : sessionRank[state]
+/** Ohne Status (`'none'`) gilt `unknownRank`: vor den beendeten, hinter allen anderen. */
+const urgency = (state: TicketSessionState): number => (state === 'none' ? unknownRank : sessionRank[state])
 
 /** Die verknüpften Sessions eines Tickets, die es noch gibt, die dringendste zuerst; jede nur einmal. */
 export function linkedSessions<T extends LinkedSession>(
@@ -298,12 +298,18 @@ export function liveSession<T extends LinkedSession & Partial<Pick<Session, 'loc
   ticket: Pick<Ticket, 'sessions'>,
   find: (id: string) => T | undefined
 ): T | undefined {
-  return linkedSessions(ticket, find).find(
-    (session) =>
-      !session.archived &&
-      session.status !== 'ended' &&
-      session.location !== undefined &&
-      session.location !== 'nowhere'
+  return linkedSessions(ticket, find).find(isLiveSession)
+}
+
+/**
+ * Lebt der Prozess der Session noch, wie `liveSession` es meint? Auch für die
+ * Rückfrage bei einer Session im gewählten Worktree (worktree-management/05).
+ */
+export function isLiveSession(
+  session: Pick<Session, 'status'> & Partial<Pick<Session, 'archived' | 'location'>>
+): boolean {
+  return (
+    !session.archived && session.status !== 'ended' && session.location !== undefined && session.location !== 'nowhere'
   )
 }
 
@@ -394,7 +400,7 @@ export function matchesFeature(feature: Feature, query: string): boolean {
 }
 
 /** Das Ticket, mit dem eine Session verknüpft ist. */
-export function ticketOfSession(tickets: readonly Ticket[], sessionId: string): Ticket | undefined {
+export function ticketOfSession(tickets: readonly Ticket[], sessionId: SessionId): Ticket | undefined {
   return tickets.find(({ sessions }) => sessions.includes(sessionId))
 }
 

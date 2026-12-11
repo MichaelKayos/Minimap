@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { settingDefaults } from '@src/shared/settings'
@@ -56,5 +57,40 @@ describe('SidePanel: Plus neben „Features“', () => {
     expect(useViewStore().workflowView).toBe('features')
     expect(useWorkflowDialogsStore().current?.kind).toBe('new-feature')
     expect(current(wrapper)).toEqual([expect.stringContaining('Feature Backlog')])
+  })
+})
+
+describe('SidePanel: Reiter „Worktrees“ (worktree-management/09)', () => {
+  it('ordnet die Reiter für Maus und Tastatur als Work, Dateien, Worktrees', async () => {
+    const wrapper = await panel()
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.text())).toEqual(['Work', 'Dateien', 'Worktrees'])
+    expect(tabs.map((tab) => tab.attributes('id'))).toEqual([
+      'sidebar-tab-sessions',
+      'sidebar-tab-explorer',
+      'sidebar-tab-worktrees'
+    ])
+
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    await tabs[1]!.trigger('keydown', { key: 'End' })
+    expect(tabs[2]!.attributes('aria-selected')).toBe('true')
+    await tabs[2]!.trigger('keydown', { key: 'Home' })
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+  })
+
+  it('dritter Reiter ohne Kürzel; ein Eintrag meldet die Ansicht des Worktrees', async () => {
+    const wrapper = await panel()
+    const tab = wrapper.get('#sidebar-tab-worktrees')
+    expect(tab.text()).toBe('Worktrees')
+    expect(tab.attributes('title')).toBe('Worktrees')
+    expect(tab.attributes('aria-keyshortcuts')).toBeUndefined()
+    await tab.trigger('click')
+    await flushPromises()
+    expect(useSidebarStore().tabOf('/projekte/demo')).toBe('worktrees')
+    wrapper.findComponent({ name: 'WorktreeList' }).vm.$emit('open-worktree', null)
+    await flushPromises()
+    // Die Seitenleiste führt es selbst aus (`use-sidebar-actions.ts`): die Ansicht des Hauptordners.
+    expect(useViewStore().worktree).toEqual({ path: null })
   })
 })

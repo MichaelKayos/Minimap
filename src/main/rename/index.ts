@@ -7,7 +7,7 @@
  * Eine laufende Session überschriebe einen von außen gesetzten Titel wieder,
  * spätestens beim nächsten Start ihres Prozesses.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { RenameSessionResult, Session } from '../../shared/session'
 import { renameBlock, sessionByAnyId } from '../../shared/session'
 import { cleanSessionName } from '../../shared/session-name'
@@ -29,18 +29,18 @@ export interface RenameDependencies {
   /** Die Sessions der Umgebung. */
   sessionsOf(environmentPath: AbsolutePath): Promise<Pick<Session, 'id' | 'cwd' | 'replaces'>[]>
   /** Mit einer Abfrage, die erst jetzt beginnt. `undefined`: Sie läuft nicht. */
-  listedAfresh(sessionId: string): Promise<ListedNow | undefined>
+  listedAfresh(sessionId: SessionId): Promise<ListedNow | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
-  continuationOf(sessionId: string): Promise<string | undefined>
+  continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
   /** Die App setzt die Session gerade fort oder beendet sie. */
-  isChanging(sessionId: string): boolean
+  isChanging(sessionId: SessionId): boolean
   /** Das Terminal, wenn die Session in der App offen ist. */
-  terminalOf(sessionId: string): RenameTerminal | undefined
+  terminalOf(sessionId: SessionId): RenameTerminal | undefined
   /** `false`: Die Session wird schon umbenannt (`terminal/terminals.ts`, sessions/48). */
-  beginRename(sessionId: string): boolean
-  endRename(sessionId: string): void
+  beginRename(sessionId: SessionId): boolean
+  endRename(sessionId: SessionId): void
   /** `renameSession` aus dem Agent SDK. */
-  writeTitle(sessionId: string, title: string, folder: string): Promise<void>
+  writeTitle(sessionId: SessionId, title: string, folder: string): Promise<void>
   schedulePush(): void
   pause(milliseconds: number): Promise<void>
 }
@@ -73,7 +73,7 @@ async function appears(
 async function typeRename(
   deps: RenameDependencies,
   terminal: RenameTerminal,
-  sessionId: string,
+  sessionId: SessionId,
   name: string
 ): Promise<Failure | undefined> {
   const listed = await deps.listedAfresh(sessionId)
@@ -101,9 +101,9 @@ async function typeRename(
 }
 
 /** Läuft die Session, auch unter einer neuen ID? Dann mit ihrem Stand. */
-async function runningNow(deps: RenameDependencies, sessionId: string): Promise<ListedNow | undefined> {
-  const seen = new Set<string>()
-  let current: string | undefined = sessionId
+async function runningNow(deps: RenameDependencies, sessionId: SessionId): Promise<ListedNow | undefined> {
+  const seen = new Set<SessionId>()
+  let current: SessionId | undefined = sessionId
   while (current && !seen.has(current)) {
     seen.add(current)
     const listed = await deps.listedAfresh(current)
@@ -115,7 +115,7 @@ async function runningNow(deps: RenameDependencies, sessionId: string): Promise<
 
 async function renameEnded(
   deps: RenameDependencies,
-  sessionId: string,
+  sessionId: SessionId,
   folder: string,
   name: string
 ): Promise<Failure | undefined> {
@@ -147,7 +147,7 @@ const busy = (message: string): Failure => fail('busy', message)
 export async function renameSession(
   deps: RenameDependencies,
   environmentPath: AbsolutePath,
-  requestedId: string,
+  requestedId: SessionId,
   rawName: string
 ): Promise<RenameSessionResult> {
   try {

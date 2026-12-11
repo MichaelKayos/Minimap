@@ -4,13 +4,12 @@
  * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
+import { sessionIdFrom, type SessionId } from '../brands'
 import { Failed } from '../failure'
 import type { Messages } from '../i18n'
 import type { NewSessionChoices, NewSessionRequest } from '../new-session'
 import { stripVTControlCharacters } from '../terminal/vt-control'
 
-/** Die volle ID einer Session, wie sie `claude agents` und die Transkripte nennen. */
-export type SessionId = string & { readonly __brand: 'SessionId' }
 /** Die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft. */
 export type AttachId = string & { readonly __brand: 'AttachId' }
 
@@ -76,10 +75,11 @@ export function readAgents(output: string, text: Messages): { agents: ListedAgen
       string,
       unknown
     >
-    if (typeof sessionId !== 'string') return []
+    const fullId = sessionIdFrom(sessionId)
+    if (fullId === undefined) return []
     return [
       {
-        sessionId: sessionId as SessionId,
+        sessionId: fullId,
         attachId: attachIdFrom(id),
         cwd,
         name,

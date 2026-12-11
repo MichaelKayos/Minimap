@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Ein Feld der Anordnung (app-rahmen/38, Begriff **Feld** in GLOSSARY.md): eine
- * Datei, eine Session als Terminal oder Leseansicht, oder leer. Es liegt an der
+ * Datei, eine Session als Terminal oder Leseansicht, eine Shell (terminal/42) oder leer. Es liegt an der
  * Stelle, die `split-view.ts` berechnet, und bleibt dieselbe Ansicht, solange
  * es lebt, auch wenn sich der Baum um es herum ändert. Ersetzt die zwei Hälften
  * (`TerminalHalf.vue`, `SecondHalf.vue`).
@@ -11,7 +11,7 @@ import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
-import { fileOf, readingOf, terminalOf } from '../../frame/main-view'
+import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -20,12 +20,13 @@ import { unfinishedBuild } from '../../frame/workspace-view'
 import FilePreview from '../preview/FilePreview.vue'
 import PaneDropZones from './PaneDropZones.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
+import ShellPane from '../terminal/ShellPane.vue'
 import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 
-const props = defineProps<{ pane: Pane; box: Box; sessions: Session[] }>()
+const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
 
 const terminals = useTerminalsStore()
@@ -37,6 +38,7 @@ const terminal = useTemplateRef('terminal')
 const terminalId = computed(() => terminalOf(props.pane.content))
 const readingId = computed(() => readingOf(props.pane.content))
 const filePath = computed(() => fileOf(props.pane.content))
+const shellId = computed(() => shellOf(props.pane.content))
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
@@ -100,9 +102,10 @@ function typeAhead(event: KeyboardEvent): void {
 <template>
   <section
     class="field"
-    :class="{ active: current, covered, maximized: mainView.maximized === pane.id }"
+    :class="{ active: current, covered, maximized: mainView.maximized === pane.id, detail: !box }"
     :inert="covered"
-    :style="boxStyle(box)"
+    :style="box && boxStyle(box)"
+    :tabindex="box ? undefined : -1"
     :data-pane="pane.id"
     @pointerdown.capture="activate"
     @focusin="activate"
@@ -132,6 +135,14 @@ function typeAhead(event: KeyboardEvent): void {
       :fade="fade ? 'steps' : 'steps-switch'"
       @retry="retry"
       @key="typeAhead"
+    />
+    <ShellPane
+      v-else-if="shellId"
+      ref="terminal"
+      :key="`shell:${shellId}`"
+      :shell-id="shellId"
+      :pane="pane.id"
+      :current="current"
     />
     <ReadingView
       v-else-if="readingId"
@@ -164,6 +175,10 @@ function typeAhead(event: KeyboardEvent): void {
 .field.active {
   outline: 1px solid var(--line-accent);
   outline-offset: -1px;
+}
+
+.field.detail {
+  inset: 0;
 }
 
 /* Nicht `display: none`: Das Terminal behält seine Größe und seinen Platz. */

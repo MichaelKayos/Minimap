@@ -4,6 +4,7 @@ import {
   defineAsyncComponent,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowReactive,
   useTemplateRef,
@@ -15,15 +16,19 @@ import { useMessages } from '../../composables/use-i18n'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
 import { useGoCommands } from '../../composables/use-go-commands'
+import { useOpenFile } from '../../composables/use-open-file'
+import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
+import { useQuickStartHere } from '../../composables/use-quick-start-here'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
 import { isSimplePage } from '../../frame/pages'
+import { activePaneElement } from '../../frame/pane-element'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
-import { useExplorerStore } from '../../stores/explorer'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -35,7 +40,9 @@ import OperationStack from './OperationStack.vue'
 import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
+import ShellTerminal from '../terminal/ShellTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
@@ -44,11 +51,11 @@ const props = defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
 const newSessions = useNewSessionStore()
-const explorer = useExplorerStore()
 const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 /** Der Dialog „Neue Session“ liegt über dem Raster. */
@@ -68,13 +75,22 @@ function setSlot(slots: Map<string, HTMLElement>, key: string, slot: HTMLElement
 }
 
 /** Wohin das Terminal der Session gehört: in sein Feld, sonst auf seine Kachel. */
-function targetOf(sessionId: string): HTMLElement | undefined {
+function targetOf(sessionId: SessionId): HTMLElement | undefined {
   const pane = mainView.paneOfTerminal(sessionId)
   return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
 }
 
+/** Nach der Nummer der Shell die Stelle auf ihrer Kachel (`ShellTile.vue`, terminal/42). */
+const shellSlots = shallowReactive(new Map<string, HTMLElement>())
+
+/** Wohin das Terminal der Shell gehört: in ihr Feld, sonst auf ihre Kachel. */
+function shellTargetOf(shellId: string): HTMLElement | undefined {
+  const pane = shells.paneOf(shellId)
+  return pane === undefined ? shellSlots.get(shellId) : paneStages.get(pane)
+}
+
 /** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
-function terminalKey(sessionId: string): string {
+function terminalKey(sessionId: SessionId): string {
   return `${sessionId}#${terminals.attempts.get(sessionId) ?? 0}`
 }
 
@@ -108,13 +124,12 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 
 /** Das aktive Feld; mit `inside` sein Terminal oder seine Vorschau. */
 function activePane(inside = false): HTMLElement | undefined {
-  const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`) ?? undefined
-  return inside ? (pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? undefined) : pane
+  return content.value ? activePaneElement(mainView.activePane, inside, content.value) : undefined
 }
 
 /** Nach der Schublade: ins aktive Feld oder zurück ins Raster; `false`, wenn es kein Ziel gibt. */
 function focusWorkspace(): boolean {
-  const target = fullscreen.value ? activePane(true) : undefined
+  const target = fullscreen.value ? (activePane(true) ?? (mainView.detail ? activePane() : undefined)) : undefined
   target?.focus({ preventScroll: true })
   // Eine Seite setzt den Fokus selbst auf ihre Überschrift (`MainPages.vue`).
   if (!fullscreen.value && !mainView.page) overview.value?.restoreFocus()
@@ -126,18 +141,16 @@ const { drawerVisible, sidebarClosed, sidebarStyle, closeSidebar, toggleSidebar,
   focusWorkspace
 )
 
+const openFile = useOpenFile()
+
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen; der Fokus folgt der Vorschau. */
 async function openFound(path: string): Promise<void> {
   dialogs.close('search')
-  await mainView.showFile(path)
-  explorer.reveal(path)
-  closeSidebar()
-  await nextTick()
-  activePane(true)?.focus({ preventScroll: true })
+  await openFile(path)
 }
 
 /**
- * „Anordnung öffnen“ (app-rahmen/43): die behaltene Anordnung, wie sie war; die
+ * „Workspace öffnen“ (app-rahmen/43): die behaltene Anordnung, wie sie war; die
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
@@ -159,6 +172,7 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
+useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
 watch(newSessionOpen, (open) => {
@@ -172,6 +186,10 @@ watch(newSessionOpen, (open) => {
 useDomEvent('window', 'dragend', () => drag.fileDragEnded())
 useDomEvent('window', 'drop', () => drag.fileDragEnded())
 
+// Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
+onMounted(() => void shells.restore())
+// Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
+newSessions.onQuickStart(useQuickStartHere())
 useEnvironmentFollowers({
   'sidebar-toggle': () => void toggleSidebar(),
   ...useGoCommands({
@@ -214,13 +232,15 @@ onBeforeUnmount(() => navigation.withoutEpic())
         :current-id="activeContextSessionId"
       />
     </aside>
-    <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
+    <main class="workspace" :aria-label="t.environment.view.mainArea" :inert="drawerVisible">
       <div ref="content" class="content">
         <SessionOverview
           ref="overview"
           :hidden="fullscreen || !!mainView.page"
+          :environment-path="environment.path"
           @open-layout="openArrangement"
           @slot="(id, slot) => setSlot(tileSlots, id, slot)"
+          @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
         />
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
         <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
@@ -241,11 +261,14 @@ onBeforeUnmount(() => navigation.withoutEpic())
           @ready="newSessions.startInTerminal"
           @retry="newSessions.retryNewSession"
           @confirm="newSessions.confirmNewSession"
+          @anyway="newSessions.startAnyway"
+          @run="newSessions.runSetup"
+          @cancel="newSessions.cancelNewSession"
           @key="(event) => terminals.typeAhead(event, undefined)"
         />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
         <LayoutArea
-          v-if="mainView.arrangement"
+          v-if="mainView.arrangement || mainView.detail"
           :sessions="sessions"
           @back="backToGrid"
           @stage="(pane, stage) => setSlot(paneStages, pane, stage)"
@@ -260,6 +283,13 @@ onBeforeUnmount(() => navigation.withoutEpic())
             :session-id="id"
             :fullscreen="mainView.paneOfTerminal(id) !== undefined"
             :target="targetOf(id)"
+          />
+          <ShellTerminal
+            v-for="shell in shells.shells"
+            :key="`shell:${shell.id}`"
+            :shell-id="shell.id"
+            :fullscreen="shells.paneOf(shell.id) !== undefined"
+            :target="shellTargetOf(shell.id)"
           />
         </div>
       </div>

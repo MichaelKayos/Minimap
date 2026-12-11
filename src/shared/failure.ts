@@ -34,6 +34,17 @@ const FAILURE_KINDS = [
   'gone',
   /** Das Terminal zeigt nicht, was die App erwartet. */
   'not-ready',
+  /**
+   * Die Vorbereitung eines neuen Worktrees scheiterte (worktree-management/06):
+   * Der Worktree steht; „Trotzdem starten“ startet darin ohne Vorbereitung.
+   */
+  'preparation-failed',
+  /**
+   * Die Vorbereitung wartet auf Zustimmung zu ihren Befehlen (Spec Q34): Der
+   * Worktree steht, die Meldung nennt die Befehle; „Ausführen“ oder „Ohne
+   * Vorbereitung starten“.
+   */
+  'setup-approval',
   /** Alles andere. */
   'unexpected'
 ] as const
@@ -53,6 +64,14 @@ export function confirmsInTerminal(failure: Failure): boolean {
   return (
     failure.kind === 'workspace-trust' || failure.kind === 'bypass-disclaimer' || failure.kind === 'ended-in-terminal'
   )
+}
+
+/**
+ * Lässt sich trotzdem starten? Nur nach einer gescheiterten Vorbereitung oder
+ * vor nicht zugelassenen Befehlen (Q34); der Worktree steht.
+ */
+export function startsAnyway(failure: Failure): boolean {
+  return failure.kind === 'preparation-failed' || failure.kind === 'setup-approval'
 }
 
 /** Ein Fehler, dessen Art feststeht. `failureOf` macht daraus ein Ergebnis. */

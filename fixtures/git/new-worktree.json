@@ -1,0 +1,319 @@
+{
+  "comment": "Ein neuer Worktree (worktree-management/04, Spec „Anlegen und Ort“, „Besitzer“, „Start“): Besitzer aus dem Ticket, Name und Branch nach Besitzer, ein eindeutiger Zusatz, der Ort neben dem Ordner, die Basis, die Warnung, ob die Datei des Tickets mitkommt, und das Wort, warum die Auswahl aus ist. `expected: null`: nichts.",
+  "purpose": [
+    {
+      "name": "Ticket: Feature, Nummer und Dateiname ohne `.md`",
+      "ticket": ".scratch/worktree-management/issues/04-worktree-anlegen-und-session-starten.md",
+      "expected": {
+        "kind": "ticket",
+        "feature": "worktree-management",
+        "number": "04",
+        "slug": "04-worktree-anlegen-und-session-starten"
+      }
+    },
+    {
+      "name": "Ticket mit Großbuchstaben und Umlauten: der Slug taugt als Branch",
+      "ticket": ".scratch/Board/issues/7-Übersicht für Größe.md",
+      "expected": { "kind": "ticket", "feature": "Board", "number": "07", "slug": "7-ubersicht-fur-grosse" }
+    },
+    {
+      "name": "ohne Ticket: keiner",
+      "ticket": null,
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "ohne Ticket, im Feature: das Feature (worktree-management/05)",
+      "ticket": null,
+      "feature": "codebase-quality",
+      "expected": { "kind": "feature", "feature": "codebase-quality" }
+    },
+    {
+      "name": "Ticket und Feature: das Ticket",
+      "ticket": ".scratch/board/issues/12-karte.md",
+      "feature": "board",
+      "expected": { "kind": "ticket", "feature": "board", "number": "12", "slug": "12-karte" }
+    },
+    {
+      "name": "ein Feature mit Pfad: keiner",
+      "ticket": null,
+      "feature": "board/../x",
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "ein Feature, aus dem kein Name wird: keiner",
+      "ticket": null,
+      "feature": "---",
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "kein Ticket-Pfad: keiner",
+      "ticket": "docs/readme.md",
+      "expected": { "kind": "none" }
+    }
+  ],
+  "names": [
+    {
+      "name": "Ticket: `<feature>-<nn>` und `minimap/<feature>/<nn-slug>`",
+      "purpose": { "kind": "ticket", "feature": "worktree-management", "number": "04", "slug": "04-worktree-anlegen" },
+      "short": "7f3a",
+      "expected": { "name": "worktree-management-04", "branch": "minimap/worktree-management/04-worktree-anlegen" }
+    },
+    {
+      "name": "Feature: `<feature>` und `minimap/<feature>/feature` (Q33)",
+      "purpose": { "kind": "feature", "feature": "codebase-quality" },
+      "short": "7f3a",
+      "expected": { "name": "codebase-quality", "branch": "minimap/codebase-quality/feature" }
+    },
+    {
+      "name": "freie Session: `session-<kurz>`",
+      "purpose": { "kind": "none" },
+      "short": "7f3a",
+      "expected": { "name": "session-7f3a", "branch": "minimap/session-7f3a" }
+    },
+    {
+      "name": "ein Feature, das Git nicht als Branch nähme: in kleinen Buchstaben und mit `-`",
+      "purpose": { "kind": "ticket", "feature": "Mein Board", "number": "07", "slug": "7-karte" },
+      "short": "7f3a",
+      "expected": { "name": "mein-board-07", "branch": "minimap/mein-board/7-karte" }
+    }
+  ],
+  "unique": [
+    {
+      "name": "frei: der Name bleibt",
+      "names": { "name": "board-12", "branch": "minimap/board/12-karte" },
+      "branches": ["main", "minimap/board/11-liste"],
+      "folders": ["board-11"],
+      "expected": { "name": "board-12", "branch": "minimap/board/12-karte" }
+    },
+    {
+      "name": "Branch gibt es schon: Zusatz an Name und Branch",
+      "names": { "name": "board-12", "branch": "minimap/board/12-karte" },
+      "branches": ["main", "minimap/board/12-karte"],
+      "folders": [],
+      "expected": { "name": "board-12-2", "branch": "minimap/board/12-karte-2" }
+    },
+    {
+      "name": "Ordner gibt es schon: Zusatz an beiden",
+      "names": { "name": "board-12", "branch": "minimap/board/12-karte" },
+      "branches": ["main"],
+      "folders": ["Board-12"],
+      "expected": { "name": "board-12-2", "branch": "minimap/board/12-karte-2" }
+    },
+    {
+      "name": "der erste freie Zusatz",
+      "names": { "name": "session-7f3a", "branch": "minimap/session-7f3a" },
+      "branches": ["minimap/session-7f3a", "minimap/session-7f3a-2"],
+      "folders": ["session-7f3a-3"],
+      "expected": { "name": "session-7f3a-4", "branch": "minimap/session-7f3a-4" }
+    },
+    {
+      "name": "ein Branch darunter sperrt den Namen (Git: Ordner und Datei zugleich gehen nicht)",
+      "names": { "name": "board", "branch": "minimap/board" },
+      "branches": ["minimap/board/12-karte"],
+      "folders": [],
+      "expected": { "name": "board-2", "branch": "minimap/board-2" }
+    },
+    {
+      "name": "Feature und Ticket nebeneinander (Q33): der Branch des Tickets sperrt das Feature nicht",
+      "names": { "name": "board", "branch": "minimap/board/feature" },
+      "branches": ["minimap/board/12-karte"],
+      "folders": ["board-12"],
+      "expected": { "name": "board", "branch": "minimap/board/feature" }
+    },
+    {
+      "name": "ein Branch darüber sperrt jeden Zusatz: nichts",
+      "names": { "name": "board-12", "branch": "minimap/board/12-karte" },
+      "branches": ["minimap/board"],
+      "folders": [],
+      "expected": null
+    }
+  ],
+  "location": [
+    {
+      "name": "neben dem Ordner unter `<Ordnername>.worktrees`",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "worktree": "board-12",
+      "expected": { "folder": "/repos/app.worktrees", "path": "/repos/app.worktrees/board-12" }
+    },
+    {
+      "name": "unter Windows mit `\\`, ein Trenner am Ende fällt weg",
+      "platform": "win32",
+      "environment": "C:\\Projects\\Minimap\\",
+      "worktree": "session-7f3a",
+      "expected": { "folder": "C:\\Projects\\Minimap.worktrees", "path": "C:\\Projects\\Minimap.worktrees\\session-7f3a" }
+    },
+    {
+      "name": "ein Laufwerk ohne Ordner: kein Ort",
+      "platform": "win32",
+      "environment": "D:\\",
+      "worktree": "x",
+      "expected": null
+    },
+    {
+      "name": "eingestellter Ort, absolut (worktree-management/05)",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "/work/trees/",
+      "worktree": "board-12",
+      "expected": { "folder": "/work/trees", "path": "/work/trees/board-12" }
+    },
+    {
+      "name": "eingestellter Ort, relativ zum Ordner, mit `..`",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "../wt",
+      "worktree": "board-12",
+      "expected": { "folder": "/repos/wt", "path": "/repos/wt/board-12" }
+    },
+    {
+      "name": "eingestellter Ort unter Windows, relativ, mit `/`",
+      "platform": "win32",
+      "environment": "C:\\Projects\\Minimap",
+      "location": "../trees/minimap",
+      "worktree": "board-12",
+      "expected": { "folder": "C:\\Projects\\trees\\minimap", "path": "C:\\Projects\\trees\\minimap\\board-12" }
+    },
+    {
+      "name": "eingestellter Ort unter Windows, absolut auf einem anderen Laufwerk",
+      "platform": "win32",
+      "environment": "C:\\Projects\\Minimap",
+      "location": "D:\\wt",
+      "worktree": "x",
+      "expected": { "folder": "D:\\wt", "path": "D:\\wt\\x" }
+    },
+    {
+      "name": "leer oder nur Leerzeichen: ab Werk",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "  ",
+      "worktree": "x",
+      "expected": { "folder": "/repos/app.worktrees", "path": "/repos/app.worktrees/x" }
+    },
+    {
+      "name": "über die Wurzel hinaus: kein Ort",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "../../../x",
+      "worktree": "x",
+      "expected": null
+    },
+    {
+      "name": "der Ordner selbst: kein Ort",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": ".",
+      "worktree": "x",
+      "expected": null
+    }
+  ],
+  "branches": [
+    {
+      "name": "aus `for-each-ref --format=%(refname) refs/heads`, ohne Namen, die Git als Option läse",
+      "stdout": "refs/heads/main\nrefs/heads/feature/x\nrefs/heads/-n1\n\n",
+      "expected": ["main", "feature/x"]
+    },
+    {
+      "name": "andere Zeilen zählen nicht",
+      "stdout": "refs/tags/v1\nrefs/heads/main\r\n",
+      "expected": ["main"]
+    }
+  ],
+  "bases": [
+    {
+      "name": "der ausgecheckte Branch zuerst, dann die übrigen",
+      "current": "feature/x",
+      "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+      "branches": ["main", "feature/x", "z"],
+      "expected": { "base": "feature/x", "bases": ["feature/x", "main", "z"] }
+    },
+    {
+      "name": "ohne Branch (detached): der Commit von `HEAD`",
+      "current": null,
+      "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+      "branches": ["main"],
+      "expected": {
+        "base": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+        "bases": ["d7d5b1d2bdd3804e9bdae2c103695137a670671a", "main"]
+      }
+    },
+    {
+      "name": "weder Branch noch Commit: keine Basis",
+      "current": null,
+      "head": null,
+      "branches": ["main"],
+      "expected": { "bases": ["main"] }
+    }
+  ],
+  "warning": [
+    { "name": "neuer Worktree, Änderungen im Hauptordner: warnen", "choice": "new", "changes": 3, "expected": true },
+    { "name": "vorhandener Worktree, Änderungen: warnen", "choice": "existing", "changes": 1, "expected": true },
+    { "name": "kein Worktree: nie", "choice": "none", "changes": 3, "expected": false },
+    { "name": "sauber: nicht", "choice": "new", "changes": 0, "expected": false },
+    { "name": "unbekannt: nicht", "choice": "new", "changes": null, "expected": false }
+  ],
+  "ticketCopy": [
+    {
+      "name": "geändert und nicht committet: kopieren",
+      "ticket": ".scratch/f/issues/01-a.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u0000# branch.head main\u00001 .M N... 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 587be6b4c3f93f93c489c0111bba5596147a26cb .scratch/f/issues/01-a.md\u0000",
+      "expected": true
+    },
+    {
+      "name": "neu: kopieren",
+      "ticket": ".scratch/f/issues/02-b.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u0000? .scratch/f/issues/02-b.md\u0000",
+      "expected": true
+    },
+    {
+      "name": "neu in einem neuen Ordner (Git nennt nur den Ordner): kopieren",
+      "ticket": ".scratch/f/issues/01-a.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u0000? .scratch/\u0000",
+      "expected": true
+    },
+    {
+      "name": "umbenannt zum Ticket: kopieren, der alte Pfad zählt nicht",
+      "ticket": ".scratch/f/issues/03-neu.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u00002 R. N... 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 587be6b4c3f93f93c489c0111bba5596147a26cb R100 .scratch/f/issues/03-neu.md\u0000.scratch/f/issues/03-alt.md\u0000",
+      "expected": true
+    },
+    {
+      "name": "nur der alte Pfad einer Umbenennung: nicht",
+      "ticket": ".scratch/f/issues/03-alt.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u00002 R. N... 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 587be6b4c3f93f93c489c0111bba5596147a26cb R100 .scratch/f/issues/03-neu.md\u0000.scratch/f/issues/03-alt.md\u0000",
+      "expected": false
+    },
+    {
+      "name": "ein Pfad mit Leerzeichen",
+      "ticket": ".scratch/f/issues/04-mit leer.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u00001 .M N... 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 587be6b4c3f93f93c489c0111bba5596147a26cb .scratch/f/issues/04-mit leer.md\u0000",
+      "expected": true
+    },
+    {
+      "name": "andere Dateien geändert, das Ticket nicht: nichts kopieren",
+      "ticket": ".scratch/f/issues/01-a.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u00001 .M N... 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 587be6b4c3f93f93c489c0111bba5596147a26cb src/index.ts\u0000? .scratch/f/issues/01-a.md.bak\u0000",
+      "expected": false
+    },
+    {
+      "name": "ignorierte Einträge zählen nicht",
+      "ticket": ".scratch/f/issues/01-a.md",
+      "status": "# branch.oid d7d5b1d2bdd3804e9bdae2c103695137a670671a\u0000! .scratch/\u0000",
+      "expected": false
+    },
+    {
+      "name": "keine Ausgabe von `status`: nichts kopieren",
+      "ticket": ".scratch/f/issues/01-a.md",
+      "status": "fatal: not a git repository",
+      "expected": false
+    }
+  ],
+  "unavailable": [
+    { "name": "taugt: kein Grund", "availability": "present", "expected": null },
+    { "name": "kein Git", "availability": "missing", "expected": "no-git" },
+    { "name": "zu altes Git", "availability": "too-old", "expected": "git-too-old" },
+    { "name": "kein Repo", "availability": "no-repo", "expected": "no-repo" },
+    { "name": "Repo ohne Commit", "availability": "no-commits", "expected": "no-commits" },
+    { "name": "Unterordner oder selbst ein Worktree", "availability": "not-main", "expected": "not-main" }
+  ]
+}

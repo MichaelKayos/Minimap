@@ -29,11 +29,14 @@ import {
   type LifecycleEffect,
   type LifecycleEvent
 } from '../terminal/terminal-lifecycle'
+import type { SessionId } from '../brands'
 
 /** Ein Start einer neuen Session (`claude --bg`), bis sein Ergebnis da ist. */
 interface Start {
   readonly owner: number
   readonly environment: string
+  /** Die Worktrees der Umgebung, wo sie auch liegen (worktree-management/08): Auch dort kann die Session arbeiten. */
+  readonly folders?: readonly string[]
   readonly platform: PathPlatform
 }
 
@@ -50,6 +53,8 @@ interface Reservation {
  */
 interface Resume {
   readonly id: number
+  /** Dieselbe ID wie der Schlüssel, als Marke: `Object.entries` kennt nur `string`. */
+  readonly sessionId: SessionId
   readonly owner: number
   readonly stage: 'waiting' | 'running' | 'done'
   /** Die PTYs, deren Ende es abwartet. */
@@ -65,7 +70,7 @@ type AttemptPhase = 'starts' | 'resumes' | 'stop' | 'lookup' | 'check' | 'ending
 
 /** Ein Anhängen, von der Anfrage bis zum Ergebnis. */
 interface Attempt {
-  readonly sessionId: string
+  readonly sessionId: SessionId
   readonly owner: number
   /** Die Nummer im Lebenszyklus der Terminals: Größen bis zum Start gelten dort. */
   readonly token: number
@@ -121,34 +126,37 @@ export type AccessEvent =
       readonly start: number
       readonly owner: number
       readonly environment: string
+      /** Die Ordner der Worktrees der Umgebung; fehlt ohne Git. */
+      readonly folders?: readonly string[]
       readonly platform: PathPlatform
     }
   /** Ohne `session`: gescheitert, oder ihr Fenster ist schon zu. */
   | {
       readonly type: 'start-done'
       readonly start: number
-      readonly session?: { readonly id: string; readonly attachId: AttachId }
+      readonly session?: { readonly id: SessionId; readonly attachId: AttachId }
     }
-  | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: string; readonly owner: number }
+  | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: SessionId; readonly owner: number }
   /** `keep`: Die Session bleibt dem Fenster reserviert (gelungen, Seite noch da). */
   | {
       readonly type: 'resume-done'
       readonly resume: number
-      readonly sessionId: string
+      readonly sessionId: SessionId
       readonly keep: boolean
       readonly attachId?: AttachId
     }
-  | { readonly type: 'stop-begin'; readonly sessionId: string }
-  | { readonly type: 'stop-done'; readonly sessionId: string }
-  | { readonly type: 'rename-begin'; readonly sessionId: string }
-  | { readonly type: 'rename-done'; readonly sessionId: string }
-  /** `environment`: die Umgebung des Fensters, wenn bekannt. */
+  | { readonly type: 'stop-begin'; readonly sessionId: SessionId }
+  | { readonly type: 'stop-done'; readonly sessionId: SessionId }
+  | { readonly type: 'rename-begin'; readonly sessionId: SessionId }
+  | { readonly type: 'rename-done'; readonly sessionId: SessionId }
+  /** `environment`: die Umgebung des Fensters, wenn bekannt; `folders`: die Ordner ihrer Worktrees. */
   | {
       readonly type: 'attach-begin'
       readonly attempt: number
-      readonly sessionId: string
+      readonly sessionId: SessionId
       readonly owner: number
       readonly environment?: string
+      readonly folders?: readonly string[]
     }
   /** Die kurze ID ist nachgeschlagen (auch: nicht gefunden). */
   | { readonly type: 'looked-up'; readonly attempt: number; readonly attachId?: AttachId }
@@ -156,8 +164,8 @@ export type AccessEvent =
   | { readonly type: 'checked'; readonly attempt: number }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
   | { readonly type: 'attach-end'; readonly attempt: number }
-  /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen). */
-  | { readonly type: 'window-gone'; readonly owner: number }
+  /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen); `reload`: Es lädt neu, seine Shells bleiben (terminal/48). */
+  | { readonly type: 'window-gone'; readonly owner: number; readonly reload?: true }
 
 type AccessOwnEffect =
   /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */
@@ -168,15 +176,18 @@ type AccessOwnEffect =
   | { readonly kind: 'ready'; readonly attempt: number }
   /** Nicht anhängen: Ein anderes Fenster hat sie reserviert oder fortgesetzt, oder die Seite ist weg. */
   | { readonly kind: 'denied'; readonly attempt: number; readonly reason: 'reserved' | 'resuming' | 'gone' }
-  | { readonly kind: 'resume-run'; readonly sessionId: string }
-  | { readonly kind: 'resume-joined'; readonly sessionId: string }
+  | { readonly kind: 'resume-run'; readonly sessionId: SessionId }
+  | { readonly kind: 'resume-joined'; readonly sessionId: SessionId }
   /** `elsewhere`: Ein anderes Fenster setzt sie fort. `attached`: Sie ist in der App offen. */
-  | { readonly kind: 'resume-refused'; readonly sessionId: string; readonly reason: 'elsewhere' | 'attached' }
-  | { readonly kind: 'stop-run'; readonly sessionId: string }
-  | { readonly kind: 'stop-joined'; readonly sessionId: string }
-  | { readonly kind: 'rename-refused'; readonly sessionId: string }
+  | { readonly kind: 'resume-refused'; readonly sessionId: SessionId; readonly reason: 'elsewhere' | 'attached' }
+  | { readonly kind: 'stop-run'; readonly sessionId: SessionId }
+  | { readonly kind: 'stop-joined'; readonly sessionId: SessionId }
+  | { readonly kind: 'rename-refused'; readonly sessionId: SessionId }
 
 export type AccessEffect = LifecycleEffect | AccessOwnEffect
+
+/** Ein Ereignis dieser Art. */
+type Of<K extends AccessEvent['type']> = Extract<AccessEvent, { type: K }>
 
 interface AccessStep {
   readonly state: SessionAccess
@@ -201,42 +212,19 @@ function andThen(done: AccessStep, step: (state: SessionAccess) => AccessStep): 
 /** Ein Fortsetzen, das noch kein Ergebnis hat. */
 const inProgress = (resume: Resume | undefined): boolean => !!resume && resume.stage !== 'done'
 
-/** Die App setzt die Session gerade fort (oder ihr Fenster hängt sie gleich an) oder beendet sie. */
-export function isChanging(state: SessionAccess, sessionId: string): boolean {
-  return sessionId in state.resuming || sessionId in state.stopping
-}
-
-export function isResuming(state: SessionAccess, sessionId: string): boolean {
-  return sessionId in state.resuming
-}
-
-/** Das Fenster, das die Session fortsetzt und noch nicht angehängt hat; nicht, wenn seine Seite weg ist. */
-export function resumingOwner(state: SessionAccess, sessionId: string): number | undefined {
-  const resume = state.resuming[sessionId]
-  return resume?.abandoned ? undefined : resume?.owner
-}
-
-/**
- * Die Prozesse, die gerade in die Session schreiben: angehängt, endend (auch
- * unter alter ID nach `/clear`) und ein laufendes Fortsetzen.
- */
-export function writersOf(state: SessionAccess, sessionId: string): number {
-  return (
-    (sessionId in state.terminals.attached ? 1 : 0) +
-    endingOf(state.terminals, sessionId).length +
-    (state.resuming[sessionId]?.stage === 'running' ? 1 : 0)
-  )
-}
-
 // --- Das Anhängen in Stufen ---
 
 /**
- * Kann eine Session aus einem Start in `started` auch zur Umgebung `asking`
- * gehören? Ja, wenn einer der Pfade den anderen enthält (`cwdMatches`): Der
- * Startordner kann ein Unterordner sein.
+ * Kann eine Session aus einem Start in den Ordnern `started` auch zur Umgebung
+ * mit den Ordnern `asking` gehören? Ja, wenn ein Ordner der einen Seite einen
+ * der anderen enthält (`cwdMatches`): Der Startordner kann ein Unterordner
+ * sein, und eine Umgebung zählt die Sessions ihrer Worktrees mit, wo diese auch
+ * liegen (worktree-management/08). Zu den Ordnern gehört je Seite die Umgebung selbst.
  */
-function mayShareSessions(started: string, asking: string, platform: PathPlatform): boolean {
-  return cwdMatches(started, asking, platform) || cwdMatches(asking, started, platform)
+function mayShareSessions(started: readonly string[], asking: readonly string[], platform: PathPlatform): boolean {
+  return started.some((one) =>
+    asking.some((other) => cwdMatches(one, other, platform) || cwdMatches(other, one, platform))
+  )
 }
 
 const withAttempt = (state: SessionAccess, id: number, attempt: Attempt): SessionAccess => ({
@@ -337,7 +325,7 @@ function advanceAll(state: SessionAccess, phase: AttemptPhase): AccessStep {
 
 function attachBegin(
   state: SessionAccess,
-  { attempt: id, sessionId, owner, environment }: Extract<AccessEvent, { type: 'attach-begin' }>
+  { attempt: id, sessionId, owner, environment, folders = [] }: Of<'attach-begin'>
 ): AccessStep {
   // Die Größe, die während des Wartens kommt, gilt beim Start der PTY.
   const starting = nextTerminals(state.terminals, { type: 'attach-starting', sessionId, owner })
@@ -345,9 +333,10 @@ function attachBegin(
   const starts = Object.keys(state.starts)
     .map(Number)
     .filter((start) => {
-      const { owner: starter, environment: path, platform } = state.starts[start]!
+      const { owner: starter, environment: path, folders: started = [], platform } = state.starts[start]!
       // Ohne bekannte Umgebung wartet es sicherheitshalber auf jeden Start.
-      return starter !== owner && (environment === undefined || mayShareSessions(path, environment, platform))
+      if (starter === owner) return false
+      return environment === undefined || mayShareSessions([path, ...started], [environment, ...folders], platform)
     })
   const attempt: Attempt = { sessionId, owner, token, phase: 'starts', starts, resumes: [], ending: [] }
   return advance(withAttempt({ ...state, terminals: starting.state }, id, attempt), id)
@@ -407,7 +396,7 @@ function attachEnd(state: SessionAccess, { attempt: id }: { attempt: number }): 
 
 // --- Starts, Fortsetzen, Beenden, Umbenennen ---
 
-function startDone(state: SessionAccess, { start, session }: Extract<AccessEvent, { type: 'start-done' }>): AccessStep {
+function startDone(state: SessionAccess, { start, session }: Of<'start-done'>): AccessStep {
   const owner = state.starts[start]?.owner
   const remaining = { ...state, starts: without(state.starts, start) }
   // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
@@ -419,10 +408,7 @@ function startDone(state: SessionAccess, { start, session }: Extract<AccessEvent
 }
 
 /** Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. */
-function resumeBegin(
-  state: SessionAccess,
-  { resume: id, sessionId, owner }: Extract<AccessEvent, { type: 'resume-begin' }>
-): AccessStep {
+function resumeBegin(state: SessionAccess, { resume: id, sessionId, owner }: Of<'resume-begin'>): AccessStep {
   const current = state.resuming[sessionId]
   if (current && current.owner !== owner) {
     return { state, effects: [{ kind: 'resume-refused', sessionId, reason: 'elsewhere' }] }
@@ -434,17 +420,14 @@ function resumeBegin(
   }
   // Endet noch ein `attach` der Session, läuft das Fortsetzen erst danach.
   const ending = endingOf(state.terminals, sessionId)
-  const resume: Resume = { id, owner, stage: ending.length ? 'waiting' : 'running', ending }
+  const resume: Resume = { id, sessionId, owner, stage: ending.length ? 'waiting' : 'running', ending }
   return {
     state: { ...state, resuming: { ...state.resuming, [sessionId]: resume } },
     effects: ending.length ? [] : [{ kind: 'resume-run', sessionId }]
   }
 }
 
-function resumeDone(
-  state: SessionAccess,
-  { resume: id, sessionId, keep, attachId }: Extract<AccessEvent, { type: 'resume-done' }>
-): AccessStep {
+function resumeDone(state: SessionAccess, { resume: id, sessionId, keep, attachId }: Of<'resume-done'>): AccessStep {
   const resume = state.resuming[sessionId]
   if (resume?.id !== id) return same(state)
   // Hat ihr Fenster sie inzwischen angehängt, ist nichts mehr zu reservieren.
@@ -459,7 +442,7 @@ function resumeDone(
 }
 
 /** Der Eintrag entsteht ohne Warten: So kommt kein Anhängen dazwischen. */
-function stopBegin(state: SessionAccess, { sessionId }: { sessionId: string }): AccessStep {
+function stopBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
   if (sessionId in state.stopping) return { state, effects: [{ kind: 'stop-joined', sessionId }] }
   return {
     state: {
@@ -471,7 +454,7 @@ function stopBegin(state: SessionAccess, { sessionId }: { sessionId: string }): 
   }
 }
 
-function renameBegin(state: SessionAccess, { sessionId }: { sessionId: string }): AccessStep {
+function renameBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
   if (sessionId in state.renaming) return { state, effects: [{ kind: 'rename-refused', sessionId }] }
   return { state: { ...state, renaming: { ...state.renaming, [sessionId]: true } }, effects: [] }
 }
@@ -482,7 +465,7 @@ function renameBegin(state: SessionAccess, { sessionId }: { sessionId: string })
  * Fortsetzen bleibt, bis es fertig ist: Sonst begänne ein zweites. Ein
  * Anhängen der Seite startet keine PTY mehr.
  */
-function windowGone(state: SessionAccess, { owner }: { owner: number }): AccessStep {
+function windowGone(state: SessionAccess, { owner, reload }: { owner: number; reload?: true }): AccessStep {
   const reserved = Object.fromEntries(Object.entries(state.reserved).filter(([, held]) => held.owner !== owner))
   const resuming = Object.fromEntries(
     Object.entries(state.resuming).flatMap(([sessionId, resume]): [string, Resume][] => {
@@ -496,7 +479,10 @@ function windowGone(state: SessionAccess, { owner }: { owner: number }): AccessS
       attempt.owner === owner ? { ...attempt, gone: true as const } : attempt
     ])
   )
-  return terminal({ ...state, reserved, resuming, attaching }, { type: 'detach-window', owner })
+  return terminal(
+    { ...state, reserved, resuming, attaching },
+    { type: 'detach-window', owner, ...(reload && { reload }) }
+  )
 }
 
 /**
@@ -522,7 +508,7 @@ function settle(state: SessionAccess, ptys: readonly number[]): AccessStep {
       if (resume.stage !== 'waiting') return [sessionId, resume]
       const ending = remaining(resume.ending)
       if (ending.length) return [sessionId, { ...resume, ending }]
-      started.push({ kind: 'resume-run', sessionId })
+      started.push({ kind: 'resume-run', sessionId: resume.sessionId })
       return [sessionId, { ...resume, ending, stage: 'running' }]
     })
   )
@@ -532,13 +518,16 @@ function settle(state: SessionAccess, ptys: readonly number[]): AccessStep {
 }
 
 type Handlers = {
-  [K in AccessEvent['type']]: (state: SessionAccess, event: Extract<AccessEvent, { type: K }>) => AccessStep
+  [K in AccessEvent['type']]: (state: SessionAccess, event: Of<K>) => AccessStep
 }
 
 const handlers: Handlers = {
   terminal: (state, { event }) => terminal(state, event),
-  'start-begin': (state, { start, owner, environment, platform }) =>
-    same({ ...state, starts: { ...state.starts, [start]: { owner, environment, platform } } }),
+  'start-begin': (state, { start, owner, environment, folders, platform }) =>
+    same({
+      ...state,
+      starts: { ...state.starts, [start]: { owner, environment, platform, ...(folders && { folders }) } }
+    }),
   'start-done': startDone,
   'resume-begin': resumeBegin,
   'resume-done': resumeDone,

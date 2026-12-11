@@ -63,6 +63,7 @@ const htmlOf = (text: string): string | undefined => rendered.value.get(text)
     <TicketBriefBlock
       v-if="showLead"
       :ticket-path="ticket.path"
+      :worktree="ticket.worktree"
       :heading="t.workflow.sections.brief"
       heading-id="ticket-brief"
       :text="lead.text"
@@ -73,6 +74,7 @@ const htmlOf = (text: string): string | undefined => rendered.value.get(text)
       v-for="(section, index) in sections"
       :key="`${index}:${section.heading}`"
       :ticket-path="ticket.path"
+      :worktree="ticket.worktree"
       :heading="section.heading"
       :heading-id="headingId(index)"
       :text="section.body"

@@ -17,7 +17,7 @@
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { MAX_COLUMNS } from '../../../../shared/workflow/config'
+import { MAX_COLUMNS, MAX_WORKTREE_LOCATION } from '../../../../shared/workflow/config'
 import {
   triageStatuses,
   type RootProblem,
@@ -76,6 +76,7 @@ const busy = ref(false)
 const failure = ref<string>()
 
 const maxColumns = MAX_COLUMNS
+const maxWorktreeLocation = MAX_WORKTREE_LOCATION
 
 function change(next: WorkflowConfig): void {
   draft.value = next
@@ -427,6 +428,35 @@ async function save(): Promise<void> {
           }}</small>
         </div>
       </section>
+
+      <!-- Voreinstellung und Ort der Worktrees je Ordner (worktree-management/05). -->
+      <section class="group" aria-labelledby="workflow-config-worktrees">
+        <h2 id="workflow-config-worktrees">{{ t.workflow.config.worktrees }}</h2>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input
+              type="checkbox"
+              class="worktree-default"
+              :checked="draft.worktreeDefault"
+              @change="change({ ...draft, worktreeDefault: ($event.target as HTMLInputElement).checked })"
+            />
+            {{ t.workflow.config.worktreeDefault }}
+          </label>
+        </div>
+        <label class="field">
+          <span class="caption">{{ t.workflow.config.worktreeLocation }}</span>
+          <input
+            type="text"
+            class="worktree-location"
+            spellcheck="false"
+            autocomplete="off"
+            :maxlength="maxWorktreeLocation"
+            :value="draft.worktreeLocation"
+            :placeholder="t.workflow.config.worktreeLocationDefault(environmentName)"
+            @input="change({ ...draft, worktreeLocation: ($event.target as HTMLInputElement).value })"
+          />
+        </label>
+      </section>
     </div>
 
     <!-- Nach dem Reiter „Workflow“: Dessen erstes Feld bekommt beim Öffnen den Fokus. -->
@@ -572,7 +602,8 @@ async function save(): Promise<void> {
 }
 
 /* Basisordner: Pfad in Mono. Der Zustand als Wort, gefunden mit Haken; nur ein Fehler ist rot. */
-.workflow-config .field .root-input {
+.workflow-config .field .root-input,
+.workflow-config .field .worktree-location {
   font-family: var(--mono);
   font-size: var(--text-m);
 }

@@ -15,7 +15,8 @@
  * darum öffnet Strg+Umschalt+O den Ordner. Unter macOS gilt Cmd, das xterm.js
  * nie anfasst.
  */
-import { acceleratorOf, paneMenuCommands, type Command, type Group, type KeySpec } from './commands'
+import { paneMenuCommands, type Command, type Group } from './commands'
+import { acceleratorOf, type KeySpec } from './command-keys'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
 
@@ -33,7 +34,7 @@ export interface AppMenuState {
 }
 
 /** Die Untermenüs mit Einträgen aus dem Register. */
-export type AppSubmenu = 'file' | 'view' | 'go' | 'help'
+export type AppSubmenu = 'file' | 'view' | 'go' | 'diagnostics' | 'help'
 
 export interface AppMenuCommand extends Command<AppMenuState> {
   menu: AppSubmenu
@@ -75,6 +76,17 @@ export const appMenuCommands = {
     keys: 'Mod+Shift+N',
     scope: 'app',
     enabled: startsSession,
+    menu: 'file',
+    section: 'file',
+    window: true
+  },
+  // Auch ohne Claude Code (terminal/46, Entscheidung 4): nur `inEnvironment`, nicht `startsSession`.
+  // Strg auch unter macOS. Das Fenster fängt das Kürzel vor dem Terminal ab.
+  'new-terminal': {
+    title: (m) => m.menu.file.newTerminal,
+    keys: 'Control+Shift+T',
+    scope: 'app',
+    enabled: inEnvironment,
     menu: 'file',
     section: 'file',
     window: true
@@ -149,23 +161,23 @@ export const appMenuCommands = {
   'diagnostics-start': {
     title: (m) => m.menu.diagnostics.start,
     enabled: ({ recording }) => !recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   'diagnostics-stop': {
     title: (m) => m.menu.diagnostics.stop,
     enabled: ({ recording }) => recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
-  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' },
+  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'diagnostics', section: 'diagnostics' },
   'diagnostics-crash-folder': {
     title: (m) => m.menu.diagnostics.openCrashFolder,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (technik/182).
-  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'help', section: 'diagnostics' }
+  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'diagnostics', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands

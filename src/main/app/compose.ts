@@ -22,21 +22,29 @@ import {
   guardPreviewFrames,
   handlePreviewScheme
 } from '../explorer'
-import { createBranchWatch, createCheckoutWatch } from '../git'
+import {
+  createBranchWatch,
+  createCheckoutWatch,
+  createSetupApprovals,
+  createWorktreePreparation,
+  createWorktrees
+} from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { createQuit } from '../quit'
+import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
+import { pathPlatformFor } from '../../shared/path-containment'
+import { gitFolder } from '../../shared/git/worktrees'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
-import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
 import { quitFlow } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
@@ -49,7 +57,8 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
-import type { GitFiles } from '../ports/git-files'
+import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
+import type { SetupShell } from '../ports/setup-shell'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
@@ -58,9 +67,10 @@ import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
+import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
 import { guardEveryPage } from '../page/page-guards'
-import { createBoard, followWorkflow } from '../workflow'
+import { createBoard, followWorkflow, workflowState } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -68,16 +78,18 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
-  gitFiles: GitFiles
+  gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
+  /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
+  setupShell: SetupShell
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
   /**
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
    */
-  pty(log: Logger): PtyPort
+  pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
@@ -105,8 +117,6 @@ interface LoggedParts extends SystemHost {
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
 
-/** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
-const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
 /** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
@@ -161,7 +171,18 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  {
+    platform,
+    files,
+    watcher,
+    gitFiles,
+    gitCli,
+    setupShell,
+    cli,
+    logged,
+    startClock = processStartClock,
+    ...parts
+  }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -189,19 +210,33 @@ function build(
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log)
+  const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
-  const terminals = createTerminals({ platform, pty, log, scopeOf })
+  const terminals = createTerminals({
+    platform,
+    pty,
+    log,
+    scopeOf,
+    // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
+    worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
+  })
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
   const quit = createQuit(leave)
-  const board = createBoard({ files, watcher, scopeOf, log })
+  const board = createBoard({
+    files,
+    watcher,
+    scopeOf,
+    log,
+    // Das Board liest auch die aktiven Worktrees (worktree-management/12); sie entstehen weiter unten.
+    worktreesOf: (environmentPath) => worktrees.viewsOf(environmentPath)
+  })
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -210,6 +245,11 @@ function build(
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
+  // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
+  const mayCloseShells = async (page: Page): Promise<boolean> => {
+    const count = await runningShells(terminals, page)
+    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+  }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -219,6 +259,7 @@ function build(
     dialog,
     scopeOf,
     leave,
+    mayCloseShells,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -230,13 +271,41 @@ function build(
     appData,
     dialog,
     registry,
-    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
+    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
+    mayCloseShells
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
   // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
   diagnostics.startCrashReports()
 
+  // Die Worktrees der Umgebungen (worktree-management/08): Ihre Ordner gehören zur Zuordnung der Sessions.
+  const worktrees = createWorktrees({
+    cli: gitCli,
+    files: gitFiles,
+    platform: pathPlatformFor(platform.id),
+    appData,
+    log,
+    rootsChanged: () => sessions.schedulePush(),
+    // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
+    locationOf: async (environmentPath) =>
+      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.worktreeLocation,
+    // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
+    rootOf: async (environmentPath) => (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root
+  })
+  // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
+  const preparation = own(
+    createWorktreePreparation({
+      cli: gitCli,
+      files: gitFiles,
+      setup: setupShell,
+      platform: pathPlatformFor(platform.id),
+      // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner.
+      approvals: createSetupApprovals(appData, log, pathPlatformFor(platform.id))
+    })
+  )
+  // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
+  own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))
   const sessions = createSessions({
     platform,
     cli,
@@ -248,12 +317,24 @@ function build(
     sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    worktreeRootsOf: worktrees.rootsOf,
+    removedWorktreesOf: worktrees.removedOf,
+    sessionCwdsChanged: worktrees.sessionsChanged,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
   own(sessions)
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
-  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
+  const actions = sessionActions(sessions, {
+    platform,
+    cli,
+    data: claudeData,
+    files,
+    dialog,
+    scopeOf,
+    terminals,
+    worktrees
+  })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
@@ -288,6 +369,7 @@ function build(
         },
         gitFiles,
         gitCli,
+        worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
         files,
         watcher,
         board,
@@ -295,9 +377,9 @@ function build(
         quit,
         registry,
         scopes,
-        explorers: createExplorerWatch(),
-        previews: createPreviewWatch(previewTickets),
-        canvases: createCanvasWatch(),
+        explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
+        previews: createPreviewWatch({ files, scopeOf, log, tickets: previewTickets }),
+        canvases: createCanvasWatch({ files, scopeOf, log }),
         searches: createFileSearch(),
         branches: createBranchWatch(checkouts),
         checkouts,
@@ -331,12 +413,12 @@ function build(
   // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
   own(guardPreviewFrames(shell, { tickets: previewTickets, log }))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
-  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
+  // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
     pty,
     detachAll: terminals.detachAllTerminals,
     pendingExits: terminals.pendingTerminalExits,
-    waitMs: QUIT_WAIT_MS
+    waitMs: quitWaitMs(platform.id)
   })
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
@@ -344,7 +426,14 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({
+          ...actions.stop,
+          openSessions: sessions.openWindowSessions,
+          runningShells: () => runningShells(terminals),
+          dialog,
+          windows: registry,
+          log
+        }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,

@@ -15,12 +15,13 @@ import type { Build } from '../../sessions/start-steps'
 import SessionHeader from '../sessions/SessionHeader.vue'
 import StartSteps from '../sessions/StartSteps.vue'
 import StartTerminal from './StartTerminal.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 defineProps<{
   sessions: Session[]
   /** Ohne Kopfzeile, solange der Platz nichts zeigt. */
   headed: boolean
-  sessionId: string | undefined
+  sessionId: SessionId | undefined
   /** Das Feld; die neue Session beim Start hat keins. */
   pane: PaneId | undefined
   placement: ClassValue
@@ -33,7 +34,15 @@ defineProps<{
   takesKeys?: boolean
   startRequestId?: number | undefined
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; key: [event: KeyboardEvent]; ready: [size: TerminalSize] }>()
+const emit = defineEmits<{
+  retry: []
+  confirm: []
+  anyway: []
+  run: []
+  cancel: []
+  key: [event: KeyboardEvent]
+  ready: [size: TerminalSize]
+}>()
 
 const stage = useTemplateRef<HTMLElement>('stage')
 
@@ -61,6 +70,9 @@ defineExpose({ stage })
           :takes-keys="takesKeys"
           @retry="emit('retry')"
           @confirm="emit('confirm')"
+          @anyway="emit('anyway')"
+          @run="emit('run')"
+          @cancel="emit('cancel')"
           @key="(event) => emit('key', event)"
         />
       </Transition>

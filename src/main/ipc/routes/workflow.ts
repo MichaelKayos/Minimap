@@ -1,4 +1,5 @@
 /** Anfragen des Bereichs Workflow-Board. */
+import { join } from 'node:path'
 import type { AbsolutePath } from '../../../shared/brands'
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
@@ -8,6 +9,7 @@ import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { ShellHost } from '../../ports/host-shell'
 import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
 import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
@@ -15,6 +17,7 @@ import {
   storedWorkflowEntry,
   workflowDefaults,
   readTicketImage,
+  ticketImageToOpen,
   resolveRoot,
   writeRepoConfig,
   type Board,
@@ -35,11 +38,12 @@ import {
   setFeatureSunset,
   createTicket,
   updateTicket,
-  localTemplatesFolder,
+  localTemplates,
   publishConfig,
   publishLinks,
   publishTemplates,
-  workflowState
+  workflowState,
+  copyOfTicket
 } from '../../workflow'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
@@ -56,6 +60,8 @@ export interface WorkflowParts {
   appData: AppData
   appFiles: Pick<AppFiles, 'file'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
+  /** „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12). */
+  shell: Pick<ShellHost, 'openPath'>
   scopeOf: ScopeOf
   log: Logger
 }
@@ -64,7 +70,7 @@ const templateStore = (
   parts: WorkflowParts,
   origin: TemplateFileOrigin,
   environmentPath: AbsolutePath
-): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) })
+): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : localTemplates(parts))
 
 /**
  * Der Satz, der als Dateien angelegt wird: der eingebaute in der Sprache der
@@ -84,7 +90,7 @@ async function seedSet(
  * `.minimap/workflow.json` (session-templates/04).
  */
 async function hasFileTemplates(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
-  const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
+  const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
   return lists.repo.length + lists.local.length > 0
 }
 
@@ -186,7 +192,27 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         ? { kind: 'saved' as const, state: after }
         : { kind: 'exists' as const, state: after }
     },
-    ticketImage: ({ ticket, src }, sender) => readTicketImage(files, environmentPathOf(sender), ticket, src),
+    // Gilt die Fassung aus einem Worktree, liegen ihre Bilder dort (worktree-management/12).
+    ticketImage: async ({ ticket, src }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const copy = await copyOfTicket(parts.board.state, files, environmentPath, ticket)
+      return readTicketImage(files, copy ?? environmentPath, ticket, src)
+    },
+    // Nur die Datei der geltenden Fassung, aus dem Ordner, den der Hauptprozess bestimmt.
+    openTicketFile: async ({ path }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), path)
+      if (copy === undefined) return { kind: 'main' as const }
+      const opened = await parts.shell.openPath(join(copy, ...path.split('/')))
+      return { kind: opened === null ? ('opened' as const) : ('failed' as const) }
+    },
+    // Ein Bild der Fassung im Worktree: Welche Datei, bestimmt der Hauptprozess, nie die Seite.
+    openTicketImage: async ({ ticket, src }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), ticket)
+      if (copy === undefined) return { kind: 'main' as const }
+      const target = await ticketImageToOpen(files, copy, ticket, src)
+      if (target === undefined) return { kind: 'failed' as const }
+      return { kind: (await parts.shell.openPath(target)) === null ? ('opened' as const) : ('failed' as const) }
+    },
     update: async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await updateTicket(await boardWriteOf(parts, environmentPath), path, hash, change)
@@ -239,7 +265,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
-    templates: (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplatesFolder(parts)),
+    templates: (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplates(parts)),
     saveTemplate: async ({ origin, id, template, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await writeTemplate(files, templateStore(parts, origin, environmentPath), id, template, hash)

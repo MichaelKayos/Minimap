@@ -18,6 +18,7 @@ import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import type { Logger } from '../ports/logger'
 import { createDeviationLog } from './deviation-log'
+import type { SessionId } from '../../shared/brands'
 
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
@@ -34,44 +35,53 @@ export interface ActivityWatch {
    * Eine nicht gelistete Session ist beendet. Ohne eine gelungene Abfrage ist
    * über keine Session etwas bekannt.
    */
-  activityOf(sessionId: string): Activity
+  activityOf(sessionId: SessionId): Activity
   /**
    * Fragt dafür neu ab; gleichzeitige Anfragen teilen sich eine Abfrage.
    * `undefined`: Die Session läuft nicht. Die volle ID nimmt `claude attach`
    * nicht, und eine beendete würde es fortsetzen. Darum gilt `attachId` von
    * hier.
    */
-  listedNow(sessionId: string): Promise<ListedNow | undefined>
+  listedNow(sessionId: SessionId): Promise<ListedNow | undefined>
   /**
    * Wie `listedNow`, aber mit einer Abfrage, die erst jetzt beginnt. Nötig,
    * bevor die App etwas tut, was nur bei genau diesem Stand sicher ist.
    */
-  listedAfresh(sessionId: string): Promise<ListedNow | undefined>
+  listedAfresh(sessionId: SessionId): Promise<ListedNow | undefined>
   /** Fragt dafür neu ab, die laufenden Sessions zuletzt. */
-  whereabouts(sessionId: string): Promise<Whereabouts>
+  whereabouts(sessionId: SessionId): Promise<Whereabouts>
   /** Die volle ID zur ID für `claude attach`. Fragt dafür neu ab. */
-  sessionIdOf(attachId: string): Promise<string | undefined>
-  detailsOf(sessionId: string): ListedDetails
+  sessionIdOf(attachId: string): Promise<SessionId | undefined>
+  detailsOf(sessionId: SessionId): ListedDetails
   /**
    * Der früheste Start, den eine Abfrage seit dem Start der App genannt hat.
    * Er bleibt auch nach dem Ende der Session.
    */
-  firstStartOf(sessionId: string): number | undefined
+  firstStartOf(sessionId: SessionId): number | undefined
   /** Die gelisteten Sessions im Hintergrund, nach der ID der Session. */
-  inBackground(): [string, ListedDetails][]
+  inBackground(): [SessionId, ListedDetails][]
   /**
    * Nach `/clear` läuft eine Session im Hintergrund unter neuer ID weiter, mit
    * derselben ID für `claude attach`. Kein Transkript vermerkt das. Zur neuen
    * ID die alte, wie die Abfragen seit dem Start der App es gesehen haben.
    */
-  clearedFrom(sessionId: string): string | undefined
+  clearedFrom(sessionId: SessionId): SessionId | undefined
+  /**
+   * Startet der Prozess einer fortgesetzten Session (`claude --bg --resume` oder
+   * das Wecken durch `claude attach`), nennt `claude agents` ihn einige Sekunden
+   * unter einer anderen Session-ID mit derselben ID für `claude attach`
+   * (beobachtet mit 2.1.340 und 2.1.341 unter Windows). So ein Eintrag zählt
+   * nicht als eigene Session, auch nicht als `/clear`: bis eine Abfrage den
+   * Prozess unter `sessionId` nennt, höchstens `STARTING_HOLD_MS`.
+   */
+  holdStarting(attachId: AttachId, sessionId: SessionId): void
   /**
    * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
    * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
    * gelingt, die erst danach begonnen hat. So hängt sich kein Fenster nach
    * altem Stand neu an.
    */
-  forgetLocation(sessionId: string): void
+  forgetLocation(sessionId: SessionId): void
   /**
    * Beendet die Abfrage mit dem Abbau (technik/148): Der geplante Lauf entfällt,
    * und ein laufender plant danach keinen neuen und meldet nichts mehr.
@@ -92,6 +102,9 @@ export interface ActivityWatch {
  * Änderung und `wake()`. `onCleared` hört, sobald eine Abfrage eine Session nach
  * `/clear` unter neuer ID sieht (`clearedFrom`), noch bevor ein Fenster davon weiß.
  */
+/** So lange höchstens gilt ein Eintrag einer startenden Session als vorläufig (`holdStarting`). */
+export const STARTING_HOLD_MS = 60_000
+
 export function watchActivity(
   sources: {
     cli: Pick<ClaudeCli, 'listAgents'>
@@ -100,29 +113,47 @@ export function watchActivity(
   },
   wanted: () => boolean,
   changed: () => void,
-  openInApp: (sessionId: string) => boolean,
-  isStopping: (sessionId: string) => boolean,
+  openInApp: (sessionId: SessionId) => boolean,
+  isStopping: (sessionId: SessionId) => boolean,
   focused: () => boolean = () => true,
-  onCleared: (sessionId: string, movedTo: string) => void = () => {}
+  onCleared: (sessionId: SessionId, movedTo: SessionId) => void = () => {}
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
-  let sessions: Map<string, TrackedActivity> | undefined
+  let sessions: Map<SessionId, TrackedActivity> | undefined
   /** Nach der ID der Session ihr frühester bekannter Start. */
-  const firstStarts = new Map<string, number>()
+  const firstStarts = new Map<SessionId, number>()
   /** Fehlgeschlagene Abfragen am Stück. */
   let failures = 0
   /** Sessions, deren Ort veraltet ist, mit dem Zeitpunkt, seit dem er das ist. */
-  const forgotten = new Map<string, number>()
+  const forgotten = new Map<SessionId, number>()
 
   /** Nach der neuen ID die alte, für Sessions im Hintergrund nach `/clear`. */
-  const cleared = new Map<string, string>()
+  const cleared = new Map<SessionId, SessionId>()
   /** Die alten IDs davon, solange sie nicht wieder gelistet sind. */
-  const clearedAway = new Set<string>()
+  const clearedAway = new Set<SessionId>()
   /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
-  const inApp = (sessionId: string): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
+  const inApp = (sessionId: SessionId): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
+
+  /** Nach der ID für `claude attach` die Session, die gerade startet, bis wann (`holdStarting`). */
+  const starting = new Map<AttachId, { sessionId: SessionId; until: number }>()
+  /** Ein vorläufiger Eintrag einer startenden Session: nicht als eigene Session zählen. */
+  const provisional = (listed: ListedAgent): boolean => {
+    const held = listed.attachId && starting.get(listed.attachId)
+    return !!held && held.sessionId !== listed.sessionId
+  }
+  /** Läuft ihr Prozess unter ihrer ID, oder ist die Frist um, gilt nichts mehr als vorläufig. */
+  function releaseStarted(agents: ListedAgent[], now: number): void {
+    for (const [attachId, held] of starting) {
+      const running = agents.some(
+        (listed) =>
+          listed.attachId === attachId && listed.sessionId === held.sessionId && typeof listed.pid === 'number'
+      )
+      if (running || now >= held.until) starting.delete(attachId)
+    }
+  }
 
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
-  let attachQuery: Promise<Map<string, TrackedActivity>> | undefined
+  let attachQuery: Promise<Map<SessionId, TrackedActivity>> | undefined
   /** Der geplante nächste Lauf von `poll`. */
   let nextPoll: NodeJS.Timeout | undefined
   /** Nach `dispose`: keine Abfrage und keine Meldung mehr. */
@@ -153,6 +184,12 @@ export function watchActivity(
     return agents
   }
 
+  async function listWithoutProvisional(): Promise<ListedAgent[]> {
+    const agents = await list()
+    releaseStarted(agents, Date.now())
+    return agents.filter((listed) => !provisional(listed))
+  }
+
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(
     listed: ListedAgent,
@@ -169,10 +206,10 @@ export function watchActivity(
     return { ...tracked, hostApp: hostApp ?? undefined, hostAppOfPid: pid }
   }
 
-  async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
+  async function query(startedAt: number): Promise<Map<SessionId, TrackedActivity>> {
     const found = new Map(
       await Promise.all(
-        (await list()).map(async (listed) => {
+        (await listWithoutProvisional()).map(async (listed) => {
           const previous = sessions?.get(listed.sessionId)
           const tracked = track(listed, previous, startedAt)
           return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
@@ -188,8 +225,8 @@ export function watchActivity(
   }
 
   /** Dieselbe ID für `claude attach` unter neuer ID: Die alte läuft nicht mehr. */
-  function noteCleared(found: Map<string, TrackedActivity>): void {
-    const before = new Map<string, string>()
+  function noteCleared(found: Map<SessionId, TrackedActivity>): void {
+    const before = new Map<string, SessionId>()
     for (const [sessionId, { attachId }] of sessions ?? []) if (attachId) before.set(attachId, sessionId)
     for (const [sessionId, { attachId }] of found) {
       clearedAway.delete(sessionId)
@@ -201,7 +238,7 @@ export function watchActivity(
     }
   }
 
-  async function listedNow(sessionId: string): Promise<ListedNow | undefined> {
+  async function listedNow(sessionId: SessionId): Promise<ListedNow | undefined> {
     let shared = attachQuery
     if (!shared) {
       shared = attachQuery = query(Date.now()).finally(() => {
@@ -214,7 +251,7 @@ export function watchActivity(
     return { status, location, hostApp, name, attachId }
   }
 
-  function detailsOf(sessionId: string): ListedDetails {
+  function detailsOf(sessionId: SessionId): ListedDetails {
     const { cwd, runningSince, name } = sessions?.get(sessionId) ?? {}
     return { cwd, runningSince, name }
   }
@@ -340,6 +377,9 @@ export function watchActivity(
     },
     detailsOf,
     clearedFrom: (sessionId) => cleared.get(sessionId),
+    holdStarting(attachId, sessionId) {
+      starting.set(attachId, { sessionId, until: Date.now() + STARTING_HOLD_MS })
+    },
     firstStartOf: (sessionId) => firstStarts.get(sessionId),
     inBackground: () =>
       [...(sessions ?? [])]
@@ -353,6 +393,7 @@ export function watchActivity(
     dispose() {
       disposed = true
       clearTimeout(nextPoll)
+      deviations.writeTotals()
     },
     wake() {
       if (disposed) return

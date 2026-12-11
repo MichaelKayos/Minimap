@@ -4,20 +4,56 @@
  */
 import type { GitCli, GitRun } from '../../src/main/ports/git-cli'
 
-interface FakeGitAnswers {
+/** Die Befehle für Worktrees; jeder Aufruf landet mit seinen Argumenten in `calls`. */
+type WorktreeCommand = Exclude<keyof GitCli, 'version' | 'status'>
+
+type Answer<Args extends unknown[]> = GitRun | ((...args: Args) => GitRun)
+
+type FakeGitAnswers = {
   version?: GitRun
   /** Die Antwort je Aufruf; eine Funktion für wechselnde Stände. */
   status?: GitRun | ((folder: string) => GitRun)
-}
+} & { [Command in WorktreeCommand]?: Answer<Parameters<GitCli[Command]>> }
 
 const missing: GitRun = { reason: 'missing' }
 
 export const gitOutput = (stdout: string, exitCode = 0): GitRun => ({ stdout, stderr: '', exitCode })
 
-export function fakeGitCli(answers: FakeGitAnswers = {}): GitCli & { statusCalls: string[] } {
+/** Jeder Befehl des Ports genau einmal; fehlt einer, scheitert das Übersetzen. */
+const WORKTREE_COMMANDS = Object.keys({
+  head: true,
+  currentBranch: true,
+  listBranches: true,
+  addWorktree: true,
+  listWorktrees: true,
+  countCommits: true,
+  committedPaths: true,
+  isMerged: true,
+  unlockWorktree: true,
+  lockWorktree: true,
+  removeWorktree: true,
+  deleteBranch: true,
+  pruneWorktrees: true,
+  listIgnored: true
+} satisfies Record<WorktreeCommand, true>) as WorktreeCommand[]
+
+export function fakeGitCli(
+  answers: FakeGitAnswers = {}
+): GitCli & { statusCalls: string[]; calls: { command: WorktreeCommand; args: unknown[] }[] } {
   const statusCalls: string[] = []
+  const calls: { command: WorktreeCommand; args: unknown[] }[] = []
+  const worktreeCommand =
+    (command: WorktreeCommand) =>
+    async (...args: unknown[]): Promise<GitRun> => {
+      calls.push({ command, args })
+      const answer = (answers[command] ?? missing) as Answer<unknown[]>
+      return typeof answer === 'function' ? answer(...args) : answer
+    }
+  const commands = Object.fromEntries(WORKTREE_COMMANDS.map((command) => [command, worktreeCommand(command)]))
   return {
+    ...(commands as Pick<GitCli, WorktreeCommand>),
     statusCalls,
+    calls,
     version: async () => answers.version ?? missing,
     async status(folder) {
       statusCalls.push(folder)

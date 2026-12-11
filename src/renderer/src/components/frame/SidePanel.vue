@@ -1,18 +1,20 @@
 <script setup lang="ts">
 /**
  * Die Seitenleiste (sessions/42, app-rahmen/31): oben eine Zeile mit dem
- * Umschalter „Explorer | Sessions“ über die volle Breite und „Alle zuklappen“
- * für den offenen Reiter, darunter der Explorer oder der Session-Baum. Suche und
+ * Umschalter „Work | Dateien | Worktrees“ über die volle Breite und „Alle zuklappen“
+ * für den offenen Reiter, darunter sein Inhalt. Suche und
  * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
  * Sessions“ und „Features“ (SidebarViews.vue). Was Baum und Explorer auslösen,
- * führt sie selbst aus (`use-sidebar-actions.ts`, app-rahmen/51).
+ * führt sie selbst aus (`use-sidebar-actions.ts`, app-rahmen/51). Der dritte Reiter
+ * „Worktrees“ (WorktreeList.vue, worktree-management/09) hat kein Kürzel und nichts
+ * zum Zuklappen.
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import { appMenuKeys } from '../../../../shared/app-menu-commands'
-import { ariaKeys } from '../../../../shared/commands'
+import { ariaKeys } from '../../../../shared/command-keys'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
@@ -23,8 +25,10 @@ import { useSidebarStore } from '../../stores/sidebar'
 import AppIcon from '../ui/AppIcon.vue'
 import FileExplorer from '../explorer/FileExplorer.vue'
 import SessionTree from '../sessions/SessionTree.vue'
+import WorktreeList from '../sessions/WorktreeList.vue'
 import SidebarResizer from './SidebarResizer.vue'
 import SidebarViews from './SidebarViews.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 const props = defineProps<{
   environmentName: string
@@ -39,12 +43,14 @@ const drawer = useDrawerStore()
 const actions = useSidebarActions()
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
+const worktreeList = useTemplateRef('worktreeList')
 
 /** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg (Speicher im Store, Hauptprozess). */
 const tab = computed<SidebarTab>(() => sidebar.tabOf(props.environmentPath))
 
 function focusTree(which: SidebarTab): void {
   if (which === 'sessions') return sessionTree.value?.focusTree()
+  if (which === 'worktrees') return worktreeList.value?.focusList()
   document.querySelector<HTMLElement>('#environment-explorer .scroller [role="tree"]')?.focus()
 }
 
@@ -56,7 +62,13 @@ async function show(next: SidebarTab, focus = false): Promise<void> {
   focusTree(next)
 }
 
-const TABS: readonly SidebarTab[] = ['explorer', 'sessions']
+const TABS: readonly SidebarTab[] = ['sessions', 'explorer', 'worktrees']
+
+/** Kürzel haben nur Explorer und Sessions (Strg+Umschalt+E und S). */
+const tabTitle = (one: SidebarTab): string =>
+  one === 'worktrees' ? t.value.sidebar.tabs[one] : shortcut.titled(t.value.sidebar.tabs[one], `go-${one}`)
+const tabKeys = (one: SidebarTab): string | undefined =>
+  one === 'worktrees' ? undefined : ariaKeys(appMenuKeys(api.host.id, `go-${one}`))
 
 /** Pfeiltasten im Umschalter wechseln den Reiter (Pos1/Ende: erster/letzter), wie bei `tablist` üblich. */
 function onTabKey(event: KeyboardEvent): void {
@@ -78,7 +90,7 @@ function onTabKey(event: KeyboardEvent): void {
 
 function collapseAll(): void {
   if (tab.value === 'explorer') explorer.collapseAll()
-  else sessionTree.value?.collapseAll()
+  else if (tab.value === 'sessions') sessionTree.value?.collapseAll()
 }
 
 /** Strg+F (`use-sidebar-drawer.ts`): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
@@ -89,7 +101,7 @@ async function searchSessions(): Promise<void> {
 }
 
 /** Strg+Umschalt+A: Ist der Reiter „Sessions“ offen, deckt er die Session auf. */
-function reveal(sessionId: string): void {
+function reveal(sessionId: SessionId): void {
   if (tab.value === 'sessions') void sessionTree.value?.reveal(sessionId)
 }
 
@@ -115,11 +127,11 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           :aria-selected="tab === one"
           :aria-controls="`sidebar-panel-${one}`"
           :tabindex="tab === one ? 0 : -1"
-          :title="shortcut.titled(t.sidebar[one], `go-${one}`)"
-          :aria-keyshortcuts="ariaKeys(appMenuKeys(api.host.id, `go-${one}`))"
+          :title="tabTitle(one)"
+          :aria-keyshortcuts="tabKeys(one)"
           @click="show(one)"
         >
-          {{ t.sidebar[one] }}
+          {{ t.sidebar.tabs[one] }}
         </button>
       </div>
     </div>
@@ -158,6 +170,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @open-beside="actions.openBeside"
         @open-ticket="actions.openTicket"
         @new-ticket-session="actions.newTicketSession"
+        @new-feature-session="actions.newFeatureSession"
         @new-session="actions.newSession"
       >
         <template #beside-search>
@@ -175,6 +188,15 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           <SidebarViews />
         </template>
       </SessionTree>
+    </div>
+    <div
+      v-show="tab === 'worktrees'"
+      id="sidebar-panel-worktrees"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="sidebar-tab-worktrees"
+    >
+      <WorktreeList ref="worktreeList" @open-worktree="actions.openWorktree" @open-session="actions.open" />
     </div>
     <SidebarResizer
       v-if="!drawer.narrow"

@@ -19,7 +19,7 @@ import {
   type MainCommandId,
   type WindowCommandId
 } from '../../../shared/app-menu-commands'
-import { acceleratorOf } from '../../../shared/commands'
+import { acceleratorOf } from '../../../shared/command-keys'
 import type { MenuActions, MenuState } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
 import type { PlatformId } from '../../ports/host-platform'
@@ -54,6 +54,8 @@ export function menuTemplate(
   const state: AppMenuState = { host, inEnvironment, claudeReady: true, recording }
   /** Was nicht nur Titel und Klick ist: Häkchen und die Sprachen. */
   const extras: Partial<Record<AppMenuCommandId, MenuItemConstructorOptions>> = {
+    // Das Fenster fängt das Kürzel vor dem Terminal ab; das Menü zeigt es an.
+    'new-terminal': { registerAccelerator: false },
     'auto-save': { type: 'checkbox', checked: autoSave },
     // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu/menu.ts`).
     'sidebar-toggle': { type: 'checkbox', checked: !sidebarCollapsed },
@@ -161,6 +163,11 @@ export function menuTemplate(
   }
   // Unter macOS steht „Über Minimap“ im App-Menü (`visible` im Register).
   const help: MenuItemConstructorOptions = { role: 'help', label: m.help.label, submenu: joined(sectionsOf('help')) }
+  // Vor „Fenster“ und „Hilfe“: unter macOS bleiben diese beiden am Ende der Leiste, auf den anderen Systemen gleich.
+  const diagnostics: MenuItemConstructorOptions = {
+    label: m.diagnostics.label,
+    submenu: joined(sectionsOf('diagnostics'))
+  }
   const window: MenuItemConstructorOptions = {
     role: 'windowMenu',
     label: m.window.label,
@@ -175,5 +182,5 @@ export function menuTemplate(
         : [])
     ]
   }
-  return [...(mac ? [appMenu] : []), file, edit, view, go, window, help]
+  return [...(mac ? [appMenu] : []), file, edit, view, go, diagnostics, window, help]
 }

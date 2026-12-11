@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../fixtures/path-containment/path-containment.json'
-import { containsPath, cwdMatches, pathPlatformFor, type PathPlatform } from '../../../src/shared/path-containment'
+import {
+  containsPath,
+  cwdMatches,
+  entryInside,
+  folderKey,
+  isRelativeInside,
+  pathPlatformFor,
+  sameFolder,
+  type PathPlatform
+} from '../../../src/shared/path-containment'
 import { entryNamesAllowed } from '../../../src/shared/workflow/paths'
 
 describe('containsPath', () => {
@@ -25,5 +34,55 @@ describe('entryNamesAllowed', () => {
 describe('pathPlatformFor', () => {
   it('kennt Windows und macOS, alles andere vergleicht wie Linux', () => {
     expect(['win32', 'darwin', 'linux', 'freebsd'].map(pathPlatformFor)).toEqual(['win32', 'darwin', 'posix', 'posix'])
+  })
+})
+
+describe('sameFolder', () => {
+  it('derselbe Ordner in beide Richtungen, ein Unterordner nicht', () => {
+    expect(sameFolder('C:\\repo.worktrees\\a', 'c:/repo.worktrees/a', 'win32')).toBe(true)
+    expect(sameFolder('/repo', '/repo/sub', 'posix')).toBe(false)
+    expect(sameFolder('/repo/sub', '/repo', 'posix')).toBe(false)
+  })
+})
+
+describe('folderKey', () => {
+  it('unter Windows mit `/` und klein, sonst wie er ist', () => {
+    expect(folderKey('C:\\Repo.worktrees\\A', 'win32')).toBe('c:/repo.worktrees/a')
+    expect(folderKey('/Repo/A', 'posix')).toBe('/Repo/A')
+  })
+})
+
+describe('isRelativeInside', () => {
+  it.each([
+    ['.scratch/a/issues/01-x.md', true],
+    ['.scratch\\a\\issues\\01-x.md', true],
+    ['../draußen.md', false],
+    ['a/./b', false],
+    ['/abs', false],
+    ['C:\\abs', false],
+    ['c:rel', false],
+    ['', false]
+  ])('%s', (path, expected) => {
+    expect(isRelativeInside(path)).toBe(expected)
+  })
+})
+
+describe('entryInside', () => {
+  it('gibt den Eintrag relativ zur Wurzel, mit / und in der Schreibweise des Pfads', () => {
+    expect(entryInside('C:\\Projekt', 'c:/projekt/Src\\Foo.ts', 'win32')).toBe('Src/Foo.ts')
+    expect(entryInside('/home/a/projekt', '/home/a/projekt/src/./x/../foo.ts', 'posix')).toBe('src/foo.ts')
+    expect(entryInside('\\\\server\\share\\p', '\\\\SERVER\\Share\\p\\Neu.md', 'win32')).toBe('Neu.md')
+    expect(entryInside('C:\\Projekt', '\\\\?\\c:\\projekt\\Src\\..\\Lib\\A.ts', 'win32')).toBe('Lib/A.ts')
+  })
+
+  it('gibt für die Wurzel selbst einen leeren Eintrag', () => {
+    expect(entryInside('/projekt', '/projekt/', 'posix')).toBe('')
+  })
+
+  it('kennt keinen Eintrag außerhalb der Wurzel, auch nicht über ..', () => {
+    expect(entryInside('/projekt', '/projekt/../anderes/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('/projekt', '/projekt-2/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('C:\\projekt', 'D:\\projekt\\foo.ts', 'win32')).toBeUndefined()
+    expect(entryInside('/projekt', 'src/foo.ts', 'posix')).toBeUndefined()
   })
 })

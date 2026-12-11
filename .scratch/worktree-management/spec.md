@@ -2,6 +2,7 @@
 title: "Worktree Management"
 description: "Create and manage dedicated worktrees for your agents and their tickets"
 epic: "agentic-development"
+sessions: ["177be91b-d9b8-4f95-b31d-4f70b30001c5"]
 ---
 
 # Worktree Management
@@ -42,6 +43,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 - **Ein Worktree hat einen Besitzer** (Q2): das Ticket oder Feature, an dem er angelegt wurde, oder keinen (freie Session). Weitere Sessions am selben Ticket oder Feature, etwa Review oder Fortsetzung, laufen standardmäßig im selben Worktree.
 - **Festgehalten im Branch-Namen, nicht im Frontmatter** (Q8): `minimap/<feature>/<nn-slug>`, `minimap/<feature>` oder `minimap/session-<kurz>`. Daraus ergibt sich der Besitzer jederzeit aus `git worktree list`. Was sich nicht ableiten lässt, speichert Minimap lokal im Benutzerdatenordner je Ordner.
+- **Branch eines Feature-Worktrees** (Q33, 2026-12-10): `minimap/<feature>/feature` statt `minimap/<feature>`. Git erlaubt keinen Branch, der zugleich Ordner anderer Branches ist; `minimap/<feature>` und `minimap/<feature>/<nn-slug>` schließen sich aus.
 - **Vorauswahl beim Start** (Q9): der Worktree des Tickets, sonst der des Features, sonst ein neuer. Im Startdialog lässt sich das ändern: anderer vorhandener Worktree, neuer oder keiner.
 
 ### Start
@@ -50,10 +52,11 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 - **Ausgangspunkt** (Q14): Der neue Branch zweigt vom aktuellen `HEAD` des Hauptordners ab, also vom Branch, der in der Statusleiste steht. In „Mit Optionen…“ ist ein anderer Branch wählbar.
 - **Ungespeicherte Änderungen im Hauptordner** (Q15): Der Startdialog warnt, dass sie im Hauptordner bleiben, und startet trotzdem. Ausnahme: Ist die Datei des Tickets selbst neu oder geändert und noch nicht committet, kopiert Minimap genau diese Datei in den Worktree. Sonst kopiert Minimap nichts.
 - **Zweite Session im selben Worktree** (Q12): Läuft dort schon eine, fragt Minimap wie bei laufenden Ticket-Sessions: „Zur Session wechseln“, „Trotzdem hier starten“ oder „Neuen Worktree“.
+- **Vorbereitung nur nach Zustimmung** (Q34, 2026-12-10): Befehle aus dem Repo (`.minimap/worktree.json` oder die Installation nach der Lockdatei) laufen erst, wenn der Nutzer sie für diesen Ordner zugelassen hat. Vor der ersten Vorbereitung zeigt der Aufbau die Befehle mit „Ausführen“ und „Ohne Vorbereitung starten“. Die Zustimmung gilt je Ordner und Befehlsliste und liegt lokal, nicht im Repo; ändern sich die Befehle, fragt Minimap neu. Grund: Sonst führt ein fremdes Repo beim ersten Worktree-Start eigenen Code aus, noch vor der Vertrauensabfrage von Claude Code.
 
 ### Tickets und Board
 
-- **Das Board liest auch die aktiven Worktrees** (Q3, Q10): Ist ein Ticket in einem Worktree geändert, zeigt das Board diese Fassung mit dem Hinweis „im Worktree <Name>“. Tickets, die der Agent dort neu anlegt, erscheinen ebenso. So landen Code und Ticket-Status gemeinsam im selben Commit.
+- **Das Board liest auch die aktiven Worktrees** (Q3, Q10): Ist ein Ticket in einem Worktree geändert, zeigt das Board diese Fassung mit dem Hinweis „im Worktree <Name>“. Tickets, die der Agent dort neu anlegt, erscheinen ebenso. So landen Code und Ticket-Status gemeinsam im selben Commit. Geändert heißt (2026-12-10, Ticket 12): Der Worktree eines Tickets spricht für sein Ticket; der eines Features nur für Tickets seines Features, deren Fassung vom Hauptordner abweicht und die dort geändert sind: `git status` nennt sie als geändert oder neu, oder sie sind auf seinem Branch seit der Abzweigung von der Basis committet. Bilder im Ticket und „Datei öffnen“ meinen dieselbe Fassung. Alte Kopien aus dem Anlegen verdrängen so nie den Hauptordner.
 - **Änderungen der App gehen in die Kopie im Worktree** (Q10): Verschieben, Session verknüpfen und Abhaken an einem solchen Ticket schreibt Minimap in den Worktree, nicht in den Hauptordner, damit der Merge keine Konflikte bringt.
 
 ### Anzeige und Verwaltung
@@ -79,12 +82,22 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 ### Aufräumen im Tracker
 
-- `integrationen/06` („Sessions und ihre Git Worktrees“) ist jetzt Ticket 01 dieses Bereichs, mit einem Verweis in `integrationen` (Q6).
+- `integrationen/06` („Sessions und ihre Git Worktrees“) ist jetzt Ticket 01 dieses Bereichs, mit einem Verweis in `integrationen` (heute [git](../git/spec.md)) (Q6).
 - Begriff im Glossar (**Worktree**, **Hauptordner**), Entscheidung zu `git` in [ADR 0016](../../docs/adr/0016-git-nur-fuer-worktrees.md).
 
 ## Später
 
 - Umsetzung ohne Git (eigenes Ticket): Kopie, wo möglich per Copy-on-Write (APFS, btrfs/XFS, Dev Drive), mit Grundstand und Zurückspielen über einen Drei-Wege-Abgleich je Datei. Zu messen: ob `fs.cp` unter Electron auf macOS wirklich klont, und ob eine Kopie ohne Git beim ersten Start die Vertrauensabfrage von Claude Code auslöst.
+
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Einordnung:** Die Recherche sieht den Bereich als erstes Inkrement nach dem Release (G01, US03) und Conductor und Claude Code Desktop als direkten Vergleich.
+- **Vertrauen vor der Vorbereitung** (G02, Invarianten 5.2): Befehle aus `.minimap/worktree.json` und die erkannte Installation über die Lockdatei führen Code des Repos aus, `.worktreeinclude` kopiert Geheimnisse wie `.env`. Vorgeschlagen ist eine ausdrückliche Vertrauensentscheidung je Ordner vor der ersten Ausführung und vor dem ersten Kopieren. Q21 und Q22 sehen das bisher nicht vor.
+- **Keine Sandbox:** Ein Worktree isoliert die Arbeit, nicht die Rechte. Agenten laufen weiter mit den Rechten von Anbieter und System; die Doku sollte das so sagen.
+- **Ressourcen** (Risiko 11.3): Jeder Worktree installiert neu und belegt Ports; Platz und Zeit je Worktree messen.
+- **Integration** (G08): Abweichung zur Basis und Konflikte schon vor „Zusammenführen …“ (10) sichtbar machen; Status von PR und CI lesend. Weiter in [Verified Delivery](../verified-delivery/spec.md).
 
 ## Tickets
 

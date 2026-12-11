@@ -148,10 +148,13 @@ export interface Host {
   process: {
     /** Beendet den Hilfsprozess mit diesem Namen; liefert, ob es ihn gab. */
     kill(name: string): Promise<boolean>
+    /** Lässt den Hauptprozess abstürzen; kehrt vor dem Absturz zurück. */
+    crashMain(): Promise<void>
   }
 
   /** Messungen im Hauptprozess. */
   measure: {
+    memory(): Promise<{ mainRssMb: number; mainHeapMb: number; byType: Record<string, number> }>
     eventLoopDelay: {
       start(): Promise<void>
       stop(): Promise<EventLoopDelay>

@@ -13,6 +13,7 @@ export const files: FilesMessages = {
     linkBroken: 'Link without a target',
     /** After the name of a file that already stands in a pane (app-rahmen/39). */
     inField: 'in a pane',
+    deleting: 'deleting …',
     inFieldHint: 'Already in a pane. A click activates that pane.',
     noMention: 'This name cannot be passed to the terminal.',
     hidden: 'Hidden: the name or a folder above it starts with a dot.'
@@ -59,6 +60,7 @@ export const files: FilesMessages = {
     more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
+    opening: 'Opening …',
     openFailed: (error) => `Could not open: ${error}`,
     content: 'File content',
     reading: 'Reading file …',

@@ -1,12 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content, Layout } from '@src/renderer/src/frame/layout'
+import { toStored } from '@src/renderer/src/frame/layout-memory'
 import type { ViewEvent } from '@src/renderer/src/frame/main-view'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { openView } from '../../../builders'
+import { sid } from '@tests/fakes/session-id'
 
 const file = (path: string): Content => ({ kind: 'file', path })
-const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
+const session = (id: string, reading = false): Content => ({ kind: 'session', id: sid(id), reading })
 const sharesOf = (layout: Layout | undefined): number[] | undefined =>
   layout?.root.kind === 'split' ? layout.root.shares : undefined
 const ids = (): string[] => view.panes.map(({ id }) => id)
@@ -51,24 +53,24 @@ describe('Sessions in Feldern', () => {
   it('Terminal, Leseansicht und der Inhalt eines Feldes', () => {
     void view.navigate({ type: 'split', edge: 'left', content: session('s1') })
     expect(view.terminalIds).toEqual(['s1'])
-    expect(view.paneOfTerminal('s1')).toBe('p2')
-    expect(view.paneOfSession('s1')).toBe('p2')
+    expect(view.paneOfTerminal(sid('s1'))).toBe('p2')
+    expect(view.paneOfSession(sid('s1'))).toBe('p2')
     void view.navigate({ type: 'replace', pane: 'p2', content: session('s1', true) })
     expect(view.terminalIds).toEqual([])
-    expect(view.paneOfTerminal('s1')).toBeUndefined()
-    expect(view.paneOfSession('s1')).toBe('p2')
+    expect(view.paneOfTerminal(sid('s1'))).toBeUndefined()
+    expect(view.paneOfSession(sid('s1'))).toBe('p2')
     expect(view.contentOf('p2')).toEqual(session('s1', true))
     expect(view.contentOf(undefined)).toBeUndefined()
   })
 
   it('gibt die Tastatur nur dem Terminal des aktiven Feldes', () => {
     void view.navigate({ type: 'show', content: session('a') })
-    expect(view.hasKeys('a')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(true)
     void view.navigate({ type: 'split', edge: 'right', content: session('b') })
-    expect(view.hasKeys('a')).toBe(false)
-    expect(view.hasKeys('b')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(false)
+    expect(view.hasKeys(sid('b'))).toBe(true)
     view.activate('p1')
-    expect(view.hasKeys('a')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(true)
     expect(view.activePane).toBe('p1')
     expect(view.activeTerminal).toBe('a')
     view.activate(undefined)
@@ -290,5 +292,73 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
     view.toggleMaximized()
     void view.navigate({ type: 'restore', view: view.view })
     expect(view.maximized).toBeUndefined()
+  })
+})
+
+describe('Zur Zeile springen (terminal/60)', () => {
+  it('legt das Ziel am Feld der Datei ab; ein zweiter Aufruf setzt das neue Ziel im selben Feld', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 42 })
+
+    await view.showFile('src/foo.ts', { line: 7, column: 3 })
+    expect(view.paneOfFile('src/foo.ts')).toBe(pane)
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 7, column: 3 })
+  })
+
+  it('ist kein Wechsel der Ansicht: Inhalt, Verlauf und gespeicherte Anordnung bleiben ohne Ziel', async () => {
+    await view.showFile('src/foo.ts')
+    const before = view.view
+    const changes: unknown[] = []
+    view.onNavigated((change) => changes.push(change))
+
+    await view.showFile('src/foo.ts', { line: 42, column: 7 })
+    expect(view.view).toBe(before)
+    expect(changes).toEqual([])
+    expect(view.contentOf(view.paneOfFile('src/foo.ts'))).toEqual(file('src/foo.ts'))
+    expect(JSON.stringify(toStored(view.layout!))).not.toMatch(/line|column/)
+  })
+
+  it('gilt nur einmal: nach dem Abholen ist es weg, ein späterer Sprung bleibt', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    const first = view.jumpOf(pane)!
+    await view.showFile('src/foo.ts', { line: 42 })
+    const second = view.jumpOf(pane)!
+    expect(second).not.toBe(first)
+
+    view.takeJump(pane, first)
+    expect(view.jumpOf(pane)).toBe(second)
+    view.takeJump(pane, second)
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('verfällt, wenn sein Feld geht', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
+    await view.navigate({ type: 'close', pane })
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('verfällt, wenn sein Feld eine andere Datei zeigt; zurück zur Datei springt es nicht mehr', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.navigate({ type: 'replace', pane, content: file('b.md') })
+    expect(view.jumpOf(pane)).toBeUndefined()
+    await view.navigate({ type: 'replace', pane, content: file('src/foo.ts') })
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('bleibt, solange die Anordnung nur behalten ist (zurück zum Raster)', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.park()
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 42 })
+  })
+
+  it('ohne Ziel springt nichts', async () => {
+    await view.showFile('src/foo.ts')
+    expect(view.jumpOf(view.paneOfFile('src/foo.ts')!)).toBeUndefined()
   })
 })

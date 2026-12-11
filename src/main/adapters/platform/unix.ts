@@ -13,6 +13,8 @@ import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { systemShellHost } from './shell-host'
+import { unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -62,7 +64,10 @@ const claudeTerminalCommand = (args: readonly string[]): string =>
   claudeCommand(args)
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
-export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
+export type LoginShell = (
+  command: string,
+  options?: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined }
+) => Promise<ShellResult>
 /** Startet ein Programm ohne Shell. Tests geben ein eigenes. */
 export type DirectRun = (
   file: string,
@@ -111,7 +116,8 @@ export interface UnixFlavor {
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
-  direct: DirectRun = runDirect
+  direct: DirectRun = runDirect,
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
@@ -143,7 +149,10 @@ export function createUnixPlatform(
     },
     async runClaude(args, options) {
       const found = await runtime().catch(() => undefined)
-      if (found?.kind === 'direct') return direct(found.file, args, found.env, options?.cwd)
+      if (found?.kind === 'direct') {
+        const env = options?.env ? { ...found.env, ...options.env } : found.env
+        return direct(found.file, args, env, options?.cwd)
+      }
       return shell(claudeCommand(args), options)
     },
     runGit: gitRunner(
@@ -194,7 +203,8 @@ export function createUnixPlatform(
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
-    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash'
+    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
+    shellTerminal: () => unixShellCommand(flavor, shellHost)
   }
 }
 
@@ -254,11 +264,13 @@ function runDirect(
 function runInLoginShell(
   shell: string,
   command: string,
-  options: { cwd?: string | undefined } = {}
+  options: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined } = {}
 ): Promise<ShellResult> {
   const marker = newMarker()
   const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
     cwd: options.cwd,
+    // Mit eigenen Variablen (worktree-management/07) zu denen der App dazu; ohne erbt die Shell sie.
+    ...(options.env && { env: { ...process.env, ...options.env } }),
     // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
     stdio: ['ignore', 'pipe', 'pipe'],
     // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei

@@ -23,12 +23,17 @@ import AppIcon from '../ui/AppIcon.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import FolderSearch from '../search/FolderSearch.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import LinkSearch from '../sessions/LinkSearch.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { anyLinkable } from '../../workflow/link-ticket'
+import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -38,6 +43,7 @@ const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
 const folderSearch = useTemplateRef('folderSearch')
+const linkSearch = useTemplateRef('linkSearch')
 
 /** `''` steht in jeder Auswahl für „Standard“. */
 const input = reactive({
@@ -51,6 +57,10 @@ const input = reactive({
 })
 /** Das Ticket wechselt beim Start in die Zielspalte. */
 const moveTicket = ref(props.preset?.ticket?.defaultMove ?? false)
+/** „Verknüpfen mit“ ohne Ticket-Vorgabe (sessions/60); aus dem Board eines Features steht es schon da. */
+const link = ref<SessionLink | undefined>(props.preset?.ticket ? undefined : props.preset?.link)
+const board = useWorkflowStateStore()
+const linkField = computed(() => !props.preset?.ticket && anyLinkable(board.features))
 const environmentName = ref('')
 const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
@@ -69,6 +79,8 @@ const optionsOpen = ref(!props.preset?.ticket)
 const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
+// Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(props.preset, input)
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -137,8 +149,15 @@ async function reset(): Promise<void> {
 }
 
 function submit(): void {
-  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle()) return
-  emit('start', startRequest(input), ticketLinkFor(props.preset, moveTicket.value))
+  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
+    return
+  }
+  const worktree = requestedWorktree()
+  emit(
+    'start',
+    { ...startRequest(input), ...(worktree && { worktree }) },
+    ticketLinkFor(props.preset, moveTicket.value, link.value)
+  )
 }
 
 function keydown(event: KeyboardEvent): void {
@@ -199,6 +218,13 @@ function keydown(event: KeyboardEvent): void {
         >
         <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
+
+      <div v-if="linkField" class="field">
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.link }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
+        <LinkSearch ref="linkSearch" v-model="link" />
+      </div>
 
       <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
       <label v-if="preset?.ticket?.moveTo" class="move-ticket">
@@ -269,6 +295,9 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
         <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
+
+      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
     </div>
 
     <div class="actions">

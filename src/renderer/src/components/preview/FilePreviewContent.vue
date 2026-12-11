@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { useMessages } from '../../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../../preview/file-view'
+import type { LineTarget } from '../../preview/line-target'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import MarkdownView from './MarkdownView.vue'
@@ -26,13 +27,21 @@ const props = defineProps<{
   pending: boolean
   /** Eine HTML-Datei ist zu groß für die gerenderte Ansicht: „Keine Vorschau“ mit Grund. */
   htmlTooLarge?: boolean
+  /** Die Datei wird gerade im Standardprogramm geöffnet. */
+  opening?: boolean
 }>()
 const emit = defineEmits<{ open: []; input: [text: string] }>()
 
 const t = useMessages()
 const code = useTemplateRef('code')
-/** Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann. */
-defineExpose({ area: computed(() => code.value?.area ?? null) })
+/**
+ * Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann, und der
+ * Sprung zur Zeile (terminal/60): ohne Editor `undefined`.
+ */
+defineExpose({
+  area: computed(() => code.value?.area ?? null),
+  place: (target: LineTarget) => code.value?.place(target)
+})
 
 /** Das Bild als Adresse für `<img>`. Darin läuft auch in einem SVG kein Skript. */
 const imageUrl = ref<string>()
@@ -68,6 +77,7 @@ const nothing = computed(() =>
   })
 )
 const canOpen = computed(() => canOpenExternally(props.preview))
+const openLabel = computed(() => (props.opening ? t.value.files.preview.opening : t.value.files.preview.openExternally))
 const isImage = computed(() => isImageShown(props.preview, props.editable))
 </script>
 
@@ -76,8 +86,15 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
   <div v-else-if="nothing" class="nothing">
     <h2>{{ t.files.preview.nothing }}</h2>
     <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
-    <button v-if="canOpen" type="button" class="button" @click="emit('open')">
-      {{ t.files.preview.openExternally }}
+    <button
+      v-if="canOpen"
+      type="button"
+      class="button"
+      :disabled="opening"
+      :aria-busy="opening || undefined"
+      @click="emit('open')"
+    >
+      {{ openLabel }}
     </button>
   </div>
   <div v-else-if="isImage" class="image">

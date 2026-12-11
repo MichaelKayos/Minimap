@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import coldStart from '../../../fixtures/screen-settle/cold-start-2.1.336.json'
+import wake from '../../../fixtures/screen-settle/wake-2.1.341.json'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../src/shared/screen-settle'
 
 beforeEach(() => vi.useFakeTimers())
@@ -179,6 +180,8 @@ describe('Platzhalter-Zeilen', () => {
   it('erkennt nur Zeilen, die ganz Platzhalter sind', () => {
     expect(isPlaceholderLine('  Attaching…')).toBe(true)
     expect(isPlaceholderLine('Starting background service...')).toBe(true)
+    expect(isPlaceholderLine('Waking session 6374620f…')).toBe(true)
+    expect(isPlaceholderLine('  Waiting for session to redraw… · ctrl+z to detach')).toBe(true)
     expect(isPlaceholderLine('Error: session not found')).toBe(false)
     expect(isPlaceholderLine('')).toBe(false)
   })
@@ -228,5 +231,29 @@ describe('Aufgezeichneter Kaltstart (claude 2.1.336, Dienst vorher beendet)', ()
     vi.advanceTimersByTime(SETTLE_GIVE_UP_MS)
     expect(bannerSeen).toBe(true)
     expect(settled).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Aufgezeichnetes Wecken einer gestoppten Session (claude 2.1.341, Windows)', () => {
+  type Chunk = { ms: number; data: string }
+  const chunks: Chunk[] = wake.steps[0]!.chunks
+
+  it('„Waking session…“, „Attaching…“ und „Waiting for session to redraw…“ sind kein Bild, erst das Banner', () => {
+    const settled = vi.fn()
+    const note = vi.fn()
+    const screen = settleDetector(settled, note)
+    let bannerSeen = false
+    let at = 0
+    for (const chunk of chunks) {
+      vi.advanceTimersByTime(chunk.ms - at)
+      at = chunk.ms
+      if (!bannerSeen) expect(settled, `vor dem Banner, bei ${chunk.ms} ms`).not.toHaveBeenCalled()
+      if (chunk.data.includes('Claude Code')) bannerSeen = true
+      screen.receive(chunk.data)
+    }
+    vi.advanceTimersByTime(SETTLE_GIVE_UP_MS)
+    expect(bannerSeen).toBe(true)
+    expect(settled).toHaveBeenCalledOnce()
+    expect(note).toHaveBeenCalledExactlyOnceWith('waking')
   })
 })

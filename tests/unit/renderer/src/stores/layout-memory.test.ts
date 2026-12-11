@@ -7,9 +7,11 @@ import type { Layout } from '@src/renderer/src/frame/layout'
 import { useLayoutMemoryStore } from '@src/renderer/src/stores/layout-memory'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { shell } from '@src/shared/contract/shell'
 import { MAX_STORED_PANES, type StoredLayout } from '@src/shared/contract/stored-layout'
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
@@ -19,7 +21,7 @@ const remembered: StoredLayout = {
     direction: 'row',
     children: [
       { kind: 'pane', content: { kind: 'file', path: 'notiz.md' } },
-      { kind: 'pane', content: { kind: 'session', id: 'a', reading: false } }
+      { kind: 'pane', content: { kind: 'session', id: sid('a'), reading: false } }
     ],
     shares: [40, 60]
   },
@@ -48,13 +50,39 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       { kind: 'file', path: 'notiz.md' },
       { kind: 'session', id: 'a', reading: true }
     ])
-    expect(view.sessionsInArrangement.has('a')).toBe(true)
+    expect(view.sessionsInArrangement.has(sid('a'))).toBe(true)
     // Geschrieben wird nur, was sich gegenüber der Datei geändert hat: hier die Leseansicht.
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(1)
     expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toMatchObject({ active: 1, root: { shares: [40, 60] } })
   })
 
-  it('„Anordnung öffnen“ bringt sie unverändert zurück, mit dem zuletzt aktiven Feld; ohne Vergrößern', async () => {
+  it('nach dem Neuladen kommt das Feld einer Shell zurück, die das Fenster noch hat; das einer anderen fällt weg (terminal/48)', async () => {
+    const withShells: StoredLayout = {
+      root: {
+        kind: 'split',
+        direction: 'row',
+        children: [
+          { kind: 'pane', content: { kind: 'shell', shell: '2' } },
+          { kind: 'pane', content: { kind: 'shell', shell: '5' } }
+        ],
+        shares: [50, 50]
+      },
+      active: 0
+    }
+    fakeApi().app.layout.mockResolvedValue({ layout: withShells, missing: [] })
+    fakeApi().answer(shell.kept, () => [{ shellId: '2', shell: 'zsh', folder: '/u', ended: false }])
+    useSessionsStore().sessions = []
+    const view = useViewStore()
+    useLayoutMemoryStore().follow()
+    await flushPromises()
+    expect(view.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'shell', shell: '2' }])
+    expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toEqual({
+      root: { kind: 'pane', content: { kind: 'shell', shell: '2' } },
+      active: 0
+    })
+  })
+
+  it('„Workspace öffnen“ bringt sie unverändert zurück, mit dem zuletzt aktiven Feld; ohne Vergrößern', async () => {
     fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
     useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
     const view = useViewStore()

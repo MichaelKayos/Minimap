@@ -8,6 +8,7 @@ import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { useViewHistory } from '@src/renderer/src/composables/use-view-history'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import { sid } from '@tests/fakes/session-id'
 
 const Host = defineComponent({
   setup() {
@@ -69,7 +70,7 @@ describe('useViewHistory (app-rahmen/30)', () => {
   it('läuft die Session in einem anderen Fenster, geht es dorthin und hier bleibt alles', async () => {
     const showElsewhere = vi.fn(() => Promise.resolve(true))
     const { shown, history } = await start({ terminal: { showElsewhere } })
-    history.record(openView({ kind: 'session', id: 'fremd', reading: false }))
+    history.record(openView({ kind: 'session', id: sid('fremd'), reading: false }))
     history.record({ kind: 'features' })
     await history.back()
     await flushPromises()

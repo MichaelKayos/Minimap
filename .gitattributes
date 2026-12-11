@@ -12,3 +12,6 @@ fixtures/claude-cli/** -text
 
 # Canvas-Fixtures bleiben Byte für Byte (CRLF, kein Zeilenende am Ende).
 fixtures/canvas/** -text
+
+# Gebaute Addons (terminal/25): nie als Text behandeln.
+*.node binary

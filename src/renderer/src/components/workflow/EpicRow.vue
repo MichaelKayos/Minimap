@@ -1,31 +1,34 @@
 <script setup lang="ts">
 /**
  * Eine Epic-Karte der Übersicht mit ⋯-Knopf und Menü (workflow-board/50, Entscheidung 18):
- * Öffnen, Neues Feature darin, Features zuordnen, Epic bearbeiten, Epic löschen;
- * für ein nicht eingetragenes Epic Öffnen und Eintragen. Wie am Feature: Rechtsklick,
+ * Öffnen, Neue Session in diesem Epic (workflow-board/57), Neues Feature darin, Features zuordnen, Epic bearbeiten, Epic löschen;
+ * für ein nicht eingetragenes Epic Öffnen, Neue Session und Eintragen. Wie am Feature: Rechtsklick,
  * der ⋯-Knopf neben der Karte oder die Kontextmenü-Taste (Umschalt+F10), mit
  * Pfeiltasten; Esc gibt den Fokus zurück. Ein Klick auf die Karte öffnet das Epic.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
 import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { useOverlaysStore } from '../../stores/overlays'
+import { useStartupStore } from '../../stores/startup'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
-const overlays = useOverlaysStore()
+const startup = useStartupStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const menu = ref<{ id: number; x: number; y: number }>()
@@ -35,9 +38,14 @@ let menuOpener: HTMLElement | undefined
 const label = computed(() => t.value.workflow.features.epics.menu.label(props.card.title))
 const items = computed<MenuItem[]>(() => {
   const id = props.card.id
-  const state: EpicMenuState = { configured: !!board.config, listed: props.card.listed }
+  const state: EpicMenuState = {
+    configured: !!board.config,
+    listed: props.card.listed,
+    startBlocked: startup.sessionBlockText
+  }
   return toMenuItems(menuEntries(epicMenuCommands, t.value, state, api.host.id), {
     'epic-open': () => navigation.showEpic(id),
+    'epic-start-session': () => void workflow.startEpicSession(id),
     'epic-register': () => workflowDialogs.openEpic({ kind: 'register', id }),
     'epic-new-feature': () => workflowDialogs.openNewFeature(id),
     'epic-assign': () => workflowDialogs.openEpic({ kind: 'assign', id }),
@@ -67,11 +75,7 @@ function fromButton(event: MouseEvent): void {
 
 function close(restoreFocus: boolean): void {
   menu.value = undefined
-  // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus)
-    void nextTick(() => {
-      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
-    })
+  if (restoreFocus) focusMenuOpener(() => menuOpener)
 }
 </script>
 

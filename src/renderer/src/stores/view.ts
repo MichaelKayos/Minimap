@@ -26,6 +26,7 @@ import {
   leavingOf,
   leftContents,
   readingOf,
+  retainedLayoutOf,
   terminalOf,
   viaOf,
   type Frame,
@@ -33,14 +34,21 @@ import {
   type Step
 } from '../frame/main-view'
 import { pageOf } from '../frame/pages'
+import type { LineTarget } from '../preview/line-target'
 import type { View } from '../frame/view-history'
 import { sideFor } from '../sessions/split-view'
 import { useLeaveGuardsStore } from './leave-guards'
+import type { SessionId } from '../../../shared/brands'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {
   pane: PaneId | 'root'
   edge: Edge
+}
+
+/** Ein Sprung zur Zeile (terminal/60), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
+interface Jump extends LineTarget {
+  path: string
 }
 
 /** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
@@ -78,7 +86,7 @@ export const useViewStore = defineStore('view', () => {
    * Die Anordnung, solange Raster, Liste oder Board sie verdecken (app-rahmen/43):
    * Zurück zum Raster gibt sie nicht auf. Ihre Felder bleiben im Fenster, mit
    * Terminals, Dateien samt ungespeicherten Änderungen und Canvas, und kommen
-   * über „Anordnung öffnen“, eine Kachel oder den Explorer zurück. Nicht in
+   * über „Workspace öffnen“, eine Kachel oder den Explorer zurück. Nicht in
    * `View`, also nicht im Verlauf. Es gibt höchstens eine Anordnung: gezeigt
    * (`layout`) oder behalten (`parked`).
    */
@@ -92,6 +100,13 @@ export const useViewStore = defineStore('view', () => {
   const restorations = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
+  /**
+   * Sprünge zur Zeile je Feld (terminal/60), bis die Vorschau sie ausführt
+   * oder verwirft (`takeJump`). Nur die Oberfläche des Augenblicks wie die
+   * Schreibmarke: nicht im Inhalt des Feldes und nicht in `View`, also weder
+   * im Verlauf noch in `layouts.json`, und kein Wechsel der Ansicht.
+   */
+  const jumps = shallowRef<ReadonlyMap<PaneId, Jump>>(new Map())
   /** Wer nach jedem Wechsel Eintritt und Austritt behandelt (Terminals, Board, Verlauf). */
   const listeners = new Set<(change: ViewChange) => void>()
 
@@ -110,10 +125,11 @@ export const useViewStore = defineStore('view', () => {
     maximized.value = after.maximized
     paneCount = after.paneCount
     if (after.view === before.view && after.parked === before.parked) return
+    dropStaleJumps()
     const change = {
       before: before.view,
       after: after.view,
-      left: leftContents(arrangementOf(before), arrangementOf(after))
+      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after))
     }
     for (const listener of [...listeners]) listener(change)
   }
@@ -132,7 +148,7 @@ export const useViewStore = defineStore('view', () => {
   function navigate(steps: NavigationStep | readonly NavigationStep[], how: { ask?: boolean } = {}): Promise<boolean> {
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
     const planned = run(list)
-    const leaving = leavingOf(arrangementOf(frameNow()), arrangementOf(planned))
+    const leaving = leavingOf(retainedLayoutOf(frameNow()), retainedLayoutOf(planned))
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
       commit(planned)
       if (list.some(({ type }) => type === 'restore')) restorations.value += 1
@@ -155,7 +171,7 @@ export const useViewStore = defineStore('view', () => {
     return navigate({ type: 'park' })
   }
 
-  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
+  /** „Workspace öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
   function unpark(): Promise<boolean> {
     return navigate({ type: 'unpark' })
   }
@@ -163,9 +179,14 @@ export const useViewStore = defineStore('view', () => {
   /** Die Anordnung der offenen Ansicht. */
   const layout = computed(() => layoutOf(view.value))
   /** Die Anordnung des Fensters, gezeigt oder behalten. */
-  const arrangement = computed(() => layout.value ?? parked.value)
+  const arrangement = computed(() => arrangementOf(frameNow()))
+  const detail = computed(() => (view.value.kind === 'detail' ? activePaneOf(view.value) : undefined))
   /** Die Felder der Anordnung des Fensters, auch wenn sie gerade nicht zu sehen ist. */
   const arrangementPanes = computed(() => (arrangement.value ? panesOf(arrangement.value) : []))
+  const retainedPanes = computed(() => {
+    const retained = retainedLayoutOf(frameNow())
+    return retained ? panesOf(retained) : []
+  })
   /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
   const sessionsInArrangement = computed(
     () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
@@ -206,6 +227,8 @@ export const useViewStore = defineStore('view', () => {
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Die Seite statt des Rasters (`pages.ts`): Archiv, Beendete, Features oder Board; nicht unter einem Vollbild. */
   const page = computed(() => pageOf(view.value))
+  /** Statt des ganzen Rasters die Sessions eines Worktrees; `path` `null` heißt Hauptordner (worktree-management/09). */
+  const worktree = computed(() => (view.value.kind === 'worktree' ? { path: view.value.path } : undefined))
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
@@ -217,7 +240,7 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Das Feld mit der Session, als Terminal oder Leseansicht. */
-  function paneOfSession(sessionId: string): PaneId | undefined {
+  function paneOfSession(sessionId: SessionId): PaneId | undefined {
     return layout.value && findSessionPane(layout.value, sessionId)?.id
   }
 
@@ -236,12 +259,12 @@ export const useViewStore = defineStore('view', () => {
   )
 
   /** Das Feld mit dem Terminal der Session. */
-  function paneOfTerminal(sessionId: string): PaneId | undefined {
+  function paneOfTerminal(sessionId: SessionId): PaneId | undefined {
     return panes.value.find(({ content }) => terminalOf(content) === sessionId)?.id
   }
 
   /** Ob das Terminal der Session die Tastatur bekommt: wenn es im aktiven Feld steht. */
-  function hasKeys(sessionId: string): boolean {
+  function hasKeys(sessionId: SessionId): boolean {
     const pane = paneOfTerminal(sessionId)
     return pane !== undefined && pane === activePane.value
   }
@@ -314,6 +337,10 @@ export const useViewStore = defineStore('view', () => {
     return navigate([{ type: 'unpark' }, { type: 'open', content, edge: side() }])
   }
 
+  function showDetail(content: Content): Promise<boolean> {
+    return navigate({ type: 'detail', content })
+  }
+
   /** Die Seite, an der ein neues Feld neben dem aktiven entsteht, auch in der behaltenen Anordnung; ohne Anordnung rechts. */
   function side(): Edge {
     return arrangement.value ? sideFor(arrangement.value, viewport.value) : 'right'
@@ -324,9 +351,41 @@ export const useViewStore = defineStore('view', () => {
    * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
    * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
    * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
+   * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/60), auch
+   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung.
    */
-  async function showFile(path: string): Promise<void> {
-    await open({ kind: 'file', path })
+  async function showFile(path: string, target?: LineTarget): Promise<void> {
+    const shown = await open({ kind: 'file', path })
+    if (!shown || !target) return
+    const pane = activeFile.value === path ? activePane.value : paneOfFile(path)
+    if (pane !== undefined) jumps.value = new Map(jumps.value).set(pane, { ...target, path })
+  }
+
+  /** Der Sprung, der im Feld auf seine Vorschau wartet. */
+  function jumpOf(pane: PaneId): Jump | undefined {
+    return jumps.value.get(pane)
+  }
+
+  /**
+   * Sprünge, deren Feld gegangen ist oder eine andere Datei zeigt, verfallen:
+   * Sonst spränge die Datei später, wieder geladen, zu einer alten Zeile.
+   */
+  function dropStaleJumps(): void {
+    if (!jumps.value.size) return
+    const shown = new Map(retainedPanes.value.map(({ id, content }) => [id, content]))
+    const kept = [...jumps.value].filter(([pane, { path }]) => {
+      const content = shown.get(pane)
+      return content?.kind === 'file' && content.path === path
+    })
+    if (kept.length < jumps.value.size) jumps.value = new Map(kept)
+  }
+
+  /** Die Vorschau hat den Sprung ausgeführt oder verworfen: Er gilt nur einmal. */
+  function takeJump(pane: PaneId, jump: Jump): void {
+    if (jumps.value.get(pane) !== jump) return
+    const rest = new Map(jumps.value)
+    rest.delete(pane)
+    jumps.value = rest
   }
 
   /**
@@ -335,14 +394,23 @@ export const useViewStore = defineStore('view', () => {
    * sich dort.
    */
   function showFileBeside(path: string, edge: Edge = 'right'): void {
+    if (detail.value) return void navigate({ type: 'split', edge, content: { kind: 'file', path } })
     if (!arrangement.value) return void showFile(path)
     void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
   }
 
-  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
-  function splitAt(target: DropTarget, content: Content): void {
+  /**
+   * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
+   * äußeren Rand, mit `content` oder leer (terminal/56). Es wird aktiv. Gibt
+   * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
+   * offene Anordnung, oder `content` stand schon in einem Feld).
+   */
+  function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
+    const before = new Set(panes.value.map(({ id }) => id))
     if (target.pane === 'root') void navigate({ type: 'splitRoot', edge: target.edge, content })
     else void navigate({ type: 'split', pane: target.pane, edge: target.edge, content })
+    const pane = activePane.value
+    return pane !== undefined && !before.has(pane) ? pane : undefined
   }
 
   /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
@@ -375,12 +443,15 @@ export const useViewStore = defineStore('view', () => {
     view: computed(() => view.value),
     navigate,
     onNavigated,
-    restorations,
+    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    restorations: computed(() => restorations.value),
     layout,
     /** Nur zum Lesen: Die behaltene Anordnung ändern `navigate`, `refreshParked` und `offerRemembered`. */
     parked: computed(() => parked.value),
     arrangement,
     arrangementPanes,
+    detail,
+    retainedPanes,
     sessionsInArrangement,
     park,
     unpark,
@@ -396,9 +467,11 @@ export const useViewStore = defineStore('view', () => {
     terminalIds,
     newSessionShown,
     page,
+    worktree,
     workflowView,
     epic,
-    hovering,
+    /** Nur zum Lesen: Ändern geht über `hover`. */
+    hovering: computed(() => hovering.value),
     contentOf,
     paneOfSession,
     paneOfFile,
@@ -409,17 +482,22 @@ export const useViewStore = defineStore('view', () => {
     activate,
     activateNeighbour,
     open,
+    showDetail,
     showFile,
+    jumpOf,
+    takeJump,
     showFileBeside,
     showFileAt,
     splitAt,
     closeDeletedFiles,
     side,
     measured,
-    maximized,
+    /** Nur zum Lesen: Ändern gehen `toggleMaximized` und `restore`. */
+    maximized: computed(() => maximized.value),
     toggleMaximized,
     restore,
-    dividerMoving,
+    /** Nur zum Lesen: Ändern geht über `setDividerMoving`. */
+    dividerMoving: computed(() => dividerMoving.value),
     moveDivider,
     takeShares,
     setDividerMoving,

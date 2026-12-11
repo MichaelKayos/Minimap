@@ -7,7 +7,7 @@
  * Hinweis ist für ihn ausgeblendet. Der Hinweis meldet sich nicht im Live-Bereich:
  * Er ist ein Angebot, keine Nachricht.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SetupStatus } from '../../../../shared/setup/model'
 import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
@@ -16,7 +16,9 @@ import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup
 import { followCommands } from '../../menus/window-commands'
 import { useSetupStore } from '../../stores/setup'
 import AppIcon from '../ui/AppIcon.vue'
-import SetupDialog from './SetupDialog.vue'
+
+// Den Dialog erst beim ersten Öffnen laden: Er gehört nicht zum ersten Bild und zieht den Store des Boards mit (Budget des Einstiegs).
+const SetupDialog = defineAsyncComponent(() => import('./SetupDialog.vue'))
 
 defineProps<{ environmentName: string }>()
 const t = useMessages()

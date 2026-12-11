@@ -2,7 +2,8 @@
  * Die Rückfrage beim Beenden der App, der erste Schritt im Ablauf
  * `app/quit-flow.ts`; dort liegt auch der Zustand. Gezählt werden die
  * Sessions mit Status *läuft* im Raster der offenen Umgebungs-Fenster. Nur
- * diese beendet „3 laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3). Gefragt
+ * diese beendet „3 laufende beenden“. Dazu die Shells, in denen ein Programm
+ * läuft: Sie enden mit der App, die Rückfrage nennt sie im Titel (terminal/44). Alles andere läuft im Hintergrund weiter (F-3). Gefragt
  * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
 import { failureOf, type Failure } from '../../shared/failure'
@@ -22,6 +23,8 @@ export type QuitDependencies = StopDependencies &
     quitQuestion: Pick<QuitQuestions, 'askQuit'>
     /** Die Sessions aller offenen Umgebungs-Fenster. */
     openSessions(): Promise<Session[]>
+    /** Wie viele Shells aller Fenster gerade ein Programm laufen lassen (terminal/44); sie enden mit der App. */
+    runningShells(): Promise<number>
     windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
     log: Pick<Logger, 'error'>
   }
@@ -101,12 +104,19 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
   if (!(await deps.terminals.stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
-  const running = await runningSessions(deps).catch((error: unknown) => {
-    deps.log.error('Laufende Sessions vor dem Beenden lesen', error)
-    return []
-  })
-  if (!running.length) return true
-  const choice = await deps.quitQuestion.askQuit(running.length, deps)
+  const [running, shells] = await Promise.all([
+    runningSessions(deps).catch((error: unknown) => {
+      deps.log.error('Laufende Sessions vor dem Beenden lesen', error)
+      return []
+    }),
+    // Ohne Stand der Shells nennt die Rückfrage keine; sie selbst begrenzt das Warten.
+    deps.runningShells().catch((error: unknown) => {
+      deps.log.error('Laufende Programme in Terminals vor dem Beenden lesen', error)
+      return 0
+    })
+  ])
+  if (!running.length && !shells) return true
+  const choice = await deps.quitQuestion.askQuit(running.length, deps, shells)
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
 }

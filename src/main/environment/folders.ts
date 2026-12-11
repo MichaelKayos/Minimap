@@ -1,5 +1,5 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
-import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { FolderList } from '../../shared/new-session'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -26,8 +26,7 @@ async function subfoldersOf(
   const entries = await files.list(environmentPath, folder)
   // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
   return (Array.isArray(entries) ? entries : [])
-    .filter((entry) => entry.kind === 'folder')
-    .map((entry) => entryPath(folder, entry.name))
+    .flatMap((entry) => (entry.kind === 'folder' ? (childEntry(folder, entry.name) ?? []) : []))
     .sort((a, b) => a.localeCompare(b))
 }
 
@@ -36,7 +35,7 @@ async function subfoldersOf(
  * bei einer gekürzten Liste die tiefsten fehlen. Zuerst die Umgebung (`''`).
  */
 export async function listFolders(files: EnvironmentFiles, environmentPath: AbsolutePath): Promise<FolderList> {
-  const folders = [entryPath()]
+  const folders = [ROOT_ENTRY]
   for (let next = 0; next < folders.length && folders.length <= MAX_FOLDERS;) {
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
@@ -57,10 +56,10 @@ export async function resolveFolder(
   folder: string
 ): Promise<AbsolutePath | undefined> {
   if (join(environmentPath, folder) === join(environmentPath)) {
-    return (await files.kind(environmentPath, entryPath())) === 'folder' ? environmentPath : undefined
+    return (await files.kind(environmentPath, ROOT_ENTRY)) === 'folder' ? environmentPath : undefined
   }
   const found = await files.resolve(environmentPath, folder)
   if (found.kind !== 'entry') return undefined
   // Was `resolve` angenommen hat, ist ein Eintrag der Umgebung.
-  return (await files.kind(environmentPath, entryPath(folder))) === 'folder' ? found.target : undefined
+  return (await files.kind(environmentPath, found.entry)) === 'folder' ? found.target : undefined
 }

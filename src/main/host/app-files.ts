@@ -5,6 +5,7 @@
  * Modul fragt dafür Electron.
  */
 import { join } from 'node:path'
+import { absolutePath, type AbsolutePath } from '../../shared/brands'
 
 interface AppInfo {
   version: string
@@ -23,8 +24,11 @@ interface AppFolders extends AppInfo {
 export function createAppFiles(folders: AppFolders) {
   const { userData, logs, appPath, version, packaged, runtime } = folders
   return {
-    /** Der Pfad einer Datei oder eines Ordners im Nutzerdatenordner. */
-    file: (name: string): string => join(userData, name),
+    /**
+     * Der Pfad einer Datei oder eines Ordners im Nutzerdatenordner, ohne Teile
+     * der Ordner selbst. Hier entsteht die Marke: Den Ordner liefert die Hülle.
+     */
+    file: (...parts: string[]): AbsolutePath => absolutePath(join(userData, ...parts)),
     /** Der Pfad einer Datei im Ordner der App selbst. */
     bundled: (...parts: string[]): string => join(appPath, ...parts),
     /** Der Ordner der Protokolle. */

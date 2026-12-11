@@ -7,7 +7,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
-import { sessionsWithFakes, type EnvironmentPage } from './sessions-fakes'
+import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
+import { sid } from '@tests/fakes/session-id'
+import { resolve } from 'node:path'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -17,7 +19,7 @@ it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Ti
   vi.useFakeTimers()
   const { sessions, transcripts, archive, listAgents, changed } = sessionsWithFakes()
   // Startet die Abfrage des Status und die Wächter.
-  await sessions.continuationOf('s1')
+  await sessions.continuationOf(sid('s1'))
   await sessions.sessionOverviews()
   changed('append')
   await vi.advanceTimersByTimeAsync(0)
@@ -42,7 +44,7 @@ it('eine Abfrage, die erst nach dem Abbau verlangt wird, fragt nicht laufend ab'
   const { sessions, listAgents } = sessionsWithFakes()
 
   sessions.dispose()
-  sessions.forgetLocation('s1')
+  sessions.forgetLocation(sid('s1'))
   await vi.advanceTimersByTimeAsync(10_000)
 
   expect(vi.getTimerCount()).toBe(0)
@@ -86,10 +88,65 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
   const { sessions, attachments } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
   expect(attachments.size).toBe(1)
 
-  for (const listener of attachments) listener('s1')
+  for (const listener of attachments) listener(sid('s1'))
   await vi.advanceTimersByTimeAsync(1_000)
   expect(sent).toHaveLength(1)
 
   sessions.dispose()
   expect(attachments.size).toBe(0)
+})
+
+it('eine Session in einem aufgeräumten Worktree: Ihr Verlauf bleibt lesbar, Fortsetzen erkennt den Ort', async () => {
+  const environment = absolutePath(resolve('/demo'))
+  const removed = resolve('/demo.worktrees/board-12')
+  const cwd = absolutePath(resolve('/demo.worktrees/board-12/src'))
+  const listed = [{ sessionId: sid('wt'), cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const { sessions } = sessionsWithFakes(undefined, async () => listed, { removed: [removed] })
+  try {
+    expect(await sessions.cwdInEnvironment(environment, sid('wt'))).toBe(cwd)
+    expect(sessions.inRemovedWorktree(environment, cwd)).toBe(true)
+    expect(sessions.inRemovedWorktree(environment, resolve('/demo/src'))).toBe(false)
+  } finally {
+    sessions.dispose()
+  }
+})
+
+it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhängen und Fortsetzen finden sie', async () => {
+  // Pfade des Systems: Die Zuordnung folgt den Regeln von `pathPlatform`.
+  const environment = absolutePath(resolve('/demo'))
+  const worktree = resolve('/demo.worktrees/board-12')
+  const cwd = absolutePath(resolve('/demo.worktrees/board-12/src'))
+  const listed = [{ sessionId: sid('wt'), cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const inWorktree = sessionsWithFakes(undefined, async () => listed, { roots: [worktree] })
+  const withoutGit = sessionsWithFakes(undefined, async () => listed)
+  try {
+    expect(await inWorktree.sessions.cwdInEnvironment(environment, sid('wt'))).toBe(cwd)
+    expect(await inWorktree.sessions.sessionInEnvironment(environment, sid('wt'))).toBe(true)
+    expect(await withoutGit.sessions.cwdInEnvironment(environment, sid('wt'))).toBeUndefined()
+    expect(await withoutGit.sessions.sessionInEnvironment(environment, sid('wt'))).toBe(false)
+  } finally {
+    inWorktree.sessions.dispose()
+    withoutGit.sessions.dispose()
+  }
+})
+
+it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meldet nur, wenn sie andere sind', async () => {
+  const environment = { path: absolutePath(resolve('/demo')), name: 'demo' }
+  const cwd = absolutePath(resolve('/demo.worktrees/board-12/src'))
+  const listed = [{ sessionId: sid('wt'), cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const sessionCwdsChanged = vi.fn()
+  const { sessions } = sessionsWithFakes(
+    () => [{ environment, page } as EnvironmentPage],
+    async () => listed,
+    { roots: [resolve('/demo.worktrees/board-12')], sessionCwdsChanged }
+  )
+  try {
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledWith(environment.path)
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
+  } finally {
+    sessions.dispose()
+  }
 })

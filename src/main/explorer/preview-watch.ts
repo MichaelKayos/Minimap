@@ -111,11 +111,17 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-/**
- * Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177).
- * `tickets` sind dieselben, die das Schema `minimap-preview:` einlöst.
- */
-export function createPreviewWatch(tickets: Pick<PreviewTickets, 'issueTicket'>) {
+/** Was die Vorschau braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
+interface PreviewWatchParts {
+  files: EnvironmentFiles
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+  /** Dieselben Tickets, die das Schema `minimap-preview:` einlöst. */
+  tickets: Pick<PreviewTickets, 'issueTicket'>
+}
+
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createPreviewWatch({ files, scopeOf, log, tickets }: PreviewWatchParts) {
   const previews = new WindowPart<PreviewsOfWindow>()
 
   /**
@@ -124,13 +130,10 @@ export function createPreviewWatch(tickets: Pick<PreviewTickets, 'issueTicket'>)
    * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
    */
   function showPreview(
-    files: EnvironmentFiles,
     environmentPath: AbsolutePath,
     slot: PaneId,
     entry: EntryPath | undefined,
-    contents: Page,
-    scopeOf: ScopeOf,
-    log: Pick<Logger, 'error'>
+    contents: Page
   ): void {
     const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
     slots.get(slot)?.()

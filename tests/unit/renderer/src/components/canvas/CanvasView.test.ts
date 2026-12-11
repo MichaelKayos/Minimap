@@ -5,6 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { CanvasSaveResult } from '@src/shared/canvas/model'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { canvasContextKey, type CanvasContext } from '@src/renderer/src/composables/use-canvas-context'
 import CanvasView from '@src/renderer/src/components/canvas/CanvasView.vue'
 
 // Vue Flow braucht eine echte Fläche; hier steht ein Platzhalter, dessen Ereignisse die Tests selbst auslösen.
@@ -25,6 +26,7 @@ vi.mock('@xyflow/vue', async () => {
   const { defineComponent: define, h: render } = await import('vue')
   const noop = (): void => undefined
   return {
+    VueFlowInjection: Symbol('VueFlow'),
     Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' },
     Background: define({ name: 'Background', setup: () => () => null }),
     Handle: define({ name: 'Handle', setup: () => () => null }),
@@ -61,6 +63,7 @@ vi.mock('@xyflow/vue', async () => {
       fitView: vi.fn(),
       screenToFlowPosition: (point: { x: number; y: number }) => point,
       updateNode: vi.fn(),
+      updateNodeDimensions: noop,
       getSelectedNodes: flow.selectedNodes,
       getSelectedEdges: flow.selectedEdges,
       addSelectedNodes: vi.fn((nodes: { id: string }[]) => (flow.selectedNodes.value = nodes)),
@@ -642,5 +645,46 @@ describe('CanvasView', () => {
       })
       wrapper.unmount()
     })
+  })
+})
+
+describe('CanvasView: Datei im Standardprogramm öffnen', () => {
+  /** Der Kontext, den die Ansicht ihren Knoten bereitstellt. */
+  async function context() {
+    const view = await open()
+    const provided = (view.wrapper.vm as unknown as { $: { provides: Record<symbol, unknown> } }).$.provides
+    return { ...view, ctx: provided[canvasContextKey as symbol] as CanvasContext }
+  }
+
+  it('zeigt „Wird geöffnet …“, solange es läuft, und nimmt weitere Klicks nicht an', async () => {
+    const { wrapper, api, ctx } = await context()
+    let finish: (reason: string | null) => void = () => undefined
+    api.preview.openFile.mockReturnValue(new Promise<string | null>((resolve) => (finish = resolve)))
+    ctx.openFile('Notizen/plan.md')
+    ctx.openFile('Notizen/plan.md')
+    await flushPromises()
+    expect(api.preview.openFile).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[role=status][aria-busy=true]').text()).toBe('Wird geöffnet …')
+    finish(null)
+    await flushPromises()
+    expect(wrapper.find('[aria-busy=true]').exists()).toBe(false)
+    ctx.openFile('Notizen/plan.md')
+    expect(api.preview.openFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('nennt den Grund, wenn das Öffnen nicht ging', async () => {
+    const { wrapper, api, ctx } = await context()
+    api.preview.openFile.mockResolvedValue('Kein Programm')
+    ctx.openFile('Notizen/plan.md')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toBe('Ließ sich nicht öffnen: Kein Programm')
+  })
+
+  it('nennt auch einen abgelehnten Aufruf als Grund', async () => {
+    const { wrapper, api, ctx } = await context()
+    api.preview.openFile.mockRejectedValue('Abbruch')
+    ctx.openFile('Notizen/plan.md')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toBe('Ließ sich nicht öffnen: Abbruch')
   })
 })

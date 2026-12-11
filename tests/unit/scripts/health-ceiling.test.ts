@@ -26,9 +26,27 @@ describe('judgeHealth', () => {
     expect(verdict.status).toBe('lower')
     expect(verdict.exit).toBe(0)
     expect(verdict.message).toContain('auf 39 senken')
+    expect(verdict.message).not.toContain('ohne Deckel')
   })
 
-  it('ohne gemessene Coverage wird nicht geprüft', () => {
+  it('bei 0 rät, jeden Befund als Fehler zu werten', () => {
+    const verdict = judgeHealth(summary(0), 1)
+    expect(verdict).toMatchObject({ status: 'lower', exit: 0 })
+    expect(verdict.message).toContain('ohne Deckel als Fehler werten')
+  })
+
+  it('ohne gemessene Coverage wird lokal nicht geprüft', () => {
     expect(judgeHealth(summary(93, 0), 41)).toMatchObject({ status: 'unmeasured', exit: 0 })
+    expect(judgeHealth(summary(93, 0), 41, false)).toMatchObject({ status: 'unmeasured', exit: 0 })
+  })
+
+  it('ohne gemessene Coverage scheitert es in der CI und verweist auf npm test', () => {
+    const verdict = judgeHealth(summary(93, 0), 41, true)
+    expect(verdict).toMatchObject({ status: 'unmeasured', exit: 1 })
+    expect(verdict.message).toContain('npm test')
+  })
+
+  it('mit gemessener Coverage ändert die CI nichts', () => {
+    expect(judgeHealth(summary(41), 41, true)).toMatchObject({ status: 'ok', exit: 0 })
   })
 })

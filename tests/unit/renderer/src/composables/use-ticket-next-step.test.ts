@@ -8,6 +8,7 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useWorkflowSessionsStore } from '@src/renderer/src/stores/workflow-sessions'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { sid } from '@tests/fakes/session-id'
 
 const linked = session({ id: 's1', location: 'background' })
 const start = (fields: Partial<NextStart>): NextStart => ({
@@ -37,7 +38,7 @@ describe('useTicketNextStep: der Start am Ticket', () => {
 
   it('öffnet die verknüpfte Session, wenn der Start sie vorzieht', () => {
     const { step, requestStart, openSession } = setup(
-      start({ preferOpen: true, session: { id: 's1', status: linked.status } })
+      start({ preferOpen: true, session: { id: sid('s1'), status: linked.status } })
     )
     step.primary()
     expect(openSession).toHaveBeenCalledWith(linked)

@@ -60,7 +60,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheitlich bauen:
 
-- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board), `session` (Knopf „Neue Session“ im Session-Raster, ohne Feature).
+- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board), `epic-session` (Menü der Epic-Karte, „Neue Session in diesem Epic“, workflow-board/57), `session` (Knopf „Neue Session“ im Session-Raster, ohne Feature).
 - **Dateiformat:** `<id>.md`, die ID ist der Dateiname (Kleinbuchstaben, Ziffern, `-`). Frontmatter mit `name`, `description`, `entries` (Liste der Einstiegs-IDs), `default` (Liste der Einstiege, für die sie Standard ist) und optional `target`; darunter der Prompt. `target` fehlt: die Spalte aus `sessionTarget` der Workflow-Konfiguration; `target: ""`: das Ticket bleibt stehen; sonst eine Spalten-ID. Unbekannte Spalten zählen wie ein fehlendes `target`.
 - **Platzhalter:** dieselben wie heute, je Einstieg wie in `prompt.ts` (`{{file}}`, `{{spec}}`, `{{references}}`, `{{task}}` für Tickets; `{{name}}`, `{{folder}}`, `{{spec}}`, `{{description}}`, `{{ticket}}` für Features), deutsch und englisch. `{{task}}` bleibt der Auftrag nach Phase und Typ.
 - **`sessionTarget` bleibt** in der Workflow-Konfiguration: Es legt weiter die Bau-Spalte und die Spalten zum Nachprüfen fest. Die Zielspalte einer Vorlage ersetzt nur, wohin das Ticket beim Start wandert.
@@ -79,6 +79,14 @@ Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheit
 ## Prototyp
 
 Der Klick-Dummy (Ticket 01) ist eine eigenständige HTML-Seite unter `prototype/session-templates/`, im Stil des Boards und mit Beispieldaten: Ticket-Karte mit Split-Button, Auswahldialog mit Vorschau und Reiter „Vorlagen“. Er dient nur dazu, den Ablauf zu klären, und wird nicht weiterverwendet: [prototype/session-templates/index.html](prototype/session-templates/index.html).
+
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Vorlagen pflegen** (G13): Vorschau des Prompts und die Kennzeichnung „Repo“ oder „Lokal“ gibt es schon (oben). Neu vorgeschlagen: eine Version je Vorlage und je Rolle Pflichtkontext und erwartetes Ergebnis. Keine zweite Template-Engine daneben.
+- **Umsetzer und Prüfer** (G07): Die Startvorlagen „Umsetzen“ und „Review“ gibt es schon. Vorgeschlagen: Der Prüfer liest Auftrag, Diff und Tests, und eine Review aus derselben Session wie die Umsetzung gilt nicht als unabhängig. Siehe [Verified Delivery](../verified-delivery/spec.md).
+- **Version im Kontext** (G11): Die Version der Vorlage gehört ins Kontextmanifest einer Session ([Agent and Session Organization](../agent-and-session-organization/spec.md)).
 
 ## Tickets
 

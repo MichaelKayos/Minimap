@@ -1,3 +1,4 @@
+import { entryPath } from '@src/shared/brands'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '@src/shared/workflow/model'
@@ -7,8 +8,9 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 import { renderHtml } from '../render.testutil'
 import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
+import { sid } from '@tests/fakes/session-id'
 
-const path = '.scratch/alpha/issues/01-t.md'
+const path = entryPath('.scratch/alpha/issues/01-t.md')
 const ticket = {
   path,
   feature: 'alpha',
@@ -79,9 +81,9 @@ describe('TicketNotices', () => {
 
   it('zeigt je gescheiterter Verknüpfung dieses Tickets einen Kasten', async () => {
     useWorkflowWritesStore().failedLinks = [
-      { sessionId: 's1', path },
-      { sessionId: 's2', path },
-      { sessionId: 's3', path: 'anderes.md' }
+      { sessionId: sid('s1'), path },
+      { sessionId: sid('s2'), path },
+      { sessionId: sid('s3'), path: 'anderes.md' }
     ]
     const html = await render()
     expect(html.match(new RegExp(`<p>${t.value.workflow.ticket.linkFailed}</p>`, 'g'))).toHaveLength(2)

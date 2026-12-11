@@ -45,13 +45,45 @@ const size = { cols: 100, rows: 30 }
 const ok = { kind: 'exited', code: 0, beforeOutput: false, killed: false }
 
 describe('claude --bg im Terminal des Fensters', () => {
+  it('die Variablen des Worktrees kommen zu denen der Plattform dazu (worktree-management/07)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const env = { MINIMAP_WORKTREE: '07-x', MINIMAP_PORT_BASE: '41020' }
+    const run = runInStartTerminal(
+      platform,
+      ['--bg'],
+      'C:\\w',
+      size,
+      owner,
+      8,
+      ptys.port,
+      log,
+      terminals,
+      undefined,
+      env
+    )
+    const pty = ptys.last()
+    expect(pty.request).toMatchObject({ cwd: 'C:\\w', env: expect.objectContaining(env) })
+    pty.exit({ code: 0 })
+    await run
+  })
+
   it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
     const { owner, sent } = window()
     const other = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 7, ptys.port, log, terminals)
     const pty = ptys.last()
-    expect(pty.request).toEqual({ file: 'claude', args: ['--bg'], cwd: 'C:\\projekt', env: {}, cols: 100, rows: 30 })
+    // Nur die Nachkommen enden mit ihm, nie der Hintergrunddienst, den `claude --bg` startet (entschieden 2026-12-10).
+    expect(pty.request).toEqual({
+      file: 'claude',
+      args: ['--bg'],
+      cwd: 'C:\\projekt',
+      env: {},
+      cols: 100,
+      rows: 30,
+      tree: 'descendants'
+    })
 
     pty.output('Trust this folder?')
     writeStartTerminal(other.owner, 7, '\r')

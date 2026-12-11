@@ -11,13 +11,11 @@
  * Tasten stehen in einer Schreibweise: Accelerator von Electron, `Mod` ist Cmd
  * unter macOS und Strg sonst; wo die Systeme sich mehr unterscheiden, je System.
  */
+import { acceleratorOf, matchesKeys, type KeyPress, type KeySpec } from './command-keys'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
 
 type PlatformId = HostInfo['id']
-
-/** Die Taste eines Befehls: `Mod+Shift+G`, oder je System. */
-export type KeySpec = string | { readonly darwin: string; readonly other: string }
 
 export interface Command<S> {
   title(m: Messages, state: S): string
@@ -46,56 +44,6 @@ export type Handlers<Id extends string, C> = { readonly [id in Id]?: (context: C
 export function execute<Id extends string, C>(handlers: Handlers<Id, C>, id: Id, context: C): boolean {
   const run = handlers[id]
   return !!run && run(context) !== false
-}
-
-/** Accelerator von Electron für dieses System: `Mod` wird `Command` bzw. `Control`. */
-export function acceleratorOf(keys: KeySpec, host: PlatformId): string {
-  const spec = typeof keys === 'string' ? keys : host === 'darwin' ? keys.darwin : keys.other
-  return spec.replace(/^Mod\+/, host === 'darwin' ? 'Command+' : 'Control+')
-}
-
-/** Was `matchesKeys` an einem Tastatur-Ereignis (`KeyboardEvent`) liest. */
-export interface KeyPress {
-  key: string
-  ctrlKey: boolean
-  metaKey: boolean
-  altKey: boolean
-  shiftKey: boolean
-  isComposing?: boolean
-  getModifierState?: (key: string) => boolean
-}
-
-/** Namen im Accelerator, die `KeyboardEvent.key` anders schreibt. */
-const EVENT_KEYS: Record<string, string> = {
-  Left: 'ArrowLeft',
-  Right: 'ArrowRight',
-  Up: 'ArrowUp',
-  Down: 'ArrowDown',
-  Plus: '+',
-  Esc: 'Escape'
-}
-
-/**
- * AltGr ohne Alt (Linux). Unter Windows kommt AltGr als Strg+Alt und scheitert an
- * den Zusatztasten; happy-dom meldet AltGraph mit jedem Alt, darum zählt es nur ohne.
- */
-const altGraph = (event: KeyPress): boolean => !!event.getModifierState?.('AltGraph') && !event.getModifierState('Alt')
-
-/**
- * Trifft das Ereignis die Taste? Zusatztasten müssen genau stimmen. Ein Zeichen
- * ohne Zusatztaste (`/`, `N`) gilt mit und ohne Umschalt: Auf manchen
- * Tastaturen braucht es sie (`/` ist auf der deutschen Umschalt+7). AltGr und ein
- * Eingabe-Editor treffen nie.
- */
-export function matchesKeys(event: KeyPress, keys: KeySpec, host: PlatformId): boolean {
-  if (event.isComposing || altGraph(event)) return false
-  const parts = acceleratorOf(keys, host).split('+')
-  const key = parts.pop() ?? ''
-  const has = (modifier: string): boolean => parts.includes(modifier)
-  if (event.ctrlKey !== has('Control') || event.metaKey !== has('Command') || event.altKey !== has('Alt')) return false
-  const character = key.length === 1
-  if (!(character && parts.length === 0) && event.shiftKey !== has('Shift')) return false
-  return character ? event.key.toLowerCase() === key.toLowerCase() : event.key === (EVENT_KEYS[key] ?? key)
 }
 
 /** Der Befehl aus `ids`, dessen Taste das Ereignis trifft. */
@@ -152,7 +100,6 @@ export const sessionMenuCommands = {
     blockedTitle: (m, reason) => m.environment.sessionMenu.renameBlocked(reason),
     section: 'edit'
   },
-  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'edit' },
   'session-ticket': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => inTree(s) && s.ticket, section: 'edit' },
   'session-link': {
     title: (m, s) => (s.linked ? m.sidebar.menu.changeLink : m.sidebar.menu.link),
@@ -167,13 +114,14 @@ export const sessionMenuCommands = {
     section: 'resume'
   },
   'session-stop': {
-    title: (m) => m.sidebar.menu.stop,
+    title: (m, s) => (inTree(s) ? m.sidebar.menu.endSession : m.sidebar.menu.stop),
     visible: (s) => !s.ended && (inTree(s) || !!s.stop),
     enabled: (s) => !!s.stop && !s.stop.blocked && !s.stopping,
     reason: (_m, s) => s.stop?.blocked,
     section: 'stop',
     danger: true
-  }
+  },
+  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'stop' }
 } as const satisfies Group<string, SessionMenuState>
 
 export type SessionMenuCommandId = keyof typeof sessionMenuCommands
@@ -183,8 +131,8 @@ export const sessionMenuCommandIds = Object.keys(sessionMenuCommands) as [
 ]
 
 export interface TreeHeadingState {
-  /** Ordner, Ticket oder eine andere Gruppe. */
-  kind: 'fold' | 'ticket' | 'other'
+  /** Die Art der Überschrift bestimmt, was sich dort öffnen oder starten lässt. */
+  kind: 'fold' | 'ticket' | 'feature' | 'loose' | 'terminals' | 'other'
   /** `undefined`: nicht klappbar. */
   expanded: boolean | undefined
   searching: boolean
@@ -200,15 +148,20 @@ export const treeHeadingCommands = {
     enabled: (s) => !s.archiving
   },
   'ticket-open': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => s.kind === 'ticket' },
-  'ticket-new-session': {
-    title: (m) => m.sidebar.menu.newSession,
-    visible: (s) => s.kind === 'ticket',
+  'tree-new-session': {
+    title: (m) => m.sidebar.menu.startSessionHere,
+    visible: (s) => s.kind === 'ticket' || s.kind === 'feature' || s.kind === 'loose',
     enabled: (s) => !s.startBlocked,
     reason: (_m, s) => s.startBlocked
   },
+  'tree-new-terminal': {
+    title: (m) => m.environment.shell.newTerminal,
+    visible: (s) => s.kind === 'terminals'
+  },
   'tree-toggle': {
     title: (m, s) => (s.expanded ? m.sidebar.menu.collapse : m.sidebar.menu.expand),
-    enabled: (s) => s.expanded !== undefined && !s.searching,
+    visible: (s) => s.expanded !== undefined,
+    enabled: (s) => !s.searching,
     section: 'toggle'
   }
 } as const satisfies Group<string, TreeHeadingState>
@@ -247,12 +200,20 @@ export interface EpicMenuState {
   configured: boolean
   /** Im Verzeichnis eingetragen. */
   listed: boolean
+  /** Claude Code fehlt (workflow-board/57). */
+  startBlocked: string | undefined
 }
 
 const listed = (s: EpicMenuState): boolean => s.listed
 
 export const epicMenuCommands = {
   'epic-open': { title: (m) => m.workflow.features.epics.menu.open },
+  // Auch für ein nicht eingetragenes Epic: Seine Features gibt es trotzdem (workflow-board/57).
+  'epic-start-session': {
+    title: (m) => m.workflow.features.epics.menu.startSession,
+    enabled: (s) => !s.startBlocked && s.configured,
+    reason: (_m, s) => s.startBlocked
+  },
   'epic-register': {
     title: (m) => m.workflow.features.epics.menu.register,
     visible: (s) => !s.listed,
@@ -285,6 +246,7 @@ export interface PaneMenuState {
   inPane: boolean
   /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
   session: boolean
+  shell: boolean
   renameBlocked: string | undefined
   /** Beenden geht (`stopOption`, nicht in der Leseansicht). */
   stoppable: boolean
@@ -306,8 +268,8 @@ const inPane = (s: PaneMenuState): boolean => s.inPane
  */
 export const paneMenuCommands = {
   'pane-rename': {
-    title: (m) => m.environment.pane.rename,
-    visible: (s) => s.session,
+    title: (m, s) => (s.shell ? m.environment.shell.rename : m.environment.pane.rename),
+    visible: (s) => s.session || s.shell,
     enabled: (s) => !s.renameBlocked,
     reason: (_m, s) => s.renameBlocked,
     section: 'session'
@@ -338,8 +300,14 @@ export const paneMenuCommands = {
   },
   'pane-close': {
     title: (m) => m.environment.pane.close,
-    visible: (s) => s.inPane && s.closable,
+    visible: (s) => s.inPane && (s.closable || s.shell),
     section: 'close'
+  },
+  'pane-close-shell': {
+    title: (m) => m.environment.shellClose.close,
+    visible: (s) => s.inPane && s.shell,
+    section: 'stop',
+    danger: true
   },
   'pane-stop': {
     title: (m) => m.environment.sessionHeader.stop,
@@ -351,6 +319,76 @@ export const paneMenuCommands = {
 } as const satisfies Group<string, PaneMenuState>
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
+
+/**
+ * Was das Menü ⋯ eines Worktrees im Reiter „Worktrees“ weiß (worktree-management/09,
+ * Q30). Die Schalter unter `offers` sagen, was es schon gibt: Shell im Worktree
+ * (terminal/29), Zusammenführen (worktree-management/10), Aufräumen und Eintrag
+ * entfernen (worktree-management/11).
+ */
+export interface WorktreeMenuState {
+  host: PlatformId
+  /** Der Ordner fehlt: Öffnen gesperrt, statt „Aufräumen“ „Eintrag entfernen …“. */
+  missing: boolean
+  merged: boolean
+  /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
+  cleanable: boolean
+  /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
+  removable: boolean
+  offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
+}
+
+const present = (s: WorktreeMenuState): boolean => !s.missing
+
+export const worktreeMenuCommands = {
+  'worktree-open-folder': {
+    title: (m, s) => m.sidebar.worktreeList.menu.openFolder[s.host],
+    enabled: present,
+    section: 'open'
+  },
+  'worktree-open-terminal': {
+    title: (m) => m.sidebar.worktreeList.menu.openTerminal,
+    enabled: (s) => present(s) && s.offers.shell,
+    section: 'open'
+  },
+  'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, section: 'copy' },
+  'worktree-merge': {
+    title: (m) => m.sidebar.worktreeList.menu.merge,
+    enabled: (s) => present(s) && !s.merged && s.offers.merge,
+    section: 'merge'
+  },
+  'worktree-clean-up': {
+    title: (m) => m.sidebar.worktreeList.menu.cleanUp,
+    visible: present,
+    enabled: (s) => s.cleanable && s.offers.cleanUp,
+    section: 'merge',
+    danger: true
+  },
+  'worktree-remove-entry': {
+    title: (m) => m.sidebar.worktreeList.menu.removeEntry,
+    visible: (s) => s.missing && s.removable,
+    enabled: (s) => s.offers.removeEntry,
+    section: 'merge',
+    danger: true
+  }
+} as const satisfies Group<string, WorktreeMenuState>
+
+type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
+
+/** Was das Menü einer Shell im Baum weiß (terminal/45). */
+interface ShellMenuState {
+  /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
+  ended: boolean
+}
+
+/** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
+export const shellMenuCommands = {
+  'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
+  'shell-rename': { title: (m) => m.environment.shell.rename },
+  'shell-close': { title: (m) => m.environment.shellClose.close }
+} as const satisfies Group<string, ShellMenuState>
+
+type ShellMenuCommandId = keyof typeof shellMenuCommands
 
 /** „Ordner ▾“ in der Titelzeile, unter den zuletzt geöffneten Ordnern (app-rahmen/29). */
 export const folderMenuCommands = {
@@ -404,6 +442,8 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
+  | WorktreeMenuCommandId
+  | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
   | UiCommandId
@@ -459,28 +499,4 @@ type WithKeys<G> = { [id in keyof G]: G[id] extends { keys: unknown } ? id : nev
 /** Das Kürzel eines Befehls der Oberfläche als Accelerator dieses Systems. */
 export function commandKeys(host: PlatformId, id: WithKeys<typeof uiCommands>): string {
   return acceleratorOf(uiCommands[id].keys, host)
-}
-
-const LABEL_WORDS: Record<string, string> = { Control: 'Ctrl', Command: 'Cmd', Left: '←', Right: '→' }
-const ARIA_WORDS: Record<string, string> = {
-  Command: 'Meta',
-  Left: 'ArrowLeft',
-  Right: 'ArrowRight',
-  Up: 'ArrowUp',
-  Down: 'ArrowDown'
-}
-const translate = (keys: string, words: Record<string, string>): string =>
-  keys
-    .split('+')
-    .map((part) => words[part] ?? part)
-    .join('+')
-
-/** Für Menü und Tooltip: `Ctrl+Shift+G`, `Alt+←`. */
-export function keyLabel(keys: string): string {
-  return translate(keys, LABEL_WORDS)
-}
-
-/** Für `aria-keyshortcuts`: `Meta+F`, `Alt+ArrowLeft`. */
-export function ariaKeys(keys: string): string {
-  return translate(keys, ARIA_WORDS)
 }

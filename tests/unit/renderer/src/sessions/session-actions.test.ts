@@ -36,6 +36,10 @@ describe('„Fortsetzen“', () => {
     expect(resumeView(session({ id: 'a', location: 'app' }), new Set(['a']))).toEqual({ shown: true, resuming: true })
   })
 
+  it('fehlt bei einer Session aus einem entfernten Worktree: nur lesbar (worktree-management/11)', () => {
+    expect(resumeView(session({ location: 'nowhere', worktreeRemoved: true }), new Set()).shown).toBe(false)
+  })
+
   it('fehlt ohne Session', () => {
     expect(resumeView(undefined, new Set(['a']))).toEqual({ shown: false, resuming: false })
   })

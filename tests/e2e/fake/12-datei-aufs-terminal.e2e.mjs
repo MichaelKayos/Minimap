@@ -27,6 +27,7 @@ import {
   isWindows,
   isMac,
   insertLabel,
+  enabledInsert,
   menuOf,
   chooseInEntryMenu,
   restoreMenus
@@ -200,18 +201,19 @@ nordlicht(({ openProject }) => {
 
         await tile().click()
         await expect(terminal()).toBeVisible()
-        await waitUntil(async () =>
-          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled)
-        )
-        await chooseInEntryMenu(insertLabel)
+        let label
+        await waitUntil(async () => (label = enabledInsert(await menuOf(fileRow('README.md')))) !== undefined)
+        // Der Eintrag nennt die Session, in die er einfügt.
+        expect(label).toMatch(/^In „.+“ einfügen$/)
+        await chooseInEntryMenu(label)
         const first = '\x1b[200~@README.md \x1b[201~'
         await waitUntil(async () => (await received('menue003')) === first)
         // Danach lässt sich gleich weitertippen.
         expect(await inPage(() => document.activeElement.className)).toBe('xterm-helper-textarea')
 
         // Ein Ordner geht wie beim Ziehen mit seinem Pfad.
-        expect(await menuOf(fileRow('docs'))).toContainEqual([insertLabel, true])
-        await chooseInEntryMenu(insertLabel)
+        expect(enabledInsert(await menuOf(fileRow('docs')))).toBe(label)
+        await chooseInEntryMenu(label)
         const both = `${first}\x1b[200~@docs \x1b[201~`
         await waitUntil(async () => (await received('menue003')) === both)
 
@@ -223,12 +225,12 @@ nordlicht(({ openProject }) => {
           expect(await menuOf(explorerRow('rm -rf x.md'))).toContainEqual([insertLabel, false])
         }
 
-        // Eine Datei-Vorschau im Vollbild nimmt nichts an.
+        // Ist ein Feld mit Datei aktiv, bleibt die Session das Ziel (app-rahmen/39).
         await fileRow('README.md').click()
         await expect(find('.file-preview')).toBeVisible()
-        expect(await menuOf(fileRow(spaced))).toContainEqual([insertLabel, false])
-        await settle()
-        expect(await received('menue003')).toBe(both)
+        expect(enabledInsert(await menuOf(fileRow('docs')))).toBe(label)
+        await chooseInEntryMenu(label)
+        await waitUntil(async () => (await received('menue003')) === `${both}\x1b[200~@docs \x1b[201~`)
       } finally {
         await restoreMenus()
       }

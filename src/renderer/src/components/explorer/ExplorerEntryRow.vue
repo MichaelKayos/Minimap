@@ -14,15 +14,17 @@ defineProps<{
   expandable: boolean
   expanded: boolean
   link?: string | undefined
-  /** Die Datei steht schon in einem Feld (app-rahmen/39): ausgegraut, mit dem Wort dazu. */
+  /** Die Datei steht schon in einem Feld (app-rahmen/39): mit dem Wort dazu, nicht ausgegraut, denn ein Klick macht ihr Feld aktiv. */
   inField?: boolean
+  /** Der Eintrag wird gerade gelöscht: Kreis und Wort statt Hinweis auf das Feld. */
+  deleting?: boolean
 }>()
 
 const t = useMessages()
 </script>
 
 <template>
-  <li :class="{ 'in-field': inField }">
+  <li>
     <span class="disclosure" aria-hidden="true">
       <svg v-if="expandable" class="line-icon" viewBox="0 0 20 20">
         <path :d="expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
@@ -30,7 +32,9 @@ const t = useMessages()
     </span>
     <FileGlyph :name="name" :folder="folder" :expanded="expanded" />
     <bdi class="name">{{ visibleName(name) }}</bdi>
-    <span v-if="inField" class="in-field-label">· {{ t.files.explorer.inField }}</span>
+    <span v-if="deleting" class="spinner" aria-hidden="true"></span>
+    <span v-if="deleting" class="in-field-label">{{ t.files.explorer.deleting }}</span>
+    <span v-else-if="inField" class="in-field-label">· {{ t.files.explorer.inField }}</span>
     <svg v-if="link" class="line-icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
       <path d="M6 14 14 6M7 6h7v7" />
     </svg>
@@ -58,23 +62,19 @@ const t = useMessages()
   text-overflow: ellipsis;
 }
 
-.in-field {
-  color: var(--muted);
-  cursor: default;
-}
-
-.in-field:hover {
-  background: none;
-}
-
-.in-field :deep(svg) {
-  opacity: 0.6;
-}
-
 .in-field-label {
   flex: none;
   color: var(--hidden);
   white-space: nowrap;
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  margin-left: 6px;
 }
 
 .link {

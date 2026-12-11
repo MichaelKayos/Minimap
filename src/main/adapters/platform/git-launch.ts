@@ -8,6 +8,7 @@ import { statSync } from 'node:fs'
 import { posix } from 'node:path'
 import type { GitRun } from '../../ports/git-cli'
 import type { HostPlatform } from '../../ports/host-platform'
+import { spawnFailure } from '../../../shared/util/spawn-failure'
 
 type Environment = Record<string, string | undefined>
 
@@ -102,9 +103,7 @@ export function spawnGit(
       child.kill('SIGKILL')
       finish({ reason: 'timeout' })
     }, options.timeoutMs)
-    child.on('error', (error: NodeJS.ErrnoException) =>
-      finish({ reason: error.code === 'ENOENT' ? 'missing' : 'failed' })
-    )
+    child.on('error', (error: NodeJS.ErrnoException) => finish({ reason: spawnFailure(error) }))
     child.on('close', (exitCode) => finish(exitCode === null ? { reason: 'failed' } : { stdout, stderr, exitCode }))
   })
 }

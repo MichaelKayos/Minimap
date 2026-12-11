@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claudeData } from '@src/main/adapters/claude-data'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 /**
  * Das echte Agent SDK schreibt den Titel einer beendeten Session, in einem
@@ -13,7 +14,7 @@ import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-rename-')))
 const configDir = join(root, 'claude')
 const project = join(root, 'projekt')
-const sessionId = '00000000-0000-4000-8000-000000000003'
+const sessionId = sid('00000000-0000-4000-8000-000000000003')
 let previousConfigDir: string | undefined
 let transcript: string
 

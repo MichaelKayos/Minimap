@@ -4,7 +4,8 @@
  * verschiebt es; die Taste behandelt das Board (`keydown` fällt auf den Knopf durch).
  */
 import { computed } from 'vue'
-import { ariaKeys, commandKeys } from '../../../../shared/commands'
+import { commandKeys } from '../../../../shared/commands'
+import { ariaKeys } from '../../../../shared/command-keys'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useWorkflowStateStore } from '../../stores/workflow-state'

@@ -5,12 +5,12 @@
  * an, nie über Vorhandenes. Zuletzt entsteht `.minimap/setup.json`; ist sie
  * da, gilt der Ordner als eingerichtet. Pfade sind relativ zum Ordner, mit `/`.
  */
-import { entryPath } from '../brands'
+import { childEntry, ROOT_ENTRY } from '../brands'
 import type { FileReason } from '../file-problem'
 import type { Language } from '../i18n'
 
 /** Das Kennzeichen der Einrichtung im Ordner. */
-export const SETUP_PATH = entryPath('.minimap/setup.json')
+export const SETUP_PATH = childEntry(ROOT_ENTRY, '.minimap', 'setup.json')
 
 /** Die Fassung des Formats von `.minimap/setup.json`. */
 export const SETUP_VERSION = 1

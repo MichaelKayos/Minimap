@@ -19,6 +19,13 @@ export interface Overlay {
  */
 export const useOverlaysStore = defineStore('overlays', () => {
   const stack = shallowRef<readonly Overlay[]>([])
+  /**
+   * Derselbe Stand, ohne Vue mitzuteilen, dass er gelesen wird. Ein Menü meldet
+   * sich ab, während Vue die Komponente darüber neu zeichnet; läse `close` dabei
+   * `stack.value`, hinge die Komponente vom Stapel ab und zeichnete sich bei jeder
+   * Änderung neu, ohne Ende (⋯ eines Feldes, wenn sich die Anordnung ändert).
+   */
+  let current: readonly Overlay[] = []
   let last = 0
   const top = computed(() => stack.value.at(-1))
   /** Irgendein Overlay liegt über der Ansicht. */
@@ -26,12 +33,12 @@ export const useOverlaysStore = defineStore('overlays', () => {
 
   function open(kind: OverlayKind): Overlay {
     const overlay = { id: ++last, kind }
-    stack.value = [...stack.value, overlay]
+    stack.value = current = [...current, overlay]
     return overlay
   }
 
   function close(overlay: Overlay): void {
-    stack.value = stack.value.filter(({ id }) => id !== overlay.id)
+    stack.value = current = current.filter(({ id }) => id !== overlay.id)
   }
 
   /** Liegt eines dieser Arten offen? */

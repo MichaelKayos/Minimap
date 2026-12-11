@@ -30,8 +30,13 @@ describe('RenameButton', () => {
     expect(dialogs.open).toBeUndefined()
   })
 
-  it('sperrt eine Session, die gerade arbeitet', () => {
-    const { wrapper } = mountButton({ location: 'app', status: 'running' })
+  it.each(['running', 'needs-you'] as const)('gibt eine Session in der App auch bei %s frei', (status) => {
+    const { wrapper } = mountButton({ location: 'app', status })
+    expect(wrapper.get('button').attributes('aria-disabled')).toBe('false')
+  })
+
+  it('sperrt eine Session in der App ohne bekannten Status', () => {
+    const { wrapper } = mountButton({ location: 'app', status: undefined })
     expect(wrapper.get('button').attributes('aria-disabled')).toBe('true')
   })
 

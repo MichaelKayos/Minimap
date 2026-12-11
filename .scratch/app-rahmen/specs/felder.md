@@ -60,7 +60,8 @@ Was geöffnet wird, ersetzt nie das aktive Feld (geändert mit `terminal/35`, Pl
 
 ### Teilen
 
-- **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup (sessions/24) hat jedes Feld vier Randzonen: oben, unten, links und rechts. Über einer Zone teilt sich das Feld schon als Vorschau, und Loslassen öffnet den Inhalt im neuen Feld. Auch wenn schon geteilt ist, gibt es die Zonen. Loslassen in der Mitte eines Terminals fügt weiter `@pfad` ein. Ordner teilen nichts.
+- **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup (sessions/24) hat jedes Feld vier Randzonen: oben, unten, links und rechts. Über einer Zone teilt sich das Feld schon als Vorschau, und Loslassen öffnet den Inhalt im neuen Feld. Auch wenn schon geteilt ist, gibt es die Zonen. Loslassen in der Mitte eines Terminals fügt weiter `@pfad` ein. Ordner teilen nichts, ebenso eine Datei, die schon in einem Feld steht: Sie geht nur als `@pfad` ins Terminal (2026-12-10).
+- **In Session einfügen** (2026-12-10): Der Eintrag im Rechtsklick-Menü einer Datei fügt `@pfad` in die aktive Session ein und nennt sie („In „Titel“ einfügen“). Aktiv ist die Session des aktiven Feldes; zeigt es eine Datei oder Leseansicht, die zuletzt aktive Session in der Anordnung.
 - **Äußerer Rand** (Entscheidung beim Clickdummy, 2026-12-09):
   - An allen vier Rändern des ganzen Hauptbereichs liegt je ein schmaler Streifen von etwa 28 px. Zieht man eine Datei, eine Session oder ein Feld links oder rechts dorthin, entsteht eine neue Spalte über die ganze Höhe; oben oder unten eine neue Zeile über die ganze Breite.
   - Ist der Hauptbereich schon in dieser Richtung geteilt, bekommt der Neue einen gleichen Anteil (bei drei Spalten ein Viertel), und die übrigen werden anteilig kleiner. Sonst teilt er sich je zur Hälfte.

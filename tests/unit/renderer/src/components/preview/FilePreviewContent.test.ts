@@ -54,7 +54,7 @@ describe('FilePreviewContent', () => {
 
     const colored = await render({ preview: textPreview('a\nb'), text: 'a\nb', html: '<pre>c</pre>' })
     expect(colored).toBe(
-      '<div class="numbered" style="--digits:1;">\n<pre class="gutter" aria-hidden="true">1\n2</pre>\n<div class="code">\n<pre>c</pre>\n</div>\n</div>'
+      '<div class="numbered" style="--code-line:22px;--code-top:12px;--code-left:16px;--digits:1;">\n<pre class="gutter" aria-hidden="true">1\n2</pre>\n<div class="code">\n<pre>c</pre>\n</div>\n</div>'
     )
 
     const plain = await render({ preview: textPreview('a'), text: 'a' })
@@ -64,7 +64,9 @@ describe('FilePreviewContent', () => {
   it('Editor: Zeilennummern, Größe und Textfeld über der Darstellung', async () => {
     const text = 'eins\nzwei\ndrei\nvier\nfünf\nsechs\nsieben\nacht\nneun\nzehn'
     const plain = await render({ preview: textPreview(text), text, editable: true })
-    expect(plain).toContain('<div class="numbered" style="--digits:2;">')
+    expect(plain).toContain(
+      '<div class="numbered" style="--code-line:22px;--code-top:12px;--code-left:16px;--digits:2;">'
+    )
     expect(plain).toContain(
       `<pre class="gutter" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => i + 1).join('\n')}</pre>`
     )

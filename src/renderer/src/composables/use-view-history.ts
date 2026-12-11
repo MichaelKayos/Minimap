@@ -12,10 +12,12 @@ import { pageResolves, type PageFacts } from '../frame/pages'
 import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
 import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'
+import { useShellsStore } from '../stores/shells'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
+import { useWorktreesStore } from '../stores/worktrees'
 import { contentsOf, historyView, type View } from '../frame/view-history'
 import { useDomEvent } from './use-dom-event'
 import { useKeys, type KeyContext } from './use-keys'
@@ -25,8 +27,10 @@ export function useViewHistory(): void {
   const drag = useDragStore()
   const board = useWorkflowStateStore()
   const sessions = useSessionsStore()
+  const shells = useShellsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
+  const worktrees = useWorktreesStore()
 
   const current = computed(() => historyView(shown.view))
 
@@ -43,19 +47,26 @@ export function useViewHistory(): void {
    * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung
    * (app-rahmen/43): unter der neuen ID seiner Session, als Leseansicht, wenn
    * sie hier nicht laufen kann; Archiviertes und Dateien aus `missing` fallen
-   * weg. Solange die Liste der Sessions fehlt, bleiben alle.
+   * weg, ebenso Shells, die es nicht mehr gibt (terminal/42). Solange die Liste
+   * der Sessions fehlt, bleiben alle Sessions.
    */
   function resolveToday(missing?: ReadonlySet<string>): Resolve {
     return resolveWith(sessions.sessions ?? [], isReadOnly, {
       keepUnknown: !sessions.sessions,
+      shells: shells.ids,
       ...(missing ? { missing } : {})
     })
   }
 
   const facts: PageFacts = { featureExists, epicExists }
 
+  /** Einen aufgeräumten Worktree gibt es nicht mehr; der Hauptordner bleibt (worktree-management/09). */
+  const worktreeExists = (shown: string | null): boolean =>
+    shown === null || worktrees.worktrees.some(({ path }) => path === shown)
+
   function resolves(view: View): boolean {
-    if (view.kind !== 'open') return pageResolves(view, facts)
+    if (view.kind === 'worktree') return worktreeExists(view.path)
+    if (view.kind !== 'open' && view.kind !== 'detail') return pageResolves(view, facts)
     // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).
     if (view.via && !pageResolves(view.via, facts)) return false
     // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
@@ -75,7 +86,7 @@ export function useViewHistory(): void {
    * gibt es keine Anordnung, nur das Board darunter oder das Raster.
    */
   async function restored(view: View): Promise<View> {
-    if (view.kind !== 'open') return view
+    if (view.kind !== 'open' && view.kind !== 'detail') return view
     const layout = refresh(view.layout, resolveToday(await missingFiles(view)))
     if (layout) return { ...view, layout }
     return view.via ?? { kind: 'grid' }
@@ -85,7 +96,7 @@ export function useViewHistory(): void {
   async function shownElsewhere(view: View): Promise<boolean> {
     for (const content of contentsOf(view)) {
       const id = terminalOf(content)
-      if (id && !terminals.openIds.includes(id) && (await api.terminal.showElsewhere(id))) return true
+      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id))) return true
     }
     return false
   }

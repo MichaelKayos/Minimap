@@ -225,10 +225,10 @@ describe('FileExplorer: Baum', () => {
 
   it('öffnet eine Datei mit Klick über den Store und meldet sie danach', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await flushPromises()
-    expect(show).toHaveBeenCalledWith('README.md')
+    expect(show).toHaveBeenCalledWith({ kind: 'file', path: 'README.md' })
     expect(wrapper.emitted('open-file')).toEqual([['README.md']])
     expect(cursor(wrapper)).toBe('README.md')
   })
@@ -326,12 +326,12 @@ describe('FileExplorer: Tastatur', () => {
 
   it('öffnet die Datei unter dem Cursor mit Enter, aber nicht beim Halten der Taste', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await press(wrapper, 'End')
     await press(wrapper, 'Enter', { repeat: true })
     expect(show).not.toHaveBeenCalled()
     await press(wrapper, 'Enter')
-    expect(show).toHaveBeenCalledWith('start.txt')
+    expect(show).toHaveBeenCalledWith({ kind: 'file', path: 'start.txt' })
   })
 
   it('zeigt das Menü zum Eintrag unter dem Cursor mit Umschalt+F10, nicht mit F10 allein', async () => {
@@ -345,7 +345,7 @@ describe('FileExplorer: Tastatur', () => {
 
   it('lässt Tasten mit Strg oder Alt dem Fenster', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await press(wrapper, 'Enter', { ctrlKey: true })
     await press(wrapper, 'Enter', { altKey: true })
     expect(show).not.toHaveBeenCalled()
@@ -355,7 +355,7 @@ describe('FileExplorer: Tastatur', () => {
 describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   it('wählt mit Strg-Klick einzelne Einträge, die erste Wahl nimmt den Cursor mit', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
@@ -366,7 +366,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('wählt mit Cmd statt Strg unter macOS, und Strg-Klick wählt dort nichts', async () => {
     const { wrapper } = await mountTree(ROOT, { host: 'darwin' })
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { metaKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
@@ -374,7 +374,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('wählt mit Umschalt-Klick einen Bereich und hebt ihn mit Esc auf', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md', 'start.txt'])
@@ -384,7 +384,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('erweitert die Auswahl mit Umschalt+Pfeil und verwirft sie bei einem Pfeil allein', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await press(wrapper, 'ArrowDown', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -396,7 +396,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('löscht mit Entf die Auswahl in Baumreihenfolge', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     const remove = vi.spyOn(deleting, 'remove').mockResolvedValue(undefined as never)
     await row(wrapper, 'start.txt').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
@@ -431,7 +431,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('setzt den Cursor nach dem Löschen auf den nächsten Eintrag, der bleibt, und leert die Auswahl', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -444,9 +444,24 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
     expect(cursor(wrapper)).toBe('start.txt')
   })
 
+  it('zeigt Kreis und Wort an Einträgen, die gerade gelöscht werden, und nimmt sie danach zurück', async () => {
+    const { wrapper, deleting } = await mountTree()
+    deleting.inProgress = ['docs']
+    await flushPromises()
+    const busy = row(wrapper, 'docs')
+    expect(busy.attributes('aria-busy')).toBe('true')
+    expect(busy.text()).toContain('wird gelöscht …')
+    expect(busy.find('.spinner').exists()).toBe(true)
+    expect(row(wrapper, 'start.txt').attributes('aria-busy')).toBeUndefined()
+    deleting.inProgress = []
+    await flushPromises()
+    expect(row(wrapper, 'docs').attributes('aria-busy')).toBeUndefined()
+    expect(row(wrapper, 'docs').text()).not.toContain('wird gelöscht')
+  })
+
   it('lässt Auswahl und Cursor stehen, wenn das Löschen abgebrochen wurde', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     deleting.current = { targets: ['plan.canvas'] }
@@ -458,7 +473,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('verliert Einträge der Auswahl, die der Baum nicht mehr zeigt', async () => {
     const { wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await open(wrapper, api, 'docs', [file('Konzept.md')])
     await row(wrapper, 'docs/Konzept.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
@@ -485,7 +500,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
       file('mit Leerzeichen.md'),
       file('start.txt')
     ])
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     // Gewählt wird andersherum, als der Baum steht.
     await row(wrapper, 'mit Leerzeichen.md').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { ctrlKey: true })
@@ -510,7 +525,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
   it('bietet für eine Datei außerhalb der Auswahl nur sie an, und für einen Ordner nichts', async () => {
     const { dialogs, entryMenu, wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
 
@@ -523,7 +538,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
   it('gibt „Löschen …“ im Menü die ganze Auswahl mit den Ordnern, in Baumreihenfolge', async () => {
     const { entryMenu, wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'docs').trigger('click', { ctrlKey: true })
     await menuOf(wrapper, api, 'README.md')

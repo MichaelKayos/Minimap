@@ -9,6 +9,8 @@
       Ein Unterrahmen kommt nur zur Adresse eines gültigen Tickets (html-vorschau, Entscheidung des
       Nutzers, 9. Dezember 2026).
     -->
+    <!-- style-src 'unsafe-inline': für xterm.js, Shiki, Pele und Vite beim Entwickeln; Begründung an
+         APP_CONTENT_SECURITY_POLICY in src/main/adapters/electron/app-protocol.ts (technik/189). -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src minimap-preview: http: https:; form-action 'none'; base-uri 'none'"

@@ -126,7 +126,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
     })
 
-    test('teilt zwei Sessions und aktiviert über den Session-Baum das andere Feld', async () => {
+    test('teilt zwei Sessions; der Session-Baum zeigt eine davon in der Detailansicht', async () => {
       await openFirst()
       await pickerButtons().nth(0).click()
       await dragCardToEdge(1, 'right')
@@ -156,16 +156,18 @@ nordlicht(({ openProject }) => {
       await keys('x')
       await waitUntil(async () => (await received('popup01')).includes('x'))
       expect(await received('popup03')).toBe('')
-      // Die bereits daneben geöffnete Session bleibt in ihrem Feld: Ihr Klick im Session-Baum aktiviert sie dort.
+      // Dieselbe Session erscheint allein und behält ihr Terminal.
       await sidebarTab('sessions').click()
       try {
         await treeRow(sessionTitles.finished).click({ force: true })
-        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(find('.item-detail .pane')).toBeVisible()
         await expect(fields()).toHaveCount(2)
-        expect(await rects()).toEqual(split)
         await keys('k')
         await waitUntil(async () => (await received('popup03')).includes('k'))
         expect(await received('popup01')).not.toContain('k')
+        await find('button*=Workspace').click()
+        expect(await rects()).toEqual(split)
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
       } finally {
         await sidebarTab('explorer').click()
       }

@@ -227,7 +227,8 @@ test.describe('Session-Baum (sessions/42)', () => {
 
     await search().fill('zzz')
     await expect(find('.session-tree-panel .empty p')).toHaveText('Keine Session passt zu „zzz“.', innerText)
-    await expect(find('#session-tree')).not.toBeAttached()
+    await expect(find('#session-tree li.kind-terminals')).toBeVisible()
+    await expect(findAll('#session-tree li.kind-session')).toHaveCount(0)
     await find('button=Suche leeren').click()
     await expect(search()).toHaveValue('')
     await expect(search()).toBeFocused()
@@ -364,17 +365,17 @@ test.describe('Session-Baum (sessions/42)', () => {
     const row = treeRow(sessionTitles.active)
     await row.click({ button: 'right' })
     await expect(treeMenu()).toHaveAttribute('aria-label', `Aktionen für „${sessionTitles.active}“`)
-    expect(await menuEntries()).toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Archivieren', 'Beenden …'])
+    expect(await menuEntries()).toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Session beenden', 'Archivieren'])
     await keys(Key.Escape)
     await expect(treeMenu()).not.toBeAttached()
     await expect(row).toBeFocused()
 
-    // Überschriften: nur Auf- und Zuklappen, von der Tastatur aus.
+    // Das Menü der Überschrift ist auch über die Tastatur erreichbar.
     const loose = find('#session-tree li.kind-loose')
     await expect(loose).toHaveAttribute('aria-expanded', 'true')
     await loose.focus()
     await page().keyboard.press('Shift+F10')
-    expect(await menuEntries()).toEqual(['Zuklappen'])
+    expect(await menuEntries()).toEqual(['Neue Session hier starten', 'Zuklappen'])
     await find('[role="menuitem"]=Zuklappen').click()
     await expect(loose).toHaveAttribute('aria-expanded', 'false')
     await expect(treeRow(sessionTitles.active)).not.toBeAttached()
@@ -405,7 +406,7 @@ test.describe('Session-Baum (sessions/42)', () => {
 
       await heading.click({ button: 'right' })
       await expect(treeMenu()).toHaveAttribute('aria-label', 'Aktionen für „Baum, Ticket 01 Ansicht prüfen“')
-      expect(await menuEntries()).toEqual(['Ticket öffnen', 'Neue Session zum Ticket …', 'Zuklappen'])
+      expect(await menuEntries()).toEqual(['Ticket öffnen', 'Neue Session hier starten', 'Zuklappen'])
       await find('[role="menuitem"]=Ticket öffnen').click()
       await expect(details()).toContainText('Ansicht prüfen')
       await closeTicket()

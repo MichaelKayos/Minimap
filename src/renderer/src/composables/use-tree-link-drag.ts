@@ -11,13 +11,14 @@ import type { Session } from '../../../shared/session'
 import type { TreeRow } from '../sessions/session-tree'
 import { linkableRow, linkTargetOf } from '../sessions/session-tree-link'
 import { useWorkflowWritesStore } from '../stores/workflow-writes'
+import type { SessionId } from '../../../shared/brands'
 
 const LINK_TYPE = 'application/x-minimap-session-link'
 
 export function useTreeLinkDrag() {
   const writes = useWorkflowWritesStore()
   /** Die gezogene Session, solange der Zug läuft. */
-  const dragged = ref<string>()
+  const dragged = ref<SessionId>()
   /** Die Zeile, über der sie gerade schwebt und die sie aufnähme. */
   const dropKey = ref<string>()
 

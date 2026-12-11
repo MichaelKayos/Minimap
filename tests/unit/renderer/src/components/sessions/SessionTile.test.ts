@@ -4,16 +4,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { unexpected } from '@src/shared/failure'
-import type { Session } from '@src/shared/session'
+import type { TileSession } from '@src/renderer/src/sessions/raster-tiles'
 import { attachBuild, fail, startBuild } from '@src/renderer/src/sessions/start-steps'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import SessionTile from '@src/renderer/src/components/sessions/SessionTile.vue'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Eine Kachel mit eigenem Store, den der Test vorher füllt. */
 function tile(
-  shown: Session,
+  shown: TileSession,
   options: { provisional?: boolean; prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void } = {}
 ) {
   const pinia = createPinia()
@@ -36,6 +37,28 @@ const running = session({
 })
 
 describe('SessionTile', () => {
+  it('zeigt den Namen des Worktrees direkt nach dem Status, ohne Worktree nichts (worktree-management/08)', () => {
+    const inWorktree = tile({ ...running, worktree: 'C:/repos/app.worktrees/board-12' }).wrapper
+    const facts = inWorktree.get('.facts')
+    expect(facts.classes()).toContain('with-worktree')
+    expect(facts.findAll(':scope > *').map((child) => child.classes()[0])).toEqual([
+      'status-word',
+      'worktree',
+      'model',
+      undefined
+    ])
+    expect(inWorktree.get('.worktree-name').text()).toBe('board-12')
+    // Vorgelesen mit dem Wort davor, das Zeichen allein sagt es nicht.
+    expect(inWorktree.get('.worktree .visually-hidden').text()).toBe('Worktree')
+    expect(inWorktree.find('.worktree svg').exists()).toBe(true)
+    // Die Fußzeile bleibt: Herkunft, kein Worktree dort.
+    expect(inWorktree.get('.tile-meta').text()).not.toContain('board-12')
+
+    const plain = tile(running).wrapper
+    expect(plain.get('.facts').classes()).not.toContain('with-worktree')
+    expect(plain.find('.worktree').exists()).toBe(false)
+  })
+
   it('zeigt das Model kurz, ganz im Tooltip (sessions/40)', () => {
     const { wrapper } = tile(
       session({ title: 'Review', status: 'needs-you', location: 'background', model: 'claude-sonnet-5-5' })
@@ -70,15 +93,15 @@ describe('SessionTile', () => {
   it('zeigt auf einer wartenden Kachel genau einmal „Wartet auf Verbindung …“, bis sie dran ist (Feinschliff 21, T15)', async () => {
     const { wrapper, terminals } = tile(running, {
       prepare: (terminals) => {
-        terminals.openIds = ['s1']
-        terminals.builds.set('s1', attachBuild(0))
+        terminals.openIds = sids('s1')
+        terminals.builds.set(sid('s1'), attachBuild(0))
       }
     })
     // Die echte Schlange: Unter Windows hängen zwei zugleich an, die dritte wartet.
-    terminals.setTileOrder(['x', 'y', 's1'])
-    for (const id of ['x', 'y', 's1']) void terminals.attachTurn(terminals.turnKey(id, 0))
+    terminals.setTileOrder(sids('x', 'y', 's1'))
+    for (const id of sids('x', 'y', 's1')) void terminals.attachTurn(terminals.turnKey(id, 0))
     await flushPromises()
-    expect(terminals.waitsForTurn('s1')).toBe(true)
+    expect(terminals.waitsForTurn(sid('s1'))).toBe(true)
     expect(wrapper.classes()).toContain('has-live')
     expect(wrapper.text().split('Wartet auf Verbindung …')).toHaveLength(2)
     const surface = wrapper.get('.live .surface')
@@ -87,7 +110,7 @@ describe('SessionTile', () => {
     // Die Zeile darüber sagt den Status, nicht das Warten.
     expect(wrapper.get('.status-word').text()).toBe('läuft')
 
-    terminals.attachDone(terminals.turnKey('x', 0))
+    terminals.attachDone(terminals.turnKey(sid('x'), 0))
     await flushPromises()
     expect(wrapper.text()).not.toContain('Wartet auf Verbindung')
     expect(wrapper.get('.surface').text()).toBe('Terminal wird verbunden …')
@@ -96,11 +119,11 @@ describe('SessionTile', () => {
   it('ohne Fläche, sobald das Terminal sein Bild zeigt', async () => {
     const { wrapper, terminals } = tile(running, {
       prepare: (terminals) => {
-        terminals.openIds = ['s1']
+        terminals.openIds = sids('s1')
       }
     })
     expect(wrapper.get('.surface').text()).toBe('Terminal wird verbunden …')
-    terminals.builds.set('s1', {
+    terminals.builds.set(sid('s1'), {
       ...attachBuild(0),
       steps: attachBuild(0).steps.map((step) => ({ ...step, state: 'done' as const }))
     })
@@ -112,8 +135,8 @@ describe('SessionTile', () => {
   it('zeigt „Verbinden gescheitert“ mit Knopf, der neu anhängt, ohne die Session zu öffnen', async () => {
     const { wrapper, terminals } = tile(running, {
       prepare: (terminals) => {
-        terminals.openIds = ['s1']
-        terminals.builds.set('s1', fail(attachBuild(0), 'claude attach endete', 1))
+        terminals.openIds = sids('s1')
+        terminals.builds.set(sid('s1'), fail(attachBuild(0), 'claude attach endete', 1))
       }
     })
     const retryAttach = vi.spyOn(terminals, 'retryAttach').mockImplementation(() => {})
@@ -130,12 +153,15 @@ describe('SessionTile', () => {
 
   it('eine neue Session ohne ID: „Neue Session“, „startet“, und nach dem Scheitern startet der Knopf neu', async () => {
     const start = startBuild(0)
-    const { wrapper, terminals } = tile(session({ id: '', status: 'free' }), {
-      provisional: true,
-      prepare: (terminals) => {
-        terminals.newSession = { requestId: 1, build: start }
+    const { wrapper, terminals } = tile(
+      { ...session({ status: 'free' }), id: '' },
+      {
+        provisional: true,
+        prepare: (terminals) => {
+          terminals.newSession = { requestId: 1, build: start }
+        }
       }
-    })
+    )
     expect(wrapper.get('h2').text()).toBe('Neue Session')
     expect(wrapper.get('.status-word').text()).toBe('startet')
     expect(wrapper.get('.surface').text()).toBe('Startordner wird geprüft …')
@@ -150,6 +176,19 @@ describe('SessionTile', () => {
     const retryNewSession = vi.spyOn(useNewSessionStore(), 'retryNewSession').mockResolvedValue()
     await wrapper.get('.surface button').trigger('click')
     expect(retryNewSession).toHaveBeenCalled()
+  })
+
+  it('zeigt ✎ und ■ nicht, wenn die Session außerhalb der App läuft', () => {
+    for (const hostApp of [undefined, 'vscode'] as const) {
+      const { wrapper } = tile(session({ title: 'Fremd', status: 'running', location: 'terminal', hostApp }))
+      expect(wrapper.find('.heading-actions').exists()).toBe(false)
+    }
+  })
+
+  it('zeigt ✎ und ■ bei einer Session in der App', () => {
+    const { wrapper } = tile(session({ title: 'Eigen', status: 'needs-you', location: 'app' }))
+    expect(wrapper.find('.rename').exists()).toBe(true)
+    expect(wrapper.find('.stop-session').exists()).toBe(true)
   })
 
   it('ohne Herkunft keine `.location`, die Fußzeile bleibt (sessions/40)', () => {
@@ -210,12 +249,15 @@ describe('SessionTile', () => {
     await wrapper.trigger('contextmenu')
     expect(showMenu).toHaveBeenCalledWith(running)
 
-    const starting = tile(session({ id: '', status: 'free' }), {
-      provisional: true,
-      prepare: (store) => {
-        store.newSession = { requestId: 1, build: startBuild(0) }
+    const starting = tile(
+      { ...session({ status: 'free' }), id: '' },
+      {
+        provisional: true,
+        prepare: (store) => {
+          store.newSession = { requestId: 1, build: startBuild(0) }
+        }
       }
-    })
+    )
     const startingMenu = vi.spyOn(useSessionMenuStore(), 'showMenu').mockImplementation(() => {})
     await starting.wrapper.trigger('contextmenu')
     expect(startingMenu).not.toHaveBeenCalled()

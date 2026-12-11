@@ -4,7 +4,8 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { IBufferRange } from '@xterm/xterm'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
-import { exitCodeOfPty, type PtyExit } from '../../../../shared/terminal'
+import { exitCodeOfPty, type PtyExit, type TerminalData } from '../../../../shared/terminal'
+import { pathPlatformFor } from '../../../../shared/path-containment'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
@@ -14,19 +15,21 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useViewStore } from '../../stores/view'
+import { useOpenFile } from '../../composables/use-open-file'
 import { useXterm } from '../../composables/use-xterm'
 import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
-  keyInputOf,
   terminalIsOperable,
   terminalKeysFor,
   type TerminalAction
 } from '../../terminal/terminal-keys'
 import { isComplete } from '../../sessions/start-steps'
-import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
+import { fileLinkProvider, openFileUri, type FileLinkSetup } from '../../terminal/file-links'
+import { linkKindOf, linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
@@ -37,7 +40,7 @@ import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } 
  * davon verkleinert die unteren Zeilen und lässt nur zusehen.
  */
 const props = defineProps<{
-  sessionId: string
+  sessionId: TerminalData['sessionId']
   /** Im Vollbild, also bedienbar. */
   fullscreen: boolean
   /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
@@ -46,16 +49,36 @@ const props = defineProps<{
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
 /** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
-const holdsKeys = computed(() => dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search')
+const holdsKeys = computed(() => {
+  const kind = dialogs.open?.kind
+  return kind === 'rename' || kind === 'rename-shell' || kind === 'search'
+})
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
 /** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
 function openLink(_event: MouseEvent, uri: string): void {
   api.app.openExternal({ url: uri })
+}
+
+/**
+ * Dateipfade als Links (terminal/59): nur im Vollbild, relativ zum
+ * Arbeitsordner der Session oder zur Umgebung, nur vorhandene Dateien.
+ */
+const fileLinks: FileLinkSetup = {
+  buffer: () => terminal.buffer.active,
+  context: () => {
+    const root = environment.environment?.path
+    if (!props.fullscreen || !root) return undefined
+    return { root, cwd: store.known(props.sessionId)?.cwd, platform: pathPlatformFor(api.host.id) }
+  },
+  existing: (entries) => api.explorer.existingFiles(entries),
+  // Wie Cmd+P; `:42-50` geht zu Zeile 42, ohne Auswahl (terminal/60).
+  open: useOpenFile()
 }
 
 /** Das echte Ziel des Links unter der Maus (A2). */
@@ -65,10 +88,15 @@ const linkQuestion = ref<{ uri: string; text: string }>()
 
 /**
  * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
- * Ziel nennen; dann fragt die App mit der vollen Adresse (A2).
+ * Ziel nennen; dann fragt die App mit der vollen Adresse (A2). Eine Datei
+ * (`file://`) öffnet wie ein Dateipfad in der App oder gar nicht, nie im
+ * System; jede andere Art von Adresse tut nichts (terminal/59).
  */
 function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
   linkTip.value = undefined
+  const kind = linkKindOf(uri)
+  if (kind === 'file') return void openFileUri(fileLinks, uri)
+  if (kind !== 'web') return
   const text = textInRange(terminal.buffer.active, range)
   if (linkNamesTarget(text, uri)) openLink(event, uri)
   else linkQuestion.value = { uri, text }
@@ -82,14 +110,25 @@ function answerLink(open: boolean): void {
   void nextTick(() => terminal.focus())
 }
 
-const { terminal, open, fit, useWebgl } = useXterm(host, {
+const {
+  terminal,
+  openLive,
+  fit,
+  useWebgl,
+  bindKeys: bindTerminalKeys
+} = useXterm(host, {
   options: {
     // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
     macOptionClickForcesSelection: true,
-    // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
+    // Für Links, die das Programm selbst als Link ausgibt (OSC 8). Auch `file://`;
+    // was nicht ins Web führt, entscheidet `activateLink`.
     linkHandler: {
+      allowNonHttpProtocols: true,
       activate: activateLink,
-      hover: (event, uri) => (linkTip.value = { uri, x: event.clientX, y: event.clientY }),
+      hover: (event, uri) => {
+        // Nur Web-Links nennen ihr Ziel; ein Dateilink zeigt keinen Tooltip.
+        if (linkKindOf(uri) === 'web') linkTip.value = { uri, x: event.clientX, y: event.clientY }
+      },
       leave: () => (linkTip.value = undefined)
     }
   },
@@ -217,10 +256,8 @@ function showPasteNotice(): void {
 }
 
 /** Rechtsklick nur im bedienbaren Terminal. */
-function contextMenu(event: MouseEvent): void {
-  if (!keys || !terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })) return
-  event.preventDefault()
-  void perform(keys.mouseActionOf(terminal.hasSelection()))
+function operable(): boolean {
+  return terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })
 }
 
 /**
@@ -297,7 +334,7 @@ async function calmLayout(ms: number): Promise<void> {
 }
 
 /** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
-function listen(sessionId: string): void {
+function listen(sessionId: TerminalData['sessionId']): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
@@ -341,7 +378,7 @@ function ended(exit: PtyExit): void {
 }
 
 /** Nach `terminal.attach`: Läuft die Session in einem anderen Fenster, geht das Terminal dorthin. */
-async function afterAttach(sessionId: string, next: ReturnType<typeof attachFollowUp>): Promise<void> {
+async function afterAttach(sessionId: typeof props.sessionId, next: ReturnType<typeof attachFollowUp>): Promise<void> {
   if (next === 'leave') await store.leaveToOtherWindow(sessionId)
   else if (next === 'fit') {
     // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
@@ -351,7 +388,7 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
 }
 
 /** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
-async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
+async function settleAttach(sessionId: TerminalData['sessionId'], attached: boolean): Promise<void> {
   // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
   if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
   if (!attached) store.attachDone(turn)
@@ -387,7 +424,7 @@ async function attach(): Promise<void> {
 }
 
 /** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
-function attachFailed(sessionId: string, reason: string): void {
+function attachFailed(sessionId: TerminalData['sessionId'], reason: string): void {
   store.attachDone(turn)
   if (attachFollowUp('failed', unmounted) === 'nothing') return
   setAttachState('ended')
@@ -462,18 +499,7 @@ function drop(event: DragEvent): void {
 
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
-  terminal.attachCustomKeyEventHandler((event) => {
-    const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
-    if (action.kind === 'pass') return true
-    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
-    if (action.kind === 'menu') return false
-    // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
-    event.preventDefault()
-    void perform(action)
-    return false
-  })
-  element.addEventListener('contextmenu', contextMenu)
-  cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  bindTerminalKeys(keys, (action) => void perform(action), operable)
   for (const type of ['mousedown', 'mouseup'] as const) {
     element.addEventListener(type, keepRightButton, true)
     cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
@@ -483,17 +509,13 @@ function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element
 }
 
 onMounted(async () => {
-  // Erst danach ist das Terminal an seinem Ziel.
-  await nextTick()
-  if (!(await open())) return
-  const element = host.value!
-  if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
-  useWebgl()
-  fit()
-  activate()
+  const element = await openLive(activate)
+  if (!element) return
   terminal.onData(input)
   if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
+  const fileLinkRegistration = terminal.registerLinkProvider(fileLinkProvider(fileLinks))
+  cleanups.push(() => fileLinkRegistration.dispose())
   cleanups.push(() => {
     clearTimeout(fitTimer)
     fits.dispose()
@@ -543,14 +565,14 @@ onUnmounted(() => {
 <template>
   <Teleport :to="target" :disabled="!target">
     <div
-      class="pane"
+      class="pane terminal-surface"
       :class="{ preview: !fullscreen, 'drop-ready': dragOverTerminal }"
       :inert="!fullscreen"
       @dragover="dragOver"
       @dragleave="dragLeave"
       @drop="drop"
     >
-      <div ref="host" class="host" :class="{ waiting: !shown }"></div>
+      <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
       <p v-if="pasteNotice" class="paste-notice" role="status">{{ m().environment.terminal.nothingToPaste }}</p>
       <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
         <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
@@ -577,12 +599,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.pane {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
 /* Über dem letzten Bild: Die Verbindung ist weg, die Session läuft weiter. */
 .lost {
   position: absolute;
@@ -629,18 +645,7 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
-.host {
-  position: absolute;
-  inset: 12px;
-  overflow: hidden;
-  /*
-   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
-   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
-   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
-   */
-  isolation: isolate;
-}
+/* Lage, Abstand und Vorschau in der Kachel: `.terminal-surface` in styles/components.css. */
 
 /* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
 .host {
@@ -660,26 +665,6 @@ onUnmounted(() => {
   .host :deep(.xterm .xterm-scrollable-element > .scrollbar) {
     transition: none;
   }
-}
-
-/*
- * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
- * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
- */
-.preview {
-  pointer-events: none;
-}
-
-.preview .host {
-  top: auto;
-  right: auto;
-  bottom: 4px;
-  left: 4px;
-  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
-  width: calc(100cqw - var(--terminal-frame-inset, 40px));
-  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
-  transform: scale(0.64);
-  transform-origin: left bottom;
 }
 
 /* Das echte Ziel eines Links im Terminal, an der Maus (A2). */

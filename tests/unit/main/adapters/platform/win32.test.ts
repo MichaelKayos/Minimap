@@ -77,6 +77,14 @@ describe('claude unter Windows einmal suchen (A7)', () => {
     expect(deps.find).toHaveBeenCalledTimes(2)
   })
 
+  it('reicht die Variablen des Worktrees an den Aufruf, nur wenn es welche gibt (worktree-management/07)', async () => {
+    const { deps, platform } = platformWith()
+    await platform.runClaude(['--bg'], { cwd: 'C:\\w', timing: 'bg', env: { MINIMAP_WORKTREE: '07-x' } })
+    expect(deps.run).toHaveBeenLastCalledWith(found.file, ['--bg'], 'C:\\w', 'bg', { MINIMAP_WORKTREE: '07-x' })
+    await platform.runClaude(['agents'])
+    expect(deps.run).toHaveBeenLastCalledWith(found.file, ['agents'], undefined, undefined)
+  })
+
   it('startet nach einer Zeitüberschreitung nicht noch einmal, auch wenn die Datei inzwischen fehlt (Nachlauf 02)', async () => {
     const { deps, present, platform } = platformWith()
     // `claude` lief schon (etwa `claude --bg`), dann wurde es während des Laufs aktualisiert.

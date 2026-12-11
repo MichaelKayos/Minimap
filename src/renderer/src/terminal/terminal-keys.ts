@@ -144,7 +144,7 @@ export function droppedPathsText(paths: readonly string[]): string {
   return quoted.length ? `${quoted.join(' ')} ` : ''
 }
 
-interface TerminalKeys {
+export interface TerminalKeys {
   /** Was Claude Code bekommt, wenn in der Zwischenablage nur ein Bild liegt. */
   pasteImage: string
   keyActionOf: typeof keyActionOf

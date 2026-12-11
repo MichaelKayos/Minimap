@@ -19,8 +19,9 @@ import { gitCliOn } from '../adapters/git-cli/git-cli'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
 import { environmentFiles } from '../adapters/node-files/text-files'
 import { unixPty } from '../adapters/node-pty/unix'
-import { windowsPty } from '../adapters/node-pty/win32/pty'
+import { jobObjectAddon, windowsPty } from '../adapters/node-pty/win32/pty'
 import { platform as systemPlatform } from '../adapters/platform'
+import { setupShellOn } from '../adapters/setup-shell/setup-shell'
 import type { AppIpcEvent } from '../ipc/sender'
 import { installMenu } from '../menu'
 import type { AppShell } from '../ports/app-shell'
@@ -39,10 +40,14 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     watcher: fileWatcher,
     gitFiles: nodeGitFiles,
     gitCli: gitCliOn(platform),
+    setupShell: setupShellOn(platform),
     cli: claudeCli(platform),
     // Unter Windows laufen alle Terminals im PTY-Helfer (`adapters/node-pty/win32/`),
     // unter macOS und Linux im Hauptprozess.
-    pty: (log) => (platform.id === 'win32' ? windowsPty(log) : unixPty(log)),
+    pty: (log, appFiles) =>
+      platform.id === 'win32'
+        ? windowsPty(log, jobObjectAddon({ packaged: appFiles.info().packaged, bundled: appFiles.bundled }))
+        : unixPty(log),
     appData: createAppData,
     windows: (parts) =>
       createWindows(

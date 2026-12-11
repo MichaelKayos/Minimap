@@ -8,8 +8,8 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { absolutePath, entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
-import { basename, join } from 'node:path'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import { basename } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
   SETUP_PATH,
@@ -25,6 +25,7 @@ import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../shared/setup/decisions'
 import { userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
+import { relativePath } from '../../shared/workflow/paths'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import {
   CONTENT_PATHS,
@@ -59,8 +60,8 @@ export interface SessionTemplateSeeder {
 }
 
 export interface SetupContext {
-  /** Der Ordner der Benutzervorlagen (`setup-templates/` im Benutzerdatenordner). */
-  userTemplatesFolder: string
+  /** Der volle Pfad einer Benutzervorlage (`setup-templates/<name>` im Benutzerdatenordner, `AppFiles.file`). */
+  userTemplatePath: (name: string) => AbsolutePath
   appVersion: string
   language: Language
   /** Fehlt, solange es session-templates/04 nicht gibt: Dann entstehen keine Startvorlagen. */
@@ -109,13 +110,13 @@ export async function setupState(
 /** Eine Benutzervorlage: erst `<id>.<sprache>.md`, dann `<id>.md`. */
 async function userTemplate(
   files: EnvironmentFiles,
-  folder: string,
+  pathOf: SetupContext['userTemplatePath'],
   id: SetupTemplateId,
   language: Language
 ): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner (ein voller Pfad der App), nicht in der Umgebung: Ein Verweis dort gilt.
-    const text = await files.readTextAt(absolutePath(join(folder, name)), USER_TEMPLATE_BYTES, { follow: true })
+    const text = await files.readTextAt(pathOf(name), USER_TEMPLATE_BYTES, { follow: true })
     if (text !== undefined) return text
   }
   return undefined
@@ -130,7 +131,7 @@ async function readTemplates(
 ): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
   const texts = await Promise.all(
     setupTemplateIds.map(
-      async (id) => [id, await userTemplate(files, context.userTemplatesFolder, id, context.language)] as const
+      async (id) => [id, await userTemplate(files, context.userTemplatePath, id, context.language)] as const
     )
   )
   const user: Partial<Record<SetupTemplateId, string>> = {}
@@ -142,10 +143,10 @@ async function readTemplates(
 async function featureFiles(
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
-  root: string,
+  root: EntryPath,
   folder: boolean,
   language: Language
-): Promise<Array<readonly [string, SetupTemplateId]>> {
+): Promise<Array<readonly [EntryPath, SetupTemplateId]>> {
   if (!folder) return firstFeatureFiles(root, 'new', language)
   const checked = await checkRoot(files, environmentPath, root)
   if ('problem' in checked) return []
@@ -177,7 +178,9 @@ async function ticketRoot(
   environmentPath: AbsolutePath,
   wanted: string | undefined,
   language: Language
-): Promise<{ root: string; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }> {
+): Promise<
+  { root: EntryPath; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }
+> {
   const repo = await readRepoConfig(files, environmentPath, language)
   const locked = repo.kind === 'ok'
   const defaults = workflowDefaults(language)
@@ -194,7 +197,7 @@ async function ticketRoot(
 }
 
 interface FullPlan {
-  root: string
+  root: EntryPath
   locked: boolean
   /** Die Workflow-Konfiguration: die vorhandene oder die Vorgabe mit dem gewählten Ticket-Ordner. */
   config: WorkflowConfig
@@ -226,7 +229,7 @@ async function fullPlan(
   const extra = await featureFiles(files, environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const probes = Object.fromEntries(
-    await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, entryPath(path))] as const))
+    await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, path)] as const))
   )
   const { agentFile, steps } = planContent({ templates, files: probes, hash: recordHash(files), extra })
   return {
@@ -263,7 +266,8 @@ async function createFile(
   path: EntryPath,
   text: string
 ): Promise<boolean> {
-  const parent = entryPath(...path.split('/').slice(0, -1))
+  // Der Ordner darüber; `undefined` für eine Datei direkt in der Umgebung.
+  const parent = relativePath(path.split('/').slice(0, -1).join('/'))
   const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
   if (typeof folder === 'object') throw failureOf(folder.reason)
   // Anlegen ist ein Schritt (`createExclusive`): Zwei gleichzeitige Aufrufe legen nie beide an.
@@ -364,11 +368,11 @@ async function writeContent(run: SetupRun, steps: ContentStep[]): Promise<void> 
 /** `true`: Die Datei ist angelegt oder um den Abschnitt ergänzt. */
 async function writeStep(files: EnvironmentFiles, environmentPath: AbsolutePath, step: ContentStep): Promise<boolean> {
   if (step.action === 'create' && step.write !== undefined) {
-    if (!(await createFile(files, environmentPath, entryPath(step.path), step.write))) throw new StepFailure('exists')
+    if (!(await createFile(files, environmentPath, step.path, step.write))) throw new StepFailure('exists')
     return true
   }
   if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
-    await appendTo(files, environmentPath, entryPath(step.path), step.before, step.write)
+    await appendTo(files, environmentPath, step.path, step.before, step.write)
     return true
   }
   return false
@@ -377,7 +381,7 @@ async function writeStep(files: EnvironmentFiles, environmentPath: AbsolutePath,
 async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
-  const made = await run.files.makeFolder(run.environmentPath, entryPath(plan.root), { parents: true })
+  const made = await run.files.makeFolder(run.environmentPath, plan.root, { parents: true })
   if (typeof made === 'object') throw failureOf(made.reason)
   run.created.push(plan.root)
 }

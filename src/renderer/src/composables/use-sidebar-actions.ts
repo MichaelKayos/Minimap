@@ -10,17 +10,20 @@ import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { measureAfterPaint } from '../util/performance'
+import { useItemDetail } from './use-item-detail'
+import { useQuickStartHere } from './use-quick-start-here'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Öffnet eine Session aus jeder Ansicht: im Vollbild wechselt die gemeinsame Leiste die
- * aktive Hälfte, sonst geht sie im Vollbild auf. Für den Session-Baum und „Gehe zu“.
+ * aktive Hälfte, sonst geht sie im Vollbild auf. Für „Gehe zu“.
  */
 export function useOpenSession(): (session: Session) => void {
   const sessions = useSessionsStore()
   const terminals = useTerminalsStore()
   const mainView = useViewStore()
 
-  async function switchTo(sessionId: string): Promise<void> {
+  async function switchTo(sessionId: SessionId): Promise<void> {
     const session = sessions.sessions?.find(({ id }) => id === sessionId)
     if (!session) return
     const startedAt = performance.now()
@@ -45,7 +48,6 @@ const toGrid = [{ type: 'park' }, { type: 'grid' }] as const
  * jede Aktion die Schublade.
  */
 export function useSidebarActions() {
-  const openSession = useOpenSession()
   const terminals = useTerminalsStore()
   const mainView = useViewStore()
   const drawer = useDrawerStore()
@@ -54,12 +56,8 @@ export function useSidebarActions() {
   const board = useWorkflowBoardStore()
   const newSessions = useNewSessionStore()
   const workflowDialogs = useWorkflowDialogsStore()
-
-  /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
-  function open(session: Session): void {
-    openSession(session)
-    drawer.close(intoWorkspace)
-  }
+  const quickStartHere = useQuickStartHere()
+  const { openSession: open, focus: focusItem } = useItemDetail()
 
   /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
   function openTicket(path: string): void {
@@ -80,7 +78,7 @@ export function useSidebarActions() {
     features,
     /** „Daneben öffnen“ im Baum: rechts neben dem aktiven Feld; ohne Anordnung wie ein Klick. */
     openBeside(session: Session): void {
-      if (!mainView.layout) return open(session)
+      if (!mainView.layout) return void open(session)
       terminals.openSessionBeside(session.id)
       drawer.close(intoWorkspace)
     },
@@ -89,14 +87,33 @@ export function useSidebarActions() {
       openTicket(path)
       board.requestStart(path, true)
     },
+    /** „Neue Session hier starten“ an einem Feature übernimmt dessen Vorlage und Worktree. */
+    newFeatureSession(id: string): void {
+      drawer.close()
+      void board.startBoardSession(id)
+    },
     /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
     newSession(): void {
       drawer.close()
-      void newSessions.startNewSession()
+      if (!quickStartHere()) void newSessions.startNewSession()
+    },
+    /**
+     * Ein Worktree oder, mit `null`, der Hauptordner aus dem Reiter „Worktrees“
+     * (worktree-management/09, Q28, Q29): seine Sessions im Raster, auch aus dem
+     * Vollbild; die Anordnung bleibt dahinter behalten.
+     */
+    async openWorktree(path: string | null): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      await mainView.navigate([{ type: 'park' }, { type: 'worktree', path }])
     },
     /** Eine Datei aus dem Explorer ist in der Vorschau offen. */
     openedFile(): void {
-      drawer.close(intoWorkspace)
+      void focusItem()
+    },
+    async workspace(): Promise<void> {
+      drag.closePicker()
+      if (await mainView.navigate({ type: 'workspace' })) await focusItem()
     },
     /** „Alle Sessions“ über dem Baum; der Fokus geht danach ins Raster. */
     async allSessions(): Promise<void> {

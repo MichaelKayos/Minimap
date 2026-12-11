@@ -57,7 +57,8 @@ export const environment = {
     switchFolder: 'Ordner wechseln',
     noneNeedsYou: 'Keine Session braucht dich gerade.',
     besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
-    workspace: 'Arbeitsbereich',
+    mainArea: 'Hauptbereich',
+    itemDetail: 'Detailansicht',
     /** Eine Seite des Hauptbereichs, deren Code noch lädt (MainPages.vue, workflow-board/56). */
     pageLoading: 'Wird geladen …',
     backToGrid: 'Zurück zu den Sessions',
@@ -71,9 +72,9 @@ export const environment = {
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
     /** Der Knopf vor „Beendet“, solange es eine gemerkte Anordnung gibt (app-rahmen/43). */
-    openLayout: 'Anordnung öffnen',
+    openLayout: 'Workspace öffnen',
     layoutPanes: (count: number) => `· ${count} ${count === 1 ? 'Feld' : 'Felder'}`,
-    openLayoutTitle: 'Die gemerkte Anordnung öffnen',
+    openLayoutTitle: 'Den Workspace mit der gemerkten Anordnung öffnen',
     /** Auf der Kachel einer Session, die in der Anordnung steht. */
     inLayout: 'in der Anordnung',
     countsLabel: 'Sessions je Status',
@@ -122,6 +123,23 @@ export const environment = {
     takeOver: 'Übernehmen',
     stop: 'Beenden',
     closePane: 'Feld schließen'
+  },
+  /** Der Worktree einer Session auf Kachel und Kopfzeile (worktree-management/08), der Zustand als Wort (Q11). */
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'sauber',
+      dirty: 'ungespeicherte Änderungen',
+      ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
+      merged: 'zusammengeführt',
+      missing: 'fehlt'
+    },
+    /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
+    removed: 'Worktree entfernt',
+    /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
+    view: {
+      ended: (count: number) => `${count} beendet`
+    }
   },
   tile: {
     open: 'Session öffnen',
@@ -206,13 +224,42 @@ export const environment = {
     rename: 'Umbenennen …',
     splitRight: 'Rechts teilen',
     splitDown: 'Unten teilen',
-    arrangement: 'Anordnung der Felder',
+    workspace: 'Workspace',
     /** Ansage beim Wechsel des aktiven Feldes (app-rahmen/41); `status` ist das Wort, leer wenn es fehlt. */
     active: (number: number, count: number, title: string, status: string) =>
       `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`,
     maximize: 'Vergrößern',
     restore: 'Anordnung wiederherstellen',
     handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
+  },
+  /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'Neues Terminal',
+    rename: 'Terminal umbenennen',
+    name: 'Terminalname',
+    /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'offen',
+    ended: 'beendet',
+    connecting: 'Terminal wird verbunden',
+    openNamed: (title: string) => `Terminal öffnen: ${title}`,
+    /** Wie die Shell endete (terminal/43, Entscheidung 8): Code und Signal nur, wenn sie selbst endete. */
+    endedCode: (code: number) => `beendet (Code ${code})`,
+    endedSignal: (signal: number) => `beendet (Signal ${signal})`,
+    stopped: 'von Minimap beendet',
+    lost: 'Verbindung verloren',
+    startFailed: 'Start gescheitert',
+    /** Gleiche Titel von Shells: ab der zweiten mit Nummer, „Terminal · src (2)“ (terminal/47, Entscheidung 19). */
+    numbered: (title: string, number: number) => `${title} (${number})`
+  },
+  /** Schließen und „Neu öffnen“ einer Shell (terminal/43). */
+  shellClose: {
+    close: 'Terminal schließen',
+    reopen: 'Neu öffnen',
+    /** Die Rückfrage, solange in der Shell ein Programm läuft (terminal/49); nur der Titel, kein Erklärsatz. */
+    running: (command: string) => `„${command}“ läuft noch. Schließen?`,
+    runningUnnamed: 'Ein Programm läuft noch. Schließen?',
+    cancel: 'Abbrechen'
   },
   subagents: {
     label: 'Subagents',

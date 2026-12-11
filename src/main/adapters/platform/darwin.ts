@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { HostPlatform } from '../../ports/host-platform'
 import { RESOLVE_SCRIPT } from './darwin-runtime'
+import type { ShellHost } from './shell-launch'
 import { createUnixPlatform, type DirectRun, type LoginShell, type UnixFlavor } from './unix'
 
 export type { DirectRun, LoginShell } from './unix'
@@ -32,8 +33,8 @@ const MAC_FLAVOR: UnixFlavor = {
   gitUsable: commandLineToolsReady
 }
 
-export function createMacPlatform(shell?: LoginShell, direct?: DirectRun): HostPlatform {
-  return createUnixPlatform(MAC_FLAVOR, shell, direct)
+export function createMacPlatform(shell?: LoginShell, direct?: DirectRun, shellHost?: ShellHost): HostPlatform {
+  return createUnixPlatform(MAC_FLAVOR, shell, direct, shellHost)
 }
 
 export const macPlatform: HostPlatform = createMacPlatform()

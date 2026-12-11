@@ -5,6 +5,7 @@ import MarkedText from '@src/renderer/src/components/sessions/MarkedText.vue'
 import { renderHtml, squeeze } from '../render.testutil'
 import SessionTreeRow from '@src/renderer/src/components/sessions/SessionTreeRow.vue'
 import SessionTreeTip from '@src/renderer/src/components/sessions/SessionTreeTip.vue'
+import { entryPath } from '@src/shared/brands'
 
 type SessionNode = Extract<TreeNode<Session>, { kind: 'session' }>
 const sessionNode = (extra: Partial<Session> = {}): SessionNode => ({
@@ -35,7 +36,7 @@ describe('SessionTreeRow', () => {
     const html = squeeze(
       await renderHtml(SessionTreeRow, { row: row(sessionNode()), query: 'prüf', active: true, current: false })
     )
-    expect(html).toContain('class="row kind-session status-needs-you" tabindex="0"')
+    expect(html).toContain('class="row side-row kind-session status-needs-you" tabindex="0"')
     expect(html).toContain('<span class="title">Datei <mark>prüf</mark>en</span>')
   })
 
@@ -43,7 +44,7 @@ describe('SessionTreeRow', () => {
     const ticket: TreeNode<Session> = {
       kind: 'ticket',
       key: 't:x.md',
-      ticket: { path: 'x.md', number: '07', title: 'Baum zeigen' },
+      ticket: { path: entryPath('x.md'), number: '07', title: 'Baum zeigen' },
       needsYou: false,
       hit: true,
       children: [sessionNode()]

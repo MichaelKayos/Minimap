@@ -261,7 +261,20 @@ describe('createApi', () => {
     const api = createApi(fakeTransport().transport)
 
     expect(Object.keys(api).sort()).toEqual([...Object.keys(contract), 'host', 'language', 'onListenerError'].sort())
-    expect(Object.keys(api.git).sort()).toEqual(['onBranch', 'onCheckout', 'watchBranch', 'watchCheckout'])
+    expect(Object.keys(api.git).sort()).toEqual([
+      'cleanUp',
+      'cleanUpPreview',
+      'onBranch',
+      'onCheckout',
+      'onWorktreeSupport',
+      'onWorktrees',
+      'openFolder',
+      'removeEntries',
+      'removeEntriesPreview',
+      'watchBranch',
+      'watchCheckout',
+      'watchWorktrees'
+    ])
   })
 
   it('hat je Ereigniskanal genau einen Empfänger am Transport, auch je Session', () => {

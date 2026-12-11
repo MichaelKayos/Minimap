@@ -42,7 +42,8 @@ export function runInStartTerminal(
   ptyPort: PtyPort,
   log: Pick<Logger, 'info'>,
   terminals: Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal'>,
-  stop?: AbortSignal
+  stop?: AbortSignal,
+  env?: Readonly<Record<string, string>>
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
   return new Promise((resolve) => {
@@ -59,9 +60,11 @@ export function runInStartTerminal(
           file: command.file,
           args: command.args,
           cwd,
-          env: ptyEnvironment(command.env),
+          // `env`: die Variablen des Worktrees (worktree-management/07), zu denen der Plattform dazu.
+          env: ptyEnvironment(env ? { ...command.env, ...env } : command.env),
           cols: start.cols,
-          rows: start.rows
+          rows: start.rows,
+          tree: 'descendants'
         }),
         owner,
         log,

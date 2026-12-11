@@ -18,6 +18,7 @@ import {
   seedBuiltinTemplates,
   watchTemplateFolder,
   writeTemplate,
+  type LocalTemplates,
   type TemplateFolderWatch
 } from '@src/main/workflow/templates'
 
@@ -27,6 +28,8 @@ const log = { error: vi.fn(), info: vi.fn() }
 let temp: string
 let environment: AbsolutePath
 let localFolder: string
+/** Derselbe Ordner für den Datei-Port: der Benutzerdatenordner als Wurzel, `templates` als Eintrag. */
+let local: LocalTemplates
 
 beforeAll(async () => {
   temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-templates-')))
@@ -38,6 +41,7 @@ beforeEach(async () => {
   counter++
   environment = absolutePath(join(temp, `env-${counter}`))
   localFolder = join(temp, `user-${counter}`, 'templates')
+  local = { origin: 'local', root: absolutePath(join(temp, `user-${counter}`)), entry: entryPath('templates') }
   await mkdir(environment, { recursive: true })
   // Den Benutzerdatenordner gibt es immer; die Vorlagen darin liest und schreibt der Datei-Port (technik/109).
   await mkdir(join(temp, `user-${counter}`), { recursive: true })
@@ -69,7 +73,7 @@ describe('Vorlagen lesen', () => {
     )
     await putRepo('review.md', repoText)
     await putLocal('eigene.md', serializeTemplate(content('Eigene', { entries: ['new-bug'] })))
-    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, local)
     expect(lists.repo).toEqual([
       {
         id: 'review',
@@ -88,7 +92,7 @@ describe('Vorlagen lesen', () => {
   })
 
   it('ohne Ordner gibt es keine Vorlagen', async () => {
-    expect(await readTemplateLists(environmentFiles, environment, localFolder)).toEqual({
+    expect(await readTemplateLists(environmentFiles, environment, local)).toEqual({
       repo: [],
       local: [],
       invalid: []
@@ -102,7 +106,7 @@ describe('Vorlagen lesen', () => {
     await putRepo('notiz.txt', 'keine Vorlage')
     await writeFile(join(repoTemplatesFolder(environment), 'binaer.md'), Buffer.from([0x2d, 0, 0xff]))
     await mkdir(join(repoTemplatesFolder(environment), 'ordner.md'))
-    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, local)
     expect(lists.repo.map(({ id }) => id)).toEqual(['gut'])
     expect(lists.invalid).toEqual([
       { origin: 'repo', file: 'Gross.md' },
@@ -114,7 +118,7 @@ describe('Vorlagen lesen', () => {
   it('bei gleicher ID gilt nach dem Zusammenführen die lokale', async () => {
     await putRepo('umsetzen.md', serializeTemplate(content('Umsetzen (Repo)')))
     await putLocal('umsetzen.md', serializeTemplate(content('Umsetzen (lokal)')))
-    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, local)
     expect(mergeTemplates(lists.repo, lists.local).map(({ name, origin }) => ({ name, origin }))).toEqual([
       { name: 'Umsetzen (lokal)', origin: 'local' }
     ])
@@ -186,7 +190,7 @@ describe('Vorlagen schreiben', () => {
   })
 
   it('legt lokal an, auch wenn es den Ordner noch nicht gibt', async () => {
-    const store = { origin: 'local' as const, folder: localFolder }
+    const store = local
     expect((await writeTemplate(environmentFiles, store, 'eigene', content('Eigene'))).kind).toBe('saved')
     expect((await readTemplates(environmentFiles, store)).templates.map(({ id, origin }) => `${id}:${origin}`)).toEqual(
       ['eigene:local']
@@ -207,7 +211,7 @@ describe('Vorlagen schreiben', () => {
   })
 
   it('schreibt über einen gelesenen Stand nur, wenn sich die Datei nicht geändert hat', async () => {
-    const store = { origin: 'local' as const, folder: localFolder }
+    const store = local
     const first = await writeTemplate(environmentFiles, store, 'a', content('A'), null)
     const hash = first.kind === 'saved' ? first.template.hash : undefined
     const second = await writeTemplate(environmentFiles, store, 'a', content('A2'), hash)
@@ -224,7 +228,7 @@ describe('Vorlagen schreiben', () => {
   })
 
   it('weist ungültige IDs ab', async () => {
-    const store = { origin: 'local' as const, folder: localFolder }
+    const store = local
     for (const id of ['../draussen', 'Gross', 'con', '']) {
       expect(await writeTemplate(environmentFiles, store, id, content('X'))).toEqual({ kind: 'refused' })
       expect(await deleteTemplate(environmentFiles, store, id)).toEqual({ kind: 'refused' })
@@ -371,9 +375,7 @@ describe('eingebauten Satz anlegen', () => {
     const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(plan).toEqual(builtin.map(({ id }) => ({ id, action: 'create' })))
     expect(await readdir(environment)).toEqual([])
-    expect(await planBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)).toEqual(
-      plan
-    )
+    expect(await planBuiltinTemplates(environmentFiles, local, builtin)).toEqual(plan)
     expect(await readdir(join(localFolder, '..')).catch(() => [])).toEqual([])
   })
 
@@ -402,7 +404,7 @@ describe('eingebauten Satz anlegen', () => {
   })
 
   it('legt lokal an, ohne das Repository zu berühren', async () => {
-    const done = await seedBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)
+    const done = await seedBuiltinTemplates(environmentFiles, local, builtin)
     expect(done.every(({ action }) => action === 'create')).toBe(true)
     expect((await readdir(localFolder)).length).toBe(builtin.length)
     expect(await readdir(environment)).toEqual([])

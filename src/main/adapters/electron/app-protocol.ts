@@ -30,6 +30,11 @@ export const APP_PAGE_URL = `${APP_ORIGIN}/index.html`
  */
 export const APP_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
+  // `'unsafe-inline'` bleibt (technik/189, gemessen ohne die Erlaubnis): xterm.js legt je Terminal `<style>`-Elemente
+  // an (Farben der Bildlaufleiste; ohne WebGL auch Zellmaße und Farben des Texts), Shiki färbt Code über
+  // `style`-Attribute im HTML aus `v-html`, Pele schreibt `style`-Attribute ins SVG der Diagramme, und Vite lädt
+  // CSS beim Entwickeln als `<style>`. Hashes passen nicht (Inhalte hängen von Farben, Maßen und Text ab), Nonces
+  // setzt keine der Bibliotheken. Vue `:style` braucht es nicht: Es setzt Stile über CSSOM.
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob:",
   "object-src 'none'",

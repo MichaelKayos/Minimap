@@ -17,7 +17,9 @@ import {
   markMissing,
   rememberEnvironment,
   restoreEnvironment,
-  toEnvironment
+  toEnvironment,
+  type RecentEntry,
+  type StoredEntry
 } from './recent-environments'
 import type { Page } from '../ports/page'
 import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
@@ -51,20 +53,31 @@ async function isFolderNow(path: string): Promise<boolean> {
 interface EnvironmentOpenerParts {
   appData: AppData
   dialog: Pick<DialogHost, 'message' | 'chooseFolder'>
-  registry: Pick<WindowRegistry, 'closePage'>
+  registry: Pick<WindowRegistry, 'closePage' | 'environmentOf'>
   windows: EnvironmentWindows
+  /**
+   * `true`, wenn das Fenster der Seite schließen darf, obwohl in seinen Shells
+   * Programme laufen; ohne solche ohne Frage (terminal/44, `mayCloseShells` im Zusammenbau).
+   */
+  mayCloseShells(page: Page): Promise<boolean>
 }
 
 /**
  * Das Öffnen von Umgebungen, einmal im Zusammenbau angelegt. Was eben aus der
  * Liste fiel und welche Ordnerauswahl läuft, gehört zu diesem Objekt.
  */
-export function createEnvironmentOpener({ appData, dialog, registry, windows }: EnvironmentOpenerParts) {
+export function createEnvironmentOpener({
+  appData,
+  dialog,
+  registry,
+  windows,
+  mayCloseShells
+}: EnvironmentOpenerParts) {
   /** Die Pfade, deren Ordner beim letzten Prüfen fehlte. Die Liste entsteht ohne Warten, „fehlt“ kommt nach. */
   const missing = new Set<string>()
 
   /** Mit Hinweis an jedem Eintrag, dessen Ordner beim letzten Prüfen fehlte (U19). */
-  function recentEnvironments(): RecentEnvironment[] {
+  function recentEnvironments(): RecentEntry[] {
     return markMissing(listRecentEnvironments(appData), (path) => !missing.has(path))
   }
 
@@ -82,14 +95,14 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     windows.showRecent(recentEnvironments())
   }
 
-  /** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
-  const forgotten = new Map<string, number>()
+  /** Eben entfernte Einträge mit ihrer Zeit, nach Pfad. Nur sie lassen sich zurückholen. */
+  const forgotten = new Map<string, StoredEntry>()
 
   /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
   function forgetRecentEnvironment(path: string): void {
     const removed = forgetEnvironment(appData, path)
     missing.delete(path)
-    if (removed) forgotten.set(removed.path, removed.openedAt)
+    if (removed) forgotten.set(removed.path, removed)
     windows.showRecent(recentEnvironments())
   }
 
@@ -99,10 +112,10 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
    * Liste schreiben, den die App danach bei jedem Start prüft.
    */
   function restoreRecentEnvironment(entry: { path: string }): void {
-    const openedAt = forgotten.get(entry.path)
-    if (openedAt === undefined) return
+    const removed = forgotten.get(entry.path)
+    if (removed === undefined) return
     forgotten.delete(entry.path)
-    restoreEnvironment(appData, { path: entry.path, openedAt })
+    restoreEnvironment(appData, removed)
     windows.showRecent(recentEnvironments())
   }
 
@@ -136,10 +149,32 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     showNotice(dialog, parent, { message, detail: detailOf(error) })
   }
 
+  /** Fenster, deren Rückfrage zu den Shells vor einem Wechsel noch aussteht, nach der `id` ihrer Seite. */
+  const leaving = new Set<number>()
+
+  /**
+   * Schließt der Wechsel `origin`, fragt er vor dem Öffnen nach den Shells, in
+   * denen ein Programm läuft (terminal/44, Entscheidung 18, entschieden
+   * 2026-12-10): Ablehnen lässt alles, wie es war, ohne zweites Fenster. Ein
+   * zweiter Klick, solange die Frage aussteht, tut nichts.
+   */
+  async function mayLeave(origin: Page, target: AbsolutePath): Promise<boolean> {
+    // Der Ordner des eigenen Fensters: Es bleibt, also fragt nichts.
+    if (registry.environmentOf(origin)?.path === target) return true
+    if (leaving.has(origin.id)) return false
+    leaving.add(origin.id)
+    try {
+      return await mayCloseShells(origin)
+    } finally {
+      leaving.delete(origin.id)
+    }
+  }
+
   /**
    * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
-   * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
-   * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
+   * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist;
+   * nach seinen Shells fragt es vorher (`mayLeave`). Seine Sessions laufen
+   * weiter: Mit ihm enden nur seine `attach`-Prozesse.
    * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
    * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
    */
@@ -159,6 +194,8 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
       showError(origin, messages().dialogs.environment.cannotOpen, error)
       return
     }
+    const closesOrigin = !keepOrigin && origin !== null
+    if (closesOrigin && !(await mayLeave(origin, resolved))) return
     // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
     const { page, opened } = windows.show(toEnvironment(resolved))
     // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
@@ -174,7 +211,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
       }
     }
     // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-    if (!keepOrigin && origin) registry.closePage(origin.id)
+    if (closesOrigin) registry.closePage(origin.id, { shellsAsked: true })
     // An dem Fenster, das bleibt.
     if (notSaved) {
       showError(page, messages().dialogs.environment.notSaved, notSaved.error)

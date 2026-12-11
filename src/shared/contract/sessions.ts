@@ -38,8 +38,10 @@ const status = v.picklist(sessionStatuses)
 
 const session = schemaOf<Session>()(
   v.object({
-    id: v.string(),
+    id: sessionId,
     cwd: v.string(),
+    worktree: v.optional(v.string()),
+    worktreeRemoved: v.optional(v.literal(true)),
     lastActivity: v.number(),
     archived: v.boolean(),
     status: v.optional(status),
@@ -47,8 +49,8 @@ const session = schemaOf<Session>()(
     origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
     hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
     waitingFor: v.optional(v.string()),
-    replaces: v.optional(v.array(v.string())),
-    startedFrom: v.optional(v.string()),
+    replaces: v.optional(v.array(sessionId)),
+    startedFrom: v.optional(sessionId),
     title: v.optional(v.string()),
     model: v.optional(v.string()),
     lastMessage: v.optional(v.string()),
@@ -108,12 +110,13 @@ const progress = schemaOf<SessionProgress>()(
     v.object({
       kind: v.literal('start'),
       requestId: v.number(),
-      phase: v.picklist(['preparing', 'launching', 'discovering'])
+      phase: v.picklist(['worktree', 'copying', 'setup', 'preparing', 'launching', 'discovering'])
     }),
+    v.object({ kind: v.literal('output'), requestId: v.number(), text: v.string() }),
     v.object({
       kind: v.literal('stop'),
       requestId: v.number(),
-      sessionId: v.string(),
+      sessionId,
       phase: v.picklist(['checking', 'confirming', 'disconnecting', 'verifying', 'stopping'])
     })
   ])
@@ -164,8 +167,5 @@ export const sessions = {
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }), reads: true }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
-  menuChosen: event(
-    'sessions.menu-chosen',
-    schemaOf<SessionMenuChoice>()(v.object({ sessionId: v.string(), action: menuAction }))
-  )
+  menuChosen: event('sessions.menu-chosen', schemaOf<SessionMenuChoice>()(v.object({ sessionId, action: menuAction })))
 }

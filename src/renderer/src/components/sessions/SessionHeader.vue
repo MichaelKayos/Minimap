@@ -16,12 +16,16 @@ import type { PaneId } from '../../../../shared/pane'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
+import { useWorktreesStore } from '../../stores/worktrees'
+import { sessionWorktree } from '../../sessions/worktree-facts'
 import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import SessionWorktree from './SessionWorktree.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 /**
  * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
@@ -32,7 +36,7 @@ import SplitSessionButton from './SplitSessionButton.vue'
  */
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
-  sessionId?: string | undefined
+  sessionId?: SessionId | undefined
   sessions: Session[]
   /** In welchem Feld des Hauptbereichs die Kopfzeile steht. */
   pane?: PaneId | undefined
@@ -44,6 +48,7 @@ defineEmits<{ 'take-over': [] }>()
 const terminals = useTerminalsStore()
 
 const mainView = useViewStore()
+const worktrees = useWorktreesStore()
 const t = useMessages()
 const session = useSessionOf(props)
 const handle = usePaneHandle(() => props.pane)
@@ -83,7 +88,10 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
  */
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
-const originText = computed(() => originWord(session.value ?? {}))
+/** Im Worktree stehen Worktree und Branch an Stelle des Orts (Clickdummy worktree-management). */
+const originText = computed(() => (worktree.value ? '' : originWord(session.value ?? {})))
+/** Der Worktree der Session: Name, Zustand als Wort und Branch (worktree-management/08). */
+const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees))
 /** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
 const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
 </script>
@@ -102,6 +110,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </h1>
         <p class="facts">
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
+          <SessionWorktree v-if="worktree" class="fact" :worktree="worktree" />
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
@@ -182,6 +191,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   min-width: 0;
 }
 
+/* Die Zeile läuft nie unter die Knöpfe. */
+.identity {
+  overflow: hidden;
+}
+
 .title {
   display: flex;
   align-items: center;
@@ -204,6 +218,14 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
 
 .facts > * {
   flex: none;
+}
+
+/* Wird es eng, kürzt der Worktree, damit das Ticket sichtbar bleibt. */
+.facts > .session-worktree {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Ohne Statuswort beginnt die Zeile mit der nächsten Angabe, ohne „·“ davor. */
@@ -255,7 +277,17 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   white-space: nowrap;
 }
 
-/* Schmale Felder: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben immer. */
+/* Wie im Clickdummy: Der Branch fällt zuerst weg. */
+@container (max-width: 520px) {
+  .facts .session-worktree :deep(.worktree-branch) {
+    display: none;
+  }
+}
+
+/*
+ * Schmale Felder: Model, Ort, Subagents und der Name des Worktrees fallen weg;
+ * Statuswort, Zustand des Worktrees und Ticket bleiben immer.
+ */
 @container (max-width: 390px) {
   .bar-content {
     gap: 6px;
@@ -263,8 +295,13 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   .facts {
     overflow: hidden;
   }
-  .facts .fact {
+  .facts .fact:not(.session-worktree),
+  .facts .session-worktree.stateless,
+  .facts .session-worktree :deep(.worktree) {
     display: none;
+  }
+  .facts .session-worktree :deep(.worktree-state)::before {
+    content: none;
   }
 }
 
