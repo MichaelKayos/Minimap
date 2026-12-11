@@ -13,12 +13,14 @@ import type { EnvironmentFiles } from '../../src/main/ports/environment-files'
 import { windowOfPage } from '../../src/main/adapters/electron/windows'
 import type { SystemHost } from '../../src/main/host/system-host'
 
-export function replaceableSystemHost(log: Logger, files: EnvironmentFiles): SystemHost {
+export function replaceableSystemHost(log: Logger, files?: EnvironmentFiles): SystemHost {
   const host: SystemHost = {
     dialog: { ...electronDialog(windowOfPage) },
     shell: { ...electronShell },
     clipboard: electronClipboard(log)
   }
-  ;(globalThis as { __minimapHost?: SystemHost & { files: EnvironmentFiles } }).__minimapHost = { ...host, files }
+  ;(globalThis as { __minimapHost?: SystemHost & { files?: EnvironmentFiles } }).__minimapHost = files
+    ? { ...host, files }
+    : host
   return host
 }
