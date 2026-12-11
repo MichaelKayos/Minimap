@@ -86,8 +86,8 @@ const quitQuestion = schemaOf<QuitQuestion>()(
   })
 )
 
-const layoutWriteResult = v.picklist(['stored', 'superseded', 'failed'])
-export type LayoutWriteResult = v.InferOutput<typeof layoutWriteResult>
+const layoutWriteOutcome = v.picklist(['stored', 'superseded', 'failed'])
+export type LayoutWriteOutcome = v.InferOutput<typeof layoutWriteOutcome>
 
 export const app = {
   /**
@@ -142,7 +142,7 @@ export const app = {
    */
   setLayout: request('app.set-layout', {
     in: v.union([v.nullable(storedLayout), v.object({ layout: v.nullable(storedLayout), ifStored: storedLayout })]),
-    out: layoutWriteResult
+    out: layoutWriteOutcome
   }),
   /**
    * Ein Befehl des App-Menüs, den das Register ans Fenster schickt (`window: true` in
