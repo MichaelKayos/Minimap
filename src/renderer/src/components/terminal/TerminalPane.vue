@@ -409,7 +409,7 @@ async function attach(): Promise<void> {
       sizing.resizeIntervalMs,
       size
     )
-    const stillWanted = focus.intent(true)
+    const stillWanted = store.guardFocusOrder(focus.intent(true))
     const result = await api.terminal.attach({ ...identity, size })
     if (result.ok) await settleAttach(sessionId, result.attached, stillWanted)
     else attachFailed(sessionId, result.failure.message)

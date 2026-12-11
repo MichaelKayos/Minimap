@@ -124,7 +124,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
   const connections = terminalConnections()
-  const { newFocusIntent, showElsewhere, leaveToOtherWindow } = useSessionWindowFocus(remove)
+  const { newFocusIntent, guardFocusOrder, showElsewhere, leaveToOtherWindow } = useSessionWindowFocus(remove)
   function replaced(sessionId: SessionId): boolean {
     if (openIds.value.includes(sessionId)) return false
     const location = known(sessionId)?.location
@@ -645,6 +645,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     syncWithSessions,
     leaveToOtherWindow,
     newFocusIntent,
+    guardFocusOrder,
     showElsewhere,
     show,
     turnKey,
