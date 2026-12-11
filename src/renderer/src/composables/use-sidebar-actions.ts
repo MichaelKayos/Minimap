@@ -76,6 +76,11 @@ export function useSidebarActions() {
     open,
     openTicket,
     features,
+    async inbox(): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    },
     /** „Daneben öffnen“ im Baum: rechts neben dem aktiven Feld; ohne Anordnung wie ein Klick. */
     openBeside(session: Session): void {
       if (!mainView.layout) return void open(session)

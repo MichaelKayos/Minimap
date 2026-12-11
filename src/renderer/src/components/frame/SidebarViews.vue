@@ -12,6 +12,7 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { isSimplePage } from '../../frame/pages'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useViewStore } from '../../stores/view'
+import { useInboxStore } from '../../stores/inbox'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -22,6 +23,7 @@ import { visibleFeatures } from '../../workflow/feature-list'
 
 const t = useMessages()
 const sessions = useSessionsStore()
+const inbox = useInboxStore()
 const board = useWorkflowStateStore()
 const boardSessions = useWorkflowSessionsStore()
 const navigation = useWorkflowNavigationStore()
@@ -32,6 +34,7 @@ const actions = useSidebarActions()
 
 /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
 const place = computed(() => {
+  if (mainView.page === 'inbox') return 'inbox'
   if (mainView.view.kind === 'open') return 'workspace'
   if (isFullscreen(mainView) || isSimplePage(mainView.page) || mainView.worktree) return undefined
   return mainView.workflowView ? 'features' : 'grid'
@@ -98,6 +101,17 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         @click="actions.newFeature()"
       >
         <AppIcon name="plus" />
+      </button>
+    </div>
+    <div class="view-line">
+      <button
+        type="button"
+        class="view-row"
+        :aria-current="place === 'inbox' ? 'page' : undefined"
+        @click="actions.inbox()"
+      >
+        <span class="name truncate">{{ t.inbox.title }}</span>
+        <span class="count">{{ inbox.openCount }}</span>
       </button>
     </div>
   </nav>

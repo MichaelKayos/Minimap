@@ -1,0 +1,174 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { matchesFilter, nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
+import { currentLocale, useMessages } from '../../composables/use-i18n'
+import { useInboxReferences } from '../../composables/use-inbox-references'
+import { useInboxStore } from '../../stores/inbox'
+import AppIcon from '../ui/AppIcon.vue'
+import InboxConversation from './InboxConversation.vue'
+import InboxThreadDetails from './InboxThreadDetails.vue'
+import InboxThreadList from './InboxThreadList.vue'
+import InboxToolbar from './InboxToolbar.vue'
+
+const store = useInboxStore()
+const t = useMessages()
+const references = useInboxReferences()
+const filter = ref<InboxFilter>('all')
+const search = ref('')
+const selectedId = ref<string>()
+const showConversation = ref(false)
+const showDetails = ref(false)
+const root = useTemplateRef('root')
+const conversation = useTemplateRef('conversation')
+
+const counts = computed(() => ({
+  all: store.openCount,
+  needs: store.rows.filter((row) => matchesFilter(row, 'needs')).reduce((n, row) => n + row.questions, 0),
+  unread: store.rows.filter((row) => matchesFilter(row, 'unread')).length,
+  archive: store.rows.filter((row) => matchesFilter(row, 'archive')).length
+}))
+
+function matchesSearch({ thread }: InboxRow): boolean {
+  const locale = currentLocale()
+  const query = search.value.toLocaleLowerCase(locale).trim()
+  if (!query) return true
+  const fields = [
+    thread.title,
+    ...thread.participants.map((id) => nameOf(id, store.profiles, t.value.inbox.owner)),
+    ...thread.references.map(references.searchLabel),
+    ...thread.messages.flatMap(({ references: links }) => links.map(references.searchLabel))
+  ]
+  return fields.some((field) => field.toLocaleLowerCase(locale).includes(query))
+}
+
+const visible = computed(() => store.rows.filter((row) => matchesFilter(row, filter.value) && matchesSearch(row)))
+const selected = computed(() => {
+  const pinned = store.rows.find(({ thread }) => thread.id === selectedId.value)
+  if (pinned && (pinned.thread.lifecycle === 'archived') === (filter.value === 'archive')) return pinned
+  return visible.value[0]
+})
+const diagnostics = computed(() => {
+  if (filter.value !== 'all') return []
+  const query = search.value.trim().toLocaleLowerCase(currentLocale())
+  return store.snapshot.diagnostics.filter(
+    ({ kind, entry }) => kind !== 'profile' && entry.toLocaleLowerCase(currentLocale()).includes(query)
+  )
+})
+
+async function select(row: InboxRow): Promise<void> {
+  const focusConversation = root.value?.clientWidth !== undefined && root.value.clientWidth <= 760
+  if (selectedId.value !== row.thread.id) showDetails.value = false
+  selectedId.value = row.thread.id
+  showConversation.value = true
+  store.markRead(row.thread)
+  if (focusConversation) {
+    await nextTick()
+    conversation.value?.focusHeading()
+  }
+}
+
+async function back(): Promise<void> {
+  showDetails.value = false
+  showConversation.value = false
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('.chat-item[aria-current="true"], .search')?.focus({ preventScroll: true })
+}
+
+async function details(): Promise<void> {
+  showDetails.value = !showDetails.value
+  await nextTick()
+  const selector = showDetails.value ? '.thread-details button' : '.conversation button[aria-expanded]'
+  root.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+}
+
+onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
+</script>
+
+<template>
+  <div ref="root" class="inbox">
+    <InboxToolbar :has-chats="store.rows.length > 0" :profile-count="store.profiles.length">
+      <template v-if="$slots['agents']" #agents><slot name="agents" /></template>
+      <template v-if="$slots['settings']" #settings><slot name="settings" /></template>
+      <template v-if="$slots['new-chat']" #new-chat><slot name="new-chat" /></template>
+    </InboxToolbar>
+    <div v-if="store.unavailable" class="empty" role="status">{{ t.inbox.unavailable }}</div>
+    <div v-else-if="store.loaded && !store.rows.length && !diagnostics.length" class="empty">
+      <slot name="empty-new-chat">
+        <button class="button primary" type="button" disabled><AppIcon name="plus" />{{ t.inbox.newChat }}</button>
+      </slot>
+      <slot name="empty-new-agent">
+        <button class="button" type="button" disabled>{{ t.inbox.newAgent }}</button>
+      </slot>
+    </div>
+    <div v-else-if="store.loaded" class="inbox-body" :class="{ 'show-conversation': showConversation && selected }">
+      <InboxThreadList
+        v-model:filter="filter"
+        v-model:search="search"
+        :rows="visible"
+        :profiles="store.profiles"
+        :counts="counts"
+        :selected-id="selected?.thread.id"
+        :diagnostics="diagnostics"
+        @select="select"
+      />
+      <InboxConversation
+        v-if="selected"
+        ref="conversation"
+        :row="selected"
+        :profiles="store.profiles"
+        :details-open="showDetails"
+        @back="back"
+        @details="details"
+      >
+        <template v-if="$slots['menu']" #menu="scope"><slot name="menu" v-bind="scope" /></template>
+        <template #message-actions="scope"><slot name="message-actions" v-bind="scope" /></template>
+        <template #timeline-end="scope"><slot name="timeline-end" v-bind="scope" /></template>
+        <template #footer="scope"><slot name="footer" v-bind="scope" /></template>
+      </InboxConversation>
+      <div v-else class="conversation empty">{{ t.inbox.noSelection }}</div>
+      <InboxThreadDetails v-if="selected && showDetails" :row="selected" :profiles="store.profiles" @close="details">
+        <template #default="scope"><slot name="details" v-bind="scope" /></template>
+      </InboxThreadDetails>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.inbox {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container: inbox / inline-size;
+}
+
+.inbox-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 24px;
+  color: var(--muted);
+}
+
+@container inbox (max-width: 760px) {
+  .inbox-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inbox-body.show-conversation .chat-pane,
+  .inbox-body:not(.show-conversation) .conversation {
+    display: none;
+  }
+}
+</style>

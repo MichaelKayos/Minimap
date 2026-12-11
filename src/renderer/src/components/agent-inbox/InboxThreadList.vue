@@ -1,0 +1,286 @@
+<script setup lang="ts">
+import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import { inboxFilters, nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
+import { currentLocale, useMessages } from '../../composables/use-i18n'
+import { useInboxReferences } from '../../composables/use-inbox-references'
+
+defineProps<{
+  rows: InboxRow[]
+  profiles: AgentProfile[]
+  counts: Record<InboxFilter, number>
+  selectedId: string | undefined
+  diagnostics: InboxDiagnostic[]
+}>()
+
+const filter = defineModel<InboxFilter>('filter', { required: true })
+const search = defineModel<string>('search', { required: true })
+const emit = defineEmits<{ select: [row: InboxRow] }>()
+const t = useMessages()
+const references = useInboxReferences()
+
+function time(timestamp: string): string {
+  const date = new Date(timestamp)
+  const options: Intl.DateTimeFormatOptions =
+    date.toDateString() === new Date().toDateString() ? { timeStyle: 'short' } : { dateStyle: 'short' }
+  return new Intl.DateTimeFormat(currentLocale(), options).format(date)
+}
+
+function state({ invalid, questions, thread }: InboxRow) {
+  if (invalid) return 'invalid'
+  if (thread.lifecycle === 'archived') return 'archived'
+  return questions > 0 ? 'needs' : undefined
+}
+</script>
+
+<template>
+  <div class="chat-pane">
+    <div class="filters">
+      <div class="filter-options" role="group" :aria-label="t.inbox.filterLabel">
+        <button
+          v-for="name in inboxFilters"
+          :key="name"
+          type="button"
+          :aria-pressed="filter === name"
+          @click="filter = name"
+        >
+          {{ t.inbox.filters[name] }}
+          <span class="count" :class="{ needs: name === 'needs' && counts[name] }">{{ counts[name] }}</span>
+        </button>
+      </div>
+      <input v-model="search" class="search" type="search" :placeholder="t.inbox.search" :aria-label="t.inbox.search" />
+    </div>
+    <ul class="chat-list" :aria-label="t.inbox.chats">
+      <li v-for="row in rows" :key="row.thread.id">
+        <button
+          class="chat-item"
+          :class="{ unread: row.unread }"
+          type="button"
+          :aria-current="row.thread.id === selectedId ? 'true' : undefined"
+          @click="emit('select', row)"
+        >
+          <span class="title truncate">{{ row.thread.title }}</span>
+          <time :datetime="row.latest?.createdAt ?? row.thread.createdAt">{{
+            time(row.latest?.createdAt ?? row.thread.createdAt)
+          }}</time>
+          <span v-if="row.latest" class="snippet truncate">
+            <b>{{ nameOf(row.latest.from, profiles, t.inbox.owner) }}:</b>
+            {{ row.latest.body.slice(0, 256).replace(/\s+/g, ' ').trim() }}
+          </span>
+          <span v-if="state(row) || row.unread || row.thread.references[0]" class="facts">
+            <span v-if="state(row)" class="status" :class="state(row)">{{ t.inbox.states[state(row)!] }}</span>
+            <span v-if="row.unread" class="new">{{ t.inbox.unread(row.unread) }}</span>
+            <span v-if="row.thread.references[0]" class="reference truncate">{{
+              references.label(row.thread.references[0])
+            }}</span>
+          </span>
+        </button>
+      </li>
+      <li v-for="diagnostic in diagnostics" :key="diagnostic.entry + diagnostic.reason" class="diagnostic">
+        <span class="status invalid">{{ t.inbox.states.invalid }}</span>
+        <span class="reference truncate" :title="diagnostic.entry">{{ diagnostic.entry }}</span>
+      </li>
+      <li v-if="!rows.length && !diagnostics.length" class="list-empty">
+        {{ search ? t.inbox.noMatches : t.inbox.noChats }}
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.chat-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+
+.filters {
+  display: grid;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+
+.filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: clip;
+}
+
+.filter-options button {
+  flex: auto;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.filter-options button:hover {
+  background: var(--hover);
+}
+
+.filter-options button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.filter-options button:focus-visible {
+  outline-offset: -2px;
+}
+
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.count.needs {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.search {
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  color: var(--text);
+  background: var(--inset);
+  font: inherit;
+}
+
+.search::placeholder {
+  color: var(--muted);
+}
+
+.chat-list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px 12px;
+  overflow: auto;
+  list-style: none;
+}
+
+.chat-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 10px 11px;
+  border: 0;
+  border-radius: var(--radius-m);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-item:hover {
+  background: var(--hover);
+}
+
+.chat-item[aria-current='true'] {
+  background: var(--selected);
+}
+
+.title {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.unread .title {
+  font-weight: 700;
+}
+
+time,
+.snippet,
+.facts,
+.list-empty,
+.diagnostic {
+  font-size: var(--text-s);
+}
+
+time {
+  color: var(--hidden);
+  font-variant-numeric: tabular-nums;
+}
+
+.snippet,
+.facts {
+  grid-column: 1 / -1;
+}
+
+.snippet,
+.list-empty {
+  color: var(--muted);
+}
+
+.list-empty,
+.diagnostic {
+  padding: 8px 10px;
+}
+
+.snippet b,
+.new {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.facts,
+.diagnostic {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.reference {
+  color: var(--hidden);
+  font-family: var(--mono);
+}
+
+.status {
+  flex: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.status.needs {
+  color: var(--amber);
+}
+
+.status.invalid {
+  color: var(--red);
+}
+
+.status::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+@container inbox (max-width: 760px) {
+  .chat-pane {
+    border-right: 0;
+  }
+}
+</style>

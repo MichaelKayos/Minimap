@@ -6,7 +6,7 @@
 
 **Blocked by:** 04
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §7, Q27, Q29, Q31. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -21,3 +21,9 @@ Plan: [spec.md](../spec.md), §7, Q27, Q29, Q31. Clickdummy: [`prototype/agent-i
 - [ ] Komponententests; e2e mit Fixture-Chats unter `fixtures/agent-inbox/`.
 
 ## Comments
+
+- Gelesene Seite, Navigation, Suchfilter, Verlauf und Detailleiste gebaut. Die Lesezeichen gelten in diesem Stand bis zum nächsten Öffnen des Fensters. Dialoge, Schreibaktionen, Zustellwörter und die gemeinsame Aufmerksamkeitszählung folgen in 06, 07, 10 und 11.
+- Der gezielte Komponententest bestand mit vier Fällen. Die erste Runde meldete drei Slot-Zugriffe ohne Klammernotation und eine falsche Leerzeichenerwartung im Test. Beides korrigiert.
+- Fake-E2E mit Dateivorlage aufgenommen. E2E und visueller Abgleich der laufenden App stehen für die gemeinsame Abnahme aus.
+
+- Typprüfung, oxlint und ESLint bestanden. Die vier Komponententests bestanden. Die Schnellprüfung meldete drei bekannte `FontFace`-Fehler und einmal `expected length 3, got 2` in `explorer/watch.test.ts:180`. Die Explorer-Suite bestand danach im Ticket- und im Ausgangsstand jeweils 10/10.

@@ -1,0 +1,48 @@
+import type { inbox as German } from '../de/inbox'
+
+export const inbox: typeof German = {
+  title: 'Inbox',
+  agents: 'Agents',
+  settings: 'Settings',
+  newChat: 'New chat',
+  newAgent: 'Create agent',
+  filters: { needs: 'Needs you', unread: 'Unread', all: 'All', archive: 'Archive' },
+  filterLabel: 'Filter',
+  search: 'Search chats',
+  noMatches: 'No matches',
+  noChats: 'No chats',
+  noSelection: 'No chat selected',
+  chats: 'Chats',
+  back: 'Back to list',
+  details: 'Details',
+  closeDetails: 'Close details',
+  menu: 'More actions',
+  owner: 'You',
+  you: 'you',
+  recipients: (names) => `to ${names}`,
+  reply: (name, time) => `${name}, ${time}`,
+  unread: (count) => `${count} new`,
+  kinds: {
+    message: 'Message',
+    question: 'Question',
+    decision_request: 'Decision requested',
+    assignment: 'Assignment',
+    handoff: 'Handoff',
+    response: 'Reply',
+    decision: 'Decision',
+    status: 'Status'
+  },
+  modes: { addressed: 'Addressed', round: 'Round' },
+  involvement: { addressed: 'when addressed', manual: 'manual', disabled: 'disabled' },
+  references: { epic: 'Epic', feature: 'Feature', ticket: 'Ticket', artifact: 'File' },
+  states: { needs: 'needs you', archived: 'archived', invalid: 'Invalid file' },
+  labels: {
+    participants: 'Participants',
+    mode: 'Mode',
+    links: 'Related',
+    open: 'Open',
+    questions: 'Questions for you',
+    folder: 'Folder'
+  },
+  unavailable: 'Inbox unavailable'
+}

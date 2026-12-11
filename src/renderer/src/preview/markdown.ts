@@ -63,6 +63,11 @@ interface MarkdownOptions {
   language?: Language
 }
 
+/** Nachrichten werden ohne Diagramme oder nachladende Syntaxhervorhebung dargestellt. */
+export function renderMessageMarkdown(source: string, language: Language): string {
+  return markdown.render(source, { texts: messagesFor(language).files.markdown } satisfies RenderEnv)
+}
+
 export async function renderMarkdown(source: string, options: MarkdownOptions = {}): Promise<string> {
   const texts = messagesFor(options.language ?? 'de').files.markdown
   const head = options.frontmatter ? splitFrontmatter(source) : undefined
