@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { menuEntries, worktreeMenuCommands } from '@src/shared/commands'
+import { menuEntries, mergeable, worktreeMenuCommands } from '@src/shared/commands'
 import { messagesFor } from '@src/shared/i18n'
 import {
   headerActions,
   heldLabels,
   heldOf,
   heldWord,
+  mergeNext,
   withHeld,
   worktreeMenuState,
   worktreeOffers
@@ -190,5 +191,22 @@ describe('Eine Regel für Menü ⋯, Reiter und Kopf der Ansicht (worktree-manag
       'Worktree entfernen …'
     ])
     expect(heads(view({ kind: 'missing' }))).toEqual(['Eintrag entfernen …'])
+  })
+})
+
+describe('„Zusammenführen …“ im Kopf (worktree-management/24, Q17)', () => {
+  const ticket = { kind: 'ticket', feature: 'board', number: '12' } as const
+  const tickets = [{ feature: 'board', number: '12', status: 'resolved' }]
+
+  it('ist der nächste Schritt nur mit erledigtem Ticket und Commits voraus', () => {
+    expect(mergeNext({ state: { kind: 'ahead', commits: 2 }, owner: ticket }, tickets)).toBe(true)
+    expect(mergeNext({ state: { kind: 'clean' }, owner: ticket }, tickets)).toBe(false)
+    expect(mergeNext({ state: { kind: 'ahead', commits: 2 }, owner: ticket }, [])).toBe(false)
+  })
+
+  it('steht da, solange es etwas zusammenzuführen gibt; dieselbe Regel wie im Menü ⋯', () => {
+    expect(mergeable({ missing: false, merged: false })).toBe(true)
+    expect(mergeable({ missing: true, merged: false })).toBe(false)
+    expect(mergeable({ missing: false, merged: true })).toBe(false)
   })
 })

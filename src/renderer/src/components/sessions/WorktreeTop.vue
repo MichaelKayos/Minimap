@@ -20,9 +20,8 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
-import { ticketDone } from '../../../../shared/git/worktree-preselect'
-import { menuEntries, worktreeMenuCommands, type WorktreeMenuCommandId } from '../../../../shared/commands'
-import { headerActions, heldLabels, worktreeMenuState } from '../../sessions/worktree-offers'
+import { menuEntries, mergeable, worktreeMenuCommands, type WorktreeMenuCommandId } from '../../../../shared/commands'
+import { headerActions, heldLabels, mergeNext, worktreeMenuState } from '../../sessions/worktree-offers'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
@@ -57,7 +56,9 @@ const name = computed(() => (props.path === null ? t.value.sidebar.worktreeList.
 const missing = computed(() => worktree.value?.state?.kind === 'missing')
 const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : (worktree.value?.branch ?? '')))
 /** Ein fehlender oder schon zusammengeführter Worktree hat nichts zusammenzuführen. */
-const showMerge = computed(() => props.path !== null && !missing.value && worktree.value?.state?.kind !== 'merged')
+const showMerge = computed(
+  () => props.path !== null && mergeable({ missing: missing.value, merged: worktree.value?.state?.kind === 'merged' })
+)
 /**
  * „Vorbereiten“, „Aufräumen“, „Worktree entfernen …“ und „Eintrag entfernen …“
  * (worktree-management/11, 17, 18, 20, 24): dieselben Einträge wie im Menü ⋯,
@@ -71,9 +72,7 @@ const actionsOf = computed(() => {
   return headerActions(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), offers)
 })
 /** Ticket erledigt, Commits nicht zusammengeführt (Q17): „Zusammenführen …“ ist der nächste Schritt. */
-const mergeNext = computed(
-  () => worktree.value?.state?.kind === 'ahead' && ticketDone(worktree.value.owner, workflow.tickets)
-)
+const mergeIsNext = computed(() => !!worktree.value && mergeNext(worktree.value, workflow.tickets))
 const folder = computed(() => props.path ?? props.environmentPath)
 
 /** Was ein Knopf aus `actionsOf` tut, wie im Menü ⋯ (WorktreeList.vue). */
@@ -114,7 +113,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
           v-if="showMerge && path !== null"
           type="button"
           class="button"
-          :class="{ emphasised: mergeNext }"
+          :class="{ emphasised: mergeIsNext }"
           :disabled="!store.offers.merge"
           @click="store.merge(path)"
         >

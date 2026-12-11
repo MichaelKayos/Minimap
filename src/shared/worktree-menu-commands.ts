@@ -39,7 +39,10 @@ export interface WorktreeMenuState {
   offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
 }
 
-const present = (s: WorktreeMenuState): boolean => !s.missing
+const present = (s: Pick<WorktreeMenuState, 'missing'>): boolean => !s.missing
+
+/** Es gibt etwas zusammenzuführen: Der Ordner ist da und nicht schon zusammengeführt. Menü ⋯ und Kopf der Ansicht. */
+export const mergeable = (s: Pick<WorktreeMenuState, 'missing' | 'merged'>): boolean => present(s) && !s.merged
 
 export const worktreeMenuCommands = {
   'worktree-open-folder': {
@@ -61,7 +64,7 @@ export const worktreeMenuCommands = {
   'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, section: 'copy' },
   'worktree-merge': {
     title: (m) => m.sidebar.worktreeList.menu.merge,
-    enabled: (s) => present(s) && !s.merged && s.offers.merge,
+    enabled: (s) => mergeable(s) && s.offers.merge,
     section: 'merge'
   },
   'worktree-clean-up': {

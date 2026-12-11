@@ -17,7 +17,12 @@ import type { Messages } from './i18n'
 import type { WorktreeMenuCommandId } from './worktree-menu-commands'
 
 // Das Menü ⋯ eines Worktrees steht in einer eigenen Datei (worktree-management/20, sonst zu viele Zeilen).
-export { worktreeMenuCommands, type WorktreeMenuCommandId, type WorktreeMenuState } from './worktree-menu-commands'
+export {
+  mergeable,
+  worktreeMenuCommands,
+  type WorktreeMenuCommandId,
+  type WorktreeMenuState
+} from './worktree-menu-commands'
 
 type PlatformId = HostInfo['id']
 

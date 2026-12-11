@@ -9,6 +9,7 @@
  */
 import { cleanUpOffer } from '../../../shared/git/worktree-cleanup'
 import { heldAtAll, worktreeHolds, type WorktreeHolds } from '../../../shared/git/worktree-holds'
+import { ticketDone } from '../../../shared/git/worktree-preselect'
 import { removeOffer } from '../../../shared/git/worktree-remove'
 import type { WorktreeView } from '../../../shared/git/worktrees'
 import type { MenuEntry, WorktreeMenuCommandId, WorktreeMenuState } from '../../../shared/commands'
@@ -65,6 +66,14 @@ export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: 
     const held = heldOf(entry.id, offers)
     return held ? { ...entry, label: withHeld(entry.label, held) } : entry
   })
+}
+
+/** Ticket erledigt, Commits nicht zusammengeführt (Q17): „Zusammenführen …“ ist der nächste Schritt. */
+export function mergeNext(
+  worktree: Pick<WorktreeView, 'state' | 'owner'>,
+  tickets: Parameters<typeof ticketDone>[1]
+): boolean {
+  return worktree.state?.kind === 'ahead' && ticketDone(worktree.owner, tickets)
 }
 
 /** Was das Menü ⋯ und der Kopf der Ansicht über einen Worktree wissen, aus seinen Angeboten. */
