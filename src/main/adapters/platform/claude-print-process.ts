@@ -2,7 +2,6 @@ import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'n
 import { join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
-import { turnStopConfirmationMs } from '../../../shared/agent-provider'
 import type { ClaudePrintOptions, ClaudePrintResult } from '../../ports/claude-cli'
 
 // Nur Betriebssystem, eigene Anmeldung, Netz- und Zeichensatzkonfiguration.
@@ -85,6 +84,7 @@ function killWindowsTree(child: ChildProcess, systemRoot: string | undefined): P
 
 const STDERR_LIMIT = 8192
 const POSIX_STOP_WAIT_MS = 1_800
+const WINDOWS_STOP_WAIT_MS = 4_000
 
 export function runClaudePrint(
   file: string,
@@ -134,7 +134,7 @@ export function runClaudePrint(
           child.unref()
           finish({ reason: 'unclear' })
         },
-        windows ? turnStopConfirmationMs : POSIX_STOP_WAIT_MS
+        windows ? WINDOWS_STOP_WAIT_MS : POSIX_STOP_WAIT_MS
       )
       grace.unref()
     }

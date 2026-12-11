@@ -2,9 +2,6 @@ import * as v from 'valibot'
 import { sessionIdSchema, type AbsolutePath } from './brands'
 import { efforts } from './new-session'
 
-/** Obergrenze für die Bestätigung, dass der Provider-Prozess gestoppt wurde. */
-export const turnStopConfirmationMs = 4_000
-
 export const capabilityProfileSchema = v.picklist(['read-only', 'edit', 'full'])
 export type CapabilityProfile = v.InferOutput<typeof capabilityProfileSchema>
 
