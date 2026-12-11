@@ -13,7 +13,7 @@
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
  */
 import type { Messages } from '../../../shared/i18n'
-import type { Session, SessionStatus } from '../../../shared/session'
+import { sessionRank, sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
 import { sessionLookup } from '../../../shared/workflow/board'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 
@@ -83,8 +83,13 @@ interface GroupNode<S extends TreeSession = TreeSession> {
  */
 export type GroupActivity = Exclude<SessionStatus, 'ended'>
 
-/** Die Reihenfolge im Baum und für den Punkt einer Überschrift: braucht dich, läuft, frei. */
-const ACTIVITY_ORDER: readonly GroupActivity[] = ['needs-you', 'running', 'free']
+/**
+ * Die Reihenfolge im Baum und für zusammengefasste Punkte: wie überall der Rang
+ * aus `sessionRank` (braucht dich, frei, läuft), ohne *beendet*.
+ */
+const ACTIVITY_ORDER: readonly GroupActivity[] = sessionStatuses
+  .filter((status): status is GroupActivity => status !== 'ended')
+  .sort((a, b) => sessionRank[a] - sessionRank[b])
 
 export type TreeNode<S extends TreeSession = TreeSession> =
   | SessionNode<S>
@@ -240,7 +245,23 @@ export function groupActivityCounts(node: TreeNode): { status: GroupActivity; co
   return ACTIVITY_ORDER.map((status) => ({ status, count: countStatus(node, status) })).filter(({ count }) => count)
 }
 
-/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „2 laufen“, „1 frei“; leer, wenn nichts geschieht. */
+/** Wie `groupActivityCounts`, aber nur für die Nachkommen, ohne den Knoten selbst. */
+export function descendantActivityCounts(node: TreeNode): { status: GroupActivity; count: number }[] {
+  return ACTIVITY_ORDER.map((status) => ({
+    status,
+    count: node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
+  })).filter(({ count }) => count)
+}
+
+/**
+ * Was eine eingeklappte Session mit Kindern als Punkt zeigt: das Dringendste samt
+ * Nachkommen, damit ein verstecktes Kind, das dich braucht, nicht unsichtbar wird.
+ */
+export function collapsedSessionActivity(node: TreeNode): GroupActivity | undefined {
+  return activityIn([node])
+}
+
+/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „1 frei“, „2 laufen“; leer, wenn nichts geschieht. */
 export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'sidebar' | 'status'>): string[] {
   return groupActivityCounts(node).map(({ status, count }) =>
     status === 'needs-you' ? text.sidebar.needsYou(count) : `${count} ${text.status.sessionCount[status](count)}`

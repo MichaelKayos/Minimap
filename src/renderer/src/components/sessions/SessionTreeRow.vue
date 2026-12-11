@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import type { TreeNode, TreeRow } from '../../sessions/session-tree'
+import { collapsedSessionActivity, type TreeNode, type TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
 import MarkedText from './MarkedText.vue'
 import AppIcon from '../ui/AppIcon.vue'
@@ -67,7 +67,13 @@ const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 
  */
 const dotClass = computed(() => {
   const shown = node.value
-  if (shown.kind === 'session') return 'dot status-dot'
+  if (shown.kind === 'session') {
+    // Eingeklappt fasst sie ihre Kinder zusammen, wenn darunter Dringenderes steht.
+    const rolled = props.row.expanded === false ? collapsedSessionActivity(shown) : undefined
+    return rolled && rolled !== shown.session.status
+      ? `dot status-dot group-dot ${statusClass(rolled)}`
+      : 'dot status-dot'
+  }
   if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.activity || props.row.expanded !== false)
     return undefined
   return `dot status-dot group-dot ${statusClass(shown.activity)}`
@@ -249,7 +255,7 @@ function ticketClicked(event: MouseEvent): void {
   color: var(--hidden);
 }
 
-.entry-ended .dot {
+.entry-ended .dot:not(.group-dot) {
   background: var(--hidden);
 }
 

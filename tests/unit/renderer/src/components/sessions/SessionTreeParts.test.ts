@@ -81,6 +81,27 @@ describe('SessionTreeRow', () => {
   })
 })
 
+describe('SessionTreeRow: eingeklappte Session mit Kindern', () => {
+  const parent = (): TreeNode<Session> => ({
+    ...sessionNode({ status: 'running' }),
+    children: [{ ...sessionNode({ status: 'needs-you' }), key: 's:kind' }]
+  })
+  const render = async (expanded: boolean) =>
+    squeeze(
+      await renderHtml(SessionTreeRow, { row: row(parent(), { expanded }), query: '', active: false, current: false })
+    )
+
+  it('zeigt eingeklappt das Dringendste samt Kindern, damit ein wartendes Kind nicht verschwindet', async () => {
+    expect(await render(false)).toContain('<span class="dot status-dot group-dot status-needs-you" aria-hidden="true">')
+  })
+
+  it('zeigt aufgeklappt ihren eigenen Punkt', async () => {
+    const html = await render(true)
+    expect(html).toContain('<span class="dot status-dot" aria-hidden="true">')
+    expect(html).not.toContain('group-dot')
+  })
+})
+
 describe('SessionTreeTip', () => {
   it('zeigt Titel, Status, Grund, Subagents und letzte Nachricht, ohne Erklärtext', async () => {
     const node = sessionNode({ subagents: [{}, {}] as never, lastMessage: 'Darf ich?' })
@@ -112,6 +133,15 @@ describe('SessionTreeTip', () => {
     expect(html).toContain(
       '<span class="status-needs-you status-word">1 braucht dich</span> · <span class="status-free status-word">1 frei</span>'
     )
+  })
+
+  it('nennt bei einer Session mit Kindern, was darunter geschieht', async () => {
+    const node: TreeNode<Session> = {
+      ...sessionNode({ status: 'running', waitingFor: undefined }),
+      children: [{ ...sessionNode(), key: 's:kind' }]
+    }
+    const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 0, left: 8 }))
+    expect(html).toContain('darunter <span class="status-needs-you status-word">1 braucht dich</span>')
   })
 
   it('zeigt bei einer Shell Titel und Zustand als Wort', async () => {

@@ -299,7 +299,7 @@ describe('Beendete im Session-Baum', () => {
         session('e1', { status: 'ended' }),
         session('l1', { status: 'running' }),
         session('e2', { status: 'ended' }),
-        session('l2', { status: 'free' })
+        session('l2', { status: 'running' })
       ]
     })
     expect(outline(tree)).toEqual([
@@ -422,11 +422,11 @@ describe('Beendete im Session-Baum', () => {
     expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ activity: undefined })
   })
 
-  it('braucht dich geht vor läuft vor frei; nur Beendete zeigen keinen Punkt', () => {
+  it('braucht dich geht vor frei vor läuft, wie im Raster; nur Beendete zeigen keinen Punkt', () => {
     const both = build({ sessions: [session('a', { status: 'running' }), session('b', { status: 'needs-you' })] })
     expect(both[0]).toMatchObject({ kind: 'loose', activity: 'needs-you' })
-    const runningAndFree = build({ sessions: [session('a'), session('b', { status: 'running' })] })
-    expect(runningAndFree[0]).toMatchObject({ kind: 'loose', activity: 'running' })
+    const runningAndFree = build({ sessions: [session('a', { status: 'running' }), session('b')] })
+    expect(runningAndFree[0]).toMatchObject({ kind: 'loose', activity: 'free' })
     const idle = build({ sessions: [session('a'), session('b', { status: 'ended' })] })
     expect(idle[0]).toMatchObject({ kind: 'loose', activity: 'free' })
     const ended = build({ sessions: [session('b', { status: 'ended' })] })
@@ -447,30 +447,30 @@ describe('Beendete im Session-Baum', () => {
         session('c', { status: 'running' })
       ]
     })
-    expect(groupActivityWords(tree[0]!, messagesFor('de'))).toEqual(['1 braucht dich', '2 laufen', '1 frei'])
-    expect(groupActivityWords(tree[0]!, messagesFor('en'))).toEqual(['1 needs you', '2 running', '1 ready'])
+    expect(groupActivityWords(tree[0]!, messagesFor('de'))).toEqual(['1 braucht dich', '1 frei', '2 laufen'])
+    expect(groupActivityWords(tree[0]!, messagesFor('en'))).toEqual(['1 needs you', '1 ready', '2 running'])
     const ended = build({ sessions: [session('a', { status: 'ended' })] })
     expect(groupActivityWords(ended[0]!, messagesFor('de'))).toEqual([])
   })
 
-  it('sortiert je Ebene: braucht dich, läuft, frei; sonst bleibt die Reihenfolge', () => {
+  it('sortiert je Ebene wie im Raster: braucht dich, frei, läuft; sonst bleibt die Reihenfolge', () => {
     const tree = build({
       sessions: [
         session('frei1'),
         session('laeuft', { status: 'running' }),
         session('frei2'),
         session('wartet', { status: 'needs-you' }),
-        session('eltern'),
+        session('eltern', { status: 'running' }),
         session('kind', { startedFrom: sid('eltern'), status: 'needs-you' })
       ]
     })
-    // „eltern“ ist selbst frei, aber ein Kind braucht dich: Es zählt das Dringendste darunter.
+    // „eltern“ läuft selbst, aber ein Kind braucht dich: Es zählt das Dringendste darunter.
     expect(tree[0]!.children.map((node) => node.key)).toEqual([
       's:wartet',
       's:eltern',
-      's:laeuft',
       's:frei1',
-      's:frei2'
+      's:frei2',
+      's:laeuft'
     ])
   })
 })

@@ -10,7 +10,7 @@
 import { computed, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { groupActivityCounts, type TreeNode } from '../../sessions/session-tree'
+import { descendantActivityCounts, groupActivityCounts, type TreeNode } from '../../sessions/session-tree'
 import { sessionStatusWord, statusClass, waitingWord } from '../../sessions/status'
 
 /** Jede Zeile außer „n beendet“. */
@@ -30,18 +30,22 @@ const headingText = computed(() => {
   return node.featureTitle ? `${node.featureTitle} › ${text}` : text
 })
 
-/** Zahl und Wort je Status unter einer Überschrift: „1 braucht dich“, „2 laufen“. */
-const activity = computed(() =>
-  props.node.kind === 'session' || props.node.kind === 'shell'
-    ? []
-    : groupActivityCounts(props.node).map(({ status, count }) => ({
-        status,
-        text:
-          status === 'needs-you'
-            ? t.value.sidebar.needsYou(count)
-            : `${count} ${t.value.status.sessionCount[status](count)}`
-      }))
-)
+/**
+ * Zahl und Wort je Status, in seiner Farbe: bei einer Überschrift alles darunter, bei einer
+ * Session nur ihre Nachkommen („darunter 1 braucht dich“), bei einer Shell nichts.
+ */
+const activity = computed(() => {
+  const { node } = props
+  if (node.kind === 'shell') return []
+  const counts = node.kind === 'session' ? descendantActivityCounts(node) : groupActivityCounts(node)
+  return counts.map(({ status, count }) => ({
+    status,
+    text:
+      status === 'needs-you'
+        ? t.value.sidebar.needsYou(count)
+        : `${count} ${t.value.status.sessionCount[status](count)}`
+  }))
+})
 
 defineExpose({ height: (): number | undefined => box.value?.offsetHeight })
 </script>
@@ -57,6 +61,13 @@ defineExpose({ height: (): number | undefined => box.value?.offsetHeight })
         <template v-if="waitingWord(node.session)"> · {{ waitingWord(node.session) }}</template>
         <template v-if="node.session.subagents?.length">
           · {{ t.sidebar.subagents(node.session.subagents.length) }}</template
+        >
+      </span>
+      <span v-if="activity.length">
+        {{ t.sidebar.beneath }}
+        <template v-for="(part, index) in activity" :key="part.status"
+          ><template v-if="index"> · </template
+          ><span :class="statusClass(part.status)" class="status-word">{{ part.text }}</span></template
         >
       </span>
       <span v-if="node.session.lastMessage" class="last">„{{ node.session.lastMessage }}“</span>

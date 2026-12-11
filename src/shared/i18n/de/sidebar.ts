@@ -89,6 +89,8 @@ export const sidebar = {
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
+  /** Vor dem, was unter einer Session geschieht: „darunter 1 braucht dich“. */
+  beneath: 'darunter',
   needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
   ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
   subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),

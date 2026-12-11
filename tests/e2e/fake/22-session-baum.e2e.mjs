@@ -490,14 +490,15 @@ test.describe('Session-Baum (sessions/42)', () => {
     await expect(find('#session-tree li.kind-ticket')).not.toBeAttached({ timeout: 20_000 })
   })
 
-  test('Tooltip: zeigt Titel, Status und Hinweis und bleibt nahe am unteren Rand im Fenster', async () => {
+  test('Tooltip: zeigt Titel und Status ohne Erklärtext und bleibt nahe am unteren Rand im Fenster', async () => {
     await showSessions()
     const tip = find('#session-tree-tip')
     const row = treeRow(sessionTitles.review)
     await pointer.moveTo(row)
     await expect(tip).toBeVisible()
     await expect(tip).toContainText(sessionTitles.review)
-    await expect(tip).toContainText('Klick öffnet im Vollbild · Rechtsklick für mehr')
+    await expect(tip.locator('.status-word')).toBeVisible()
+    await expect(tip).not.toContainText('Rechtsklick')
     await expect(row).toHaveAttribute('aria-describedby', 'session-tree-tip')
     // Neben der Zeile, auf ihrer Höhe.
     const [tipBox, rowBox] = [await tip.boundingBox(), await row.boundingBox()]

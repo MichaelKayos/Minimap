@@ -84,6 +84,7 @@ export const sidebar: SidebarMessages = {
   shells: { group: 'Terminals', kind: 'Terminal' },
   ended: (count) => `${count} ended`,
   endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
+  beneath: 'below:',
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),
   ticket: (number, title) => `Ticket ${number} ${title}`,
   subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),

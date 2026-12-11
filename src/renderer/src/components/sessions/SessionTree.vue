@@ -12,7 +12,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, shellMenuCommands, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
-import type { Session } from '../../../../shared/session'
+import type { Session, SessionStatus } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useMessages } from '../../composables/use-i18n'
@@ -29,6 +29,7 @@ import {
   sessionsUnder,
   typeAheadIndex,
   visibleRows,
+  descendantActivityCounts,
   groupActivityWords,
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
@@ -254,7 +255,11 @@ function sessionLabel(session: Session, title: string): string {
 function labelOf(row: TreeRow): string {
   const { node } = row
   const words = t.value.sidebar
-  if (node.kind === 'session') return sessionLabel(node.session, node.title)
+  if (node.kind === 'session') {
+    // Eingeklappt sagt sie auch, was unter ihr geschieht: Ihr Punkt fasst es zusammen.
+    const below = row.expanded === false ? activityText(descendantActivityCounts(node)) : ''
+    return [sessionLabel(node.session, node.title), below && `${words.beneath} ${below}`].filter(Boolean).join(', ')
+  }
   if (node.kind === 'shell') return shellLabel(node)
   if (node.kind === 'fold') {
     const busy = busyWord(node)
@@ -266,6 +271,17 @@ function labelOf(row: TreeRow): string {
     return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${activity}`
   }
   return `${node.title}${activity}`
+}
+
+/** Zahlen je Status als Wörter: „1 braucht dich, 2 laufen“. */
+function activityText(counts: { status: SessionStatus; count: number }[]): string {
+  return counts
+    .map(({ status, count }) =>
+      status === 'needs-you'
+        ? t.value.sidebar.needsYou(count)
+        : `${count} ${t.value.status.sessionCount[status](count)}`
+    )
+    .join(', ')
 }
 
 /** Was unter einer Überschrift geschieht, als Wörter zum Punkt: „, 1 braucht dich, 2 laufen“. */
