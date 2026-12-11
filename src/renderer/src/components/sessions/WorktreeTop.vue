@@ -6,6 +6,7 @@
  * worktree-management/16), die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
  * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
  * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
+ * Darüber der Rückweg „Alle Sessions › Name“ ins ganze Raster (worktree-management/22).
  * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
@@ -13,6 +14,7 @@ import { worktreeName } from '../../../../shared/git/worktrees'
 import type { SessionStatus } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { cleanable, sessionsIn } from '../../sessions/worktree-list'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
@@ -38,6 +40,7 @@ const store = useWorktreesStore()
 const sessions = useSessionsStore()
 const gitBranch = useGitBranchStore()
 const heading = useTemplateRef('heading')
+const actions = useSidebarActions()
 
 const worktree = computed(() => store.worktrees.find(({ path }) => path === props.path))
 const name = computed(() => (props.path === null ? t.value.sidebar.worktreeList.mainFolder : worktreeName(props.path)))
@@ -64,6 +67,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 
 <template>
   <div class="top raster-top worktree-top">
+    <p class="trail">
+      <button type="button" class="text-button all-sessions" @click="actions.allSessions()">
+        {{ t.sidebar.nav.allSessions }}
+      </button>
+      <span class="separator" aria-hidden="true">›</span>
+      <bdi class="truncate">{{ name }}</bdi>
+    </p>
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1" class="page-title">
         <AppIcon :name="path === null ? 'folder' : 'branch'" />
@@ -82,12 +92,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         <button type="button" class="button open-folder" :disabled="missing" @click="store.openFolder(folder)">
           {{ t.sidebar.worktreeList.menu.openFolder[api.host.id] }}
         </button>
-        <button
-          type="button"
-          class="button"
-          :disabled="missing || !store.offers.shell"
-          @click="store.openShell(folder)"
-        >
+        <button type="button" class="button" :disabled="missing || !store.offers.shell" @click="store.openShell(path)">
           {{ t.sidebar.worktreeList.menu.openTerminal }}
         </button>
         <button v-if="offerCleanUp && path !== null" type="button" class="button" @click="store.cleanUp(path)">
@@ -108,6 +113,25 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </template>
 
 <style scoped>
+/* Der Rückweg über dem Namen: leise, der Name daneben nur zur Orientierung. */
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 4px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.trail .separator {
+  flex: none;
+}
+
+.trail bdi {
+  min-width: 0;
+}
+
 .overview-title {
   margin-bottom: 8px;
 }

@@ -170,9 +170,17 @@ async function start(): Promise<void> {
   followTitle()
   forward()
   try {
-    const folder = shells.byId(props.shellId)?.startIn
+    const entry = shells.byId(props.shellId)
+    const folder = entry?.startIn
+    // Im Worktree (worktree-management/22): Den Ordner prüft der Hauptprozess gegen die Worktrees der Umgebung.
+    const worktree = entry?.worktree
     const size = { cols: terminal.cols, rows: terminal.rows }
-    const result = await api.shell.open({ shellId: props.shellId, size, ...(folder ? { folder } : {}) })
+    const result = await api.shell.open({
+      shellId: props.shellId,
+      size,
+      ...(folder ? { folder } : {}),
+      ...(worktree ? { worktree } : {})
+    })
     // Der Puffer kommt vor der Antwort; ohne Puffer (leer) antwortet das Terminal ab jetzt.
     if (!received) replaying = false
     if (!unmounted) shells.opened(props.shellId, result)

@@ -35,7 +35,7 @@ beforeEach(() => {
 const opened = { ok: true, shell: 'pwsh', folder: 'C:\\arbeit\\projekt' } as const
 
 /** Eine Shell im Vollbild, wie nach „Neues Terminal“ ohne Anordnung. */
-function mountShell(fullscreen = true, startIn?: string) {
+function mountShell(fullscreen = true, startIn?: string | { worktree: string }) {
   const mounted = mountWithApp(ShellTerminal, {
     props: { shellId: '1', fullscreen },
     api: { shell: { open: () => Promise.resolve(opened) } },
@@ -60,6 +60,17 @@ describe('ShellTerminal (terminal/42)', () => {
     const { wrapper, api } = mountShell(true, 'src/main')
     await flushPromises()
     expect(api.shell.open).toHaveBeenCalledWith({ shellId: '1', size: { cols: 80, rows: 24 }, folder: 'src/main' })
+    wrapper.unmount()
+  })
+
+  it('„Im Terminal öffnen“: schickt den Ordner des Worktrees mit, den der Hauptprozess prüft (worktree-management/22)', async () => {
+    const { wrapper, api } = mountShell(true, { worktree: 'C:\\arbeit\\projekt.worktrees\\board-12' })
+    await flushPromises()
+    expect(api.shell.open).toHaveBeenCalledWith({
+      shellId: '1',
+      size: { cols: 80, rows: 24 },
+      worktree: 'C:\\arbeit\\projekt.worktrees\\board-12'
+    })
     wrapper.unmount()
   })
 

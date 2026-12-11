@@ -27,6 +27,7 @@ import {
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useSessionsStore } from './sessions'
+import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
 
 /**
@@ -59,11 +60,10 @@ type ParagraphMode = 'append' | 'shown' | 'none'
  * Was an einem Worktree geht (worktree-management/09), im Menü ⋯ und in der
  * Ansicht: Zusammenführen (worktree-management/10), Aufräumen und Eintrag
  * entfernen (worktree-management/11), Neue Session im Worktree (über den Start
- * aus worktree-management/04). Gesperrt bleibt nur die Shell im Worktree, bis
- * terminal/29 sie bringt.
+ * aus worktree-management/04) und die Shell im Worktree (worktree-management/22).
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
-  shell: false,
+  shell: true,
   merge: true,
   cleanUp: true,
   removeEntry: true,
@@ -113,8 +113,13 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     api.clipboard.writeText(path).catch((error: unknown) => reportError('Pfad eines Worktrees kopieren', error))
   }
 
-  /** „Im Terminal öffnen“: eine Shell im Worktree; kommt mit der Shell (terminal/29), bis dahin gesperrt. */
-  function openShell(_path: string): void {}
+  /**
+   * „Im Terminal öffnen“ (worktree-management/22): eine Shell im Worktree oder,
+   * mit `null`, im Hauptordner.
+   */
+  function openShell(path: string | null): void {
+    useShellsStore().openNew(path === null ? undefined : { worktree: path })
+  }
 
   /**
    * Der Worktree, für den die Auswahl der Vorlage von „Zusammenführen …“
