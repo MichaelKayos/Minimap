@@ -92,6 +92,25 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     expect(store.cleaning).toBeUndefined()
   })
 
+  it('solange Git aufräumt, dreht sich die Anzeige neben „Wird aufgeräumt …“, und beide Knöpfe ruhen', async () => {
+    const fake = api()
+    let finish: (value: { ok: true }) => void = () => {}
+    fake.answer(git.cleanUp, () => new Promise((resolve) => (finish = resolve)))
+    const { wrapper, store } = await open(fake)
+    store.cleanUp(PATH)
+    expect(wrapper.find('.detail .spinner').exists()).toBe(false)
+    await wrapper.get('button.confirm').trigger('click')
+    await flushPromises()
+    const status = wrapper.get('.detail[role="status"]')
+    expect(status.text()).toBe('Wird aufgeräumt …')
+    expect(status.find('.spinner').exists()).toBe(true)
+    expect(wrapper.get('button.confirm').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.cancel').attributes('disabled')).toBeDefined()
+    finish({ ok: true })
+    await flushPromises()
+    expect(store.cleaning).toBeUndefined()
+  })
+
   it('scheitert ein Schritt, bleibt sie offen, nennt den Grund und bietet kein zweites Mal an', async () => {
     const { wrapper, store } = await open(api([], 'remove-refused'))
     store.cleanUp(PATH)

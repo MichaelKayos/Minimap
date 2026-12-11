@@ -1,0 +1,252 @@
+# Example configuration: Minimap
+#
+# A complete configuration of the continuous-product-intelligence skill for a real
+# open-source product. Copy it, adjust the paths and the knowledge base location,
+# and pass it to the skill (step 1 "Load configuration").
+#
+# What this file does and does not do:
+# - It records WHERE to look and HOW to research. It asserts no capability states,
+#   no release statuses, no competitors as verified and no market figures. The
+#   baseline run (SOP steps 4 and 5) determines capability release statuses from
+#   the repository; competitors are found and verified in discovery (step 9).
+# - Every path below was checked on 2026-12-11 in a local clone, on a feature
+#   branch and against the local ref origin/main (last commit 2026-12-07; the
+#   remote was not fetched). Paths that exist on the feature branch but not yet
+#   on that main ref are marked "not on main yet": the baseline (step 4) inspects
+#   main and records such paths as unavailable there. Paths marked "none" do not
+#   exist; the skill records the source as unavailable instead of guessing.
+# - Descriptions are paraphrased from README.md and PRODUCT.md of the repository.
+#
+# Field meanings and defaults: ../config/product.config.example.yaml
+
+product:
+  name: Minimap
+  # Wording from README.md ("Product vision") and PRODUCT.md ("Product Purpose").
+  description: >-
+    Open-source (MIT) desktop app, built with Electron, meant to be a new kind of
+    AI IDE: one window shows a project folder (an "environment") with all its
+    local Claude Code sessions, a file explorer with preview and plain text
+    editing, and a workflow board for the project's Markdown tickets under
+    .scratch/, from which a session starts with the ticket's context. Runs on
+    macOS (Apple silicon) and Windows x64; Linux x64 is experimental.
+  # README.md: "Version 1 is built"; package.json version 0.1.0; PRODUCT.md:
+  # "No known users besides the owner, no testimonials, no customers, no metrics."
+  stage: mvp
+  vision_docs:
+    - README.md          # "Product vision", "Principles", "What Minimap is not in version 1"
+    - README.de.md       # German version of the README
+    - PRODUCT.md         # users, purpose, positioning, capabilities and constraints, principles
+    - GLOSSARY.md        # fixed terms (Umgebung/folder, Session, Status words)
+    - DESIGN.md          # design system and brand commitments
+  # README.md "License and notes": MIT; no paid offering is described anywhere.
+  # The business agent records monetization as unknown, not as "none".
+  business_model: open-source (MIT), no commercial offering described in the repository
+
+repository:
+  url: https://github.com/MichaelKayos/Minimap
+  local_path: ../Minimap              # path to your local clone; adjust per machine; read-only for the skill
+  default_branch: main
+  # No release branch, no local Git tags and no CHANGELOG on 2026-12-11 (GitHub
+  # releases not checked); package.json says 0.1.0. Users install desktop builds,
+  # not the default branch, so "merged to main" is implemented-unreleased until a
+  # published build or GitHub release contains it; without one the baseline records
+  # release: none (SOP step 4).
+  release_branch: none
+  release_basis: auto           # resolves to tagged-release: no evidence that users run the default branch
+  branches:
+    - main
+  pull_requests:
+    include_open: true          # open PRs are recorded as proposed-in-pr, never as released
+    include_merged_days: 45     # merged PRs within this window feed step 5 (product changes)
+
+docs:
+  readme: README.md
+  # No roadmap file. Plans live as specs inside each area under .scratch/<area>/specs/
+  # and the README "Status and details" table summarises open work per area.
+  roadmap: none
+  # Tickets are Markdown files under .scratch/<area>/issues/, one folder per product
+  # area (e.g. sessions, terminal, dateien, workflow-board, app-rahmen, integrationen,
+  # technik), each with spec.md and specs/. Tickets are mostly written in German.
+  # These are the team's backlog: the skill reads them, never writes into them.
+  backlog: .scratch/
+  architecture:
+    - docs/architecture.md       # not on main yet
+    - docs/adr/                  # ADRs 0001-0009 on main, 0010-0018 on the feature branch
+    - docs/user-flows.md         # what the app can do today, sitemap, shortcuts
+    - docs/electron-testing.md
+    - docs/ai-workflow.md        # how the project is developed with agents
+  changelog: none                # no CHANGELOG file and no local tags (GitHub releases not checked); use merged PRs and commits on main
+  # An earlier research draft exists. Treat it as input to re-verify, not as
+  # evidence: its claims enter the KB only after the agents find their sources.
+  research:
+    - docs/research/Minimap-Product-Research-Report-2026-12-10.md   # not on main yet
+    - docs/review/               # foundation reviews (engineering perspective)
+  feedback:
+    - GitHub issues of the repository
+    - GitHub discussions of the repository (if enabled; record as unavailable otherwise)
+  analytics: none                # PRODUCT.md: no metrics exist; never estimate them
+
+audiences:
+  # PRODUCT.md "Users". Recorded as hypothesized segments until evidence validates them.
+  - Developer teams who build their projects with Claude Code agents
+  - Individual developers running several Claude Code sessions in parallel in one project folder for many hours a day
+
+markets:
+  # Category names, not competitor claims. The market and competitive agents decide
+  # which categories actually hold competitors, with evidence.
+  categories:
+    - AI coding agent session managers
+    - agentic development environments
+    - AI-enabled IDEs and code editors
+    - terminal multiplexers and terminal-centred workflow tools
+    - Markdown- and repository-based issue trackers and Kanban boards
+  geographies:
+    - global
+  languages:
+    - de
+    - en
+
+competitors:
+  # Deliberately empty: no competitor is asserted as verified by this file.
+  # Discovery finds candidates per category above; each enters the KB as a
+  # competitor note only with evidence (discovered_by: discovery).
+  known: []
+  discovery:
+    enabled: true
+    strategy: >-
+      Per market category, search first-party product pages, release notes and
+      public repositories of tools that show, start or manage several coding-agent
+      sessions, or combine agent sessions with a file view or a ticket board;
+      also record substitute workflows (a terminal or editor with Claude Code
+      beside it, a terminal multiplexer, a separate Kanban tool). Verify every
+      capability from first-party docs, release notes or source code, never from
+      marketing copy alone.
+    max_new_per_run: 5
+
+sources:
+  preferred:
+    - https://github.com/MichaelKayos/Minimap        # repository, issues, PRs, discussions
+    - https://code.claude.com/docs                   # the platform Minimap builds on (first-party docs)
+    - https://news.ycombinator.com                   # Hacker News discussions of agent tooling
+    - https://www.reddit.com                         # developer subreddits on Claude Code and agentic coding
+    - first-party docs and release notes of discovered competitors
+  allowed_types:
+    - first-party-docs
+    - release-notes
+    - source-code
+    - pricing-page
+    - first-party-feedback
+    - independent-review
+    - community-discussion        # e.g. Hacker News, Reddit, developer forums
+    - issue-tracker
+    - research-publication
+    - market-analysis
+    - social-media
+    - internal-doc                # the repository's own docs and .scratch/ specs
+    - product-inspection          # hands-on checks of a released build or a competitor trial
+  excluded: []                    # none by default
+  require_public_or_authorized: true
+
+research:
+  default_mode: auto              # baseline if no completed run exists, else incremental / deep by interval
+  cadence:
+    incremental_light: weekly
+    incremental_standard: monthly
+    deep: quarterly
+    focused: on-demand            # e.g. before a release or a roadmap planning session
+  time_window_days: 30
+  frequency_decay_runs: 3
+  deep_interval_days: 90
+  depth: standard
+  budget:
+    max_sources_per_agent: 25
+    max_follow_up_rounds: 2
+    max_tokens_hint: unknown      # set when the environment exposes a token budget
+
+evidence:
+  # Days after which evidence of an area is due for revalidation (SOP step 6).
+  # The category moves fast; competitor capabilities age quickly.
+  freshness_days:
+    competitor_capability: 60
+    pricing: 60
+    user_signal: 120
+    market: 120
+    security: 90
+  revalidate_per_run: 10
+
+execution:
+  subagents: auto                 # parallel subagents where available, else sequential-disclosed
+  max_parallel_agents: 4
+  retry_failed_once: true
+  perspectives:
+    strategy: "auto"
+    market: "auto"
+    competitive: "auto"
+    voc: "auto"
+    ux: "auto"
+    capability: "auto"
+    engineering: "auto"
+    opportunity: "auto"
+    review: "auto"                # the critical review always runs
+    # The product has no pricing; the business agent still runs in baseline and deep
+    # to record licensing, sustainability and the Claude Agent SDK licence dependency
+    # (README "License and notes").
+    business: "auto"
+    # Restraint toward Claude Code (no hooks, no config changes) and process safety
+    # are core trust promises (README "Principles"); keep security on.
+    security: "on"
+
+prioritization:
+  weights:                        # score_evidence has no weight; it feeds confidence
+    user_impact: 3
+    severity: 2
+    recurrence: 2
+    alignment: 3                  # vision fit matters more than parity (PRODUCT.md "Product Principles")
+    market_expectation: 1
+    competitive_urgency: 1
+    differentiation: 2
+    business_value: 1
+    risk_reduction: 2
+  confidence_factors:            # used only with use_rice; unknown confidence is excluded from RICE
+    high: 1.0
+    medium: 0.8
+    low: 0.5
+  use_rice: false                 # no reach data exists (PRODUCT.md: no metrics)
+  use_wsjf: false                 # no engineering estimates kept with tickets
+
+output:
+  # The choice of location is the team's. Keep product research apart from the
+  # .scratch/ tickets: the KB holds evidence, gaps and proposals; .scratch/ holds
+  # the team's decided work. Two reasonable options:
+  #   - a separate research repository with a product-intelligence/ folder, or
+  #   - docs/research/product-intelligence inside the product repository
+  #     (next to the existing docs/research/ draft).
+  knowledge_base_dir: docs/research/product-intelligence
+  reports_language: en            # tickets and docs are mostly German; set de if the team prefers
+  report_formats:
+    - markdown
+
+quality:
+  block_on_failed_gates: true
+  allow_waivers: true             # a waiver needs a written reason in the quality report
+  min_independent_sources_for_confirmed: 2
+
+reporting:
+  executive_summary_max_items: 5
+  include_evidence_register: true
+  audience: product owner and maintainers
+
+# Open questions for the first baseline run (SOP step 4), recorded here because the
+# repository documents disagree and this file must not decide them:
+#
+# 1. Workflow board / backlog release status. README.md calls "Your backlog" planned
+#    ("the backlog is still a plan"), while its "Workflow board" section and
+#    PRODUCT.md ("Built: ... workflow board with features, tickets, board and list
+#    views ...") describe it in present tense. The baseline must determine the
+#    release status from the code on main and the published builds, record the
+#    contradiction with both sources as evidence, and mark the capability
+#    "unverified" if neither settles it.
+# 2. Release reference. There are no local tags; the baseline checks GitHub releases,
+#    decides whether any published build exists and which commit counts as "released".
+# 3. CI status. README.md says CI is not confirmed to run; engineering findings
+#    that depend on CI results stay unknown until verified.

@@ -1,0 +1,107 @@
+{
+  "$comment": "Single machine-readable source of fields and enums of the feature-discovery-research skill. Schema documents in schemas/*.md mirror it; scripts/validate-dossier.py reads it.",
+  "version": 1,
+  "field_types": {
+    "string": "Non-empty scalar text; the literal unknown when not known.",
+    "int": "Non-negative integer.",
+    "date": "ISO date YYYY-MM-DD.",
+    "date-or-none": "ISO date or the literal none.",
+    "bool": "true or false.",
+    "string-list": "Block list of scalars; [] when empty.",
+    "status": "One value of the type's status list.",
+    "enum:<name>": "One value of enums.<name>."
+  },
+  "enums": {
+    "confidence": ["high", "medium", "low", "unknown"],
+    "recommendation": ["go", "reshape", "park", "stop", "research-more", "pending"],
+    "mode": ["quick", "standard", "deep", "follow-up"],
+    "tracker": ["markdown-file", "github-issue", "gitlab-issue", "jira", "azure-devops", "linear", "other"],
+    "writeback": ["off", "pending-authorization", "proposed", "done", "declined", "failed"],
+    "execution": ["parallel", "sequential", "sequential-disclosed"],
+    "release_status": ["released", "implemented-unreleased", "in-development", "planned", "not-present", "unknown"],
+    "capability_state": ["available", "partially-available", "planned", "not-available", "unknown"],
+    "agent_key": ["problem", "solutions", "market", "product-fit", "feasibility", "ux", "risk", "value", "review"],
+    "assumption_kind": ["desirability", "viability", "feasibility", "usability", "ethical"],
+    "experiment_method": ["interview", "survey", "data-analysis", "prototype-test", "fake-door", "concierge", "wizard-of-oz", "spike", "a-b-test", "desk-research", "other"],
+    "priority": ["must", "should", "could", "later", "unknown"],
+    "size": ["xs", "s", "m", "l", "xl", "unknown"],
+    "story_relation": ["refines", "splits", "replaces"],
+    "experiment_outcome": ["supported", "contradicted", "inconclusive", "not-run"]
+  },
+  "types": {
+    "dossier": {
+      "file": "dossier.md",
+      "status": ["draft", "in-review", "final", "superseded"],
+      "required": {
+        "id": "string", "type": "string", "title": "string", "status": "status",
+        "item_ref": "string", "item_title": "string", "tracker": "enum:tracker",
+        "iteration": "string", "mode": "enum:mode", "researched_on": "date",
+        "product": "string", "repository_commit": "string",
+        "recommendation": "enum:recommendation", "confidence": "enum:confidence",
+        "writeback": "enum:writeback", "requires_po_review": "bool"
+      },
+      "optional": {"writeback_ref": "string", "previous_iteration": "string", "tags": "string-list"}
+    },
+    "opportunity-tree": {
+      "file": "opportunity-tree.md",
+      "status": ["draft", "current", "superseded"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "iteration": "string", "outcome": "string"},
+      "optional": {"tags": "string-list"}
+    },
+    "evidence-register": {
+      "file": "evidence-register.md",
+      "status": ["current"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "iteration": "string"},
+      "optional": {}
+    },
+    "experiment": {
+      "folder": "experiments", "id_pattern": "^EXP-\\d{2,}$",
+      "status": ["proposed", "approved", "running", "concluded", "cancelled"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "assumptions": "string-list", "assumption_kind": "enum:assumption_kind", "method": "enum:experiment_method", "success_criterion": "string", "iteration": "string", "requires_po_review": "bool"},
+      "optional": {"result": "string", "outcome": "enum:experiment_outcome", "evidence": "string-list", "tags": "string-list"}
+    },
+    "story-proposal": {
+      "folder": "stories", "id_pattern": "^STORY-\\d{2,}$",
+      "status": ["proposal", "po-accepted", "po-rejected", "exported", "superseded"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "priority": "enum:priority", "size": "enum:size", "opportunities": "string-list", "evidence": "string-list", "iteration": "string", "requires_po_review": "bool"},
+      "optional": {"relation": "enum:story_relation", "external_ref": "string", "depends_on": "string-list", "tags": "string-list"}
+    },
+    "iteration": {
+      "folder": "iterations/<ITER>", "id_pattern": "^ITER-\\d{2}$",
+      "status": ["in-progress", "interrupted", "completed", "completed-with-limitations", "failed"],
+      "required": {
+        "id": "string", "type": "string", "title": "string", "status": "status", "mode": "enum:mode",
+        "started": "date", "completed": "date-or-none", "item_ref": "string", "repository_commit": "string",
+        "current_step": "int", "agents_planned": "string-list", "agents_completed": "string-list",
+        "agents_failed": "string-list", "agents_unavailable": "string-list",
+        "gates_passed": "string-list", "gates_failed": "string-list", "gates_waived": "string-list",
+        "execution": "enum:execution"
+      },
+      "optional": {"run_id": "string", "heartbeat": "string", "attended": "bool", "previous_iteration": "string", "config_file": "string", "tags": "string-list"}
+    },
+    "intake": {
+      "folder": "iterations/<ITER>", "id_pattern": "^INTAKE-ITER-\\d{2}$",
+      "status": ["final"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "item_ref": "string", "tracker": "enum:tracker", "read_on": "date", "item_version": "string"},
+      "optional": {"tags": "string-list"}
+    },
+    "staging": {
+      "folder": "iterations/<ITER>/staging", "id_pattern": "^STG-ITER-\\d{2}-[a-z-]+$",
+      "status": ["draft", "complete", "failed"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "agent": "enum:agent_key", "iteration": "string", "attempt": "int"},
+      "optional": {"tags": "string-list"}
+    }
+  },
+  "evidence_block": {
+    "required": ["title", "source_url", "source_type", "publisher", "published", "retrieved", "evidence_class", "origin_key", "duplicate_of", "confidence", "status", "iteration", "observed", "interpretation", "limitations"],
+    "enums": {
+      "source_type": ["first-party-docs", "release-notes", "source-code", "pricing-page", "first-party-feedback", "independent-review", "community-discussion", "issue-tracker", "research-publication", "market-analysis", "social-media", "interview", "survey", "analytics", "internal-doc", "product-inspection"],
+      "evidence_class": ["verified-fact", "direct-user-statement", "repeated-signal", "research-observation", "inference", "hypothesis"],
+      "confidence": ["high", "medium", "low", "unknown"],
+      "status": ["current", "stale", "withdrawn", "superseded"]
+    }
+  },
+  "gates": ["QG-01", "QG-02", "QG-03", "QG-04", "QG-05", "QG-06", "QG-07", "QG-08", "QG-09", "QG-10", "QG-11", "QG-12"],
+  "non_waivable_gates": ["QG-01", "QG-04", "QG-11", "QG-12"],
+  "quick_waivable_gates": ["QG-08", "QG-10"]
+}

@@ -1,0 +1,41 @@
+filters:
+  and:
+    - 'type == "gap"'
+properties:
+  priority_class:
+    displayName: Priority class
+  last_run:
+    displayName: Last run
+views:
+  - type: table
+    name: Open gaps by priority class
+    filters:
+      and:
+        - 'status != "resolved"'
+        - 'status != "wont-address"'
+        - 'status != "outdated"'
+        - 'status != "superseded"'
+        - 'status != "no-longer-relevant"'
+    groupBy:
+      property: note.priority_class
+      direction: ASC
+    order:
+      - file.name
+      - note.title
+      - note.status
+      - note.gap_type
+      - note.severity
+      - note.attractiveness
+      - note.confidence
+      - note.delta
+      - note.last_run
+  - type: table
+    name: Recently resolved gaps
+    filters:
+      and:
+        - 'status == "resolved"'
+    order:
+      - file.name
+      - note.title
+      - note.resolved_by
+      - note.last_run

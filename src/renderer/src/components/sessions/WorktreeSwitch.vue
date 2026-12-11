@@ -4,7 +4,8 @@
  * an der Karte „Neue Session“, neben „▶ Neue Session“ im Feature und in den
  * Ticket-Details neben dem Start. Gedrückt startet der Einstieg in einem
  * Worktree; ist einer vorausgewählt, steht sein Name da. Ohne Git aus, mit
- * dem Wort. Die Wahl hält der Store je Einstieg (`switchKey`).
+ * dem Wort. Die Wahl hält der Store je Einstieg (`switchKey`). Als
+ * `checkbox` ein Kästchen mit dem Wort statt des Schalters (Karte „Neue Session“).
  */
 import { computed } from 'vue'
 import { worktreeName } from '../../../../shared/git/worktrees'
@@ -14,7 +15,12 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
 import AppIcon from '../ui/AppIcon.vue'
 
-const props = defineProps<{ subject: StartSubject; disabled?: boolean | undefined }>()
+const props = defineProps<{
+  subject: StartSubject
+  disabled?: boolean | undefined
+  /** Ein Kästchen vor dem Wort statt des gedrückten Knopfs. */
+  checkbox?: boolean | undefined
+}>()
 
 const worktrees = useWorktreesStore()
 const workflowState = useWorkflowStateStore()
@@ -32,7 +38,20 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
 </script>
 
 <template>
+  <label v-if="checkbox" class="worktree-switch worktree-check" :class="{ disabled: disabled || !worktrees.available }">
+    <input
+      type="checkbox"
+      :checked="worktrees.available && pressed"
+      :aria-label="name ? words.switchNamed(name) : undefined"
+      :disabled="disabled || !worktrees.available"
+      @change="worktrees.toggle(subject, worktreeDefault)"
+    />
+    <AppIcon name="branch" />
+    <span v-if="name" class="switch-name truncate">{{ name }}</span>
+    <template v-else>{{ unavailable ?? words.label }}</template>
+  </label>
   <button
+    v-else
     type="button"
     class="button worktree-switch"
     :aria-pressed="worktrees.available ? pressed : undefined"
@@ -58,6 +77,26 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
   flex: none;
   width: 13px;
   height: 13px;
+}
+
+/* Als Kästchen: ruhig wie eine Zeile im Dialog, ohne Rahmen eines Knopfs. */
+.worktree-check {
+  color: var(--muted);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.worktree-check:has(input:checked) {
+  color: var(--text);
+}
+
+.worktree-check.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.worktree-check input {
+  margin: 0;
 }
 
 /* Gedrückt: ruhig getönt wie eine gewählte Zeile, kein zweites Licht neben dem Start. */

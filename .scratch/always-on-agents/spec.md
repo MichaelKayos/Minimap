@@ -16,7 +16,7 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 - **Konzept außerhalb von Minimap:** `C:\Projects\always-on-agents\docs\concept` (Revision 0.2, 2026-11-17) beschreibt einen eigenständigen „Always-on Agent Workspace“: Docker-Host, Rust-Controller mit SQLite, Obsidian-Vault als Ein- und Ausgang, Codex, Claude Code und Ollama als Anbieter, ein Kostenbuch je Modellaufruf und ein nächtliches „Dreaming“. Dieser Bereich portiert die Idee auf Minimap und passt sie an.
 - **In Minimap vorhanden:** Workflow-Board mit Spalten und Status (`.minimap/workflow.json`), Sessions an Tickets mit Zielspalte (`sessionTarget`, hier `build`), Session-Vorlagen (`.minimap/templates/`), die Prüfspalte (`verify`) als Ende einer Umsetzung (`docs/agents/issue-tracker.md`, „Closing implementation tickets“) und der Skill `implement-ticket`, der als Orchestrator mit Subagents ein Ticket in einem eigenen Worktree bis in die Prüfspalte bringt, dabei aber den Nutzer an mehreren Stellen fragt.
 - **Geplant, nicht gebaut:** Worktrees aus der App (`worktree-management`, Tickets 04, 06, 07 und 12 sind `ready-for-agent`). Minimap legt Worktrees selbst an, merged nie und räumt nie von selbst auf.
-- **Verwandt:** `dreaming-and-agentic-improvement` (das Projekt verbessert sich aus der Arbeit seiner Sessions), `kosten` (Tokens und geschätzte Kosten je Ticket, ausdrücklich ohne Budgets), `message-inbox` (Nachrichten von Agenten an den Nutzer), `the-minimap-cli`.
+- **Verwandt:** `dreaming-and-agentic-improvement` (das Projekt verbessert sich aus der Arbeit seiner Sessions), `kosten` (Tokens und geschätzte Kosten je Ticket, ausdrücklich ohne Budgets), `agent-inbox` (Nachrichten von Agenten an den Nutzer), `the-minimap-cli`.
 
 ## Festgelegt (Vorgabe des Nutzers)
 
@@ -45,7 +45,7 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 - **Berechtigungsmodus** (Q15): ab Werk „Automatisch“ (`auto`), wählbar alle Modi außer „Alles erlauben“. Blendet die Claude-Konfiguration `auto` aus, gilt „Änderungen annehmen“.
 - **Modell und Effort** (Q16): eigene Felder im Dialog, ab Werk „Standard“, unabhängig vom Dialog „Neue Session“.
 - **Kennzeichnung** (Q17): Minimap merkt sich lokal, welche Sessions der Wächter gestartet hat, und zeigt das als Zusatz zur Herkunft: „CLI · Hintergrund · automatisch“.
-- **Aufmerksamkeit** (Q18): keine neue Benachrichtigung; eine automatische Session auf *braucht dich* erscheint wie jede andere (Statuswort, Zähler im Fenstertitel, Taskleiste). Mehr später über `message-inbox`.
+- **Aufmerksamkeit** (Q18): keine neue Benachrichtigung; eine automatische Session auf *braucht dich* erscheint wie jede andere (Statuswort, Zähler im Fenstertitel, Taskleiste). Mehr später über `agent-inbox`.
 - **Name** (Q19): „Autopilot“ in Deutsch und Englisch. „Wächter“ und „Orchestrator“ stehen nur im Glossar und im Code.
 - **Knopf** (Q20): im Kopf von „Alle Sessions“ vor „Beendet (n)“, Zustand als Wort: „Autopilot aus“, „Autopilot · 1 läuft · 4 bereit“, „Autopilot angehalten“. Ein Klick öffnet den Dialog; ein- und ausgeschaltet wird dort. Ausschalten holt nichts Neues, laufende Sessions laufen weiter.
 - **Verlauf** (Q21): lokales Protokoll der Läufe (Ticket, Session, Worktree, Start, Ende, Ergebnis als Wort: *in Prüfung*, *Check rot*, *braucht dich*, *hängengeblieben*); der Dialog zeigt die letzten Einträge.
@@ -91,7 +91,7 @@ Ergibt sich aus den Entscheidungen; der Clickdummy prüft die Anordnung.
 - **Ein Weckvorgang ist begrenzt:** holen, Kontext aufbauen, arbeiten, Stand festhalten, zurückgeben. Wer nichts zu tun hat, ruft kein Modell auf („No inference runs solely to check the queue“): Der Wächter liest Dateien, nicht Claude.
 - **Beanspruchen statt doppelt starten:** Ein abgeholtes Ticket ist sichtbar beansprucht, ein zweiter Wächter oder Neustart startet es nicht noch einmal. Im Konzept per Lease mit Ablauf; in Minimap über den Worktree des Tickets (Q12, Q24).
 - **Gleichzeitigkeit:** Ab Werk eine Umsetzung zur Zeit, einstellbar (Q8).
-- **Fragen statt raten:** Braucht der Orchestrator eine Entscheidung, hält er an und fragt (Konzept: `ask_owner`, Entscheidungskarte). In Minimap ist das der Status *braucht dich* der Session und, später, die `message-inbox`.
+- **Fragen statt raten:** Braucht der Orchestrator eine Entscheidung, hält er an und fragt (Konzept: `ask_owner`, Entscheidungskarte). In Minimap ist das der Status *braucht dich* der Session und, später, die `agent-inbox`.
 - **Grenzen nur für Fehlstarts:** nach 3 gescheiterten Starts hält der Wächter an (Q14). Zeit- und Tagesgrenzen des Konzepts (10 Minuten, 12 Läufe je Tag) sind weggelassen (Q28).
 - **Pause:** Ausschalten stoppt neue Abholungen, laufende Arbeit bleibt (Q20).
 - **Wiederaufnahme nach Neustart:** beanspruchte, aber verwaiste Tickets werden erkannt, nicht stillschweigend neu gestartet (Q13).

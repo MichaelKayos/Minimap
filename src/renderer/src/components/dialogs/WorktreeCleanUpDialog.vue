@@ -31,11 +31,14 @@ const running = ref(false)
 
 const lost = computed(() => lostSessions(sessions.sessions, props.path))
 const ignored = computed(() => ignoredPreview(preview.value?.ignored ?? []))
-/** Unter den Angaben: der Grund, sonst ob sie noch liest. */
+/** Unter den Angaben: der Grund, sonst ob sie gerade aufräumt oder noch liest. */
 const detail = computed(() => {
   if (failure.value) return words.value.failed[failure.value]
+  if (running.value) return words.value.running
   return preview.value ? undefined : words.value.reading
 })
+/** Solange Git arbeitet, dreht sich die Anzeige neben dem Wort. */
+const waiting = computed(() => !failure.value && (running.value || !preview.value))
 
 onMounted(async () => {
   try {
@@ -62,6 +65,7 @@ async function confirm(): Promise<void> {
     :ready="!!preview && !failure"
     :running="running"
     :detail="detail"
+    :waiting="waiting"
     :failure="!!failure"
     @close="emit('close')"
     @confirm="confirm"

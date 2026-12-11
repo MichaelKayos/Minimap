@@ -24,7 +24,7 @@ TOOL = {
         "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
     },
 }
-count_review = runpy.run_path(str(Path(__file__).with_name("statusline-review.py")))["count"]
+count_review = runpy.run_path(str(Path(__file__).with_name("statusline.py")))["count_review"]
 pr_worker = ThreadPoolExecutor(max_workers=1)
 
 

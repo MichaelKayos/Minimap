@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 ## Hinweise aus der Produktrecherche (nicht entschieden)
 
-Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert), Research-ID G25. Die Recherche stuft den Bereich als P2 ein: erst nach Nutzerprobe und nachdem Übergaben und Läufe (`message-inbox`, `verified-delivery`) tragen.
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert), Research-ID G25. Die Recherche stuft den Bereich als P2 ein: erst nach Nutzerprobe und nachdem Übergaben und Läufe (`agent-inbox`, `verified-delivery`) tragen.
 
 - **Nur aus ausgewählten Läufen:** Vorschläge entstehen aus abgeschlossenen Arbeiten, die der Nutzer ausdrücklich auswählt.
 - **Jeder Vorschlag prüfbar:** Diff, Begründung, Test, menschliche Freigabe und ein Weg zurück.

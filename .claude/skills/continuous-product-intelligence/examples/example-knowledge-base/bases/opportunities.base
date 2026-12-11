@@ -1,0 +1,37 @@
+filters:
+  and:
+    - 'type == "opportunity"'
+properties:
+  priority_class:
+    displayName: Priority class
+  parent:
+    displayName: Parent opportunity
+views:
+  - type: table
+    name: Open opportunities
+    filters:
+      and:
+        - 'status != "delivered"'
+        - 'status != "rejected"'
+        - 'status != "superseded"'
+    groupBy:
+      property: note.priority_class
+      direction: ASC
+    order:
+      - file.name
+      - note.title
+      - note.status
+      - note.attractiveness
+      - note.strategic_alignment
+      - note.confidence
+      - note.effort
+      - note.parent
+      - note.delta
+  - type: table
+    name: All opportunities
+    order:
+      - file.name
+      - note.title
+      - note.status
+      - note.priority_class
+      - note.last_reviewed

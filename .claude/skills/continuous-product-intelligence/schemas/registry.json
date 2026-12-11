@@ -1,0 +1,275 @@
+{
+  "$comment": "Single machine-readable source of truth for entity types, fields and enums, and for the run rules the validators apply (status_classes, release_to_state, required_reports, gap_review_modes, gates, perspectives). The schema documents in schemas/*.md, the perspective table of SKILL.md and the gate headings of references/quality-gates.md mirror this file; scripts/cpi_common.py reads it. Change a field here first, then the schema document, then run: python scripts/validate-research.py --self-check",
+  "version": 1,
+  "field_types": {
+    "string": "Non-empty scalar text. Use the literal unknown when the value is not known.",
+    "int": "Non-negative integer.",
+    "date": "ISO date YYYY-MM-DD.",
+    "date-or-unknown": "ISO date or the literal unknown.",
+    "date-or-none": "ISO date or the literal none.",
+    "link": "Quoted wikilink to a stable ID, e.g. \"[[EV-0001]]\".",
+    "link-or-none": "Quoted wikilink or the literal none.",
+    "link-list": "Block list of quoted wikilinks; [] when empty.",
+    "string-list": "Block list of scalars; [] when empty.",
+    "score": "0, 1, 2, 3 or unknown (anchors in references/prioritization-framework.md).",
+    "bool": "true or false.",
+    "status": "One value of the type's status list.",
+    "enum:<name>": "One value of enums.<name>."
+  },
+  "enums": {
+    "confidence": ["high", "medium", "low", "unknown"],
+    "delta": ["new", "changed", "unchanged", "strengthened", "weakened", "resolved", "reopened", "outdated", "superseded", "no-longer-relevant", "requires-validation"],
+    "severity": ["critical", "high", "medium", "low", "unknown"],
+    "frequency": ["isolated", "occasional", "recurring", "pervasive", "unknown"],
+    "attractiveness": ["very-high", "high", "medium", "low", "unknown"],
+    "alignment": ["strong", "partial", "weak", "misaligned", "unknown"],
+    "effort": ["xs", "s", "m", "l", "xl", "unknown"],
+    "capability_state": ["available", "partially-available", "planned", "under-development", "not-available", "unknown", "not-applicable"],
+    "release_status": ["released", "implemented-unreleased", "in-development", "proposed-in-pr", "planned", "hypothetical", "missing", "unverified"],
+    "capability_class": ["basic-expectation", "table-stakes", "parity", "differentiator", "delighter", "emerging-expectation", "niche", "potentially-unnecessary", "unclassified"],
+    "priority_class": ["critical-gap", "high-priority", "competitive-necessity", "strategic-differentiator", "needs-validation", "monitor", "low-priority", "deferred", "rejected", "unassessed"],
+    "competitor_category": ["direct", "indirect", "emerging", "substitute", "manual-workflow"],
+    "licensing": ["open-source", "source-available", "commercial", "freemium", "mixed", "unknown"],
+    "discovered_by": ["config-seed", "discovery", "user-report"],
+    "gap_type": ["functional", "ux", "workflow", "quality", "security-privacy", "integration", "accessibility", "commercial", "strategic", "market-expectation", "competitive"],
+    "signal_type": ["trend", "technology", "regulation", "expectation-shift", "competitor-move", "pricing-shift"],
+    "durability": ["durable", "emerging", "hype", "unclear"],
+    "signal_origin": ["external", "internal"],
+    "source_type": ["first-party-docs", "release-notes", "source-code", "pricing-page", "first-party-feedback", "independent-review", "community-discussion", "issue-tracker", "research-publication", "market-analysis", "social-media", "interview", "survey", "analytics", "internal-doc", "product-inspection"],
+    "evidence_class": ["verified-fact", "direct-user-statement", "repeated-signal", "research-observation", "inference", "hypothesis"],
+    "segment_kind": ["segment", "persona"],
+    "mode": ["baseline", "incremental", "focused", "deep"],
+    "depth": ["light", "standard", "deep"],
+    "execution": ["parallel-subagents", "sequential-disclosed", "mixed"],
+    "report_kind": ["executive-summary", "research-report", "delta-report", "scorecard", "gap-inventory", "needs-inventory", "capability-matrix", "opportunity-inventory", "backlog", "quality-report"],
+    "agent_key": ["strategy", "market", "competitive", "voc", "ux", "capability", "engineering", "security", "business", "opportunity", "review"],
+    "staging_status": ["draft", "complete", "failed"],
+    "candidate_kind": ["discovery", "delivery"],
+    "claim_kind": ["descriptive", "marketing", "comparative", "unknown"],
+    "release_basis": ["tagged-release", "release-branch", "default-branch"]
+  },
+  "common_entity_fields": {
+    "required": {
+      "id": "string",
+      "type": "string",
+      "title": "string",
+      "status": "status",
+      "first_observed": "date",
+      "last_reviewed": "date",
+      "last_run": "link",
+      "delta": "enum:delta",
+      "confidence": "enum:confidence"
+    },
+    "optional": {
+      "aliases": "string-list",
+      "tags": "string-list",
+      "superseded_by": "link"
+    }
+  },
+  "types": {
+    "competitor": {
+      "prefix": "CMP", "folder": "competitors", "entity": true,
+      "status": ["active", "watch", "emerging", "inactive", "discontinued", "out-of-scope"],
+      "required": {"category": "enum:competitor_category", "licensing": "enum:licensing", "website": "string", "discovered_by": "enum:discovered_by", "last_release_seen": "string", "evidence": "link-list"},
+      "optional": {"segments": "link-list", "pricing_summary": "string", "release_cadence": "string", "related": "link-list"}
+    },
+    "capability": {
+      "prefix": "CAP", "folder": "capabilities", "entity": true,
+      "status": ["active", "proposed", "merged", "deprecated"],
+      "required": {"domain": "string", "class": "enum:capability_class", "product_state": "enum:capability_state", "product_release_status": "enum:release_status", "evidence": "link-list"},
+      "optional": {"parent": "link", "depends_on": "link-list", "gaps": "link-list", "related": "link-list"},
+      "body_tables": {"Competitor states": {"columns": ["Competitor", "State", "Evidence", "As of"], "enum_columns": {"State": "capability_state"}, "link_columns": ["Competitor", "Evidence"]}}
+    },
+    "user-problem": {
+      "prefix": "UP", "folder": "user-problems", "entity": true,
+      "status": ["candidate", "confirmed", "monitoring", "addressed", "outdated", "superseded", "no-longer-relevant"],
+      "required": {"segments": "link-list", "jtbd": "string", "severity": "enum:severity", "frequency": "enum:frequency", "independent_sources": "int", "evidence": "link-list"},
+      "optional": {"category": "string", "feature_requests": "link-list", "gaps": "link-list", "opportunities": "link-list", "contradicting_evidence": "link-list", "related": "link-list"}
+    },
+    "feature-request": {
+      "prefix": "FR", "folder": "feature-requests", "entity": true,
+      "status": ["open", "monitoring", "addressed", "declined", "superseded", "outdated"],
+      "required": {"problems": "link-list", "request_count": "int", "channels": "string-list", "strategic_fit": "enum:alignment", "evidence": "link-list"},
+      "optional": {"category": "string", "competitors_offering": "link-list", "duplicate_of": "link", "decision": "link", "related": "link-list"}
+    },
+    "gap": {
+      "prefix": "GAP", "folder": "gaps", "entity": true,
+      "status": ["open", "validating", "accepted", "in-progress", "resolved", "wont-address", "outdated", "superseded", "no-longer-relevant"],
+      "required": {
+        "gap_type": "enum:gap_type", "segments": "link-list", "problems": "link-list", "severity": "enum:severity",
+        "current_state": "string", "desired_state": "string", "validation": "string", "priority_class": "enum:priority_class", "attractiveness": "enum:attractiveness",
+        "score_user_impact": "score", "score_severity": "score", "score_recurrence": "score", "score_evidence": "score", "score_alignment": "score",
+        "score_market_expectation": "score", "score_competitive_urgency": "score", "score_differentiation": "score", "score_business_value": "score", "score_risk_reduction": "score",
+        "evidence": "link-list"
+      },
+      "optional": {"competitors": "link-list", "capabilities": "link-list", "dependencies": "link-list", "opportunities": "link-list", "backlog_refs": "string-list", "resolved_by": "string", "effort": "enum:effort", "decision": "link", "related": "link-list"}
+    },
+    "opportunity": {
+      "prefix": "OPP", "folder": "opportunities", "entity": true,
+      "status": ["identified", "validating", "validated", "prioritized", "in-delivery", "delivered", "monitoring", "deferred", "rejected", "superseded"],
+      "required": {
+        "problems": "link-list", "segments": "link-list", "strategic_alignment": "enum:alignment", "priority_class": "enum:priority_class", "attractiveness": "enum:attractiveness",
+        "score_user_impact": "score", "score_severity": "score", "score_recurrence": "score", "score_evidence": "score", "score_alignment": "score",
+        "score_market_expectation": "score", "score_competitive_urgency": "score", "score_differentiation": "score", "score_business_value": "score", "score_risk_reduction": "score",
+        "evidence": "link-list"
+      },
+      "optional": {"parent": "link", "gaps": "link-list", "market_signals": "link-list", "competitors": "link-list", "effort": "enum:effort", "reach": "string", "backlog_refs": "string-list", "decision": "link", "related": "link-list"}
+    },
+    "market-signal": {
+      "prefix": "MS", "folder": "market-signals", "entity": true,
+      "status": ["emerging", "established", "fading", "refuted", "outdated"],
+      "required": {"signal_type": "enum:signal_type", "durability": "enum:durability", "origin": "enum:signal_origin", "evidence": "link-list"},
+      "optional": {"competitors": "link-list", "opportunities": "link-list", "related": "link-list"}
+    },
+    "evidence": {
+      "prefix": "EV", "folder": "evidence", "entity": true,
+      "status": ["current", "stale", "retracted", "superseded", "unavailable"],
+      "required": {"source_url": "string", "source_type": "enum:source_type", "publisher": "string", "published": "date-or-unknown", "retrieved": "date", "subjects": "link-list", "evidence_class": "enum:evidence_class", "origin_key": "string"},
+      "optional": {"author": "string", "product_version": "string", "claim_kind": "enum:claim_kind", "duplicate_of": "link", "related": "link-list", "archived_url": "string"}
+    },
+    "segment": {
+      "prefix": "SEG", "folder": "segments", "entity": true,
+      "status": ["hypothesized", "validated", "retired"],
+      "required": {"segment_kind": "enum:segment_kind", "evidence": "link-list"},
+      "optional": {"related": "link-list"}
+    },
+    "recommendation": {
+      "prefix": "REC", "folder": "recommendations", "entity": true,
+      "status": ["proposed", "accepted", "rejected", "deferred", "implemented", "superseded"],
+      "required": {"priority_class": "enum:priority_class", "addresses": "link-list", "evidence": "link-list"},
+      "optional": {"backlog_candidates": "link-list", "decision": "link", "related": "link-list"}
+    },
+    "backlog-candidate": {
+      "prefix": "BLC", "folder": "backlog-candidates", "entity": true,
+      "status": ["proposal", "po-accepted", "po-rejected", "exported", "superseded"],
+      "required": {"candidate_kind": "enum:candidate_kind", "recommendation": "link", "problems": "link-list", "evidence": "link-list", "requires_po_review": "bool"},
+      "optional": {"gaps": "link-list", "opportunities": "link-list", "decision": "link", "external_ref": "string", "related": "link-list"}
+    },
+    "decision": {
+      "prefix": "DEC", "folder": "decisions", "entity": true,
+      "status": ["proposed", "decided", "revisited", "superseded"],
+      "required": {"decided_by": "string", "decided_on": "date-or-unknown", "decision_source": "string", "recommendations": "link-list"},
+      "optional": {"backlog_candidates": "link-list", "related": "link-list"}
+    },
+    "product-baseline": {
+      "id_pattern": "^PB-\\d{8}-\\d{2}$", "folder": "baselines", "entity": false,
+      "status": ["draft", "final"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "run": "link", "inspected_on": "date", "repository": "string", "branch": "string", "commit": "string", "release": "string", "previous_baseline": "link-or-none", "prs_considered": "string-list", "sources_inspected": "string-list", "sources_unavailable": "string-list"},
+      "optional": {"release_basis": "enum:release_basis", "tags": "string-list"},
+      "body_tables": {"Capability status": {"columns": ["Capability", "Release status", "Basis", "Evidence"], "enum_columns": {"Release status": "release_status"}, "link_columns": ["Capability"]}}
+    },
+    "research-run": {
+      "id_pattern": "^RUN-\\d{8}-\\d{2}$", "folder": "runs/<RUN>", "entity": false,
+      "status": ["planned", "in-progress", "interrupted", "failed", "completed", "completed-with-limitations"],
+      "required": {
+        "id": "string", "type": "string", "title": "string", "status": "status", "mode": "enum:mode", "depth": "enum:depth",
+        "started": "date", "completed": "date-or-none", "previous_run": "link-or-none", "baseline": "link-or-none",
+        "window_start": "date-or-none", "window_end": "date-or-none", "focus": "string", "execution": "enum:execution", "current_step": "int",
+        "agents_planned": "string-list", "agents_completed": "string-list", "agents_failed": "string-list", "agents_unavailable": "string-list", "agents_carried_forward": "string-list",
+        "gates_passed": "string-list", "gates_failed": "string-list", "gates_waived": "string-list"
+      },
+      "optional": {"config_file": "string", "budget": "string", "tags": "string-list"}
+    },
+    "snapshot": {
+      "id_pattern": "^SNAP-RUN-\\d{8}-\\d{2}$", "folder": "runs/<RUN>", "entity": false,
+      "status": ["final"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "run": "link", "created": "date"},
+      "optional": {}
+    },
+    "report": {
+      "id_pattern": "^RUN-\\d{8}-\\d{2}-[a-z-]+$", "folder": "runs/<RUN>/reports", "entity": false,
+      "status": ["draft", "final"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "report_kind": "enum:report_kind", "run": "link", "created": "date"},
+      "optional": {"tags": "string-list"}
+    },
+    "staging": {
+      "id_pattern": "^STG-RUN-\\d{8}-\\d{2}-[a-z]+$", "folder": "runs/<RUN>/staging", "entity": false,
+      "status": ["draft", "complete", "failed"],
+      "required": {"id": "string", "type": "string", "title": "string", "status": "status", "agent": "enum:agent_key", "run": "link", "attempt": "int"},
+      "optional": {"sources_unavailable": "string-list", "tags": "string-list"}
+    }
+  },
+  "status_classes": {
+    "$comment": "Per entity type: terminal = final statuses; closed = terminal plus dormant ones (leaving one for an open status is delta reopened); evidence_exempt = statuses after which a finding needs no evidence link; human_only = statuses set only from a recorded human decision (knowledge-management.md section 6). human_only_priority_classes follow the same rule for priority_class. status_to_delta maps a status change into these statuses to its mechanical delta class.",
+    "human_only_priority_classes": ["deferred", "rejected"],
+    "status_to_delta": {"superseded": "superseded", "merged": "superseded", "outdated": "outdated", "no-longer-relevant": "no-longer-relevant", "resolved": "resolved", "addressed": "resolved", "delivered": "resolved", "implemented": "resolved"},
+    "types": {
+      "competitor": {"terminal": ["discontinued", "out-of-scope"], "closed": ["inactive", "discontinued", "out-of-scope"], "evidence_exempt": ["discontinued", "out-of-scope"], "human_only": []},
+      "capability": {"terminal": ["merged", "deprecated"], "closed": ["merged", "deprecated"], "evidence_exempt": ["merged", "deprecated"], "human_only": []},
+      "user-problem": {"terminal": ["outdated", "superseded", "no-longer-relevant"], "closed": ["addressed", "outdated", "superseded", "no-longer-relevant"], "evidence_exempt": ["addressed", "outdated", "superseded", "no-longer-relevant"], "human_only": []},
+      "feature-request": {"terminal": ["declined", "superseded", "outdated"], "closed": ["addressed", "declined", "superseded", "outdated"], "evidence_exempt": ["addressed", "declined", "superseded", "outdated"], "human_only": ["declined"]},
+      "gap": {"terminal": ["wont-address", "outdated", "superseded", "no-longer-relevant"], "closed": ["resolved", "wont-address", "outdated", "superseded", "no-longer-relevant"], "evidence_exempt": ["resolved", "wont-address", "outdated", "superseded", "no-longer-relevant"], "human_only": ["accepted", "wont-address"]},
+      "opportunity": {"terminal": ["rejected", "superseded"], "closed": ["delivered", "deferred", "rejected", "superseded"], "evidence_exempt": ["delivered", "deferred", "rejected", "superseded"], "human_only": ["in-delivery", "deferred", "rejected"]},
+      "market-signal": {"terminal": ["refuted", "outdated"], "closed": ["refuted", "outdated"], "evidence_exempt": ["refuted", "outdated"], "human_only": []},
+      "evidence": {"terminal": ["retracted", "superseded"], "closed": ["retracted", "superseded"], "evidence_exempt": ["retracted", "superseded"], "human_only": []},
+      "segment": {"terminal": ["retired"], "closed": ["retired"], "evidence_exempt": ["retired"], "human_only": []},
+      "recommendation": {"terminal": ["rejected", "superseded"], "closed": ["rejected", "deferred", "implemented", "superseded"], "evidence_exempt": ["rejected", "deferred", "implemented", "superseded"], "human_only": ["accepted", "rejected", "deferred", "implemented"]},
+      "backlog-candidate": {"terminal": ["po-rejected", "exported", "superseded"], "closed": ["po-rejected", "exported", "superseded"], "evidence_exempt": ["po-rejected", "exported", "superseded"], "human_only": ["po-accepted", "po-rejected", "exported"]},
+      "decision": {"terminal": ["superseded"], "closed": ["superseded"], "evidence_exempt": ["superseded"], "human_only": ["decided"]}
+    }
+  },
+  "release_to_state": {
+    "$comment": "Allowed capability product_state for each product_release_status of the own product (capability-taxonomy.md section 3); not-applicable is never allowed for the own product.",
+    "released": ["available", "partially-available"],
+    "implemented-unreleased": ["under-development"],
+    "in-development": ["under-development"],
+    "proposed-in-pr": ["under-development"],
+    "planned": ["planned"],
+    "hypothetical": ["not-available"],
+    "missing": ["not-available"],
+    "unverified": ["unknown"]
+  },
+  "required_reports": {
+    "$comment": "Report kinds required per run, keyed <mode>/<depth> or <mode>/* (any depth). when_backlog_changed is added when the run created or changed backlog candidates (a backlog-candidate note with last_run = the run).",
+    "baseline/*": ["executive-summary", "research-report", "delta-report", "scorecard", "gap-inventory", "needs-inventory", "capability-matrix", "opportunity-inventory", "backlog", "quality-report"],
+    "deep/*": ["executive-summary", "research-report", "delta-report", "scorecard", "gap-inventory", "needs-inventory", "capability-matrix", "opportunity-inventory", "backlog", "quality-report"],
+    "incremental/standard": ["executive-summary", "research-report", "delta-report", "scorecard", "gap-inventory", "needs-inventory", "capability-matrix", "opportunity-inventory", "quality-report"],
+    "incremental/deep": ["executive-summary", "research-report", "delta-report", "scorecard", "gap-inventory", "needs-inventory", "capability-matrix", "opportunity-inventory", "quality-report"],
+    "incremental/light": ["executive-summary", "delta-report", "quality-report"],
+    "focused/*": ["research-report", "delta-report", "quality-report"],
+    "when_backlog_changed": ["backlog"]
+  },
+  "gap_review_modes": {
+    "$comment": "Mode/depth keys (as in required_reports) of runs that reassess every open gap (SOP step 18 in full): a completed run of these warns on open gaps it did not review.",
+    "keys": ["baseline/*", "deep/*", "incremental/standard", "incremental/deep"]
+  },
+  "gates": {
+    "QG-01": "Baseline current and traceable",
+    "QG-02": "Mandatory perspectives covered or marked unavailable",
+    "QG-03": "Findings have evidence",
+    "QG-04": "Sources and publication dates traceable",
+    "QG-05": "Competitor capabilities assessed consistently",
+    "QG-06": "Released vs planned distinguished",
+    "QG-07": "Problems separated from solutions",
+    "QG-08": "Findings deduplicated",
+    "QG-09": "Historical IDs preserved",
+    "QG-10": "Contradictory evidence documented",
+    "QG-11": "Uncertainty explicit",
+    "QG-12": "Recommendations strategically aligned",
+    "QG-13": "Priorities explainable",
+    "QG-14": "Deltas complete",
+    "QG-15": "No invented facts",
+    "QG-16": "Backlog items linked to evidence",
+    "QG-17": "Frontmatter valid",
+    "QG-18": "Links resolve",
+    "QG-19": "Historical snapshots preserved"
+  },
+  "perspectives": {
+    "$comment": "Perspectives per mode (SKILL.md table 'Perspectives per mode', which must equal this one): M mandatory, T triggered, F when the focus touches it, - not run. Columns are <mode> or incremental/<depth>; column_for maps every <mode>/<depth> without its own column. A mandatory perspective must be in agents_planned and never in agents_carried_forward.",
+    "columns": ["baseline", "incremental/light", "incremental/standard", "focused", "deep"],
+    "column_for": {"incremental/deep": "incremental/standard"},
+    "agents": {
+      "strategy": ["M", "T", "T", "F", "M"],
+      "market": ["M", "T", "M", "F", "M"],
+      "competitive": ["M", "M", "M", "F", "M"],
+      "voc": ["M", "M", "M", "F", "M"],
+      "ux": ["M", "-", "T", "F", "M"],
+      "capability": ["M", "T", "M", "F", "M"],
+      "engineering": ["M", "-", "T", "F", "M"],
+      "security": ["M", "-", "T", "F", "M"],
+      "business": ["M", "-", "T", "F", "M"],
+      "opportunity": ["M", "T", "M", "F", "M"],
+      "review": ["M", "M", "M", "M", "M"]
+    }
+  }
+}

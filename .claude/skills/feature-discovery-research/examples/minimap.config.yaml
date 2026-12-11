@@ -1,0 +1,149 @@
+# feature-discovery-research: configuration for Minimap
+#
+# Minimap is an open-source desktop app (MIT license), https://github.com/MichaelKayos/Minimap.
+# This file shows how a team would configure the skill for that repository. It is an example
+# shipped with the skill; Minimap itself does not contain it. To use it, copy it into the
+# Minimap checkout as docs/feature-research.config.yaml (one of the places step 1 of
+# references/research-sop.md looks) and adapt it. Every key follows
+# config/feature-research.config.example.yaml; keys left out take the defaults stated there.
+#
+# What this file deliberately does not do:
+# - It asserts no product capability. Which capabilities exist, and in which release status, is
+#   established per research item in step 4 from the repository at a recorded commit, never
+#   from this file. Product documents can disagree on what is built and what is planned;
+#   step 4 settles that from the code at a commit, not from docs.
+# - It names no competitors. The solutions perspective discovers them and verifies each one.
+# - It contains no credentials. GitHub access, if ever needed, comes from an authenticated `gh`.
+
+product:
+  name: Minimap
+  # Wording taken from README.md ("Product vision") and PRODUCT.md ("Product Purpose"), stated as
+  # purpose, not as status.
+  description: "Open-source desktop app (MIT) meant to be a new kind of AI IDE: you develop your project together with your Claude Code agents, and everything you need for that lives in one window (project files, agent sessions, backlog)."
+  # Vision and positioning. PRODUCT.md holds users, purpose, positioning, principles and the
+  # open decision about team features; README.md the product vision and "What Minimap is not
+  # in version 1". README.de.md is the German twin of README.md.
+  vision_docs:
+    - README.md
+    - PRODUCT.md
+  # Seeds from PRODUCT.md "Users". Verified like any other claim; a research item may find
+  # narrower segments.
+  audiences:
+    - developer teams who build their projects with Claude Code agents
+    - individual developers running several Claude Code sessions in parallel in one project folder
+
+repository:
+  url: https://github.com/MichaelKayos/Minimap
+  # Run the skill from the root of a Minimap checkout. Read-only: no checkout, fetch, pull or
+  # branch switch (research-sop.md step 4).
+  local_path: .
+  default_branch: main
+
+docs:
+  # Where related capabilities, decisions and terms are searched. GLOSSARY.md fixes the terms
+  # (Umgebung/folder, Session, Feature, Bereich/area, Epic, Ticket); docs/adr/ holds decisions;
+  # docs/user-flows.md describes what the app does today; docs/agents/ the backlog conventions.
+  paths:
+    - README.md
+    - README.de.md
+    - PRODUCT.md
+    - GLOSSARY.md
+    - docs/
+
+tracker:
+  # The feature backlog is local Markdown under .scratch/, see docs/agents/issue-tracker.md:
+  # - one folder per product area (Bereich in GLOSSARY.md); to the workflow board each area is
+  #   a feature;
+  # - the feature's description lives in .scratch/<area>/spec.md: frontmatter title,
+  #   description (one sentence) and optional epic, then the spec body; this file is the item
+  #   to research;
+  # - tickets are .scratch/<area>/issues/<NN>-<slug>.md (tracker lines in the body, not
+  #   frontmatter); plans for larger work are .scratch/<area>/specs/<plan>.md.
+  # A Minimap "Epic" is not a file: it is a view, an entry under `epics` in
+  # .minimap/workflow.json (id, title, description), and a feature joins it through
+  # `epic: "<id>"` in its spec.md. No adapter in references/tracker-adapters.md reads such an
+  # entry directly. To research an epic, name its id in the request and paste or point to its
+  # workflow.json entry; the lead records it with the `other` adapter and reads the spec.md of
+  # each feature carrying that id as linked items. For a single feature (an area), the
+  # markdown-file adapter below applies.
+  kind: markdown-file
+  # item_ref is the repo-relative path, e.g. .scratch/workflow-board/spec.md;
+  # the version marker is `git log -1 --format=%H -- <path>` (+dirty when uncommitted).
+  # Tickets and specs are mostly German; the intake copies them verbatim.
+  location: ".scratch/*/spec.md"
+  read_via: file
+  connector: none
+  # Secondary tracker, not configured as an adapter: GitHub issues of MichaelKayos/Minimap.
+  # When a request names an issue URL or number there, that overrides the kind for the run
+  # (tracker-adapters.md: gh issue view <n> --repo MichaelKayos/Minimap ...). Related GitHub
+  # issues may also be read in step 4 as backlog context (read-only, gh issue list --search).
+
+existing_research:
+  # Read as sources (source_type internal-doc), never edited. docs/research/ holds earlier
+  # product research; plans keep their research in .scratch/<area>/research/<plan>/
+  # (docs/agents/issue-tracker.md), so those folders are read too.
+  paths:
+    - docs/research/
+    - .scratch/*/research/
+  urls: []
+
+competitors:
+  # None asserted. The solutions perspective discovers and verifies alternatives per item.
+  known: []
+  discovery: true
+
+sources:
+  preferred: []
+  excluded: []
+  require_public_or_authorized: true
+
+research:
+  default_mode: standard
+  time_window_days: 365
+  budget_per_agent:
+    max_searches: 25
+    max_sources_read: 30
+    max_minutes: 20
+  # Two research-more iterations in a row, then park with a revisit trigger
+  # (references/decision-framework.md section 3, row 5).
+  max_research_more_iterations: 2
+
+execution:
+  subagents: auto
+  max_parallel_agents: 4
+  retry_failed_once: true
+  max_review_rounds: 2
+  perspectives:
+    market: auto
+    value: auto
+
+writeback:
+  # ask: the lead shows the prepared summary block and its target, and writes only after the
+  # user confirms in the run (references/writeback-policy.md). An unattended run (autopilot,
+  # scheduled) then ends in pending-authorization; it never writes on its own here.
+  mode: ask
+  # epic-body: splice the marked block at the end of the item file, .scratch/<area>/spec.md,
+  # between the skill's start and end comment lines. The block is a "## Discovery research"
+  # section in the spec body; the frontmatter (title, description, epic, sessions) and the
+  # `# ` heading stay untouched, and the lead does not commit (the user commits).
+  # Alternative: linked-file, which writes the block to .scratch/<area>/spec.research.md beside
+  # spec.md (the file name is fixed by the policy). How the workflow board treats an extra
+  # Markdown file in an area folder, or an extra section in spec.md, is not documented in
+  # docs/agents/issue-tracker.md; check it before switching, and keep the full research out of
+  # .scratch/ either way (see output.research_dir).
+  target: epic-body
+  # Story proposals stay in the research folder. Turning tickets into .scratch/<area>/issues/
+  # files is the team's own step after product-owner review.
+  allow_create_stories_in_tracker: false
+
+output:
+  # The team's choice: research data lives under docs/, next to docs/research/, and outside
+  # .scratch/, so the workflow board never shows research files as features or tickets.
+  research_dir: docs/research/feature-research
+  # Language of the dossier prose: en (default) or de. Tickets and specs are mostly German and
+  # are quoted verbatim in either case; frontmatter keys and enum values stay English.
+  language: en
+
+quality:
+  allow_waivers: true
+  min_independent_sources_for_confirmed: 2

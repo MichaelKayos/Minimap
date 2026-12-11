@@ -3,8 +3,8 @@
  * Die Karte „Neue Session“ vorn im Raster (EnvironmentView.vue): Ein Klick
  * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, „Vorlage
  * wählen …“ daneben die Vorlagen für eine Session ohne Feature. Der Schalter
- * „Worktree“ daneben legt fest, ob sie in einem neuen Worktree startet
- * (worktree-management/05); der Dialog übernimmt ihn. In der Ansicht eines
+ * „Worktree“, ein Kästchen mittig darunter, legt fest, ob sie in einem neuen
+ * Worktree startet (worktree-management/05); der Dialog übernimmt ihn. In der Ansicht eines
  * Worktrees (`worktree`, Q28) startet alles in ihm, ohne Schalter; fehlt sein
  * Ordner, ist die Karte gesperrt. In der Ansicht des Hauptordners (Q29)
  * ebenso ohne Schalter: Dort startet alles im Hauptordner.
@@ -119,6 +119,13 @@ onBeforeUnmount(() => stopChoices?.())
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
       <small v-else-if="quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
     </button>
+    <WorktreeSwitch
+      v-if="worktree === undefined"
+      class="new-worktree"
+      checkbox
+      :subject="freeSession"
+      :disabled="disabled"
+    />
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
       <button type="button" class="button quiet new-options" :disabled="disabled" @click="openDialog()">
@@ -134,12 +141,6 @@ onBeforeUnmount(() => stopChoices?.())
         :picker-title="t.workflow.templates.picker.sessionTitle"
         :disabled="disabled"
         @start="continueWithTemplate"
-      />
-      <WorktreeSwitch
-        v-if="worktree === undefined"
-        class="quiet new-options"
-        :subject="freeSession"
-        :disabled="disabled"
       />
       <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42). -->
       <button type="button" class="button quiet new-options new-terminal" @click="shells.openNew()">
@@ -232,6 +233,16 @@ onBeforeUnmount(() => stopChoices?.())
   justify-content: center;
   gap: 6px;
   margin-top: -12px;
+}
+
+/* Über der Fläche von „Neue Session“ (::after), mittig unter dem Knopf; ein Klick schaltet nur. */
+.new-worktree {
+  position: relative;
+  margin: -14px 0 6px;
+}
+
+.compact .new-worktree {
+  margin: 0;
 }
 
 .new-options,

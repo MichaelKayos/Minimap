@@ -38,6 +38,7 @@ export const sidebar = {
       ignored: 'Geht verloren',
       moreIgnored: (count: number) => `und ${count} weitere`,
       reading: 'Wird gelesen …',
+      running: 'Wird aufgeräumt …',
       confirm: 'Aufräumen',
       failed: {
         unknown: 'Git kennt diesen Worktree nicht mehr.',
@@ -58,6 +59,7 @@ export const sidebar = {
       kept: 'Bleibt',
       none: 'Kein Eintrag zu entfernen.',
       reading: 'Wird gelesen …',
+      running: 'Wird entfernt …',
       confirm: 'Entfernen',
       failed: {
         unknown: 'Dieser Ordner ist nicht der Hauptordner eines Repos.',

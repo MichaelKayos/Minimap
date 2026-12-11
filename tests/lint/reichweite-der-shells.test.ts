@@ -24,6 +24,7 @@ it('nur die benannten Ansichten und Aktionen für Shells lesen ihren Store', () 
     .map((path) => relative(root, path).replaceAll('\\', '/'))
     .sort()
   expect(readers).toEqual([
+    // Name eines Terminals ändern (9c18bc14).
     'components/dialogs/ShellRenameDialog.vue',
     'components/frame/EmptyPane.vue',
     'components/frame/EnvironmentView.vue',
@@ -33,8 +34,10 @@ it('nur die benannten Ansichten und Aktionen für Shells lesen ihren Store', () 
     'components/sessions/NewSessionCard.vue',
     // Das Raster, aus EnvironmentView.vue gezogen (app-rahmen/51).
     'components/sessions/SessionOverview.vue',
+    // Terminalwahl beim Teilen (c8e2e21a).
     'components/sessions/SessionPicker.vue',
     'components/sessions/SessionTree.vue',
+    // Übersicht der Terminals als Tabelle (c8e2e21a).
     'components/sessions/TerminalOverviewTable.vue',
     'components/terminal/ShellPane.vue',
     'components/terminal/ShellTerminal.vue',

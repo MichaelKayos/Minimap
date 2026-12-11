@@ -26,3 +26,6 @@ reports/
 .stryker-tmp/
 
 docs/research
+
+# Beispielberichte des Skills continuous-product-intelligence gehören zum Skill
+!.claude/skills/continuous-product-intelligence/examples/example-knowledge-base/runs/*/reports/
