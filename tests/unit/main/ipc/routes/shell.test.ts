@@ -12,6 +12,16 @@ import { routeHarness } from '@tests/support/route-harness'
 const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], env: {}, name: 'pwsh' }
 const environment = { name: 'Nordlicht', path: absolutePath('D:\\nordlicht') } as OpenEnvironment
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((accept, refuse) => {
+    resolve = accept
+    reject = refuse
+  })
+  return { promise, resolve, reject }
+}
+
 /** Die Umgebung `D:\nordlicht`: Ordner `src` und `docs`, Datei `README.md`, Verweis `nach-src` auf `src`, `raus` nach draußen. */
 const entries: Record<string, { kind: EntryKind; target?: string }> = {
   src: { kind: 'folder' },
@@ -37,7 +47,7 @@ const files = {
   kind: vi.fn(async (_environment: string, entry: string) => entries[entry]?.kind ?? { reason: 'missing' as const })
 }
 
-function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
+function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChecks = files) {
   const terminals = {
     openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
       shell: chosen.name as string,
@@ -59,7 +69,7 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
       platform: { shellTerminal: () => command },
       terminals,
       registry: { environmentOf },
-      files,
+      files: fileChecks,
       scopeOf: scopes.scopeOf
     })
   )
@@ -119,9 +129,109 @@ describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', (
   it('lädt die Seite beim Prüfen neu, startet für sie keine Shell', async () => {
     const { route, terminals, scopes } = harness(() => environment)
     const call = route.call(shell.open, { shellId: 's1', size, folder: 'src' }, page)
-    scopes.endScopeOf(page)
+    scopes.endScopeOf(page, 'reload')
     expect(await call).toEqual({ ok: false, reason: 'no-environment' })
     expect(terminals.openShell).not.toHaveBeenCalled()
+  })
+})
+
+describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
+  const shellId = 's1'
+  const size = { cols: 80, rows: 24 }
+  const request = { shellId, size, folder: 'src' }
+
+  async function waitingForFolder() {
+    const folder = await files.resolve(environment.path, 'src')
+    const resolution = deferred<Resolved>()
+    const checks = {
+      resolve: vi
+        .fn((root: string, entry: unknown) => files.resolve(root, entry))
+        .mockReturnValueOnce(resolution.promise),
+      kind: vi.fn((root: string, entry: string) => files.kind(root, entry))
+    }
+    return { ...harness(() => environment, checks), checks, resolution, folder }
+  }
+
+  it.each([shell.close, shell.forget])('widerruft bei $channel, bevor der Ordnertyp geprüft wird', async (cancel) => {
+    const { route, terminals, checks, resolution, folder } = await waitingForFolder()
+    const opening = route.call(shell.open, request, page)
+    route.send(cancel, { shellId }, page)
+    route.send(cancel, { shellId }, page)
+    expect(await opening).toEqual({ ok: false, reason: 'cancelled' })
+    resolution.resolve(folder)
+    await new Promise<void>((done) => setImmediate(done))
+    expect(checks.kind).not.toHaveBeenCalled()
+    expect(terminals.openShell).not.toHaveBeenCalled()
+  })
+
+  it('eine späte Auflösung aus der alten Seite berührt die neue Shell mit gleicher ID nicht', async () => {
+    const { route, terminals, scopes, resolution, folder } = await waitingForFolder()
+    const earlier = route.call(shell.open, request, page)
+    scopes.endScopeOf(page, 'reload')
+    expect(await earlier).toEqual({ ok: false, reason: 'no-environment' })
+    expect(await route.call(shell.open, { ...request, folder: 'docs' }, page)).toMatchObject({ ok: true })
+    resolution.resolve(folder)
+    await new Promise<void>((done) => setImmediate(done))
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
+      command,
+      cwd: 'D:\\nordlicht\\docs'
+    })
+  })
+
+  it.each(['reload', undefined] as const)('verwirft eine ausstehende Auflösung beim Fensterende (%s)', async (how) => {
+    const { route, terminals, checks, scopes, resolution, folder } = await waitingForFolder()
+    const opening = route.call(shell.open, request, page)
+    scopes.endScopeOf(page, how)
+    resolution.resolve(folder)
+    expect(await opening).toEqual({ ok: false, reason: 'no-environment' })
+    expect(checks.kind).not.toHaveBeenCalled()
+    expect(terminals.openShell).not.toHaveBeenCalled()
+  })
+
+  it('ein alter Fehler der Typprüfung trifft einen neueren Versuch mit gleicher Shell-ID nicht', async () => {
+    const typeCheck = deferred<EntryKind>()
+    const checking = deferred<void>()
+    const checks = {
+      resolve: files.resolve,
+      kind: vi
+        .fn((root: string, entry: string) => files.kind(root, entry))
+        .mockImplementationOnce(() => {
+          checking.resolve(undefined)
+          return typeCheck.promise
+        })
+    }
+    const { route, terminals } = harness(() => environment, checks)
+    const earlier = route.call(shell.open, request, page).catch((error: unknown) => error)
+    await checking.promise
+    route.send(shell.close, { shellId }, page)
+    const newer = route.call(shell.open, { ...request, folder: 'docs' }, page)
+    typeCheck.reject(new Error('Verspätete Typprüfung'))
+    expect(await earlier).toEqual({ ok: false, reason: 'cancelled' })
+    expect(await newer).toEqual({ ok: true, shell: 'pwsh', folder: 'D:\\nordlicht\\docs' })
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
+      command,
+      cwd: 'D:\\nordlicht\\docs'
+    })
+    expect(route.log).not.toHaveBeenCalled()
+  })
+
+  it('bündelt Anfragen derselben Shell und hält gleichnamige Shells anderer Fenster getrennt', async () => {
+    const { route, terminals, checks, resolution, folder } = await waitingForFolder()
+    const other = { ...page, id: 8 }
+    const opening = route.call(shell.open, request, page)
+    const duplicate = route.call(shell.open, request, page)
+    expect(await route.call(shell.open, { shellId, size }, other)).toMatchObject({ ok: true })
+    route.send(shell.close, { shellId }, page)
+    resolution.resolve(folder)
+    expect(await Promise.all([opening, duplicate])).toEqual([
+      { ok: false, reason: 'cancelled' },
+      { ok: false, reason: 'cancelled' }
+    ])
+    expect(checks.resolve.mock.calls).toEqual([[environment.path, 'src']])
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(other, shellId, size, {
+      command,
+      cwd: environment.path
+    })
   })
 })
 

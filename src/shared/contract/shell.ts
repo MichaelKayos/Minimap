@@ -20,7 +20,7 @@ const shellId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))
 const opened = schemaOf<ShellOpened>()(
   v.variant('ok', [
     v.object({ ok: v.literal(true), shell: v.string(), folder: v.string() }),
-    v.object({ ok: v.literal(false), reason: v.picklist(['no-environment', 'no-folder']) })
+    v.object({ ok: v.literal(false), reason: v.picklist(['no-environment', 'no-folder', 'cancelled']) })
   ])
 )
 
