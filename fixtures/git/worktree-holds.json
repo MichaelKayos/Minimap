@@ -1,0 +1,21 @@
+{
+  "comment": "Was einen Worktree beim Aufräumen und bei „Worktree entfernen …“ hält (worktree-management/18, Q38). `hold`: je Session `ending` (frei und im Hintergrund oder in der App: Minimap beendet sie nach der Rückfrage), `blocking` (arbeitet, braucht den Nutzer, Status offen, fremdes Terminal, wird fortgesetzt) oder `null` (läuft nicht). `heldBack`: ob der Hauptprozess nicht weiter darf; `confirmed` sind die Sessions aus der bestätigten Rückfrage.",
+  "hold": [
+    { "name": "frei, im Hintergrund", "session": { "status": "free", "location": "background" }, "expected": "ending" },
+    { "name": "frei, in der App angehängt", "session": { "status": "free", "location": "app" }, "expected": "ending" },
+    { "name": "arbeitet", "session": { "status": "running", "location": "background" }, "expected": "blocking" },
+    { "name": "braucht den Nutzer", "session": { "status": "needs-you", "location": "app" }, "expected": "blocking" },
+    { "name": "frei, aber in einem fremden Terminal: das beendet Minimap nie", "session": { "status": "free", "location": "terminal" }, "expected": "blocking" },
+    { "name": "frei, Ort noch offen", "session": { "status": "free" }, "expected": "blocking" },
+    { "name": "Status offen, im Hintergrund", "session": { "location": "background" }, "expected": "blocking" },
+    { "name": "läuft nirgends", "session": { "status": "ended", "location": "nowhere" }, "expected": null },
+    { "name": "läuft nirgends, wird aber fortgesetzt", "session": { "status": "ended", "location": "nowhere", "resuming": true }, "expected": "blocking" }
+  ],
+  "heldBack": [
+    { "name": "nur bestätigte freie Sessions", "holds": { "ending": ["a", "b"], "sessions": 0, "terminals": 0 }, "confirmed": ["b", "a"], "expected": false },
+    { "name": "nichts hält", "holds": { "ending": [], "sessions": 0, "terminals": 0 }, "confirmed": [], "expected": false },
+    { "name": "eine freie Session, die die Rückfrage nicht nannte", "holds": { "ending": ["a", "c"], "sessions": 0, "terminals": 0 }, "confirmed": ["a"], "expected": true },
+    { "name": "eine arbeitet inzwischen", "holds": { "ending": ["a"], "sessions": 1, "terminals": 0 }, "confirmed": ["a", "b"], "expected": true },
+    { "name": "ein Terminal ist offen", "holds": { "ending": [], "sessions": 0, "terminals": 1 }, "confirmed": [], "expected": true }
+  ]
+}

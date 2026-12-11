@@ -7,11 +7,13 @@ import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
+import type { SessionId } from '../../../shared/brands'
 import type { ScopeOf } from '../../page/window-scope'
+import { stopIfFree, type StopDependencies } from '../../quit'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 
-/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17). */
+/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17, 18). */
 interface WorktreeRouteParts {
   worktrees: Pick<
     Worktrees,
@@ -22,6 +24,7 @@ interface WorktreeRouteParts {
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeWorktree'
+    | 'deleteKeptBranch'
     | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
@@ -29,6 +32,8 @@ interface WorktreeRouteParts {
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
+  /** Das Beenden einer Session, wie „Beenden“ es nutzt: Aufräumen beendet damit freie Sessions (Q38). */
+  stop: StopDependencies
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
   approvals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
 }
@@ -41,8 +46,10 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { worktrees, shell, sessions, terminals, approvals }: WorktreeRouteParts
+  { worktrees, shell, sessions, terminals, stop, approvals }: WorktreeRouteParts
 ): Disposable {
+  // Was einen Worktree hält und wie Minimap eine freie Session darin beendet (worktree-management/18).
+  const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -78,15 +85,19 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.cleanUpPreview(environment.path, path) : { ok: false, reason: 'unknown' }
     },
-    cleanUp: async ({ path }, sender) => {
+    cleanUp: async ({ path, end }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.cleanUp(environment.path, path, { sessions, terminals })
+      return worktrees.cleanUp(environment.path, path, activity, end)
     },
-    removeWorktree: async ({ path }, sender) => {
+    removeWorktree: async ({ path, end }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.removeWorktree(environment.path, path, { sessions, terminals })
+      return worktrees.removeWorktree(environment.path, path, activity, end)
+    },
+    deleteKeptBranch: async ({ branch }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.deleteKeptBranch(environment.path, branch) : { ok: false, reason: 'unknown' }
     },
     discardIncomplete: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)

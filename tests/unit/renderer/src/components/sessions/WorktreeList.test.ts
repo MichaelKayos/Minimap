@@ -296,21 +296,51 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(wrapper.emitted('open-worktree')).toBeUndefined()
   })
 
-  it('im Menü ⋯ dasselbe; läuft eine Session darin, gesperrt und ohne Knopf', async () => {
+  it('im Menü ⋯ dasselbe; arbeitet eine Session darin, gesperrt und sagt es, im Menü wie am Knopf (worktree-management/18)', async () => {
     const { wrapper } = await list()
     await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
-    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text().startsWith('Aufräumen'))!
     expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
     useSessionsStore().sessions = [...sessions, session({ id: 'f1', status: 'running', worktree: done.path })]
     await flushPromises()
+    expect(cleanUp().text()).toBe('Aufräumen · 1 Session läuft')
     expect(cleanUp().attributes('aria-disabled')).toBe('true')
-    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
+    expect(offer.text()).toBe('Aufräumen · 1 Session läuft')
+    expect(offer.attributes('disabled')).toBeDefined()
   })
 
-  it('ist ein Terminal darin offen, gesperrt und ohne Knopf; ein beendetes zählt nicht (worktree-management/22)', async () => {
+  it('eine freie Session aus „Zusammenführen …“ sperrt nicht: Die Rückfrage beendet sie (Q38)', async () => {
+    const { wrapper } = await list()
+    useSessionsStore().sessions = [
+      ...sessions,
+      session({ id: 'f2', status: 'free', location: 'background', worktree: done.path })
+    ]
+    await flushPromises()
+    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
+    expect(offer.text()).toBe('Aufräumen')
+    expect(offer.attributes('disabled')).toBeUndefined()
+  })
+
+  it('steht der Hauptordner nicht auf der Basis: Wort statt Knopf, „Worktree entfernen …“ statt „Aufräumen“ (Q39)', async () => {
+    const off = { ...worktree('daneben', 6, { kind: 'merged' }), offBase: { mainBranch: 'feature-x' } }
+    const { wrapper } = await list({ worktrees: [off] })
+    const item = wrapper.get(`[data-path="${off.path}"]`)
+    expect(item.get('.state').text()).toBe('zusammengeführt in main · Hauptordner auf feature-x')
+    expect(item.find('.offer').exists()).toBe(false)
+    await item.trigger('contextmenu')
+    const labels = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
+    expect(labels).not.toContain('Aufräumen')
+    const remove = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Worktree entfernen …')!
+    expect(remove.attributes('aria-disabled')).toBeUndefined()
+    await remove.trigger('click')
+    expect(useWorktreesStore().removingWorktree).toBe(off.path)
+  })
+
+  it('ist ein Terminal darin offen, gesperrt mit Wort; ein beendetes zählt nicht (worktree-management/22)', async () => {
     const { wrapper } = await list()
     await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
-    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text().startsWith('Aufräumen'))!
     useShellsStore().$patch({
       shells: [{ id: 't1', state: 'ended', connected: true, folder: done.path }]
     })
@@ -321,7 +351,8 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     })
     await flushPromises()
     expect(cleanUp().attributes('aria-disabled')).toBe('true')
-    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+    expect(cleanUp().text()).toBe('Aufräumen · 1 Terminal offen')
+    expect(wrapper.get(`[data-path="${done.path}"] .offer button`).attributes('disabled')).toBeDefined()
   })
 
   it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {

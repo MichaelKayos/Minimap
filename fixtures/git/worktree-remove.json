@@ -1,21 +1,27 @@
 {
-  "comment": "„Worktree entfernen …“ (worktree-management/17, Q36). `offer`: ob es angeboten wird, aus dem Zustand und der Zahl laufender Sessions. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `expected: null` heißt: darf.",
+  "comment": "„Worktree entfernen …“ (worktree-management/17, Q36; worktree-management/18, Q38, Q39). `offer`: wie es dasteht: `offered` als Eintrag, `blocked` gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals; freie Sessions beendet die Rückfrage), `none` gar nicht. `baseCheckedOut`: ob die Basis im Hauptordner ausgecheckt ist; ist sie es nicht, gibt es für „zusammengeführt“ statt „Aufräumen“ dies. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `expected: null` heißt: darf.",
   "offer": [
-    { "name": "sauber, keine läuft", "state": { "kind": "clean" }, "running": 0, "expected": true },
-    { "name": "Commits voraus, keine läuft", "state": { "kind": "ahead", "commits": 2 }, "running": 0, "expected": true },
-    { "name": "eine Session läuft", "state": { "kind": "ahead", "commits": 2 }, "running": 1, "expected": false },
-    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
-    { "name": "zusammengeführt: dafür gibt es „Aufräumen“", "state": { "kind": "merged" }, "running": 0, "expected": false },
-    { "name": "per Squash zusammengeführt: dafür gibt es „Aufräumen“", "state": { "kind": "merged", "squash": true }, "running": 0, "expected": false },
-    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "running": 0, "expected": false },
-    { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false }
+    { "name": "sauber, nichts hält", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "Commits voraus, nichts hält", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "eine Session arbeitet: gesperrt mit Wort", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 1, "terminals": 0, "expected": "blocked" },
+    { "name": "ein Terminal offen: gesperrt mit Wort", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 1, "expected": "blocked" },
+    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "zusammengeführt, Basis im Hauptordner: dafür gibt es „Aufräumen“", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "per Squash zusammengeführt, Basis im Hauptordner: dafür gibt es „Aufräumen“", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch (Q39)", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "per Squash zusammengeführt, Hauptordner auf anderem Branch", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch, eine Session arbeitet", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 1, "terminals": 0, "expected": "blocked" },
+    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "Zustand unbekannt", "state": null, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" }
   ],
   "refusal": [
-    { "name": "sauber und eigen gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": true }, "expected": null },
-    { "name": "voraus, fremd angelegt und ungesperrt: wie Git selbst", "facts": { "state": { "kind": "ahead", "commits": 1 }, "running": false, "locked": false, "own": false }, "expected": null },
-    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "running": false, "locked": true, "own": true }, "expected": "changed" },
-    { "name": "Git sagte nichts Lesbares", "facts": { "state": null, "running": false, "locked": true, "own": true }, "expected": "changed" },
-    { "name": "eine Session läuft", "facts": { "state": { "kind": "clean" }, "running": true, "locked": true, "own": true }, "expected": "running" },
-    { "name": "fremd gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": false }, "expected": "locked" }
+    { "name": "sauber und eigen gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true }, "expected": null },
+    { "name": "voraus, fremd angelegt und ungesperrt: wie Git selbst", "facts": { "state": { "kind": "ahead", "commits": 1 }, "running": false, "locked": false, "own": false, "baseCheckedOut": true }, "expected": null },
+    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "Git sagte nichts Lesbares", "facts": { "state": null, "running": false, "locked": true, "own": true, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "eine Session läuft", "facts": { "state": { "kind": "clean" }, "running": true, "locked": true, "own": true, "baseCheckedOut": true }, "expected": "running" },
+    { "name": "fremd gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": false, "baseCheckedOut": true }, "expected": "locked" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch (Q39)", "facts": { "state": { "kind": "merged" }, "running": false, "locked": true, "own": true, "baseCheckedOut": false }, "expected": null },
+    { "name": "zusammengeführt, Basis inzwischen im Hauptordner: dafür gibt es „Aufräumen“", "facts": { "state": { "kind": "merged" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true }, "expected": "changed" }
   ]
 }

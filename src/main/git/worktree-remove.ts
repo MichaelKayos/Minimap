@@ -6,37 +6,45 @@
  * scheitern könnte, ist vor dem ersten Schritt geprüft. Die Rückfrage liest
  * dasselbe wie beim Aufräumen (`cleanUpPreview`).
  */
+import { heldBack } from '../../shared/git/worktree-holds'
 import { removeRefusal, type RemoveWorktreeReason } from '../../shared/git/worktree-remove'
-import { findWorktree, freshState, removeFolder, type CleanUpSources } from './worktree-cleanup'
+import { findWorktree, freshState, onBase, removeFolder, type CleanUpSources } from './worktree-cleanup'
+import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 
 /** `gitMessage`: Git's erste Zeile, wenn es `worktree remove` verweigerte. */
 type RemoveWorktreeResult = { ok: true } | { ok: false; reason: RemoveWorktreeReason; gitMessage?: string }
 
 /**
- * Entfernt den Worktree `path`, wenn er „sauber“ oder „n Commits voraus“ ist,
- * keine Session darin läuft und keine fremde Sperre ihn hält; danach merkt das
- * Gedächtnis ihn als entfernt, seine Sessions stehen unter „Worktree entfernt“.
- * `running` fragt erst nach allen Blicken in Git, so nah wie möglich am ersten Schritt.
+ * Entfernt den Worktree `path`, wenn er „sauber“ oder „n Commits voraus“ ist
+ * oder zusammengeführt, während der Hauptordner nicht auf der Basis steht
+ * (Q39), nichts ihn hält außer den freien Sessions der Rückfrage (die Minimap
+ * vorher beendet, Q38) und keine fremde Sperre; danach merkt das Gedächtnis
+ * ihn als entfernt, seine Sessions stehen unter „Worktree entfernt“. `guard`
+ * liest erst nach allen Blicken in Git, so nah wie möglich am ersten Schritt.
  */
 export async function removeWorktree(
   environmentPath: string,
   path: string,
   sources: CleanUpSources,
   memory: WorktreeMemory,
-  running: (path: string) => Promise<boolean>
+  guard: WorktreeGuard
 ): Promise<RemoveWorktreeResult> {
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { entry } = found
   const own = memory.isOwn(environmentPath, entry.path)
+  const state = await freshState(environmentPath, found, sources, memory)
+  const holds = await guard.holds(entry.path)
   const refusal = removeRefusal({
-    state: await freshState(environmentPath, found, sources, memory),
+    state,
+    baseCheckedOut: onBase(environmentPath, found, memory),
     locked: entry.locked,
     own,
-    running: await running(entry.path)
+    running: heldBack(holds, guard.confirmed)
   })
   if (refusal) return { ok: false, reason: refusal }
+  if (!(await endFreeSessions(entry.path, guard, holds.ending))) return { ok: false, reason: 'running' }
   const removed = await removeFolder(environmentPath, entry, own, sources)
   if (removed.ok) memory.markRemoved(environmentPath, [entry.path])
   return removed

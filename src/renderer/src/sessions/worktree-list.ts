@@ -5,8 +5,6 @@
  * Reiter stehen. Reine Funktionen.
  */
 import { listed } from '../../../shared/explorer-delete'
-import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
-import { removeOffered } from '../../../shared/git/worktree-remove'
 import { worktreeRootOf, type WorktreeOwner, type WorktreeView } from '../../../shared/git/worktrees'
 import type { PathPlatform } from '../../../shared/path-containment'
 import type { Session } from '../../../shared/session'
@@ -103,26 +101,4 @@ export function ticketDone(
     (ticket) => ticket.feature === owner.feature && Number(ticket.number) === Number(owner.number)
   )
   return !!own && isClosed(own)
-}
-
-/**
- * „Worktree entfernen …“ anbieten (worktree-management/17, Q36): sauber oder
- * voraus, keine Session läuft darin und kein Terminal ist darin offen
- * (`openShells`, worktree-management/22).
- */
-export function folderRemovable(
-  worktree: Pick<WorktreeView, 'state'>,
-  running: readonly Session[],
-  openShells = 0
-): boolean {
-  return removeOffered(worktree.state, running.length + openShells)
-}
-
-/**
- * „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine
- * Session läuft darin (`cleanUpOffered`); auch kein Terminal ist darin offen
- * (`openShells`, worktree-management/22).
- */
-export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[], openShells = 0): boolean {
-  return cleanUpOffered(worktree.state, running.length + openShells)
 }

@@ -39,7 +39,7 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
-import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
+import { isPruneCandidate, withOffBase } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
 import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
 import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
@@ -175,7 +175,7 @@ async function readWorktrees(
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
     const behind = await behindOf(entry, base, state, inputs)
-    return markLockedByOther(withHead(withBehind(view, behind), entry.head), {
+    return markLockedByOther(withHead(withOffBase(withBehind(view, behind), list.main), entry.head), {
       folder,
       locked: entry.locked,
       own: memory.isOwn(environmentPath, entry.path)

@@ -130,3 +130,27 @@ describe('Worktree einer Session', () => {
     expect(sessionWorktree({ worktree: '/repo.worktrees/a' }, [])).toEqual({ name: 'a', state: '', branch: '' })
   })
 })
+
+describe('„zusammengeführt in <basis> · Hauptordner auf <branch>“ im selben Zustandstext (worktree-management/18, Q39)', () => {
+  const offBase = (mainBranch: string | null) => ({ offBase: { mainBranch } })
+
+  it('nur bei „zusammengeführt“ neben der Basis, auch nach Squash', () => {
+    expect(worktreeStateText({ state: { kind: 'merged' }, base: 'main', ...offBase('feature-x') })).toBe(
+      'zusammengeführt in main · Hauptordner auf feature-x'
+    )
+    expect(worktreeStateText({ state: { kind: 'merged', squash: true }, base: 'main', ...offBase('feature-x') })).toBe(
+      'zusammengeführt in main · Hauptordner auf feature-x'
+    )
+    expect(worktreeStateText({ state: { kind: 'merged' }, base: 'main', ...offBase(null) })).toBe(
+      'zusammengeführt in main · Hauptordner ohne Branch'
+    )
+  })
+
+  it('auf der Basis, ohne Basis oder nicht zusammengeführt: das gewohnte Wort', () => {
+    expect(worktreeStateText({ state: { kind: 'merged' }, base: 'main' })).toBe('zusammengeführt')
+    expect(worktreeStateText({ state: { kind: 'merged' }, base: null, ...offBase('feature-x') })).toBe(
+      'zusammengeführt'
+    )
+    expect(worktreeStateText({ state: { kind: 'clean' }, base: 'main', ...offBase('feature-x') })).toBe('sauber')
+  })
+})

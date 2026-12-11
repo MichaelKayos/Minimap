@@ -1,7 +1,9 @@
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
-import { sessionRunningIn, shellOpenIn, type SessionActivity, type ShellActivity } from '@src/main/git/worktree-cleanup'
+import { holdsIn, type WorktreeActivity } from '@src/main/git/worktree-holds'
+import type { StopDependencies } from '@src/main/quit'
+import { blocked } from '@src/shared/git/worktree-holds'
 import { routeGit } from '@src/main/ipc/routes/git'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import type { GitFiles } from '@src/main/ports/git-files'
@@ -9,7 +11,7 @@ import type { Page } from '@src/main/ports/page'
 import { git } from '@src/shared/contract/git'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { routeHarness } from '@tests/support/route-harness'
-import { sid } from '@tests/fakes/session-id'
+import { aid, sid } from '@tests/fakes/session-id'
 
 const scopes = createWindowScopes(vi.fn())
 /** Die Umgebung `/repo` mit Git-Ordner; das System darf `\` nehmen. */
@@ -26,16 +28,19 @@ const worktrees = {
   fileIn: async (_environment: string, path: string, file: string) =>
     path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
-  cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity & ShellActivity) =>
-    shellOpenIn(activity, 'posix')(path) || (await sessionRunningIn(environment, activity, 'posix')(path))
-      ? { ok: false as const, reason: 'running' as const }
-      : { ok: true as const }
+  cleanUp: vi.fn(
+    async (environment: string, path: string, activity: WorktreeActivity, _confirmed?: readonly string[]) =>
+      blocked(await holdsIn(environment, activity, 'posix')(path))
+        ? { ok: false as const, reason: 'running' as const }
+        : { ok: true as const }
   ),
-  removeWorktree: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>
-    (await sessionRunningIn(environment, activity, 'posix')(path))
-      ? { ok: false as const, reason: 'running' as const }
-      : { ok: false as const, reason: 'remove-refused' as const, gitMessage: 'fatal: nein' }
+  removeWorktree: vi.fn(
+    async (environment: string, path: string, activity: WorktreeActivity, _confirmed?: readonly string[]) =>
+      blocked(await holdsIn(environment, activity, 'posix')(path))
+        ? { ok: false as const, reason: 'running' as const }
+        : { ok: false as const, reason: 'remove-refused' as const, gitMessage: 'fatal: nein' }
   ),
+  deleteKeptBranch: vi.fn(async () => ({ ok: false as const, reason: 'refused' as const, gitMessage: 'error: nein' })),
   discardIncomplete: vi.fn(async () => ({ ok: true as const })),
   removeEntriesPreview: vi.fn(async () => ({ ok: true as const, entries: [] })),
   removeEntries: vi.fn(async () => ({ ok: true as const }))
@@ -74,6 +79,28 @@ const sessions = {
   ])
 }
 
+/** Das Beenden einer Session: Die Liste nennt sie frei im Hintergrund, `claude stop` gelingt. */
+const stop = {
+  platform: { id: 'linux' },
+  cli: { stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
+  listedNow: vi.fn(async () => undefined),
+  listedAfresh: vi.fn(async () => ({
+    status: 'free' as const,
+    location: 'background' as const,
+    attachId: aid('1234abcd')
+  })),
+  continuationOf: vi.fn(async () => undefined),
+  pushNow: vi.fn(async () => {}),
+  forgetLocation: vi.fn(),
+  schedulePush: vi.fn(),
+  terminals: {
+    stopSession: vi.fn((_id, run) => run()),
+    stopsSucceeded: vi.fn(),
+    closeTerminal: vi.fn(async () => undefined),
+    hasTerminalWork: vi.fn(() => false)
+  }
+} as unknown as StopDependencies
+
 /** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (technik/177). */
 function routeWith(
   router: Parameters<typeof routeGit>[0],
@@ -86,6 +113,7 @@ function routeWith(
     shell,
     sessions,
     terminals,
+    stop,
     approvals
   })
 }
@@ -255,6 +283,32 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(await outside.call(git.removeEntriesPreview, undefined, page)).toEqual({ ok: false, reason: 'unknown' })
     expect(worktrees.cleanUp).not.toHaveBeenCalled()
     expect(worktrees.removeEntries).not.toHaveBeenCalled()
+  })
+
+  it('reicht die bestätigten freien Sessions weiter; beendet wird über das Beenden aus `quit` (Q38)', async () => {
+    page = pageWith(24)
+    worktrees.cleanUp.mockClear()
+    await route().call(git.cleanUp, { path: '/repo.worktrees/a', end: [sid('1')] }, page)
+    const [, , activity, confirmed] = worktrees.cleanUp.mock.calls[0]!
+    expect(confirmed).toEqual([sid('1')])
+    expect(await activity.end(sid('1'))).toBe(true)
+    expect(stop.cli.stop).toHaveBeenCalledWith(aid('1234abcd'))
+  })
+
+  it("„Branch löschen …“ nur in der Umgebung des Fensters, mit Git's Zeile zurück", async () => {
+    page = pageWith(25)
+    expect(await route().call(git.deleteKeptBranch, { branch: 'minimap/x' }, page)).toEqual({
+      ok: false,
+      reason: 'refused',
+      gitMessage: 'error: nein'
+    })
+    expect(worktrees.deleteKeptBranch).toHaveBeenCalledWith('/repo', 'minimap/x')
+    worktrees.deleteKeptBranch.mockClear()
+    expect(await route(() => null).call(git.deleteKeptBranch, { branch: 'minimap/x' }, page)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+    expect(worktrees.deleteKeptBranch).not.toHaveBeenCalled()
   })
 
   it("„Worktree entfernen …“ (worktree-management/17): frisch nach laufenden Sessions gefragt, mit Git's Zeile zurück", async () => {

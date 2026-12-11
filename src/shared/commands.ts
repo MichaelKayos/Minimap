@@ -341,6 +341,11 @@ export interface WorktreeMenuState {
   merged: boolean
   /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
   cleanable: boolean
+  /**
+   * Zusammengeführt, aber der Hauptordner steht nicht auf der Basis: statt „Aufräumen“ „Worktree entfernen …“
+   * (worktree-management/18, Q39). Ist ein Eintrag gesperrt, sagt das Wort dahinter warum (`heldLabels` in der Oberfläche).
+   */
+  mergedElsewhere?: boolean | undefined
   /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
   removable: boolean
   /** „Sauber“ oder „n Commits voraus“ ohne laufende Session: „Worktree entfernen …“ (worktree-management/17, `removeOffered`). */
@@ -369,14 +374,14 @@ export const worktreeMenuCommands = {
   },
   'worktree-clean-up': {
     title: (m) => m.sidebar.worktreeList.menu.cleanUp,
-    visible: present,
+    visible: (s) => present(s) && !s.mergedElsewhere,
     enabled: (s) => s.cleanable && s.offers.cleanUp,
     section: 'merge',
     danger: true
   },
   'worktree-remove': {
     title: (m) => m.sidebar.worktreeList.menu.removeWorktree,
-    visible: (s) => present(s) && !s.merged,
+    visible: (s) => present(s) && (!s.merged || s.mergedElsewhere === true),
     enabled: (s) => s.folderRemovable === true,
     section: 'merge',
     danger: true

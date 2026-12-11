@@ -161,6 +161,12 @@ export const environment = {
     },
     /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
     removed: 'Worktree entfernt',
+    /**
+     * Zusammengeführt, aber der Hauptordner steht nicht auf der Basis (worktree-management/18, Q39):
+     * statt „Aufräumen“ gibt es dann „Worktree entfernen …“. `mainBranch` `null`: Hauptordner ohne Branch.
+     */
+    mergedElsewhere: (base: string, mainBranch: string | null) =>
+      `zusammengeführt in ${base} · ${mainBranch === null ? 'Hauptordner ohne Branch' : `Hauptordner auf ${mainBranch}`}`,
     /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
     view: {
       ended: (count: number) => `${count} beendet`

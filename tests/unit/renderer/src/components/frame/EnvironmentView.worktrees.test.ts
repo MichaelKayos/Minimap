@@ -214,7 +214,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(wrapper.get('.raster .new-card .new-terminal').attributes('disabled')).toBeDefined()
   })
 
-  it('„Aufräumen“ im Kopf fehlt, solange ein Terminal im Worktree offen ist (worktree-management/22)', async () => {
+  it('„Aufräumen“ im Kopf ist gesperrt und sagt warum, solange ein Terminal im Worktree offen ist (worktree-management/18, 22)', async () => {
     const { wrapper, api, open } = await view()
     const merged: WorktreeView = { ...board, path: '/projekte/demo.worktrees/fertig', state: { kind: 'merged' } }
     api.emit('git.worktrees', [board, merged])
@@ -226,7 +226,28 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
       .find((one) => one.text() === 'Im Terminal öffnen')!
       .trigger('click')
     await open(merged.path)
-    expect(buttons()).not.toContain('Aufräumen')
+    expect(buttons()).toContain('Aufräumen · 1 Terminal offen')
+    const held = wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text().startsWith('Aufräumen'))!
+    expect(held.attributes('disabled')).toBeDefined()
+  })
+
+  it('steht der Hauptordner nicht auf der Basis: Wort im Kopf und „Worktree entfernen …“ statt „Aufräumen“ (Q39)', async () => {
+    const { wrapper, api, open } = await view()
+    const off: WorktreeView = {
+      ...board,
+      path: '/projekte/demo.worktrees/daneben',
+      state: { kind: 'merged' },
+      offBase: { mainBranch: 'feature-x' }
+    }
+    api.emit('git.worktrees', [board, off])
+    await open(off.path)
+    const top = wrapper.get('.worktree-top')
+    expect(top.get('.meta .state').text()).toBe('zusammengeführt in main · Hauptordner auf feature-x')
+    const buttons = top.findAll('.list-buttons button').map((button) => button.text())
+    expect(buttons).not.toContain('Aufräumen')
+    expect(buttons).toContain('Worktree entfernen …')
   })
 
   it('der Pfad „Alle Sessions › Name“ im Kopf führt über „Alle Sessions“ zurück ins ganze Raster (worktree-management/22)', async () => {

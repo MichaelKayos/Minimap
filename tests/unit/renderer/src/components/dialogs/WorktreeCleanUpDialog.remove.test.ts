@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeCleanUpDialog from '@src/renderer/src/components/dialogs/WorktreeCleanUpDialog.vue'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
@@ -70,9 +71,10 @@ describe('Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36)'
     store.removeWorktree(PATH)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.removeWorktree).toHaveBeenCalledWith({ path: PATH })
+    expect(fake.git.removeWorktree).toHaveBeenCalledWith({ path: PATH, end: [] })
     expect(fake.git.cleanUp).not.toHaveBeenCalled()
     expect(store.removingWorktree).toBeUndefined()
+    expect(useNoticesStore().notice?.text).toBe('terminal-35 entfernt')
   })
 
   it("verweigert Git, bleibt sie offen mit dem Grund und Git's erster Zeile", async () => {

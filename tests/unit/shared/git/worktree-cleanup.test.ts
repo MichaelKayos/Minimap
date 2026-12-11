@@ -1,19 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/git/worktree-cleanup.json'
 import {
+  baseCheckedOut,
   branchDeletion,
-  cleanUpOffered,
+  cleanUpOffer,
   cleanUpRefusal,
   ignoredFilesOf,
   pruneCandidates,
   sameEntries,
-  type CleanUpFacts
+  type CleanUpFacts,
+  withOffBase
 } from '@src/shared/git/worktree-cleanup'
 import type { WorktreeState } from '@src/shared/git/worktrees'
 
 describe('Angebot „Aufräumen“ (fixtures/git/worktree-cleanup.json)', () => {
-  it.each(table.offer)('$name', ({ state, running, expected }) => {
-    expect(cleanUpOffered(state as WorktreeState | null, running)).toBe(expected)
+  it.each(table.offer)('$name', ({ state, expected, ...given }) => {
+    expect(cleanUpOffer(state as WorktreeState | null, given)).toBe(expected)
+  })
+})
+
+describe('Ein Maßstab: Basis im Hauptordner ausgecheckt (fixtures/git/worktree-cleanup.json)', () => {
+  it.each(table.base)('$name', ({ base, mainBranch, expected }) => {
+    expect(baseCheckedOut(base, mainBranch)).toBe(expected)
   })
 })
 
@@ -60,5 +68,16 @@ describe('Bestätigte Einträge', () => {
 
   it('keiner gilt nicht', () => {
     expect(sameEntries([], [])).toBe(false)
+  })
+})
+
+describe('withOffBase: die Sicht sagt, wenn der Hauptordner nicht auf der Basis steht (worktree-management/18, Q39)', () => {
+  const view = (base: string | null) =>
+    ({ path: '/w', branch: 'b', base, owner: { kind: 'none' }, state: { kind: 'merged' }, since: 0 }) as const
+
+  it('auf der Basis ohne offBase, sonst mit dem Branch des Hauptordners, auch ohne Branch', () => {
+    expect(withOffBase({ ...view('main') }, { branch: 'main' }).offBase).toBeUndefined()
+    expect(withOffBase({ ...view('main') }, { branch: 'feature-x' }).offBase).toEqual({ mainBranch: 'feature-x' })
+    expect(withOffBase({ ...view('main') }, undefined).offBase).toEqual({ mainBranch: null })
   })
 })

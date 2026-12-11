@@ -26,15 +26,20 @@ const BEHIND_SHOWN = new Set<WorktreeState['kind']>(['clean', 'dirty', 'ahead'])
  * (worktree-management/24): bei Commits voraus und erledigtem Ticket „Ticket
  * erledigt · n Commits voraus“ (Q17), dazu „Basis n neuer“, wenn die Basis
  * seit der Abzweigung weitergelaufen ist; bei „fehlt“ mit fremder Sperre
- * „fehlt · fremd gesperrt“. Leer, solange der Zustand nicht feststeht.
+ * „fehlt · fremd gesperrt“; zusammengeführt, aber der Hauptordner steht nicht
+ * auf der Basis (`offBase`, worktree-management/18, Q39): „zusammengeführt in
+ * main · Hauptordner auf feature-x“. Leer, solange der Zustand nicht feststeht.
  */
 export function worktreeStateText(
-  { state, behind, lockedByOther }: Pick<WorktreeView, 'state' | 'behind' | 'lockedByOther'>,
+  worktree: Pick<WorktreeView, 'state' | 'behind' | 'lockedByOther' | 'offBase'> & { base?: string | null },
   ticketIsDone = false
 ): string {
+  const { state, behind, lockedByOther, base, offBase } = worktree
   const words = m().environment.worktree.states
   if (!state) return ''
   if (state.kind === 'missing') return lockedByOther ? words.missingLockedElsewhere : words.missing
+  if (state.kind === 'merged' && offBase && base)
+    return m().environment.worktree.mergedElsewhere(base, offBase.mainBranch)
   const word = state.kind === 'ahead' && ticketIsDone ? words.ticketDone(state.commits) : worktreeStateWord(state)
   const moved = behind && BEHIND_SHOWN.has(state.kind) ? words.baseAhead(behind) : ''
   return [word, moved].filter(Boolean).join(' · ')

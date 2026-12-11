@@ -96,4 +96,11 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     const entry = menuEntries(worktreeMenuCommands, en, worktree(), 'win32').find(({ id }) => id === 'worktree-remove')
     expect(entry).toMatchObject({ label: 'Remove worktree …', danger: true })
   })
+
+  it('zusammengeführt neben der Basis: statt „Aufräumen“ „Worktree entfernen …“ (Q39)', () => {
+    const state = worktree({ merged: true, mergedElsewhere: true, folderRemovable: true })
+    const entries = ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))
+    expect(entries).not.toContain('worktree-clean-up')
+    expect(enabled(state)).toContain('worktree-remove')
+  })
 })

@@ -208,6 +208,31 @@ describe('watchWorktrees', () => {
     ])
   })
 
+  it('steht der Hauptordner nicht auf der gemerkten Basis, sagt die Sicht es mit seinem Branch (worktree-management/18, Q39)', async () => {
+    const { memory } = memoryData({
+      '/repo': {
+        '/repo.worktrees/daneben': { owner: { kind: 'none' }, base: 'develop' },
+        '/repo.worktrees/auf-basis': { owner: { kind: 'none' }, base: 'main' }
+      }
+    })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([
+        { path: '/repo.worktrees/daneben', branch: 'minimap/session-1' },
+        { path: '/repo.worktrees/auf-basis', branch: 'minimap/session-2' }
+      ]),
+      status: CLEAN,
+      countCommits: gitOutput('0\n')
+    })
+    const files = folders('/repo', '/repo.worktrees/daneben', '/repo.worktrees/auf-basis')
+    const { first } = await firstShown({ cli, files, memory })
+    expect(first.map(({ path, offBase }) => [path, offBase])).toEqual([
+      ['/repo.worktrees/daneben', { mainBranch: 'main' }],
+      ['/repo.worktrees/auf-basis', undefined]
+    ])
+  })
+
   it('der beim Anlegen gemerkte Besitzer gilt vor dem Branch mit Zusatz (worktree-management/04)', async () => {
     const { memory } = memoryData({
       '/repo': { '/repo.worktrees/board-2': { owner: { kind: 'feature', feature: 'board' }, base: 'main' } }
