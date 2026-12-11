@@ -281,15 +281,15 @@ nordlicht(({ openProject, startPage }) => {
     expect(await keptShells()).toEqual(shells)
 
     await page().reload()
-    await openWorkspace()
     await expect(currentName()).toContainText(compactView)
+    await openWorkspace()
     await expect(fileEditor(2)).toHaveValue('Zweite Datei')
     expect(await keptShells()).toEqual(shells)
 
     await restartApp()
     await openProject()
-    await openWorkspace()
     await expect(currentName()).toContainText(compactView)
+    await openWorkspace()
     await expect(fields()).toHaveCount(3)
     await expect(find('.empty-pane', field(1))).toContainText('Gespeichertes Terminal nicht verfügbar')
     await expect(find('button.choose-terminal', field(1))).toBeEnabled()
