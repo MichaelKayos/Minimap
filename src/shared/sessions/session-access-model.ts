@@ -46,6 +46,7 @@ export type AttemptPhase = 'starts' | 'resumes' | 'stop' | 'lookup' | 'check' | 
 export interface Attempt {
   readonly sessionId: SessionId
   readonly owner: number
+  readonly connection?: string
   /** Die Nummer im Lebenszyklus der Terminals: Größen bis zum Start gelten dort. */
   readonly token: number
   readonly phase: AttemptPhase
@@ -118,6 +119,7 @@ export type AccessEvent =
       readonly attempt: number
       readonly sessionId: SessionId
       readonly owner: number
+      readonly connection?: string
       readonly environment?: string
       readonly folders?: readonly string[]
     }
@@ -140,6 +142,13 @@ export type AccessEvent =
     }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
   | { readonly type: 'attach-end'; readonly attempt: number }
+  /** Die Oberfläche hat diese Verbindung abgebaut, bevor sie eine PTY bekam. */
+  | {
+      readonly type: 'attach-cancel'
+      readonly sessionId: SessionId
+      readonly owner: number
+      readonly connection: string
+    }
   /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen); `reload`: Es lädt neu, seine Shells bleiben (terminal/48). */
   | { readonly type: 'window-gone'; readonly owner: number; readonly reload?: true }
 

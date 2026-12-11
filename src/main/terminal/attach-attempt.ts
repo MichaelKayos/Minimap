@@ -50,6 +50,18 @@ interface AttemptParts {
 /** Ohne Fehler nicht angehängt. */
 const notAttached: AttachSessionResult = { ok: true, attached: false }
 
+/** Ein schon offenes Terminal zählt nur für die Verbindung, der es gehört. */
+export function attachAdmission(
+  effects: readonly AccessEffect[],
+  differentConnection: boolean,
+  busy: () => Failure
+): AttachSessionResult | undefined {
+  if (!effects.some((effect) => effect.kind === 'attach-admitted')) return undefined
+  const refused = effects.find((effect) => effect.kind === 'refused')
+  if (refused?.reason === 'ending' || (!refused && differentConnection)) return { ok: false, failure: busy() }
+  return refused ? notAttached : { ok: true, attached: true }
+}
+
 /**
  * Die Schritte des Anhängens `attempt` und sein Ergebnis. `attached: false`:
  * ohne Fehler nicht angehängt; ein `Failure` eines Schritts wird das Ergebnis.

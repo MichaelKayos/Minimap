@@ -2,26 +2,17 @@ import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
 
 /**
  * Was ein Terminal nach `terminal.attach` tut. Ist es inzwischen weg (etwa nach
- * „Neu verbinden“, das ein neues baut), tut es nichts mehr: Sonst führte ein altes
- * Anhängen ins andere Fenster oder meldete die Session als gescheitert, während
- * der neue Versuch läuft (Nachlauf 02).
+ * „Neu verbinden“, das ein neues baut), räumt es nur seine zugesagte Verbindung
+ * auf. Ein alter Versuch darf weder das Fenster wechseln noch einen Fehler melden.
  */
 type AttachOutcome = 'attached' | 'elsewhere' | 'failed'
-type AttachFollowUp = 'fit' | 'leave' | 'fail' | 'nothing'
+type AttachFollowUp = 'fit' | 'leave' | 'fail' | 'detach' | 'nothing'
 
 export function attachFollowUp(outcome: AttachOutcome, unmounted: boolean): AttachFollowUp {
-  if (unmounted) return 'nothing'
+  if (unmounted) return outcome === 'attached' ? 'detach' : 'nothing'
   if (outcome === 'attached') return 'fit'
   if (outcome === 'elsewhere') return 'leave'
   return 'fail'
-}
-
-/**
- * Endet das gerade zugesagte `attach` gleich wieder? Ja, wenn das Terminal inzwischen abgebaut ist
- * und kein neues Terminal derselben Session im Fenster offen ist (terminal/28).
- */
-export function orphanedAttach(attached: boolean, unmounted: boolean, stillOpen: boolean): boolean {
-  return attached && unmounted && !stillOpen
 }
 
 /**

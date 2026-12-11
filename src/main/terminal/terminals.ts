@@ -28,7 +28,7 @@ import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
-import { attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
+import { attachAdmission, attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
 import { createScreenRequests } from './screen-requests'
 import {
   forgetUnknown,
@@ -167,14 +167,13 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       forget: () => attempts.delete(attempt),
       busy: detachIncomplete,
       admit(target, generation) {
+        const existing = attachedRuntime(sessionId)
         const effects = dispatch({ type: 'attach-admit', attempt, generation, size }, (effect) =>
           openAttachPty(ptyParts, target, { ...effect, connection: steps.connection }, asking, dispatchTerminal)
         )
-        if (!effects.some((effect) => effect.kind === 'attach-admitted')) return undefined
-        const refused = effects.find((effect) => effect.kind === 'refused')
-        return refused?.reason === 'ending'
-          ? { ok: false, failure: detachIncomplete() }
-          : { ok: true, attached: !refused }
+        const otherConnection =
+          existing?.owner.id === asking.id && steps.connection !== undefined && existing.connection !== steps.connection
+        return attachAdmission(effects, otherConnection, detachIncomplete)
       }
     })
     attempts.set(attempt, run)
@@ -183,6 +182,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       attempt,
       sessionId,
       owner: asking.id,
+      ...(steps.connection !== undefined && { connection: steps.connection }),
       ...(steps.environment !== undefined && {
         environment: steps.environment,
         folders: worktreeRootsOf(steps.environment)
@@ -358,7 +358,11 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       dispatchTerminal({ type: 'write', sessionId, owner: owner.id, data })
     },
     /** Das Fenster baut das Terminal ab, auf Wunsch zur neuen ID `movedTo` (siehe `terminal.detach`). */
-    detachTerminal(sessionId: SessionId, owner: Page, movedTo?: SessionId): void {
+    detachTerminal(sessionId: SessionId, owner: Page, movedTo?: SessionId, connection?: string): void {
+      if (connection !== undefined) {
+        dispatch({ type: 'attach-cancel', sessionId, owner: owner.id, connection })
+        if (attachedRuntime(sessionId)?.connection !== connection) return
+      }
       dispatchTerminal({ type: 'detach', sessionId, owner: owner.id, ...(movedTo !== undefined && { movedTo }) })
     },
     /** Nach `/clear` (`clearedFrom`): Das `attach` der alten ID endet, bevor eines für `movedTo` startet (terminal/32). */

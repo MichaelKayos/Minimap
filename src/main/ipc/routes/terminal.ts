@@ -109,7 +109,8 @@ export function routeTerminal(router: AppRouter, dependencies: TerminalDependenc
     attach: (input, sender) => timeOperation('terminal:attach', () => attach(input, sender, dependencies)),
     write: ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender),
     resize: ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender),
-    detach: ({ sessionId, movedTo }, sender) => terminals.detachTerminal(sessionId, sender, movedTo),
+    detach: ({ sessionId, movedTo, connection }, sender) =>
+      terminals.detachTerminal(sessionId, sender, movedTo, connection),
     sendScreen: ({ requestId, screen }, sender) => terminals.terminalScreenReceived(requestId, screen, sender)
   })
 }

@@ -213,7 +213,7 @@ function advanceAll(state: SessionAccess, phase: AttemptPhase): AccessStep {
 
 function attachBegin(
   state: SessionAccess,
-  { attempt: id, sessionId, owner, environment, folders = [] }: Of<'attach-begin'>
+  { attempt: id, sessionId, owner, connection, environment, folders = [] }: Of<'attach-begin'>
 ): AccessStep {
   // Die Größe, die während des Wartens kommt, gilt beim Start der PTY.
   const starting = nextTerminals(state.terminals, { type: 'attach-starting', sessionId, owner })
@@ -229,6 +229,7 @@ function attachBegin(
   const attempt: Attempt = {
     sessionId,
     owner,
+    ...(connection !== undefined && { connection }),
     token,
     phase: 'starts',
     starts,
@@ -485,6 +486,12 @@ const handlers: Handlers = {
   checked,
   'attach-admit': admit,
   'attach-end': attachEnd,
+  'attach-cancel': (state, { sessionId, owner, connection }) =>
+    denyAttempts(
+      state,
+      'gone',
+      (attempt) => attempt.sessionId === sessionId && attempt.owner === owner && attempt.connection === connection
+    ),
   'window-gone': windowGone
 }
 
