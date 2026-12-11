@@ -101,4 +101,16 @@ describe('Halb angelegter Worktree beim Start (worktree-management/17)', () => {
     expect(worktreeStep()?.state).toBe('failed')
     expect(terminals.newSession?.build.gitMessage).toBe('fatal: invalid reference: nope')
   })
+
+  it('auch der Schnellstart mit vorbereitetem Auftrag (worktree-management/21) zeigt „Entfernen“ und „Erneut anlegen“', async () => {
+    api.newSession.start.mockResolvedValueOnce(incomplete)
+    api.git.removeWorktree.mockResolvedValueOnce({ ok: true })
+    await newSessions.startPrepared(async () => ({ request }))
+    expect(worktreeStep()?.state).toBe('incomplete')
+    expect(terminals.newSession?.incomplete).toBe(half)
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
+    await newSessions.removeIncomplete(true)
+    expect(api.git.removeWorktree).toHaveBeenCalledWith({ path: half })
+    expect(api.newSession.start).toHaveBeenCalledTimes(2)
+  })
 })
