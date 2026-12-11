@@ -16,7 +16,7 @@ import { NEW_WORKTREE, NO_WORKTREE, type StartSubject } from '../../sessions/wor
 import { worktreeStateAt } from '../../sessions/worktree-facts'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
-import AppIcon from '../ui/AppIcon.vue'
+import WorktreeSwitchLabel from './WorktreeSwitchLabel.vue'
 
 const props = defineProps<{
   subject: StartSubject
@@ -58,10 +58,7 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
       :disabled="disabled || !worktrees.available"
       @change="worktrees.toggle(subject, worktreeDefault)"
     />
-    <AppIcon name="branch" />
-    <span v-if="name" class="switch-name truncate">{{ name }}</span>
-    <span v-if="state" class="switch-state">· {{ state }}</span>
-    <template v-else>{{ unavailable ?? words.label }}</template>
+    <WorktreeSwitchLabel :name="name" :state="state" :word="unavailable ?? words.label" />
   </label>
   <button
     v-else
@@ -72,10 +69,7 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
     :disabled="disabled || !worktrees.available"
     @click="worktrees.toggle(subject, worktreeDefault)"
   >
-    <AppIcon name="branch" />
-    <span v-if="name" class="switch-name truncate">{{ name }}</span>
-    <span v-if="state" class="switch-state">· {{ state }}</span>
-    <template v-else>{{ unavailable ?? words.label }}</template>
+    <WorktreeSwitchLabel :name="name" :state="state" :word="unavailable ?? words.label" />
   </button>
 </template>
 
@@ -85,12 +79,6 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
   align-items: center;
   gap: 5px;
   min-width: 0;
-}
-
-.worktree-switch .ui-icon {
-  flex: none;
-  width: 13px;
-  height: 13px;
 }
 
 /* Als Kästchen: ruhig wie eine Zeile im Dialog, ohne Rahmen eines Knopfs. */
@@ -122,17 +110,5 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
 
 .worktree-switch[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent);
-}
-
-/* Der Zustand neben dem Namen, ungekürzt und ruhig. */
-.switch-state {
-  flex: none;
-  color: var(--muted);
-}
-
-/* Der Name in Mono wie im Reiter „Worktrees“; lange Namen gekürzt, der volle im zugänglichen Namen. */
-.switch-name {
-  max-width: 190px;
-  font-family: var(--mono);
 }
 </style>

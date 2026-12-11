@@ -59,3 +59,11 @@ describe('WorktreeSwitch: Zustand des vorgewählten Worktrees', () => {
     expect(wrapper.find('.switch-state').exists()).toBe(false)
   })
 })
+
+describe('WorktreeSwitch: ohne bekannten Zustand', () => {
+  it('nur der Name, kein Wort „Worktree“ dahinter', async () => {
+    const wrapper = await entry([view({ state: null })])
+    expect(wrapper.get('button').text()).toBe('07-slug')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Worktree 07-slug')
+  })
+})
