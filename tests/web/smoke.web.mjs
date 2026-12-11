@@ -111,7 +111,7 @@ test('Detailansicht aus der Übersicht oder Seitenleiste und zurück zum Workspa
   await expect(detail.locator('section.field')).toBeVisible()
   await expect(workspace).toBeHidden()
   await page.getByRole('button', { name: /^Alle Sessions/ }).click()
-  await page.getByRole('button', { name: 'Workspace öffnen · 2 Felder' }).click()
+  await page.getByRole('button', { name: 'Workspace öffnen', exact: true }).click()
   await expect(workspace.locator('section.field')).toHaveCount(2)
   console_.expectQuiet()
 })
