@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P1. [Bestätigter Plan](../../terminal/research/terminal-session-p1-bedienung.md).
 
@@ -33,3 +33,5 @@ Titel in `shell-replay.ts` inkrementell vor der Pufferkürzung ermitteln. Die be
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+
+- 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.1 Nr. 1; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.

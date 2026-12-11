@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P2. [Bestätigter Plan](../../terminal/research/terminal-session-p2-leistung-und-aufmerksamkeit.md).
 
@@ -21,3 +21,5 @@ Die aktuelle Unterscheidung zwischen Claude-Dateilinks und Shell-Weblinks beibeh
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+
+- 2026-12-11, Triage im Integrations-Worktree: Entscheidung P2.2 Nr. 1–2; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.

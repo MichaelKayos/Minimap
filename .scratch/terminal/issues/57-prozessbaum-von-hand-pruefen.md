@@ -1,6 +1,6 @@
 # 57: Prozessbaum mit echter App von Hand prüfen
 
-**What to build:** Auf macOS und mit dem Windows-Paket von Hand bestätigen, dass nach dem Schließen eines Terminals kein Prozess aus ihm überlebt und der Hintergrunddienst von Claude Code unberührt bleibt (Zusage aus `terminal/25`, ADR 0018).
+**What to build:** Mit den installierten Paketen für macOS Apple Silicon und Windows x64 von Hand bestätigen, dass nach dem Schließen eines Terminals kein Prozess aus ihm überlebt und der Hintergrunddienst von Claude Code unberührt bleibt (Zusage aus `terminal/25`, ADR 0018).
 
 **Type:** task
 
@@ -16,7 +16,9 @@ Plan: [Shell](../specs/shell.md), Entscheidung 15. ADR: [0018](../../../docs/adr
 - [ ] macOS: In einer Session `npm run dev` (oder `sleep 600 &` mit `trap '' HUP`) starten, die Kachel schließen; `ps -A -o pid,pgid,tty,command` zeigt nach 2 s keinen Nachkommen von `claude attach` am Terminal mehr (Session-Terminals beenden nur ihre Nachkommen, entschieden 2026-12-10; in einer Shell dasselbe für alles am Terminal). Der Dienst `claude daemon` und andere Sessions laufen weiter. Ergebnis mit Zahlen im Ticket.
 - [ ] macOS: Beenden der App mit offener Session und laufendem Job; danach lebt kein Prozess aus dem Terminal.
 - [ ] macOS: Im Start-Terminal eine neue Session mit `claude --bg` starten und das Start-Terminal schließen, sobald die Session läuft; danach eine Kachel dieser Session öffnen und schließen. `claude daemon run` und die Sessions im Hintergrund laufen danach weiter (`ps -A -o pid,ppid,pgid,tty,command`, vorher und 2 s danach). Session- und Start-Terminals beenden nur ihre Nachkommen am Terminal (`tree: 'descendants'`, entschieden 2026-12-10); das prüft, dass der Dienst nicht als Nachkomme am Terminal hängt.
-- [ ] Windows, gebautes Paket (`npm run build:win`): `main.log` nennt beim Start `jobObject: geladen`; ein Kind mit `detached` (etwa `start /b` in einer Shell oder `node -e` mit `spawn(…, { detached: true })`) endet 1 s nach dem Schließen. `claude daemon` läuft weiter.
+- [ ] Windows x64, installiertes Paket (`npm run build:win`): `main.log` nennt beim Start `jobObject: geladen`; ein Kind mit `detached` (etwa `start /b` in einer Shell oder `node -e` mit `spawn(…, { detached: true })`) endet 1 s nach dem Schließen. `claude daemon` läuft weiter.
+
+- [ ] Linux-Smoke ergänzend festhalten: Reload, Shell-Prozessbaum und Quit.
 
 ## Comments
 
