@@ -104,12 +104,12 @@ async function openShell(index) {
   return keptShells()
 }
 
-async function chooseSession(index) {
+async function chooseSession(index, heading = 'Session wählen') {
   await find('button.choose-session', field(index)).click()
-  const entry = find('[data-session]*=' + sessionTitles.review)
-  await entry.click()
-  const dialog = find('[role="dialog"]').filter({ has: page().getByText('In leerem Feld öffnen', { exact: true }) })
+  const dialog = page().getByRole('dialog', { name: heading, exact: true })
+  await find('[data-session]*=' + sessionTitles.review, dialog).click()
   await find('.placement button.primary', dialog).click()
+  await expect(dialog).not.toBeVisible()
   await expect(find('h1=' + sessionTitles.review, field(index))).toBeVisible()
 }
 
@@ -233,11 +233,10 @@ nordlicht(({ openProject, startPage }) => {
     await expect(find('.pane:not(.preview) .host', field(0))).toBeVisible()
     await expect(fields()).toHaveCount(3)
     await find('button.choose-terminal', field(1)).click()
-    await find('[data-shell="' + shells[0] + '"]').click()
-    const terminalPicker = find('[role="dialog"]').filter({
-      has: page().getByText('In leerem Feld öffnen', { exact: true })
-    })
+    const terminalPicker = page().getByRole('dialog', { name: 'Terminal wählen', exact: true })
+    await find('[data-shell="' + shells[0] + '"]', terminalPicker).click()
     await find('.placement button.primary', terminalPicker).click()
+    await expect(terminalPicker).not.toBeVisible()
     await expect(find('.shell-pane', field(1))).toBeVisible()
     expect(await keptShells()).toEqual(shells)
   })
@@ -331,7 +330,7 @@ nordlicht(({ openProject, startPage }) => {
     await openWorkspace()
     await chooseFile(0, original)
     await goTo('splitRight')
-    await chooseFile(1, second)
+    await chooseSession(1, 'In leerem Feld öffnen')
     const source = await field(1).getAttribute('data-pane')
     await find('button.pane-more', field(1)).focus()
     await keys(Key.Enter)
