@@ -1,6 +1,6 @@
 import { stringify } from 'yaml'
 import * as v from 'valibot'
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { profileIdSchema, type AgentProfile } from '../../shared/agent-inbox/model'
 import {
   inboxMetadataDir,
@@ -24,16 +24,24 @@ async function profileFolder(
   create: boolean
 ): Promise<Refused | undefined> {
   for (const entry of [inboxMetadataDir, inboxProfileDir]) {
-    const kind = await files.kind(root, entry, { follow: false })
-    if (kind === 'folder') continue
-    if (typeof kind === 'string') return { reason: kind === 'link' ? 'outside' : 'not-a-file' }
-    if (!create || kind.reason !== 'missing') return kind
-
-    const made = await files.makeFolder(root, entry)
-    if (typeof made !== 'string') return made
-    if (made === 'exists' && (await files.kind(root, entry, { follow: false })) !== 'folder')
-      return { reason: 'outside' }
+    const refused = await ensureProfileFolder(files, root, entry, create)
+    if (refused) return refused
   }
+}
+
+async function ensureProfileFolder(
+  files: InboxProfileFiles,
+  root: AbsolutePath,
+  entry: EntryPath,
+  create: boolean
+): Promise<Refused | undefined> {
+  const kind = await files.kind(root, entry, { follow: false })
+  if (kind === 'folder') return
+  if (typeof kind === 'string') return { reason: kind === 'link' ? 'outside' : 'not-a-file' }
+  if (!create || kind.reason !== 'missing') return kind
+  const made = await files.makeFolder(root, entry)
+  if (typeof made !== 'string') return made
+  if (made === 'exists' && (await files.kind(root, entry, { follow: false })) !== 'folder') return { reason: 'outside' }
 }
 
 function sameProfile(text: string, id: string): AgentProfile | undefined {

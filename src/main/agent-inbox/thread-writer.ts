@@ -17,6 +17,7 @@ import { completeHandoff } from './handoff'
 
 type Files = Pick<EnvironmentFiles, 'kind' | 'makeFolder' | 'readText' | 'update' | 'remove' | 'checkReference'>
 type Message = v.InferOutput<typeof messageSchema>
+type LoadedThread = { path: EntryPath; thread: Thread; text: string; version: string }
 const metadata = childEntry(ROOT_ENTRY, '.minimap')
 const chats = childEntry(metadata, 'chats')
 const ignoreFile = childEntry(ROOT_ENTRY, '.gitignore')
@@ -113,9 +114,7 @@ async function loadThread(
   root: AbsolutePath,
   folder: EntryPath,
   id: string
-): Promise<
-  { path: EntryPath; thread: Thread; text: string; version: string } | Extract<ChatWriteResult, { reason: string }>
-> {
+): Promise<LoadedThread | Extract<ChatWriteResult, { reason: string }>> {
   if (!(await safeFolders(files, root, folder))) return outside
   const path = childEntry(folder, 'thread.md')
   if ((await files.kind(root, path, { follow: false })) !== 'file') return outside
@@ -146,10 +145,29 @@ async function publishMessage(files: Files, root: AbsolutePath, message: Message
   if (!folder) return { reason: 'invalid-fields' }
   const current = await loadThread(files, root, folder, message.threadId)
   if ('reason' in current) return current
-  if (current.thread.lifecycle === 'archived') return { reason: 'archived' }
-  if (!recipientsAllowed(message, current.thread)) return { reason: 'invalid-recipients' }
-  if (!(await safeReferences(files, root, message.references))) return { reason: 'unsafe-reference' }
-  if (message.replyTo && !(await hasReply(files, root, folder, message))) return { reason: 'invalid-fields' }
+  const refused = await publicationProblem(files, root, folder, message, current.thread)
+  return refused ?? putMessageOnce(files, root, folder, message)
+}
+
+async function publicationProblem(
+  files: Files,
+  root: AbsolutePath,
+  folder: EntryPath,
+  message: Message,
+  thread: Thread
+) {
+  if (thread.lifecycle === 'archived') return { reason: 'archived' } as const
+  if (!recipientsAllowed(message, thread)) return { reason: 'invalid-recipients' } as const
+  if (!(await safeReferences(files, root, message.references))) return { reason: 'unsafe-reference' } as const
+  if (message.replyTo && !(await hasReply(files, root, folder, message))) return { reason: 'invalid-fields' } as const
+}
+
+async function putMessageOnce(
+  files: Files,
+  root: AbsolutePath,
+  folder: EntryPath,
+  message: Message
+): Promise<ChatWriteResult> {
   const result = await putMessage(files, root, folder, message)
   if (!('reason' in result) || result.reason !== 'exists') return result
   const path = childEntry(folder, `${message.id}.md`)
@@ -181,12 +199,10 @@ async function ensureChatDirectory(
   }
 }
 
-async function createChat(files: Files, root: AbsolutePath, input: NewChatInput): Promise<ChatWriteResult> {
-  const id = randomUUID()
-  const message = localMessage(randomUUID(), id, input)
+function localThread(input: NewChatInput, message: Message): Thread {
   const title = input.title?.trim() || (input.body.trim().split('\n')[0] ?? '').trim().slice(0, 1000)
-  const thread: Thread = {
-    id,
+  return {
+    id: message.threadId,
     title,
     createdAt: message.createdAt,
     createdBy: owner,
@@ -196,6 +212,12 @@ async function createChat(files: Files, root: AbsolutePath, input: NewChatInput)
     references: message.references,
     body: ''
   }
+}
+
+async function createChat(files: Files, root: AbsolutePath, input: NewChatInput): Promise<ChatWriteResult> {
+  const id = randomUUID()
+  const message = localMessage(randomUUID(), id, input)
+  const thread = localThread(input, message)
   const folder = folderFor(id)
   if (!folder || !v.is(threadSchema, thread) || !validMessage(message)) return { reason: 'invalid-fields' }
   if (!(await safeReferences(files, root, thread.references))) return { reason: 'unsafe-reference' }
@@ -203,13 +225,23 @@ async function createChat(files: Files, root: AbsolutePath, input: NewChatInput)
   if (unavailable) return unavailable
   const text = threadText(thread)
   if (!fits(text) || !fits(messageText(message))) return { reason: 'too-large' }
+  return publishNewChat(files, root, folder, message, text)
+}
+
+async function publishNewChat(
+  files: Files,
+  root: AbsolutePath,
+  folder: EntryPath,
+  message: Message,
+  text: string
+): Promise<ChatWriteResult> {
   const made = await files.makeFolder(root, folder)
   if (made !== 'created') return typeof made === 'string' ? { reason: made } : made
   const result = await putMessage(files, root, folder, message)
   if ('reason' in result) return result
   // Erst die atomar geschriebene Metadatei macht den vollständigen Chat sichtbar.
   const written = await files.update(root, childEntry(folder, 'thread.md'), () => text, { expect: 'absent' })
-  return 'reason' in written ? written : { ok: true, id }
+  return 'reason' in written ? written : { ok: true, id: message.threadId }
 }
 
 async function changeChat(
@@ -221,11 +253,18 @@ async function changeChat(
   if (!folder) return { reason: 'invalid-fields' }
   const current = await loadThread(files, root, folder, threadId)
   if ('reason' in current) return current
-  if (change.kind === 'delete') {
-    if (current.thread.lifecycle !== 'archived') return { reason: 'not-archived' }
-    const result = await files.remove(root, folder, { recursive: true })
-    return typeof result === 'string' ? { ok: true, id: threadId } : result
-  }
+  if (change.kind !== 'delete') return updateThreadMetadata(files, root, current, change)
+  if (current.thread.lifecycle !== 'archived') return { reason: 'not-archived' }
+  const result = await files.remove(root, folder, { recursive: true })
+  return typeof result === 'string' ? { ok: true, id: threadId } : result
+}
+
+async function updateThreadMetadata(
+  files: Files,
+  root: AbsolutePath,
+  current: LoadedThread,
+  change: Exclude<ChangeChat['change'], { kind: 'delete' }>
+): Promise<ChatWriteResult> {
   const head = splitHead(current.text)
   if (!head) return { reason: 'invalid-fields' }
   const field = change.kind === 'rename' ? 'title' : 'lifecycle'
@@ -235,7 +274,7 @@ async function changeChat(
   const text = `---\n${String(document)}---\n${head.body}`
   if (!fits(text)) return { reason: 'too-large' }
   const result = await files.update(root, current.path, () => text, { expect: { version: current.version } })
-  return 'reason' in result ? result : { ok: true, id: threadId }
+  return 'reason' in result ? result : { ok: true, id: current.thread.id }
 }
 
 const ignoreLine = '/.minimap/chats/'

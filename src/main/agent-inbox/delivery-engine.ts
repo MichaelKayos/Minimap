@@ -214,17 +214,10 @@ export class DeliveryEngine {
   }
 
   private async pump(): Promise<void> {
-    if (
-      !this.enabled ||
-      !this.journal.available ||
-      this.input.checkout === undefined ||
-      this.journal.settings.paused ||
-      this.active.size >= this.journal.settings.concurrent
-    )
-      return
+    if (!this.hasCapacity() || this.input.checkout === undefined || this.journal.settings.paused) return
     const inspected = new Set<string>()
     let authChecked = false
-    while (this.enabled && this.journal.available && this.active.size < this.journal.settings.concurrent) {
+    while (this.hasCapacity()) {
       const row = nextCandidate(
         this.journal,
         (id) => this.input.profile(id),
@@ -234,25 +227,33 @@ export class DeliveryEngine {
       )
       if (!row) return
       inspected.add(row.id)
-      if (!this.input.canDeliver(row, this.journal)) {
-        await this.set(row, 'canceled', 'source-changed')
-        continue
-      }
-      const limit = chainLimit(row, this.journal.deliveries.values(), this.journal.settings, this.now())
-      if (limit) {
-        await this.set(row, 'blocked', limit)
+      const refusal = this.startRefusal(row)
+      if (refusal) {
+        await this.set(row, refusal === 'source-changed' ? 'canceled' : 'blocked', refusal)
         continue
       }
       if (!authChecked) {
         authChecked = true
-        const current = await readProviderStatus(this.runtime.provider)
-        if (this.authStatus !== current) {
-          this.authStatus = current
-          this.changed()
-        }
+        await this.refreshAuthStatus()
       }
       await this.tryStart(row)
     }
+  }
+
+  private hasCapacity(): boolean {
+    return this.enabled && this.journal.available && this.active.size < this.journal.settings.concurrent
+  }
+
+  private startRefusal(row: DeliveryRecord): DeliveryReason | undefined {
+    if (!this.input.canDeliver(row, this.journal)) return 'source-changed'
+    return chainLimit(row, this.journal.deliveries.values(), this.journal.settings, this.now())
+  }
+
+  private async refreshAuthStatus(): Promise<void> {
+    const current = await readProviderStatus(this.runtime.provider)
+    if (this.authStatus === current) return
+    this.authStatus = current
+    this.changed()
   }
 
   private async tryStart(original: DeliveryRecord): Promise<void> {

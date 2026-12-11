@@ -4,6 +4,27 @@ import { authorized, routeRecipients, transition } from './delivery-policy'
 
 type Chat = InboxSnapshot['threads'][number]
 type DeliverySource = { thread: Chat; message: InboxMessage }
+type Checkout = Exclude<InboxSnapshot['checkout'], undefined>
+type DeliveryPlan = {
+  checkout: Checkout
+  rooted: ReadonlySet<string>
+  prior: DeliveryJournal['deliveries']
+  id: () => string
+  now: number
+}
+
+function opensChain(message: InboxMessage): boolean {
+  if (!message.isNew || message.from !== 'human:owner') return false
+  if (message.id === message.correlationId) return true
+  const activates = message.questionAction === 'answer' || message.questionAction === 'forward'
+  return message.expectsResponse && Boolean(message.replyTo) && activates
+}
+
+function initialState(permitted: boolean, activation?: InboxSnapshot['profiles'][number]['activation']) {
+  if (!permitted) return { status: 'canceled', reason: 'unauthorized' } as const
+  if (activation === 'manual') return { status: 'awaiting_approval', reason: 'manual' } as const
+  return { status: 'queued' } as const
+}
 
 export class DeliveryInput {
   readonly messages = new Map<string, DeliverySource>()
@@ -66,63 +87,66 @@ export class DeliveryInput {
   async reconcile(journal: DeliveryJournal, id: () => string, now: number): Promise<void> {
     const checkout = this.checkout
     if (checkout === undefined) return
-    const newRoots = new Set(
-      [...this.messages.values()]
-        .map(({ message }) => message)
-        .filter(
-          (message) =>
-            message.isNew &&
-            message.from === 'human:owner' &&
-            (message.id === message.correlationId ||
-              (message.expectsResponse &&
-                !!message.replyTo &&
-                (message.questionAction === 'answer' || message.questionAction === 'forward')))
-        )
-        .map(({ correlationId }) => correlationId)
-    )
-    const seeds = [...newRoots].filter((id) => !journal.seeds.has(id)).map((id) => ({ id, checkout }))
-    const changes: DeliveryRecord[] = this.recoverRows(journal, now)
-    const seen = new Set(
-      [...journal.deliveries.values()].map(({ messageId, recipient }) => messageId + ':' + recipient)
-    )
+    const seeds = this.newSeeds(journal.seeds, checkout)
     const rooted = new Set(
       [...journal.seeds.values(), ...seeds].filter((seed) => seed.checkout === checkout).map((seed) => seed.id)
     )
-    for (const { message, thread } of this.messages.values()) {
+    const recovered = this.recoverRows(journal, now)
+    const planned = this.planDeliveries({ checkout, rooted, prior: journal.deliveries, id, now })
+    const deliveries = [...recovered, ...planned]
+    if (seeds.length || deliveries.length) await journal.append({ seeds, deliveries })
+  }
+
+  private newSeeds(known: DeliveryJournal['seeds'], checkout: Checkout) {
+    const roots = new Set<string>()
+    for (const { message } of this.messages.values()) {
+      if (opensChain(message) && !known.has(message.correlationId)) roots.add(message.correlationId)
+    }
+    return [...roots].map((id) => ({ id, checkout }))
+  }
+
+  private planDeliveries(plan: DeliveryPlan): DeliveryRecord[] {
+    const seen = new Set([...plan.prior.values()].map(({ messageId, recipient }) => messageId + ':' + recipient))
+    const deliveries: DeliveryRecord[] = []
+    for (const source of this.messages.values()) {
+      const { message, thread } = source
       if (!message.isNew) continue
       for (const recipient of routeRecipients(message, thread)) {
         const key = message.id + ':' + recipient
         if (seen.has(key)) continue
         seen.add(key)
-        const profile = this.profile(recipient)
-        const permitted =
-          rooted.has(message.correlationId) &&
-          authorized(message, thread, profile, this.profiles, journal.deliveries.values(), checkout)
-        const manual = profile?.activation === 'manual'
-        changes.push({
-          id: id(),
-          responseId: id(),
-          threadId: thread.id,
-          messageId: message.id,
-          recipient,
-          status: !permitted ? 'canceled' : manual ? 'awaiting_approval' : 'queued',
-          reason: !permitted ? 'unauthorized' : manual ? 'manual' : undefined,
-          attempt: 0,
-          updatedAt: now,
-          checkout,
-          correlationId: message.correlationId,
-          fingerprint: message.fingerprint,
-          history: thread.messages
-            .slice(0, thread.messages.indexOf(message))
-            .slice(-49)
-            .map(({ id, fingerprint }) => ({ id, fingerprint })),
-          delegated: message.from.startsWith('agent:'),
-          round: message.round === true || thread.mode === 'round',
-          approved: false
-        })
+        deliveries.push(this.newDelivery(source, recipient, plan))
       }
     }
-    if (seeds.length || changes.length) await journal.append({ seeds, deliveries: changes })
+    return deliveries
+  }
+
+  private newDelivery({ message, thread }: DeliverySource, recipient: string, plan: DeliveryPlan): DeliveryRecord {
+    const { checkout, rooted, prior, id, now } = plan
+    const profile = this.profile(recipient)
+    const permitted =
+      rooted.has(message.correlationId) && authorized(message, thread, profile, this.profiles, prior.values(), checkout)
+    const history = thread.messages
+      .slice(0, thread.messages.indexOf(message))
+      .slice(-49)
+      .map(({ id, fingerprint }) => ({ id, fingerprint }))
+    return {
+      id: id(),
+      responseId: id(),
+      threadId: thread.id,
+      messageId: message.id,
+      recipient,
+      ...initialState(permitted, profile?.activation),
+      attempt: 0,
+      updatedAt: now,
+      checkout,
+      correlationId: message.correlationId,
+      fingerprint: message.fingerprint,
+      history,
+      delegated: message.from.startsWith('agent:'),
+      round: message.round === true || thread.mode === 'round',
+      approved: false
+    }
   }
 
   private recoverRows(journal: DeliveryJournal, now: number): DeliveryRecord[] {

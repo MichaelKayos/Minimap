@@ -154,10 +154,25 @@ class Scan {
     if (!folder || !v.is(inboxIdSchema, found.name)) return
     const entries = await this.folder(folder)
     const messages = filesWithSuffix(entries).filter((entry) => entry.name !== 'thread.md')
+    this.rememberMessageNames(messages)
+    const thread = await this.threadMetadata(folder, found.name, entries)
+    if (!thread) return
+    const accepted: MessageCandidate[] = []
+    for (const message of messages) {
+      const candidate = await this.message(folder, found.name, message)
+      if (candidate) accepted.push(candidate)
+    }
+    this.result.threads.push({ ...thread, messages: accepted })
+  }
+
+  private rememberMessageNames(messages: FolderEntry[]): void {
     for (const message of messages) {
       const id = message.name.slice(0, -3)
       if (v.is(inboxIdSchema, id)) this.result.seenMessageIds.add(id)
     }
+  }
+
+  private async threadMetadata(folder: EntryPath, id: string, entries: FolderEntry[]): Promise<Thread | undefined> {
     const metadata = entries.find((entry) => entry.name === 'thread.md')
     const entry = childEntry(folder, 'thread.md')
     if (!metadata) {
@@ -166,17 +181,11 @@ class Scan {
     }
     const thread = await this.read(entry, 'thread', metadata, readThread)
     if (!thread) return
-    if (thread.value.id !== found.name) {
+    if (thread.value.id !== id) {
       this.problem(entry, 'thread', 'id-mismatch')
       return
     }
-    if (!(await this.safeReferences(entry, 'thread', thread.value))) return
-    const accepted: MessageCandidate[] = []
-    for (const message of messages) {
-      const candidate = await this.message(folder, found.name, message)
-      if (candidate) accepted.push(candidate)
-    }
-    this.result.threads.push({ ...thread.value, messages: accepted })
+    if (await this.safeReferences(entry, 'thread', thread.value)) return thread.value
   }
 }
 
