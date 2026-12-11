@@ -6,6 +6,7 @@ import { de } from '@src/shared/i18n/de'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.vue'
@@ -53,7 +54,7 @@ describe('SessionPicker', () => {
     const { wrapper } = mountPicker()
     const popup = wrapper.get('[role="dialog"]')
     expect(popup.attributes('aria-modal')).toBe('true')
-    expect(wrapper.get(`#${popup.attributes('aria-labelledby')}`).text()).toBe('Session daneben öffnen')
+    expect(wrapper.get(`#${popup.attributes('aria-labelledby')}`).text()).toBe('Daneben öffnen')
     expect(wrapper.find('.hint').exists()).toBe(false)
     expect(wrapper.findAll('article.card[data-session]').map((card) => card.attributes('data-session'))).toEqual([
       'other',
@@ -76,7 +77,7 @@ describe('SessionPicker', () => {
 
   it('sagt für ein leeres Feld, wenn keine Session wählbar ist, statt gesperrte Knöpfe zu zeigen', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[3]!], { mode: 'into' })
-    expect(wrapper.get('.selection').text()).toBe('Keine andere Session zum Öffnen.')
+    expect(wrapper.get('.selection').text()).toBe('Keine Session und kein Terminal zum Öffnen verfügbar.')
     expect(sideButtons(wrapper)).toHaveLength(0)
     expect(wrapper.get('button.cancel').text()).toBe('Schließen Esc')
     wrapper.unmount()
@@ -84,7 +85,7 @@ describe('SessionPicker', () => {
 
   it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/56)', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
-    expect(wrapper.get('.selection').text()).toBe('')
+    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
     expect(sideButtons(wrapper)).toHaveLength(4)
     wrapper.unmount()
   })
@@ -131,18 +132,18 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('ohne Session stehen nur die beiden neuen Karten da, ohne „Keine Session verfügbar.“', () => {
+  it('ohne Session stehen nur die beiden neuen Karten da, ohne „Keine Sessions oder Terminals vorhanden.“', () => {
     const { wrapper } = mountPicker([])
     expect(wrapper.findAll('article.card').map((card) => card.attributes('data-new'))).toEqual(['session', 'shell'])
-    expect(wrapper.text()).not.toContain('Keine Session verfügbar.')
+    expect(wrapper.text()).not.toContain('Keine Sessions oder Terminals vorhanden.')
     wrapper.unmount()
   })
 
   it('für ein leeres Feld bleibt alles, wie es war: keine neuen Karten, und es sagt, wenn keine Session da ist', () => {
     const { wrapper } = mountPicker([], { mode: 'into' })
     expect(wrapper.find('[data-new]').exists()).toBe(false)
-    expect(wrapper.get('#session-picker-heading').text()).toBe('Session für das leere Feld')
-    expect(wrapper.text()).toContain('Keine Session verfügbar.')
+    expect(wrapper.get('#session-picker-heading').text()).toBe('In leerem Feld öffnen')
+    expect(wrapper.text()).toContain('Keine Sessions oder Terminals vorhanden.')
     wrapper.unmount()
   })
 
@@ -263,14 +264,53 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('wählt eine Karte und gibt die Seiten frei, ohne ihren Titel unten zu wiederholen', async () => {
+  it('nennt die Wahl im Fuß des Dialogs und gibt die Seiten frei', async () => {
     const { wrapper } = mountPicker()
-    expect(wrapper.get('.selection').text()).toBe('')
+    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
     await card(wrapper, 'other').trigger('click')
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('.selection').text()).toBe('')
+    expect(wrapper.get('.selection').text()).toBe('Ausgewählt: Andere')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('öffnet ein bestehendes Terminal daneben, ohne ein neues zu starten', async () => {
+    const { wrapper, drag } = mountPicker()
+    const shells = useShellsStore()
+    const view = useViewStore()
+    shells.openNew()
+    const id = shells.shells[0]!.id
+    await view.navigate({ type: 'close', pane: view.activePane! })
+    shells.rename(id, 'Build')
+    await flushPromises()
+    const row = wrapper.get(`[data-shell="${id}"]`)
+    expect(row.text()).toContain('Build')
+    await row.trigger('click')
+    expect(wrapper.get('.selection').text()).toBe('Ausgewählt: Build')
+    await wrapper.get('button[data-edge="right"]').trigger('click')
+    expect(view.active?.content).toEqual({ kind: 'shell', shell: id })
+    expect(shells.shells).toHaveLength(1)
+    drag.openPicker()
+    await flushPromises()
+    expect(row.attributes('aria-disabled')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('setzt ein vorhandenes Terminal in ein leeres Feld', async () => {
+    const { wrapper, drag } = mountPicker([], { mode: 'into' })
+    const view = useViewStore()
+    const shells = useShellsStore()
+    shells.openNew()
+    const id = shells.shells[0]!.id
+    await view.navigate({ type: 'close', pane: view.activePane! })
+    await view.navigate({ type: 'split', edge: 'right' })
+    drag.openPicker(view.activePane, 'into')
+    await flushPromises()
+    await wrapper.get(`[data-shell="${id}"]`).trigger('click')
+    await wrapper.get('.placement .primary').trigger('click')
+    expect(view.active?.content).toEqual({ kind: 'shell', shell: id })
+    expect(shells.shells).toHaveLength(1)
     wrapper.unmount()
   })
 

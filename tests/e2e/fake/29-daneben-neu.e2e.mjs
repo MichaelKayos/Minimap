@@ -2,13 +2,47 @@
 // Seite mit Pfeiltaste; oder die Karte an einen Rand ziehen. Die Shell ist in der E2E
 // `tests/e2e/fixtures/fake-shell.cjs`. Den Start einer neuen Session an jeder Seite und die
 // Sperre ohne Claude Code prüfen die Unit-Tests (`drag.new.test.ts`, `SessionPicker.test.ts`).
-import { Key, expect, find, findAll, inPage, keys, pause, pointer, releaseInput, test } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  inPage,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
-import { sidebarTab } from './support/shared.mjs'
+import { goTo, sidebarTab } from './support/shared.mjs'
 
 nordlicht(({ openProject }) => {
+  test('„Daneben“ öffnet ein bestehendes Terminal, ohne einen zweiten Prozess zu starten', async () => {
+    await openProject()
+    await find('.new-actions button.new-terminal').click()
+    await expect(find('.shell-pane')).toBeVisible()
+    await waitUntil(async () => (await inPage(() => window.minimap.shell.kept())).length === 1)
+    const [shell] = await inPage(() => window.minimap.shell.kept())
+    expect(shell).toBeDefined()
+    await goTo('closePane')
+    await expect(find('.raster article.shell')).toBeVisible()
+
+    await sidebarTab('explorer').click()
+    await find('[role="treeitem"][title="README.md"]').click()
+    await find('.file-preview .split-session').click()
+    const terminal = find(`[data-shell="${shell?.shellId}"]`)
+    await expect(terminal).toHaveAttribute('aria-disabled', 'false')
+    await terminal.click()
+    await find('.placement button[data-edge="right"]').click()
+    await expect(findAll('section.field')).toHaveCount(2)
+    await expect(find('section.field.active .shell-pane')).toBeVisible()
+    expect((await inPage(() => window.minimap.shell.kept())).map(({ shellId }) => shellId)).toEqual([shell?.shellId])
+  })
+
   test('„Neues Terminal“ aus „Daneben“: mit Pfeiltaste unter das Feld, gezogen an den linken Rand', async () => {
-    const popup = () => find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
+    const popup = () => find('//*[@role="dialog"][.//h1[normalize-space(.)="Daneben öffnen"]]')
     const fields = () => findAll('section.field')
     const newCard = (what) => find(`[data-new="${what}"]`)
 

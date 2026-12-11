@@ -26,7 +26,8 @@ function webEntry(): Plugin {
   return {
     name: 'minimap-web-entry',
     transformIndexHtml: (html) =>
-      html.replace('src="/src/main.ts"', `src="/@fs/${entry.replaceAll('\\', '/').replace(/^\//, '')}"`)
+      // Nach einem Neustart hängt Vite `?t=…` an; der Einstieg muss trotzdem davor.
+      html.replace(/src="\/src\/main\.ts(\?[^"]*)?"/, `src="/@fs/${entry.replaceAll('\\', '/').replace(/^\//, '')}"`)
   }
 }
 

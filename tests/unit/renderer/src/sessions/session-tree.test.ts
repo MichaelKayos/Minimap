@@ -154,7 +154,7 @@ describe('Gruppen im Session-Baum', () => {
         session('fertig', { hostApp: 'vscode', status: 'ended' })
       ]
     })
-    expect(tree[0]).toMatchObject({ kind: 'hosted', needsYou: true })
+    expect(tree[0]).toMatchObject({ kind: 'hosted', activity: 'needs-you' })
     expect(ancestorKeys(tree, 's:fertig')).toEqual([HOSTED_KEY, `fold:${HOSTED_KEY}`])
   })
 
@@ -297,7 +297,7 @@ describe('Beendete im Session-Baum', () => {
         session('e1', { status: 'ended' }),
         session('l1', { status: 'running' }),
         session('e2', { status: 'ended' }),
-        session('l2', { status: 'free' })
+        session('l2', { status: 'running' })
       ]
     })
     expect(outline(tree)).toEqual([
@@ -370,39 +370,6 @@ describe('Beendete im Session-Baum', () => {
     expect(keys).not.toContain('s:alt')
     expect(keys).toContain('s:grenze')
     expect(keys).toEqual(expect.arrayContaining(['s:mit', 's:kind']))
-  })
-
-  it('needsYou an Überschriften gilt, wenn irgendeine Session darunter dich braucht', () => {
-    const tree = build({
-      sessions: [session('s1', { status: 'needs-you' }), session('s2')],
-      tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2'])],
-      features
-    })
-    expect(tree[0]).toMatchObject({ kind: 'feature', needsYou: true })
-    expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ needsYou: true })
-    expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ needsYou: false })
-  })
-
-  it('needsYou findet Sessions in einer Faltung und tiefer unten', () => {
-    // In der Faltung: eine beendete braucht dich nicht, aber der Status zählt, wie er ist.
-    const folded = build({ sessions: [session('e', { status: 'needs-you' }), session('x', { status: 'ended' })] })
-    expect(folded[0]).toMatchObject({ kind: 'loose', needsYou: true })
-
-    const deep = build({
-      sessions: [
-        session('a'),
-        session('b', { startedFrom: sid('a') }),
-        session('c', { startedFrom: sid('b'), status: 'needs-you' })
-      ],
-      tickets: [ticket('1', 'a', ['a'])],
-      features
-    })
-    expect(deep[0]).toMatchObject({ kind: 'ticket', needsYou: true })
-
-    const endedHidden = build({
-      sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: sid('a') })]
-    })
-    expect(endedHidden[0]).toMatchObject({ needsYou: false })
   })
 })
 
@@ -673,7 +640,7 @@ describe('Gruppe „Terminals“ (terminal/45)', () => {
   it('auch ohne Sessions steht die Gruppe da, und sie braucht nie dich', () => {
     const tree = build({ sessions: [session('w', { status: 'needs-you' })], shells })
     const group = find(tree, TERMINALS_KEY)
-    expect(group?.kind === 'terminals' && group.needsYou).toBe(false)
+    expect(group?.kind === 'terminals' && group.activity).toBeUndefined()
     expect(outline(build({ shells }))[0]).toBe(`terminals:${TERMINALS_KEY}`)
   })
 

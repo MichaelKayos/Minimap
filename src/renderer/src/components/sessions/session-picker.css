@@ -1,0 +1,218 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--backdrop);
+}
+
+/* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
+.dragging {
+  visibility: hidden;
+}
+
+/* Rahmen, Kopf und Leiste aus `modal-dialog` (dialogs.css); kein natives `<dialog>`,
+   dessen oberste Ebene beim Ziehen die Randzonen verdecken würde. */
+.popup {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  outline: none;
+  container-type: inline-size;
+}
+
+.grid {
+  min-height: 0;
+  padding: 12px 16px;
+  overflow: auto;
+}
+
+.new-choices {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.choice-group + .choice-group {
+  margin-top: 16px;
+}
+
+.choice-group h2 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 650;
+}
+
+.choice-list {
+  display: grid;
+  gap: 1px;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: grab;
+}
+
+.card.new {
+  min-height: 34px;
+  padding-inline: 10px;
+  background: var(--inset);
+  border-color: var(--line);
+}
+
+.card:not(.disabled):hover {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+
+.card[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.card:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Gesperrt ohne Deckkraft: Statusfarbe und Grund bleiben lesbar, nur die Fläche tritt zurück. */
+.card.disabled {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.card.disabled .title {
+  color: var(--muted);
+}
+
+/* Neues: Zeichen und Wort in einer Zeile, ohne Angaben darunter. */
+.card.new .title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Derselbe Punkt mit Wort wie auf der Kachel (F4). */
+.facts .status-word {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.facts .status-word::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.facts .status-word:empty::before {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .facts .status-word::before {
+    border: 1px solid CanvasText;
+  }
+}
+
+.facts {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.facts .folder {
+  max-width: 18ch;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+}
+
+.placement {
+  display: grid;
+  grid-template: 'selection selection' auto 'cancel actions' auto / minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  flex-shrink: 0;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.placement .cancel {
+  grid-area: cancel;
+  justify-self: start;
+}
+.placement .sides,
+.placement .primary {
+  grid-area: actions;
+}
+
+.selection {
+  grid-area: selection;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sides kbd {
+  min-width: 1ch;
+  text-align: center;
+}
+
+@container (max-width: 500px) {
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .choice-list .card {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .facts {
+    justify-content: flex-start;
+  }
+}

@@ -11,12 +11,14 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
 import { useStatusFilter } from '../../composables/use-status-filter'
+import { useMessages } from '../../composables/use-i18n'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
 import { hasId, rasterTiles, tileAction, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
 import { sessionsIn } from '../../sessions/worktree-list'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
+import { useSettingsStore } from '../../stores/settings'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
@@ -25,6 +27,8 @@ import NewSessionCard from './NewSessionCard.vue'
 import RasterTop from './RasterTop.vue'
 import RasterNotice from '../frame/RasterNotice.vue'
 import SessionTile from './SessionTile.vue'
+import SessionOverviewTable from './SessionOverviewTable.vue'
+import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
 import WorktreeEnded from './WorktreeEnded.vue'
 import type { SessionId } from '../../../../shared/brands'
@@ -41,6 +45,8 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const settings = useSettingsStore()
+const t = useMessages()
 const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const newSessions = useNewSessionStore()
@@ -72,6 +78,21 @@ const tiles = computed(() =>
 
 /** Statt aller Sessions die eines Worktrees oder des Hauptordners, im selben Raster (worktree-management/09). */
 const worktreeShown = computed(() => mainView.worktree)
+const tableMode = computed(() => !worktreeShown.value && settings.values.sessionsLayout === 'table')
+
+// Eine Wahl im anderen Fenster darf den Fokus nicht in einer ausgeblendeten Zeile lassen.
+watch(tableMode, async () => {
+  const previous = document.activeElement
+  if (!previous?.closest('.raster > article, .overview-table') || !overview.value?.contains(previous)) return
+  await nextTick()
+  if (document.activeElement === document.body || document.activeElement === previous) {
+    focusLayout()
+  }
+})
+
+function focusLayout(): void {
+  overview.value?.querySelector<HTMLElement>('.view-switch [aria-pressed="true"]')?.focus()
+}
 
 /** In der Ansicht eines Worktrees bleiben die Kacheln der anderen nur unsichtbar, samt Terminal. */
 function outsideWorktree(session: TileSession): boolean {
@@ -86,7 +107,7 @@ const newSessionWorktree = computed(() => newSessionWorktreeOf(worktreeShown.val
 /** Die Sessions sind gelesen, und keine steht im Raster. */
 const rasterEmpty = computed(() => !!store.sessions && !tiles.value.length && !shells.shells.length)
 /** Der Hinweis zum leeren Raster, nicht in der Ansicht eines Worktrees. */
-const noticeEmpty = computed(() => !worktreeShown.value && !tiles.value.length)
+const noticeEmpty = computed(() => !worktreeShown.value && !tiles.value.length && !shells.shells.length)
 /** Die beendeten Sessions des gezeigten Worktrees, unter seinem Raster. */
 const endedInWorktree = computed(() => (worktreeShown.value ? sessionsIn(store.ended, worktreeShown.value.path) : []))
 
@@ -125,7 +146,7 @@ function rememberOverviewFocus(event: FocusEvent): void {
 
 /** Zurück im Raster: der Fokus dorthin, wo er zuletzt war, sonst auf die Überschrift. */
 function restoreFocus(): void {
-  if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
+  if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.closest('.filtered-out, :disabled')) {
     overviewFocus.focus()
   } else rasterTop.value?.focusHeading()
 }
@@ -157,6 +178,8 @@ const {
   clear: clearFilter,
   filteredOut
 } = useStatusFilter(() => counts.value)
+const visibleTiles = computed(() => tiles.value.filter(({ session }) => !tileHidden(session)))
+const visibleShells = computed(() => (statusFilter.value ? [] : shells.shells))
 /** „Alle zeigen“ hebt den Filter auf; der Fokus geht an den Zähler, der ihn gesetzt hatte (F14). */
 async function showAll(): Promise<void> {
   const status = clearFilter()
@@ -197,14 +220,17 @@ defineExpose({
       @toggle="toggleFilter"
       @show-all="showAll"
     />
-    <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
-      <NewSessionCard :worktree="newSessionWorktree" />
+    <div class="raster" :class="{ empty: rasterEmpty, 'table-mode': tableMode }" @keydown="moveInRaster">
+      <NewSessionCard :worktree="newSessionWorktree" :compact="tableMode" />
       <RasterNotice :empty="noticeEmpty" />
+      <p v-if="statusFilter && !visibleTiles.length && !store.failure" class="filter-empty" role="status">
+        {{ t.environment.view.sessionsLayout.noMatches }}
+      </p>
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
       <SessionTile
         v-for="tile in tiles"
         :key="tile.key"
-        :class="{ 'filtered-out': tileHidden(tile.session) }"
+        :class="{ 'filtered-out': tableMode || tileHidden(tile.session) }"
         :session="tile.session"
         :without-worktree="!!worktreeShown"
         :provisional="tile.provisional"
@@ -215,11 +241,17 @@ defineExpose({
       <ShellTile
         v-for="shell in shells.shells"
         :key="`shell:${shell.id}`"
-        :class="{ 'filtered-out': !!statusFilter }"
+        :class="{ 'filtered-out': tableMode || !!statusFilter }"
         :shell="shell"
         @slot="(id, slot) => emit('shellSlot', id, slot)"
       />
     </div>
+    <SessionOverviewTable v-if="tableMode && visibleTiles.length" :tiles="visibleTiles" @open="openTile" />
+    <TerminalOverviewTable
+      v-if="tableMode && visibleShells.length"
+      :terminals="visibleShells"
+      @focus-layout="focusLayout"
+    />
     <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>
 </template>
@@ -270,6 +302,20 @@ defineExpose({
 .raster.empty {
   grid-template-columns: minmax(0, 428px);
   grid-auto-rows: auto;
+}
+
+.raster.table-mode {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.filter-empty {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin: 0;
+  color: var(--muted);
 }
 
 @container (max-width: 560px) {
