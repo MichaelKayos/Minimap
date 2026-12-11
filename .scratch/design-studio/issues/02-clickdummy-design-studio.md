@@ -4,7 +4,7 @@
 
 **Type:** prototype
 
-**Blocked by:** 01
+**Blocked by:** 01, 25 (Runde 2)
 
 **Status:** needs-triage
 
@@ -22,6 +22,7 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md)
 - [ ] Stress-Datensatz mit 40 Rückmeldungen und 8 Tabs (Q13).
 - [ ] Keine Erklärtexte im App-Bereich; Status immer als Wort.
 - [ ] Bei 1280, 1030 und 700 px Breite geprüft; Entscheidungen aus den Runden stehen in der Spec.
+- [ ] Runde 2: rechte Seitenleiste mit nativem Agenten-Chat nach PR 20 (N1), Auftrag als Nachricht mit Chips (N2), Ergebnis an der Rückmeldung (N3, N4), Warteschlange (N5), Layout und Farben nach N6/N7; Terminal-Session als zweite Variante.
 
 ## Comments
 

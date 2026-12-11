@@ -13,7 +13,9 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md)
 ## Abnahmekriterien
 
 - [ ] Ergebnis zu einer Rückmeldung setzt sie auf „Zur Prüfung“ und lädt die Vorschau neu.
-- [ ] Angaben des Agenten heißen „Agentennotiz“.
+- [ ] Angaben des Agenten heißen „Agentennotiz“ und stehen an der Rückmeldung neben der Seite; der Chat zeigt nur Lauf und Ende (N3).
+- [ ] Jede Agentennotiz nennt die Prüfung als Wort: „im Prüftab geprüft“ oder „nicht geprüft“ (N4).
+- [ ] „Erledigen“ ist kein Primärknopf (N3).
 - [ ] Erledigen und Wiederöffnen nur durch den Nutzer.
 - [ ] Auftragsdetail zeigt gesendete Revision und Link zur aktuellen.
 
