@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 71: Ausstehenden Shell-Start beim Schließen widerrufen
 
 **What to build:** Wird ein Terminal während der asynchronen Prüfung seines Startordners geschlossen, kann die Shell danach ohne sichtbaren Eintrag starten.
@@ -35,3 +39,5 @@ Die Shell-Anmeldung im Main vor dem ersten Warten an Scope, Shell-ID und Versuch
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P0.2 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 3 (4e298d55), Prüfung am Ende.

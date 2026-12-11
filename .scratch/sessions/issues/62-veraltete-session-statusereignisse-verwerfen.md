@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 62: Überholte Session- und Verbindungsereignisse verwerfen
 
 **What to build:** Verzögerte Abfragen und Ereignisse aus einer alten Session- oder Attach-Generation sollen den aktuellen Zustand nicht überschreiben.
@@ -23,3 +27,5 @@ Die bestehende Abfrage und Statuspriorität nutzen. CLI-Zustand und PTY-Verbindu
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P2.3 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 3 (a9468888), Prüfung am Ende.
