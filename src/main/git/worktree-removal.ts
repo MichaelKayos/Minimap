@@ -7,9 +7,26 @@
  */
 import type { NewWorktreeResult } from './new-worktree'
 import { createHalfCreated, discardIncomplete } from './incomplete-worktree'
-import { cleanUpWorktree, sessionRunningIn, type CleanUpSources, type SessionActivity } from './worktree-cleanup'
+import {
+  cleanUpWorktree,
+  sessionRunningIn,
+  shellOpenIn,
+  type CleanUpSources,
+  type SessionActivity,
+  type ShellActivity
+} from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
-import { removeWorktreeIn } from './worktree-remove'
+import { removeWorktree } from './worktree-remove'
+
+/** Was „läuft darin etwas?“ braucht: Sessions, Starts und offene Shells (worktree-management/22). */
+type Activity = SessionActivity & ShellActivity
+
+/** Läuft im Ordner eine Session, startet dort eine oder ist eine Shell darin offen? */
+function busyIn(environmentPath: string, activity: Activity, sources: CleanUpSources) {
+  const sessionIn = sessionRunningIn(environmentPath, activity, sources.platform)
+  const shellIn = shellOpenIn(activity, sources.platform)
+  return async (folder: string): Promise<boolean> => shellIn(folder) || (await sessionIn(folder))
+}
 
 export function createWorktreeRemoval(
   sources: CleanUpSources,
@@ -18,20 +35,31 @@ export function createWorktreeRemoval(
 ) {
   const halfCreated = createHalfCreated(sources.platform)
   return {
-    /** Räumt einen Worktree auf; `activity` sagt, ob gerade eine Session darin läuft. */
-    async cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
-      const running = sessionRunningIn(environmentPath, activity, sources.platform)
-      const result = await cleanUpWorktree(environmentPath, path, sources, memory, running)
+    /** Räumt einen Worktree auf; `activity` sagt, ob gerade eine Session darin läuft oder eine Shell offen ist. */
+    async cleanUp(environmentPath: string, path: string, activity: Activity) {
+      const result = await cleanUpWorktree(
+        environmentPath,
+        path,
+        sources,
+        memory,
+        busyIn(environmentPath, activity, sources)
+      )
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
       return result
     },
-    /** „Worktree entfernen …“: wie `cleanUp`, der Branch bleibt. */
-    async removeWorktree(environmentPath: string, path: string, activity: SessionActivity) {
-      const result = await removeWorktreeIn(environmentPath, path, sources, memory, activity)
+    /** „Worktree entfernen …“: wie `cleanUp`, der Branch bleibt; auch eine offene Shell heißt `running`. */
+    async removeWorktree(environmentPath: string, path: string, activity: Activity) {
+      const result = await removeWorktree(
+        environmentPath,
+        path,
+        sources,
+        memory,
+        busyIn(environmentPath, activity, sources)
+      )
       if (result.ok || result.reason === 'timeout') changed(environmentPath)
       return result
     },
-    /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42). */
+    /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42); darin läuft noch nichts. */
     async discardIncomplete(environmentPath: string, path: string) {
       const result = await discardIncomplete(environmentPath, path, sources, memory, halfCreated)
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)

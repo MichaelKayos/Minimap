@@ -51,6 +51,13 @@ async function twoShells() {
 const rowOf = (wrapper: VueWrapper, key: string) => wrapper.get(`[data-key="${key}"]`)
 
 describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
+  it('das Plus startet in der Ansicht eines Worktrees die Shell in ihm (worktree-management/22)', async () => {
+    const wrapper = await tree([])
+    await useViewStore().navigate({ type: 'worktree', path: 'C:\\p\\app.worktrees\\a' })
+    await rowOf(wrapper, 'f:terminals').get('.add-terminal').trigger('click')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual(['C:\\p\\app.worktrees\\a'])
+  })
+
   it('bleibt ohne Sessions und Treffer sichtbar und startet Shells über Plus und Rechtsklick', async () => {
     const wrapper = await tree([])
     const heading = rowOf(wrapper, 'f:terminals')

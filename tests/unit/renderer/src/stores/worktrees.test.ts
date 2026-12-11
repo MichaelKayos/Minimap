@@ -6,6 +6,7 @@ import type { FakeApi } from '../../../fake-api'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { session } from '../../../builders'
 import { sid } from '@tests/fakes/session-id'
 import { NO_WORKTREE } from '@src/renderer/src/sessions/worktree-choice'
@@ -288,5 +289,21 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
     const store = useWorktreesStore()
     await store.startMerge('Worktree zusammenführen', 'x')
     expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('„Im Terminal öffnen“ (worktree-management/22)', () => {
+  it('ist angeboten und öffnet eine Shell im Worktree', () => {
+    const store = useWorktreesStore()
+    expect(store.offers.shell).toBe(true)
+    store.openShell('/repo.worktrees/a')
+    expect(useShellsStore().shells).toEqual([
+      { id: '1', state: 'open', connected: false, worktree: '/repo.worktrees/a' }
+    ])
+  })
+
+  it('beim Hauptordner (`null`) im Hauptordner', () => {
+    useWorktreesStore().openShell(null)
+    expect(useShellsStore().shells).toEqual([{ id: '1', state: 'open', connected: false }])
   })
 })

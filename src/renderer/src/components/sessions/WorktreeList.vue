@@ -184,9 +184,9 @@ const menuItems = computed<MenuItem[]>(() => {
     host: api.host.id,
     missing: worktree.state?.kind === 'missing',
     merged: worktree.state?.kind === 'merged',
-    cleanable: cleanable(worktree, runningIn(path)),
+    cleanable: cleanable(worktree, runningIn(path), store.openShellsIn(path)),
     removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
-    folderRemovable: folderRemovable(worktree, runningIn(path)),
+    folderRemovable: folderRemovable(worktree, runningIn(path), store.openShellsIn(path)),
     offers: store.offers
   }
   return toMenuItems(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), {
@@ -201,7 +201,7 @@ const menuItems = computed<MenuItem[]>(() => {
 })
 
 const offerCleanUp = (worktree: WorktreeView): boolean =>
-  store.offers.cleanUp && cleanable(worktree, runningIn(worktree.path))
+  store.offers.cleanUp && cleanable(worktree, runningIn(worktree.path), store.openShellsIn(worktree.path))
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined

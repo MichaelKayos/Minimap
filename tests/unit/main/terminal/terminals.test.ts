@@ -814,6 +814,15 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     }
   })
 
+  it('nennt die Startordner der Shells, die noch nicht beendet sind, aus allen Fenstern (worktree-management/22)', () => {
+    const ptys = fakePtyPort()
+    current = { platform, port: ptys.port, log }
+    terminals.openShell(page(), 'wt', size, { command, cwd: '/repo.worktrees/wt' })
+    expect(terminals.shellFolders()).toContain('/repo.worktrees/wt')
+    ptys.last().exit({ code: 2 })
+    expect(terminals.shellFolders()).not.toContain('/repo.worktrees/wt')
+  })
+
   it('Tippen und Größe erreichen die PTY auch nach anderen Ereignissen, nur aus dem eigenen Fenster', () => {
     const ptys = fakePtyPort()
     const owner = page()

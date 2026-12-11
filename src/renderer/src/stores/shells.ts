@@ -46,6 +46,11 @@ export interface ShellEntry {
   folder?: string
   /** „Terminal hier öffnen“: der gewünschte Ordner relativ zur Umgebung (terminal/46); ohne die Wurzel. */
   startIn?: string
+  /**
+   * „Im Terminal öffnen“: der Ordner eines Worktrees, absolut, wie Git ihn
+   * nennt (worktree-management/22); der Hauptprozess prüft ihn. Nie mit `startIn`.
+   */
+  worktree?: string
   /** Der Titel aus der Titel-Sequenz, bereinigt (terminal/47); ohne: „Terminal · Ordner“. */
   title?: string | undefined
   /** Der Name des Nutzers hat Vorrang vor den Titeln der Shell. */
@@ -61,6 +66,25 @@ export interface ShellEntry {
  * und bekommen den Puffer (terminal/48). Wohin eine neue kommt, entscheidet die
  * Anordnung (`view.open`, terminal/35).
  */
+/** Wo eine neue Shell startet: ein Ordner relativ zur Umgebung oder der Ordner eines Worktrees. */
+type ShellStart = string | { worktree: string }
+
+/** Der Ordner der Shell als Felder des Eintrags; ohne Angabe die Wurzel. */
+function startOf(start: ShellStart | undefined): Pick<ShellEntry, 'startIn' | 'worktree'> {
+  if (typeof start === 'object') return { worktree: start.worktree }
+  return start ? { startIn: start } : {}
+}
+
+/**
+ * Nach dem Neuladen nennt der Hauptprozess nur den vollen Startordner: Liegt er
+ * neben der Umgebung, startete die Shell im Ordner eines Worktrees.
+ */
+function keptStart(folder: string, root: string | undefined): ShellStart | undefined {
+  const startIn = startInOf(folder, root)
+  if (startIn) return startIn
+  return root !== undefined && folder !== root ? { worktree: folder } : undefined
+}
+
 export const useShellsStore = defineStore('shells', () => {
   const view = useViewStore()
   const shells = ref<ShellEntry[]>([])
@@ -89,12 +113,12 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /** Eine neue Shell, noch ohne Terminal: im neuen Eintrag die nächste Nummer. */
-  function fresh(startIn: string | undefined): ShellEntry {
-    return { id: `${prefix}${++count}`, state: 'open', connected: false, ...(startIn ? { startIn } : {}) }
+  function fresh(start: ShellStart | undefined): ShellEntry {
+    return { id: `${prefix}${++count}`, state: 'open', connected: false, ...startOf(start) }
   }
 
-  function create(startIn?: string): string {
-    const entry = fresh(startIn)
+  function create(start?: ShellStart): string {
+    const entry = fresh(start)
     shells.value = [...shells.value, entry]
     return entry.id
   }
@@ -123,8 +147,9 @@ export const useShellsStore = defineStore('shells', () => {
           ...kept
             .filter(({ shellId }) => !known.has(shellId))
             .map(({ shellId, shell, folder, ended, number, title: raw, name }): ShellEntry => {
-              // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
-              const startIn = startInOf(folder, environment.environment?.path)
+              // Der Ordner aus „Terminal hier öffnen“ (terminal/46) oder der Worktree (worktree-management/22)
+              // für Titel und Ordner der Kachel (terminal/47).
+              const start = startOf(keptStart(folder, environment.environment?.path))
               // Der Titel schon vor dem Puffer, damit die Nummer für denselben Schlüssel gilt wie vorher.
               const title = raw === undefined ? undefined : cleanTitle(raw)
               if (number !== undefined) reloadNumbers.set(shellId, number)
@@ -136,7 +161,7 @@ export const useShellsStore = defineStore('shells', () => {
                 shell,
                 folder,
                 fromReload: true,
-                ...(startIn ? { startIn } : {}),
+                ...start,
                 ...(title === undefined ? {} : { title }),
                 ...(name === undefined ? {} : { name })
               }
@@ -151,16 +176,33 @@ export const useShellsStore = defineStore('shells', () => {
   /**
    * „Neues Terminal“: eine neue Shell in einem neuen Feld neben dem aktiven; ein
    * leeres aktives Feld füllt sie, ohne Anordnung steht sie im Vollbild
-   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst. `startIn`:
-   * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
+   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst. `start`:
+   * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46) oder
+   * `{ worktree }`, der absolute Ordner eines Worktrees („Im Terminal öffnen“,
+   * worktree-management/22).
    */
-  function openNew(startIn?: string): void {
-    void view.open({ kind: 'shell', shell: create(startIn) })
+  function openNew(start?: ShellStart): void {
+    void view.open({ kind: 'shell', shell: create(start) })
+  }
+
+  /**
+   * Wo „Neues Terminal“ ohne Ordner startet (worktree-management/22): in der
+   * Ansicht eines Worktrees in ihm, sonst im Hauptordner. Für Karte, Kürzel,
+   * Menü der App, Plus im Session-Baum, leeres Feld und Auswahl „Daneben“.
+   */
+  function startHere(): ShellStart | undefined {
+    const path = view.worktree?.path
+    return path ? { worktree: path } : undefined
+  }
+
+  /** „Neues Terminal“ für die gezeigte Ansicht (`startHere`). */
+  function openHere(): void {
+    openNew(startHere())
   }
 
   /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
   const follow = followOnce(() => [
-    followCommands({ 'new-terminal': () => openNew() }),
+    followCommands({ 'new-terminal': () => openHere() }),
     api.explorer.onTerminalChosen((folder) => openNew(folder))
   ])
 
@@ -171,12 +213,12 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
-    view.splitAt(target, { kind: 'shell', shell: create() })
+    view.splitAt(target, { kind: 'shell', shell: create(startHere()) })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
+    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create(startHere()) } })
     view.activate(pane)
   }
 
@@ -279,7 +321,8 @@ export const useShellsStore = defineStore('shells', () => {
     if (old?.state !== 'ended') return
     api.shell.forget({ shellId: id })
     sentNumbers.delete(id)
-    const entry = { ...fresh(old.startIn), ...(old.name ? { name: old.name } : {}) }
+    const start = old.worktree === undefined ? old.startIn : { worktree: old.worktree }
+    const entry = { ...fresh(start), ...(old.name ? { name: old.name } : {}) }
     shells.value = shells.value.map((shell) => (shell.id === id ? entry : shell))
     const content = { kind: 'shell' as const, shell: entry.id }
     const pane = paneOf(id)
@@ -341,9 +384,10 @@ export const useShellsStore = defineStore('shells', () => {
     if (shell.folder !== undefined) api.shell.rename({ shellId: id, name })
   }
 
-  /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */
+  /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“; im Worktree sein Name. */
   function folderOf(id: string): string | undefined {
     const shell = byId(id)
+    if (shell?.worktree !== undefined) return folderName(shell.worktree)
     const name = rootName.value ?? (shell?.startIn ? undefined : folderName(shell?.folder))
     return name ? startFolderLabel(name, shell?.startIn) : undefined
   }
@@ -391,6 +435,7 @@ export const useShellsStore = defineStore('shells', () => {
     retitled,
     restore,
     openNew,
+    openHere,
     openAt,
     follow,
     openInto,

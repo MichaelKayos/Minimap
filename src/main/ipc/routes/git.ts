@@ -28,7 +28,7 @@ interface WorktreeRouteParts {
   >
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
-  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
+  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
 }
 
 export function routeGit(

@@ -362,7 +362,7 @@ function openShell(id: string): void {
 
 function newTerminal(node: TreeNode): void {
   setOpen(node, true)
-  shells.openNew()
+  shells.openHere()
   drawer.close({ focusWorkspace: true })
 }
 

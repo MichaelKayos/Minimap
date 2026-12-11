@@ -7,14 +7,7 @@
  * dasselbe wie beim Aufräumen (`cleanUpPreview`).
  */
 import { removeRefusal, type RemoveWorktreeReason } from '../../shared/git/worktree-remove'
-import {
-  findWorktree,
-  freshState,
-  removeFolder,
-  sessionRunningIn,
-  type CleanUpSources,
-  type SessionActivity
-} from './worktree-cleanup'
+import { findWorktree, freshState, removeFolder, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
 
 /** `gitMessage`: Git's erste Zeile, wenn es `worktree remove` verweigerte. */
@@ -47,21 +40,4 @@ export async function removeWorktree(
   const removed = await removeFolder(environmentPath, entry, own, sources)
   if (removed.ok) memory.markRemoved(environmentPath, [entry.path])
   return removed
-}
-
-/** Wie `removeWorktree`; ob gerade eine Session darin läuft, sagt `activity`. */
-export function removeWorktreeIn(
-  environmentPath: string,
-  path: string,
-  sources: CleanUpSources,
-  memory: WorktreeMemory,
-  activity: SessionActivity
-): Promise<RemoveWorktreeResult> {
-  return removeWorktree(
-    environmentPath,
-    path,
-    sources,
-    memory,
-    sessionRunningIn(environmentPath, activity, sources.platform)
-  )
 }

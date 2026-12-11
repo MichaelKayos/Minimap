@@ -1,7 +1,7 @@
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
-import { sessionRunningIn, type SessionActivity } from '@src/main/git/worktree-cleanup'
+import { sessionRunningIn, shellOpenIn, type SessionActivity, type ShellActivity } from '@src/main/git/worktree-cleanup'
 import { routeGit } from '@src/main/ipc/routes/git'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import type { GitFiles } from '@src/main/ports/git-files'
@@ -26,8 +26,8 @@ const worktrees = {
   fileIn: async (_environment: string, path: string, file: string) =>
     path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
-  cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>
-    (await sessionRunningIn(environment, activity, 'posix')(path))
+  cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity & ShellActivity) =>
+    shellOpenIn(activity, 'posix')(path) || (await sessionRunningIn(environment, activity, 'posix')(path))
       ? { ok: false as const, reason: 'running' as const }
       : { ok: true as const }
   ),
@@ -44,7 +44,8 @@ const shell = { openPath: vi.fn(async (): Promise<string | null> => null) }
 /** Starts und Fortsetzen, die die Terminals gerade kennen. */
 const terminals = {
   isStartingIn: vi.fn((_folder: string) => false),
-  isResuming: vi.fn((_sessionId: string) => false)
+  isResuming: vi.fn((_sessionId: string) => false),
+  shellFolders: vi.fn((): readonly string[] => [])
 }
 /** Die Sessions der Umgebung: eine beendete im Worktree `a`, eine laufende im Worktree `b`. */
 const sessions = {
@@ -217,6 +218,15 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     })
     terminals.isResuming.mockImplementation(() => false)
     expect(await route().call(git.cleanUp, { path: '/repo.worktrees/a' }, page)).toEqual({ ok: true })
+  })
+
+  it('eine offene Shell im Worktree zählt als „läuft“ (worktree-management/22)', async () => {
+    page = pageWith(23)
+    terminals.shellFolders.mockReturnValueOnce(['/repo.worktrees/a'])
+    expect(await route().call(git.cleanUp, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
   })
 
   it('ohne Umgebung im Fenster geschieht nichts', async () => {

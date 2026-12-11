@@ -25,7 +25,14 @@ import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } fro
 import type { ShellCommand } from '../ports/host-platform'
 import { ptyEnvironment } from './terminal-pty'
 import { shellReplay } from './shell-replay'
-import { keptShellsOf, openShellInfo, shellProgramsOf, type ShellProgramOf, type ShellQuery } from './shell-queries'
+import {
+  keptShellsOf,
+  openShellInfo,
+  shellFoldersOf,
+  shellProgramsOf,
+  type ShellProgramOf,
+  type ShellQuery
+} from './shell-queries'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
@@ -543,6 +550,10 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
      */
     shellPrograms(which: ShellQuery = {}): Promise<ShellProgramOf[]> {
       return shellProgramsOf(state.terminals.shells, runtimes, which)
+    },
+    /** Die Startordner der Shells, die noch nicht beendet sind (`shellFoldersOf`, worktree-management/22). */
+    shellFolders(): readonly string[] {
+      return shellFoldersOf(state.terminals.shells, runtimes)
     }
   }
 }
