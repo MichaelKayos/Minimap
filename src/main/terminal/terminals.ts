@@ -169,7 +169,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       busy: detachIncomplete,
       admit(target, generation) {
         const effects = dispatch({ type: 'attach-admit', attempt, generation, size }, (effect) =>
-          openAttachPty(ptyParts, target, effect, asking, dispatchTerminal)
+          openAttachPty(ptyParts, target, { ...effect, connection: steps.connection }, asking, dispatchTerminal)
         )
         if (!effects.some((effect) => effect.kind === 'attach-admitted')) return undefined
         const refused = effects.find((effect) => effect.kind === 'refused')
@@ -383,7 +383,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       if (!attachment) return undefined
       const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
       return {
-        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId) : undefined),
+        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId, attachment.connection) : undefined),
         write(data) {
           if (!isCurrent()) return false
           attachment.pty.write(data)

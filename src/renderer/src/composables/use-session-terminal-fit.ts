@@ -2,6 +2,22 @@ import { onScopeDispose, watch } from 'vue'
 import { useViewStore } from '../stores/view'
 import { fitScheduler, type TerminalSizing } from '../terminal/terminal-sizing'
 
+/** Höchstens `ms` lang: bis die Schrift geladen ist und ein Bild lang die Größe gleich bleibt. */
+export async function waitForStableLayout(host: () => HTMLElement | undefined, ms: number): Promise<void> {
+  const calm = (async () => {
+    await document.fonts.ready
+    let last = ''
+    for (;;) {
+      await new Promise<void>((done) => requestAnimationFrame(() => done()))
+      const element = host()
+      const now = `${element?.clientWidth}x${element?.clientHeight}`
+      if (now === last) return
+      last = now
+    }
+  })()
+  await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
+}
+
 /** Passt das Terminal beim Ziehen gedrosselt an, nach dem Loslassen sofort. */
 export function useSessionTerminalFit(
   fit: () => void,

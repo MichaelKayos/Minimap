@@ -148,6 +148,23 @@ describe('TerminalPane: verspätetes Einfügen', () => {
 })
 
 describe('TerminalPane: verspätetes Anhängen', () => {
+  it('zeichnet Ausgabe nur von der aktuellen Verbindung derselben Session', async () => {
+    const sessionId = sid('a')
+    const { wrapper, api } = mountWithApp(TerminalPane, {
+      props: { sessionId, fullscreen: true },
+      api: { terminal: { attach: () => Promise.resolve({ ok: true, attached: true }) } },
+      attach: true
+    })
+    await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
+    const connection = api.terminal.attach.mock.calls[0]![0].connection!
+
+    api.emitFor('terminal.data', sessionId, { sessionId, connection: crypto.randomUUID(), data: 'alt' })
+    api.emitFor('terminal.data', sessionId, { sessionId, connection, data: 'aktuell' })
+
+    expect(xterm.instances[0]!.written).toEqual(['aktuell'])
+    wrapper.unmount()
+  })
+
   it.each([false, true])(
     'holt ein anderes Fenster nur beim aktuellen Fokuswunsch nach vorn (Wechsel: %s)',
     async (switches) => {

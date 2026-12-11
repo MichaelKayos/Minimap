@@ -53,14 +53,14 @@ const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages()
  * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
  */
 function attach(
-  sessionId: SessionId,
-  size: TerminalSize,
+  { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: string },
   asking: Page,
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
   if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
   return terminals.attachSession(sessionId, size, asking, {
+    ...(connection !== undefined && { connection }),
     environment: registry.environmentOf(asking)?.path,
     // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
     lookUp: async () =>
@@ -106,8 +106,7 @@ export function routeTerminal(router: AppRouter, dependencies: TerminalDependenc
   const { terminals } = dependencies
   return router.area(terminal, {
     showElsewhere: (sessionId, sender) => showTerminalElsewhere(sessionId, sender, dependencies),
-    attach: ({ sessionId, size }, sender) =>
-      timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies)),
+    attach: (input, sender) => timeOperation('terminal:attach', () => attach(input, sender, dependencies)),
     write: ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender),
     resize: ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender),
     detach: ({ sessionId, movedTo }, sender) => terminals.detachTerminal(sessionId, sender, movedTo),

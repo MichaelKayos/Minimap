@@ -105,6 +105,15 @@ export interface ActivityWatch {
 /** So lange höchstens gilt ein Eintrag einer startenden Session als vorläufig (`holdStarting`). */
 export const STARTING_HOLD_MS = 60_000
 
+/** Mehrere Session-IDs zur selben Attach-ID sind kein eindeutiger Beleg für einen Wechsel. */
+function byAttachId(snapshot?: Map<SessionId, TrackedActivity>): Map<string, SessionId | undefined> {
+  const owners = new Map<string, SessionId | undefined>()
+  for (const [sessionId, { attachId }] of snapshot ?? []) {
+    if (attachId) owners.set(attachId, owners.has(attachId) ? undefined : sessionId)
+  }
+  return owners
+}
+
 export function watchActivity(
   sources: {
     cli: Pick<ClaudeCli, 'listAgents'>
@@ -131,26 +140,16 @@ export function watchActivity(
   const cleared = new Map<SessionId, SessionId>()
   /** Die alten IDs davon, solange sie nicht wieder gelistet sind. */
   const clearedAway = new Set<SessionId>()
+  /** Der letzte eindeutige Stand je Attach-ID, auch wenn sie in einer Abfrage doppelt erscheint. */
+  let attachOwners = byAttachId()
   /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
   const inApp = (sessionId: SessionId): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
 
   /** Nach der ID für `claude attach` die Session, die gerade startet, bis wann (`holdStarting`). */
   const starting = new Map<AttachId, { sessionId: SessionId; until: number }>()
-  /** Ein vorläufiger Eintrag einer startenden Session: nicht als eigene Session zählen. */
-  const provisional = (listed: ListedAgent): boolean => {
-    const held = listed.attachId && starting.get(listed.attachId)
-    return !!held && held.sessionId !== listed.sessionId
-  }
-  /** Läuft ihr Prozess unter ihrer ID, oder ist die Frist um, gilt nichts mehr als vorläufig. */
-  function releaseStarted(agents: ListedAgent[], now: number): void {
-    for (const [attachId, held] of starting) {
-      const running = agents.some(
-        (listed) =>
-          listed.attachId === attachId && listed.sessionId === held.sessionId && typeof listed.pid === 'number'
-      )
-      if (running || now >= held.until) starting.delete(attachId)
-    }
-  }
+  /** Die zuletzt abgeschlossene gültige Abfrage, einschließlich der Abfragen für Attach und Resume. */
+  let latest: { order: number; snapshot: Map<SessionId, TrackedActivity> } | undefined
+  let queryOrder = 0
 
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
   let attachQuery: Promise<Map<SessionId, TrackedActivity>> | undefined
@@ -184,12 +183,6 @@ export function watchActivity(
     return agents
   }
 
-  async function listWithoutProvisional(): Promise<ListedAgent[]> {
-    const agents = await list()
-    releaseStarted(agents, Date.now())
-    return agents.filter((listed) => !provisional(listed))
-  }
-
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(
     listed: ListedAgent,
@@ -207,15 +200,59 @@ export function watchActivity(
   }
 
   async function query(startedAt: number): Promise<Map<SessionId, TrackedActivity>> {
-    const found = new Map(
+    const order = ++queryOrder
+    const newer = () => (latest && latest.order > order ? latest.snapshot : undefined)
+    try {
+      const agents = await list()
+      const current = newer()
+      if (current) return current
+      const released = confirmedStarts(agents)
+      const found = await trackedAgents(agents, released, startedAt)
+      return newer() ?? acceptSnapshot(order, found, released)
+    } catch (error) {
+      const current = newer()
+      if (current) return current
+      throw error
+    }
+  }
+
+  /** Diese Prüfungen sind zunächst nur Belege. Ein überholtes Ergebnis darf keinen Start freigeben. */
+  function confirmedStarts(agents: ListedAgent[]): typeof starting {
+    const released: typeof starting = new Map()
+    const now = Date.now()
+    for (const [attachId, held] of starting) {
+      if (
+        now >= held.until ||
+        agents.some(
+          (listed) =>
+            listed.attachId === attachId && listed.sessionId === held.sessionId && typeof listed.pid === 'number'
+        )
+      )
+        released.set(attachId, held)
+    }
+    return released
+  }
+
+  async function trackedAgents(agents: ListedAgent[], released: typeof starting, startedAt: number) {
+    const visible = agents.filter(({ attachId, sessionId }) => {
+      const held = attachId && !released.has(attachId) && starting.get(attachId)
+      return !held || held.sessionId === sessionId
+    })
+    return new Map(
       await Promise.all(
-        (await listWithoutProvisional()).map(async (listed) => {
+        visible.map(async (listed) => {
           const previous = sessions?.get(listed.sessionId)
           const tracked = track(listed, previous, startedAt)
           return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
         })
       )
     )
+  }
+
+  function acceptSnapshot(order: number, found: Map<SessionId, TrackedActivity>, released: typeof starting) {
+    if (disposed) return found
+    for (const [attachId, hold] of released) if (starting.get(attachId) === hold) starting.delete(attachId)
+    latest = { order, snapshot: found }
     noteCleared(found)
     for (const [sessionId, { runningSince }] of found) {
       if (runningSince === undefined) continue
@@ -226,15 +263,23 @@ export function watchActivity(
 
   /** Dieselbe ID für `claude attach` unter neuer ID: Die alte läuft nicht mehr. */
   function noteCleared(found: Map<SessionId, TrackedActivity>): void {
-    const before = new Map<string, SessionId>()
-    for (const [sessionId, { attachId }] of sessions ?? []) if (attachId) before.set(attachId, sessionId)
-    for (const [sessionId, { attachId }] of found) {
+    const observed = byAttachId(found)
+    for (const [attachId, sessionId] of observed) {
+      const earlier = attachOwners.get(attachId)
+      if (sessionId === undefined) {
+        observed.set(attachId, earlier)
+        continue
+      }
       clearedAway.delete(sessionId)
-      const earlier = attachId && before.get(attachId)
       if (!earlier || earlier === sessionId || found.has(earlier)) continue
       cleared.set(sessionId, earlier)
       clearedAway.add(earlier)
       onCleared(earlier, sessionId)
+    }
+    attachOwners = observed
+    for (const [sessionId, { attachId }] of found) {
+      if (!attachId) clearedAway.delete(sessionId)
+      else if (clearedAway.has(sessionId)) found.delete(sessionId)
     }
   }
 
@@ -373,7 +418,7 @@ export function watchActivity(
       const listed = await query(Date.now())
       // Auch das Anhängen danach darf keine ältere Abfrage mehr mitbenutzen.
       attachQuery = undefined
-      return [...listed].find(([, activity]) => activity.attachId === attachId)?.[0]
+      return byAttachId(listed).get(attachId)
     },
     detailsOf,
     clearedFrom: (sessionId) => cleared.get(sessionId),

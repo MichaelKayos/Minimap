@@ -33,6 +33,8 @@ export interface Runtime {
   pty: PtyHandle
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
   owner: Page
+  /** Die Verbindung des Renderers, der dieses Attach bestellt hat. */
+  connection?: string | undefined
   /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
   timings?: TerminalTimings
   /** Claude läuft direkt als Wurzel der PTY, ohne Shell-Wrapper. */
@@ -119,8 +121,15 @@ export function lifecyclePerformers(
     'show-held': ({ pty }) => runtime(pty)?.filter.release(),
     'end-output': ({ pty }) => runtime(pty)?.endOutput(),
     'report-exit'({ pty, sessionId, exit, stopping }) {
-      const owner = runtime(pty)?.owner
-      if (owner) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
+      const own = runtime(pty)
+      if (!own) return
+      const { connection, owner } = own
+      publish(owner, terminal.exit, {
+        sessionId,
+        exit,
+        ...(connection !== undefined && { connection }),
+        ...(stopping && { stopping })
+      })
     },
     changed: ({ exitedId }) => changed(exitedId),
     refused() {},
@@ -193,7 +202,7 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
 export function openAttachPty(
   { platform, pty: ptyPort, log }: PtyParts,
   session: AttachTarget,
-  { pty: id, size }: { pty: number; size: TerminalSize },
+  { pty: id, size, connection }: { pty: number; size: TerminalSize; connection?: string | undefined },
   owner: Page,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
@@ -208,7 +217,7 @@ export function openAttachPty(
     tree: 'descendants'
   })
   const cursor = steadyCursor((data) => {
-    publish(owner, terminal.data, { sessionId: session.id, data })
+    publish(owner, terminal.data, { sessionId: session.id, data, ...(connection !== undefined && { connection }) })
   })
   // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
   return trackPty(
@@ -216,6 +225,7 @@ export function openAttachPty(
     {
       pty,
       owner,
+      connection,
       timings: terminalTimings(pty.started),
       directWriter: command.startMarker === null,
       filter: startFilter(command.startMarker, (data) => cursor.push(data)),

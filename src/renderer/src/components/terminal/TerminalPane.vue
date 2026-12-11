@@ -19,7 +19,7 @@ import { useEnvironmentStore } from '../../stores/environment'
 import { useViewStore } from '../../stores/view'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useOpenFile } from '../../composables/use-open-file'
-import { useSessionTerminalFit } from '../../composables/use-session-terminal-fit'
+import { useSessionTerminalFit, waitForStableLayout } from '../../composables/use-session-terminal-fit'
 import { holdsFocus, useTerminalFocus } from '../../composables/use-terminal-intent'
 import { useXterm } from '../../composables/use-xterm'
 import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
@@ -170,7 +170,9 @@ const endedWith = ref<string>()
 const turn = store.turnKey(props.sessionId, store.attempts.get(props.sessionId) ?? 0)
 /** Der Versuch, zu dem dieses Terminal gehört (`retryAttach`). */
 const attempt = store.attempts.get(props.sessionId) ?? 0
-const currentMount = (): boolean => !unmounted && (store.attempts.get(props.sessionId) ?? 0) === attempt
+const identity = { sessionId: props.sessionId, connection: store.connections.open(props.sessionId) }
+const currentMount = (): boolean =>
+  !unmounted && store.connections.current(identity) && (store.attempts.get(props.sessionId) ?? 0) === attempt
 const focus = useTerminalFocus(
   [
     () => props.fullscreen,
@@ -313,27 +315,11 @@ const resized = useSessionTerminalFit(fit, () => props.fullscreen, currentMount,
 /** Neue Größen für die PTY, ab dem Anhängen. */
 let resizes: ResizeThrottle | undefined
 
-const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
-
-/** Höchstens `ms` lang: bis die Schrift geladen ist und ein Bild lang die Größe gleich bleibt. */
-async function calmLayout(ms: number): Promise<void> {
-  const calm = (async () => {
-    await document.fonts.ready
-    let last = ''
-    for (;;) {
-      await nextFrame()
-      const now = `${host.value?.clientWidth}x${host.value?.clientHeight}`
-      if (now === last) return
-      last = now
-    }
-  })()
-  await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
-}
-
 /** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
 function listen(sessionId: TerminalData['sessionId']): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
+      if (!currentMount() || !store.connections.current(output) || attachState.value === 'ended') return
       if (attachState.value === 'starting') {
         setAttachState('running')
         store.buildProgress(sessionId, 'output', attempt)
@@ -342,13 +328,15 @@ function listen(sessionId: TerminalData['sessionId']): void {
       screen.receive(output.data)
       terminal.write(output.data)
     }),
-    api.terminal.onReadScreen(sessionId, ({ requestId }) => {
+    api.terminal.onReadScreen(sessionId, (request) => {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
+      if (!currentMount() || !store.connections.current(request)) return
       terminal.write('', () => {
-        if (currentMount()) api.terminal.sendScreen({ requestId, screen: screenOf(terminal) })
+        if (currentMount()) api.terminal.sendScreen({ requestId: request.requestId, screen: screenOf(terminal) })
       })
     }),
     api.terminal.onExit(sessionId, (exit) => {
+      if (!currentMount() || !store.connections.current(exit) || attachState.value === 'ended') return
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
@@ -407,7 +395,7 @@ async function attach(): Promise<void> {
     cleanups.push(() => clearTimeout(turnTimer))
     // Erst wenn Schrift und Layout stehen: sonst folgt gleich eine zweite Größe.
     if (sizing.layoutWaitMs !== undefined) {
-      await calmLayout(sizing.layoutWaitMs)
+      await waitForStableLayout(() => host.value, sizing.layoutWaitMs)
       if (!currentMount()) return
       fit()
     }
@@ -421,7 +409,7 @@ async function attach(): Promise<void> {
       size
     )
     const stillWanted = focus.intent(true)
-    const result = await api.terminal.attach({ sessionId, size })
+    const result = await api.terminal.attach({ ...identity, size })
     if (result.ok) await settleAttach(sessionId, result.attached, stillWanted)
     else attachFailed(sessionId, result.failure.message)
   } catch (error) {
@@ -531,6 +519,7 @@ watch(
 
 onUnmounted(() => {
   unmounted = true
+  store.connections.close(identity)
   // Mit dem Terminal endet sein `claude attach` (terminal/28).
   store.detach(props.sessionId)
   syncInsertable()
