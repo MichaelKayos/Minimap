@@ -271,12 +271,10 @@ function sessionOf(state: Lifecycle, pty: number): SessionId | undefined {
 
 /** Die endenden PTYs der Session, auch die unter ihrer alten ID (`movedTo`). */
 export function endingOf(state: Lifecycle, sessionId: SessionId, attachId?: AttachId): number[] {
-  return Object.keys(state.ending)
-    .map(Number)
-    .filter((pty) => {
-      const ending = state.ending[pty]!
-      return ending.sessionId === sessionId || ending.attachId === attachId || ending.successors?.includes(sessionId)
-    })
+  return Object.entries(state.ending).flatMap(([pty, ending]) => {
+    const sameAttach = attachId !== undefined && ending.attachId === attachId
+    return sameAttach || ending.sessionId === sessionId || ending.successors?.includes(sessionId) ? [Number(pty)] : []
+  })
 }
 
 /** Wartepartner für einen Schreiber. Nach Fristablauf muss der Aufrufer neu versuchen. */
