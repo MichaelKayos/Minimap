@@ -1,0 +1,159 @@
+# feature-discovery-research: example configuration
+#
+# Copy this file into the product repository (suggested: .claude/feature-research.config.yaml
+# or docs/feature-research.config.yaml) and adapt it. Every key is optional; a missing key
+# takes the default stated in its comment. The research lead reads this file in step 1;
+# the scripts never parse it.
+#
+# Never put secrets (tokens, passwords, API keys) in this file. Credentials come from the
+# environment or an authenticated CLI / MCP connector, see references/tracker-adapters.md.
+
+product:
+  # Product name, used in the dossier frontmatter (`product`). Default: repository folder name.
+  name: Tallyboard
+  # One or two sentences on what the product is and for whom. Default: unknown (product-fit
+  # then derives it from README and docs and marks it as [inference]).
+  description: "Team task-board app for small product teams: boards, cards, comments, due dates."
+  # Vision, strategy or positioning documents, relative to repository.local_path. Default: [].
+  vision_docs:
+    - docs/vision.md
+    - docs/strategy-2027.md
+  # Known audiences or segments. Seeds for the problem perspective, verified like any other
+  # claim. Default: [].
+  audiences:
+    - small product teams (3-15 people)
+    - agencies managing several client boards
+
+repository:
+  # Remote URL, recorded for traceability only. Default: unknown.
+  url: https://example.com/tallyboard/tallyboard.git
+  # Local checkout the lead inspects read-only (git branch, commit, code search). Default: the
+  # current working directory when it is a git repository, else none (product context then
+  # records "repository not available" and QG-02 is checked against docs only).
+  local_path: .
+  # Branch whose released state counts as "released". Default: main.
+  default_branch: main
+
+docs:
+  # Product documentation searched for related capabilities and decisions. Default: [README.md, docs/].
+  paths:
+    - README.md
+    - docs/
+    - CHANGELOG.md
+
+tracker:
+  # One value of the registry enum `tracker`: markdown-file | github-issue | gitlab-issue |
+  # jira | azure-devops | linear | other. Default: markdown-file when the request names a
+  # file path, else other (the user pastes the item).
+  kind: github-issue
+  # Where items live. Per kind (see references/tracker-adapters.md):
+  #   markdown-file: path pattern, e.g. "backlog/epics/*.md"
+  #   github-issue:  owner/repo, e.g. "example-org/tallyboard"
+  #   gitlab-issue:  group/project
+  #   jira:          base URL and project key, e.g. "https://example.com/jira | TB"
+  #   azure-devops:  organization/project
+  #   linear:        team key
+  # Default: none (the request must name the item fully).
+  location: example-org/tallyboard
+  # How the item is read. One of: a CLI command (gh, glab), the name of an MCP connector, or
+  # "file". Always read-only. Default: derived from kind (gh for github-issue, glab for
+  # gitlab-issue, file for markdown-file; jira, azure-devops and linear need a connector).
+  read_via: gh
+  # Name of the MCP connector for jira / azure-devops / linear. Default: none.
+  connector: none
+
+existing_research:
+  # Research folders, reports or URLs read as sources (never written). Each read item becomes
+  # evidence with source_type internal-doc. Default: [] (the lead still checks
+  # output.research_dir for an earlier folder of the same item).
+  paths:
+    - docs/research/
+  urls: []
+
+competitors:
+  # Known competitors or analogous products. Unverified seeds: the solutions perspective
+  # verifies each before citing it. Default: [].
+  known:
+    - Example Boards
+    - Sample Kanban
+  # Whether the solutions perspective searches for further competitors and analogues.
+  # Default: true.
+  discovery: true
+
+sources:
+  # Domains or source kinds searched first. Default: [].
+  preferred:
+    - example.com
+  # Domains never used as evidence. Default: [].
+  excluded: []
+  # Only public sources or sources the user has authorized access to. Default: true.
+  # Setting this to false does not permit bypassing paywalls or logins.
+  require_public_or_authorized: true
+
+research:
+  # quick | standard | deep | follow-up. Default: standard (follow-up when the item folder
+  # already has a completed iteration).
+  default_mode: standard
+  # Freshness window in days for fast-moving evidence (prior art, pricing, market, competitor
+  # capabilities), measured from `published` to the iteration start. Older evidence is kept
+  # but marked stale unless re-confirmed. Rules: references/evidence-policy.md (Freshness).
+  # Default: 365.
+  time_window_days: 365
+  # Budget per perspective and attempt. The research-sop.md "Budget and stop rules" scale it
+  # per mode (quick x0.5, deep x2). Defaults below.
+  # max_minutes also sets the run lock: a manifest heartbeat older than twice this value,
+  # scaled for the mode, marks a run as gone (references/research-sop.md step 2, run lock and
+  # takeover).
+  budget_per_agent:
+    max_searches: 25
+    max_sources_read: 30
+    max_minutes: 20
+  # Completed non-quick iterations in a row that may end research-more. When the next one
+  # would too, the recommendation becomes park with a revisit trigger
+  # (references/decision-framework.md section 3, row 5). Default: 2.
+  max_research_more_iterations: 2
+
+execution:
+  # auto | parallel | sequential. auto uses real subagents when the runtime has them, else
+  # runs the perspectives one after another in one context, recorded as execution:
+  # sequential-disclosed in the manifest (references/research-sop.md step 6). Default: auto.
+  subagents: auto
+  # Upper limit of perspectives running at once. Default: 4.
+  max_parallel_agents: 4
+  # Retry a failed perspective once with a narrower scope. Default: true.
+  retry_failed_once: true
+  # Rounds of reviewer follow-up requests answered by the lead (step 10). Default: 2.
+  # quick mode runs at most 1 whatever this says.
+  max_review_rounds: 2
+  # Per-perspective overrides of the mode table in SKILL.md: on (always run), off (never run;
+  # a mandatory perspective switched off counts as unavailable and limits the iteration),
+  # auto (mode table and triggers). Default: auto for every key.
+  perspectives:
+    market: auto
+    value: auto
+
+writeback:
+  # off | ask | append-summary. Default: off. See references/writeback-policy.md. A block left
+  # prepared (e.g. pending-authorization) is written later only when the user asks, by a
+  # write-back-only run (writeback-policy.md section 7).
+  mode: ask
+  # epic-body | comment | linked-file. Default: comment for trackers, epic-body for
+  # markdown-file.
+  target: comment
+  # Create story proposals as issues/stories in the tracker. Needs this flag AND the user's
+  # confirmation in the same run. Default: false.
+  allow_create_stories_in_tracker: false
+
+output:
+  # Folder for all research data, relative to the product repository. Default: docs/research/feature-research.
+  research_dir: docs/research/feature-research
+  # Language of dossier prose (frontmatter keys and enum values stay English). Default: en.
+  language: en
+
+quality:
+  # Whether gates may be waived with a recorded reason. QG-01, QG-04, QG-11 and QG-12 are never
+  # waivable; QG-08 and QG-10 only in quick mode, see references/quality-gates.md. Default: true.
+  allow_waivers: true
+  # Independent sources (distinct origin_key) needed before a claim counts as confirmed.
+  # Default: 2.
+  min_independent_sources_for_confirmed: 2
