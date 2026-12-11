@@ -1,0 +1,19 @@
+{
+  "comment": "„Erneut versuchen“ nach einem Zeitlimit beim Entfernen (worktree-management/18). `status`: Ausgabe von `git status --porcelain=v2 --branch -z`, `\\u0000` trennt; `deletionsOnly`: nur gelöschte Dateien. `step`: der nächste Schritt aus den Tatsachen.",
+  "status": [
+    { "name": "nur gelöschte Dateien", "output": "# branch.oid abc\u0000# branch.head x\u00001 .D N... 100644 100644 000000 aaa aaa f1.txt\u00001 .D N... 100644 100644 000000 bbb bbb f 2.txt\u0000", "deletionsOnly": true },
+    { "name": "nichts offen", "output": "# branch.oid abc\u0000# branch.head x\u0000", "deletionsOnly": true },
+    { "name": "eine neue Datei", "output": "# branch.oid abc\u0000# branch.head x\u00001 .D N... 100644 100644 000000 aaa aaa f1.txt\u0000? neu.txt\u0000", "deletionsOnly": false },
+    { "name": "eine geänderte Datei", "output": "# branch.oid abc\u0000# branch.head x\u00001 .M N... 100644 100644 100644 aaa aaa f1.txt\u0000", "deletionsOnly": false },
+    { "name": "eine vorgemerkte Löschung", "output": "# branch.oid abc\u0000# branch.head x\u00001 D. N... 100644 000000 000000 aaa 000 f1.txt\u0000", "deletionsOnly": false },
+    { "name": "unlesbar", "output": "fatal: not a git repository", "deletionsOnly": false }
+  ],
+  "step": [
+    { "name": "Git führt ihn nicht mehr", "facts": { "listed": false, "linked": false, "deletionsOnly": false, "held": true, "otherPrunable": true }, "expected": "done" },
+    { "name": "nur gelöschte Dateien, nichts hält: --force", "facts": { "listed": true, "linked": true, "deletionsOnly": true, "held": false, "otherPrunable": true }, "expected": "force" },
+    { "name": "darin etwas neu oder geändert", "facts": { "listed": true, "linked": true, "deletionsOnly": false, "held": false, "otherPrunable": false }, "expected": "changed" },
+    { "name": "eine Session oder Shell darin", "facts": { "listed": true, "linked": true, "deletionsOnly": true, "held": true, "otherPrunable": false }, "expected": "running" },
+    { "name": ".git fehlt, prune nähme nur ihn", "facts": { "listed": true, "linked": false, "deletionsOnly": false, "held": false, "otherPrunable": false }, "expected": "prune" },
+    { "name": ".git fehlt, prune nähme andere mit", "facts": { "listed": true, "linked": false, "deletionsOnly": false, "held": false, "otherPrunable": true }, "expected": "changed" }
+  ]
+}

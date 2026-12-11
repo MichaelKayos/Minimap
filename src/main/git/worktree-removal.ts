@@ -11,9 +11,10 @@ import { gitMessageOf } from '../../shared/git/git-message'
 import type { DeleteBranchReason } from '../../shared/git/worktree-cleanup'
 import type { NewWorktreeResult } from './new-worktree'
 import { createHalfCreated, discardIncomplete } from './incomplete-worktree'
-import { cleanUpWorktree, type CleanUpSources } from './worktree-cleanup'
+import { cleanUpWorktree, deleteBranchOf, type CleanUpSources } from './worktree-cleanup'
+import { createTimedOut, retryRemoval } from './timed-out-removal'
 import { deletePlanned, type BranchPlan } from './squash-branch'
-import { guardOf, usedIn, type WorktreeActivity } from './worktree-holds'
+import { guardOf, usedIn, type WorktreeActivity, type WorktreeGuard } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 import { removeWorktree } from './worktree-remove'
 
@@ -30,6 +31,41 @@ export function createWorktreeRemoval(
    * Plan des Löschens: Nur sie löscht „Branch löschen …“, und so wie Aufräumen.
    */
   const kept = new Map<string, Map<string, BranchPlan>>()
+  /** Worktrees, deren Entfernen in diesem Lauf am Zeitlimit endete: „Erneut versuchen“ geht dort anders weiter. */
+  const timedOut = createTimedOut(sources.platform)
+
+  /**
+   * Der neue Versuch nach einem Zeitlimit am selben Worktree (`retryRemoval`);
+   * `undefined`: Sein Entfernen endete nicht am Zeitlimit, der gewöhnliche Weg gilt.
+   * Beim Aufräumen folgt danach der Branch nach Plan.
+   */
+  async function retried(environmentPath: string, path: string, guard: WorktreeGuard) {
+    const plan = timedOut.planOf(environmentPath, path)
+    if (plan === undefined) return undefined
+    const result = await retryRemoval(environmentPath, path, sources, memory, guard)
+    if (result.ok || result.reason === 'unknown') timedOut.forget(environmentPath, path)
+    return { result, plan }
+  }
+
+  /** Aufräumen, nach einem Zeitlimit am selben Worktree der neue Versuch und danach der Branch nach Plan. */
+  async function cleanUpOrRetry(environmentPath: string, path: string, guard: WorktreeGuard) {
+    const again = await retried(environmentPath, path, guard)
+    if (!again) {
+      const first = await cleanUpWorktree(environmentPath, path, sources, memory, guard)
+      noteTimeout(environmentPath, path, first)
+      return first
+    }
+    return again.result.ok && again.plan ? deleteBranchOf(environmentPath, again.plan, sources) : again.result
+  }
+
+  /** Merkt einen Worktree, dessen Entfernen am Zeitlimit endete, mit dem Plan für den Branch. */
+  function noteTimeout(
+    environmentPath: string,
+    path: string,
+    result: { ok: true } | { ok: false; reason: string; pending?: BranchPlan }
+  ): void {
+    if (!result.ok && result.reason === 'timeout') timedOut.note(environmentPath, path, result.pending ?? null)
+  }
 
   /**
    * Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42),
@@ -52,10 +88,11 @@ export function createWorktreeRemoval(
       confirmed: readonly SessionId[] = []
     ) {
       const guard = guardOf(environmentPath, activity, sources.platform, confirmed)
-      const { keptBranch, ...result } = {
-        keptBranch: undefined,
-        ...(await cleanUpWorktree(environmentPath, path, sources, memory, guard))
-      }
+      const {
+        keptBranch,
+        pending: _pending,
+        ...result
+      } = { keptBranch: undefined, pending: undefined, ...(await cleanUpOrRetry(environmentPath, path, guard)) }
       if (keptBranch)
         kept.set(environmentPath, (kept.get(environmentPath) ?? new Map()).set(keptBranch.branch, keptBranch))
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
@@ -69,7 +106,9 @@ export function createWorktreeRemoval(
       confirmed: readonly SessionId[] = []
     ) {
       const guard = guardOf(environmentPath, activity, sources.platform, confirmed)
-      const result = await removeWorktree(environmentPath, path, sources, memory, guard)
+      const again = await retried(environmentPath, path, guard)
+      const result = again?.result ?? (await removeWorktree(environmentPath, path, sources, memory, guard))
+      noteTimeout(environmentPath, path, result)
       if (result.ok || result.reason === 'timeout') changed(environmentPath)
       return result
     },

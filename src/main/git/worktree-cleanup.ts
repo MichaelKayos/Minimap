@@ -48,8 +48,11 @@ type CleanUpPreview =
  * `gitMessage`: Git's erste Zeile, wenn es `worktree remove` oder `branch -d`
  * verweigerte (worktree-management/17, 18). `keptBranch`: der Branch, der bei
  * `branch-kept` blieb; nur im Hauptprozess, „Branch löschen …“ darf nur ihn löschen.
+ * `pending`: nach `timeout` der Plan für den Branch, für „Erneut versuchen“.
  */
-type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: BranchPlan }
+type CleanUpResult =
+  | { ok: true }
+  | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: BranchPlan; pending?: BranchPlan }
 
 /** Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“. */
 type RemoveFolderResult =
@@ -171,12 +174,21 @@ export async function cleanUpWorktree(
   })
   if (refusal || !state) return { ok: false, reason: refusal ?? 'changed' }
   if (!(await endFreeSessions(entry.path, guard, holds.ending))) return { ok: false, reason: 'running' }
-  const removed = await removeFolder(environmentPath, entry, own, sources)
-  if (!removed.ok) return removed
-  memory.markRemoved(environmentPath, [entry.path])
   // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
   // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
   const plan = { branch: entry.branch!, squash: branchDeletion(state) === 'force', tip: entry.head }
+  const removed = await removeFolder(environmentPath, entry, own, sources)
+  if (!removed.ok) return removed.reason === 'timeout' ? { ...removed, pending: plan } : removed
+  memory.markRemoved(environmentPath, [entry.path])
+  return deleteBranchOf(environmentPath, plan, sources)
+}
+
+/** Der letzte Schritt des Aufräumens: den Branch nach Plan löschen; bleibt er, `branch-kept` mit dem Plan. */
+export async function deleteBranchOf(
+  environmentPath: string,
+  plan: BranchPlan,
+  sources: CleanUpSources
+): Promise<CleanUpResult> {
   const deleted = await deletePlanned(environmentPath, plan, sources)
   if (deleted && succeeded(deleted)) return { ok: true }
   const gitMessage = deleted && gitMessageOf(deleted)
@@ -189,7 +201,8 @@ export async function cleanUpWorktree(
  * `worktree remove` ohne `--force`. Verweigert Git, sperrt Minimap wieder, was
  * sie entsperrt hat, und nennt Git's erste Zeile. Nach einem Zeitlimit kann der
  * Ordner halb gelöscht sein. Das Gedächtnis ändert, wer ihn ruft. `force`
- * nur für den halb angelegten Worktree (`discardIncomplete`, Q42).
+ * nur für den halb angelegten Worktree (`discardIncomplete`, Q42) und nach einem
+ * Zeitlimit (`retryRemoval`).
  */
 export async function removeFolder(
   environmentPath: string,

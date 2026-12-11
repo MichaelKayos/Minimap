@@ -1,0 +1,130 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
+import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import type { AppData } from '@src/main/ports/app-data'
+import type { GitRun } from '@src/main/ports/git-cli'
+import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { CLEAN, folders, listing } from './worktree-watch-fakes'
+
+/** „Erneut versuchen“ nach einem Zeitlimit beim Entfernen (worktree-management/18): kein toter Weg mehr. */
+const WORKTREE = '/repo.worktrees/board-12'
+const BRANCH = 'minimap/board/12-a'
+const HALF = gitOutput('# branch.oid abc\0# branch.head x\x001 .D N... 100644 100644 000000 aaa aaa f1.txt\0')
+const NEW_FILE = gitOutput(
+  '# branch.oid abc\0# branch.head x\x001 .D N... 100644 100644 000000 aaa aaa f1.txt\0? neu.txt\0'
+)
+const LISTED = listing([{ path: WORKTREE, branch: BRANCH, locked: true }])
+
+/**
+ * Ein zusammengeführter, eigener Worktree, dessen erstes `worktree remove` am
+ * Zeitlimit endet; danach antwortet Git, wie `after` sagt. `gitFile`: ob `.git` im Ordner noch liegt.
+ */
+function setup({
+  after = HALF,
+  gitFile = true,
+  lists = [LISTED],
+  held = false,
+  initial = CLEAN
+}: { after?: GitRun; gitFile?: boolean; lists?: GitRun[]; held?: boolean; initial?: GitRun } = {}) {
+  let status = initial
+  let holding = false
+  const listed = [LISTED, ...lists]
+  const cli = fakeGitCli({
+    listWorktrees: () => (listed.length > 1 ? listed.shift()! : listed[0]!),
+    status: () => status,
+    countCommits: gitOutput('0\n'),
+    isMerged: gitOutput(''),
+    unlockWorktree: gitOutput(''),
+    lockWorktree: gitOutput(''),
+    removeWorktree: { reason: 'timeout' },
+    forceRemoveWorktree: gitOutput(''),
+    pruneWorktrees: gitOutput(''),
+    deleteBranch: gitOutput('')
+  })
+  const appData = {
+    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } } }),
+    setKey: vi.fn(),
+    update: vi.fn()
+  } as unknown as AppData
+  const memory = createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const paths = ['/repo', WORKTREE, ...(gitFile ? [`${WORKTREE}/.git`] : [])]
+  const sources = { cli, files: folders(...paths), platform: 'posix' as const, log: { error: vi.fn() } }
+  const activity = {
+    sessions: { environmentSessions: async () => [] },
+    terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => (holding ? [WORKTREE] : []) },
+    end: vi.fn(async () => true)
+  }
+  const removal = createWorktreeRemoval(sources, memory, vi.fn())
+  /** Das erste Aufräumen endet am Zeitlimit; danach steht der Ordner, wie `after` sagt. */
+  const timeOut = async () => {
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toMatchObject({ ok: false, reason: 'timeout' })
+    status = after
+    holding = held
+  }
+  const commands = () => cli.calls.map(({ command }) => command)
+  return { cli, memory, activity, removal, timeOut, commands }
+}
+
+describe('Erneut versuchen nach dem Zeitlimit', () => {
+  it('halb gelöscht, nur Git hat gelöscht: entfernt mit --force, dann der Branch wie geplant', async () => {
+    const { activity, removal, timeOut, commands, memory } = setup()
+    await timeOut()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: true })
+    expect(commands().filter((command) => /emove|elete/.test(command))).toEqual([
+      'removeWorktree',
+      'forceRemoveWorktree',
+      'deleteBranch'
+    ])
+    expect(memory.removedOf('/repo')).toEqual([WORKTREE])
+  })
+
+  it('ist darin inzwischen etwas neu, nie --force: `changed`', async () => {
+    const { activity, removal, timeOut, commands } = setup({ after: NEW_FILE })
+    await timeOut()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'changed' })
+    expect(commands()).not.toContain('forceRemoveWorktree')
+  })
+
+  it('hält ihn etwas, nie --force: `running`', async () => {
+    const { activity, removal, timeOut, commands } = setup({ held: true })
+    await timeOut()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'running' })
+    expect(commands()).not.toContain('forceRemoveWorktree')
+  })
+
+  it('führt Git ihn nicht mehr, ist er entfernt; der Branch folgt', async () => {
+    const { activity, removal, timeOut, commands } = setup({ lists: [listing([])] })
+    await timeOut()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: true })
+    expect(commands()).toContain('deleteBranch')
+    expect(commands()).not.toContain('forceRemoveWorktree')
+  })
+
+  it('fehlt schon .git: kein status (er läse ein Repo darüber), prune nimmt nur ihn', async () => {
+    const { cli, activity, removal, timeOut, commands } = setup({ gitFile: false, lists: [LISTED, listing([])] })
+    await timeOut()
+    cli.statusCalls.length = 0
+    expect(await removal.removeWorktree('/repo', WORKTREE, activity)).toEqual({ ok: true })
+    expect(cli.statusCalls).toEqual([])
+    expect(commands()).toContain('pruneWorktrees')
+    expect(commands()).not.toContain('forceRemoveWorktree')
+  })
+
+  it('nähme prune andere Einträge mit, nichts: `changed`', async () => {
+    const other = listing([
+      { path: WORKTREE, branch: BRANCH, locked: true },
+      { path: '/repo.worktrees/weg', branch: 'x' }
+    ])
+    const { activity, removal, timeOut, commands } = setup({ gitFile: false, lists: [other] })
+    await timeOut()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'changed' })
+    expect(commands()).not.toContain('pruneWorktrees')
+  })
+
+  it('ohne Zeitlimit vorher nie --force, auch wenn Dateien fehlen', async () => {
+    // Halb gelöscht, ohne dass Minimap ihn vorher entfernen wollte.
+    const { activity, removal, cli } = setup({ initial: HALF })
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'changed' })
+    expect(cli.calls.map(({ command }) => command)).not.toContain('forceRemoveWorktree')
+  })
+})

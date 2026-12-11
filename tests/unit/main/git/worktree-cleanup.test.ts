@@ -253,11 +253,12 @@ describe('Aufräumen: ein Schritt scheitert', () => {
     expect(memory.removedOf('/repo')).toEqual([])
   })
 
-  it('nach dem Zeitlimit kein branch -d: Der Ordner kann halb gelöscht sein', async () => {
+  it('nach dem Zeitlimit kein branch -d: Der Ordner kann halb gelöscht sein; der Plan bleibt für „Erneut versuchen“', async () => {
     const cli = mergedGit({ removeWorktree: { reason: 'timeout' } })
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
       ok: false,
-      reason: 'timeout'
+      reason: 'timeout',
+      pending: { branch: BRANCH, squash: false, tip: MAIN_HEAD }
     })
     expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'lockWorktree'])
   })
