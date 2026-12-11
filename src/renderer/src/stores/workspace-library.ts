@@ -148,7 +148,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       history: 'reset',
       valid,
       onCommit: () => {
-        if (!sameView) capture()
+        if (!sameView) void capture()
         if (uncertain) memory.preserveProjection(target)
         activeId.value = id
       }
@@ -198,7 +198,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     const target = fromStored(next.layout, 1, (content) => content, true)
     const switched = await view.switchWorkspace(target, {
       onCommit: () => {
-        capture()
+        void capture()
         const previous = retryDraft ? retryDraft.previous : draft.value
         retryDraft = { original: next, previous }
         draft.value = next
@@ -213,13 +213,13 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       if (!usableName(name)) return fail('invalid-name')
       const layout = layoutNow()
       if (!layout) return fail('invalid-layout')
-      capture()
+      void capture()
       const entry = { id: crypto.randomUUID(), name: name.trim(), layout }
       const fromDraft = activeId.value !== null && activeId.value === draft.value?.id
       const draftId = fromDraft && activeId.value === persistedDraftId ? persistedDraftId : undefined
       const result = await write({ kind: 'create-view', view: entry, ...(draftId && { draftId }) })
       if (!result.ok) return result
-      capture()
+      void capture()
       updateView(entry)
       lastSent.set(entry.id, layout)
       if (fromDraft) {
@@ -231,7 +231,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       activeId.value = entry.id
       view.retainWorkspaceSlots()
       history.recordWorkspace('reset', view.view, view.view)
-      capture()
+      void capture()
       return result
     })
   }
@@ -278,7 +278,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
   function duplicate(kind: EntryKind, id: string, name: string): Promise<Result> {
     return whileReady(async () => {
       if (!usableName(name)) return fail('invalid-name')
-      capture()
+      void capture()
       const source = kind === 'preset' ? presetOf(id) : viewOf(id)
       if (!source) return fail('not-found')
       const entry = { ...source, id: crypto.randomUUID(), name: name.trim() }
@@ -346,7 +346,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       return true
     })
     watch([() => view.arrangement, () => view.dividerMoving], () => {
-      if (activeId.value !== null && !view.dividerMoving) capture()
+      if (activeId.value !== null && !view.dividerMoving) void capture()
     })
     return [
       () => {
