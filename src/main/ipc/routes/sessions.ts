@@ -57,15 +57,20 @@ async function resumeFrom(
   asking: Page
 ): Promise<ResumeSessionResult> {
   const scope = scopes.scopeOf(asking)
-  const environment = registry.environmentOf(asking)
+  const path = registry.environmentOf(asking)?.path
   const owner = terminals.terminalOwner(sessionId)
-  if (owner && owner.id !== asking.id && environment && (await list.sessionInEnvironment(environment.path, sessionId)))
+  const allowedElsewhere =
+    owner !== undefined &&
+    owner.id !== asking.id &&
+    path !== undefined &&
+    (await list.sessionInEnvironment(path, sessionId))
+  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== path)
     return { outcome: 'elsewhere' }
-  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== environment?.path)
-    return { outcome: 'elsewhere' }
-  if (terminals.terminalOwner(sessionId)) return { outcome: 'resumed' }
-  const path = environmentPathIn(registry)(asking)
-  const result = await resumeSession(dependencies, path, sessionId, asking)
+  const currentOwner = terminals.terminalOwner(sessionId)
+  if (currentOwner && !currentOwner.isDestroyed()) {
+    return { outcome: allowedElsewhere && currentOwner.id !== asking.id ? 'elsewhere' : 'resumed' }
+  }
+  const result = await resumeSession(dependencies, path ?? environmentPathIn(registry)(asking), sessionId, asking)
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   list.schedulePush()
   return result
