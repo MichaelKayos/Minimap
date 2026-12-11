@@ -306,6 +306,11 @@ export const paneMenuCommands = {
     visible: (s) => s.inPane && s.closable && !s.fixed,
     section: 'layout'
   },
+  'pane-balance': {
+    title: (m) => m.environment.pane.balance,
+    visible: (s) => s.inPane && s.closable,
+    section: 'layout'
+  },
   'pane-close': {
     title: (m, s) => (s.fixed && s.occupied ? m.environment.pane.clear : m.environment.pane.close),
     visible: (s) => s.inPane && (s.closable || s.shell || (s.fixed === true && s.occupied === true)),

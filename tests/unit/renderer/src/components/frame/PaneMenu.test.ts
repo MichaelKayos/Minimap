@@ -38,6 +38,21 @@ describe('Feld verschieben (app-rahmen/45)', () => {
     wrapper.unmount()
   })
 
+  it('verteilt feste Felder gleichmäßig, ohne ihre IDs oder den Fokus zu ändern', async () => {
+    const { wrapper, view } = await mountPane(true)
+    view.moveDivider([], 0, 68, () => 0)
+    const active = view.activePane
+    const fields = view.panes
+    await wrapper.get('button.pane-more').trigger('click')
+
+    await wrapper.get('[data-command="pane-balance"]').trigger('click')
+
+    expect(view.layout?.root).toMatchObject({ shares: [50, 50] })
+    expect(view.panes).toEqual(fields)
+    expect(view.activePane).toBe(active)
+    wrapper.unmount()
+  })
+
   it('bietet den Workspace-Rand an und bewahrt beim Abbruch Anordnung und Fokus', async () => {
     const { wrapper, view } = await mountPane()
     const before = view.layout

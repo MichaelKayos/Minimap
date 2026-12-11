@@ -25,6 +25,8 @@ export interface DividerBox {
   key: string
   path: NodePath
   index: number
+  /** Das erste Feld des Teilbaums vor dem Teiler. */
+  primaryPane: PaneId
   /** Die Richtung seiner Teilung: `row` heißt, er steht senkrecht zwischen Spalten. */
   direction: Direction
   /** Die Linie, an der er sitzt: bei `row` mit Breite 0, bei `column` mit Höhe 0. */
@@ -72,6 +74,10 @@ export function distribute(total: number, shares: readonly number[], mins: reado
 const along = (box: Box, direction: Direction): { start: number; size: number } =>
   direction === 'row' ? { start: box.x, size: box.width } : { start: box.y, size: box.height }
 
+function firstPane(node: LayoutNode): PaneId {
+  return node.kind === 'pane' ? node.id : firstPane(node.children[0]!)
+}
+
 function placeNode(node: LayoutNode, box: Box, path: NodePath, out: Arrangement): void {
   if (node.kind === 'pane') {
     out.panes.set(node.id, box)
@@ -98,6 +104,7 @@ function placeNode(node: LayoutNode, box: Box, path: NodePath, out: Arrangement)
       key: `${path.join('.')}:${before}`,
       path,
       index: before,
+      primaryPane: firstPane(node.children[before]!),
       direction,
       line:
         direction === 'row'

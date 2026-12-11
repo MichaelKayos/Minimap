@@ -78,6 +78,7 @@ const items = computed(() => {
     'pane-split-right': () => view.splitPane('right', pane),
     'pane-split-down': () => view.splitPane('bottom', pane),
     'pane-move': () => (moving.value = pane),
+    'pane-balance': () => view.balancePanes(),
     'pane-maximize': () => view.toggleMaximized(pane),
     'pane-close': () => pane !== undefined && void terminals.closePane(pane),
     'pane-free-layout': () => void view.navigate({ type: 'free-layout' }),

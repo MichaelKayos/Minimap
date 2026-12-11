@@ -142,6 +142,7 @@ describe('Befehls-Register (technik/140)', () => {
       'pane-split-down',
       'pane-maximize',
       'pane-move',
+      'pane-balance',
       'pane-close',
       'pane-lock'
     ])
