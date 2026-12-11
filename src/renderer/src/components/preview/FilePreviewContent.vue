@@ -103,6 +103,22 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
 </template>
 
 <style scoped>
+/* „Keine Vorschau“: in jeder Vorschau gleich (Datei, Worktree-Kopie eines Tickets). */
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px 22px;
+}
+
+@container (max-width: 280px) {
+  .nothing {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+}
+
 .notice {
   margin: 0;
   color: var(--muted);
@@ -120,6 +136,14 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
 
 .nothing .button {
   white-space: normal;
+}
+
+.image {
+  padding: 16px;
+}
+
+.markdown {
+  padding: 16px clamp(16px, 4vw, 40px) 24px;
 }
 
 /* Kariert, damit man auch dunkle Bilder ohne Hintergrund sieht. */

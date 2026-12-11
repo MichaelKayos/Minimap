@@ -18,6 +18,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
+import BoardWorktreeHint from './BoardWorktreeHint.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
 import { detailsKey, ticketAccess } from '../../workflow/ticket-view'
 import TicketBrief from './TicketBrief.vue'
@@ -139,6 +140,8 @@ function keydown(event: KeyboardEvent): void {
             <AppIcon v-if="isBug" name="bug" /> {{ board.typeName(ticket.type) }}
           </span>
           <span class="saving" aria-live="polite">{{ savingText }}</span>
+          <!-- Abhaken, Verschieben und Verknüpfen schreiben dorthin (worktree-management/23, Q10). -->
+          <BoardWorktreeHint v-if="ticket.worktree" :worktree="ticket.worktree" />
         </p>
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>
       </div>
