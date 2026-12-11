@@ -79,13 +79,16 @@ const LOCKFILES: readonly (readonly { file: string; command: string }[])[] = [
 /** Die Namen aller Lockdateien, nach denen Minimap im Worktree sieht. */
 export const lockfileNames = (): string[] => LOCKFILES.flat().map(({ file }) => file)
 
-/** Die Installation zu den vorhandenen Lockdateien (`present`: Namen im Wurzelordner). */
-function lockfileSetup(present: readonly string[]): string[] {
+/** Je Ökosystem die erste vorhandene Lockdatei mit ihrer Installation (`present`: Namen im Wurzelordner). */
+function foundLockfiles(present: readonly string[]): { file: string; command: string }[] {
   return LOCKFILES.flatMap((group) => {
     const found = group.find(({ file }) => present.includes(file))
-    return found ? [found.command] : []
+    return found ? [found] : []
   })
 }
+
+/** Die Installation zu den vorhandenen Lockdateien. */
+const lockfileSetup = (present: readonly string[]): string[] => foundLockfiles(present).map(({ command }) => command)
 
 /** Woher die Befehle kommen: aus der Datei oder aus der Lockdatei. */
 export interface SetupPlan {
@@ -109,4 +112,18 @@ export function setupPlan(
   if (configured !== undefined) return configured.length > 0 ? { source: 'config', commands: configured } : undefined
   const installs = lockfileSetup(lockfiles)
   return installs.length > 0 ? { source: 'lockfile', commands: installs } : undefined
+}
+
+/**
+ * Woher ein Befehl der Vorbereitung kommt, für die Rückfrage (Q34,
+ * worktree-management/19): die Datei, bei einer Lockdatei mit ihrer Installation.
+ */
+export interface SetupOrigin {
+  file: string
+  command?: string | undefined
+}
+
+/** Woher die Befehle von `plan` kommen: `.minimap/worktree.json` oder je Befehl seine Lockdatei (`present`). */
+export function setupOrigins(plan: SetupPlan, present: readonly string[]): SetupOrigin[] {
+  return plan.source === 'config' ? [{ file: WORKTREE_CONFIG }] : foundLockfiles(present)
 }

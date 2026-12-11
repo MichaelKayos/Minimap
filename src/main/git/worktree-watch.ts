@@ -364,7 +364,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     }
   }
   const memory = createWorktreeMemory(appData, sources.log, sources.platform)
-  const { noteCreated, ...removal } = createWorktreeRemoval(sources, memory, changed)
+  const { noteCreated, discardCancelled, ...removal } = createWorktreeRemoval(sources, memory, changed)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
@@ -466,14 +466,17 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   /**
    * Legt einen Worktree für eine neue Session an (worktree-management/04) und
    * lässt die Beobachter der Umgebung gleich nachsehen: Erst mit seinem Ordner
-   * gehört die Session dort zur Umgebung.
+   * gehört die Session dort zur Umgebung. `signal` bricht ab (worktree-management/19).
    */
   async function create(
     environmentPath: string,
-    request: Extract<WorktreeRequest, { kind: 'new' }>
+    request: Extract<WorktreeRequest, { kind: 'new' }>,
+    signal?: AbortSignal
   ): Promise<NewWorktreeResult> {
-    const created = await createWorktree(environmentPath, request, sources, memory)
-    noteCreated(environmentPath, created)
+    const added = await createWorktree(environmentPath, request, sources, memory, signal)
+    noteCreated(environmentPath, added)
+    // Abgebrochen (worktree-management/19): Ein halber Worktree geht gleich wieder.
+    const created = signal?.aborted ? await discardCancelled(environmentPath, added) : added
     if ('path' in created) {
       fresh.set(environmentPath, [...(fresh.get(environmentPath) ?? []), created.path])
       rootsChanged()
@@ -534,7 +537,9 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     removeEntriesPreview: (environmentPath: string) => removeEntriesPreview(environmentPath, sources, memory),
     removeEntries: removeMissing,
     /** Die entfernten Worktrees der Umgebung: Ihre Sessions gehören weiter zu ihr, als „Worktree entfernt“. */
-    removedOf: (environmentPath: string) => memory.removedOf(environmentPath)
+    removedOf: (environmentPath: string) => memory.removedOf(environmentPath),
+    /** Ob die Vorbereitung beim Start bis zum Ende lief (worktree-management/19); „nicht vorbereitet“ liest Ticket 20. */
+    markPrepared: memory.markPrepared
   }
 }
 

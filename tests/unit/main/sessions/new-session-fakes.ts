@@ -69,6 +69,7 @@ export function noWorktrees(): NewSessionDependencies['worktrees'] {
     locationFolderOf: () => undefined,
     create: vi.fn(async () => ({ reason: 'unavailable' as const })),
     prepare: vi.fn(async () => ({ ok: true as const })),
+    markPrepared: vi.fn(),
     agentWorktreeOf: async (_environment, path) => ({ name: basename(path), branch: '', base: '' })
   }
 }

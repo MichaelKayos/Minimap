@@ -220,6 +220,18 @@ export const git = {
       v.object({ ok: v.literal(false), reason: v.picklist(DISCARD_INCOMPLETE_REASONS), gitMessage })
     ])
   }),
+  /**
+   * Die Befehle der Vorbereitung, die der Nutzer für die Umgebung des Fensters
+   * zugelassen hat (Q34), für „Workflow konfigurieren › Worktrees“
+   * (worktree-management/19); ohne Zustimmung keine.
+   */
+  setupApproval: request('git.setup-approval', {
+    in: none,
+    out: v.object({ commands: v.optional(v.array(v.string())) }),
+    reads: true
+  }),
+  /** „Zustimmung entziehen“ (worktree-management/19): Danach fragt Minimap vor der Vorbereitung wieder. */
+  revokeSetupApproval: request('git.revoke-setup-approval', { in: none, out: v.object({ ok: v.boolean() }) }),
   /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */
   removeEntriesPreview: request('git.remove-entries-preview', {
     in: none,
