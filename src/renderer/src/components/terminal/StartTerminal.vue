@@ -5,6 +5,8 @@ import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { m } from '../../composables/use-i18n'
 import { useXterm } from '../../composables/use-xterm'
+import { useTerminalIntent } from '../../composables/use-terminal-intent'
+import { useOverlaysStore } from '../../stores/overlays'
 
 /**
  * Das Terminal, in dem `claude --bg` beim Start einer neuen Session nach einer
@@ -17,9 +19,12 @@ const emit = defineEmits<{ ready: [size: TerminalSize] }>()
 const host = useTemplateRef('host')
 const { terminal, open, fit } = useXterm(host)
 const cleanups: (() => void)[] = []
+const overlays = useOverlaysStore()
+const focusIntent = useTerminalIntent([() => props.requestId, () => overlays.top?.id])
 
 onMounted(async () => {
-  if (!(await open())) return
+  const stillWanted = focusIntent(true)
+  if (!(await open()) || !host.value) return
   fit()
   cleanups.push(
     api.newSession.onTerminalData(({ requestId, data }) => {
@@ -37,7 +42,7 @@ onMounted(async () => {
     () => input.dispose(),
     () => resize.dispose()
   )
-  terminal.focus()
+  if (stillWanted() && !overlays.covered) terminal.focus()
   emit('ready', { cols: terminal.cols, rows: terminal.rows })
 })
 

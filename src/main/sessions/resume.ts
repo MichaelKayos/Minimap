@@ -12,7 +12,7 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
-import { Failed, failureOf } from '../../shared/failure'
+import { Failed } from '../../shared/failure'
 import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import { isFolder } from '../environment'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
@@ -68,13 +68,7 @@ export function resumeSession(
   sessionId: SessionId,
   owner: Page
 ): Promise<ResumeSessionResult> {
-  const begun = deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
-  if (begun === 'elsewhere') return Promise.resolve({ outcome: 'elsewhere' })
-  if (begun === 'attached') return Promise.resolve({ outcome: 'resumed' })
-  return begun.then(
-    (): ResumeSessionResult => ({ outcome: 'resumed' }),
-    (error: unknown): ResumeSessionResult => ({ outcome: 'failed', failure: failureOf(error) })
-  )
+  return deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
 }
 
 /** Prüft den Ort direkt vor dem Start und startet, was nötig ist. */

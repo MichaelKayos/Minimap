@@ -9,48 +9,43 @@
  * Wirkung an einer PTY tut: `terminal-runtime.ts`; die Schritte des Anhängens:
  * `attach-attempt.ts`; das Bild eines Terminals: `screen-requests.ts`.
  */
-import type { Failure } from '../../shared/failure'
+import { failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
-import type { StopSessionResult } from '../../shared/session'
+import type { ResumeSessionResult, StopSessionResult } from '../../shared/session'
 import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
 import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
-import { outputFlow } from '../../shared/terminal/output-flow'
-import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
-import { shell } from '../../shared/contract/shell'
-import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
 import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
-import type { ShellCommand } from '../ports/host-platform'
-import { ptyEnvironment } from './terminal-pty'
-import { shellReplay } from './shell-replay'
 import { keptShellsOf, openShellInfo, shellProgramsOf, type ShellProgramOf, type ShellQuery } from './shell-queries'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
-import { attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
+import { attachAdmission, attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
 import { createScreenRequests } from './screen-requests'
 import {
   forgetUnknown,
   lifecyclePerformers,
   openAttachPty,
+  openShellPty,
+  pendingExitsOf,
   trackPty,
-  type AttachTarget,
   type Performers,
   type PtyParts,
   type Runtime,
   type RuntimeParts,
+  type ShellOpening,
   type Spawn
 } from './terminal-runtime'
 import type { SessionId } from '../../shared/brands'
 
 /** Ein Fortsetzen, bis sein Ergebnis da ist. */
 interface ResumeRun {
-  id: number
-  result: Promise<{ attachId?: AttachId | undefined }>
+  result: Promise<ResumeSessionResult>
   run(): void
+  cancel(): void
 }
 
 /** Was die Terminals von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
@@ -81,8 +76,8 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   /** Nummern für Starts, Fortsetzen und Anhängen. */
   let lastId = 0
   const attempts = new Map<number, AttemptRun>()
-  /** Das laufende Fortsetzen je Session; ein Doppelklick bekommt sein Ergebnis. */
-  const resumes = new Map<string, ResumeRun>()
+  /** Ein Ergebnis je Fortsetzungsversuch; ein Doppelklick bekommt das laufende. */
+  const resumes = new Map<number, ResumeRun>()
   /** Das laufende Beenden je Session. */
   const stops = new Map<string, Promise<StopSessionResult>>()
   const screens = createScreenRequests()
@@ -92,13 +87,17 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
+    'attach-admitted'() {},
+    'attach-rejected'() {},
     denied: (effect) => attempts.get(effect.attempt)?.denied(effect),
-    'resume-run': ({ sessionId }) => resumes.get(sessionId)?.run(),
+    'resume-run': ({ resume }) => resumes.get(resume)?.run(),
+    'resume-cancelled': ({ resume }) => resumes.get(resume)?.cancel(),
     // Diese liest, wer das Ereignis schickte.
     'resume-joined'() {},
     'resume-refused'() {},
     'stop-run'() {},
     'stop-joined'() {},
+    'stop-refused'() {},
     'rename-refused'() {}
   }
 
@@ -148,23 +147,6 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   }
 
   /**
-   * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
-   * schon offen, passiert nichts. Hat ein anderes sie offen, ebenso, aber das
-   * Ergebnis ist `attached: false`. Endet ihr `attach` noch, ist es `busy`.
-   */
-  function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): AttachSessionResult {
-    if (backgroundLeases.has(session.id)) return { ok: true, attached: false }
-    const effects = dispatchTerminal({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
-      openAttachPty(ptyParts, session, effect, owner, dispatchTerminal)
-    )
-    const refused = effects.find((effect) => effect.kind === 'refused')
-    // Neben einem endenden `claude attach` läuft kein neues: `attachSession` wartet vorher darauf.
-    if (refused?.reason === 'ending') return { ok: false, failure: detachIncomplete() }
-    if (!refused) endWithWindow(owner)
-    return { ok: true, attached: !refused }
-  }
-
-  /**
    * Hängt die Session für `asking` an, wenn der Zugang es erlaubt (`nextAccess`).
    * `attached: false`: Ein anderes Fenster hat sie reserviert, fortgesetzt oder offen,
    * oder die Seite lud beim Warten neu.
@@ -184,8 +166,18 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       steps,
       dispatch,
       forget: () => attempts.delete(attempt),
-      gone: () => !!state.attaching[attempt]?.gone,
-      attach: (target) => attachTerminal(target, size, asking)
+      busy: detachIncomplete,
+      admit(target, generation) {
+        const existing = attachedRuntime(sessionId)
+        const effects = dispatch(
+          { type: 'attach-admit', attempt, generation, attachId: target.attachId, size },
+          (effect) =>
+            openAttachPty(ptyParts, target, { ...effect, connection: steps.connection }, asking, dispatchTerminal)
+        )
+        const otherConnection =
+          existing?.owner.id === asking.id && steps.connection !== undefined && existing.connection !== steps.connection
+        return attachAdmission(effects, otherConnection, detachIncomplete)
+      }
     })
     attempts.set(attempt, run)
     dispatch({
@@ -193,6 +185,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       attempt,
       sessionId,
       owner: asking.id,
+      ...(steps.connection !== undefined && { connection: steps.connection }),
       ...(steps.environment !== undefined && {
         environment: steps.environment,
         folders: worktreeRootsOf(steps.environment)
@@ -240,51 +233,45 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     }
   }
 
-  /**
-   * Setzt die Session fort, wenn der Zugang es erlaubt: `run` läuft, sobald
-   * kein `attach` der Session mehr endet. `elsewhere`: Ein anderes Fenster setzt
-   * sie fort. `attached`: Sie ist in der App offen. Ein zweiter Aufruf desselben
-   * Fensters bekommt das laufende Ergebnis.
-   */
+  /** Setzt die Session erst fort, wenn der bisherige Schreiber nachweislich endete. */
   function beginResume(
     sessionId: SessionId,
     owner: Page,
     run: () => Promise<{ attachId?: AttachId | undefined }>
-  ): Promise<{ attachId?: AttachId | undefined }> | 'elsewhere' | 'attached' {
-    if (backgroundLeases.has(sessionId)) return 'elsewhere'
+  ): Promise<ResumeSessionResult> {
+    const failBusy = (): ResumeSessionResult => ({ outcome: 'failed', failure: detachIncomplete() })
+    const scope = scopeOf(owner)
+    if (!scope.alive) return Promise.resolve(failBusy())
+    if (backgroundLeases.has(sessionId)) return Promise.resolve({ outcome: 'elsewhere' })
     const id = ++lastId
-    const previous = resumes.get(sessionId)
-    let started!: () => void
-    const result = new Promise<{ attachId?: AttachId | undefined }>((resolve) => {
-      started = () => resolve(run())
-    })
-    const done = (keep: boolean, attachId?: AttachId): void => {
-      if (resumes.get(sessionId)?.id === id) resumes.delete(sessionId)
+    let resolve!: (value: ResumeSessionResult | Promise<ResumeSessionResult>) => void
+    const result = new Promise<ResumeSessionResult>((complete) => (resolve = complete))
+    const finish = (outcome: ResumeSessionResult, attachId?: AttachId): void => {
+      resumes.delete(id)
+      const keep = outcome.outcome === 'resumed' && !owner.isDestroyed()
       dispatch({ type: 'resume-done', resume: id, sessionId, keep, ...(attachId && { attachId }) })
+      resolve(outcome)
     }
-    const settled = result.then(
-      (found) => {
-        done(!owner.isDestroyed(), found.attachId)
-        return found
-      },
-      (error: unknown) => {
-        done(false)
-        throw error
-      }
-    )
-    resumes.set(sessionId, { id, result: settled, run: started })
+    resumes.set(id, {
+      result,
+      run: () =>
+        void run().then(
+          ({ attachId }) => finish({ outcome: 'resumed' }, attachId),
+          (error: unknown) => finish({ outcome: 'failed', failure: failureOf(error) })
+        ),
+      cancel: () => finish(failBusy())
+    })
     const effects = dispatch({ type: 'resume-begin', resume: id, sessionId, owner: owner.id })
-    for (const effect of effects) {
-      if (effect.kind === 'resume-refused' || effect.kind === 'resume-joined') {
-        if (previous) resumes.set(sessionId, previous)
-        else resumes.delete(sessionId)
-        // Nie gestartet: `settled` bleibt offen, niemand wartet darauf.
-        if (effect.kind === 'resume-joined') return previous!.result
-        return effect.reason
-      }
-    }
-    endWithWindow(owner)
-    return settled
+    const refused = effects.find((effect) => effect.kind === 'resume-refused' || effect.kind === 'resume-joined')
+    if (refused) {
+      resumes.delete(id)
+      if (refused.kind === 'resume-joined') resolve(resumes.get(refused.resume)!.result)
+      else
+        resolve(
+          refused.reason === 'busy' ? failBusy() : { outcome: refused.reason === 'attached' ? 'resumed' : 'elsewhere' }
+        )
+    } else endWithWindow(owner, scope)
+    return result
   }
 
   /**
@@ -295,12 +282,24 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     if (backgroundLeases.has(sessionId)) return Promise.resolve({ ok: false, failure: detachIncomplete() })
     const effects = dispatch({ type: 'stop-begin', sessionId })
     if (effects.some((effect) => effect.kind === 'stop-joined')) return stops.get(sessionId)!
+    if (effects.some((effect) => effect.kind === 'stop-refused'))
+      return Promise.resolve({ ok: false, failure: { kind: 'busy', message: messages().failures.rename.changing } })
+    const done = (stopped: boolean): void => {
+      stops.delete(sessionId)
+      dispatch({ type: 'stop-done', sessionId, ...(stopped && { stopped: true }) })
+    }
     const result = Promise.resolve()
       .then(run)
-      .finally(() => {
-        stops.delete(sessionId)
-        dispatch({ type: 'stop-done', sessionId })
-      })
+      .then(
+        (result) => {
+          done(result.ok)
+          return result
+        },
+        (error: unknown) => {
+          done(false)
+          throw error
+        }
+      )
     stops.set(sessionId, result)
     return result
   }
@@ -319,7 +318,6 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
 
   return {
-    attachTerminal,
     attachSession,
     beginStart,
     beginResume,
@@ -376,7 +374,11 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       dispatchTerminal({ type: 'write', sessionId, owner: owner.id, data })
     },
     /** Das Fenster baut das Terminal ab, auf Wunsch zur neuen ID `movedTo` (siehe `terminal.detach`). */
-    detachTerminal(sessionId: SessionId, owner: Page, movedTo?: SessionId): void {
+    detachTerminal(sessionId: SessionId, owner: Page, movedTo?: SessionId, connection?: string): void {
+      if (connection !== undefined) {
+        dispatch({ type: 'attach-cancel', sessionId, owner: owner.id, connection })
+        if (attachedRuntime(sessionId)?.connection !== connection) return
+      }
       dispatchTerminal({ type: 'detach', sessionId, owner: owner.id, ...(movedTo !== undefined && { movedTo }) })
     },
     /** Nach `/clear` (`clearedFrom`): Das `attach` der alten ID endet, bevor eines für `movedTo` startet (terminal/32). */
@@ -400,7 +402,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       if (!attachment) return undefined
       const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
       return {
-        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId) : undefined),
+        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId, attachment.connection) : undefined),
         write(data) {
           if (!isCurrent()) return false
           attachment.pty.write(data)
@@ -424,14 +426,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     detachAllTerminals(): void {
       dispatchTerminal({ type: 'detach-all' })
     },
-    pendingTerminalExits(): Promise<void>[] {
-      const lifecycle = state.terminals
-      const endingStarts = Object.keys(lifecycle.starts).filter((pty) => lifecycle.starts[pty]!.ending)
-      const endingShells = Object.keys(lifecycle.shells).filter((pty) => lifecycle.shells[pty]!.ending)
-      return [...Object.keys(lifecycle.ending), ...endingStarts, ...endingShells].flatMap(
-        (pty) => runtimes.get(Number(pty))?.settled ?? []
-      )
-    },
+    pendingTerminalExits: () => pendingExitsOf(state.terminals, runtimes),
 
     /**
      * Öffnet das Start-Terminal `requestId` des Fensters; ein laufendes mit
@@ -475,41 +470,14 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       owner: Page,
       shellId: string,
       size: TerminalSize,
-      { command, cwd }: { command: ShellCommand; cwd: string }
+      opening: ShellOpening
     ): { shell: string; folder: string } {
-      dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
-        const pty = ptyParts.pty.spawn({
-          file: command.file,
-          args: command.args,
-          cwd,
-          env: ptyEnvironment(command.env),
-          cols: effect.size.cols,
-          rows: effect.size.rows,
-          tree: 'session'
-        })
-        const flow = outputFlow(pty)
-        const replay = shellReplay(effect.size.rows)
-        const send = (data: string): void => {
-          replay.push(data)
-          flow.sent(data.length)
-          publish(owner, shell.data, { shellId, data })
-        }
-        return trackPty(
-          effect.pty,
-          {
-            pty,
-            owner,
-            log: ptyParts.log,
-            filter: startFilter(null, send),
-            cursor: { push: send, end() {} },
-            shellId,
-            flow,
-            replay,
-            shellInfo: { shell: command.name, folder: cwd }
-          },
-          dispatchTerminal
-        )
-      })
+      const { command, cwd, connection } = opening
+      dispatchTerminal(
+        { type: 'shell-open', owner: owner.id, shellId, size, ...(connection !== undefined && { connection }) },
+        (effect) =>
+          openShellPty(ptyParts, { owner, shellId, opening }, effect, () => runtimes.get(effect.pty), dispatchTerminal)
+      )
       endWithWindow(owner)
       // Eine schon offene behält, womit und wo sie startete.
       const kept = keptShells(owner).find((one) => one.shellId === shellId)
@@ -542,15 +510,33 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       dispatchTerminal({ type: 'shell-close', owner: owner.id, shellId })
     },
     /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
-    writeShell(owner: Page, shellId: string, data: string): void {
-      dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
+    writeShell(owner: Page, shellId: string, data: string, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-write',
+        owner: owner.id,
+        shellId,
+        data,
+        ...(connection !== undefined && { connection })
+      })
     },
-    resizeShell(owner: Page, shellId: string, size: TerminalSize): void {
-      dispatchTerminal({ type: 'shell-resize', owner: owner.id, shellId, size })
+    resizeShell(owner: Page, shellId: string, size: TerminalSize, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-resize',
+        owner: owner.id,
+        shellId,
+        size,
+        ...(connection !== undefined && { connection })
+      })
     },
     /** Das Fenster hat `chars` Zeichen der Ausgabe verarbeitet. */
-    ackShell(owner: Page, shellId: string, chars: number): void {
-      dispatchTerminal({ type: 'shell-ack', owner: owner.id, shellId, chars })
+    ackShell(owner: Page, shellId: string, chars: number, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-ack',
+        owner: owner.id,
+        shellId,
+        chars,
+        ...(connection !== undefined && { connection })
+      })
     },
     /**
      * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf

@@ -14,114 +14,27 @@
  */
 import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 import type { SessionId } from '../brands'
+import type { AttachId } from '../claude/claude-cli'
 
-type KillMode = 'hangup' | 'terminate' | 'force'
+import {
+  beginEnding,
+  stepEnding,
+  type KillMode,
+  type Ending,
+  type EndingTimer,
+  type EndingEffect,
+  type EndingEvent
+} from './terminal-ending'
+
+export { LOST_AFTER_MS } from './terminal-ending'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 export const SHOW_ALL_AFTER_MS = 10_000
-/** So lange darf ein Prozess nach der Bitte zum Enden brauchen, bevor die App ihn hart beendet. */
-const FORCE_AFTER_MS = 3_000
-/** So lange wartet sie danach noch auf sein Ende. */
-const GIVE_UP_AFTER_MS = 1_000
-/** Nach dem harten Beenden: So lange noch, dann gilt der Prozess als verloren. */
-export const LOST_AFTER_MS = 5_000
 /**
  * So lange hält die App eine Shell nach dem Neuladen ihres Fensters, bis die
  * neue Seite sie wieder öffnet; dann endet sie wie beim Schließen (terminal/48, wie VS Code).
  */
 export const RECONNECT_WITHIN_MS = 60_000
-
-// --- Beenden: bitten, nach N s hart beenden (Anhängen und Start-Terminal) ---
-
-type EndingTimer = 'force' | 'give-up' | 'lost'
-
-/** Ein Prozess, den die App zu Ende bittet und, endet er nicht, hart beendet. */
-interface Ending {
-  /** Erst ab dem Start der PTY läuft die Frist: Vorher liest ein ConPTY die Bitte nicht. */
-  readonly started: boolean
-  /** asked: gebeten; forced: hart beendet; over: zu Ende oder verloren. */
-  readonly stage: 'asked' | 'forced' | 'over'
-}
-
-type EndingEvent =
-  | { readonly type: 'started' }
-  | { readonly type: 'timeout'; readonly timer: EndingTimer }
-  | { readonly type: 'exit' }
-
-type EndingEffect =
-  | { readonly kind: 'kill'; readonly mode: KillMode }
-  | { readonly kind: 'set-timer'; readonly timer: EndingTimer; readonly ms: number }
-  | { readonly kind: 'clear-timer'; readonly timer: EndingTimer }
-  /** Wer auf das Ende wartet, wartet nicht länger: Es kam, oder die App gibt auf. */
-  | { readonly kind: 'settled' }
-  /** Endete auch nach `force` nicht: gilt als verloren. */
-  | { readonly kind: 'lost' }
-
-interface EndingStep {
-  readonly ending: Ending
-  readonly effects: readonly EndingEffect[]
-}
-
-const forceTimer: EndingEffect = { kind: 'set-timer', timer: 'force', ms: FORCE_AFTER_MS }
-
-/**
- * Bittet den Prozess zu enden. Der Kill steht in jeder Folge zuletzt: Endet
- * der Prozess darauf sofort, sind die Zeitgeber schon gesetzt und werden mit
- * dem Ende wieder gelöscht.
- */
-export function beginEnding(ask: Exclude<KillMode, 'force'>, started: boolean): EndingStep {
-  return {
-    ending: { started, stage: 'asked' },
-    effects: [...(started ? [forceTimer] : []), { kind: 'kill', mode: ask }]
-  }
-}
-
-const unchanged = (ending: Ending): EndingStep => ({ ending, effects: [] })
-
-function endingStarted(ending: Ending): EndingStep {
-  if (ending.started) return unchanged(ending)
-  return { ending: { ...ending, started: true }, effects: ending.stage === 'asked' ? [forceTimer] : [] }
-}
-
-function endingTimeout(ending: Ending, timer: EndingTimer): EndingStep {
-  if (timer === 'force') {
-    if (ending.stage !== 'asked') return unchanged(ending)
-    return {
-      ending: { ...ending, stage: 'forced' },
-      effects: [
-        { kind: 'set-timer', timer: 'give-up', ms: GIVE_UP_AFTER_MS },
-        { kind: 'set-timer', timer: 'lost', ms: LOST_AFTER_MS },
-        { kind: 'kill', mode: 'force' }
-      ]
-    }
-  }
-  if (timer === 'give-up') return { ending, effects: [{ kind: 'settled' }] }
-  return { ending: { ...ending, stage: 'over' }, effects: [{ kind: 'lost' }, { kind: 'settled' }] }
-}
-
-/** Die Zeitgeber, die in dieser Stufe noch laufen können. */
-function pendingTimers(ending: Ending): EndingTimer[] {
-  if (ending.stage === 'forced') return ['give-up', 'lost']
-  return ending.started ? ['force'] : []
-}
-
-function endingExit(ending: Ending): EndingStep {
-  return {
-    ending: { ...ending, stage: 'over' },
-    effects: [
-      ...pendingTimers(ending).map((timer): EndingEffect => ({ kind: 'clear-timer', timer })),
-      { kind: 'settled' }
-    ]
-  }
-}
-
-/** Ein Schritt des Beendens. Ist es vorbei, ändert nichts mehr etwas. */
-export function stepEnding(ending: Ending, event: EndingEvent): EndingStep {
-  if (ending.stage === 'over') return unchanged(ending)
-  if (event.type === 'started') return endingStarted(ending)
-  if (event.type === 'timeout') return endingTimeout(ending, event.timer)
-  return endingExit(ending)
-}
 
 // --- Die Terminals zum Anhängen ---
 
@@ -138,6 +51,7 @@ interface Waiting {
 interface Attached {
   /** Dieselbe ID wie der Schlüssel, als Marke: `Object.keys` kennt nur `string`. */
   readonly sessionId: SessionId
+  readonly attachId: AttachId
   readonly pty: number
   /** Die `id` des Fensters, das das Terminal zeigt. */
   readonly owner: number
@@ -146,13 +60,15 @@ interface Attached {
 
 interface Detached {
   readonly sessionId: SessionId
+  readonly attachId: AttachId
   /**
-   * Die neue ID derselben Session, zu der das Terminal zog (nach `/clear`). Das
-   * neue Anhängen wartet auch auf dieses Ende: Claude Code beendet das alte
-   * `claude attach` nicht (terminal/28).
+   * Nachfolgende IDs derselben Session nach `/clear`. Claude Code beendet
+   * dabei das alte `claude attach` nicht (terminal/28).
    */
-  readonly movedTo?: SessionId
+  readonly successors?: readonly SessionId[]
   readonly ending: Ending
+  /** Die Wartefrist ist abgelaufen; der Schreiber ist noch ungeklärt. */
+  readonly waitExpired?: true
 }
 
 /** Ein Terminal ohne Session, das seinem Fenster gehört: Start-Terminal oder Shell. */
@@ -209,12 +125,18 @@ export type LifecycleEvent =
   /** Das Fenster beginnt, die Session anzuhängen; die kurze ID fehlt noch. */
   | { readonly type: 'attach-starting'; readonly sessionId: SessionId; readonly owner: number }
   | { readonly type: 'attach-done'; readonly sessionId: SessionId; readonly token: number }
-  | { readonly type: 'attach'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
+  | {
+      readonly type: 'attach'
+      readonly sessionId: SessionId
+      readonly attachId: AttachId
+      readonly owner: number
+      readonly size: TerminalSize
+    }
   | { readonly type: 'resize'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
   | { readonly type: 'write'; readonly sessionId: SessionId; readonly owner: number; readonly data: string }
   | { readonly type: 'started'; readonly pty: number }
   | { readonly type: 'output'; readonly pty: number; readonly data: string }
-  | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit }
+  | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit; readonly processEnded?: true }
   /**
    * Das Fenster baut das Terminal ab. `movedTo`: Es zog zu dieser neuen ID der
    * Session, etwa nach `/clear` (terminal/28).
@@ -242,11 +164,35 @@ export type LifecycleEvent =
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
   | { readonly type: 'start-stop'; readonly pty: number }
   /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, startet nichts, die Flusskontrolle beginnt neu. */
-  | { readonly type: 'shell-open'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
-  | { readonly type: 'shell-write'; readonly owner: number; readonly shellId: string; readonly data: string }
-  | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
+  | {
+      readonly type: 'shell-open'
+      readonly owner: number
+      readonly shellId: string
+      readonly size: TerminalSize
+      readonly connection?: string
+    }
+  | {
+      readonly type: 'shell-write'
+      readonly owner: number
+      readonly shellId: string
+      readonly data: string
+      readonly connection?: string
+    }
+  | {
+      readonly type: 'shell-resize'
+      readonly owner: number
+      readonly shellId: string
+      readonly size: TerminalSize
+      readonly connection?: string
+    }
   /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle, `output-flow.ts`). */
-  | { readonly type: 'shell-ack'; readonly owner: number; readonly shellId: string; readonly chars: number }
+  | {
+      readonly type: 'shell-ack'
+      readonly owner: number
+      readonly shellId: string
+      readonly chars: number
+      readonly connection?: string
+    }
   /** Das Fenster braucht die beendete Shell nicht mehr, etwa weil ihre Kachel schloss. */
   | { readonly type: 'shell-forget'; readonly owner: number; readonly shellId: string }
   /** Das Fenster schließt die Shell (terminal/43): Eine offene endet wie beim Schließen des Fensters, eine beendete fällt heraus. */
@@ -255,8 +201,8 @@ export type LifecycleEvent =
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
   | { readonly kind: 'spawn'; readonly sessionId?: SessionId; readonly pty: number; readonly size: TerminalSize }
-  | { readonly kind: 'write'; readonly pty: number; readonly data: string }
-  | { readonly kind: 'resize'; readonly pty: number; readonly size: TerminalSize }
+  | { readonly kind: 'write'; readonly pty: number; readonly data: string; readonly connection?: string }
+  | { readonly kind: 'resize'; readonly pty: number; readonly size: TerminalSize; readonly connection?: string }
   | { readonly kind: 'kill'; readonly pty: number; readonly mode: KillMode }
   | { readonly kind: 'set-timer'; readonly pty: number; readonly timer: LifecycleTimer; readonly ms: number }
   | { readonly kind: 'clear-timer'; readonly pty: number; readonly timer: LifecycleTimer }
@@ -284,18 +230,18 @@ export type LifecycleEffect =
   /** Die Shell endete von selbst; ihr Fenster erfährt es. Kein `changed`: Eine Shell ist keine Session. */
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
   /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
-  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number }
+  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number; readonly connection?: string }
   /**
    * Das Fenster öffnet die Shell, die es zeigt, erneut (sein Terminal wurde neu aufgebaut): Was das alte
    * Terminal nicht bestätigt hat, zählt nicht mehr. Dieselbe Flusskontrolle (`reset`) wie `shell-away` und `shell-replay`.
    */
-  | { readonly kind: 'shell-reopened'; readonly pty: number }
+  | { readonly kind: 'shell-reopened'; readonly pty: number; readonly connection?: string }
   /** Ausgabe einer Shell, deren Fenster neu lädt: nur in ihren Puffer, nicht ans Fenster. */
   | { readonly kind: 'shell-hold'; readonly pty: number; readonly data: string }
   /** Das Fenster der Shell lädt neu: Was es noch nicht bestätigt hat, zählt nicht mehr (Flusskontrolle). */
   | { readonly kind: 'shell-away'; readonly pty: number }
   /** Die neue Seite öffnet die Shell wieder: Sie bekommt den Puffer als Ausgabe. */
-  | { readonly kind: 'shell-replay'; readonly pty: number }
+  | { readonly kind: 'shell-replay'; readonly pty: number; readonly rows?: number; readonly connection?: string }
 
 /** Ein Ereignis dieser Art. */
 type Of<K extends LifecycleEvent['type']> = Extract<LifecycleEvent, { type: K }>
@@ -324,10 +270,17 @@ function sessionOf(state: Lifecycle, pty: number): SessionId | undefined {
 }
 
 /** Die endenden PTYs der Session, auch die unter ihrer alten ID (`movedTo`). */
-export function endingOf(state: Lifecycle, sessionId: SessionId): number[] {
-  return Object.keys(state.ending)
-    .map(Number)
-    .filter((pty) => [state.ending[pty]!.sessionId, state.ending[pty]!.movedTo].includes(sessionId))
+export function endingOf(state: Lifecycle, sessionId: SessionId, attachId?: AttachId): number[] {
+  return Object.entries(state.ending).flatMap(([pty, ending]) => {
+    const sameAttach = attachId !== undefined && ending.attachId === attachId
+    return sameAttach || ending.sessionId === sessionId || ending.successors?.includes(sessionId) ? [Number(pty)] : []
+  })
+}
+
+/** Wartepartner für einen Schreiber. Nach Fristablauf muss der Aufrufer neu versuchen. */
+export function waitingOnWriters(state: Lifecycle, sessionId: SessionId): number[] | 'busy' {
+  const ending = endingOf(state, sessionId)
+  return ending.some((pty) => state.ending[pty]!.waitExpired) ? 'busy' : ending
 }
 
 function attachStarting(state: Lifecycle, { sessionId, owner }: Of<'attach-starting'>): LifecycleStep {
@@ -341,18 +294,20 @@ function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: Session
 }
 
 /**
- * Jede Session höchstens einmal: Zeigt dieses Fenster sie schon, geschieht
- * nichts; ein anderes Fenster wird abgewiesen, ebenso jedes, solange ihr
- * letztes `attach` noch endet. Eine Größe aus dem Anhängen gilt beim Start.
+ * Das Terminal gehört dem Fenster und der angefragten Session. Der Schreiber
+ * ist zusätzlich durch die wirkliche kurze ID gebunden: Die CLI kann sie
+ * zeitweise unter zwei Sessions melden. Eine Größe aus dem Anhängen gilt beim Start.
  */
-function attach(state: Lifecycle, { sessionId, owner, size }: Of<'attach'>): LifecycleStep {
+function attach(state: Lifecycle, { sessionId, attachId, owner, size }: Of<'attach'>): LifecycleStep {
   const open = state.attached[sessionId]
   if (open) return { state, effects: open.owner === owner ? [] : [{ kind: 'refused', reason: 'elsewhere' }] }
-  if (endingOf(state, sessionId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
+  if (Object.values(state.attached).some((other) => other.attachId === attachId))
+    return { state, effects: [{ kind: 'refused', reason: 'elsewhere' }] }
+  if (endingOf(state, sessionId, attachId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
   const waiting = state.attaching[sessionId]
   const start = waiting?.owner === owner && waiting.size ? waiting.size : size
   const pty = state.nextId
-  const opened: Attached = { sessionId, pty, owner, started: false }
+  const opened: Attached = { sessionId, attachId, pty, owner, started: false }
   return {
     state: { ...state, nextId: pty + 1, attached: { ...state.attached, [sessionId]: opened } },
     effects: [
@@ -381,16 +336,21 @@ function forPty(pty: number, effects: readonly EndingEffect[]): LifecycleEffect[
   return effects.map((effect) => ({ ...effect, pty }))
 }
 
-/** Ein Schritt des Beendens einer getrennten PTY; ist es vorbei, fällt sie heraus. */
-function stepDetached(state: Lifecycle, pty: number, event: EndingEvent): LifecycleStep {
+/** Der Wartezustand kann enden, während der Prozess noch ungeklärt ist. */
+function stepDetached(state: Lifecycle, pty: number, event: EndingEvent, processEnded?: true): LifecycleStep {
   const detached = state.ending[pty]
   if (!detached) return same(state)
   const step = stepEnding(detached.ending, event)
-  const ending =
-    step.ending.stage === 'over'
-      ? without(state.ending, pty)
-      : { ...state.ending, [pty]: { ...detached, ending: step.ending } }
-  return { state: { ...state, ending }, effects: forPty(pty, step.effects) }
+  const effects = detached.waitExpired ? step.effects.filter(({ kind }) => kind !== 'settled') : step.effects
+  if (!processEnded && step.ending === detached.ending && !effects.length) return same(state)
+  const waitExpired = detached.waitExpired || effects.some(({ kind }) => kind === 'settled')
+  const ending = processEnded
+    ? without(state.ending, pty)
+    : {
+        ...state.ending,
+        [pty]: { ...detached, ending: step.ending, ...(waitExpired && { waitExpired: true as const }) }
+      }
+  return { state: { ...state, ending }, effects: forPty(pty, effects) }
 }
 
 function started(state: Lifecycle, { pty }: { pty: number }): LifecycleStep {
@@ -411,13 +371,25 @@ function output(state: Lifecycle, { pty, data }: { pty: number; data: string }):
 }
 
 /** Endet das offene Terminal von selbst, zeigt es noch das Zurückgehaltene: Darin steht, warum. */
-function exit(state: Lifecycle, { pty, exit: how }: { pty: number; exit: PtyExit }): LifecycleStep {
+function exit(state: Lifecycle, { pty, exit: how, processEnded }: Of<'exit'>): LifecycleStep {
   if (pty in state.starts) return stepStart(state, pty, { type: 'exit' }, how)
   if (pty in state.shells) return shellExit(state, pty, how)
   const sessionId = sessionOf(state, pty)
-  if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' })
+  if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' }, processEnded)
+  const { attachId, started } = state.attached[sessionId]!
+  const ending = processEnded
+    ? state.ending
+    : {
+        ...state.ending,
+        [pty]: {
+          sessionId,
+          attachId,
+          ending: { stage: 'over' as const, started },
+          waitExpired: true as const
+        }
+      }
   return {
-    state: { ...state, attached: without(state.attached, sessionId) },
+    state: { ...state, attached: without(state.attached, sessionId), ending },
     effects: [
       { kind: 'clear-timer', pty, timer: 'show-all' },
       { kind: 'show-held', pty },
@@ -443,7 +415,12 @@ function detach(
   if (!open) return same(state)
   const { pty } = open
   const begun = beginEnding('hangup', open.started)
-  const detached: Detached = { sessionId, ...(movedTo !== undefined && { movedTo }), ending: begun.ending }
+  const detached: Detached = {
+    sessionId,
+    attachId: open.attachId,
+    ...(movedTo !== undefined && { successors: [movedTo] }),
+    ending: begun.ending
+  }
   return {
     state: {
       ...state,
@@ -495,7 +472,11 @@ function cleared(state: Lifecycle, event: Of<'cleared'>): LifecycleStep {
   if (!pending.length) return detachPane(state, event)
 
   const ending = { ...state.ending }
-  for (const pty of pending) ending[pty] = { ...ending[pty]!, movedTo }
+  for (const pty of pending) {
+    const own = ending[pty]!
+    if (own.sessionId !== movedTo && !own.successors?.includes(movedTo))
+      ending[pty] = { ...own, successors: [...(own.successors ?? []), movedTo] }
+  }
   return detachPane({ ...state, ending }, event)
 }
 
@@ -685,12 +666,9 @@ const back = ({ away: _away, ...shell }: Shell): Shell => shell
  * ist keine Session. Gibt es die Nummer schon, öffnet die neue Seite sie nach
  * dem Neuladen wieder (`reopenShell`).
  */
-function openShell(
-  state: Lifecycle,
-  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
-): LifecycleStep {
+function openShell(state: Lifecycle, { owner, shellId, size, connection }: Of<'shell-open'>): LifecycleStep {
   const known = liveShell(state, owner, shellId)
-  if (known !== undefined) return reopenShell(state, known, size)
+  if (known !== undefined) return reopenShell(state, known, size, connection)
   const pty = state.nextId
   const shell: Shell = { owner, shellId, started: false }
   return {
@@ -705,51 +683,46 @@ function openShell(
  * Puffer und ihr Ende. Eine offene, die das Fenster zeigt, bleibt, wie sie
  * ist; nur ihre Flusskontrolle beginnt neu (`shell-reopened`, terminal/42).
  */
-function reopenShell(state: Lifecycle, pty: number, size: TerminalSize): LifecycleStep {
+function reopenShell(state: Lifecycle, pty: number, size: TerminalSize, connection: string | undefined): LifecycleStep {
   const shell = state.shells[pty]!
+  const receiver = connection === undefined ? {} : { connection }
   if (shell.exited)
     return {
       state,
       effects: [
-        { kind: 'shell-replay', pty },
+        { kind: 'shell-replay', pty, ...receiver },
         { kind: 'shell-exit', pty, exit: shell.exited }
       ]
     }
   // Das Fenster zeigt sie schon: Nur sein Terminal ist neu, das alte bestätigt nichts mehr (terminal/42).
-  if (!shell.away) return { state, effects: [{ kind: 'shell-reopened', pty }] }
+  if (!shell.away) return { state, effects: [{ kind: 'shell-reopened', pty, ...receiver }] }
   return {
     state: withOwned(state, 'shells', pty, back(shell)),
     effects: [
       { kind: 'clear-timer', pty, timer: 'reconnect' },
-      { kind: 'resize', pty, size },
-      { kind: 'shell-replay', pty }
+      { kind: 'shell-replay', pty, rows: size.rows, ...receiver },
+      { kind: 'resize', pty, size }
     ]
   }
 }
 
 /** Nur das Fenster, das sie zeigt, tippt und ändert die Größe; eine endende, beendete oder fensterlose nimmt nichts an. */
-function shellWrite(
-  state: Lifecycle,
-  { owner, shellId, data }: { owner: number; shellId: string; data: string }
-): LifecycleStep {
+function shellWrite(state: Lifecycle, { owner, shellId, data, connection }: Of<'shell-write'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data, ...receiver }] }
 }
 
-function shellResize(
-  state: Lifecycle,
-  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
-): LifecycleStep {
+function shellResize(state: Lifecycle, { owner, shellId, size, connection }: Of<'shell-resize'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size, ...receiver }] }
 }
 
-function shellAck(
-  state: Lifecycle,
-  { owner, shellId, chars }: { owner: number; shellId: string; chars: number }
-): LifecycleStep {
+function shellAck(state: Lifecycle, { owner, shellId, chars, connection }: Of<'shell-ack'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars, ...receiver }] }
 }
 
 /** Eine endende Shell hat kein Fenster mehr; lädt ihr Fenster neu, kommt die Ausgabe nur in den Puffer. */

@@ -18,6 +18,17 @@ export async function until(probe, ok, timeout) {
   return undefined
 }
 
+/** Der Wert einer Antwort auf `Runtime.evaluate`; eine Ausnahme in der Seite wird zum Fehler. */
+function evaluationValue(result) {
+  const answer = result ?? {}
+  if (answer.exceptionDetails) throw evaluationError(answer.exceptionDetails)
+  return answer.result?.value
+}
+
+function evaluationError(details) {
+  return new Error(details.exception?.description ?? details.text)
+}
+
 export function devtools(port) {
   /** Offene Verbindungen zu den Seiten, nach Ziel. */
   const connections = new Map()
@@ -65,9 +76,7 @@ export function devtools(port) {
           })
         )
         const { result } = await answer
-        if (result?.exceptionDetails)
-          throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
-        return result?.result?.value
+        return evaluationValue(result)
       }
     }
     socket.onclose = () => connections.delete(target.id)

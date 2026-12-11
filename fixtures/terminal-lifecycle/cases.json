@@ -13,7 +13,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -133,7 +134,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -151,7 +153,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -163,10 +166,6 @@
               "kind": "clear-timer",
               "pty": 1,
               "timer": "lost"
-            },
-            {
-              "kind": "settled",
-              "pty": 1
             }
           ]
         },
@@ -178,7 +177,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -214,7 +214,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -323,7 +324,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -355,7 +357,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -424,7 +427,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -453,7 +457,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -535,7 +540,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -560,7 +566,7 @@
       ]
     },
     {
-      "note": "gilt nach der letzten Grenze als verloren: Die Session ist danach frei, ein spätes Ende ändert nichts",
+      "note": "nach der letzten Grenze verloren, als Schreiber bis zum bestätigten Ende gehalten",
       "steps": [
         {
           "event": {
@@ -570,7 +576,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -690,7 +697,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -709,10 +717,6 @@
             {
               "kind": "lost",
               "pty": 1
-            },
-            {
-              "kind": "settled",
-              "pty": 1
             }
           ]
         },
@@ -724,7 +728,40 @@
             "size": {
               "cols": 80,
               "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
             }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -756,7 +793,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": []
         }
@@ -773,7 +811,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -804,7 +843,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-t"
           },
           "effects": [
             {
@@ -872,7 +912,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -903,7 +944,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-t"
           },
           "effects": [
             {
@@ -1019,7 +1061,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1084,7 +1127,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -1113,7 +1157,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1169,7 +1214,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1241,7 +1287,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1277,7 +1324,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1308,7 +1356,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": []
         },
@@ -1320,7 +1369,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1342,7 +1392,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1444,7 +1495,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1490,7 +1542,8 @@
               "code": 3,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -1531,7 +1584,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1567,7 +1621,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1639,7 +1694,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1716,7 +1772,8 @@
               "code": 1,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -1738,7 +1795,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1787,7 +1845,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1894,7 +1953,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -1976,7 +2036,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -1998,7 +2059,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -2034,7 +2096,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2113,7 +2176,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2131,7 +2195,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -2153,7 +2218,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2203,7 +2269,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2281,7 +2348,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2299,7 +2367,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -2321,7 +2390,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2363,7 +2433,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2441,7 +2512,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2476,7 +2548,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -2498,7 +2571,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2668,7 +2742,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": []
         }
@@ -2810,7 +2885,8 @@
               "signal": 15,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -2852,7 +2928,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -2961,7 +3038,8 @@
               "code": 1,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -3140,7 +3218,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -3352,7 +3431,8 @@
               "signal": 1,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -3600,7 +3680,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": []
         }
@@ -3725,16 +3806,17 @@
               "timer": "reconnect"
             },
             {
+              "kind": "shell-replay",
+              "pty": 1,
+              "rows": 30
+            },
+            {
               "kind": "resize",
               "pty": 1,
               "size": {
                 "cols": 100,
                 "rows": 30
               }
-            },
-            {
-              "kind": "shell-replay",
-              "pty": 1
             }
           ]
         },
@@ -3881,7 +3963,8 @@
               "signal": 1,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -4172,7 +4255,8 @@
               "code": 1,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -4304,7 +4388,8 @@
               "code": 0,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -4388,7 +4473,8 @@
               "code": 1,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -4467,7 +4553,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "kurz-s"
           },
           "effects": [
             {
@@ -4659,7 +4746,8 @@
               "signal": 1,
               "beforeOutput": false,
               "killed": true
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {
@@ -4834,7 +4922,8 @@
               "code": 1,
               "beforeOutput": false,
               "killed": false
-            }
+            },
+            "processEnded": true
           },
           "effects": [
             {

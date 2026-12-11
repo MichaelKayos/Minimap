@@ -20,7 +20,7 @@ export interface WorkspaceHistory {
 
 interface NavigationHost {
   frameNow(): Frame
-  commit(after: Frame, workspaceHistory?: WorkspaceHistory): void
+  commit(after: Frame, workspaceHistory?: WorkspaceHistory, edited?: boolean): void
   restored(): void
   moved(): void
   guards: {
@@ -59,6 +59,14 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     steps: NavigationStep | readonly NavigationStep[],
     how: { ask?: boolean; valid?: () => boolean } = {}
   ): Promise<boolean> {
+    return navigateWithIntent(steps, how, how.ask !== false)
+  }
+
+  function navigateWithIntent(
+    steps: NavigationStep | readonly NavigationStep[],
+    how: { ask?: boolean; valid?: () => boolean },
+    edited: boolean
+  ): Promise<boolean> {
     if (how.valid?.() === false) return Promise.resolve(false)
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
     const before = frameNow()
@@ -68,7 +76,7 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
         before,
         planned,
         () => {
-          commit(planned)
+          commit(planned, undefined, edited)
           restored()
         },
         how.valid
@@ -76,13 +84,13 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     }
     const leaving = leavingOf(retainedLayoutOf(before), retainedLayoutOf(planned))
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
-      commit(planned)
+      commit(planned, undefined, edited)
       if (list.some(({ type }) => type === 'restore')) restored()
       if (before.view !== planned.view && list.some(({ type }) => type === 'move')) moved()
       return Promise.resolve(true)
     }
     return guards.confirm(leaving).then((allowed) => {
-      if (allowed) return navigate(list as readonly NavigationStep[], { ...how, ask: false })
+      if (allowed) return navigateWithIntent(list as readonly NavigationStep[], { ...how, ask: false }, edited)
       return false
     })
   }
@@ -100,7 +108,7 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
       after,
       () => {
         options.onCommit?.()
-        commit(after, { mode: options.history ?? 'record', before: historyBefore })
+        commit(after, { mode: options.history ?? 'record', before: historyBefore }, false)
         restored()
       },
       options.valid

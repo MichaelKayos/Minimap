@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  comboboxKey,
   fieldText,
   hitsNote,
   listAria,
@@ -64,5 +65,27 @@ describe('listAria', () => {
   it('zeigt ohne Treffer auf den Hinweis, auf die Liste nur wenn gelesen', () => {
     expect(listAria(true, true, 0, 0)).toEqual({ controls: 'folder-hits', describedBy: 'folder-search-hint' })
     expect(listAria(true, false, 0, 0)).toEqual({ describedBy: 'folder-search-hint' })
+  })
+})
+
+describe('comboboxKey', () => {
+  const key = (name: string, extra: Partial<KeyboardEvent> = {}) =>
+    comboboxKey({ key: name, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...extra })
+
+  it('kennt Pfeile und Esc, auch mit Zusatztaste', () => {
+    expect(key('ArrowDown')).toBe('down')
+    expect(key('ArrowUp', { shiftKey: true })).toBe('up')
+    expect(key('Escape')).toBe('escape')
+  })
+
+  it('wählt mit Enter nur ohne Zusatztaste', () => {
+    expect(key('Enter')).toBe('enter')
+    expect(key('Enter', { ctrlKey: true })).toBeUndefined()
+    expect(key('Enter', { metaKey: true })).toBeUndefined()
+  })
+
+  it('übergeht andere Tasten', () => {
+    expect(key('a')).toBeUndefined()
+    expect(key('constructor')).toBeUndefined()
   })
 })

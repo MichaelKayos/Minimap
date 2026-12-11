@@ -8,6 +8,7 @@ import { useShellsStore, type ShellEntry } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
 import ShellRowMenu from '../terminal/ShellRowMenu.vue'
+import OverviewTableHead from './OverviewTableHead.vue'
 
 const props = defineProps<{ terminals: ShellEntry[] }>()
 const emit = defineEmits<{ focusLayout: [] }>()
@@ -69,14 +70,7 @@ function showMenu(event: MouseEvent, id: string): void {
       <caption>
         {{ t.sidebar.shells.group }}
       </caption>
-      <thead>
-        <tr>
-          <th scope="col">{{ words.name }}</th>
-          <th scope="col" class="state">{{ words.status }}</th>
-          <th scope="col" class="context">{{ words.context }}</th>
-          <th scope="col" class="actions"><span class="visually-hidden">{{ words.actions }}</span></th>
-        </tr>
-      </thead>
+      <OverviewTableHead />
       <tbody>
         <tr
           v-for="({ shell, title, folder, status, inWorkspace }, index) in rows"

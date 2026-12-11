@@ -21,6 +21,9 @@ export const APP_FILES = {
 
 export type AppFile = (typeof APP_FILES)[keyof typeof APP_FILES]
 
+/** Für Aufrufer, die nur bei einer belegbar leeren Datei einen neuen Stand annehmen dürfen. */
+type AppDataRead = { kind: 'missing' | 'unavailable' } | { kind: 'read'; value: Record<string, unknown> }
+
 /**
  * Jede Datei ist ein JSON-Objekt und trägt `version` (die Fassung der App, die sie
  * schrieb); der Adapter setzt sie beim Schreiben und nimmt sie beim Lesen weg. Eine Datei
@@ -35,6 +38,8 @@ export interface AppData {
    * Ist sie nicht lesbar, wirft der Aufruf: Nicht lesbar heißt nicht leer.
    */
   read(file: AppFile): unknown
+  /** Unterscheidet fehlende von unlesbaren, kaputten oder neueren Dateien. */
+  inspect(file: AppFile): AppDataRead
   /** Wie read, unterscheidet aber eine fehlende Datei von kaputten oder neueren Daten. */
   readChecked(file: AppFile): CheckedAppData
   /**

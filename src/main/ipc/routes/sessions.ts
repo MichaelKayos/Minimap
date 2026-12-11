@@ -13,6 +13,7 @@ import {
 } from '../../sessions'
 import { renameSession, type RenameDependencies } from '../../rename'
 import { showSessionMenu } from '../../menu'
+import type { WindowScopes } from '../../page/window-scope'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
@@ -21,7 +22,6 @@ import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { showTerminalElsewhere } from './terminal'
 import { environmentPathIn, reportSessionProgress } from './window'
 import type { SessionId } from '../../../shared/brands'
 
@@ -43,32 +43,38 @@ export interface SessionsDependencies {
     | 'sessionInEnvironment'
   > &
     Partial<Pick<Sessions, 'isInboxSession'>>
-  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  registry: Pick<WindowRegistry, 'environmentOf'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
-  terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
+  scopes: Pick<WindowScopes, 'scopeOf'>
+  terminals: Pick<Terminals, 'terminalOwner'>
   log: Pick<Logger, 'error'>
 }
 
-/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
+/** Die Oberfläche entscheidet nach der Antwort, ob sie das andere Fenster noch zeigen will. */
 async function resumeFrom(
   dependencies: ResumeDependencies,
-  { list, registry, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'terminals'>,
+  { list, registry, scopes, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals'>,
   sessionId: SessionId,
   asking: Page
 ): Promise<ResumeSessionResult> {
-  if (await list.isInboxSession?.(sessionId))
+  const scope = scopes.scopeOf(asking)
+  const path = registry.environmentOf(asking)?.path
+  if (list.isInboxSession && (await list.isInboxSession(sessionId)))
     return { outcome: 'failed', failure: { kind: 'gone', message: messages().failures.resume.noHistory } }
-  if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry, terminals }))
+  const owner = terminals.terminalOwner(sessionId)
+  const allowedElsewhere =
+    owner !== undefined &&
+    owner.id !== asking.id &&
+    path !== undefined &&
+    (await list.sessionInEnvironment(path, sessionId))
+  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== path)
     return { outcome: 'elsewhere' }
-  if (terminals.terminalOwner(sessionId)) return { outcome: 'resumed' }
-  const path = environmentPathIn(registry)(asking)
-  const result = await resumeSession(dependencies, path, sessionId, asking)
-  if (result.outcome === 'elsewhere') {
-    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
-    const other = terminals.resumingWindow(sessionId)
-    if (other !== undefined) registry.focusPage(other)
+  const currentOwner = terminals.terminalOwner(sessionId)
+  if (currentOwner && !currentOwner.isDestroyed()) {
+    return { outcome: allowedElsewhere && currentOwner.id !== asking.id ? 'elsewhere' : 'resumed' }
   }
+  const result = await resumeSession(dependencies, path ?? environmentPathIn(registry)(asking), sessionId, asking)
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   list.schedulePush()
   return result
@@ -112,6 +118,7 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     rename: ({ sessionId, name }, sender) =>
       renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name),
     archive: (sessionId, sender) => archiveSession(dependencies.archive, environmentPathOf(sender), sessionId),
-    showMenu: ({ sessionId, entries }, sender) => void showSessionMenu(dependencies.menus, sessionId, entries, sender)
+    showMenu: ({ sessionId, entries }, sender) =>
+      void showSessionMenu(dependencies.menus, sessionId, entries, sender, dependencies.scopes.scopeOf(sender))
   })
 }

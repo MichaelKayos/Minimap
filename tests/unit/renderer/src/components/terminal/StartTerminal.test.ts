@@ -6,6 +6,7 @@ import StartTerminal from '@src/renderer/src/components/terminal/StartTerminal.v
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was geschieht. */
 const xterm = vi.hoisted(() => ({
+  loadFont: vi.fn<() => Promise<void>>(),
   instances: [] as {
     written: string[]
     opened: boolean
@@ -66,11 +67,12 @@ vi.mock('@xterm/addon-fit', () => ({
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
-  loadTerminalFont: () => Promise.resolve()
+  loadTerminalFont: xterm.loadFont
 }))
 
 beforeEach(() => {
   xterm.instances.length = 0
+  xterm.loadFont.mockReset().mockResolvedValue(undefined)
 })
 
 describe('StartTerminal', () => {
@@ -82,6 +84,22 @@ describe('StartTerminal', () => {
     expect(terminal.focused).toBe(true)
     expect(wrapper.emitted('ready')).toEqual([[{ cols: 80, rows: 24 }]])
     expect(wrapper.find('.start-terminal .host').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('meldet seine Größe auch dann, wenn nach langem Laden ein anderer Knopf den Fokus hat', async () => {
+    let loaded!: () => void
+    xterm.loadFont.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)))
+    const { wrapper } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
+    const button = document.createElement('button')
+    document.body.append(button)
+    button.focus()
+    loaded()
+    await flushPromises()
+
+    expect(wrapper.emitted('ready')).toEqual([[{ cols: 80, rows: 24 }]])
+    expect(xterm.instances[0]!.focused).toBe(false)
+    button.remove()
     wrapper.unmount()
   })
 

@@ -1,6 +1,7 @@
 /** Die Anordnung je Umgebung im Fenster: laden, behalten, melden (app-rahmen/43). */
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { effectScope } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@src/renderer/src/errors/report-error'
 import type { Layout } from '@src/renderer/src/frame/layout'
@@ -31,6 +32,7 @@ const remembered: StoredLayout = {
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.mocked(reportError).mockClear()
+  fakeApi().app.setLayout.mockResolvedValue('stored')
 })
 
 describe('Anordnung je Umgebung (app-rahmen/43)', () => {
@@ -53,7 +55,10 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     expect(view.sessionsInArrangement.has(sid('a'))).toBe(true)
     // Geschrieben wird nur, was sich gegenüber der Datei geändert hat: hier die Leseansicht.
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(1)
-    expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toMatchObject({ active: 1, root: { shares: [40, 60] } })
+    expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toMatchObject({
+      layout: { active: 1, root: { shares: [40, 60] } },
+      ifStored: remembered
+    })
   })
 
   it('nach dem Neuladen kommt das Feld einer Shell zurück, die das Fenster noch hat; das einer anderen fällt weg (terminal/48)', async () => {
@@ -76,10 +81,141 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     void useLayoutMemoryStore().follow()
     await flushPromises()
     expect(view.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'shell', shell: '2' }])
-    expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toEqual({
-      root: { kind: 'pane', content: { kind: 'shell', shell: '2' } },
-      active: 0
-    })
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+  })
+
+  it.each(['Fehler', 'Kaltstart'])(
+    'hält die Anordnung mit einer nicht bestätigten Shell bei %s in der Datei',
+    async (how) => {
+      const layout: StoredLayout = { root: { kind: 'pane', content: { kind: 'shell', shell: '5' } }, active: 0 }
+      fakeApi().app.layout.mockResolvedValue({ layout, missing: [] })
+      if (how === 'Fehler') fakeApi().shell.kept.mockRejectedValue(new Error('keine Antwort'))
+      else fakeApi().shell.kept.mockResolvedValue([])
+      useSessionsStore().sessions = []
+      const view = useViewStore()
+      void useLayoutMemoryStore().follow()
+      await flushPromises()
+
+      expect(view.arrangement).toBeUndefined()
+      expect(fakeApi().shell.open).not.toHaveBeenCalled()
+      expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+    }
+  )
+
+  it('speichert nach einer fehlgeschlagenen Layout-Ladeanfrage keinen Ersatz', async () => {
+    fakeApi().app.layout.mockRejectedValue(new Error('Datei ist nicht lesbar'))
+    const view = useViewStore()
+    void useLayoutMemoryStore().follow()
+    await flushPromises()
+
+    void view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
+    await flushPromises()
+
+    expect(view.activeFile).toBe('neu.md')
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])(
+    'leert einen vollständigen Dateistand erst nach einer bewussten Änderung (%s)',
+    async (explicit) => {
+      fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: ['notiz.md'] })
+      useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
+      const view = useViewStore()
+      void useLayoutMemoryStore().follow()
+      await flushPromises()
+      expect(view.arrangementPanes).toHaveLength(1)
+      await view.unpark()
+      await flushPromises()
+      expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+
+      await view.navigate({ type: 'leave' }, { ask: explicit })
+      await flushPromises()
+
+      expect(fakeApi().app.setLayout.mock.calls).toEqual(explicit ? [[null]] : [])
+    }
+  )
+
+  it('wiederholt einen gleich aussehenden Stand nach einem Schreibfehler', async () => {
+    fakeApi().app.layout.mockResolvedValue(null)
+    fakeApi().app.setLayout.mockResolvedValueOnce('failed')
+    const view = useViewStore()
+    void useLayoutMemoryStore().follow()
+    await flushPromises()
+    const change = () => view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
+    await change()
+    await flushPromises()
+    await change()
+    await flushPromises()
+
+    expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(2)
+    expect(fakeApi().app.setLayout.mock.calls[0]).toEqual(fakeApi().app.setLayout.mock.calls[1])
+  })
+
+  it('eine verspätete Bestätigung ersetzt die Bestätigung der neueren Anordnung nicht', async () => {
+    fakeApi().app.layout.mockResolvedValue(null)
+    let confirmOld!: (result: 'stored') => void
+    fakeApi().app.setLayout.mockReturnValueOnce(new Promise((resolve) => (confirmOld = resolve)))
+    const view = useViewStore()
+    void useLayoutMemoryStore().follow()
+    await flushPromises()
+    const select = (path: string) => view.navigate({ type: 'restore', view: openView({ kind: 'file', path }) })
+    await select('alt.md')
+    await flushPromises()
+    await select('neu.md')
+    await flushPromises()
+    confirmOld('stored')
+    await flushPromises()
+    await select('neu.md')
+    await flushPromises()
+
+    expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(2)
+  })
+
+  it('wiederholt die ursprüngliche Anordnung, wenn nur die zwischenzeitliche gespeichert wurde', async () => {
+    const original: StoredLayout = { root: { kind: 'pane', content: { kind: 'file', path: 'a.md' } }, active: 0 }
+    const { layout, setLayout } = fakeApi().app
+    layout.mockResolvedValue({ layout: original, missing: [] })
+    let confirmChange!: (result: 'stored') => void
+    let refuseOriginal!: (result: 'failed') => void
+    setLayout
+      .mockReturnValueOnce(new Promise((resolve) => (confirmChange = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (refuseOriginal = resolve)))
+    const view = useViewStore()
+    void useLayoutMemoryStore().follow()
+    await flushPromises()
+    expect(setLayout).not.toHaveBeenCalled()
+
+    const select = (path: string) => view.navigate({ type: 'restore', view: openView({ kind: 'file', path }) })
+    await select('b.md')
+    await flushPromises()
+    await select('a.md')
+    await flushPromises()
+    expect(setLayout).toHaveBeenCalledTimes(2)
+
+    confirmChange('stored')
+    await flushPromises()
+    refuseOriginal('failed')
+    await flushPromises()
+    await select('a.md')
+    await flushPromises()
+
+    expect(setLayout).toHaveBeenCalledTimes(3)
+    expect(setLayout).toHaveBeenLastCalledWith(original)
+  })
+
+  it('bietet nach dem Ende des Scopes keine verspätet geladene Anordnung an', async () => {
+    const view = useViewStore()
+    const scope = effectScope()
+    fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
+    const memory = useLayoutMemoryStore()
+    void scope.run(() => memory.follow())
+    await flushPromises()
+    scope.stop()
+    useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
+    await flushPromises()
+
+    expect(view.parked).toBeUndefined()
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
   })
 
   it('„Workspace öffnen“ bringt sie unverändert zurück, mit dem zuletzt aktiven Feld; ohne Vergrößern', async () => {

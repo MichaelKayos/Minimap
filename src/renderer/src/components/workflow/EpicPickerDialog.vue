@@ -7,11 +7,13 @@
  */
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
+import { useMadeEpic } from '../../composables/use-made-epic'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import './choice-list.css'
 import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
+import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ featureId: string }>()
@@ -32,10 +34,10 @@ const busy = ref(false)
 const problem = ref<string>()
 const titleMissing = ref(false)
 /** Das Epic, das dieser Dialog angelegt hat, solange das Zuordnen fehlte: Wer abbricht, nimmt es wieder heraus. */
-const madeEpic = ref<string>()
+const madeEpic = useMadeEpic()
 
 function leave(): void {
-  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
+  madeEpic.discard()
   emit('close')
 }
 
@@ -67,14 +69,13 @@ async function save(): Promise<void> {
     let epic = value.value
     let epicTitle = options.value.find(({ id }) => id === epic)?.title ?? epic
     if (epic === NEW_EPIC) {
-      const created = await board.epicWork.addEpic(newTitle.value, newDescription.value)
+      const created = await madeEpic.make(newTitle.value, newDescription.value)
       if (!created.ok) {
         problem.value = created.message
         return
       }
       // Gelingt das Zuordnen danach nicht, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
       epic = created.id
-      madeEpic.value = created.id
       value.value = epic
       epicTitle = newTitle.value.trim()
     }
@@ -87,7 +88,7 @@ async function save(): Promise<void> {
       problem.value = words.value.notSaved(result.failed)
       return
     }
-    if (madeEpic.value && madeEpic.value !== epic) void board.epicWork.discardEmptyEpic(madeEpic.value)
+    madeEpic.settle(epic)
     emit('close')
     boardNotices.notifyPage(
       epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value)
@@ -134,9 +135,7 @@ async function save(): Promise<void> {
     </template>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="leave">
-        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
-      </button>
+      <DialogCancelButton :shortcut="keys.cancel" :disabled="busy" @click="leave" />
       <button type="submit" class="button primary" :disabled="busy">
         {{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>

@@ -309,23 +309,6 @@ describe('Beenden und Fortsetzen', () => {
   })
 })
 
-describe('Hinweise unter der Maus (Nachlauf 02)', () => {
-  it('verschwindet der letzte Hinweis per Klick, laufen spätere wieder von selbst ab', () => {
-    vi.useFakeTimers()
-    try {
-      notices.showNotice('erster')
-      notices.hold('pointer', true)
-      // Der Klick schließt ihn; die Leiste verschwindet ohne `mouseleave`.
-      notices.closeKind('window')
-      notices.showNotice('zweiter')
-      vi.advanceTimersByTime(10_000)
-      expect(notices.notice).toBeUndefined()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-})
-
 describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   it('ohne Wächter wechselt der Hauptbereich sofort', async () => {
     await mainView.showFile('a.canvas')

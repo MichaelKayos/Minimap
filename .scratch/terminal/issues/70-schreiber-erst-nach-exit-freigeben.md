@@ -1,10 +1,14 @@
+---
+stage: build
+---
+
 # 70: Schreibfreigabe an bestätigtes Prozessende binden
 
 **What to build:** Ein Zeitlimit für das Ende einer alten PTY kann eine Fortsetzung freigeben, obwohl die alte PTY noch als endend geführt wird.
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P0. [Bestätigter Plan](../../terminal/research/terminal-session-p0-lebenszyklus.md).
 
@@ -26,10 +30,22 @@ In Terminal-Lifecycle und Session-Zugriff den Ablauf einer Wartefrist vom Prozes
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender Fixture-Test belegt, dass `give-up` und `lost` kein konkurrierendes Attach oder Resume freigeben.
-- [ ] Die Anfrage endet innerhalb der vereinbarten Frist mit dem vorhandenen Busy-Ergebnis. Passendes bestätigtes Exit hebt nur die zugehörige Sperre auf. Ein verspätetes, fremdes oder doppeltes Ereignis hat keine weitere Wirkung.
+- [x] Ein zunächst fehlschlagender Fixture-Test belegt, dass `give-up` und `lost` kein konkurrierendes Attach oder Resume freigeben.
+- [x] Die Anfrage endet innerhalb der vereinbarten Frist mit dem vorhandenen Busy-Ergebnis. Passendes bestätigtes Exit hebt nur die zugehörige Sperre auf. Ein verspätetes, fremdes oder doppeltes Ereignis hat keine weitere Wirkung.
 - [ ] Fensterende und App-Quit bleiben zeitlich begrenzt. Die bestehende Behandlung des unabhängigen Claude-Diensts bleibt in `terminal/57` prüfbar.
 
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+
+- 2026-12-11, Triage im Integrations-Worktree: Entscheidung P0.1 Nr. 4–5; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 2 (4e7f0941), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Abgelaufene Wartezeit und unbelegter Helferverlust halten die Schreibsperre. Exakter Exit und belegter ausgebliebener Spawn geben sie frei. Der Windows-Paketbefund und weitere native Abnahmen stehen in terminal/57.
+
+- 2026-12-11, Windows-x64-Nachlauf. Die Paketbasis startete den ConPTY-Helfer neu, blieb aber beim Attach der Session ohne alten Exit-Nachweis gesperrt. Der Helfer meldet jetzt die bestätigte Job-Zuordnung zur konkreten PTY. Nach Helfer-Exit prüft Main diese PID berührungslos und gibt den direkten Schreiber nur bei `ESRCH` frei. Eine noch lebende oder nicht bestätigte PID liefert keinen Beleg. Das neue Paket verband automatisch in 2.355 ms, mit neuer Helfer-PID und sichtbarer Ausgabe. Siehe [terminal/57](57-prozessbaum-von-hand-pruefen.md).
+
+- Paketwiederholung: Der alte Schreiber 46400 war beendet, der neue Helfer 50112 startete eine neue PTY (51396) und die Ausgabe war ohne Klick nach 2.409 ms sichtbar. `artifacts/windows-lifecycle-followup/helper-repeat.log`.
+
+- 2026-12-11, vollständiges `npm run check` auf Windows x64 für `8297be3e` mit vier Vitest-Workern bestanden (7.947 Tests bestanden, 31 übersprungen). Protokoll und Plattformstand in [terminal/57](57-prozessbaum-von-hand-pruefen.md).

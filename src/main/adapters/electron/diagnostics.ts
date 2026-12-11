@@ -11,6 +11,7 @@ import type { Diagnostics } from '../../ports/diagnostics'
 import type { PlatformId } from '../../ports/host-platform'
 import { pruneCrashReports, pruneRecordings } from './diagnostics-prune'
 import type { Logger } from '../../ports/logger'
+import { messages } from '../../../shared/i18n/current'
 import { collectTimings } from '../../../shared/util/timing'
 
 const EVENT_LIMIT = 8_000
@@ -18,6 +19,7 @@ const EVENT_LIMIT = 8_000
 const RECORDINGS_KEPT = 10
 /** So viele Absturzberichte bleiben je Unterordner von Crashpad. */
 const CRASH_REPORTS_KEPT = 10
+const TRACE_EXPORT_LIMIT_MS = 10_000
 interface Recording {
   directory: string
   lines: string[]
@@ -53,6 +55,7 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
 
   let recording: Recording | undefined
   let transition: Promise<void> | undefined
+  let traceExportPending = false
 
   function record(active: Recording, event: Record<string, unknown>): void {
     if (active.lines.length < EVENT_LIMIT) {
@@ -77,6 +80,7 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
   function startDiagnostics(host: PlatformId): Promise<void> {
     if (transition) return transition
     if (recording) return Promise.resolve()
+    if (traceExportPending) return Promise.reject(new Error(messages().dialogs.diagnostics.traceExportPending))
     transition = begin(host).finally(() => (transition = undefined))
     return transition
   }
@@ -123,10 +127,34 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
 
   async function finish(active: Recording): Promise<void> {
     active.lines.push(JSON.stringify({ kind: 'stop', at: new Date().toISOString(), dropped: active.dropped }))
-    await Promise.all([
+    const [operations, trace] = await Promise.allSettled([
       writeFile(join(active.directory, 'operations.jsonl'), active.lines.join('\n') + '\n'),
-      contentTracing.stopRecording(join(active.directory, 'chromium.pftrace'))
+      exportTrace(join(active.directory, 'chromium.pftrace'))
     ])
+    if (operations.status === 'rejected') throw operations.reason
+    if (trace.status === 'rejected') throw trace.reason
+  }
+
+  /** Die Frist beendet das Warten. Erst Chromium gibt seine Aufzeichnung wieder frei. */
+  async function exportTrace(path: string): Promise<void> {
+    const pending = contentTracing.stopRecording(path)
+    traceExportPending = true
+    const released = () => {
+      traceExportPending = false
+    }
+    void pending.then(released, released)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const limit = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(messages().dialogs.diagnostics.traceExportTimeout)),
+        TRACE_EXPORT_LIMIT_MS
+      )
+    })
+    try {
+      await Promise.race([pending, limit])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /**

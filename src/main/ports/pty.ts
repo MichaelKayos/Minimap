@@ -36,12 +36,15 @@ export interface PtyProcess {
   readonly command: string
 }
 
+/** Was der Adapter für die Prozessinstanz dieses Handles belegen kann. */
+export type PtyProcessEnd = 'root-exited' | 'never-started'
+
 export interface PtyHandle {
   /**
    * true: Der Adapter hat den Prozess angelegt; Eingabe, Größe und `force`
    * erreichen ihn. Scheitert das Programm danach noch (etwa weil es fehlt),
-   * kommt das als `exited` mit `beforeOutput`. false: Es gab nie einen Prozess;
-   * das Ende ist dann `open-failed`, `start-timeout` oder `host-lost`.
+   * kommt das als `exited` mit `beforeOutput`. false: Der Adapter konnte den
+   * Start nicht bestätigen. Ob ein Prozess entstand, belegt nur `onExit`.
    * Erfüllt sich immer, spätestens mit dem Ende.
    */
   readonly started: Promise<boolean>
@@ -113,7 +116,11 @@ export interface PtyHandle {
    * `killed`: Die App hat das Ende mit `kill` verlangt. Beendet der Adapter
    * selbst eine PTY, etwa nach einem Fehler an ihrer Leitung, zählt das nicht.
    */
-  onExit(listener: (exit: PtyExit) => void): Disposable
+  /**
+   * Der optionale Prozessnachweis gilt genau für dieses Handle. `root-exited`
+   * bestätigt nur die Wurzel der PTY; ein überlebender Kindprozess ist möglich.
+   */
+  onExit(listener: (exit: PtyExit, processEnd?: PtyProcessEnd) => void): Disposable
 }
 
 export interface PtyPort {

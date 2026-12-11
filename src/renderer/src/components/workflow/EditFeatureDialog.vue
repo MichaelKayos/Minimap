@@ -7,15 +7,17 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
+import { useMadeEpic } from '../../composables/use-made-epic'
 import { errorText } from '../../errors/readable-error'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
-import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
+import { epicChanged, epicChoiceReady, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
 import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from '../../workflow/feature-dialogs'
+import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -37,12 +39,11 @@ const reviveProblem = ref<string>()
 /** Das Epic (workflow-board/50): `epic:` in der `spec.md`; „Neues Epic …“ entsteht erst beim Speichern. */
 const epic = ref<EpicChoice>(noEpicChoice(board.feature?.epic ?? ''))
 const epicInvalid = ref(false)
-/** Das Epic, das dieser Dialog angelegt hat, solange das Speichern fehlte: Wer abbricht, nimmt es wieder heraus. */
-const madeEpic = ref<string>()
+const madeEpic = useMadeEpic()
 
 /** Schließen ohne gespeichertes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
 function leave(): void {
-  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
+  madeEpic.discard()
   emit('close')
 }
 const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
@@ -98,18 +99,12 @@ async function save(): Promise<void> {
   problem.value = undefined
   const text = t.value.workflow.editFeature
   try {
-    let epicId = epic.value.value
-    if (isNewEpic(epic.value)) {
-      const added = await board.epicWork.addEpic(epic.value.title, epic.value.description)
-      if (!added.ok) {
-        problem.value = added.message
-        return
-      }
-      // Scheitert das Speichern danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
-      epicId = added.id
-      madeEpic.value = added.id
-      epic.value = noEpicChoice(added.id)
+    const chosen = await madeEpic.chosenId(epic)
+    if (!chosen.ok) {
+      problem.value = chosen.message
+      return
     }
+    const epicId = chosen.id
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
     const result = await writes.saveFeature({
       feature: feature.id,
@@ -120,8 +115,7 @@ async function save(): Promise<void> {
     })
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
-      if (madeEpic.value && madeEpic.value !== epicId) void board.epicWork.discardEmptyEpic(madeEpic.value)
-      madeEpic.value = undefined
+      madeEpic.settle(epicId)
       boardNotices.notifyBoard(text.saved)
       emit('close')
       return
@@ -191,9 +185,7 @@ async function save(): Promise<void> {
       >
         <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="leave">
-        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
-      </button>
+      <DialogCancelButton :shortcut="keys.cancel" :disabled="busy" @click="leave" />
       <button type="submit" class="button primary" :disabled="saveBlocked" :title="saveTitle">
         <AppIcon name="check" /> {{ saveLabel }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
       </button>

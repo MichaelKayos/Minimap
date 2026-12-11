@@ -11,14 +11,14 @@ describe('FolderSearch', () => {
       list: { folders: ['src/app'], truncated: false }
     })
     expect(html).toBe(
-      '<div class="search">\n<input value="src/app" type="text" role="combobox" aria-label="Startordner" aria-expanded="false" aria-invalid="false" ' +
-        'aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="">\n</div>'
+      '<div class="search">\n<input type="text" role="combobox" aria-expanded="false" aria-invalid="false" ' +
+        'aria-autocomplete="list" autocomplete="off" spellcheck="false" value="src/app" aria-label="Startordner" placeholder>\n</div>'
     )
   })
 
   it('nennt für die Umgebung selbst ihren Namen', async () => {
     const html = await renderHtml(FolderSearch, { modelValue: '', environmentName: 'Projekt' })
-    expect(html).toMatch(/<input value="[^"]*Projekt[^"]*"/)
-    expect(html).not.toContain('class="results"')
+    expect(html).toMatch(/<input [^>]*value="[^"]*Projekt[^"]*"/)
+    expect(html).not.toContain('combobox-results')
   })
 })

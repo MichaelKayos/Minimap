@@ -24,7 +24,7 @@ export function createScreenRequests() {
 
   return {
     /** Fragt `owner`, was das Terminal der Session zeigt; ohne Antwort `undefined`. */
-    ask(owner: Page, sessionId: SessionId): Promise<TerminalScreen | undefined> {
+    ask(owner: Page, sessionId: SessionId, connection?: string): Promise<TerminalScreen | undefined> {
       if (owner.isDestroyed()) return Promise.resolve(undefined)
       const requestId = ++lastId
       return new Promise((resolve) => {
@@ -35,7 +35,7 @@ export function createScreenRequests() {
         }
         const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
         requests.set(requestId, { owner, answer: done })
-        const request: TerminalScreenRequest = { requestId, sessionId }
+        const request: TerminalScreenRequest = { requestId, sessionId, ...(connection !== undefined && { connection }) }
         publish(owner, terminal.readScreen, request)
       })
     },

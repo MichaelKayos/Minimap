@@ -34,7 +34,7 @@ describe('Menü einer Kachel', () => {
   it('zeigt die Einträge an der Seite und schickt die Wahl mit der Session zurück', async () => {
     const shown = page()
     const host = menus('session-rename')
-    await showSessionMenu(host, sid('s1'), entries, shown as Page)
+    await showSessionMenu(host, sid('s1'), entries, shown as Page, { alive: true })
     expect(host.shown).toHaveBeenCalledWith(shown, sessionMenuEntries(entries))
     expect(shown.send).toHaveBeenCalledExactlyOnceWith(sessions.menuChosen.channel, {
       sessionId: 's1',
@@ -44,12 +44,12 @@ describe('Menü einer Kachel', () => {
 
   it('schickt nichts ohne Wahl, und nichts an eine Seite, die inzwischen zu ist', async () => {
     const quiet = page()
-    await showSessionMenu(menus(undefined), sid('s1'), entries, quiet as Page)
+    await showSessionMenu(menus(undefined), sid('s1'), entries, quiet as Page, { alive: true })
     expect(quiet.send).not.toHaveBeenCalled()
 
     const gone = page(true)
     const host = menus('session-rename')
-    await showSessionMenu(host, sid('s1'), entries, gone as Page)
+    await showSessionMenu(host, sid('s1'), entries, gone as Page, { alive: true })
     expect(host.shown).not.toHaveBeenCalled()
     expect(gone.send).not.toHaveBeenCalled()
   })

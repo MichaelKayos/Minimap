@@ -3,27 +3,14 @@
  * Umbenennen und die Terminals laufen wie in der App, nur die Ports sind
  * Attrappen (sessions/48). Jeder Fall nennt, wer gerade Zugang zur Session hat.
  */
-import type { OpenEnvironment } from '@src/main/ports/window-registry'
-import { absolutePath, type SessionId } from '@src/shared/brands'
 import { describe, expect, it, vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
+import { absolutePath, type SessionId } from '@src/shared/brands'
 import type { AttachSessionResult } from '@src/shared/terminal'
-import { routeHarness } from '@tests/support/route-harness'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { AttachId, Backgrounded } from '@src/main/ports/claude-cli'
-import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { Page } from '@src/main/ports/page'
-import type { Whereabouts } from '@src/main/sessions/activity'
-import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '@src/main/ipc/routes/terminal'
-import { startNewSession } from '@src/main/sessions/new-session'
-import { resumeSession } from '@src/main/sessions/resume'
-import { stopRunning } from '@src/main/quit/stop'
-import { renameSession } from '@src/main/rename'
-import { createTerminals } from '@src/main/terminal/terminals'
-import { fakePtyPort } from '@tests/fakes/pty'
 import { aid, sid } from '@tests/fakes/session-id'
 
-const ENVIRONMENT = absolutePath('/umgebung')
+import { deferred, ENVIRONMENT, world } from './terminal-route-harness'
 
 /** Die Ergebnisse von `terminal.attach` (sessions/50: Fehler als Ergebnis, nicht als Ausnahme). */
 const attached: AttachSessionResult = { ok: true, attached: true }
@@ -47,167 +34,62 @@ function window(destroyed = false): Page & { send: ReturnType<typeof vi.fn> } {
 let lastSession = 0
 const session = (name: string): SessionId => sid(`${name}-${++lastSession}`)
 
-/** Ein Versprechen, das der Test erfüllt. */
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => (resolve = done))
-  return { promise, resolve }
-}
-
 /** Lässt alles laufen, was schon bereit ist (auch Ketten von Mikrotasks). */
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
 const id = aid
 
-/** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
-function world() {
-  const scopes = createWindowScopes(vi.fn())
-  const ptys = fakePtyPort()
-  const log = { error: vi.fn(), info: vi.fn() }
-  const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
-  const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
-  const focusPage = vi.fn<(pageId: number) => void>()
-  const registry = { environmentOf, focusPage }
-  const sessions = {
-    listedNow: vi.fn<TerminalDependencies['sessions']['listedNow']>(async () => undefined),
-    listedAfresh: vi.fn<TerminalDependencies['sessions']['listedAfresh']>(async () => undefined),
-    sessionInEnvironment: vi.fn<TerminalDependencies['sessions']['sessionInEnvironment']>(async () => true)
-  }
-  const liveJobAttachId = vi.fn<(sessionId: SessionId) => Promise<AttachId | undefined>>(async () => undefined)
-  const platform = {
-    claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
-  }
-  // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
-  const terminals = createTerminals({
-    attachSession: (id) => platform.claudeTerminal(['attach', id]),
-    pty: ptys.port,
-    log,
-    scopeOf: scopes.scopeOf
-  })
-  const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, terminals, log }
-  const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
+describe('ein Fenster baut sein Terminal beim Anhängen neu', () => {
+  const old = 'bf95abbd-a42c-4a70-912d-e0c5ba17c15c'
+  const current = '555b2a25-1a71-4b13-83e4-4d40e5463299'
 
-  /** Kurze IDs aus Starts, nach denen `sessionIdOf` die Session nennt. */
-  const started = new Map<string, SessionId>()
-  const files = { kind: async () => 'folder' } as unknown as EnvironmentFiles
+  it.each([false, true])('widerruft nur das alte Anhängen (neue Prüfung zuerst: %s)', async (newFirst) => {
+    const app = world()
+    const page = window()
+    const sessionId = session('neu-eingehängt')
+    const oldCheck = deferred<boolean>()
+    const currentCheck = deferred<boolean>()
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    app.sessions.sessionInEnvironment.mockReturnValueOnce(oldCheck.promise).mockReturnValueOnce(currentCheck.promise)
+    const openingOld = app.attach(sessionId, page, old)
+    await vi.waitFor(() => expect(app.sessions.sessionInEnvironment).toHaveBeenCalledOnce())
+    app.detachMount(sessionId, page, old)
+    const openingCurrent = app.attach(sessionId, page, current)
+    await vi.waitFor(() => expect(app.sessions.sessionInEnvironment).toHaveBeenCalledTimes(2))
 
-  return {
-    scopes,
-    ptys,
-    sessions,
-    registry,
-    liveJobAttachId,
-    /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
-    attach: (sessionId: SessionId, sender: Page): Promise<unknown> =>
-      route.call(terminal.attach, { sessionId, size: { cols: 80, rows: 24 } }, sender),
-    showElsewhere: (sessionId: SessionId, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
-    detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
-      terminals.detachTerminal(sessionId, owner, movedTo),
-    /** Die kurze ID, mit der die letzte PTY anhängt. */
-    attachedWith: (): string | undefined => ptys.spawned.at(-1)?.request.args[1],
-    /** Ein Start im Fenster; er läuft, bis `finish` ihm Session und kurze ID gibt. */
-    start(owner: Page, environment = ENVIRONMENT) {
-      const launched = deferred<Backgrounded>()
-      const result = startNewSession(
-        {
-          platform: { id: 'linux' },
-          cli: { startInBackground: () => launched.promise },
-          data: { startedSessionId: async () => undefined, bypassDisclaimerAccepted: () => false },
-          files,
-          sessionIdOf: async (attachId) => started.get(attachId),
-          terminals,
-          worktrees: {
-            rootsOf: () => [],
-            locationFolderOf: () => undefined,
-            create: async () => ({ reason: 'unavailable' }),
-            prepare: async () => ({ ok: true }),
-            agentWorktreeOf: async () => ({ name: '', branch: '', base: '' })
-          }
-        },
-        environment,
-        { folder: '' },
-        owner
-      )
-      return {
-        result,
-        finish(sessionId: SessionId, attachId: string) {
-          started.set(attachId, sessionId)
-          launched.resolve({ attachId: id(attachId), output: '' })
-          return result
-        }
-      }
-    },
-    /** Fortsetzen im Fenster; es wartet auf `found`, wo die Session ist. */
-    resume(owner: Page, sessionId: SessionId) {
-      const found = deferred<Whereabouts>()
-      const result = resumeSession(
-        {
-          cli: { resumeInBackground: vi.fn(), stop: vi.fn(), remove: vi.fn() },
-          files: { folderAt: async () => true },
-          whereabouts: () => found.promise,
-          cwdInEnvironment: async () => ENVIRONMENT,
-          inRemovedWorktree: () => false,
-          sessionIdOf: async () => sessionId,
-          continuationOf: async () => undefined,
-          worktreeOf: async () => undefined,
-          holdStarting: () => {},
-          terminals
-        },
-        ENVIRONMENT,
-        sessionId,
-        owner
-      )
-      return { result, found: (whereabouts: Whereabouts) => (found.resolve(whereabouts), result) }
-    },
-    /** Beenden einer Session im Hintergrund; `claude stop` läuft, bis `finish` kommt. */
-    stop(sessionId: SessionId) {
-      const stopped = deferred<{ stdout: string; stderr: string; exitCode: number }>()
-      const result = stopRunning(
-        {
-          platform: { id: 'linux' },
-          cli: { stop: () => stopped.promise },
-          listedNow: async () => undefined,
-          listedAfresh: async () => undefined,
-          continuationOf: async () => undefined,
-          pushNow: async () => {},
-          forgetLocation: () => {},
-          schedulePush: () => {},
-          terminals
-        },
-        sessionId,
-        () => {},
-        { location: 'background', attachId: id('kurz') }
-      )
-      return {
-        result,
-        finish: () => (stopped.resolve({ stdout: '', stderr: '', exitCode: 0 }), result)
-      }
-    },
-    /** Umbenennen einer Session, die nicht in der App offen ist; die frische Abfrage wartet auf `answer`. */
-    rename(sessionId: SessionId) {
-      const listed = deferred<undefined>()
-      const writeTitle = vi.fn(async () => {})
-      const result = renameSession(
-        {
-          sessionsOf: async () => [{ id: sessionId, cwd: ENVIRONMENT }],
-          listedAfresh: () => listed.promise,
-          continuationOf: async () => undefined,
-          isChanging: terminals.isChanging,
-          terminalOf: terminals.terminalForRenaming,
-          beginRename: terminals.beginRename,
-          endRename: terminals.endRename,
-          writeTitle,
-          schedulePush: () => {},
-          pause: async () => {}
-        },
-        ENVIRONMENT,
-        sessionId,
-        'Neuer Name'
-      )
-      return { result, writeTitle, answer: () => (listed.resolve(undefined), result) }
+    const checks = newFirst ? [currentCheck, oldCheck] : [oldCheck, currentCheck]
+    for (const check of checks) {
+      check.resolve(true)
+      await settle()
     }
-  }
-}
+
+    const outcomes = await Promise.all([openingOld, openingCurrent])
+    expect(outcomes).toEqual([notAttached, attached])
+    expect(app.ptys.spawned).toHaveLength(1)
+    app.detachMount(sessionId, page, old)
+    expect(app.ptys.last().kills).toEqual([])
+    app.ptys.last().output('Eingabe bereit')
+    await vi.waitFor(() =>
+      expect(page.send).toHaveBeenCalledWith(terminal.data.channel, {
+        sessionId,
+        connection: current,
+        data: 'Eingabe bereit'
+      })
+    )
+  })
+
+  it('bestätigt eine zweite Verbindung im selben Fenster nicht als angehängt', async () => {
+    const app = world()
+    const page = window()
+    const sessionId = session('noch-verbunden')
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    expect(await app.attach(sessionId, page, old)).toEqual(attached)
+
+    expect(await app.attach(sessionId, page, current)).toMatchObject({ ok: false, failure: { kind: 'busy' } })
+    expect(app.ptys.spawned).toHaveLength(1)
+    expect(app.ptys.last().kills).toEqual([])
+  })
+})
 
 describe('die kurze ID für `claude attach`', () => {
   it('nimmt sie in fester Reihenfolge: Fortsetzen, Start, Liste, frische Liste, laufender Job', async () => {
@@ -371,7 +253,7 @@ describe('Anhängen während Beenden, Fortsetzen und Umbenennen', () => {
     expect(app.sessions.listedNow).toHaveBeenCalledOnce()
   })
 
-  it('beginnt ein Beenden während der Abfrage, fragt es danach noch einmal', async () => {
+  it('scheitert ein Beenden während der Abfrage, fragt es danach noch einmal', async () => {
     const app = world()
     const sessionId = session('dazwischen')
     let stop: ReturnType<typeof app.stop> | undefined
@@ -382,9 +264,52 @@ describe('Anhängen während Beenden, Fortsetzen und Umbenennen', () => {
     const waiting = app.attach(sessionId, window())
     await settle()
     expect(app.ptys.spawned).toHaveLength(0)
-    await stop!.finish()
+    await stop!.finish(1)
     expect(await waiting).toEqual(attached)
     expect(app.sessions.listedNow).toHaveBeenCalledTimes(2)
+  })
+
+  it('verwirft nach erfolgreichem Beenden einen älteren Versuch aus einer offenen Prüfung', async () => {
+    const app = world()
+    const asking = window()
+    const sessionId = session('prüfung-vor-stopp')
+    const checked = deferred<boolean>()
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    app.sessions.sessionInEnvironment.mockReturnValueOnce(checked.promise)
+
+    const attaching = app.attach(sessionId, asking)
+    await settle()
+    expect(app.sessions.sessionInEnvironment).toHaveBeenCalledOnce()
+    const stop = app.stop(sessionId)
+    await stop.finish()
+    checked.resolve(true)
+    expect(await attaching).toEqual(notAttached)
+    expect(app.ptys.spawned).toHaveLength(0)
+    expect(await app.attach(sessionId, asking)).toEqual(attached)
+    expect(app.ptys.spawned).toHaveLength(1)
+  })
+
+  it.each([true, false])('prüft nach gescheitertem Beenden erneut (alte Prüfung: %s)', async (stale) => {
+    const app = world()
+    const sessionId = session('prüfung-vor-fehler')
+    const checked = deferred<boolean>()
+    const fresh = deferred<boolean>()
+    app.sessions.listedNow.mockResolvedValueOnce({ attachId: id('alt') }).mockResolvedValueOnce({ attachId: id('neu') })
+    app.sessions.sessionInEnvironment.mockReturnValueOnce(checked.promise).mockReturnValueOnce(fresh.promise)
+
+    const attaching = app.attach(sessionId, window())
+    await settle()
+    const stop = app.stop(sessionId)
+    await stop.finish(1)
+    await settle()
+    expect(app.sessions.sessionInEnvironment).toHaveBeenCalledTimes(2)
+    checked.resolve(stale)
+    await settle()
+    expect(app.ptys.spawned).toHaveLength(0)
+    fresh.resolve(true)
+    expect(await attaching).toEqual(attached)
+    expect(app.ptys.spawned).toHaveLength(1)
+    expect(app.attachedWith()).toBe('neu')
   })
 
   it('setzt ein anderes Fenster die Session fort, wartet es und hängt dann nicht an', async () => {
@@ -508,29 +433,5 @@ describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
     expect(await app.showElsewhere(sessionId, window())).toBe(false)
     expect(app.registry.focusPage).not.toHaveBeenCalled()
     expect(owner.send).not.toHaveBeenCalledWith(terminal.show.channel, sessionId)
-  })
-})
-
-describe('Session in einem anderen Fenster zeigen', () => {
-  it('holt das andere Fenster nach vorn und lässt es die Session zeigen', async () => {
-    const app = world()
-    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const owner = window()
-    const sessionId = session('dort')
-    expect(await app.attach(sessionId, owner)).toEqual(attached)
-    expect(await app.showElsewhere(sessionId, window())).toBe(true)
-    expect(app.registry.focusPage).toHaveBeenCalledWith(owner.id)
-    expect(owner.send).toHaveBeenCalledWith(terminal.show.channel, sessionId)
-  })
-
-  it('tut nichts, wenn die Session nirgends oder im fragenden Fenster offen ist', async () => {
-    const app = world()
-    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const asking = window()
-    const sessionId = session('hier')
-    expect(await app.showElsewhere(sessionId, asking)).toBe(false)
-    expect(await app.attach(sessionId, asking)).toEqual(attached)
-    expect(await app.showElsewhere(sessionId, asking)).toBe(false)
-    expect(app.registry.focusPage).not.toHaveBeenCalled()
   })
 })

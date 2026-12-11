@@ -1,15 +1,14 @@
+import { beginEnding, stepEnding } from '@src/shared/terminal/terminal-ending'
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/terminal-lifecycle/cases.json'
 import {
-  beginEnding,
   endingOf,
   next,
   noTerminals,
-  stepEnding,
   type Lifecycle,
   type LifecycleEvent
 } from '@src/shared/terminal/terminal-lifecycle'
-import { sid } from '@tests/fakes/session-id'
+import { aid, sid } from '@tests/fakes/session-id'
 
 /**
  * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.
@@ -18,7 +17,7 @@ import { sid } from '@tests/fakes/session-id'
 function processesPerSession(state: Lifecycle): Record<string, number> {
   const sessions = new Set([
     ...Object.keys(state.attached).map(sid),
-    ...Object.values(state.ending).flatMap(({ sessionId, movedTo }) => [sessionId, ...(movedTo ? [movedTo] : [])])
+    ...Object.values(state.ending).flatMap(({ sessionId, successors }) => [sessionId, ...(successors ?? [])])
   ])
   return Object.fromEntries(
     [...sessions].map((sessionId) => [
@@ -71,4 +70,53 @@ describe('Beenden: bitten, nach 3 s hart beenden (auch fürs Start-Terminal)', (
       expect(stepEnding(over, event)).toEqual({ ending: over, effects: [] })
     }
   })
+})
+
+it('eine fehlende kurze ID verknüpft keine fremde Session (terminal/70)', () => {
+  const sessionId = sid('alt')
+  // Ältere Ereignisdaten trugen die kurze ID noch nicht.
+  const opened = next(noTerminals, {
+    type: 'attach',
+    sessionId,
+    owner: 1,
+    size: { cols: 80, rows: 24 }
+  } as LifecycleEvent).state
+  const ending = next(opened, { type: 'detach', sessionId, owner: 1 }).state
+  expect(endingOf(ending, sessionId)).toEqual([1])
+  expect(endingOf(ending, sid('fremd'))).toEqual([])
+})
+
+it('die kurze ID eines ungeklärten Schreibers bleibt bis zum passenden Exit belegt (terminal/70)', () => {
+  let state = noTerminals
+  function apply(event: LifecycleEvent) {
+    const step = next(state, event)
+    state = step.state
+    return step.effects
+  }
+  const short = aid('dieselbe')
+  const a = sid('a')
+  const b = sid('b')
+  const size = { cols: 80, rows: 24 }
+  const open = (sessionId: typeof a, attachId = short) => apply({ type: 'attach', sessionId, attachId, owner: 1, size })
+  const ended = { kind: 'exited', code: 0, beforeOutput: false, killed: true } as const
+  const refused = [{ kind: 'refused', reason: 'ending' }]
+  const spawn = { kind: 'spawn' }
+
+  expect(open(a)).toContainEqual(expect.objectContaining(spawn))
+  expect(open(b)).toEqual([{ kind: 'refused', reason: 'elsewhere' }])
+  apply({ type: 'started', pty: 1 })
+  apply({ type: 'detach', sessionId: a, owner: 1 })
+  apply({ type: 'timeout', pty: 1, timer: 'force' })
+  apply({ type: 'timeout', pty: 1, timer: 'give-up' })
+  expect(open(b)).toEqual(refused)
+  apply({ type: 'timeout', pty: 1, timer: 'lost' })
+  apply({ type: 'exit', pty: 1, exit: { kind: 'host-lost' } })
+  apply({ type: 'exit', pty: 99, exit: ended, processEnded: true })
+  expect(open(b)).toEqual(refused)
+
+  expect(open(sid('unabhängig'), aid('anders'))).toContainEqual(expect.objectContaining(spawn))
+  apply({ type: 'exit', pty: 1, exit: ended, processEnded: true })
+  expect(open(b)).toContainEqual(expect.objectContaining(spawn))
+  expect(apply({ type: 'exit', pty: 1, exit: ended, processEnded: true })).toEqual([])
+  expect(open(a)).toEqual([{ kind: 'refused', reason: 'elsewhere' }])
 })

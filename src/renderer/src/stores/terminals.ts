@@ -5,13 +5,14 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useTerminalTypeahead } from '../composables/use-terminal-typeahead'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
-import { latest } from '../util/latest'
+import { useSessionWindowFocus } from './session-window-focus'
 import { readingOf, type NavigationStep } from '../frame/main-view'
 import { resolveWith } from '../frame/layout-memory'
 import { readableFailure } from '../errors/readable-error'
-import { reconnects } from '../sessions/reconnect'
+import { terminalConnections } from '../terminal/terminal-connections'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
 import type { SessionLink } from '../sessions/dialog-preset'
@@ -23,7 +24,6 @@ import { useViewStore, type DropTarget } from './view'
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from '../frame/layout'
 import * as steps from '../sessions/start-steps'
-import { exitCodeOfPty } from '../../../shared/terminal'
 import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
@@ -98,9 +98,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const attempts = shallowReactive(new Map<SessionId, number>())
   /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
   const movedTo = new Map<SessionId, SessionId>()
-  /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
-  const reconnectedAt = new Map<SessionId, number>()
-  let reconnectNoticeShown = false
 
   /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
   const tileOrder = shallowRef<SessionId[]>([])
@@ -135,7 +132,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const resumeFailures = shallowReactive(new Map<SessionId, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
-  const nextSwitch = latest()
+  const connections = terminalConnections()
+  const { newFocusIntent, guardFocusOrder, showElsewhere, leaveToOtherWindow } = useSessionWindowFocus(remove)
+  function replaced(sessionId: SessionId): boolean {
+    if (openIds.value.includes(sessionId)) return false
+    const location = known(sessionId)?.location
+    if (location === 'app' || location === 'background') return false
+    return lastSessions.some(({ id, replaces }) => id !== sessionId && replaces?.includes(sessionId))
+  }
 
   /** Die Session, wie `syncWithSessions` sie zuletzt bekommen hat. */
   function known(sessionId: SessionId): Session | undefined {
@@ -297,6 +301,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function moveTerminal(old: SessionId, next: SessionId): void {
     const ids = openIds.value
+    connections.close({ sessionId: old })
     movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
@@ -348,20 +353,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     }
   }
 
-  /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */
-  const showElsewhere = (sessionId: SessionId): Promise<boolean> => api.terminal.showElsewhere(sessionId)
-
-  /** Ein anderes Fenster hat die Session zuerst geöffnet. */
-  async function leaveToOtherWindow(sessionId: SessionId): Promise<void> {
-    const wanted = shownInPane(sessionId)
-    remove(sessionId)
-    if (wanted) await showElsewhere(sessionId)
-  }
-
   /** Jede Session ist in der App höchstens einmal offen. */
-  async function open(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
-    if (!openIds.value.includes(sessionId) && (await showElsewhere(sessionId))) return
-    if (stillWanted()) show(sessionId)
+  async function open(sessionId: SessionId, stillWanted = newFocusIntent()): Promise<void> {
+    if (!stillWanted() || replaced(sessionId)) return
+    const here = openIds.value.includes(sessionId)
+    if (!here && (await showElsewhere(sessionId, stillWanted)) !== 'unavailable') return
+    if (stillWanted() && !replaced(sessionId)) show(sessionId)
   }
 
   /**
@@ -370,6 +367,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * beim Start einer neuen Session, geht das Vollbild.
    */
   async function backToGrid(): Promise<void> {
+    newFocusIntent(false)
     await view.park()
   }
 
@@ -441,25 +439,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * keine Canvas.
    */
   function openSession(session: Session): Promise<void> {
+    const stillWanted = newFocusIntent()
     // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
     const pane = paneIn(session.id)
     // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es.
     const asTerminal = pane?.content?.kind === 'session' && !pane.content.reading
     if (pane !== undefined && asTerminal !== isReadOnly(session)) activateIn(pane.id)
-    else if (!isReadOnly(session)) void open(session.id)
+    else if (!isReadOnly(session)) void open(session.id, stillWanted)
     else showBeside({ kind: 'session', id: session.id, reading: true })
     return Promise.resolve()
   }
 
   /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
-    const isLatest = nextSwitch()
+    const stillWanted = newFocusIntent()
     const pane = paneIn(session.id)
     if (pane !== undefined) return activateIn(pane.id)
-    const before = view.view
-    if (!isReadOnly(session)) {
-      return open(session.id, () => isLatest() && view.view === before)
-    }
+    if (!isReadOnly(session)) return open(session.id, stillWanted)
     showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
@@ -469,13 +465,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   async function resume(sessionId: SessionId): Promise<void> {
     if (resuming.has(sessionId) || !startup.requireClaude()) return
+    const stillWanted = newFocusIntent()
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
     const result = await api.sessions
       .resume(sessionId)
       .catch((error: unknown) => ({ outcome: 'failed' as const, failure: readableFailure(error) }))
     resuming.delete(sessionId)
-    if (result.outcome === 'elsewhere') return
+    if (result.outcome === 'elsewhere') {
+      await showElsewhere(sessionId, stillWanted, true)
+      return
+    }
     if (result.outcome === 'failed') {
       // Das Terminal hat für die Meldung keinen Platz: Sein Feld zeigt die Leseansicht.
       readIn(view.paneOfTerminal(sessionId), sessionId)
@@ -504,37 +504,31 @@ export const useTerminalsStore = defineStore('terminals', () => {
     remove(sessionId)
   }
 
-  const typeAheadKeys = steps.typeAheadKeysFor(api.host)
-
   /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
   function changeTyped(sessionId: SessionId | undefined, change: (typed: string) => string): void {
-    if (sessionId === undefined) {
-      const state = newSession.value
-      if (!state || state.failure) return
-      const typed = change(state.build.typed)
-      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
-      return
-    }
+    if (sessionId === undefined) changeNewTyped(change)
+    else changeBuildTyped(sessionId, change)
+  }
+
+  function changeNewTyped(change: (typed: string) => string): void {
+    const state = newSession.value
+    if (!state || state.failure) return
+    const typed = change(state.build.typed)
+    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+  }
+
+  function changeBuildTyped(sessionId: SessionId, change: (typed: string) => string): void {
     const build = builds.get(sessionId)
     if (!build || build.failure !== undefined) return
     const typed = change(build.typed)
     if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
   }
 
-  /**
-   * Eine Taste auf den Schritten vor dem ersten Bild: ohne `sessionId` für die
-   * neue Session ohne ID. Strg+V (macOS: Cmd+V) fügt die Zwischenablage ein.
-   */
-  function typeAhead(key: KeyboardEvent, sessionId?: SessionId): void {
-    if (steps.isPasteKey(key, typeAheadKeys)) {
-      key.preventDefault()
-      void api.clipboard.readText().then((text) => {
-        if (text) changeTyped(sessionId, (typed) => steps.addTyped(typed, text))
-      })
-      return
-    }
-    changeTyped(sessionId, (typed) => steps.typeAhead(typed, key, typeAheadKeys))
-  }
+  const typeAhead = useTerminalTypeahead(
+    () => newSession.value?.requestId,
+    (sessionId) => attempts.get(sessionId),
+    changeTyped
+  )
 
   /**
    * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten
@@ -603,10 +597,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * läuft weiter. Zog es zu einer neuen ID (nach `/clear`), nennt die Meldung diese;
    * deren Anhängen wartet auf das Ende (terminal/28).
    */
-  function detach(sessionId: SessionId): void {
+  function detach(sessionId: SessionId, connection: string): void {
     const next = movedTo.get(sessionId)
     movedTo.delete(sessionId)
-    api.terminal.detach({ sessionId, ...(next !== undefined && { movedTo: next }) })
+    api.terminal.detach({ sessionId, connection, ...(next !== undefined && { movedTo: next }) })
   }
 
   function fail(sessionId: SessionId): void {
@@ -617,26 +611,25 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const follow = followOnce(() => [
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
     api.terminal.onShow((sessionId) => {
+      if (replaced(sessionId)) return
       dialogs.close('search')
       show(sessionId)
     }),
-    api.terminal.onExit(({ sessionId, exit, stopping }) => {
-      if (stopping) showStopped(sessionId)
+    api.terminal.onExit((event) => {
+      const { sessionId } = event
+      if (replaced(sessionId)) return
+      const end = connections.end(event, Date.now())
+      if (end === 'stopped') showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
-      else if (exitCodeOfPty(exit) === 0) {
+      else if (end === 'exited') {
         const shown = shownInPane(sessionId)
         remove(sessionId)
         if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
-      } else if (reconnects(exit, reconnectedAt.get(sessionId), Date.now())) {
-        // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
-        reconnectedAt.set(sessionId, Date.now())
-        if (!reconnectNoticeShown) {
-          reconnectNoticeShown = true
-          notices.showNotice(m().environment.terminal.reconnected)
-        }
+      } else if (typeof end === 'object') {
+        if (end.notify) notices.showNotice(m().environment.terminal.reconnected)
         retryAttach(sessionId)
-      } else fail(sessionId)
+      } else if (end === 'failed') fail(sessionId)
     })
   ])
 
@@ -664,6 +657,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeAhead,
     builds,
     attempts,
+    connections,
     buildStarted,
     buildProgress,
     takeTyped,
@@ -677,6 +671,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     follow,
     syncWithSessions,
     leaveToOtherWindow,
+    newFocusIntent,
+    guardFocusOrder,
     showElsewhere,
     show,
     turnKey,

@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für nextAccess() aus src/shared/sessions/session-access.ts (sessions/48). Jeder Fall beginnt ohne Zugang und ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ereignisse vom Typ terminal gehen an den Lebenszyklus der Terminals (fixtures/terminal-lifecycle); seine Wirkungen stehen mit in der Liste. Fenster sind Zahlen (owner); Starts, Fortsetzen und Anhängen tragen die Nummern des Aufrufers (start, resume, attempt). Die Wirkungen look-up, check und ready führt der Hauptprozess aus und meldet das Ergebnis als looked-up, checked oder Ereignis terminal/attach zurück.",
+  "about": "Fälle für nextAccess() aus src/shared/sessions/session-access.ts (sessions/48). Jeder Fall beginnt ohne Zugang und ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ereignisse vom Typ terminal gehen an den Lebenszyklus der Terminals (fixtures/terminal-lifecycle); seine Wirkungen stehen mit in der Liste. Fenster sind Zahlen (owner); Starts, Fortsetzen und Anhängen tragen die Nummern des Aufrufers (start, resume, attempt). Die Wirkungen look-up, check und ready führt der Hauptprozess aus und meldet das Ergebnis als looked-up, checked oder attach-admit der jeweiligen Generation zurück.",
   "invariant": "Nie zwei Prozesse, die in eine Session schreiben: Nach jedem Schritt jedes Falls hat jede Session höchstens einen: ein angehängtes attach, ein endendes (auch unter der alten ID nach /clear) oder ein laufendes Fortsetzen.",
   "knownGaps": "Ein Fall mit knownGap verletzt die Invariante heute; der Test erwartet das, bis das Ticket die Lücke schließt. Dann den Fall umschreiben.",
   "cases": [
@@ -17,7 +17,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -32,7 +33,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
@@ -40,12 +42,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -55,12 +59,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 2,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 2,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -69,39 +75,41 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
             "type": "checked",
-            "attempt": 2
+            "attempt": 2,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -121,6 +129,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -133,21 +144,22 @@
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 2,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 2,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
               "kind": "refused",
               "reason": "elsewhere"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -200,12 +212,14 @@
         {
           "event": {
             "type": "stop-done",
-            "sessionId": "s"
+            "sessionId": "s",
+            "stopped": true
           },
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -213,12 +227,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -227,27 +243,27 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -267,6 +283,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -280,7 +299,7 @@
       ]
     },
     {
-      "note": "Ein Beenden beginnt während des Nachschlagens: Die Antwort gilt nicht, nach dem Beenden schlägt es noch einmal nach",
+      "note": "Ein gescheitertes Beenden beginnt beim Nachschlagen: Die Antwort gilt nicht, danach beginnt die neue Prüfung",
       "steps": [
         {
           "event": {
@@ -293,7 +312,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -313,7 +333,8 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "alt"
+            "attachId": "alt",
+            "generation": 1
           },
           "effects": []
         },
@@ -325,7 +346,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 2
             }
           ]
         },
@@ -333,12 +355,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "neu"
+            "attachId": "neu",
+            "generation": 2
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 2,
               "attachId": "neu",
               "own": false
             }
@@ -347,7 +371,7 @@
       ]
     },
     {
-      "note": "Ein Beenden beginnt und endet während des Nachschlagens: Die neue Runde verwirft die Antwort",
+      "note": "Ein gescheitertes Beenden liegt ganz im Nachschlagen: Nur die neue Generation gilt",
       "steps": [
         {
           "event": {
@@ -360,7 +384,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -381,18 +406,11 @@
             "type": "stop-done",
             "sessionId": "s"
           },
-          "effects": []
-        },
-        {
-          "event": {
-            "type": "looked-up",
-            "attempt": 1,
-            "attachId": "alt"
-          },
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 2
             }
           ]
         },
@@ -400,12 +418,23 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "neu"
+            "attachId": "alt",
+            "generation": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "neu",
+            "generation": 2
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 2,
               "attachId": "neu",
               "own": false
             }
@@ -426,7 +455,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -490,6 +520,7 @@
             {
               "kind": "look-up",
               "attempt": 2,
+              "generation": 1,
               "attachId": "geweckt"
             }
           ]
@@ -498,12 +529,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 2,
-            "attachId": "geweckt"
+            "attachId": "geweckt",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 2,
+              "generation": 1,
               "attachId": "geweckt",
               "own": true
             }
@@ -512,27 +545,27 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 2
+            "attempt": 2,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 2,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 2,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "geweckt"
           },
           "effects": [
             {
@@ -552,6 +585,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -592,7 +628,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "andere"
+              "sessionId": "andere",
+              "resume": 1
             }
           ]
         },
@@ -616,7 +653,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -624,12 +662,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -650,7 +690,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -664,7 +705,8 @@
           "effects": [
             {
               "kind": "resume-joined",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -702,7 +744,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-s"
             }
           },
           "effects": [
@@ -757,7 +800,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -765,12 +809,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -786,14 +832,16 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": []
         },
@@ -834,7 +882,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-s"
             }
           },
           "effects": [
@@ -923,7 +972,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -938,7 +988,8 @@
             },
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         }
@@ -965,7 +1016,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -985,12 +1037,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -999,27 +1053,27 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1039,6 +1093,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -1100,7 +1157,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -1109,28 +1167,6 @@
             "type": "window-gone",
             "owner": 1
           },
-          "effects": []
-        },
-        {
-          "event": {
-            "type": "looked-up",
-            "attempt": 1,
-            "attachId": "k"
-          },
-          "effects": [
-            {
-              "kind": "check",
-              "attempt": 1,
-              "attachId": "k",
-              "own": false
-            }
-          ]
-        },
-        {
-          "event": {
-            "type": "checked",
-            "attempt": 1
-          },
           "effects": [
             {
               "kind": "denied",
@@ -1138,6 +1174,23 @@
               "reason": "gone"
             }
           ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k",
+            "generation": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1,
+            "generation": 1
+          },
+          "effects": []
         },
         {
           "event": {
@@ -1157,7 +1210,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
@@ -1165,12 +1219,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 2,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 2,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -1179,27 +1235,27 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 2
+            "attempt": 2,
+            "generation": 1
           },
           "effects": [
             {
               "kind": "ready",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "s",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 2,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1219,6 +1275,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -1240,7 +1299,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 3
+              "attempt": 3,
+              "generation": 1
             }
           ]
         }
@@ -1259,7 +1319,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -1305,7 +1366,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 3
             }
           ]
         }
@@ -1324,7 +1386,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -1405,7 +1468,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -1413,12 +1477,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -1427,7 +1493,8 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": []
         },
@@ -1442,7 +1509,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -1457,22 +1525,21 @@
             },
             {
               "kind": "ready",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "neu",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1492,6 +1559,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -1505,7 +1575,7 @@
       ]
     },
     {
-      "note": "/clear: Endet das alte attach auch nach force nicht, wartet niemand länger; der Lebenszyklus weist das neue ab (ending)",
+      "note": "/clear: Ein unbestätigt endendes attach wird nach Ablauf der Wartezeit weiterhin als Schreiber gehalten (terminal/70)",
       "steps": [
         {
           "event": {
@@ -1517,7 +1587,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -1598,7 +1669,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -1606,12 +1678,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -1620,7 +1694,8 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": []
         },
@@ -1668,30 +1743,24 @@
               "pty": 1
             },
             {
-              "kind": "ready",
-              "attempt": 1
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "busy"
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "neu",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
-          "effects": [
-            {
-              "kind": "refused",
-              "reason": "ending"
-            }
-          ]
+          "effects": []
         },
         {
           "event": {
@@ -1761,6 +1830,7 @@
             {
               "kind": "look-up",
               "attempt": 2,
+              "generation": 1,
               "attachId": "kn"
             }
           ]
@@ -1769,12 +1839,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 2,
-            "attachId": "kn"
+            "attachId": "kn",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 2,
+              "generation": 1,
               "attachId": "kn",
               "own": true
             }
@@ -1862,11 +1934,13 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             },
             {
               "kind": "look-up",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
@@ -1878,11 +1952,13 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 3
+              "attempt": 3,
+              "generation": 1
             },
             {
               "kind": "look-up",
-              "attempt": 4
+              "attempt": 4,
+              "generation": 1
             }
           ]
         },
@@ -1958,7 +2034,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 3
+              "attempt": 3,
+              "generation": 1
             }
           ]
         },
@@ -1970,7 +2047,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -1982,7 +2060,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         }
@@ -2011,7 +2090,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-neu"
             }
           },
           "effects": [
@@ -2057,7 +2137,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         }
@@ -2076,7 +2157,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -2121,7 +2203,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
@@ -2164,12 +2247,14 @@
           "event": {
             "type": "looked-up",
             "attempt": 1,
-            "attachId": "k"
+            "attachId": "k",
+            "generation": 1
           },
           "effects": [
             {
               "kind": "check",
               "attempt": 1,
+              "generation": 1,
               "attachId": "k",
               "own": false
             }
@@ -2178,7 +2263,8 @@
         {
           "event": {
             "type": "checked",
-            "attempt": 1
+            "attempt": 1,
+            "generation": 1
           },
           "effects": []
         },
@@ -2205,7 +2291,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -2220,22 +2307,21 @@
             },
             {
               "kind": "ready",
-              "attempt": 1
+              "attempt": 1,
+              "generation": 1
             }
           ]
         },
         {
           "event": {
-            "type": "terminal",
-            "event": {
-              "type": "attach",
-              "sessionId": "neu",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
-            }
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2255,6 +2341,9 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "attach-admitted"
             }
           ]
         },
@@ -2355,7 +2444,8 @@
           "effects": [
             {
               "kind": "look-up",
-              "attempt": 2
+              "attempt": 2,
+              "generation": 1
             }
           ]
         },
@@ -2372,6 +2462,287 @@
             },
             {
               "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Ein erfolgreiches Beenden verdrängt die frühere Freigabe vor dem Spawn (sessions/61)",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "beenden",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1,
+              "generation": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "generation": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "generation": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1,
+            "generation": 1
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 1,
+              "generation": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "stop-begin",
+            "sessionId": "beenden"
+          },
+          "effects": [
+            {
+              "kind": "stop-run",
+              "sessionId": "beenden"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "stop-done",
+            "sessionId": "beenden",
+            "stopped": true
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "stopped"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "/clear verdrängt die Freigabe für die alte ID, auch bevor sie eine PTY hat (sessions/61)",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "beenden",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1,
+              "generation": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "generation": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "generation": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1,
+            "generation": 1
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 1,
+              "generation": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "cleared",
+              "sessionId": "beenden",
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "cleared"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-admit",
+            "attempt": 1,
+            "generation": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Verstrichene Wartezeit und verlorene Verbindung geben erst nach genau diesem Exit frei (terminal/70)",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "alt",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              },
+              "attachId": "kurz-alt"
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "sessionId": "alt",
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "alt",
+              "owner": 1,
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
               "pty": 1,
               "timer": "force",
               "ms": 3000
@@ -2380,6 +2751,193 @@
               "kind": "kill",
               "pty": 1,
               "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "force"
+            }
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "give-up"
+            }
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "resume-cancelled",
+              "resume": 1,
+              "sessionId": "neu"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "lost"
+            }
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "host-lost"
+              }
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 2,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "neu",
+              "reason": "busy"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 99,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 3,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "neu",
+              "reason": "busy"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 4,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "resume": 4,
+              "sessionId": "neu"
             }
           ]
         }

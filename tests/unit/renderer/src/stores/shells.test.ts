@@ -101,10 +101,13 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect(shells.byId('1')?.state).toBe('ended')
   })
 
-  it('ohne Umgebung startet keine Shell: Sie gilt als beendet', () => {
+  it.each([
+    ['no-environment', 'ended', true],
+    ['cancelled', 'open', false]
+  ] as const)('zeigt nach %s den passenden Startzustand', (reason, state, connected) => {
     shells.openNew()
-    shells.opened('1', { ok: false, reason: 'no-environment' })
-    expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
+    shells.opened('1', { ok: false, reason })
+    expect(shells.byId('1')).toMatchObject({ state, connected })
   })
 })
 
@@ -265,7 +268,7 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     shells.openNew()
     // „1“ öffnete diese Seite eben selbst; der Hauptprozess nennt sie schon mit.
     answer(kept)
-    await restoring
+    expect(await restoring).toEqual(new Set(['3']))
     expect(shells.shells.map(({ id, fromReload }) => ({ id, fromReload }))).toEqual([
       { id: '3', fromReload: true },
       { id: '1', fromReload: undefined }
@@ -281,11 +284,11 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     expect(shells.folderOf('1')).toBe('Nordlicht')
   })
 
-  it('holt einmal je Seite; scheitert es, beginnt das Fenster ohne', async () => {
+  it('holt einmal je Seite; eine gescheiterte Abfrage belegt keinen leeren Shell-Bestand', async () => {
     fakeApi().answer(shellContract.kept, () => {
       throw new Error('weg')
     })
-    expect(await shells.restore()).toEqual(new Set())
+    expect(await shells.restore()).toBeUndefined()
     await shells.restore()
     expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
     shells.openNew()

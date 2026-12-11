@@ -14,11 +14,30 @@ function watchConsole(page) {
   const problems = []
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {
-    if (message.type() === 'warning' && knownWarnings.some((known) => known.test(message.text()))) return
-    if (message.type() === 'error' || message.type() === 'warning')
-      problems.push(`${message.type()}: ${message.text()}`)
+    if (isProblem(message.type(), message.text())) problems.push(`${message.type()}: ${message.text()}`)
   })
   return { expectQuiet: () => expect(problems).toEqual([]) }
+}
+
+/** Fehler und Warnungen zählen, außer den bekannten Warnungen fremder Bibliotheken. */
+function isProblem(type, text) {
+  if (type === 'warning') return !knownWarnings.some((known) => known.test(text))
+  return type === 'error'
+}
+
+/** Die Maße von Knopf, Menü und Fenster; ohne eines davon scheitert der Test. */
+async function measured(toggle, menu, page) {
+  const button = await toggle.boundingBox()
+  const box = await menu.locator('xpath=..').boundingBox()
+  const viewport = page.viewportSize()
+  if (!button || !box || !viewport) throw new Error('Knopf, Menü oder Fenstergröße ohne Maße')
+  return { button, box, viewport }
+}
+
+/** Unter dem Knopf (4px Abstand), oder bei knappem Platz darüber. */
+function besideVertically(box, button) {
+  const below = Math.abs(box.y - (button.y + button.height + 4)) <= 2
+  return below || Math.abs(box.y + box.height - (button.y - 4)) <= 2
 }
 
 test('Umgebungsansicht mit Sessions und Explorer', async ({ page }) => {
@@ -153,14 +172,8 @@ test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (technik/145
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   expect(await page.evaluate(() => globalThis.CSS.supports('anchor-name', '--a'))).toBe(false)
-  const button = await toggle.boundingBox()
-  const box = await menu.locator('xpath=..').boundingBox()
-  const viewport = page.viewportSize()
-  if (!button || !box || !viewport) throw new Error('Knopf, Menü oder Fenstergröße ohne Maße')
-  // Unter dem Knopf (4px Abstand), oder bei knappem Platz darüber.
-  const below = Math.abs(box.y - (button.y + button.height + 4)) <= 2
-  const above = Math.abs(box.y + box.height - (button.y - 4)) <= 2
-  expect(below || above).toBe(true)
+  const { button, box, viewport } = await measured(toggle, menu, page)
+  expect(besideVertically(box, button)).toBe(true)
   // Waagerecht: an der linken Kante des Knopfs, oder bei knappem Platz nach links gerückt, aber im Fenster und am Knopf.
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)

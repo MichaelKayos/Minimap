@@ -35,6 +35,7 @@ import {
   type TreeRow as AnyTreeRow
 } from '../../sessions/session-tree'
 import { treeKey, type TreeKeyAction } from '../../sessions/session-tree-keys'
+import { movedKey, movedSessionId, rowStarts, withMovedKey } from '../../sessions/session-tree-rows'
 import { activityWords, descendantActivityCounts, groupActivityWords } from '../../sessions/tree-activity'
 import { tipSpot, tipTop } from '../../sessions/session-tree-tip'
 import { TypedWord } from '../../terminal/typed-word'
@@ -414,14 +415,7 @@ function clicked(row: TreeRow, event: MouseEvent): void {
 
 const typed = new TypedWord()
 
-/** Womit eine Zeile sichtbar beginnt; bei Tickets auch Nummer und Titel allein. */
-function startsOf(row: TreeRow): string[] {
-  const { node } = row
-  if (node.kind === 'session' || node.kind === 'shell') return [node.title]
-  if (node.kind === 'ticket') return [node.featureTitle ?? '', node.ticket.number, node.ticket.title].filter(Boolean)
-  if (node.kind === 'fold') return [t.value.sidebar.ended(node.children.length)]
-  return [node.title]
-}
+const startsOf = (row: TreeRow): string[] => rowStarts(row.node, t.value.sidebar.ended)
 
 function typeAhead(key: string, index: number): void {
   const found = typeAheadIndex(rows.value.map(startsOf), typed.add(key), index)
@@ -521,15 +515,14 @@ watch(
 )
 
 function carryRenamed(renamed: ReadonlyMap<string, string>): void {
-  const moved = (key: string): string => renamed.get(key) ?? key
   // Nur bei einer Änderung schreiben: Jedes Setzen landet in den Einstellungen.
   const carried = carriedKeys(collapsed.value, renamed)
   if (carried) collapsed.value = carried
   openFolds.value = carriedKeys(openFolds.value, renamed) ?? openFolds.value
-  if (focusKey.value) focusKey.value = moved(focusKey.value)
-  if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
-  if (menu.value) menu.value = { ...menu.value, key: moved(menu.value.key) }
-  if (tip.value) tip.value = { ...tip.value, key: moved(tip.value.key) }
+  focusKey.value = movedKey(focusKey.value, renamed)
+  failedId.value = movedSessionId(failedId.value, renamed)
+  menu.value = withMovedKey(menu.value, renamed)
+  tip.value = withMovedKey(tip.value, renamed)
 }
 
 /** Ist die Session weg oder lässt sie sich inzwischen öffnen, gilt ihr Fehler nicht mehr. */

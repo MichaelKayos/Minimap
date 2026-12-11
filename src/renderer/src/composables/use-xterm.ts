@@ -104,8 +104,9 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
   async function openLive(activate: () => void): Promise<HTMLElement | undefined> {
     // Erst danach ist das Terminal an seinem Ziel.
     await nextTick()
-    if (!(await open())) return undefined
-    const element = host.value!
+    if (!(await open()) || disposed) return undefined
+    const element = host.value
+    if (!element) return undefined
     if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
     useWebgl()
     fit()

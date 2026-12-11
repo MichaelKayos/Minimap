@@ -26,6 +26,7 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
+import type { Disposable } from '../ports/disposable'
 
 export interface CleanUpSources {
   cli: GitCli
@@ -138,12 +139,12 @@ async function mergedIntoMain(
  * `worktree remove` ohne `--force`, dann `branch -d`. Verweigert Git das
  * Entfernen, sperrt Minimap wieder, was sie entsperrt hat. Nach einem
  * Zeitlimit kann der Ordner halb gelöscht sein; dann folgt kein `branch -d`.
- * `running` fragt erst nach allen Blicken in Git, so nah wie möglich am ersten Schritt.
+ * Die letzte Prüfung und die Reservierung gelten vor dem ersten Git-Schreibschritt.
  */
 export async function cleanUpWorktree(
   environmentPath: string,
   path: string,
-  sources: CleanUpSources,
+  sources: CleanUpSources & { reserveCleanup(path: string): Disposable | undefined },
   memory: WorktreeMemory,
   running: (path: string) => Promise<boolean>
 ): Promise<CleanUpResult> {
@@ -152,25 +153,50 @@ export async function cleanUpWorktree(
   const { main, entry } = found
   const { cli } = sources
   const own = memory.isOwn(environmentPath, entry.path)
+  const state = await freshState(environmentPath, found, sources, memory)
+  const mergedIntoMainHead = await mergedIntoMain(environmentPath, entry.branch, main, cli)
+  const folder = state?.kind === 'merged' ? await sources.files.realPath(entry.path) : undefined
   const refusal = cleanUpRefusal({
-    state: await freshState(environmentPath, found, sources, memory),
-    mergedIntoMain: await mergedIntoMain(environmentPath, entry.branch, main, cli),
+    state,
+    mergedIntoMain: mergedIntoMainHead,
     locked: entry.locked,
     own,
     running: await running(entry.path)
   })
   if (refusal) return { ok: false, reason: refusal }
-  const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
-  if (unlocked === 'failed') return { ok: false, reason: 'git' }
-  const removed = await cli.removeWorktree(environmentPath, entry.path)
-  if (!succeeded(removed)) {
-    if (unlocked) await lockAgain(environmentPath, entry.path, sources)
-    return { ok: false, reason: 'reason' in removed && removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
+  if (folder === undefined) return { ok: false, reason: 'git' }
+  const reservation = sources.reserveCleanup(folder)
+  if (!reservation) return { ok: false, reason: 'running' }
+  return removeReservedWorktree(environmentPath, { entry, own }, sources, memory, reservation)
+}
+
+/** Hält die bestätigte Nutzungssperre bis zum letzten Git-Schritt. */
+async function removeReservedWorktree(
+  environmentPath: string,
+  { entry, own }: { entry: WorktreeEntry; own: boolean },
+  sources: CleanUpSources,
+  memory: WorktreeMemory,
+  reservation: Disposable
+): Promise<CleanUpResult> {
+  const { cli } = sources
+  let uncertain = false
+  try {
+    const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
+    if (unlocked === 'failed') return { ok: false, reason: 'git' }
+    const removed = await cli.removeWorktree(environmentPath, entry.path)
+    if (!succeeded(removed)) {
+      // Der Git-Port belegt bei Zeitlimit oder fehlendem Ergebnis kein Ende des Löschvorgangs.
+      uncertain = 'reason' in removed && (removed.reason === 'timeout' || removed.reason === 'failed')
+      if (unlocked) await lockAgain(environmentPath, entry.path, sources)
+      return { ok: false, reason: 'reason' in removed && removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
+    }
+    memory.markRemoved(environmentPath, [entry.path])
+    // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“.
+    const deleted = await cli.deleteBranch(environmentPath, entry.branch!)
+    return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
+  } finally {
+    if (!uncertain) reservation.dispose()
   }
-  memory.markRemoved(environmentPath, [entry.path])
-  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“.
-  const deleted = await cli.deleteBranch(environmentPath, entry.branch!)
-  return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
 }
 
 /**

@@ -16,11 +16,12 @@ import { entry, size, terminalText } from './values'
 
 /** Die Nummer einer Shell in ihrem Fenster. */
 const shellId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))
+const connection = v.exactOptional(v.pipe(v.string(), v.uuid()))
 
 const opened = schemaOf<ShellOpened>()(
   v.variant('ok', [
     v.object({ ok: v.literal(true), shell: v.string(), folder: v.string() }),
-    v.object({ ok: v.literal(false), reason: v.picklist(['no-environment', 'no-folder']) })
+    v.object({ ok: v.literal(false), reason: v.picklist(['no-environment', 'no-folder', 'cancelled']) })
   ])
 )
 
@@ -39,13 +40,14 @@ export const shell = {
    * Startet die Shell des Systems im Wurzelordner der Umgebung dieses Fensters,
    * in dieser Größe. Die Ausgabe kommt über `data`, darum vorher dort anmelden.
    * Läuft die Nummer schon, bleibt es bei der laufenden Shell, mit ihrem
-   * Ordner; nach dem Neuladen kommt dann zuerst ihr Puffer über `data`, bei
+   * Ordner; nach dem Neuladen kommt dann zuerst ihr Puffer als `replay` über `data`, bei
    * einer beendeten danach ihr Ende über `exit` (terminal/48). `folder`: ein
    * Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46); der
-   * Hauptprozess prüft ihn selbst, nur für eine neue Shell.
+   * Hauptprozess prüft ihn selbst, nur für eine neue Shell. Mit `retained` wird
+   * nur eine noch vorhandene Shell wieder verbunden. Fehlt sie, kommt `cancelled`.
    */
   open: request('shell.open', {
-    in: v.object({ shellId, size, folder: v.optional(entry) }),
+    in: v.object({ shellId, size, folder: v.optional(entry), connection, retained: v.exactOptional(v.literal(true)) }),
     out: opened,
     reads: true
   }),
@@ -95,11 +97,15 @@ export const shell = {
    * was in ihr läuft, ohne `exit` zu melden; eine beendete vergisst es wie mit `forget`.
    */
   close: message('shell.close', { in: v.object({ shellId }), reads: true }),
-  write: message('shell.write', { in: v.object({ shellId, data: terminalText }), reads: true }),
-  resize: message('shell.resize', { in: v.object({ shellId, size }), reads: true }),
+  write: message('shell.write', { in: v.object({ shellId, connection, data: terminalText }), reads: true }),
+  resize: message('shell.resize', { in: v.object({ shellId, connection, size }), reads: true }),
   /** Das Terminal hat so viele Zeichen von `data` verarbeitet (Flusskontrolle, `output-flow.ts`). */
   ack: message('shell.ack', {
-    in: v.object({ shellId, chars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000_000)) }),
+    in: v.object({
+      shellId,
+      connection,
+      chars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000_000))
+    }),
     reads: true
   }),
   /**
@@ -108,12 +114,16 @@ export const shell = {
    * feststellen lässt, gilt als laufend.
    */
   program: request('shell.program', { in: v.object({ shellId }), out: program, reads: true }),
-  /** Die Ausgabe einer Shell: `onData(shellId, …)`. */
-  data: event('shell.data', schemaOf<ShellData>()(v.object({ shellId: v.string(), data: v.string() })), {
-    key: 'shellId'
-  }),
+  /** Vor Live-Ausgabe beim Wiederverbinden ein Puffer, auch wenn er leer ist. */
+  data: event(
+    'shell.data',
+    schemaOf<ShellData>()(
+      v.object({ shellId: v.string(), connection, phase: v.picklist(['replay', 'live']), data: v.string() })
+    ),
+    { key: 'shellId' }
+  ),
   /** Die Shell endete von selbst: `onExit(shellId, …)`. */
-  exit: event('shell.exit', schemaOf<ShellExit>()(v.object({ shellId: v.string(), exit: ptyExit })), {
+  exit: event('shell.exit', schemaOf<ShellExit>()(v.object({ shellId: v.string(), connection, exit: ptyExit })), {
     key: 'shellId'
   })
 }

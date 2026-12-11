@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { timeOperation } from '@src/shared/util/timing'
+import { messages } from '@src/shared/i18n/current'
 
 const electron = { userData: '' }
 vi.mock('electron', () => ({
@@ -74,6 +75,44 @@ describe('Diagnose-Aufzeichnung', () => {
     await Promise.all([startDiagnostics('linux'), startDiagnostics('linux')])
     await startDiagnostics('linux')
     expect(contentTracing.startRecording).toHaveBeenCalledOnce()
+  })
+
+  it('speichert Zeitmessungen auch bei einem hängenden Chromium-Export und wartet mit dem nächsten Start', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let exported!: (path: string) => void
+    const trace = new Promise<string>((resolve) => (exported = resolve))
+    vi.mocked(contentTracing.stopRecording).mockReturnValueOnce(trace)
+    const failed = vi.fn()
+    let stopping: Promise<void> | undefined
+    try {
+      await startDiagnostics('win32')
+      await timeOperation('sessions:stop.verify', async () => undefined)
+      stopping = stopDiagnostics().catch(failed)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.waitFor(
+        () =>
+          expect(failed).toHaveBeenCalledWith(
+            expect.objectContaining({ message: messages().dialogs.diagnostics.traceExportTimeout })
+          ),
+        {
+          timeout: 500
+        }
+      )
+      expect(lines()).toContainEqual(expect.objectContaining({ operation: 'sessions:stop.verify' }))
+      expect(lines().at(-1)).toMatchObject({ kind: 'stop' })
+      expect(finishDiagnostics()).toBeUndefined()
+      await expect(startDiagnostics('win32')).rejects.toThrow(messages().dialogs.diagnostics.traceExportPending)
+      expect(contentTracing.startRecording).toHaveBeenCalledOnce()
+
+      exported('chromium.pftrace')
+      await trace
+      await startDiagnostics('win32')
+      expect(contentTracing.startRecording).toHaveBeenCalledTimes(2)
+    } finally {
+      exported('chromium.pftrace')
+      await stopping
+      vi.useRealTimers()
+    }
   })
 
   it('nach dem Stopp werden keine Spans mehr gesammelt', async () => {

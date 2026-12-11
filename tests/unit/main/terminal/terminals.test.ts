@@ -1,18 +1,18 @@
 import type { Page } from '@src/main/ports/page'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from '@src/main/adapters/claude-cli'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { collectTimings, type TimedOperation } from '@src/shared/util/timing'
 import { terminal } from '@src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createTerminals } from '@src/main/terminal/terminals'
+import type { AttachTarget } from '@src/main/terminal/terminal-runtime'
+import { createTerminals, type Terminals } from '@src/main/terminal/terminals'
 import { RECONNECT_WITHIN_MS } from '@src/shared/terminal/terminal-lifecycle'
 import type { PtyPort } from '@src/main/ports/pty'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import type { AttachSessionResult } from '@src/shared/terminal'
 import { sid } from '@tests/fakes/session-id'
 import { fakePage, type FakePage } from '@tests/fakes/page'
-import type { SessionId } from '@src/shared/brands'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -22,67 +22,54 @@ const platform: Pick<HostPlatform, 'claudeTerminal'> = {
   claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null })
 }
 
-/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
-
 /** Die Ergebnisse von `attachTerminal`. */
 const attached: AttachSessionResult = { ok: true, attached: true }
 const notAttached: AttachSessionResult = { ok: true, attached: false }
-/** Neben einem endenden `claude attach` startet kein neues (sessions/50: Ergebnis statt Ausnahme). */
-const busy: AttachSessionResult = {
-  ok: false,
-  failure: { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
-}
-
 /** Das Protokoll, das die Route sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
-/** Plattform, Port und Protokoll des laufenden Anhängens: Jeder Fall hat seine, die Terminals gibt es einmal. */
-let current: { platform: typeof platform; port: PtyPort; log: Pick<typeof log, 'info'> } = {
-  platform,
-  port: fakePtyPort().port,
-  log
-}
-/** Die Terminals einmal für die Datei, wie im Zusammenbau. */
-const terminals = createTerminals({
-  attachSession: (id) => current.platform.claudeTerminal(['attach', id]),
-  pty: { ...current.port, spawn: (request) => current.port.spawn(request) },
-  log: { info: (...args) => current.log.info(...args) },
-  scopeOf: scopes.scopeOf
+let current: { platform: typeof platform; port: PtyPort; log: Pick<typeof log, 'info'> }
+let terminals: Terminals
+let scopes: ReturnType<typeof createWindowScopes>
+const usedPorts = new Set<PtyPort>()
+
+beforeEach(() => {
+  scopes = createWindowScopes(vi.fn())
+  current = { platform, port: fakePtyPort().port, log }
+  terminals = createTerminals({
+    attachSession: (id) => current.platform.claudeTerminal(['attach', id]),
+    pty: {
+      ...current.port,
+      spawn(request) {
+        usedPorts.add(current.port)
+        return current.port.spawn(request)
+      }
+    },
+    log: { info: (...args) => current.log.info(...args) },
+    scopeOf: scopes.scopeOf
+  })
 })
-const {
-  closeTerminal,
-  detachTerminal,
-  hasTerminalWork,
-  isAttached,
-  onAttachmentsChanged,
-  resizeTerminal,
-  terminalOwner,
-  terminalsEnded,
-  writeTerminal
-} = terminals
+
+afterEach(() => {
+  for (const port of usedPorts) port.shutdown()
+  usedPorts.clear()
+  scopes.dispose()
+})
 
 /** `attachTerminal` mit der Attrappe des Falls; Plattform, Protokoll und Bereiche hat das Objekt schon. */
 function attachTerminal(
   withPlatform: typeof platform,
-  session: Parameters<typeof terminals.attachTerminal>[0],
+  session: AttachTarget,
   size: { cols: number; rows: number },
   owner: Page,
   port: PtyPort,
-  withLog: Pick<typeof log, 'info'>,
-  ..._scopeOf: unknown[]
-): AttachSessionResult {
+  withLog: Pick<typeof log, 'info'>
+): Promise<AttachSessionResult> {
   current = { platform: withPlatform, port, log: withLog }
-  return terminals.attachTerminal(session, size, owner)
-}
-
-/** Ein Anhängen, das auf seine kurze ID wartet, bis `done` kommt; es hängt selbst nicht an. */
-function attachStarting(sessionId: SessionId, owner: Page): () => void {
-  let release!: () => void
-  const held = new Promise<undefined>((resolve) => (release = () => resolve(undefined)))
-  const steps = { lookUp: () => held, check: async () => false as const }
-  void terminals.attachSession(sessionId, { cols: 80, rows: 24 }, owner, steps)
-  return release
+  return terminals.attachSession(session.id, size, owner, {
+    lookUp: async () => session.attachId,
+    check: async () => session
+  })
 }
 
 /** Lässt laufen, was schon bereit ist. */
@@ -92,29 +79,30 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
   vi.useFakeTimers()
   const sessionId = sid('trennung-test')
   const ptys = fakePtyPort()
+  const owner = fakePage(pageId())
   try {
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
-      { ...fakePage(pageId()), isDestroyed: () => true },
+      owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
 
-    const closed = closeTerminal(sessionId)
+    const closed = terminals.closeTerminal(sessionId)
     const timedOut = expect(closed).resolves.toEqual({
       kind: 'busy',
       message: expect.stringContaining('nicht vollständig trennen')
     })
     await vi.advanceTimersByTimeAsync(4_000)
     await timedOut
-    expect(hasTerminalWork(sessionId)).toBe(true)
+    expect(terminals.hasTerminalWork(sessionId)).toBe(true)
     ptys.last().exit()
-    await expect(closeTerminal(sessionId)).resolves.toBeUndefined()
-    expect(hasTerminalWork(sessionId)).toBe(false)
+    await expect(terminals.closeTerminal(sessionId)).resolves.toBeUndefined()
+    expect(terminals.hasTerminalWork(sessionId)).toBe(false)
   } finally {
+    scopes.endScopeOf(owner)
     vi.useRealTimers()
   }
 })
@@ -126,19 +114,18 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
   const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
   const owner = fakePage(pageId())
   try {
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sid('zeiten-test'), attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
       owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
     ptys.last().output('Inhalt')
-    resizeTerminal(sid('zeiten-test'), { cols: 100, rows: 30 }, owner)
+    terminals.resizeTerminal(sid('zeiten-test'), { cols: 100, rows: 30 }, owner)
     await vi.advanceTimersByTimeAsync(1_000)
-    await closeTerminal(sid('zeiten-test'))
+    await terminals.closeTerminal(sid('zeiten-test'))
 
     expect(recorded.map(({ operation }) => operation).sort()).toEqual([
       'terminal:first-output',
@@ -159,16 +146,15 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
     const ptys = fakePtyPort()
     const owner = fakePage(pageId())
     try {
-      attachTerminal(
+      await attachTerminal(
         platform,
         { id: sid('force-test'), attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 },
         owner,
         ptys.port,
-        log,
-        scopes.scopeOf
+        log
       )
-      const closed = closeTerminal(sid('force-test')).catch(() => {})
+      const closed = terminals.closeTerminal(sid('force-test')).catch(() => {})
       expect(ptys.last().kills).toEqual(['hangup'])
       await vi.advanceTimersByTimeAsync(2_900)
       expect(ptys.last().kills).toEqual(['hangup'])
@@ -185,16 +171,15 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
     const ptys = fakePtyPort({ startedAtOnce: false })
     const owner = fakePage(pageId())
     try {
-      attachTerminal(
+      await attachTerminal(
         platform,
         { id: sid('start-test'), attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 },
         owner,
         ptys.port,
-        log,
-        scopes.scopeOf
+        log
       )
-      const closed = closeTerminal(sid('start-test')).catch(() => {})
+      const closed = terminals.closeTerminal(sid('start-test')).catch(() => {})
       await vi.advanceTimersByTimeAsync(10_000)
       expect(ptys.last().kills).toEqual(['hangup'])
       ptys.last().start()
@@ -208,23 +193,22 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
   })
 })
 
-it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
+it('trennt das Terminal, sobald der Bereich seines Fensters endet', async () => {
   const ptys = fakePtyPort()
   const owner = fakePage(pageId())
-  attachTerminal(
+  await attachTerminal(
     platform,
     { id: sid('bereich-test'), attachId: checkedAttachId('abc'), cwd: '' },
     { cols: 80, rows: 24 },
     owner,
     ptys.port,
-    log,
-    scopes.scopeOf
+    log
   )
-  expect(isAttached(sid('bereich-test'))).toBe(true)
+  expect(terminals.isAttached(sid('bereich-test'))).toBe(true)
 
   scopes.endScopeOf(owner)
 
-  expect(isAttached(sid('bereich-test'))).toBe(false)
+  expect(terminals.isAttached(sid('bereich-test'))).toBe(false)
   expect(ptys.last().kills).toEqual(['hangup'])
 })
 
@@ -232,34 +216,28 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', asy
   const ptys = fakePtyPort()
   const owner = fakePage(pageId())
   const other = fakePage(pageId())
-  const done = attachStarting(sid('groesse-test'), owner)
-  resizeTerminal(sid('groesse-test'), { cols: 120, rows: 40 }, owner)
+  const target = { id: sid('groesse-test'), attachId: checkedAttachId('abc'), cwd: '' }
+  current = { platform, port: ptys.port, log }
+  const attaching = terminals.attachSession(target.id, { cols: 80, rows: 24 }, owner, {
+    lookUp: async () => target.attachId,
+    check: async () => target
+  })
+  terminals.resizeTerminal(target.id, { cols: 120, rows: 40 }, owner)
   // Ein anderes Fenster ändert nichts an diesem Anhängen.
-  resizeTerminal(sid('groesse-test'), { cols: 10, rows: 5 }, other)
-  attachTerminal(
-    platform,
-    { id: sid('groesse-test'), attachId: checkedAttachId('abc'), cwd: '' },
-    { cols: 80, rows: 24 },
-    owner,
-    ptys.port,
-    log,
-    scopes.scopeOf
-  )
-  done()
-  await settle()
+  terminals.resizeTerminal(target.id, { cols: 10, rows: 5 }, other)
+  await expect(attaching).resolves.toEqual(attached)
   scopes.endScopeOf(owner)
   // Das endende `attach` muss zu Ende sein, bevor ein neues läuft (terminal/24).
   ptys.last().exit()
   // Ohne laufendes Anhängen bleibt keine Größe hängen.
-  resizeTerminal(sid('groesse-test'), { cols: 99, rows: 33 }, owner)
-  attachTerminal(
+  terminals.resizeTerminal(sid('groesse-test'), { cols: 99, rows: 33 }, owner)
+  await attachTerminal(
     platform,
     { id: sid('groesse-test'), attachId: checkedAttachId('abc'), cwd: '' },
     { cols: 80, rows: 24 },
     owner,
     ptys.port,
-    log,
-    scopes.scopeOf
+    log
   )
   scopes.endScopeOf(owner)
   expect(ptys.spawned.map(({ request }) => ({ cols: request.cols, rows: request.rows }))).toEqual([
@@ -268,36 +246,35 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', asy
   ])
 })
 
-it('meldet eine verlorene Verbindung als PtyExit', () => {
+it('meldet den Verlust als PtyExit mit der Verbindung des Attach', async () => {
   const ptys = fakePtyPort()
   const owner = fakePage(pageId())
-  attachTerminal(
-    platform,
-    { id: sid('verloren-test'), attachId: checkedAttachId('abc'), cwd: '' },
-    { cols: 80, rows: 24 },
-    owner,
-    ptys.port,
-    log,
-    scopes.scopeOf
-  )
+  const target = { id: sid('verloren-test'), attachId: checkedAttachId('abc'), cwd: '' }
+  const connection = '8a026697-4db4-464b-a724-0ee952e9c75a'
+  current = { platform, port: ptys.port, log }
+  await terminals.attachSession(target.id, { cols: 80, rows: 24 }, owner, {
+    connection,
+    lookUp: async () => target.attachId,
+    check: async () => target
+  })
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, {
     sessionId: 'verloren-test',
+    connection,
     exit: { kind: 'host-lost' }
   })
 })
 
-it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', () => {
+it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', async () => {
   const ptys = fakePtyPort()
   const owner = fakePage(pageId())
-  attachTerminal(
+  await attachTerminal(
     platform,
     { id: sid('hinweis-test'), attachId: checkedAttachId('abc'), cwd: '' },
     { cols: 80, rows: 24 },
     owner,
     ptys.port,
-    log,
-    scopes.scopeOf
+    log
   )
   ptys.last().output('Hallo')
   ptys.last().exit({ kind: 'host-lost' })
@@ -307,19 +284,18 @@ it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', (
   ])
 })
 
-it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 ms später wieder zeigt (terminal/26)', () => {
+it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 ms später wieder zeigt (terminal/26)', async () => {
   vi.useFakeTimers()
   try {
     const ptys = fakePtyPort()
     const owner = window()
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sid('marke-test'), attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
       owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
     ptys.last().output('\x1b[?25l\x1b[H> hallo\x1b[34;12H')
     vi.advanceTimersByTime(100)
@@ -339,90 +315,78 @@ function window(): FakePage {
 }
 
 describe('Wem ein Terminal gehört', () => {
-  it('jede Session höchstens einmal: dasselbe Fenster bekommt true, ein anderes false, ohne zweiten Prozess', () => {
+  it('jede Session höchstens einmal: dasselbe Fenster bekommt true, ein anderes false, ohne zweiten Prozess', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     const other = window()
     const session = { id: sid('besitz-test'), attachId: checkedAttachId('abc'), cwd: '' }
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
-      attached
-    )
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
-      attached
-    )
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, other, ptys.port, log, scopes.scopeOf)).toEqual(
-      notAttached
-    )
+    expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log)).toEqual(attached)
+    expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log)).toEqual(attached)
+    expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, other, ptys.port, log)).toEqual(notAttached)
     expect(ptys.spawned).toHaveLength(1)
     // Das Beenden trifft nur die Nachkommen von `claude attach`, nie den Hintergrunddienst (entschieden 2026-12-10).
     expect(ptys.last().request.tree).toBe('descendants')
-    expect(terminalOwner(sid('besitz-test'))).toBe(owner)
+    expect(terminals.terminalOwner(sid('besitz-test'))).toBe(owner)
     scopes.endScopeOf(owner)
-    expect(terminalOwner(sid('besitz-test'))).toBeUndefined()
+    expect(terminals.terminalOwner(sid('besitz-test'))).toBeUndefined()
   })
 
-  it('zwei Objekte mit derselben id sind ein Besitzer (technik/74)', () => {
+  it('zwei Objekte mit derselben id sind ein Besitzer (technik/74)', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     // Wie eine Hülle, die ein Host je Aufruf neu baut: anderes Objekt, dieselbe Seite.
     const same = { ...owner }
     const session = { id: sid('gleiche-id-test'), attachId: checkedAttachId('abc'), cwd: '' }
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
-      attached
-    )
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log, scopes.scopeOf)).toEqual(
-      attached
-    )
-    writeTerminal(sid('gleiche-id-test'), 'eigen', same)
-    resizeTerminal(sid('gleiche-id-test'), { cols: 100, rows: 30 }, same)
+    expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log)).toEqual(attached)
+    expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log)).toEqual(attached)
+    terminals.writeTerminal(sid('gleiche-id-test'), 'eigen', same)
+    terminals.resizeTerminal(sid('gleiche-id-test'), { cols: 100, rows: 30 }, same)
 
     expect(ptys.spawned).toHaveLength(1)
     expect(ptys.last().written).toEqual(['eigen'])
     expect(ptys.last().resized).toEqual([[100, 30]])
     scopes.endScopeOf(owner)
-    expect(terminalOwner(sid('gleiche-id-test'))).toBeUndefined()
+    expect(terminals.terminalOwner(sid('gleiche-id-test'))).toBeUndefined()
   })
 
-  it('Tippen und Größe aus einem fremden Fenster gehen ins Leere', () => {
+  it('Tippen und Größe aus einem fremden Fenster gehen ins Leere', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     const other = window()
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sid('fremd-test'), attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
       owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
 
-    writeTerminal(sid('fremd-test'), 'fremd', other)
-    resizeTerminal(sid('fremd-test'), { cols: 10, rows: 5 }, other)
-    writeTerminal(sid('fremd-test'), 'eigen', owner)
-    resizeTerminal(sid('fremd-test'), { cols: 100, rows: 30 }, owner)
+    terminals.writeTerminal(sid('fremd-test'), 'fremd', other)
+    terminals.resizeTerminal(sid('fremd-test'), { cols: 10, rows: 5 }, other)
+    terminals.writeTerminal(sid('fremd-test'), 'eigen', owner)
+    terminals.resizeTerminal(sid('fremd-test'), { cols: 100, rows: 30 }, owner)
     // Ohne Terminal geht es ebenso ins Leere, ohne zu werfen.
-    writeTerminal(sid('gibt-es-nicht'), 'x', owner)
+    terminals.writeTerminal(sid('gibt-es-nicht'), 'x', owner)
 
     expect(ptys.last().written).toEqual(['eigen'])
     expect(ptys.last().resized).toEqual([[100, 30]])
     scopes.endScopeOf(owner)
   })
 
-  it('Ausgabe geht nur an das eigene Fenster, das Ende meldet den Exit-Code und gibt die Session frei', () => {
+  it('Ausgabe geht nur an das eigene Fenster, das Ende meldet den Exit-Code und gibt die Session frei', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     const changes: Array<string | undefined> = []
-    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    const listening = terminals.onAttachmentsChanged((exitedId) => changes.push(exitedId))
     try {
-      attachTerminal(
+      await attachTerminal(
         platform,
         { id: sid('ende-test'), attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 },
         owner,
         ptys.port,
-        log,
-        scopes.scopeOf
+        log
       )
       ptys.last().output('Hallo')
       ptys.last().exit({ code: 3 })
@@ -436,19 +400,18 @@ describe('Wem ein Terminal gehört', () => {
       ])
       // Erst geöffnet, dann von selbst beendet: mit der ID.
       expect(changes).toEqual([undefined, 'ende-test'])
-      expect(isAttached(sid('ende-test'))).toBe(false)
-      expect(hasTerminalWork(sid('ende-test'))).toBe(false)
+      expect(terminals.isAttached(sid('ende-test'))).toBe(false)
+      expect(terminals.hasTerminalWork(sid('ende-test'))).toBe(false)
       // Danach darf ein anderes Fenster sie öffnen.
       const other = window()
       expect(
-        attachTerminal(
+        await attachTerminal(
           platform,
           { id: sid('ende-test'), attachId: checkedAttachId('abc'), cwd: '' },
           { cols: 80, rows: 24 },
           other,
           fakePtyPort().port,
-          log,
-          scopes.scopeOf
+          log
         )
       ).toEqual(attached)
       scopes.endScopeOf(other)
@@ -460,16 +423,15 @@ describe('Wem ein Terminal gehört', () => {
   it('ein Prozess, den die App schon getrennt hat, meldet weder Ausgabe noch Ende', async () => {
     const ptys = fakePtyPort()
     const owner = window()
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sid('getrennt-test'), attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
       owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
-    const closed = closeTerminal(sid('getrennt-test'))
+    const closed = terminals.closeTerminal(sid('getrennt-test'))
     // Die App sagt dem Fenster selbst, dass das Terminal zum Beenden ging.
     expect(owner.send.mock.calls).toEqual([
       [
@@ -485,25 +447,24 @@ describe('Wem ein Terminal gehört', () => {
     ptys.last().exit({ code: 1 })
     await closed
     expect(owner.send.mock.calls).toHaveLength(1)
-    expect(hasTerminalWork(sid('getrennt-test'))).toBe(false)
+    expect(terminals.hasTerminalWork(sid('getrennt-test'))).toBe(false)
   })
 
   it('endet der Prozess sofort auf hangup, meldet das Schließen dem Fenster trotzdem das Beenden', async () => {
     const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
     const owner = window()
     const changes: Array<string | undefined> = []
-    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    const listening = terminals.onAttachmentsChanged((exitedId) => changes.push(exitedId))
     try {
-      attachTerminal(
+      await attachTerminal(
         platform,
         { id: sid('sofort-test'), attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 },
         owner,
         ptys.port,
-        log,
-        scopes.scopeOf
+        log
       )
-      await closeTerminal(sid('sofort-test'))
+      await terminals.closeTerminal(sid('sofort-test'))
 
       expect(owner.send.mock.calls).toEqual([
         [
@@ -516,43 +477,41 @@ describe('Wem ein Terminal gehört', () => {
         ]
       ])
       expect(changes).toEqual([undefined, undefined])
-      expect(hasTerminalWork(sid('sofort-test'))).toBe(false)
+      expect(terminals.hasTerminalWork(sid('sofort-test'))).toBe(false)
     } finally {
       listening.dispose()
     }
   })
 
-  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (technik/148)', () => {
+  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (technik/148)', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     const before: Array<string | undefined> = []
     const after: Array<string | undefined> = []
-    const old = onAttachmentsChanged((exitedId) => before.push(exitedId))
+    const old = terminals.onAttachmentsChanged((exitedId) => before.push(exitedId))
     old.dispose()
-    attachTerminal(
+    await attachTerminal(
       platform,
       { id: sid('abgebaut-test'), attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
       owner,
       ptys.port,
-      log,
-      scopes.scopeOf
+      log
     )
     ptys.last().exit({ code: 0 })
     expect(before).toEqual([])
 
-    const listening = onAttachmentsChanged((exitedId) => after.push(exitedId))
+    const listening = terminals.onAttachmentsChanged((exitedId) => after.push(exitedId))
     try {
       // Ein zweites `dispose` des alten nimmt den neuen nicht ab.
       old.dispose()
-      attachTerminal(
+      await attachTerminal(
         platform,
         { id: sid('abgebaut-test'), attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 },
         owner,
         ptys.port,
-        log,
-        scopes.scopeOf
+        log
       )
       ptys.last().exit({ code: 0 })
       expect(after).toEqual([undefined, 'abgebaut-test'])
@@ -568,56 +527,24 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
   const owner = (): Page => fakePage(pageId())
   const session = (id: string) => ({ id: sid(id), attachId: checkedAttachId('abc'), cwd: '' })
 
-  it('gilt nach der letzten Grenze als verloren: `ending` endet auch ohne Ende-Meldung', async () => {
-    vi.useFakeTimers()
-    const ptys = fakePtyPort()
-    const lostLog = { error: vi.fn(), info: vi.fn() }
-    try {
-      attachTerminal(
-        platform,
-        session('verloren-test'),
-        { cols: 80, rows: 24 },
-        owner(),
-        ptys.port,
-        lostLog,
-        scopes.scopeOf
-      )
-      const first = closeTerminal(sid('verloren-test'))
-      const rejected = expect(first).resolves.toMatchObject({ kind: 'busy' })
-      await vi.advanceTimersByTimeAsync(4_000)
-      await rejected
-      expect(hasTerminalWork(sid('verloren-test'))).toBe(true)
-      await vi.advanceTimersByTimeAsync(5_000)
-      expect(hasTerminalWork(sid('verloren-test'))).toBe(false)
-      // Im Protokoll, das das Anhängen bekam (technik/147).
-      expect(lostLog.info).toHaveBeenCalledWith('Terminal verloren', { afterForceMs: expect.any(Number) })
-      await expect(closeTerminal(sid('verloren-test'))).resolves.toBeUndefined()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('ein Anhängen während des Endens wird abgelehnt, `terminalsEnded` wartet bis zum Ende', async () => {
+  it('ein Anhängen während des Endens und `terminalsEnded` warten bis zum Ende', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort()
     const window = owner()
     try {
-      attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      void closeTerminal(sid('neben-test')).catch(() => {})
-      expect(
-        attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toEqual(busy)
+      await attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log)
+      void terminals.closeTerminal(sid('neben-test')).catch(() => {})
+      const attaching = attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log)
       expect(ptys.spawned).toHaveLength(1)
       let ended = false
-      void terminalsEnded(sid('neben-test')).then(() => (ended = true))
+      void terminals.terminalsEnded(sid('neben-test')).then(() => (ended = true))
       await vi.advanceTimersByTimeAsync(1_000)
       expect(ended).toBe(false)
       ptys.last().exit()
       await vi.advanceTimersByTimeAsync(0)
       expect(ended).toBe(true)
-      expect(
-        attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toEqual(attached)
+      await expect(attaching).resolves.toEqual(attached)
+      expect(ptys.spawned).toHaveLength(2)
       scopes.endScopeOf(window)
     } finally {
       vi.useRealTimers()
@@ -629,23 +556,21 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     const ptys = fakePtyPort()
     const window = owner()
     try {
-      attachTerminal(platform, session('clear-alt'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      detachTerminal(sid('clear-alt'), owner(), sid('clear-neu'))
+      await attachTerminal(platform, session('clear-alt'), { cols: 80, rows: 24 }, window, ptys.port, log)
+      terminals.detachTerminal(sid('clear-alt'), owner(), sid('clear-neu'))
       expect(ptys.last().kills).toEqual([])
-      detachTerminal(sid('clear-alt'), window, sid('clear-neu'))
+      terminals.detachTerminal(sid('clear-alt'), window, sid('clear-neu'))
       expect(ptys.last().kills).toEqual(['hangup'])
-      expect(isAttached(sid('clear-alt'))).toBe(false)
-      expect(hasTerminalWork(sid('clear-neu'))).toBe(true)
-      expect(
-        attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toEqual(busy)
+      expect(terminals.isAttached(sid('clear-alt'))).toBe(false)
+      expect(terminals.hasTerminalWork(sid('clear-neu'))).toBe(true)
+      const attaching = attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ptys.spawned).toHaveLength(1)
       ptys.last().exit()
-      await terminalsEnded(sid('clear-neu'))
-      expect(
-        attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toEqual(attached)
+      await terminals.terminalsEnded(sid('clear-neu'))
+      await expect(attaching).resolves.toEqual(attached)
       expect(ptys.spawned).toHaveLength(2)
-      expect(hasTerminalWork(sid('clear-alt'))).toBe(false)
+      expect(terminals.hasTerminalWork(sid('clear-alt'))).toBe(false)
       scopes.endScopeOf(window)
     } finally {
       vi.useRealTimers()
@@ -658,9 +583,9 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     const holding = { claudeTerminal: () => ({ file: 'zsh', args: [], env: {}, startMarker: 'MARKE' }) }
     const page = window()
     try {
-      attachTerminal(holding, session('zeitgeber-test'), { cols: 80, rows: 24 }, page, ptys.port, log, scopes.scopeOf)
+      await attachTerminal(holding, session('zeitgeber-test'), { cols: 80, rows: 24 }, page, ptys.port, log)
       ptys.last().output('Startdateien der Shell')
-      void closeTerminal(sid('zeitgeber-test')).catch(() => {})
+      void terminals.closeTerminal(sid('zeitgeber-test')).catch(() => {})
       await vi.advanceTimersByTimeAsync(11_000)
       expect(page.send).not.toHaveBeenCalledWith(terminal.data.channel, expect.anything())
       ptys.last().exit()
@@ -672,12 +597,15 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
 
 describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)', () => {
   /** Eigene Terminals mit den Worktrees von `/repo`, wie der Zusammenbau sie reicht. */
-  const withWorktrees = createTerminals({
-    attachSession: (id) => platform.claudeTerminal(['attach', id]),
-    pty: fakePtyPort().port,
-    log,
-    scopeOf: scopes.scopeOf,
-    worktreeRootsOf: (environment) => (environment === '/repo' ? ['/repo.worktrees/x'] : [])
+  let withWorktrees: Terminals
+  beforeEach(() => {
+    withWorktrees = createTerminals({
+      attachSession: (id) => platform.claudeTerminal(['attach', id]),
+      pty: fakePtyPort().port,
+      log,
+      scopeOf: scopes.scopeOf,
+      worktreeRootsOf: (environment) => (environment === '/repo' ? ['/repo.worktrees/x'] : [])
+    })
   })
 
   /** Hängt an und meldet, ob schon nachgeschlagen wurde (also kein Start mehr aufhält). */
@@ -727,32 +655,25 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
 })
 
 describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
-  const plain = createTerminals({
-    attachSession: (id) => platform.claudeTerminal(['attach', id]),
-    pty: fakePtyPort().port,
-    log,
-    scopeOf: scopes.scopeOf
-  })
-
   it('nennt offene Starts je Ordner: der vorhandene Worktree ja, der Ort eines neuen nur für sich (worktree-management/11)', () => {
     const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
-    const existing = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees/a'])
-    const fresh = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees'])
-    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(true)
-    expect(plain.isStartingIn('/repo.worktrees/b')).toBe(false)
-    expect(plain.isStartingIn('/repo')).toBe(false)
+    const existing = terminals.beginStart(starter, '/repo', 'posix', ['/repo.worktrees/a'])
+    const fresh = terminals.beginStart(starter, '/repo', 'posix', ['/repo.worktrees'])
+    expect(terminals.isStartingIn('/repo.worktrees/a')).toBe(true)
+    expect(terminals.isStartingIn('/repo.worktrees/b')).toBe(false)
+    expect(terminals.isStartingIn('/repo')).toBe(false)
     existing()
-    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(false)
-    expect(plain.isStartingIn('/repo.worktrees')).toBe(true)
+    expect(terminals.isStartingIn('/repo.worktrees/a')).toBe(false)
+    expect(terminals.isStartingIn('/repo.worktrees')).toBe(true)
     fresh()
-    expect(plain.isStartingIn('/repo.worktrees')).toBe(false)
+    expect(terminals.isStartingIn('/repo.worktrees')).toBe(false)
   })
 
   it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
     const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
-    const done = plain.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
+    const done = terminals.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
     const looked = { up: false }
-    void plain.attachSession(
+    void terminals.attachSession(
       sid('s'),
       { cols: 80, rows: 24 },
       { id: pageId(), isDestroyed: () => false } as unknown as Page,
@@ -783,17 +704,13 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     terminals.openShell(owner, shellId, size, { command, cwd: '/projekt' })
   }
 
-  function page(): Page & { send: ReturnType<typeof vi.fn> } {
-    return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & {
-      send: ReturnType<typeof vi.fn>
-    }
-  }
+  const page = window
 
   it('startet den Befehl der Plattform im Ordner, ohne Filter, und meldet keine Session', () => {
     const ptys = fakePtyPort()
     const owner = page()
     const changed = vi.fn()
-    const listening = onAttachmentsChanged(changed)
+    const listening = terminals.onAttachmentsChanged(changed)
     try {
       openShell(owner, 'a', ptys.port)
       expect(ptys.last().request).toEqual({
@@ -807,7 +724,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         tree: 'session'
       })
       ptys.last().output('Last login\r\n% ')
-      expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', data: 'Last login\r\n% ' })
+      expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', phase: 'live', data: 'Last login\r\n% ' })
       ptys.last().exit({ code: 2 })
       expect(owner.send).toHaveBeenCalledWith('shell.exit', {
         shellId: 'a',
@@ -825,14 +742,14 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     openShell(owner, 'b', ptys.port)
     const shell = ptys.last()
     // Ein fremdes Ereignis des Lebenszyklus: Die PTY der Shell bleibt bekannt.
-    detachTerminal(sid('keine-session'), owner)
+    terminals.detachTerminal(sid('keine-session'), owner)
     terminals.writeShell(owner, 'b', 'ls\r')
     terminals.writeShell(page(), 'b', 'fremd')
     terminals.resizeShell(owner, 'b', { cols: 100, rows: 30 })
     terminals.resizeShell(page(), 'b', { cols: 10, rows: 3 })
     expect(shell.written).toEqual(['ls\r'])
     expect(shell.resized).toEqual([[100, 30]])
-    expect(isAttached(sid('b'))).toBe(false)
+    expect(terminals.isAttached(sid('b'))).toBe(false)
   })
 
   it('Flusskontrolle: über 100 000 unbestätigten Zeichen hält die PTY an, Bestätigungen des eigenen Fensters lassen sie weiterlesen', () => {
@@ -961,7 +878,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     old.output('logout')
     fresh.output('fake$ ')
     expect(owner.send.mock.calls.filter(([channel]) => channel === 'shell.data')).toEqual([
-      ['shell.data', { shellId: 'e', data: 'fake$ ' }]
+      ['shell.data', { shellId: 'e', phase: 'live', data: 'fake$ ' }]
     ])
     old.exit({ killed: true })
     expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
@@ -1057,17 +974,21 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       expect(shell.kills).toEqual([])
       shell.output('bereit auf :5173\r\n')
       terminals.writeShell(owner, 'r1', 'verloren')
-      expect(data(owner)).toEqual([{ shellId: 'r1', data: '% npm run dev\r\n' }])
+      expect(data(owner)).toEqual([{ shellId: 'r1', phase: 'live', data: '% npm run dev\r\n' }])
 
       current = { platform, port: ptys.port, log }
       terminals.openShell(owner, 'r1', { cols: 120, rows: 40 }, { command, cwd: '/anderswo' })
       expect(ptys.spawned).toHaveLength(1)
       expect(shell.resized).toEqual([[120, 40]])
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: '% npm run dev\r\nbereit auf :5173\r\n' })
+      expect(data(owner).at(-1)).toEqual({
+        shellId: 'r1',
+        phase: 'replay',
+        data: '% npm run dev\r\nbereit auf :5173\r\n'
+      })
       terminals.writeShell(owner, 'r1', 'q')
       expect(shell.written).toEqual(['q'])
       shell.output('neu')
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: 'neu' })
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', phase: 'live', data: 'neu' })
       expect(terminals.shellsOf(owner)).toEqual([{ shellId: 'r1', shell: 'zsh', folder: '/projekt', ended: false }])
       scopes.endScopeOf(owner)
       expect(shell.kills).toEqual(['hangup'])
@@ -1106,6 +1027,8 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         await vi.advanceTimersByTimeAsync(1)
         expect(shell.kills).toEqual(['hangup'])
         shell.exit({ killed: true })
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(ptys.spawned).toHaveLength(1)
         expect(terminals.shellsOf(owner)).toEqual([])
       } finally {
         vi.useRealTimers()
@@ -1149,7 +1072,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       expect(ptys.spawned).toHaveLength(1)
       const told = owner.send.mock.calls.map(([channel]) => channel)
       expect(told.slice(-2)).toEqual(['shell.data', 'shell.exit'])
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r5', data: 'Fehler\r\n' })
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r5', phase: 'replay', data: 'Fehler\r\n' })
 
       terminals.forgetShell(owner, 'r5')
       expect(terminals.shellsOf(owner)).toEqual([])

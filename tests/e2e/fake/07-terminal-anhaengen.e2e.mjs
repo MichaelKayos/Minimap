@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { access, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
 import {
@@ -10,6 +10,7 @@ import {
   innerText,
   keys,
   releaseKey,
+  restartApp,
   test,
   waitUntil,
   e2eRoot
@@ -167,7 +168,7 @@ nordlicht(({ openProject }) => {
 
   // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
   ;(isWindows ? test : test.skip)(
-    'verbindet nach einem Absturz des Helfers alle Terminals von selbst neu',
+    'hängt nach einem Absturz des Helfers und bestätigtem Prozessende automatisch wieder an (terminal/70)',
     async () => {
       const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
@@ -180,15 +181,18 @@ nordlicht(({ openProject }) => {
         startedAt: Date.now()
       }))
       const fixtures = running.map(({ id }) => join(e2eRoot, `eingabe-${id}`))
-      const allStarted = () =>
+      const spawnMarkers = () =>
         Promise.all(
           fixtures.map((file) =>
             readFile(file).then(
               () => true,
-              () => false
+              (error) => {
+                if (error.code !== 'ENOENT') throw error
+                return false
+              }
             )
           )
-        ).then((found) => found.every(Boolean))
+        )
       const allShown = () =>
         inPage(() => {
           const tiles = [...document.querySelectorAll('article.has-live')]
@@ -202,45 +206,37 @@ nordlicht(({ openProject }) => {
       try {
         await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
         await openProject()
-        await waitUntil(allStarted)
+        await waitUntil(async () => (await spawnMarkers()).every(Boolean))
         await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
         await Promise.all(fixtures.map((file) => rm(file)))
         // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
-        await inPage(() => {
+        const notice = 'Verbindung zu den Terminals war kurz weg'
+        await inPage((notice) => {
           window.minimapNotices = 0
           let shown = false
-          window.minimapNoticeSampler = setInterval(() => {
-            const now = !!document.querySelector('.operation-stack .window-notice')
+          const observer = new MutationObserver(() => {
+            const now = !!document.querySelector('.operation-stack .window-notice')?.textContent?.includes(notice)
             if (now && !shown) window.minimapNotices += 1
             shown = now
-          }, 50)
-        })
+          })
+          observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+          window.addEventListener('minimap-test-stop-notices', () => observer.disconnect(), { once: true })
+        }, notice)
         const killed = await host.process.kill('Minimap ConPTY')
         expect(killed).toBe(true)
-        await expect(find('.operation-stack .window-notice')).toContainText(
-          'Verbindung zu den Terminals war kurz weg',
-          innerText
-        )
-        // Ohne Klick hängen alle drei neu an.
-        await waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
-        await waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
-          const state = await inPage(() =>
-            [...document.querySelectorAll('article.tile.session')].map(
-              (tile) =>
-                `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`
-            )
-          )
-          throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
+        await expect(find('.operation-stack .window-notice')).toContainText(notice, innerText)
+        // Die Dateien entstehen nur bei einem neuen Attach. Mehrere Kacheln sollen
+        // ohne Klick wieder verbinden, sobald die Job-PIDs nachweislich beendet sind.
+        await waitUntil(async () => (await spawnMarkers()).every(Boolean), {
+          timeout: 30_000,
+          timeoutMsg: 'Die Terminals wurden nach dem Helferabsturz nicht erneut gestartet.'
         })
-        await expect(find('button=Erneut versuchen')).not.toBeAttached()
-        const notices = await inPage(() => {
-          clearInterval(window.minimapNoticeSampler)
-          return window.minimapNotices
-        })
-        expect(notices).toBe(1)
+        await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt wieder ihr Terminal.' })
+        expect(await inPage(() => window.minimapNotices)).toBe(1)
         await find('.operation-stack .window-notice button').click()
         await expect(find('.operation-stack .window-notice')).not.toBeAttached()
       } finally {
+        await inPage(() => window.dispatchEvent(new Event('minimap-test-stop-notices'))).catch(() => {})
         await writeFile(agentsFile, agents)
       }
     }
@@ -293,6 +289,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
+    test.setTimeout(90_000)
     const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
@@ -303,9 +300,11 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now()
     }
+    let traceSaved = false
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await withDialogs(async ({ message }) => {
+        const directory = await recordDiagnostics()
         await openProject()
         // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
         const fixture = join(e2eRoot, `eingabe-${running.id}`)
@@ -322,7 +321,6 @@ nordlicht(({ openProject }) => {
         await more.click()
         await expect(stop).toBeEnabled()
         await keys(Key.Escape)
-        const directory = await recordDiagnostics()
         // Die Rückfrage steht in der Oberfläche, nicht als Meldung des Systems.
         const question = find('dialog.stop-question')
         if (isWindows) {
@@ -343,7 +341,12 @@ nordlicht(({ openProject }) => {
         await expect(find('.operation-stack')).toContainText('Claude Code beendet die Session', innerText)
         await expect(find('.operation-stack')).toContainText('Session beendet', innerText)
         expect(await message.calls()).toEqual([])
-        const { events } = await saveDiagnostics(directory)
+        const { trace, events } = await saveDiagnostics(directory)
+        traceSaved = await access(join(trace, 'chromium.pftrace')).then(
+          () => true,
+          () => false
+        )
+        expect(events.at(-1)).toMatchObject({ kind: 'stop' })
         const operations = events
           .filter(({ operation }) => operation?.startsWith('sessions:stop.'))
           .map(({ operation }) => operation)
@@ -355,6 +358,11 @@ nordlicht(({ openProject }) => {
       })
     } finally {
       await writeFile(agentsFile, agents)
+    }
+    // Nach einem Teil-Export kann Chromium noch belegt sein. Der nächste Fall braucht eine freie Aufzeichnung.
+    if (!traceSaved) {
+      await restartApp()
+      await expect(find('h1=Startseite')).toBeVisible({ timeout: 20_000 })
     }
   })
 

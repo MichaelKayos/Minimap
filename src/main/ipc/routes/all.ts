@@ -58,7 +58,7 @@ export interface RouteDependencies {
   pty: PtyPort
   /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
   terminals: Terminals
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log' | 'quit'>
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'scopes' | 'log' | 'quit'>
   windows: AppWindowShell
   gitFiles: GitFiles
   /** `git` für den Zustand des Checkouts (ADR 0017). */
@@ -68,6 +68,7 @@ export interface RouteDependencies {
     Worktrees,
     | 'show'
     | 'rootsOf'
+    | 'reserveShellFolder'
     | 'create'
     | 'form'
     | 'agentWorktreeOf'
@@ -218,9 +219,18 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
-      routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeShell(router, { platform, terminals, registry, files, scopeOf }),
-      routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
+      routeTerminal(router, { data, sessions: list, registry, terminals, scopes, log }),
+      routeShell(router, { platform, terminals, registry, files, scopeOf, worktrees: parts.worktrees }),
+      routeSessions(router, {
+        ...sessions,
+        quit: parts.quit,
+        list,
+        registry,
+        terminals,
+        menus: parts.menus,
+        scopes,
+        log
+      })
     ],
     log
   )

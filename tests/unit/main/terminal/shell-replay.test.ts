@@ -64,6 +64,58 @@ describe('Puffer einer Shell fürs Neuladen (terminal/48)', () => {
     expect(replay.title()).toBe('npm run dev')
   })
 
+  it.each(['\x1b]0;neuer Titel\x07', '\x1b]2;neuer Titel\x1b\\'])(
+    'behält den neuesten Titel über jede Stückgrenze und nach dem Kürzen',
+    (osc) => {
+      for (let split = 1; split < osc.length; split++) {
+        const replay = shellReplay(2, { maxChars: 100, scrollbackLines: 0 })
+        replay.push('\x1b]0;alter Titel\x07alt\n')
+        replay.push(osc.slice(0, split))
+        expect(replay.title(), `Teilung bei ${split}`).toBe('alter Titel')
+        replay.push(osc.slice(split))
+        replay.push('eins\nzwei\ndrei\n')
+        expect(replay.title(), `Teilung bei ${split}`).toBe('neuer Titel')
+        expect(replay.text()).toBe('\x1b]0;neuer Titel\x07zwei\ndrei\n')
+      }
+    }
+  )
+
+  it('ignoriert einen abgebrochenen und einen übergroßen Titel und erkennt den nächsten vollständigen', () => {
+    const replay = shellReplay(24)
+    replay.push('\x1b]0;erster\x07\x1b]2;abgebrochen')
+    replay.push('\x18\x1b]2;')
+    replay.push('x'.repeat(10_000) + '\x07')
+    expect(replay.title()).toBe('erster')
+    replay.push('\x1b]2;zuletzt\x07')
+    expect(replay.title()).toBe('zuletzt')
+  })
+
+  it('behält beim Kürzen einer langen Zeile keine einzelne Hälfte eines geteilten Zeichens', () => {
+    const replay = shellReplay(24, { maxChars: 6, scrollbackLines: 1000 })
+    replay.push('x'.repeat(250) + '\ud83d')
+    replay.push('\ude00kurz!')
+    expect(replay.text()).toBe('kurz!')
+  })
+
+  it('schneidet hinter statt mitten in der geteilten CSI-Farbfolge ab', () => {
+    const replay = shellReplay(24, { maxChars: 6, scrollbackLines: 1000 })
+    replay.push('x'.repeat(250) + '\x1b[3')
+    replay.push('1mrot')
+    expect(replay.text()).toBe('rot')
+  })
+
+  it('verwirft nach dem Abschneiden auch den späteren Rest einer langen offenen Steuerfolge', () => {
+    const replay = shellReplay(24, { maxChars: 5, scrollbackLines: 1000 })
+    replay.push('\x1b]8;' + 'x'.repeat(250))
+    expect(replay.text()).toBe('')
+    replay.push('y')
+    expect(replay.text()).toBe('')
+    replay.push('\x1b')
+    expect(replay.text()).toBe('')
+    replay.push('\\rest')
+    expect(replay.text()).toBe('rest')
+  })
+
   it('ohne Titel steht vorn nichts', () => {
     const replay = shellReplay(24)
     replay.push('a\n')

@@ -91,10 +91,13 @@ async function stopListed(
   if (running) {
     const result = await stopRunning(deps, running.id, progress, fresh ? running : undefined)
     if (!result.ok) return result
+    return stopped
   }
-  // Sie war schon beendet. Das Fenster hatte noch den alten Stand.
-  else deps.schedulePush()
-  return stopped
+  // Sie war schon beendet. Ein älterer Öffnungswunsch darf sie nicht wieder wecken.
+  return deps.terminals.stopSession(sessionId, async () => {
+    deps.schedulePush()
+    return stopped
+  })
 }
 
 /**
