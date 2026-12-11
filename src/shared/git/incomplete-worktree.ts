@@ -25,7 +25,7 @@ export const DISCARD_INCOMPLETE_REASONS = [
 export type DiscardIncompleteReason = (typeof DISCARD_INCOMPLETE_REASONS)[number]
 
 /** Was die Entscheidung frisch braucht. `ahead`: Commits des Branches seit der Basis, `undefined` unlesbar. */
-export interface DiscardFacts {
+interface DiscardFacts {
   /** In diesem Lauf von Minimap angelegt und als unvollständig erkannt. */
   halfCreated: boolean
   /** Als eigener Worktree gemerkt, mit Branch und Basis. */

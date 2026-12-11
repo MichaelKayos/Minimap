@@ -33,7 +33,7 @@ export function createHalfCreated(platform: PathPlatform) {
     }
   }
 }
-export type HalfCreated = ReturnType<typeof createHalfCreated>
+type HalfCreated = ReturnType<typeof createHalfCreated>
 
 const succeeded = (run: { exitCode: number } | { reason: string }) => !('reason' in run) && run.exitCode === 0
 

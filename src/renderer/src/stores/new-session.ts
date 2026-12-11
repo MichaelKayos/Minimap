@@ -35,6 +35,13 @@ type BackgroundStart =
   | { kind: 'incomplete' }
 
 /**
+ * Was „Erneut versuchen“ nur im Vollbild zeigt, statt es zu versuchen: „Trotzdem
+ * starten“ nach der Vorbereitung, und beim halb angelegten Worktree „Entfernen“
+ * und „Erneut anlegen“ (worktree-management/17).
+ */
+const onlyInFullscreen = (failure: Failure): boolean => startsAnyway(failure) || failure.kind === 'worktree-incomplete'
+
+/**
  * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
  * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung
  * laufen, oder der halb angelegte Worktree (worktree-management/17); dazu
@@ -379,9 +386,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function retryNewSession(): Promise<void> {
     const failed = terminals.newSession?.failure
-    // Ebenso beim halb angelegten Worktree: „Entfernen“ und „Erneut anlegen“ stehen im Vollbild (worktree-management/17).
-    if (failed && (startsAnyway(failed) || failed.kind === 'worktree-incomplete'))
-      return Promise.resolve(showStarting())
+    if (failed && onlyInFullscreen(failed)) return Promise.resolve(showStarting())
     const again = terminals.newSession?.again
     if (failed && again) return again()
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
