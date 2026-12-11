@@ -106,9 +106,9 @@ export interface ActivityWatch {
 export const STARTING_HOLD_MS = 60_000
 
 /** Mehrere Session-IDs zur selben Attach-ID sind kein eindeutiger Beleg für einen Wechsel. */
-function byAttachId(snapshot?: Map<SessionId, TrackedActivity>): Map<string, SessionId | undefined> {
+function byAttachId(snapshot: Map<SessionId, TrackedActivity>): Map<string, SessionId | undefined> {
   const owners = new Map<string, SessionId | undefined>()
-  for (const [sessionId, { attachId }] of snapshot ?? []) {
+  for (const [sessionId, { attachId }] of snapshot) {
     if (attachId) owners.set(attachId, owners.has(attachId) ? undefined : sessionId)
   }
   return owners
@@ -140,8 +140,11 @@ export function watchActivity(
   const cleared = new Map<SessionId, SessionId>()
   /** Die alten IDs davon, solange sie nicht wieder gelistet sind. */
   const clearedAway = new Set<SessionId>()
-  /** Der letzte eindeutige Stand je Attach-ID, auch wenn sie in einer Abfrage doppelt erscheint. */
-  let attachOwners = byAttachId()
+  /**
+   * Ein letzter eindeutiger Besitzer je Attach-ID, auch über Lücken hinweg.
+   * Eine fehlende Zeile sagt nichts über eine alte PTY oder offene Freigabe.
+   */
+  const attachOwners = new Map<string, SessionId>()
   /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
   const inApp = (sessionId: SessionId): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
 
@@ -263,20 +266,16 @@ export function watchActivity(
 
   /** Dieselbe ID für `claude attach` unter neuer ID: Die alte läuft nicht mehr. */
   function noteCleared(found: Map<SessionId, TrackedActivity>): void {
-    const observed = byAttachId(found)
-    for (const [attachId, sessionId] of observed) {
+    for (const [attachId, sessionId] of byAttachId(found)) {
+      if (sessionId === undefined) continue
       const earlier = attachOwners.get(attachId)
-      if (sessionId === undefined) {
-        observed.set(attachId, earlier)
-        continue
-      }
+      attachOwners.set(attachId, sessionId)
       clearedAway.delete(sessionId)
       if (!earlier || earlier === sessionId || found.has(earlier)) continue
       cleared.set(sessionId, earlier)
       clearedAway.add(earlier)
       onCleared(earlier, sessionId)
     }
-    attachOwners = observed
     for (const [sessionId, { attachId }] of found) {
       if (!attachId) clearedAway.delete(sessionId)
       else if (clearedAway.has(sessionId)) found.delete(sessionId)
@@ -438,6 +437,7 @@ export function watchActivity(
     dispose() {
       disposed = true
       clearTimeout(nextPoll)
+      attachOwners.clear()
       deviations.writeTotals()
     },
     wake() {
