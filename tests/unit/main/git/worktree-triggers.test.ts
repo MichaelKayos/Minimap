@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { watchWorktrees } from '@src/main/git/worktree-watch'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
-import { REFLOG_RULE } from '@src/main/git/worktree-triggers'
 import { ruleKeeps } from '@src/main/ports/file-watcher'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
@@ -48,8 +47,10 @@ async function started(listWorktrees: GitRun, paths = ['/repo', '/repo/.git'], h
 }
 
 describe('Der Wächter über das Reflog (worktree-management/21)', () => {
-  it('beobachtet HEAD und Reflog von Hauptordner und Worktrees, nicht Index, Objekte, Refs und Sperren', () => {
-    const keeps = (path: string) => ruleKeeps(REFLOG_RULE, path.split('/'))
+  it('beobachtet HEAD und Reflog von Hauptordner und Worktrees, nicht Index, Objekte, Refs und Sperren', async () => {
+    const { watcher } = await started(listing([]))
+    const rule = watcher.at('/repo/.git')!.rule
+    const keeps = (path: string) => ruleKeeps(rule, path.split('/'))
     expect(keeps('HEAD')).toBe(true)
     expect(keeps('logs/HEAD')).toBe(true)
     expect(keeps('worktrees/a/HEAD')).toBe(true)

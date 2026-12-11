@@ -21,7 +21,7 @@ import type { Logger } from '../ports/logger'
  * Unter dem Git-Ordner: `HEAD`, `logs/HEAD`, `worktrees/<name>/HEAD` und
  * `worktrees/<name>/logs/HEAD`. `logs/refs/…` fällt in Tiefe 2 heraus.
  */
-export const REFLOG_RULE: WatchRule = {
+const REFLOG_RULE: WatchRule = {
   depth: 3,
   keep: [
     { depth: 0, name: 'HEAD' },
@@ -39,7 +39,7 @@ export const REFLOG_RULE: WatchRule = {
  * `.git` kein Ordner (etwa ein Verweis bei `--separate-git-dir`), beobachtet
  * er nichts: Dann bleibt es beim Abfrage-Takt.
  */
-export async function watchReflog(
+async function watchReflog(
   environmentPath: string,
   { files, watcher }: { files: Pick<WorktreeFiles, 'kind'>; watcher: FileWatcher },
   changed: () => void
