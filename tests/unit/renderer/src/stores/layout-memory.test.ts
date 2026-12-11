@@ -93,7 +93,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       else fakeApi().shell.kept.mockResolvedValue([])
       useSessionsStore().sessions = []
       const view = useViewStore()
-      useLayoutMemoryStore().follow()
+      void useLayoutMemoryStore().follow()
       await flushPromises()
 
       expect(view.arrangement).toBeUndefined()
@@ -105,7 +105,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
   it('speichert nach einer fehlgeschlagenen Layout-Ladeanfrage keinen Ersatz', async () => {
     fakeApi().app.layout.mockRejectedValue(new Error('Datei ist nicht lesbar'))
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
 
     void view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
@@ -121,7 +121,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: ['notiz.md'] })
       useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
       const view = useViewStore()
-      useLayoutMemoryStore().follow()
+      void useLayoutMemoryStore().follow()
       await flushPromises()
       expect(view.arrangementPanes).toHaveLength(1)
       await view.unpark()
@@ -139,7 +139,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     fakeApi().app.layout.mockResolvedValue(null)
     fakeApi().app.setLayout.mockResolvedValueOnce('failed')
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     const change = () => view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
     await change()
@@ -156,7 +156,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     let confirmOld!: (result: 'stored') => void
     fakeApi().app.setLayout.mockReturnValueOnce(new Promise((resolve) => (confirmOld = resolve)))
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     const select = (path: string) => view.navigate({ type: 'restore', view: openView({ kind: 'file', path }) })
     await select('alt.md')
@@ -181,7 +181,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       .mockReturnValueOnce(new Promise((resolve) => (confirmChange = resolve)))
       .mockReturnValueOnce(new Promise((resolve) => (refuseOriginal = resolve)))
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     expect(setLayout).not.toHaveBeenCalled()
 
@@ -208,7 +208,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     const scope = effectScope()
     fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
     const memory = useLayoutMemoryStore()
-    scope.run(() => memory.follow())
+    void scope.run(() => memory.follow())
     await flushPromises()
     scope.stop()
     useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]

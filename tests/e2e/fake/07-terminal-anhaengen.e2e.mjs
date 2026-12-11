@@ -5,7 +5,6 @@ import {
   Key,
   expect,
   find,
-  findAll,
   holdKey,
   inPage,
   innerText,
@@ -169,7 +168,7 @@ nordlicht(({ openProject }) => {
 
   // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
   ;(isWindows ? test : test.skip)(
-    'versucht nach einem Absturz des Helfers erneut anzuhängen und bleibt ohne Exit-Nachweis belegt (terminal/70)',
+    'hängt nach einem Absturz des Helfers und bestätigtem Prozessende automatisch wieder an (terminal/70)',
     async () => {
       const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
@@ -226,34 +225,13 @@ nordlicht(({ openProject }) => {
         const killed = await host.process.kill('Minimap ConPTY')
         expect(killed).toBe(true)
         await expect(find('.operation-stack .window-notice')).toContainText(notice, innerText)
-        // Die Schaltflächen erscheinen erst, wenn die automatischen Versuche fehlgeschlagen sind.
-        await expect(findAll('article.has-live .surface.failed button')).toHaveText(
-          running.map(() => 'Erneut versuchen'),
-          { ...innerText, timeout: 30_000 }
-        )
-        expect(await spawnMarkers()).toEqual(running.map(() => false))
-
-        // Ein neuer ausdrücklicher Versuch liefert erneut das bestehende Busy-Ergebnis.
-        const retried = await inPage(
-          (ids) =>
-            Promise.all(
-              ids.map((sessionId) =>
-                window.minimap.terminal.attach({
-                  sessionId,
-                  size: { cols: 80, rows: 24 },
-                  connection: crypto.randomUUID()
-                })
-              )
-            ),
-          running.map(({ sessionId }) => sessionId)
-        )
-        expect(retried).toEqual(
-          running.map(() => ({
-            ok: false,
-            failure: { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
-          }))
-        )
-        expect(await spawnMarkers()).toEqual(running.map(() => false))
+        // Die Dateien entstehen nur bei einem neuen Attach. Mehrere Kacheln sollen
+        // ohne Klick wieder verbinden, sobald die Job-PIDs nachweislich beendet sind.
+        await waitUntil(async () => (await spawnMarkers()).every(Boolean), {
+          timeout: 30_000,
+          timeoutMsg: 'Die Terminals wurden nach dem Helferabsturz nicht erneut gestartet.'
+        })
+        await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt wieder ihr Terminal.' })
         expect(await inPage(() => window.minimapNotices)).toBe(1)
         await find('.operation-stack .window-notice button').click()
         await expect(find('.operation-stack .window-notice')).not.toBeAttached()
