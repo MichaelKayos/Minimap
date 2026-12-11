@@ -23,7 +23,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { Settings } from '../../settings'
 import type { Board } from '../../workflow'
-import type { LayoutStore, Leave } from '../../windows'
+import type { LayoutStore, Leave, WorkspaceLibraryStore } from '../../windows'
 import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -107,6 +107,7 @@ export interface RouteDependencies {
   settings: Settings
   /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
+  workspaceLibrary: WorkspaceLibraryStore
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
   /** Die Zeile `start` im Protokoll (technik/151). */

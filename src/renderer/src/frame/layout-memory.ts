@@ -81,7 +81,12 @@ export function fromStored(stored: StoredLayout, firstId: number, resolve: Resol
   let next = firstId
   const build = (node: StoredNode): LayoutNode =>
     node.kind === 'pane'
-      ? { kind: 'pane', id: paneIdOf(next++), content: node.content, ...(node.locked && { locked: true }) }
+      ? {
+          kind: 'pane',
+          id: paneIdOf(next++),
+          ...(node.content && { content: node.content }),
+          ...(node.locked && { locked: true })
+        }
       : {
           kind: 'split',
           direction: node.direction,

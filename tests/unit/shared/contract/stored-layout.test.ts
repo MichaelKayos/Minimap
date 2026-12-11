@@ -44,6 +44,10 @@ describe('Gemerkte Anordnung: Grenzen', () => {
     expect(v.is(storedLayout, { root: flat(MAX_STORED_PANES + 1), active: 0 })).toBe(false)
   })
 
+  it('weist einen übertiefen Baum vor der rekursiven Prüfung ab', () => {
+    expect(v.safeParse(storedLayout, { root: alternating(6000), active: 0 }).success).toBe(false)
+  })
+
   it('fragt nach so vielen fehlenden Dateien, wie eine Anordnung haben kann', () => {
     const paths = Array.from({ length: MAX_STORED_PANES }, (_none, at) => `f${at}.md`)
     expect(v.safeParse(app.missingFiles.input, paths).success).toBe(true)

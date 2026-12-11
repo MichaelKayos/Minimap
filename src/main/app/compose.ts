@@ -32,7 +32,7 @@ import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
 import { gitFolder } from '../../shared/git/worktrees'
-import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
+import { createLayoutStore, createLeave, createWorkspaceLibrary, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
@@ -383,6 +383,7 @@ function build(
         claudeReady,
         settings,
         layouts: createLayoutStore(appData, log),
+        workspaceLibrary: createWorkspaceLibrary(appData, log),
         log,
         startReport
       })
