@@ -67,7 +67,7 @@ export interface ShellEntry {
  * Anordnung (`view.open`, terminal/35).
  */
 /** Wo eine neue Shell startet: ein Ordner relativ zur Umgebung oder der Ordner eines Worktrees. */
-export type ShellStart = string | { worktree: string }
+type ShellStart = string | { worktree: string }
 
 /** Der Ordner der Shell als Felder des Eintrags; ohne Angabe die Wurzel. */
 function startOf(start: ShellStart | undefined): Pick<ShellEntry, 'startIn' | 'worktree'> {

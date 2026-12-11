@@ -122,6 +122,35 @@
   padding: 0 8px;
 }
 
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue), gestaltet wie der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
+}
+
 /* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
 .text-button {
   display: inline-flex;
