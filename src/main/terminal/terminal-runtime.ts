@@ -193,6 +193,15 @@ export function forgetUnknown(runtimes: Map<number, Runtime>, lifecycle: Lifecyc
   }
 }
 
+/** Auf welche Session-Terminals, Start-Terminals und Shells Quit noch wartet. */
+export function pendingExitsOf(lifecycle: Lifecycle, runtimes: ReadonlyMap<number, Runtime>): Promise<void>[] {
+  const endingStarts = Object.keys(lifecycle.starts).filter((pty) => lifecycle.starts[pty]!.ending)
+  const endingShells = Object.keys(lifecycle.shells).filter((pty) => lifecycle.shells[pty]!.ending)
+  return [...Object.keys(lifecycle.ending), ...endingStarts, ...endingShells].flatMap(
+    (pty) => runtimes.get(Number(pty))?.settled ?? []
+  )
+}
+
 /** Hängt die PTY an den Lebenszyklus: Ihre Ereignisse und Zeitgeber gehen an `dispatch`. */
 export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: LifecycleEvent) => void): Runtime {
   const { pty, timings, directWriter, folderUse } = parts

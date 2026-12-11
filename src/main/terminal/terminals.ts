@@ -30,6 +30,7 @@ import {
   lifecyclePerformers,
   openAttachPty,
   openShellPty,
+  pendingExitsOf,
   trackPty,
   type Performers,
   type PtyParts,
@@ -425,14 +426,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     detachAllTerminals(): void {
       dispatchTerminal({ type: 'detach-all' })
     },
-    pendingTerminalExits(): Promise<void>[] {
-      const lifecycle = state.terminals
-      const endingStarts = Object.keys(lifecycle.starts).filter((pty) => lifecycle.starts[pty]!.ending)
-      const endingShells = Object.keys(lifecycle.shells).filter((pty) => lifecycle.shells[pty]!.ending)
-      return [...Object.keys(lifecycle.ending), ...endingStarts, ...endingShells].flatMap(
-        (pty) => runtimes.get(Number(pty))?.settled ?? []
-      )
-    },
+    pendingTerminalExits: () => pendingExitsOf(state.terminals, runtimes),
 
     /**
      * Öffnet das Start-Terminal `requestId` des Fensters; ein laufendes mit

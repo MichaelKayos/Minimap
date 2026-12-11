@@ -37,6 +37,16 @@ describe('Hinweise: Ablauf', () => {
 })
 
 describe('Hinweise: Halten', () => {
+  it('lässt den nächsten Fensterhinweis ablaufen, wenn der letzte unter der Maus geschlossen wurde (Nachlauf 02)', () => {
+    notices.showNotice('erster')
+    notices.hold('pointer', true)
+    // Nach dem Klick verschwindet die Leiste ohne `mouseleave`.
+    notices.closeKind('window')
+    notices.showNotice('zweiter')
+    vi.advanceTimersByTime(10_000)
+    expect(notices.notice).toBeUndefined()
+  })
+
   it('steht still, solange die Maus darauf liegt, und läuft danach von vorn', () => {
     notices.show({ kind: 'window', tone: 'success', text: 'a', ttl: 1_000 })
     notices.hold('pointer', true)

@@ -492,13 +492,8 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
    */
   async function cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
     const running = sessionRunningIn(environmentPath, activity, sources.platform)
-    const result = await cleanUpWorktree(
-      environmentPath,
-      path,
-      { ...sources, reserveCleanup: use.reserveCleanup },
-      memory,
-      running
-    )
+    const cleanupSources = { ...sources, reserveCleanup: use.reserveCleanup }
+    const result = await cleanUpWorktree(environmentPath, path, cleanupSources, memory, running)
     if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
     return result
   }
