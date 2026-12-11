@@ -67,7 +67,7 @@ export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: 
  * Sessions, die im Raster stehen (`running`), und den offenen Terminals darin.
  */
 export function worktreeOffers(
-  worktree: Pick<WorktreeView, 'state' | 'offBase' | 'unprepared'>,
+  worktree: Pick<WorktreeView, 'state' | 'offBase' | 'unprepared' | 'branch'>,
   running: readonly Session[],
   openShells: number
 ): WorktreeOffers {
@@ -75,7 +75,7 @@ export function worktreeOffers(
   const facts = { baseCheckedOut: !worktree.offBase, ...holds }
   return {
     cleanUp: cleanUpOffer(worktree.state, facts),
-    remove: removeOffer(worktree.state, facts),
+    remove: removeOffer(worktree.state, { ...facts, detached: worktree.branch === null }),
     holds,
     held: heldWord(holds),
     prepare: prepareOffer(worktree, holds),

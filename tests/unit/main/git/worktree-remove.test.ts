@@ -90,6 +90,28 @@ describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', 
     expect(memory.removedOf('/repo')).toEqual([])
   })
 
+  it('ohne Branch (detached HEAD): nichts entfernt, seine Commits hielte kein Branch', async () => {
+    const cli = aheadGit({ listWorktrees: listing([{ path: WORKTREE, head: 'def', locked: true }]) })
+    const memory = memoryOf({ [WORKTREE]: { owner: { kind: 'none' }, base: 'main' } })
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
+      ok: false,
+      reason: 'detached'
+    })
+    expect(changes(cli)).toEqual([])
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('ohne Branch: auch Aufräumen entfernt nichts', async () => {
+    const cli = aheadGit({
+      listWorktrees: listing([{ path: WORKTREE, head: 'def', locked: true }]),
+      countCommits: gitOutput('0\n')
+    })
+    const memory = memoryOf({ [WORKTREE]: { owner: { kind: 'none' }, base: 'main' } })
+    const result = await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)
+    expect(result.ok).toBe(false)
+    expect(changes(cli)).toEqual([])
+  })
+
   it('eine Session läuft darin: nichts entfernt', async () => {
     const cli = aheadGit()
     expect(

@@ -12,7 +12,8 @@ import type { WorktreeState } from './worktrees'
  * Warum der Worktree nicht entfernt wurde. Vor dem ersten Schritt: `unknown`
  * kein Worktree dieses Fensters, `changed` nicht mehr „sauber“ oder „n Commits
  * voraus“ (etwa offene Änderungen) und nicht zusammengeführt neben der Basis (Q39), `running` eine Session läuft darin,
- * `locked` fremd gesperrt, `git` Git sagte nichts Lesbares oder verweigerte das
+ * `locked` fremd gesperrt, `detached` ohne Branch (detached HEAD: Kein Branch
+ * hielte seine Commits), `git` Git sagte nichts Lesbares oder verweigerte das
  * Entsperren. Danach: `remove-refused` Git verweigerte `worktree remove` (der
  * Worktree bleibt und ist wieder gesperrt), `timeout` es lief zu lange (der
  * Ordner kann halb gelöscht sein).
@@ -22,6 +23,7 @@ export const REMOVE_WORKTREE_REASONS = [
   'changed',
   'running',
   'locked',
+  'detached',
   'git',
   'remove-refused',
   'timeout'
@@ -42,16 +44,22 @@ function removable(state: WorktreeState | null | undefined, baseCheckedOut: bool
   return !!state && REMOVABLE.includes(state.kind)
 }
 
+/** Was neben `OfferFacts` über „Worktree entfernen …“ entscheidet. */
+export interface RemoveOfferFacts extends OfferFacts {
+  /** Ohne Branch (detached HEAD): nie, „der Branch bleibt“ hielte seine Commits nicht. */
+  detached: boolean
+}
+
 /**
  * Wie „Worktree entfernen …“ dasteht: `offered` als Eintrag, `blocked`
  * gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals; freie
- * beendet die Rückfrage, Q38), `none` gar nicht.
+ * beendet die Rückfrage, Q38), `none` gar nicht, auch nie ohne Branch.
  */
 export function removeOffer(
   state: WorktreeState | null | undefined,
-  { baseCheckedOut, sessions, terminals }: OfferFacts
+  { baseCheckedOut, sessions, terminals, detached }: RemoveOfferFacts
 ): 'offered' | 'blocked' | 'none' {
-  if (!removable(state, baseCheckedOut)) return 'none'
+  if (detached || !removable(state, baseCheckedOut)) return 'none'
   return sessions > 0 || terminals > 0 ? 'blocked' : 'offered'
 }
 
@@ -67,6 +75,8 @@ export interface RemoveFacts {
   locked: boolean
   /** Hat Minimap ihn angelegt (und mit `--lock` gesperrt)? Nur dann löst sie seine Sperre. */
   own: boolean
+  /** Ohne Branch (detached HEAD), frisch aus der Liste von Git. */
+  detached: boolean
 }
 
 /**
@@ -79,9 +89,11 @@ export function removeRefusal({
   running,
   locked,
   own,
-  baseCheckedOut
+  baseCheckedOut,
+  detached
 }: RemoveFacts): RemoveWorktreeReason | undefined {
   if (!removable(state, baseCheckedOut)) return 'changed'
+  if (detached) return 'detached'
   if (running) return 'running'
   return locked && !own ? 'locked' : undefined
 }

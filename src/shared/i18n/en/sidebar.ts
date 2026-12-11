@@ -82,6 +82,7 @@ export const sidebar: SidebarMessages = {
         changed: 'No longer clean or ahead. Nothing was removed.',
         running: 'A session or terminal is running in it. Nothing was removed.',
         locked: 'Someone else locked this worktree. Nothing was removed.',
+        detached: 'No branch. Nothing was removed.',
         git: "Git didn't answer. Nothing was removed.",
         'remove-refused': 'Git refused to remove it. The worktree stays.',
         timeout: 'Removing took too long and was stopped. The folder may be partly deleted.'

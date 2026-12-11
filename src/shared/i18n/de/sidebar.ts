@@ -88,6 +88,7 @@ export const sidebar = {
         changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
         running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
         locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        detached: 'Ohne Branch. Nichts wurde entfernt.',
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
         timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.'

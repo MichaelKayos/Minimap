@@ -9,7 +9,10 @@ import { session } from '../../../builders'
 /** Aufräumen und Entfernen, wie Reiter, Menü und Kopf sie zeigen (worktree-management/18, Q38, Q39). */
 /** Ein Worktree; `main`: der Branch des Hauptordners, wie der Hauptprozess ihn mit `offBase` meldet. */
 function view(state: WorktreeState, main: string | null = 'main', base: string | null = 'main') {
-  return main === base && base !== null ? { state, base } : { state, base, offBase: { mainBranch: main } }
+  const branch = 'minimap/board/12-a'
+  return main === base && base !== null
+    ? { state, base, branch }
+    : { state, base, branch, offBase: { mainBranch: main } }
 }
 const merged = (main: string | null = 'main', state: WorktreeState = { kind: 'merged' }) => view(state, main)
 const free = session({ id: 'frei', status: 'free', location: 'background' })
@@ -50,6 +53,11 @@ describe('Aufräumen anbieten (Q17, Q38)', () => {
       cleanUp: 'none',
       remove: 'none'
     })
+  })
+
+  it('ohne Branch (detached HEAD): kein „Worktree entfernen …“, seine Commits hielte kein Branch', () => {
+    expect(worktreeOffers({ ...view({ kind: 'clean' }), branch: null }, [], 0).remove).toBe('none')
+    expect(worktreeOffers({ ...merged('feature-x'), branch: null }, [], 0).remove).toBe('none')
   })
 })
 

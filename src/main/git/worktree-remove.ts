@@ -41,6 +41,7 @@ export async function removeWorktree(
     baseCheckedOut: onBase(environmentPath, found, memory),
     locked: entry.locked,
     own,
+    detached: entry.branch === null,
     running: heldBack(holds, guard.confirmed)
   })
   if (refusal) return { ok: false, reason: refusal }
