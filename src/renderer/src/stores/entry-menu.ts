@@ -11,6 +11,7 @@ import { useSessionsStore } from './sessions'
 import { useViewStore } from './view'
 import type { SessionId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
+import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
 
 /**
  * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
@@ -65,6 +66,8 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
         targets: string[]
         sessionFiles: { path: string; mention: string }[]
         pane?: PaneId | undefined
+        movePane?: (() => void) | undefined
+        restoreCount: number
       }
     | undefined
 
@@ -84,23 +87,27 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
       targets = [path],
       sessionFiles = [],
       inPane = false,
-      pane
+      pane,
+      movePane
     }: {
       targets?: string[]
       sessionFiles?: { path: string; mention: string }[]
       inPane?: boolean
       pane?: PaneId | undefined
+      movePane?: () => void
     } = {}
   ): void {
-    entryMenu = { path, mention, targets, sessionFiles, pane }
+    entryMenu = { path, mention, targets, sessionFiles, pane, movePane, restoreCount: view.restorations }
     const target = insertTargetId.value
     const canInsert = mention !== undefined && target !== undefined
+    const paneLayout = movePane && filePaneLayout(path, pane)
     api.explorer.showMenu({
       path,
       canInsert,
       ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
       canOpenBeside,
       ...(inPane ? { inPane } : {}),
+      ...(paneLayout && { paneLayout }),
       ...(pane !== undefined && view.paneOfFile(path) === pane ? { paneLocked: view.isPaneLocked(pane) } : {}),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
@@ -164,12 +171,28 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (pane !== undefined && view.paneOfFile(path) === pane) view.setPaneLocked(pane, !view.isPaneLocked(pane))
   }
 
+  function filePaneLayout(path: string, pane: PaneId | undefined): 'fixed' | 'free' | undefined {
+    if (pane === undefined || !view.isSplit || view.view.kind !== 'open' || view.paneOfFile(path) !== pane) return
+    return view.layout?.fixed ? 'fixed' : 'free'
+  }
+
+  function entryPaneLayoutChosen({ path, action }: { path: string; action: EntryPaneAction }): void {
+    const menu = entryMenu
+    if (menu?.path !== path) return
+    entryMenu = undefined
+    if (!menu.movePane || menu.restoreCount !== view.restorations) return
+    const layout = filePaneLayout(path, menu.pane)
+    if (action === 'balance' && layout) view.balancePanes()
+    if (action === 'move' && layout === 'free') menu.movePane()
+  }
+
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
   const follow = followOnce(() => [
     api.explorer.onInsertChosen(entryInsertChosen),
     api.explorer.onBesideChosen(entryBesideChosen),
     api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onPaneLockChosen(entryPaneLockChosen),
+    api.explorer.onPaneLayoutChosen(entryPaneLayoutChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
   ])
 
