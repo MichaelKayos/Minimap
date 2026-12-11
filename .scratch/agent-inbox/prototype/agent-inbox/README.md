@@ -1,6 +1,6 @@
-# Message Inbox ausprobieren
+# Agent Inbox ausprobieren
 
-[Clickdummy öffnen](clickdummy.html). Eine Datei, die direkt im Desktop-Browser läuft. Rahmen, Tokens, Knöpfe, Seitenleiste, Kacheln, Dialograhmen, Kontextmenü und die Prototyp-Leiste sind unverändert aus dem Clickdummy des Autopilots kopiert (`.scratch/always-on-agents/prototype/autopilot/`, dort mit der Quelle je Block). Neu ist nur der Teil unter „Neu für die Message Inbox“. Grundlage sind die Entscheidungen Q1–Q30 in [`../../spec.md`](../../spec.md).
+[Clickdummy öffnen](clickdummy.html). Eine Datei, die direkt im Desktop-Browser läuft. Rahmen, Tokens, Knöpfe, Seitenleiste, Kacheln, Dialograhmen, Kontextmenü und die Prototyp-Leiste sind unverändert aus dem Clickdummy des Autopilots kopiert (`.scratch/always-on-agents/prototype/autopilot/`, dort mit der Quelle je Block). Neu ist nur der Teil unter „Neu für die Agent Inbox“. Grundlage sind die Entscheidungen Q1–Q30 in [`../../spec.md`](../../spec.md).
 
 Bereiche und Ticket-Titel stammen aus diesem Repo (Stand 11. Dezember 2026). Agenten, Chats, Zustellungen, Antworten und Session-IDs sind erfunden. Antworten kommen nach etwa 3 s. Nichts wird gespeichert; „Prototyp“ oben rechts zeigt, was der Hauptprozess schreiben oder starten würde.
 

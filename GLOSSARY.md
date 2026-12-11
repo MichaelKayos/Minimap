@@ -182,21 +182,21 @@ Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das wede
 _Avoid_: verwaist, kaputt
 _English_: Stuck
 
-**Agent** (Message Inbox):
-Eine benannte Rolle, an die man in der Inbox schreibt: ein Profil `.minimap/agents/<id>.md` mit stabiler ID, Beschreibung, Rollenprompt, Provider, erlaubten Empfängern (`allowed_targets`) und Rechten (`capability_profile`). Je Agent und *Chat* gehört genau eine kurzlebige Claude-Session dazu, die nur die Inbox fortsetzt und die in Raster und Session-Baum nicht erscheint. Ein Agent ist keine Session und kein Subagent. Plan in `.scratch/message-inbox/spec.md`. Im Code `AgentProfile`.
+**Agent** (Agent Inbox):
+Eine benannte Rolle, an die man in der Inbox schreibt: ein Profil `.minimap/agents/<id>.md` mit stabiler ID, Beschreibung, Rollenprompt, Provider, erlaubten Empfängern (`allowed_targets`) und Rechten (`capability_profile`). Je Agent und *Chat* gehört genau eine kurzlebige Claude-Session dazu, die nur die Inbox fortsetzt und die in Raster und Session-Baum nicht erscheint. Ein Agent ist keine Session und kein Subagent. Plan in `.scratch/agent-inbox/spec.md`. Im Code `AgentProfile`.
 _Avoid_: Bot, Assistent; Agent als Wort für eine Session
 _English_: Agent
 
-**Chat** (Message Inbox):
+**Chat** (Agent Inbox):
 Ein dauerhaftes Gespräch in der Inbox zwischen dem Nutzer und *Agenten*: ein Ordner `.minimap/chats/<uuid>/` mit `thread.md` und einer Datei je *Nachricht*. Ein Chat ist keine Session. Im Code `Thread`.
 _Avoid_: Thread (in der Oberfläche), Konversation, Unterhaltung
 _English_: Chat
 
-**Nachricht** (Message Inbox):
+**Nachricht** (Agent Inbox):
 Eine unveränderliche Markdown-Datei mit Frontmatter in einem *Chat*, mit Absender, ausdrücklichen Empfängern und Art (Frage, Entscheidung, Auftrag, Übergabe, Antwort, Status). Eine Korrektur ist eine neue Nachricht. Nicht zu verwechseln mit der ersten Nachricht einer Session (*Vorlage*).
 _English_: Message
 
-**Zustellung** (Message Inbox):
+**Zustellung** (Agent Inbox):
 Eine *Nachricht* an genau einen Empfänger, mit eigenem Zustand: *wartet*, *wartet auf Freigabe*, *in Arbeit*, *erledigt*, *gescheitert*, *unklar*, *angehalten* oder *abgebrochen*. Die Wörter unterscheiden sich bewusst vom Status einer Session. Gelesen oder ungelesen ist davon unabhängig. *Unklar* wird nie still wiederholt, nur über „Erneut ausführen“.
 _Avoid_: läuft, frei, fertig (für Zustellungen); Lesebestätigung
 _English_: Delivery: *queued*, *awaiting approval*, *in progress*, *done*, *failed*, *unclear*, *halted*, *canceled*

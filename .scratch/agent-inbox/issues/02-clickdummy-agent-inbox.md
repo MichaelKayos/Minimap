@@ -1,4 +1,4 @@
-# 02: Clickdummy Message Inbox
+# 02: Clickdummy Agent Inbox
 
 **What to build:** Ein klickbarer Prototyp der Inbox im echten App-Styling mit den Journeys A–G und den Zuständen UI01–UI12 (Spezifikation §7.5, Q28), zum Prüfen vor den Umsetzungstickets.
 
@@ -17,4 +17,4 @@
 
 ## Comments
 
-- 2026-12-11: Runde 1 unter [`prototype/message-inbox/`](../prototype/message-inbox/README.md) ([Clickdummy](../prototype/message-inbox/clickdummy.html)). Vorab entschieden: Q29 (Zeile „Inbox“ in der Seitenleiste), Q30 (Zählung nur dort, in Titelzeile und Taskleiste).
+- 2026-12-11: Runde 1 unter [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md) ([Clickdummy](../prototype/agent-inbox/clickdummy.html)). Vorab entschieden: Q29 (Zeile „Inbox“ in der Seitenleiste), Q30 (Zählung nur dort, in Titelzeile und Taskleiste).

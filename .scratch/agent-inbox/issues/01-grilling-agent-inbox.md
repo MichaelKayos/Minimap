@@ -1,4 +1,4 @@
-# 01: Grilling Message Inbox: Laufzeitmodell, Vertrauen, Begriffe und Zählung entscheiden
+# 01: Grilling Agent Inbox: Laufzeitmodell, Vertrauen, Begriffe und Zählung entscheiden
 
 **What to build:** Die offenen Entscheidungen der [Spezifikation](../spec.md) (D01–D16) und die Befunde des Reviews unten im Grilling klären, die Spezifikation danach auf den entschiedenen Stand bringen und den Clickdummy vorbereiten. In diesem Ticket wird nichts gebaut.
 
@@ -6,7 +6,7 @@
 
 **Status:** needs-triage
 
-Bezug: [Spezifikation](../spec.md), [Researchreport](../research/message-inbox/research-report.md), [always-on-agents](../../always-on-agents/spec.md), [the-minimap-cli](../../the-minimap-cli/spec.md), [kosten](../../kosten/spec.md), [sessions/34](../../sessions/issues/34-merken-wenn-eine-session-dich-braucht.md), [workflow-board/33](../../workflow-board/issues/33-was-dich-braucht-im-workflow.md), [release/07](../../release/issues/07-probe-mit-externen-nutzern.md), `GLOSSARY.md`.
+Bezug: [Spezifikation](../spec.md), [Researchreport](../research/agent-inbox/research-report.md), [always-on-agents](../../always-on-agents/spec.md), [the-minimap-cli](../../the-minimap-cli/spec.md), [kosten](../../kosten/spec.md), [sessions/34](../../sessions/issues/34-merken-wenn-eine-session-dich-braucht.md), [workflow-board/33](../../workflow-board/issues/33-was-dich-braucht-im-workflow.md), [release/07](../../release/issues/07-probe-mit-externen-nutzern.md), `GLOSSARY.md`.
 
 ## Befunde aus dem Review (2026-12-11)
 
@@ -82,7 +82,7 @@ Runde 4 (2026-12-11):
 - **Q25 Auslegung Q24:** Automatische Turns laufen mit der eigenen Anmeldung des Nutzers, ohne Prüf-Gate und ohne manuellen Ersatzmodus; nie API-Key, Minimap liest und speichert keine Anmeldedaten. Das Risiko aus den Anbieter-Bedingungen steht als bewusst getragenes Risiko in der Spezifikation.
 - **Q26 P0-Schnitt:** P0 = Dateivertrag, Chats, Profile, Journal mit Baseline, automatische Turns, Routing inkl. `@all`-Runde, Grenzen, Pause/Stopp, Fragen in „Was dich braucht“, Journey G, Ausblenden der Inbox-Turns. P1 = Suche, Snooze, Minimap-CLI als Schreibweg, OS-Benachrichtigungen nach Probe. P2 = MCP, dynamische Sprecherwahl, mehrere Rechner. Codex nach `release/07`.
 - **Q27 Erklärtexte:** gestrichen; leerer Zustand nur mit „Neuer Chat“ und „Agent anlegen“, Einstellungen nur mit beschrifteten Schaltern.
-- **Q28 Clickdummy:** Journeys A–G, UI01–UI12, Statuswörter aus Q13, Zählung aus Q17, Journey G neben dem Dialog „Autopilot“; simulierte Daten unter `prototype/message-inbox/`, echtes App-Styling.
+- **Q28 Clickdummy:** Journeys A–G, UI01–UI12, Statuswörter aus Q13, Zählung aus Q17, Journey G neben dem Dialog „Autopilot“; simulierte Daten unter `prototype/agent-inbox/`, echtes App-Styling.
 
 Ergebnis: Spezifikation auf den entschiedenen Stand gebracht, Glossar ergänzt (Agent, Chat, Nachricht, Zustellung, Zusteller). Nächster Schritt: Clickdummy.
 

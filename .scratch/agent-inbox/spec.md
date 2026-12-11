@@ -1,14 +1,14 @@
 ---
-title: "Message Inbox"
+title: "Agent Inbox"
 description: "Persistente, dateibasierte Chats für Menschen und Agenten mit gezielter Aktivierung, Delegation und Rückfragen."
 epic: "agentic-development"
 ---
 
-# Message Inbox
+# Agent Inbox
 
 **Konzept nach dem Grilling vom 2026-12-11 · Grundlage für den UI-Clickdummy**
 
-Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf357e1a535f6ec7ba9003cbb80554fce`. Produktentscheidungen stehen unter „Entscheidungen“ (Q1–Q28, Herleitung in [01](issues/01-grilling-message-inbox.md)); technische Details bleiben Vorschläge bis zum Spike. Quellen und Herleitung: [Researchreport](research/message-inbox/research-report.md). Bestehende Research-Hinweise vom 10.12. sind unten erhalten. Noch keine Umsetzungstickets und kein Clickdummy.
+Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf357e1a535f6ec7ba9003cbb80554fce`. Produktentscheidungen stehen unter „Entscheidungen“ (Q1–Q28, Herleitung in [01](issues/01-grilling-agent-inbox.md)); technische Details bleiben Vorschläge bis zum Spike. Quellen und Herleitung: [Researchreport](research/agent-inbox/research-report.md). Bestehende Research-Hinweise vom 10.12. sind unten erhalten. Noch keine Umsetzungstickets und kein Clickdummy.
 
 ## Entscheidungen (Grilling 2026-12-11)
 
@@ -42,7 +42,11 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 - **Q29 Ort:** Die Inbox ist eine dritte Zeile „Inbox“ in der Seitenleiste unter „Alle Sessions“ und „Features“ und öffnet eine Seite im Hauptbereich: Liste links, Verlauf rechts, Details als Leiste.
 - **Q30 Zählung:** Offene Fragen stehen als „n brauchen dich“ in Amber an der Zeile „Inbox“, in der Titelzeile und in der Taskleiste; die Zähler über dem Session-Raster zählen weiter nur Sessions.
 
-Clickdummy: [`prototype/message-inbox/`](prototype/message-inbox/README.md), Ticket [02](issues/02-clickdummy-message-inbox.md).
+### Nach Clickdummy Runde 1 (2026-12-11)
+
+- **Q31 Name:** Der Bereich heißt „Agent Inbox“ (Ordner `agent-inbox`), vorher „Message Inbox“. In der App bleibt die Zeile „Inbox“.
+
+Clickdummy: [`prototype/agent-inbox/`](prototype/agent-inbox/README.md), Ticket [02](issues/02-clickdummy-agent-inbox.md).
 
 ## 1. Vision und Problem
 
@@ -135,9 +139,9 @@ erDiagram
         <message-uuid>.md
         attachments/          # optional später; nie als Nachrichten dispatchen
   .scratch/
-    message-inbox/
+    agent-inbox/
       spec.md
-      research/message-inbox/research-report.md
+      research/agent-inbox/research-report.md
       issues/
 ```
 
@@ -369,7 +373,7 @@ TurnInput enthält Umgebungs-/Thread-/Agent-ID, Delivery-/Run-ID, freigegebenen 
 
 ### 7.1 Navigation und Layout
 
-Die Message Inbox wird eine eigene Hauptansicht im Umgebungsfenster mit Navigation aus Kopfzeile oder bestehender Bereichsnavigation. Sie verdrängt weder Explorer noch Sessions-Baum. „Was dich braucht“ springt in die relevante Nachricht und nutzt den bestehenden Attention-Aggregator. Ein Agentenprofil-Dialog ist aus der Inbox erreichbar und projektbezogen; kein neues globales Dashboard. Bestehende Minimap-Farben, Typografie, Menüs, Fokusführung und DE/EN-Lokalisierung übernehmen. Konkrete Platzierung erst im Clickdummy mit vorhandener UI prüfen.
+Die Agent Inbox wird eine eigene Hauptansicht im Umgebungsfenster mit Navigation aus Kopfzeile oder bestehender Bereichsnavigation. Sie verdrängt weder Explorer noch Sessions-Baum. „Was dich braucht“ springt in die relevante Nachricht und nutzt den bestehenden Attention-Aggregator. Ein Agentenprofil-Dialog ist aus der Inbox erreichbar und projektbezogen; kein neues globales Dashboard. Bestehende Minimap-Farben, Typografie, Menüs, Fokusführung und DE/EN-Lokalisierung übernehmen. Konkrete Platzierung erst im Clickdummy mit vorhandener UI prüfen.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -443,7 +447,7 @@ Text-Wireframe, kein visuell validiertes UI. Desktop mit Threadliste links (resi
 
 ### 7.5 Clickdummy (Q28)
 
-Umfang: Journeys A–G, alle zwölf Screens/Zustände (über Menüs oder Szenario-Wechsel), die Statuswörter aus §5.3, die Zählung aus §7.1, Journey G neben dem Dialog „Autopilot“. Echte klickbare Navigation, Beispielprofile, mehrere Chats, Filter, Antwort/Entscheidung, Gruppenrunde, Pause, Archivierung, Entwurf, Zustellfehler und Wiederherstellung. Simulierte Daten unter `prototype/message-inbox/`, keine LLM-Calls, keine Dateiänderungen; echtes App-Styling, keine zweite Designsprache, keine Erklärtexte. Nutzerprobe: Erkennt der Nutzer in <=30 s, was eine Entscheidung braucht, kontaktiert den zuständigen Agenten und erklärt den Unterschied zwischen *wartet*, *in Arbeit* und *gescheitert*? Kann er eine `@all`-Runde vor dem Senden einschätzen? Zielwerte sind Hypothesen.
+Umfang: Journeys A–G, alle zwölf Screens/Zustände (über Menüs oder Szenario-Wechsel), die Statuswörter aus §5.3, die Zählung aus §7.1, Journey G neben dem Dialog „Autopilot“. Echte klickbare Navigation, Beispielprofile, mehrere Chats, Filter, Antwort/Entscheidung, Gruppenrunde, Pause, Archivierung, Entwurf, Zustellfehler und Wiederherstellung. Simulierte Daten unter `prototype/agent-inbox/`, keine LLM-Calls, keine Dateiänderungen; echtes App-Styling, keine zweite Designsprache, keine Erklärtexte. Nutzerprobe: Erkennt der Nutzer in <=30 s, was eine Entscheidung braucht, kontaktiert den zuständigen Agenten und erklärt den Unterschied zwischen *wartet*, *in Arbeit* und *gescheitert*? Kann er eine `@all`-Runde vor dem Senden einschätzen? Zielwerte sind Hypothesen.
 
 ## 8. Functional Requirements und Abnahme
 
@@ -508,7 +512,7 @@ Der Zusteller lebt im Main-Prozess der App, nicht in einem Vue-Fenster; entschie
 
 ## 10. Vorbereitung Umsetzung und Verifikation
 
-Bisher nur das Grilling-Ticket [01](issues/01-grilling-message-inbox.md); Umsetzungstickets erst nach Grilling und Clickdummy. Nach `docs/agents/issue-tracker.md` neue Tickets je Datei mit realer Nummer und Status `needs-triage`; größere Pläne unter `specs/`, Research und Clickdummy unter `research/` bzw. `prototype/`. Vorschlag für vertikale Inkremente:
+Bisher nur das Grilling-Ticket [01](issues/01-grilling-agent-inbox.md); Umsetzungstickets erst nach Grilling und Clickdummy. Nach `docs/agents/issue-tracker.md` neue Tickets je Datei mit realer Nummer und Status `needs-triage`; größere Pläne unter `specs/`, Research und Clickdummy unter `research/` bzw. `prototype/`. Vorschlag für vertikale Inkremente:
 
 | Increment | Ziel / Abhängigkeit | Definition of Done |
 |---|---|---|

@@ -1,4 +1,4 @@
-# Message Inbox – Researchreport
+# Agent Inbox – Researchreport
 
 Stand: 2026-12-11. Begleitdokument zur [Spec](../../spec.md).
 
@@ -10,7 +10,7 @@ Desk Research entlang acht fachlicher Perspektiven: Product/Market, Developer Ex
 
 Geprüfter Head: `13bea40cf357e1a535f6ec7ba9003cbb80554fce` in [PR20](https://github.com/MichaelKayos/Minimap/pull/20), zum Abrufzeitpunkt offen, Draft. Interne Referenzen am unveränderlichen Commit:
 
-- [I01: bestehende Message-Inbox-Spec](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/message-inbox/spec.md): Handoff, begründete Fragen, ruhige Notifications, keine zweite Attention-Zählung.
+- [I01: bestehende Agent-Inbox-Spec (damals „Message Inbox“)](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/message-inbox/spec.md): Handoff, begründete Fragen, ruhige Notifications, keine zweite Attention-Zählung.
 - [I02: Sessions-Spec](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/sessions/spec.md): Claude-first und zweiter Provider nach Nutzerprobe, Capability-Probe statt Versionsannahmen.
 - [I03: Agent-SDK-Integration](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/sessions/research/agent-sdk-integration.md): Unterscheidung zwischen eigenen SDK-Sessions und fremden laufenden CLI-Sessions, native Background-/Attach-Integration, Status und Hooks. Die ersten relevanten Abschnitte wurden gelesen, nicht die gesamte Datei.
 - [I04: Session Templates](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/session-templates/spec.md): Markdown-Profile als vertrautes Konfigurationsmuster; Vorlagen und Permissions sind getrennt.

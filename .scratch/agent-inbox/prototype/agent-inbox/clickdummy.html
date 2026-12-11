@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clickdummy Message Inbox</title>
+<title>Clickdummy Agent Inbox</title>
 <style>
 /* Rahmen, Tokens, Knöpfe, Seitenleiste, Kacheln, Dialoge, Kontextmenü und Prototyp-Leiste unverändert aus
    .scratch/always-on-agents/prototype/autopilot/clickdummy.html (dort mit Quelle je Block aus src/renderer/src/). */
@@ -527,7 +527,7 @@ button, input, select, textarea { font: inherit; }
 /* Neu: Zusatz „automatisch“ im Session-Baum, wie „Worktree entfernt“ (.place). */
 .row .place { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
 
-/* ===================== Neu für die Message Inbox ===================== */
+/* ===================== Neu für die Agent Inbox ===================== */
 
 /* Benannt, damit die Abfragen unten nicht an der Kopfzeile (.bar, auch ein Container) hängen. */
 .workspace { container-name: ws; }
@@ -782,7 +782,7 @@ button, input, select, textarea { font: inherit; }
 
 <aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
   <header>
-    <strong>Clickdummy Message Inbox</strong>
+    <strong>Clickdummy Agent Inbox</strong>
     <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
   </header>
   <div class="proto-body">
@@ -853,7 +853,7 @@ const TICKETS = {
   'always-on-agents/08': 'Knopf und Dialog „Autopilot“',
   'app-rahmen/09': 'Fehlermeldungen (Failure.message)',
   'kosten/06': 'Übersicht „Kosten“',
-  'message-inbox/01': 'Grilling Message Inbox',
+  'agent-inbox/01': 'Grilling Agent Inbox',
   'sessions/34': 'Merken, wenn eine Session dich braucht',
   'workflow-board/33': 'Was dich braucht, im ganzen Workflow',
   'worktree-management/06': 'Worktree vorbereiten',
@@ -952,7 +952,7 @@ function baseChats() {
     ],
   })
   c.push({
-    id: 'archiv', uuid: 'a2c4e6f8-0b1d-4f3a-8c5e-7a9c1e3b5d66', title: 'Grilling Message Inbox vorbereiten', participants: ['human:owner', 'agent:architect'], mode: 'addressed', lifecycle: 'archived', refs: ['message-inbox/01'], unread: 0, chain: { acts: 1, hops: 0, min: 3 },
+    id: 'archiv', uuid: 'a2c4e6f8-0b1d-4f3a-8c5e-7a9c1e3b5d66', title: 'Grilling Agent Inbox vorbereiten', participants: ['human:owner', 'agent:architect'], mode: 'addressed', lifecycle: 'archived', refs: ['agent-inbox/01'], unread: 0, chain: { acts: 1, hops: 0, min: 3 },
     messages: [
       { id: 'a1', day: '10.12.', time: '17:02', from: 'human:owner', to: ['agent:architect'], kind: 'question', expects: true, body: '<p>Welche Entscheidungen der Spezifikation hängen voneinander ab?</p>', deliveries: { 'agent:architect': { s: 'done', attempt: 1, at: '17:05', sid: '4d6f8b0a-2c3e-4a5c-9e7a-1b3d5f7a9c77' } } },
       { id: 'a2', day: '10.12.', time: '17:05', from: 'agent:architect', to: ['human:owner'], kind: 'response', replyTo: 'a1', body: '<p>Die Laufzeit zuerst: Von ihr hängen Vertrauen, Identität und die Zustände ab.</p>' },
