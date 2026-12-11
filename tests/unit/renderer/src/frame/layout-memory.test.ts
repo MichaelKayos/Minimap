@@ -44,6 +44,12 @@ const running = (id: string, fields: Partial<Session> = {}) => session({ id, loc
 const contents = (layout: Layout | undefined) => (layout ? panes(layout).map(({ content }) => content) : undefined)
 
 describe('toStored (app-rahmen/43)', () => {
+  it('stellt die Sperre eines gemerkten Feldes beim Laden wieder her', () => {
+    const stored = toStored(single('p1', file('docs/notiz.md'), true))!
+    expect(stored.root).toMatchObject({ locked: true })
+    expect(fromStored(stored, 7, (content) => content)?.root).toMatchObject({ id: 'p7', locked: true })
+  })
+
   it('merkt Baum, Inhalte mit Pfad relativ zur Umgebung, Anteile und das aktive Feld als Stelle, ohne IDs', () => {
     const layout = split(single('p4', file('docs/notiz.md')), 'p4', 'right', 'p7', terminal('a'))
     expect(toStored(layout)).toEqual({

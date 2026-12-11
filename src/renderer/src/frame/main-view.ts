@@ -148,7 +148,7 @@ function show(view: View, content: Content, keepSplit: boolean, id: PaneId): Vie
   if (existing) return inLayout(view, (layout) => activateExisting(layout, existing, content))
   if (active && keepSplit && view.kind === 'open')
     return { ...view, layout: layouts.replace(view.layout, active.id, content) }
-  return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
+  return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content, active?.locked) }, viaOf(view))
 }
 
 /** Öffnen, ohne zu ersetzen (terminal/35): Nur wenn das aktive Feld etwas zeigt, entsteht ein neues daneben. */
@@ -258,6 +258,9 @@ export interface Frame {
 /** Ein Schritt im Hauptbereich: ein Ereignis des Reducers oder einer, der die behaltene Anordnung betrifft. */
 export type Step =
   | ViewEvent
+  | { type: 'lock-pane'; pane: PaneId; locked: boolean }
+  /** Schließen auf Wunsch des Nutzers, auch beim erneuten Prüfen nach einer Rückfrage. */
+  | { type: 'close-pane'; pane: PaneId }
   | { type: 'detail'; content: Content }
   | { type: 'workspace' }
   /** Zurück zum Raster: Die Anordnung bleibt behalten; ohne Anordnung geht das Vollbild (`leave`). */
@@ -287,9 +290,10 @@ export function retainedLayoutOf(frame: Frame): Layout | undefined {
   if (frame.view.kind !== 'detail') return workspace
   const detail = activePaneOf(frame.view)!
   if (!workspace) return frame.view.layout
-  return layouts.paneById(workspace, detail.id)
+  const retained = layouts.paneById(workspace, detail.id)
     ? layouts.replace(workspace, detail.id, detail.content)
     : layouts.insertRoot(workspace, 'right', detail.id, detail.content)
+  return layouts.setPaneLocked(retained, detail.id, !!detail.locked)
 }
 
 function openDetail(frame: Frame, content: Content, via: Via | undefined): Frame {
@@ -297,7 +301,7 @@ function openDetail(frame: Frame, content: Content, via: Via | undefined): Frame
   const current = frame.view.kind === 'detail' ? paneIn(frame.view, content) : undefined
   const pane = (workspace && paneWith(workspace, content)) ?? current
   const id = pane?.id ?? paneIdOf(frame.paneCount + 1)
-  const view = withVia({ kind: 'detail' as const, layout: layouts.single(id, content) }, via)
+  const view = withVia({ kind: 'detail' as const, layout: layouts.single(id, content, pane?.locked) }, via)
   return settle(
     { ...frame, parked: workspace, maximized: undefined, paneCount: pane ? frame.paneCount : frame.paneCount + 1 },
     view
@@ -338,7 +342,10 @@ function apply(frame: Frame, event: ViewEvent): Frame {
       workspace && pane.content
         ? layoutOf(open({ kind: 'open', layout: workspace }, pane.content, edge, pane.id))!
         : layoutOf(frame.view)!
-    current = settle(current, withVia({ kind: 'open', layout }, viaOf(frame.view)))
+    current = settle(
+      current,
+      withVia({ kind: 'open', layout: layouts.setPaneLocked(layout, pane.id, !!pane.locked) }, viaOf(frame.view))
+    )
   }
   // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
   if (event.type === 'show' || event.type === 'open') current = advance(current, { type: 'unpark' })
@@ -370,6 +377,17 @@ function restore(frame: Frame, target: View): Frame {
  * erst alle Schritte durch, fragt dann die Wächter und setzt den Stand einmal.
  */
 export function advance(frame: Frame, step: Step): Frame {
+  if (step.type === 'close-pane') {
+    const layout = layoutOf(frame.view)
+    const pane = layout && layouts.paneById(layout, step.pane)
+    if (!pane || pane.locked) return frame
+    const singleShell = pane.content?.kind === 'shell' && layout?.root.kind === 'pane'
+    return apply(frame, singleShell ? { type: 'leave' } : { type: 'close', pane: step.pane })
+  }
+  if (step.type === 'lock-pane') {
+    const change = (layout: Layout): Layout => layouts.setPaneLocked(layout, step.pane, step.locked)
+    return { ...frame, view: inLayout(frame.view, change), parked: frame.parked && change(frame.parked) }
+  }
   if (step.type === 'detail') return openDetail(frame, step.content, viaOf(frame.view))
   if (step.type === 'workspace') {
     if (frame.view.kind === 'open') return frame

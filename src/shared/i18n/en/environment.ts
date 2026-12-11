@@ -214,6 +214,8 @@ export const environment: EnvironmentMessages = {
     starting: 'Starting a new session …',
     startFailed: 'Could not start the new session.',
     close: 'Close pane',
+    lock: 'Lock pane',
+    unlock: 'Unlock pane',
     more: 'More actions',
     menu: 'Pane actions',
     rename: 'Rename …',

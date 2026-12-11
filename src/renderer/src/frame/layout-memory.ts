@@ -19,7 +19,8 @@ export type Resolve = (content: Content) => Content | undefined
 const storable = (content: Content | undefined): content is StoredContent => content !== undefined
 
 function storeNode(node: LayoutNode): StoredNode {
-  if (node.kind === 'pane') return { kind: 'pane', content: node.content as StoredContent }
+  if (node.kind === 'pane')
+    return { kind: 'pane', content: node.content as StoredContent, ...(node.locked && { locked: true }) }
   return { kind: 'split', direction: node.direction, children: node.children.map(storeNode), shares: [...node.shares] }
 }
 
@@ -80,7 +81,7 @@ export function fromStored(stored: StoredLayout, firstId: number, resolve: Resol
   let next = firstId
   const build = (node: StoredNode): LayoutNode =>
     node.kind === 'pane'
-      ? { kind: 'pane', id: paneIdOf(next++), content: node.content }
+      ? { kind: 'pane', id: paneIdOf(next++), content: node.content, ...(node.locked && { locked: true }) }
       : {
           kind: 'split',
           direction: node.direction,

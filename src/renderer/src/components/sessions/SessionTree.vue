@@ -635,7 +635,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
 /** Wie ✕ und „Neu öffnen“ auf Kachel und Feld (terminal/45): Schließen fragt, solange ein Programm läuft. */
 function shellItems(id: string): MenuItem[] {
   const ended = shells.byId(id)?.state === 'ended'
-  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended }, api.host.id), {
+  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended, locked: shells.isLocked(id) }, api.host.id), {
     'shell-rename': () => {
       rowElement(shellKey(id))?.focus()
       dialogs.show({ kind: 'rename-shell', shellId: id })
