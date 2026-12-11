@@ -25,7 +25,6 @@ import { handlesEscape } from '../../preview/escape'
 import { isMarkdownName, isOwnUpdate } from '../../preview/file-view'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
-import { useWorktreeDetailsStore } from '../../stores/worktree-details'
 import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
@@ -55,7 +54,6 @@ const emit = defineEmits<{ back: []; close: [] }>()
 const t = useMessages()
 const mainView = useViewStore()
 const workflowBoard = useWorkflowBoardStore()
-const worktreeDetails = useWorktreeDetailsStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
 const shownWorktree = ref(props.worktree)
 const handle = usePaneHandle(() => props.pane)
@@ -91,12 +89,6 @@ async function askForWorktreeFile(): Promise<void> {
   const file = props.path as EntryPath
   const shown = await api.git.showWorktreeFile({ slot: props.pane, path: props.worktree, file })
   if (shown.kind === 'unknown') preview.value = { kind: 'unavailable', reason: 'missing' }
-}
-
-/** „Im Standardprogramm öffnen“: Ob es ein Programm starten könnte, entscheidet der Hauptprozess. */
-function openExternally(): void {
-  if (props.worktreeFile) void worktreeDetails.openFile({ kind: 'system', worktree: props.worktree, file: props.path })
-  else void workflowBoard.openTicketCopyExternally(props.path)
 }
 
 /** Hält den Slot, solange diese Ansicht ihn zuletzt genommen hat (`pane-slots.ts`). */
@@ -136,7 +128,8 @@ onBeforeUnmount(() => {
         :as-markdown="isMarkdown"
         :html="html"
         :pending="pending"
-        @open="openExternally"
+        :read-only="worktreeFile"
+        @open="workflowBoard.openTicketCopyExternally(path)"
       />
     </div>
   </div>

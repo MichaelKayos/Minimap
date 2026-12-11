@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, next, ticketCopyOf, type ViewEvent } from '@src/renderer/src/frame/main-view'
+import { fileOf, next, ticketCopyOf, worktreeFileOf, type ViewEvent } from '@src/renderer/src/frame/main-view'
 import { panes, type Content } from '@src/renderer/src/frame/layout'
 import type { View } from '@src/renderer/src/frame/view-history'
 import { openView } from '../../../builders'
@@ -81,5 +81,25 @@ describe('next mit der Worktree-Kopie eines Tickets (worktree-management/23)', (
     expect(fileOf(copy('x'))).toBeUndefined()
     expect(ticketCopyOf(copy('x'))).toEqual(copy('x'))
     expect(ticketCopyOf(file('x'))).toBeUndefined()
+  })
+})
+
+// Programmcode eines Worktrees neben dem Ordner, nur lesend (worktree-management/16): wie die Kopie ein eigener Inhalt.
+describe('Datei eines Worktrees in einem Feld', () => {
+  const code = (path: string, worktree = '/repo.worktrees/alpha'): Content => ({ kind: 'worktreeFile', path, worktree })
+
+  it('steht sie schon im anderen Feld, wird es aktiv', () => {
+    const before = split(terminal('a'), code('src/main.ts'), 'base')
+    expect(next(before, { type: 'open', content: code('src/main.ts'), edge: 'right' }, fresh(before))).toEqual(
+      split(terminal('a'), code('src/main.ts'))
+    )
+  })
+
+  it('ist weder die Datei der Umgebung noch die Kopie eines Tickets', () => {
+    const view = split(terminal('a'), code('x.md'))
+    const pane = view.kind === 'open' ? panes(view.layout)[1] : undefined
+    expect(fileOf(pane?.content)).toBeUndefined()
+    expect(ticketCopyOf(pane?.content)).toBeUndefined()
+    expect(worktreeFileOf(pane?.content)).toEqual(code('x.md'))
   })
 })

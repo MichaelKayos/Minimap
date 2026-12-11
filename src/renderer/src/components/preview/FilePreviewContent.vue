@@ -27,6 +27,8 @@ const props = defineProps<{
   pending: boolean
   /** Die Datei wird gerade im Standardprogramm geöffnet. */
   opening?: boolean
+  /** Ohne „Im Standardprogramm öffnen“: etwa Programmcode eines Worktrees, den das System nie öffnet (worktree-management/16). */
+  readOnly?: boolean
 }>()
 const emit = defineEmits<{ open: []; input: [text: string] }>()
 
@@ -73,7 +75,7 @@ const nothing = computed(() =>
     texts: t.value.files.preview
   })
 )
-const canOpen = computed(() => canOpenExternally(props.preview))
+const canOpen = computed(() => !props.readOnly && canOpenExternally(props.preview))
 const openLabel = computed(() => (props.opening ? t.value.files.preview.opening : t.value.files.preview.openExternally))
 const isImage = computed(() => isImageShown(props.preview, props.editable))
 </script>

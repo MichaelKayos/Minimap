@@ -138,6 +138,14 @@ describe('TicketCopyPreview mit `worktreeFile`: Programmcode eines Worktrees neb
     expect(wrapper.find('textarea').exists()).toBe(false)
   })
 
+  it('ohne Vorschau bietet es kein „Im Standardprogramm öffnen“: Das System öffnet Programmcode nie', async () => {
+    const { wrapper, api } = await openFile()
+    api.emit('preview.update', { slot: 'p2', path: 'src/main.ts', preview: { kind: 'none' } })
+    await flushPromises()
+    expect(wrapper.find('.nothing').exists()).toBe(true)
+    expect(wrapper.find('.nothing button').exists()).toBe(false)
+  })
+
   it('kennt der Hauptprozess sie nicht, sagt es das', async () => {
     const { wrapper } = await openFile('unknown')
     expect(wrapper.text()).toContain('Diese Datei gibt es nicht (mehr).')
