@@ -1162,7 +1162,8 @@ nordlicht(({ openProject }) => {
       try {
         const inField = treeRow(sessionTitles.finished)
         await expect(inField).not.toHaveAttribute('aria-disabled', 'true')
-        await expect(inField).toHaveAttribute('draggable', 'false')
+        // Auch im Feld ziehbar: in die rechte Seitenleiste (b1958ccd).
+        await expect(inField).toHaveAttribute('draggable', 'true')
         await expect(inField).toContainText('· im Feld', innerText)
         // Das Statuswort bleibt im Namen der Zeile.
         await expect(inField).toHaveAttribute('aria-label', /^Startseite entwerfen, .+, im Feld$/)
@@ -1177,7 +1178,7 @@ nordlicht(({ openProject }) => {
         await releaseInput()
         await expect(fields()).toHaveCount(2)
         await attachStarted('popup01')
-        await expect(free).toHaveAttribute('draggable', 'false')
+        await expect(free).toHaveAttribute('draggable', 'true')
         await expect(free).toContainText('· im Feld', innerText)
 
         // Ein Klick zeigt die Session allein; der Workspace behält sein aktives Feld.

@@ -366,7 +366,14 @@ test.describe('Session-Baum (sessions/42)', () => {
     const row = treeRow(sessionTitles.active)
     await row.click({ button: 'right' })
     await expect(treeMenu()).toHaveAttribute('aria-label', `Aktionen für „${sessionTitles.active}“`)
-    expect(await menuEntries()).toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Session beenden', 'Archivieren'])
+    expect(await menuEntries()).toEqual([
+      'Öffnen',
+      'Daneben öffnen',
+      'In rechte Seitenleiste verschieben',
+      'Umbenennen …',
+      'Session beenden',
+      'Archivieren'
+    ])
     await keys(Key.Escape)
     await expect(treeMenu()).not.toBeAttached()
     await expect(row).toBeFocused()
