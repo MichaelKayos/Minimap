@@ -4,6 +4,11 @@ import laterRecording from '../../../../fixtures/claude-cli/2.1.337/agents-state
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
+import { createTerminals } from '@src/main/terminal'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { fakePage } from '@tests/fakes/page'
+import { fakePtyPort } from '@tests/fakes/pty'
+import type { AttachId } from '@src/main/ports/claude-cli'
 
 const job = recording.find(({ kind }) => kind === 'background')!
 const before = sid(job.sessionId)
@@ -90,4 +95,119 @@ it('fehlende und mehrdeutige Einträge belegen keine neue Session zur Attach-ID'
   await watch.listedAfresh(after)
   expect(cleared.mock.calls).toEqual([[before, after]])
   watch.dispose()
+})
+
+it.each([
+  { name: 'leere Abfrage', gap: [] },
+  { name: 'Session ohne Attach-ID', gap: [{ ...job, id: undefined }] }
+])('meldet /clear trotz $name zwischen beiden IDs', async ({ gap }) => {
+  const runClaude = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot([job]))
+    .mockResolvedValueOnce(snapshot(gap))
+    .mockResolvedValueOnce(snapshot([current]))
+  const cleared = vi.fn()
+  const watch = watchActivity(
+    {
+      cli: claudeCli({ runClaude }),
+      data: { readHostApp: async () => undefined },
+      log: { error: vi.fn(), info: vi.fn() }
+    },
+    () => false,
+    vi.fn(),
+    () => true,
+    () => false,
+    () => true,
+    cleared
+  )
+  try {
+    expect(await watch.listedAfresh(before)).toMatchObject({ attachId: job.id })
+    expect((await watch.listedAfresh(before))?.attachId).toBeUndefined()
+    expect(watch.clearedFrom(after)).toBeUndefined()
+    expect(await watch.listedAfresh(after)).toMatchObject({ attachId: job.id })
+    expect(cleared).toHaveBeenCalledExactlyOnceWith(before, after)
+    expect(watch.clearedFrom(after)).toBe(before)
+    expect(runClaude).toHaveBeenCalledTimes(3)
+  } finally {
+    watch.dispose()
+  }
+})
+
+it.each([
+  { name: 'verlorene Verbindung', pending: false },
+  { name: 'wartende Prüfung', pending: true }
+])('/clear nach leerer Abfrage: $name behält keine zweite Schreibfreigabe', async ({ pending }) => {
+  const runClaude = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot([job]))
+    .mockResolvedValueOnce(snapshot([]))
+    .mockResolvedValueOnce(snapshot([current]))
+  const ptys = fakePtyPort()
+  const scopes = createWindowScopes(vi.fn())
+  const terminals = createTerminals({
+    pty: ptys.port,
+    platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+    log: { info: vi.fn() },
+    scopeOf: scopes.scopeOf
+  })
+  const watch = watchActivity(
+    {
+      cli: claudeCli({ runClaude }),
+      data: { readHostApp: async () => undefined },
+      log: { error: vi.fn(), info: vi.fn() }
+    },
+    () => false,
+    vi.fn(),
+    terminals.isAttached,
+    terminals.isStopping,
+    () => true,
+    terminals.clearedTerminal
+  )
+  const owner = fakePage(1)
+  const other = fakePage(2)
+  const size = { cols: 80, rows: 24 }
+  const check =
+    (id: typeof before) =>
+    async ({ attachId }: { attachId?: AttachId | undefined }) =>
+      attachId ? { id, attachId, cwd: '/repo' } : (false as const)
+  let enterCheck!: () => void
+  let releaseCheck!: () => void
+  const checking = new Promise<void>((resolve) => (enterCheck = resolve))
+  const held = new Promise<void>((resolve) => (releaseCheck = resolve))
+  try {
+    const old = terminals.attachSession(before, size, owner, {
+      lookUp: async () => (await watch.listedAfresh(before))?.attachId,
+      async check(input) {
+        enterCheck()
+        await held
+        return check(before)(input)
+      }
+    })
+    await checking
+    if (!pending) {
+      releaseCheck()
+      expect(await old).toEqual({ ok: true, attached: true })
+      ptys.last().exit({ kind: 'host-lost' })
+    }
+    expect(await watch.listedAfresh(before)).toBeUndefined()
+
+    const next = await terminals.attachSession(after, size, other, {
+      lookUp: async () => (await watch.listedAfresh(after))?.attachId,
+      check: check(after)
+    })
+    releaseCheck()
+    if (pending) {
+      expect(await old).toEqual({ ok: true, attached: false })
+      expect(next).toEqual({ ok: true, attached: true })
+    } else {
+      expect(next).toMatchObject({ ok: false, failure: { kind: 'busy' } })
+    }
+    expect(ptys.spawned).toHaveLength(1)
+    expect(runClaude).toHaveBeenCalledTimes(3)
+  } finally {
+    releaseCheck()
+    watch.dispose()
+    scopes.dispose()
+    for (const pty of ptys.spawned) pty.exit()
+  }
 })
