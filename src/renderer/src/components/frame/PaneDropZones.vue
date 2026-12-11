@@ -6,7 +6,8 @@
  * seiner Kopfzeile (app-rahmen/40) zeigen alle anderen Felder sie, nicht das gezogene. Über einer Zone zeigt das
  * Feld als Vorschau, wo das neue Feld entstünde; die Anordnung selbst ändert
  * sich erst beim Loslassen. Die Mitte bleibt frei: Dort fügt ein Terminal weiter
- * `@pfad` ein (TerminalPane.vue). Ordner zeigen keine Zonen (`isEdgeDrag`).
+ * `@pfad` ein (TerminalPane.vue), eine Shell den absoluten Pfad (ShellTerminal.vue,
+ * terminal/59). Ordner zeigen keine Zonen (`isEdgeDrag`).
  */
 import { computed } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
