@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §4.5, Q8, Q9, Q15, Q18, MI-02. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -33,3 +34,5 @@ Plan: [spec.md](../spec.md), §4.5, Q8, Q9, Q15, Q18, MI-02. Clickdummy: [`proto
 - Fake-Electron-E2E meldete beim Speichern einen Klonfehler durch reaktive Profilfelder. Der Store liest das Profil samt Empfängerliste am IPC-Schema neu, bevor er es an die Electron-Bridge übergibt.
 
 - Fake-E2E für zwei Profile, Neustart, stabile ID und ungültige Profildatei bestanden.
+
+- Nachprüfung auf `427124dc`: Profil-Writer, Parser und Dialogtests bestanden. Fake-E2E 41 bestätigte zwei angelegte Profile, Neustart, stabile ID und Bearbeitung (`run-n1VuMQ`). 04 und 05 sind geschlossen. Abnahme bestanden.
