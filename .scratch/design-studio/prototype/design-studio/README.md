@@ -1,28 +1,32 @@
 # Design Studio ausprobieren
 
-[Clickdummy öffnen](clickdummy.html). Eine Datei, läuft direkt im Desktop-Browser, ohne Netz. Farben, Knöpfe, Seitenleiste, Baumzeilen, Kontextmenü und Dialoge sind aus der App kopiert, über den Clickdummy der Worktrees (`../../../worktree-management/prototype/worktrees/`). Die rechte Seitenleiste folgt `EnvironmentView.vue` und `RightSidebarContent.vue` aus PR 20 (`b1958ccd`). Grundlage sind die Entscheidungen Q1–Q22 in [`../../spec.md`](../../spec.md) und Ticket [02](../../issues/02-clickdummy-design-studio.md).
+[Clickdummy öffnen](clickdummy.html). Eine Datei, läuft direkt im Desktop-Browser, ohne Netz. Farben, Knöpfe, Seitenleiste, Baumzeilen, Kontextmenü und Dialoge sind aus der App kopiert, über den Clickdummy der Worktrees (`../../../worktree-management/prototype/worktrees/`). Die rechte Seitenleiste folgt `EnvironmentView.vue` und `RightSidebarContent.vue` aus PR 20 (`b1958ccd`). Grundlage sind die Entscheidungen Q1–Q22 und N1–N15 (Runde 2) in [`../../spec.md`](../../spec.md) und Ticket [02](../../issues/02-clickdummy-design-studio.md).
 
-Ordner, Bereiche und die Clickdummies unter „Nicht eingerichtet“ stammen aus diesem Repo (Stand 11. Dezember 2026). Das Kundenportal im Browser, Sessions, Rückmeldungen, Aufträge und Belege sind erfunden. Das Terminal in der rechten Seitenleiste ist nur angedeutet. Nichts wird gespeichert; die Prototyp-Leiste zeigt, was Minimap nach `.minimap/studio/` schreiben würde.
+Ordner, Bereiche und die Clickdummies unter „Nicht eingerichtet“ stammen aus diesem Repo (Stand 11. Dezember 2026). Das Kundenportal im Browser, Sessions, Rückmeldungen, Aufträge und Belege sind erfunden. Der Agenten-Chat folgt dem Clickdummy aus PR 20 (`.scratch/native-agent-sessions/`); Anbieter, Modelle und Läufe sind erfunden, das Terminal ist n## Zum Durchklicken
 
-## Zum Durchklicken
+1. **Aufteilung** (N6): Im Studio ist die linke Seitenleiste eingeklappt (Symbol links in der Titelzeile; ab 1440 px offen). Bei 1280 px: Seite rund 600 px, Spalte 300 px, Chat 380 px. Bei 1030 px gibt es keine Spalte im Studio; die rechte Leiste hat die Reiter „Chat“ und „Rückmeldungen (n)“.
+2. **Reiter „Studio“** (linke Seitenleiste, Q17): Prototypen mit Quelle, Session und Zahl offener Rückmeldungen; „Nicht eingerichtet“ mit echten Clickdummies dieses Repos (Q7). „Prototyp erstellen …“ öffnet „Neue Session“ mit Art (bevorzugte Art aus den Einstellungen, N9) und Anbieter.
+3. **Browser-Ansicht und Markieren** (Q2): wie Runde 1. Marker „zur Prüfung“ sind nicht mehr amber, sondern umrandet (N7).
+4. **Auftrag im Chat** (N2): Häkchen an Rückmeldungen werden Chips im Composer, die Anweisung ist vorbelegt. Ein Chip lässt sich mit × entfernen (hebt das Häkchen auf). „Senden“ legt `handoffs/ho-NN.md` an; im Verlauf steht die Nachricht mit Chips und dem Verweis, darunter der Lauf mit „Zugestellt“, sobald der Anbieter ihn angenommen hat (N10). Die Rückmeldungen stehen auf *zugewiesen*.
+5. **Warteschlange** (N5): Läuft die Session, wird aus „Senden“ „Einreihen“; über dem Eingabefeld steht „Wartet“ mit „Zurückhalten“. Höchstens ein Auftrag je Session. Nach „Neu starten“ steht er auf „Zurückgehalten“ und geht nicht von selbst raus.
+6. **Ergebnis an der Rückmeldung** (N3, N4): „Agent meldet Ergebnis“ trägt je Rückmeldung eine Agentennotiz mit „nicht geprüft“ oder „im Prüftab geprüft“ ein; der Lauf im Chat zeigt nur sein Ende und Chips zu den Rückmeldungen. „Lauf endet ohne Ergebnis“ setzt *zur Prüfung* mit „Keine Agentennotiz“; „Lauf unterbrochen“ lässt sie *zugewiesen* (N11).
+7. **Prüftab** (Q19): am Lauf „Prüftab freigeben …“. Der Prüftab hat eine eigene Leiste mit Umfang, „Steuerung übernehmen“ und „Widerrufen“; Abweisungen und Belege stehen am Lauf.
+8. **Erlaubnis** (PR 20): „Agent fragt nach Erlaubnis“ setzt die Session auf *braucht dich* und zeigt eine Entscheidungskarte mit „Ablehnen“ und „Einmal erlauben“.
+9. **Terminal-Session** (N1, Rückfall): Prototyp „Kundenportal (Dev)“. Unten in der Spalte „Auftrag erstellen …“ öffnet eine Vorschau der Auftragsdatei in der Spalte; „Senden“ tippt den Verweis ins Terminal, der Auftrag steht als „Gesendet“ über der Liste.
+10. **Fähigkeiten** (N12, N15): Profil „Nur lesen“ sperrt „Senden“. Eine Session ohne Fortsetzen bietet nach dem Ende „Neue Session …“ statt „Fortsetzen und senden“; ohne MCP gibt es keinen Prüftab.
 
-1. **Reiter „Studio“** (linke Seitenleiste, Q17): Prototypen mit Quelle, Session und Zahl offener Rückmeldungen. Darunter „Nicht eingerichtet“: echte Clickdummies dieses Repos. Ein Klick richtet sie ein und öffnet sie (Q7). Das Plus bietet „Dev-URL hinzufügen …“ (nur lokale Adressen) und „Prototyp erstellen …“ (Dialog „Neue Session“ mit Vorlage „Clickdummy“, Q8). Rechtsklick oder Umschalt+F10 an einem Prototyp: Öffnen, Session wechseln, Neue Session, Entfernen. Im Reiter „Dateien“ bietet ein Klick auf eine HTML-Datei „Im Studio öffnen“.
-2. **Browser-Ansicht** (Q2): Tableiste, Zurück/Vorwärts/Neu laden, Adresse mit Herkunft (Datei, Lokaler Server, HTTPS, Prüftab), Marker, Viewport. Neue Tabs starten mit „An Fläche anpassen“.
-3. **Markieren**: „Elemente markieren“ fängt Klicks ab (die Seite navigiert nicht), bis zu 8 Ziele, „Elementliste …“ als Tastaturweg. „Bereich markieren“: ziehen oder „Bereich eingeben …“. Enter startet den Kommentar, Esc leert erst die Auswahl und verlässt dann den Modus.
-4. **Spalte** „Rückmeldungen (n)“ / „Aufträge (n)“ (Q11): Filter, Suche, Häkchen für den Auftrag, Detail mit Zielen, „Zum Ziel“, „Neu zuordnen“, „Erledigen“. Unter etwa 700 px Breite der Ansicht wird sie eine Schublade.
-5. **Auftrag** (Q10): „Auftrag erstellen …“ zeigt Session, Anweisung, Rückmeldungen, Aufnahmen und den Text der Datei `.minimap/studio/handoffs/ho-NN.md`. Ist die Session *frei*, tippt Minimap den Verweis ins Terminal der rechten Seitenleiste. *Läuft* sie, steht der Auftrag als „Wartet“ (mit „Zurückhalten“) und geht raus, sobald sie frei ist. Ist sie beendet, gibt es „Fortsetzen und senden“.
-6. **Ergebnis** (Q15): „Agent schreibt Ergebnis“ trägt je Rückmeldung eine Agentennotiz in den Auftrag ein. Die Rückmeldungen stehen dann auf „zur Prüfung“ (Marker amber), die Seite springt auf Fassung B. Erledigen und Wieder öffnen bleiben beim Nutzer.
-7. **Prüftab** (Stufe 3, Q19): Im Auftrag „Prüftab freigeben …“ mit „Nur beobachten“ oder „Lesen und testen“. Danach öffnet sich ein eigener Tab „Prüftab“. „Agent klickt“ wird bei „Nur beobachten“ abgewiesen, „Agent prüft“ legt einen Beleg an. Nach „Widerrufen“ wird jede weitere Operation abgewiesen; Belege bleiben.
-8. **Rechte Seitenleiste** (Q9): Sie folgt dem aktiven Tab. Ohne Session zeigt sie „Session zuordnen …“ und „Neue Session …“. Mit „Session ist als Feld offen“ zeigt sie nur Name, Status und „Im Feld öffnen“. Das Symbol oben rechts in der Titelzeile blendet sie aus.
+ Feld offen“ zeigt sie nur Name, Status und „Im Feld öffnen“. Das Symbol oben rechts in der Titelzeile blendet sie aus.
 
 ## Prototyp-Leiste
 
 „Prototyp“ in der Titelzeile. Sie hat diese Teile:
 
-- Szenarien C01–C11.
+- Szenarien C01–C15.
 - Ereignisse:
   - Session frei, läuft oder beendet
-  - Ergebnis
+  - Ergebnis, Lauf ohne Ergebnis, Lauf unterbrochen
+  - Agent fragt nach Erlaubnis
+  - Verbindung bricht beim nächsten Senden ab
   - fremde Änderung an 01
   - Datei geändert
   - Datei des neuen Prototyps entsteht
@@ -34,6 +38,8 @@ Ordner, Bereiche und die Clickdummies unter „Nicht eingerichtet“ stammen aus
   - Dev-Server aus
   - HTTPS aus
   - Session als Feld offen
+  - Profil „Nur lesen“
+  - Bevorzugt: Agenten-Session
   - Viele (40 Rückmeldungen, 8 Tabs, sehr langer Name)
 - Das Protokoll der Dateien, die Minimap schreiben würde.
 
@@ -41,19 +47,35 @@ Ordner, Bereiche und die Clickdummies unter „Nicht eingerichtet“ stammen aus
 
 | Hash | Zustand |
 |---|---|
-| `#c=C01` | Prototyp erstellen (Dialog „Neue Session“) |
+| `#c=C01` | Prototyp erstellen (Dialog „Neue Session“, linke Leiste offen) |
 | `#c=C02` | Kundenportal, Durchsuchen |
 | `#c=C03` | Elementliste per Tastatur |
 | `#c=C04` | Mobil, Bereich markieren |
 | `#c=C05` | Fassung B mehrdeutig, Rückmeldung 03 mit Kandidaten |
-| `#c=C06` | Auftrag an freie Session |
-| `#c=C07` | Auftrag an laufende Session (Wartet) |
-| `#c=C08` | Zugestellter Auftrag, Prüftab freigeben |
+| `#c=C06` | Zwei Rückmeldungen als Chips im Chat |
+| `#c=C07` | Session läuft, Auftrag wartet |
+| `#c=C08` | Lauf läuft, Prüftab freigeben |
 | `#c=C09` | Ausgangslage für „Neu starten“ |
 | `#c=C10` | Rückmeldung 01 in Bearbeitung; dann „Fremde Änderung an 01“ und Speichern |
-| `#c=C11` | Ergebnis eingetragen, Rückmeldungen zur Prüfung |
+| `#c=C11` | Ergebnis an Rückmeldung 01 |
+| `#c=C12` | Terminal-Session, Vorschau des Auftrags in der Spalte |
+| `#c=C13` | Profil „Nur lesen“, Senden gesperrt |
+| `#c=C14` | Verbindung vor der Annahme verloren: „Unklar“ |
+| `#c=C15` | Session beendet, ohne Fortsetzen: „Neue Session …“ |
 | `#stress` | Viele |
 | `&panel` | Prototyp-Leiste offen (z. B. `#c=C08&panel`) |
+
+## Geprüft (Runde 2, 11. Dezember 2026)
+
+- **Automatisch durchgeklickt** mit Playwright in Edge (42 Prüfungen grün, keine Skriptfehler), bei 1280 × 900:
+  - Maße der Aufteilung, Markieren und Speichern
+  - Chips im Composer, Chip entfernen, Senden, „Zugestellt“, *zugewiesen*, kein Dialog
+  - Ergebnis an der Rückmeldung, „Erledigen“ nicht primär
+  - Wartet → Zurückgehalten nach Neustart → Wartet → zugestellt (C07)
+  - Prüftab mit Abweisung, Widerruf und Beleg im Ergebnis (C08)
+  - Erlaubnis (Entscheidungskarte), C12–C15, Konflikt (C10), Kandidat (C05), Stress, Art-Auswahl (C01)
+- bei 1030 × 900: keine Spalte im Studio, Reiter in der rechten Leiste, Seite 650 px, Rückmeldungen im Reiter.
+- **Nur als Screenshot angesehen:** C04, C06, C07, C08, C11, C12, C15 und „Viele“ bei 1280 px; C06 und C11 bei 1030 px; C06 bei 700 px (die rechte Leiste liegt dort über der Seite).
 
 ## Geprüft (Runde 1, 11. Dezember 2026)
 
@@ -74,4 +96,5 @@ Ordner, Bereiche und die Clickdummies unter „Nicht eingerichtet“ stammen aus
 Nicht nachgebaut sind:
 - das Board als Einstieg
 - das Verschieben der Session in ein Feld
+- Modellwahl, Steuern laufender Arbeit und der Vollbild-Chat aus PR 20
 - echte Fokusführung mit Screenreader
