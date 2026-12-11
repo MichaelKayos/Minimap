@@ -132,7 +132,8 @@ export const environment: EnvironmentMessages = {
       merged: 'merged',
       mergedSquash: 'merged (squash)',
       missing: 'missing',
-      missingLockedElsewhere: 'missing · locked elsewhere'
+      missingLockedElsewhere: 'missing · locked elsewhere',
+      unprepared: 'not prepared'
     },
     removed: 'Worktree removed',
     mergedElsewhere: (base, mainBranch) =>

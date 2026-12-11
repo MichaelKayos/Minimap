@@ -54,7 +54,8 @@ const worktrees = schemaOf<WorktreeView[]>()(
       lockedByOther: v.exactOptional(v.literal(true)),
       behind: v.exactOptional(count),
       head: v.exactOptional(v.string()),
-      offBase: v.exactOptional(v.object({ mainBranch: v.nullable(v.string()) }))
+      offBase: v.exactOptional(v.object({ mainBranch: v.nullable(v.string()) })),
+      unprepared: v.exactOptional(v.literal(true))
     })
   )
 )

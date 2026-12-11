@@ -154,3 +154,35 @@ describe('„zusammengeführt in <basis> · Hauptordner auf <branch>“ im selbe
     expect(worktreeStateText({ state: { kind: 'clean' }, base: 'main', ...offBase('feature-x') })).toBe('sauber')
   })
 })
+
+describe('„nicht vorbereitet“ im selben Zustandstext: Reiter, Kopf der Ansicht, Kopfzeile (worktree-management/20)', () => {
+  it('steht hinter dem Zustand und hinter „Basis n neuer“', () => {
+    expect(worktreeStateText({ state: { kind: 'clean' }, unprepared: true })).toBe('sauber · nicht vorbereitet')
+    expect(worktreeStateText({ state: { kind: 'ahead', commits: 2 }, behind: 3, unprepared: true })).toBe(
+      '2 Commits voraus · Basis 3 neuer · nicht vorbereitet'
+    )
+    expect(
+      worktreeStateText({ state: { kind: 'merged' }, base: 'main', offBase: { mainBranch: 'x' }, unprepared: true })
+    ).toBe('zusammengeführt in main · Hauptordner auf x · nicht vorbereitet')
+  })
+
+  it('nicht bei „fehlt“ und nicht, solange der Zustand nicht feststeht', () => {
+    expect(worktreeStateText({ state: { kind: 'missing' }, unprepared: true })).toBe('fehlt')
+    expect(worktreeStateText({ state: null, unprepared: true })).toBe('')
+  })
+
+  it('auch in der Kopfzeile der Session', () => {
+    const view: WorktreeView = {
+      path: '/repo.worktrees/a',
+      branch: 'minimap/a',
+      base: 'main',
+      owner: { kind: 'none' },
+      state: { kind: 'dirty' },
+      since: 0,
+      unprepared: true
+    }
+    expect(sessionWorktree({ worktree: '/repo.worktrees/a' }, [view])?.state).toBe(
+      'offene Änderungen · nicht vorbereitet'
+    )
+  })
+})

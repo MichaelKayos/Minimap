@@ -32,6 +32,7 @@ import {
   NOT_MAIN,
   behindOf,
   stateOf,
+  withUnprepared,
   type AheadCache,
   type CommittedCache,
   type StateInputs
@@ -175,6 +176,7 @@ async function readWorktrees(
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
     const behind = await behindOf(entry, base, state, inputs)
+    withUnprepared(view, folder, memory.isPrepared(environmentPath, entry.path))
     return markLockedByOther(withHead(withOffBase(withBehind(view, behind), list.main), entry.head), {
       folder,
       locked: entry.locked,
@@ -546,8 +548,15 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     removeEntries: removeMissing,
     /** Die entfernten Worktrees der Umgebung: Ihre Sessions gehören weiter zu ihr, als „Worktree entfernt“. */
     removedOf: (environmentPath: string) => memory.removedOf(environmentPath),
-    /** Ob die Vorbereitung beim Start bis zum Ende lief (worktree-management/19); „nicht vorbereitet“ liest Ticket 20. */
-    markPrepared: memory.markPrepared
+    /**
+     * Ob die Vorbereitung bis zum Ende lief (worktree-management/19); danach sehen
+     * die Beobachter gleich nach, so kommt und geht „nicht vorbereitet“ sofort (Ticket 20).
+     */
+    markPrepared(environmentPath: string, worktreePath: string, prepared: boolean): void {
+      memory.markPrepared(environmentPath, worktreePath, prepared)
+      sessionsChanged(environmentPath)
+    },
+    isPrepared: memory.isPrepared
   }
 }
 
