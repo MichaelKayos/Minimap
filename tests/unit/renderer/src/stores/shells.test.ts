@@ -101,16 +101,13 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect(shells.byId('1')?.state).toBe('ended')
   })
 
-  it('ohne Umgebung startet keine Shell: Sie gilt als beendet', () => {
+  it.each([
+    ['no-environment', 'ended', true],
+    ['cancelled', 'open', false]
+  ] as const)('zeigt nach %s den passenden Startzustand', (reason, state, connected) => {
     shells.openNew()
-    shells.opened('1', { ok: false, reason: 'no-environment' })
-    expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
-  })
-
-  it('ein widerrufener Start zeigt keinen Startfehler', () => {
-    shells.openNew()
-    shells.opened('1', { ok: false, reason: 'cancelled' })
-    expect(shells.byId('1')).toMatchObject({ state: 'open', connected: false })
+    shells.opened('1', { ok: false, reason })
+    expect(shells.byId('1')).toMatchObject({ state, connected })
   })
 })
 

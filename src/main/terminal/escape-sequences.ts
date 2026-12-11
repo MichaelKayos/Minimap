@@ -112,7 +112,9 @@ export function trackShellTitle() {
         phase = char === ';' ? 'title' : 'text'
         return
       case 'title':
-        readValue(char)
+        return readValue(char)
+      case 'text':
+        return
     }
   }
 

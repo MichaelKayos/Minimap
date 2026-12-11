@@ -13,7 +13,6 @@ import type { HostPlatform } from '@src/main/ports/host-platform'
 import type { AttachSessionResult } from '@src/shared/terminal'
 import { sid } from '@tests/fakes/session-id'
 import { fakePage, type FakePage } from '@tests/fakes/page'
-import type { SessionId } from '@src/shared/brands'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
