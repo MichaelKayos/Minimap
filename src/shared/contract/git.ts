@@ -56,6 +56,8 @@ const worktrees = schemaOf<WorktreeView[]>()(
 )
 
 const lines = v.nullable(count)
+/** Pfad und, bei Umbenennung und Kopie, der alte Pfad einer Datei in der Ansicht eines Worktrees. */
+const filePaths = { path: v.string(), from: v.nullable(v.string()) }
 
 /** Was die Ansicht eines Worktrees zeigt (worktree-management/16). */
 const details = schemaOf<WorktreeDetails>()(
@@ -72,8 +74,7 @@ const details = schemaOf<WorktreeDetails>()(
     files: v.nullable(
       v.array(
         v.object({
-          path: v.string(),
-          from: v.nullable(v.string()),
+          ...filePaths,
           change: v.picklist(FILE_CHANGES),
           added: lines,
           deleted: lines
@@ -84,8 +85,7 @@ const details = schemaOf<WorktreeDetails>()(
     uncommitted: v.nullable(
       v.array(
         v.object({
-          path: v.string(),
-          from: v.nullable(v.string()),
+          ...filePaths,
           change: v.picklist(UNCOMMITTED_CHANGES),
           staging: v.picklist(STAGINGS)
         })
@@ -93,6 +93,12 @@ const details = schemaOf<WorktreeDetails>()(
     )
   })
 )
+
+/** Ob das System einen Ordner oder eine Datei öffnete: `unknown` nicht erlaubt, `failed` Das System öffnete nicht. */
+const opened = v.variant('ok', [
+  v.object({ ok: v.literal(true) }),
+  v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
+])
 
 /** Ein Worktree der Umgebung, wie `worktrees` ihn nennt. */
 const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
@@ -133,10 +139,7 @@ export const git = {
    */
   openFolder: request('git.open-folder', {
     in: v.object({ path: v.pipe(v.string(), v.minLength(1)) }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
-    ])
+    out: opened
   }),
   /**
    * Was die Ansicht eines Worktrees zeigt (worktree-management/16): Commits des
@@ -162,10 +165,7 @@ export const git = {
    */
   openWorktreeFile: request('git.open-worktree-file', {
     in: v.object({ path: worktreePath.entries.path, file: filledPath }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
-    ])
+    out: opened
   }),
   /**
    * Was die Rückfrage beim Aufräumen nennt (worktree-management/11, Q25):

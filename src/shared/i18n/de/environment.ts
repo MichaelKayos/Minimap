@@ -1,4 +1,5 @@
 /** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
+import type { Staging, UncommittedChange, WorktreeDetailsReason } from '../../git/worktree-details'
 import type { CheckoutOperation } from '../../git/checkout-status'
 import type { HostApp } from '../../session'
 
@@ -154,6 +155,35 @@ export const environment = {
     /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
     view: {
       ended: (count: number) => `${count} beendet`
+    },
+    /** Was im Worktree passiert ist, im Kopf und unter dem Raster seiner Ansicht (worktree-management/16). */
+    details: {
+      reading: 'Wird gelesen …',
+      failed: { unknown: 'Worktree unbekannt', git: 'Git nicht lesbar' } satisfies Record<
+        WorktreeDetailsReason,
+        string
+      >,
+      unreadable: 'nicht lesbar',
+      commits: 'Commits',
+      files: 'Geänderte Dateien',
+      uncommitted: 'Offene Änderungen',
+      noCommits: 'Keine Commits',
+      noChanges: 'Keine Änderungen',
+      more: (count: number) => `und ${count} weitere`,
+      changes: {
+        added: 'neu',
+        modified: 'geändert',
+        deleted: 'gelöscht',
+        renamed: 'umbenannt',
+        untracked: 'nicht verfolgt',
+        conflict: 'Konflikt'
+      } satisfies Record<UncommittedChange, string>,
+      staging: { staged: 'vorgemerkt', unstaged: '', partly: 'teils vorgemerkt' } satisfies Record<Staging, string>,
+      binary: 'binär',
+      lines: (added: number, deleted: number) => `${added} hinzugefügt, ${deleted} entfernt`,
+      behind: (count: number) => (count === 1 ? '1 Commit zurück' : `${count} Commits zurück`),
+      locked: 'gesperrt',
+      openFailed: 'Die Datei ließ sich nicht öffnen.'
     }
   },
   tile: {

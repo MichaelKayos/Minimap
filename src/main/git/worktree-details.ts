@@ -15,8 +15,8 @@ import {
   type WorktreeDetails,
   type WorktreeDetailsReason
 } from '../../shared/git/worktree-details'
-import { commitCountOf } from '../../shared/git/worktree-output'
-import type { GitCli, GitRun } from '../ports/git-cli'
+import { commitCountOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import type { GitCli } from '../ports/git-cli'
 import { findWorktree, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
 
@@ -45,13 +45,45 @@ async function mainFolderDetails(environmentPath: string, cli: GitCli): Promise<
   }
 }
 
-const NOTHING: Promise<GitRun> = Promise.resolve({ reason: 'missing' })
+/**
+ * Die offenen Dateien im Ordner des Worktrees; `null`, wenn Git nichts Lesbares
+ * sagt. Fehlt der Ordner, startet kein `status` (Git scheiterte dort wie ein fehlendes Programm).
+ */
+async function uncommittedIn(folder: string, { cli, files }: Pick<CleanUpSources, 'cli' | 'files'>) {
+  if ((await files.kind(folder)) !== 'directory') return null
+  return (await statusIn(folder, cli))?.files ?? null
+}
+
+/** Woran gemessen wird: die Basis und der Branch, ohne Branch der Commit; ohne eines von beiden nichts. */
+function rangeOf(base: string | null | undefined, entry: WorktreeEntry) {
+  const tip = entry.branch ?? entry.head
+  return base && tip ? { base, tip } : undefined
+}
+
+/** Was zwischen Basis und Branch steht, aus dem Hauptordner; ohne Basis oder Spitze nichts davon. */
+async function readRange(environmentPath: string, range: { base: string; tip: string } | undefined, cli: GitCli) {
+  if (!range) return { commits: null, files: null, fileCount: 0, ahead: null, behind: null }
+  const { base, tip } = range
+  const [log, diff, ahead, behind] = await Promise.all([
+    cli.commitLog(environmentPath, base, tip),
+    cli.changedFiles(environmentPath, base, tip),
+    cli.countCommits(environmentPath, base, tip),
+    cli.countCommits(environmentPath, tip, base)
+  ])
+  const files = changedFilesOf(diff)
+  return {
+    commits: commitLogOf(log) ?? null,
+    files: files?.slice(0, MAX_DETAIL_FILES) ?? null,
+    fileCount: files?.length ?? 0,
+    ahead: commitCountOf(ahead) ?? null,
+    behind: commitCountOf(behind) ?? null
+  }
+}
 
 /**
  * Die Ansicht des Worktrees `path`, oder mit `null` die des Hauptordners. Die
  * Basis wie beim Zustand: die gemerkte, sonst der Branch des Hauptordners;
- * ohne Branch misst sie am Commit. Fehlt der Ordner, startet kein `status`
- * (Git scheiterte dort wie ein fehlendes Programm).
+ * ohne Branch misst sie am Commit.
  */
 export async function worktreeDetails(
   environmentPath: string,
@@ -64,28 +96,17 @@ export async function worktreeDetails(
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { main, entry } = found
-  const folder = (await sources.files.kind(entry.path)) === 'directory'
-  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
-  const tip = entry.branch ?? entry.head
-  const range = base && tip ? { base, tip } : undefined
-  const [status, log, diff, ahead, behind] = await Promise.all([
-    folder ? statusIn(entry.path, cli) : undefined,
-    range ? cli.commitLog(environmentPath, range.base, range.tip) : NOTHING,
-    range ? cli.changedFiles(environmentPath, range.base, range.tip) : NOTHING,
-    range ? cli.countCommits(environmentPath, range.base, range.tip) : NOTHING,
-    range ? cli.countCommits(environmentPath, range.tip, range.base) : NOTHING
+  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch
+  const [uncommitted, range] = await Promise.all([
+    uncommittedIn(entry.path, sources),
+    readRange(environmentPath, rangeOf(base, entry), cli)
   ])
-  const files = changedFilesOf(diff)
   return {
     ok: true,
     head: entry.head,
     // Minimap sperrt jeden Worktree, den sie anlegt: Erwähnenswert ist nur eine fremde Sperre.
     locked: entry.locked && !memory.isOwn(environmentPath, entry.path),
-    ahead: commitCountOf(ahead) ?? null,
-    behind: commitCountOf(behind) ?? null,
-    commits: commitLogOf(log) ?? null,
-    files: files?.slice(0, MAX_DETAIL_FILES) ?? null,
-    fileCount: files?.length ?? 0,
-    uncommitted: status?.files ?? null
+    ...range,
+    uncommitted
   }
 }

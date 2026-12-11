@@ -32,6 +32,7 @@ import SessionTile from './SessionTile.vue'
 import SessionOverviewTable from './SessionOverviewTable.vue'
 import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
+import WorktreeDetails from './WorktreeDetails.vue'
 import WorktreeEnded from './WorktreeEnded.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -261,6 +262,12 @@ defineExpose({
       v-if="tableMode && visibleShells.length"
       :terminals="visibleShells"
       @focus-layout="focusLayout"
+    />
+    <WorktreeDetails
+      v-if="worktreeShown"
+      :path="worktreeShown.path"
+      :environment-path="environmentPath"
+      :hidden="hidden"
     />
     <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>

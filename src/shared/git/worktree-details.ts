@@ -5,6 +5,7 @@
  * Fälle in `fixtures/git/worktree-details.json`. Unlesbar heißt immer „nichts“
  * (`undefined`), nie „keine“.
  */
+import { FIELDS_BEFORE_PATH, pathAfter } from './checkout-status'
 import type { GitAnswer } from './git-availability'
 
 /** So viele Commits liest `git log` höchstens; wie viele es insgesamt sind, sagt `rev-list --count`. */
@@ -22,7 +23,7 @@ export interface BranchCommit {
 }
 
 /** Wie sich eine Datei geändert hat; ein Typwechsel zählt als geändert, eine Kopie als neu. */
-export type FileChange = 'added' | 'modified' | 'deleted' | 'renamed'
+type FileChange = 'added' | 'modified' | 'deleted' | 'renamed'
 
 export const FILE_CHANGES: readonly FileChange[] = ['added', 'modified', 'deleted', 'renamed']
 
@@ -106,8 +107,11 @@ export function commitLogOf(run: GitAnswer): BranchCommit[] | undefined {
   return commits
 }
 
-/** Die Art aus dem Buchstaben von `--raw` (Umbenennung und Kopie mit Ähnlichkeit, etwa `R100`). */
-const RAW_CHANGES: Partial<Record<string, FileChange>> = {
+/**
+ * Die Art aus dem Buchstaben von `--raw` (Umbenennung und Kopie mit Ähnlichkeit,
+ * etwa `R100`) und von `--porcelain=v2` (dort `.` für unverändert).
+ */
+const CHANGE_LETTERS: Partial<Record<string, FileChange>> = {
   A: 'added',
   C: 'added',
   D: 'deleted',
@@ -138,7 +142,7 @@ function readRaw(fields: Fields): RawEntry | 'invalid' | undefined {
   const head = fields.list[fields.at]
   if (!head?.startsWith(':')) return undefined
   const letter = head.slice(head.lastIndexOf(' ') + 1, head.lastIndexOf(' ') + 2)
-  const change = RAW_CHANGES[letter]
+  const change = CHANGE_LETTERS[letter]
   const twoPaths = letter === 'R' || letter === 'C'
   const paths = fields.list.slice(fields.at + 1, fields.at + (twoPaths ? 3 : 2))
   fields.at += 1 + paths.length
@@ -180,50 +184,38 @@ export function changedFilesOf(run: GitAnswer): CommittedFile[] | undefined {
   return fields.at === fields.list.length ? files : undefined
 }
 
-/** Die Art aus einem Buchstaben von `--porcelain=v2` (`.` unverändert). */
-const STATUS_CHANGES: Partial<Record<string, FileChange>> = {
-  A: 'added',
-  C: 'added',
-  D: 'deleted',
-  M: 'modified',
-  T: 'modified',
-  R: 'renamed'
-}
-
-/** Wie viele Angaben vor dem Pfad stehen, je Art des Eintrags; Pfade können Leerzeichen enthalten. */
-const FIELDS_BEFORE_PATH: Partial<Record<string, number>> = { '1 ': 8, '2 ': 9, 'u ': 10, '? ': 1 }
-
-/** Der Pfad eines Eintrags nach `fields` Angaben, sonst nichts. */
-function pathAfter(record: string, fields: number): string | undefined {
-  let at = 0
-  for (let field = 0; field < fields; field++) {
-    at = record.indexOf(' ', at) + 1
-    if (at === 0) return undefined
-  }
-  return record.slice(at) || undefined
-}
-
 /** Art und Vormerkung eines geänderten Eintrags (`1`, `2`) aus `XY`: vorne der Index, hinten der Ordner. */
 function changedEntry(record: string): Pick<UncommittedFile, 'change' | 'staging'> | undefined {
   const [index, folder] = [record[2] ?? '.', record[3] ?? '.']
-  const change = STATUS_CHANGES[index !== '.' ? index : folder]
+  const change = CHANGE_LETTERS[index !== '.' ? index : folder]
   if (!change) return undefined
   const staging: Staging = index === '.' ? 'unstaged' : folder === '.' ? 'staged' : 'partly'
   return { change, staging }
+}
+
+/** Wie ein Eintrag nach seinem Pfad weitergeht, je Art; `next` ist bei Umbenennung der alte Pfad. */
+const ENTRY_READERS: Partial<
+  Record<string, (record: string, path: string, next: string | undefined) => UncommittedFile | undefined>
+> = {
+  '? ': (_record, path) => ({ path, from: null, change: 'untracked', staging: 'unstaged' }),
+  'u ': (_record, path) => ({ path, from: null, change: 'conflict', staging: 'unstaged' }),
+  '1 ': (record, path) => {
+    const entry = changedEntry(record)
+    return entry && { path, from: null, ...entry }
+  },
+  '2 ': (record, path, next) => {
+    const entry = changedEntry(record)
+    return entry && next !== undefined ? { path, from: next, ...entry } : undefined
+  }
 }
 
 /** Ein Eintrag aus `--porcelain=v2`; `undefined` bei Kopfzeilen und ignorierten, `invalid`, wenn er nicht passt. */
 function uncommittedEntry(record: string, next: string | undefined): UncommittedFile | 'invalid' | undefined {
   const kind = record.slice(0, 2)
   if (record === '' || record.startsWith('# ') || kind === '! ') return undefined
-  const fields = FIELDS_BEFORE_PATH[kind]
-  const path = fields === undefined ? undefined : pathAfter(record, fields)
-  if (path === undefined) return 'invalid'
-  if (kind === '? ') return { path, from: null, change: 'untracked', staging: 'unstaged' }
-  if (kind === 'u ') return { path, from: null, change: 'conflict', staging: 'unstaged' }
-  const entry = changedEntry(record)
-  if (!entry || (kind === '2 ' && next === undefined)) return 'invalid'
-  return { path, from: kind === '2 ' ? next! : null, ...entry }
+  const read = ENTRY_READERS[kind]
+  const path = pathAfter(record, FIELDS_BEFORE_PATH[kind] ?? 0)
+  return (read && path !== undefined && read(record, path, next)) || 'invalid'
 }
 
 const OID = '# branch.oid '

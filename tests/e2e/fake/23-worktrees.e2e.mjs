@@ -144,6 +144,54 @@ nordlicht(({ openProject }) => {
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
 
+    test('die Ansicht des Worktrees zeigt Commits, geänderte und offene Dateien (worktree-management/16)', async () => {
+      const commit = 'b'.repeat(40)
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          ...answers(),
+          { args: ['rev-list', '--count', `${branch}..main`, '--'], cwd: project, stdout: '1\n' },
+          {
+            args: ['log', '--no-color', '--no-show-signature', '-z', '--max-count=100', '*', `main..${branch}`, '--'],
+            cwd: project,
+            stdout: `${commit}\0Ada Lovelace\0${Math.floor(Date.now() / 1000) - 120}\0Karte: erste Fassung\0`
+          },
+          {
+            args: [
+              'diff',
+              '--no-color',
+              '--no-ext-diff',
+              '--no-textconv',
+              '-z',
+              '--raw',
+              '--numstat',
+              '-M',
+              `main...${branch}`,
+              '--'
+            ],
+            cwd: project,
+            stdout: ':100644 100644 1111111 2222222 M\0src/karte.ts\0' + '12\t3\tsrc/karte.ts\0'
+          }
+        ])
+      )
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      await find('//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]').click()
+      await expect(find('.worktree-top h1')).toHaveText('karte-12')
+
+      const details = find('.worktree-details')
+      await expect(find('.commit-row .subject', details)).toHaveText('Karte: erste Fassung')
+      await expect(find('.commit-row .hash', details)).toHaveText('bbbbbbbb')
+      await expect(find('.worktree-files .path', details)).toHaveText('src/karte.ts')
+      await expect(find('.worktree-files .word', details)).toHaveText('geändert')
+      await expect(find('.worktree-files .empty', details)).toHaveText('Keine Änderungen')
+      // Der Kopf: Commit, Abstand zur Basis und Ordner.
+      const facts = find('.worktree-facts')
+      await expect(find('.head', facts)).toHaveText('bbbbbbbb')
+      await expect(facts).toHaveText(/1 Commit zurück/)
+      await expect(find('.folder', facts)).toHaveText(gitPath(worktree))
+    })
+
     test('„Zusammenführen …“ startet die Vorlage „Worktree zusammenführen“ im Worktree (worktree-management/10)', async () => {
       // Dazu der Branch für das, was der Agent über seinen Worktree erfährt; kein `worktree add`.
       await writeFile(
