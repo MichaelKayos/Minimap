@@ -5,7 +5,7 @@ import { forwardTargets, type QuestionAction } from '../../../../shared/agent-in
 import { referenceKey, type InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxAttentionStore } from '../../stores/inbox-attention'
-import InboxReferences from './InboxReferences.vue'
+import InboxQuestionFacts from './InboxQuestionFacts.vue'
 import InboxQuestionActionDialog from './InboxQuestionActionDialog.vue'
 
 const props = defineProps<{ message: InboxMessage; thread: InboxThread; profiles: AgentProfile[] }>()
@@ -29,13 +29,6 @@ const references = computed(() =>
 const recipients = computed(() => forwardTargets(props.thread, props.message, props.profiles))
 const ready = computed(() => !busy.value && (options.value.length ? option.value !== undefined : !!notes.value.trim()))
 
-const description = computed(() =>
-  [
-    { label: words.value.reason, text: props.message.question?.reason },
-    { label: words.value.impact, text: props.message.question?.impact }
-  ].filter(({ text }) => Boolean(text))
-)
-const detailsVisible = computed(() => Boolean(description.value.length || references.value.length))
 const isDecision = computed(() => props.message.kind === 'decision_request')
 const heading = computed(() => (isDecision.value ? t.value.inbox.kinds.decision : t.value.inbox.kinds.question))
 const answerLabel = computed(() => (isDecision.value ? words.value.decide : words.value.answer))
@@ -67,16 +60,7 @@ async function act(action: QuestionAction['action']): Promise<void> {
       <strong>{{ heading }}</strong>
       <span class="status-needs-you status-word">{{ t.inbox.states.needs }}</span>
     </header>
-    <dl v-if="detailsVisible">
-      <template v-for="fact in description" :key="fact.label">
-        <dt>{{ fact.label }}</dt>
-        <dd>{{ fact.text }}</dd>
-      </template>
-      <template v-if="references.length"
-        ><dt>{{ words.references }}</dt>
-        <dd><InboxReferences :entries="references" /></dd>
-      </template>
-    </dl>
+    <InboxQuestionFacts :question="message.question" :references="references" />
     <fieldset v-if="options.length" :aria-label="words.options" class="options">
       <label v-for="(label, index) in options" :key="index">
         <input v-model="option" type="radio" :name="'question-' + message.id" :value="index" :disabled="busy" />
@@ -132,19 +116,6 @@ async function act(action: QuestionAction['action']): Promise<void> {
 }
 .ask-head {
   justify-content: space-between;
-}
-dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 14px;
-  margin: 10px 0;
-}
-dt {
-  color: var(--muted);
-}
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 .options {
   display: grid;

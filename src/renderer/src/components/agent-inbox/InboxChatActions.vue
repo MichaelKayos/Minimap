@@ -113,7 +113,7 @@ const renameDisabled = computed(() => !title.value.trim() || busy.value)
       {{ words.reopen }}
     </button>
     <button class="button quiet" type="button" :disabled="busy" @click="remove">{{ words.delete }}</button>
-    <span v-if="failed" role="status">{{ words.failed }}</span>
+    <span :hidden="!failed" role="status">{{ words.failed }}</span>
   </div>
   <div v-else class="chat-actions" @keydown.esc.stop="opened = false">
     <button
@@ -137,7 +137,7 @@ const renameDisabled = computed(() => !title.value.trim() || busy.value)
         {{ item.label }}
       </button>
     </div>
-    <span v-if="menuFailed" role="status">{{ words.failed }}</span>
+    <span :hidden="!menuFailed" role="status">{{ words.failed }}</span>
     <ModalDialog
       v-if="renaming"
       class="modal-dialog chat-rename"
@@ -159,7 +159,7 @@ const renameDisabled = computed(() => !title.value.trim() || busy.value)
       </header>
       <form class="rename-form" @submit.prevent="change({ kind: 'rename', title: title.trim() })">
         <label>{{ words.title }} <input v-model="title" type="text" maxlength="1000" autofocus /></label>
-        <p v-if="failed" role="status">{{ words.failed }}</p>
+        <p :hidden="!failed" role="status">{{ words.failed }}</p>
         <div class="rename-actions">
           <button type="button" class="button" @click="renaming = false">{{ t.sessionDialogs.cancel }}</button>
           <button type="submit" class="button primary" :disabled="renameDisabled">{{ words.save }}</button>

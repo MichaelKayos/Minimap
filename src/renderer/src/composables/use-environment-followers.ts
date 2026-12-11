@@ -29,14 +29,15 @@ import { followOnce, useFollowers } from './use-followers'
 export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void>): void {
   const notices = useNoticesStore()
   const inbox = useInboxStore()
-  const delivery = { follow: useInboxDelivery().follow }
+  const delivery = useInboxDelivery()
+  const deliveryFollower = { follow: () => delivery.follow() }
   const windowCommands = {
     follow: followOnce(() => [
       followCommands(commands),
       onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
     ])
   }
-  useFollowers([...firstFollowers(), ...laterFollowers(), inbox, delivery, windowCommands])
+  useFollowers([...firstFollowers(), ...laterFollowers(), inbox, deliveryFollower, windowCommands])
 }
 
 /** Die Stores in der Folge, in der sie folgen; geteilt nur, damit keine Funktion zu viele Hooks ruft. */

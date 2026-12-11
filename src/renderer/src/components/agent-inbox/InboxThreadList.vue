@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
 import { chatDeliveryStatus } from '../../agent-inbox/delivery-state'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
-import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
+import InboxThreadFacts from './InboxThreadFacts.vue'
 import { inboxFilters, nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
@@ -52,13 +52,11 @@ const items = computed(() =>
     const timestamp = row.latest?.createdAt ?? row.thread.createdAt
     return {
       row,
-      status,
-      local,
       selected: row.thread.id === props.selectedId ? ('true' as const) : undefined,
       timestamp,
       time: time(timestamp),
       snippet: snippet(row),
-      reference: link && references.label(link),
+      facts: { local, status, unread: row.unread, reference: link && references.label(link) },
       hasFacts: Boolean(local || status || row.unread || link)
     }
   })
@@ -98,12 +96,7 @@ const emptyLabel = computed(() => (search.value ? t.value.inbox.noMatches : t.va
           <span v-if="item.snippet" class="snippet truncate">
             <b>{{ item.snippet.sender }}:</b> {{ item.snippet.body }}
           </span>
-          <span v-if="item.hasFacts" class="facts inline-content">
-            <span v-if="item.local" class="status" :class="item.local">{{ t.inbox.states[item.local] }}</span>
-            <InboxDeliveryStatus v-else-if="item.status" :status="item.status" />
-            <span v-if="item.row.unread" class="new">{{ t.inbox.unread(item.row.unread) }}</span>
-            <span v-if="item.reference" class="reference truncate">{{ item.reference }}</span>
-          </span>
+          <InboxThreadFacts v-if="item.hasFacts" class="facts" v-bind="item.facts" />
         </button>
       </li>
       <li
@@ -111,8 +104,7 @@ const emptyLabel = computed(() => (search.value ? t.value.inbox.noMatches : t.va
         :key="diagnostic.entry + diagnostic.reason"
         class="diagnostic inline-content"
       >
-        <span class="status invalid">{{ t.inbox.states.invalid }}</span>
-        <span class="reference truncate" :title="diagnostic.entry">{{ diagnostic.entry }}</span>
+        <InboxThreadFacts local="invalid" :reference="diagnostic.entry" :reference-title="diagnostic.entry" />
       </li>
       <li v-if="empty" class="list-empty">{{ emptyLabel }}</li>
     </ul>
@@ -268,39 +260,9 @@ time {
   padding: 8px 10px;
 }
 
-.snippet b,
-.new {
+.snippet b {
   color: var(--text);
   font-weight: 600;
-}
-
-.reference {
-  color: var(--hidden);
-  font-family: var(--mono);
-}
-
-.status {
-  flex: none;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.status.needs {
-  color: var(--amber);
-}
-
-.status.invalid {
-  color: var(--red);
-}
-
-.status::before {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-inline-end: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
 }
 
 @container inbox (max-width: 760px) {
