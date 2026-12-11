@@ -4,6 +4,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { createFakeApi } from '@tests/unit/fake-api'
 import type { FilePreview as Preview } from '@src/shared/explorer'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import TicketCopyPreview from '@src/renderer/src/components/preview/TicketCopyPreview.vue'
 import { worker } from './file-preview-worker.testutil'
 
@@ -19,9 +20,12 @@ afterEach(() => {
   worker.html = undefined
 })
 
-async function open(kind: 'shown' | 'main' = 'shown') {
+type Answer = Awaited<ReturnType<ReturnType<typeof createFakeApi>['workflow']['showTicketCopy']>>
+
+async function open(answer: Answer | Error = { kind: 'shown', worktree: '/repo.worktrees/alpha' }) {
   const api = createFakeApi()
-  api.workflow.showTicketCopy.mockResolvedValue({ kind })
+  if (answer instanceof Error) api.workflow.showTicketCopy.mockRejectedValue(answer)
+  else api.workflow.showTicketCopy.mockResolvedValue(answer)
   const mounted = mountWithApp(TicketCopyPreview, {
     props: { path: PATH, worktree: '/repo.worktrees/alpha', pane: 'p2' },
     stubs: { MarkdownView: { props: ['html'], template: '<div class="markdown" v-html="html" />' } },
@@ -61,8 +65,29 @@ describe('TicketCopyPreview: die Worktree-Kopie eines Tickets in der Vorschau (w
   })
 
   it('gilt keine Kopie mehr, sagt es das, statt die Datei im Hauptordner zu zeigen', async () => {
-    const { wrapper } = await open('main')
+    const { wrapper } = await open({ kind: 'main' })
     expect(wrapper.text()).toContain('Diese Datei gibt es nicht (mehr).')
+  })
+
+  it('scheitert die Anfrage, bleibt es nicht beim Lesen, sondern sagt den Grund', async () => {
+    const { wrapper } = await open(new Error('weg'))
+    expect(wrapper.find('.nothing').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Wird gelesen')
+  })
+
+  it('nennt den Worktree, aus dem der Hauptprozess liest, nicht den aus der Seite', async () => {
+    const { wrapper } = await open({ kind: 'shown', worktree: '/repo.worktrees/beta' })
+    expect(wrapper.get('.bar .in-worktree .worktree-name').text()).toBe('beta')
+  })
+
+  it('Esc führt zurück; ein vergrößertes Feld stellt zuerst die Anordnung wieder her', async () => {
+    const { wrapper } = await open()
+    const restore = vi.spyOn(useViewStore(), 'restore').mockReturnValueOnce(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(restore).toHaveBeenCalled()
+    expect(wrapper.emitted('back')).toBeUndefined()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(wrapper.emitted('back')).toHaveLength(1)
   })
 
   it('räumt beim Schließen den Slot seines Feldes', async () => {

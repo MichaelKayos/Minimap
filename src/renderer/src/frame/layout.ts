@@ -107,9 +107,12 @@ export function paneOfShell(layout: Layout, shellId: string): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'shell' && content.shell === shellId)
 }
 
-/** Das Feld mit der Worktree-Kopie des Tickets `path`. */
-export function paneOfTicketCopy(layout: Layout, path: string): Pane | undefined {
-  return findPane(layout, (content) => content.kind === 'ticketCopy' && content.path === path)
+/** Das Feld mit der Kopie des Tickets `path` aus dem Worktree `worktree`. */
+export function paneOfTicketCopy(layout: Layout, path: string, worktree: string): Pane | undefined {
+  return findPane(
+    layout,
+    (content) => content.kind === 'ticketCopy' && content.path === path && content.worktree === worktree
+  )
 }
 
 /** Das Feld mit der Datei, relativ zur Umgebung. */

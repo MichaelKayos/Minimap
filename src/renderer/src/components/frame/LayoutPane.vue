@@ -127,13 +127,14 @@ function typeAhead(event: KeyboardEvent): void {
     />
     <TicketCopyPreview
       v-else-if="ticketCopy"
-      :key="`copy:${ticketCopy.path}`"
+      :key="`copy:${ticketCopy.worktree}:${ticketCopy.path}`"
       :path="ticketCopy.path"
       :worktree="ticketCopy.worktree"
       :pane="pane.id"
       :class="{ current }"
       :split="mainView.isSplit"
       :active="hasKeys"
+      @back="emit('back')"
       @close="terminals.closePane(pane.id)"
     />
     <PaneTerminal

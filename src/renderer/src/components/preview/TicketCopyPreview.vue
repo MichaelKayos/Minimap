@@ -8,13 +8,15 @@
  * ist der des Tickets im Hauptordner. Gilt keine Kopie mehr, sagt es das, statt
  * still die Datei im Hauptordner zu zeigen.
  */
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
+import { useWindowKey } from '../../composables/use-window-key'
 import { previewSlots } from '../../frame/pane-slots'
+import { handlesEscape } from '../../preview/escape'
 import {
   htmlFor,
   isMarkdownName,
@@ -24,6 +26,7 @@ import {
   type Rendered
 } from '../../preview/file-view'
 import { createRenderer } from '../../preview/renderer'
+import { useViewStore } from '../../stores/view'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
@@ -36,7 +39,7 @@ const props = withDefaults(
   defineProps<{
     /** Der Pfad des Tickets relativ zur Umgebung, wie im Hauptordner. */
     path: string
-    /** Der Ordner des Worktrees, nur für den Titel. */
+    /** Der Ordner des Worktrees, nur für den Titel, bis der Hauptprozess seinen nennt. */
     worktree: string
     /** Das Feld, auch der Slot der Vorschau. */
     pane: PaneId
@@ -47,10 +50,13 @@ const props = withDefaults(
   }>(),
   { split: false, active: true }
 )
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ back: []; close: [] }>()
 
 const t = useMessages()
+const mainView = useViewStore()
 const workflowBoard = useWorkflowBoardStore()
+/** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
+const shownWorktree = ref(props.worktree)
 const handle = usePaneHandle(() => props.pane)
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
@@ -75,6 +81,24 @@ watch(
   }
 )
 
+// Esc wie in der Vorschau einer Datei (app-rahmen/41, 42): erst das Vergrößern, dann zurück zum Raster.
+useWindowKey((event) => {
+  if (!handlesEscape(event, props.active)) return
+  event.preventDefault()
+  if (!mainView.restore()) emit('back')
+})
+
+/** Die Antwort des Hauptprozesses; scheitert die Anfrage, bleibt das Feld nicht beim Lesen stehen. */
+async function askForCopy(): Promise<void> {
+  try {
+    const shown = await api.workflow.showTicketCopy({ slot: props.pane, path: props.path })
+    if (shown.kind === 'shown') shownWorktree.value = shown.worktree
+    if (shown.kind === 'main') preview.value = { kind: 'unavailable', reason: 'missing' }
+  } catch {
+    preview.value = { kind: 'unavailable', reason: 'unreadable' }
+  }
+}
+
 /** Hält den Slot, solange diese Ansicht ihn zuletzt genommen hat (`pane-slots.ts`). */
 const owner = {}
 let unsubscribe: (() => void) | undefined
@@ -83,9 +107,7 @@ onMounted(() => {
     if (isOwnUpdate(update, { pane: props.pane, path: props.path })) preview.value = update.preview
   })
   previewSlots.claim(props.pane, owner)
-  void api.workflow.showTicketCopy({ slot: props.pane, path: props.path }).then((shown) => {
-    if (shown.kind === 'main') preview.value = { kind: 'unavailable', reason: 'missing' }
-  })
+  void askForCopy()
 })
 onBeforeUnmount(() => {
   unsubscribe?.()
@@ -99,7 +121,7 @@ onBeforeUnmount(() => {
     <header class="bar" :class="{ 'active-pane': split && active }" v-bind="handle">
       <div class="file-label">
         <h1 class="name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
-        <p class="path-line"><BoardWorktreeHint :worktree="worktree" /></p>
+        <p class="path-line"><BoardWorktreeHint :worktree="shownWorktree" /></p>
       </div>
       <div class="preview-actions">
         <MaximizeButton :pane="pane" />

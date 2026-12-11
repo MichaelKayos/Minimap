@@ -126,7 +126,7 @@ function paneWith(layout: Layout, content: Content | undefined): Pane | undefine
   if (!content) return undefined
   if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
   if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
-  if (content.kind === 'ticketCopy') return layouts.paneOfTicketCopy(layout, content.path)
+  if (content.kind === 'ticketCopy') return layouts.paneOfTicketCopy(layout, content.path, content.worktree)
   return layouts.paneOfSession(layout, content.id)
 }
 
