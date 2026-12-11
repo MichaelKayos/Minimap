@@ -213,7 +213,6 @@ export class DeliveryEngine {
     while (this.hasCapacity()) {
       const row = nextCandidate(
         this.journal,
-        (id) => this.input.profile(id),
         [...this.active.values()].map(({ row }) => row),
         inspected,
         this.lastThread

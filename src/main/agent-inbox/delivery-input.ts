@@ -1,4 +1,5 @@
 import type { DeliveryRecord, DeliveryJournal } from './delivery-journal'
+import { isChainLimit } from '../../shared/agent-inbox/delivery'
 import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import { authorized, routeRecipients, transition } from './delivery-policy'
 
@@ -12,12 +13,17 @@ type DeliveryPlan = {
   id: () => string
   now: number
 }
+const pending: readonly DeliveryRecord['status'][] = ['queued', 'blocked', 'awaiting_approval']
 
 function opensChain(message: InboxMessage): boolean {
   if (!message.isNew || message.from !== 'human:owner') return false
   if (message.id === message.correlationId) return true
   const activates = message.questionAction === 'answer' || message.questionAction === 'forward'
   return message.expectsResponse && Boolean(message.replyTo) && activates
+}
+
+function isFreshRoot({ id, correlationId, replyTo, from, isNew }: InboxMessage): boolean {
+  return isNew && from === 'human:owner' && id === correlationId && !replyTo
 }
 
 function initialState(permitted: boolean, activation?: InboxSnapshot['profiles'][number]['activation']) {
@@ -87,11 +93,11 @@ export class DeliveryInput {
   async reconcile(journal: DeliveryJournal, id: () => string, now: number): Promise<void> {
     const checkout = this.checkout
     if (checkout === undefined) return
-    const seeds = this.newSeeds(journal.seeds, checkout)
+    const { seeds, resetThreads } = this.newSeeds(journal.seeds, checkout)
     const rooted = new Set(
       [...journal.seeds.values(), ...seeds].filter((seed) => seed.checkout === checkout).map((seed) => seed.id)
     )
-    const recovered = this.recoverRows(journal, now)
+    const recovered = this.recoverRows(journal, resetThreads, now)
     const planned = this.planDeliveries({ checkout, rooted, prior: journal.deliveries, id, now })
     const deliveries = [...recovered, ...planned]
     if (seeds.length || deliveries.length) await journal.append({ seeds, deliveries })
@@ -99,10 +105,14 @@ export class DeliveryInput {
 
   private newSeeds(known: DeliveryJournal['seeds'], checkout: Checkout) {
     const roots = new Set<string>()
-    for (const { message } of this.messages.values()) {
-      if (opensChain(message) && !known.has(message.correlationId)) roots.add(message.correlationId)
+    const resetThreads = new Set<string>()
+    for (const { message, thread } of this.messages.values()) {
+      if (!opensChain(message) || known.has(message.correlationId)) continue
+      roots.add(message.correlationId)
+      if (isFreshRoot(message) && thread.lifecycle === 'open' && thread.participants.includes(message.from))
+        resetThreads.add(thread.id)
     }
-    return [...roots].map((id) => ({ id, checkout }))
+    return { seeds: [...roots].map((id) => ({ id, checkout })), resetThreads }
   }
 
   private planDeliveries(plan: DeliveryPlan): DeliveryRecord[] {
@@ -149,19 +159,21 @@ export class DeliveryInput {
     }
   }
 
-  private recoverRows(journal: DeliveryJournal, now: number): DeliveryRecord[] {
+  private recoverRows(journal: DeliveryJournal, resetThreads: ReadonlySet<string>, now: number): DeliveryRecord[] {
     const changes: DeliveryRecord[] = []
     for (const row of journal.deliveries.values()) {
-      const completed = row.status === 'uncertain' && this.responseExists(row)
-      const isPending = row.status === 'queued' || row.status === 'blocked' || row.status === 'awaiting_approval'
-      const stale = isPending && row.checkout !== this.checkout
-      const next = completed
-        ? transition(row, 'completed', now)
-        : stale
-          ? transition(row, 'canceled', now, 'source-changed')
-          : undefined
+      const next = this.recoverRow(row, resetThreads, now)
       if (next) changes.push(next)
     }
     return changes
+  }
+
+  private recoverRow(row: DeliveryRecord, resetThreads: ReadonlySet<string>, now: number) {
+    if (row.status === 'uncertain' && this.responseExists(row)) return transition(row, 'completed', now)
+    if (pending.includes(row.status) && row.checkout !== this.checkout)
+      return transition(row, 'canceled', now, 'source-changed')
+    if (row.status === 'blocked' && isChainLimit(row.reason) && resetThreads.has(row.threadId))
+      return transition(row, 'canceled', now)
+    return undefined
   }
 }

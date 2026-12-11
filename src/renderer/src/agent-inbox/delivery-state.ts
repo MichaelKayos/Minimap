@@ -1,4 +1,4 @@
-import type { Delivery, DeliveryControl, DeliveryReason, DeliveryStatus } from '../../../shared/agent-inbox/delivery'
+import type { Delivery, DeliveryControl, DeliveryStatus } from '../../../shared/agent-inbox/delivery'
 import type { InboxThread } from './threads'
 
 const priority: readonly DeliveryStatus[] = ['uncertain', 'failed', 'awaiting_approval', 'blocked', 'running', 'queued']
@@ -14,7 +14,7 @@ export function deliveryActions({ status, reason }: Delivery): readonly Delivery
     case 'queued':
       return ['cancel']
     case 'awaiting_approval':
-      return ['run', 'cancel']
+      return reason === 'permission-contact-unavailable' ? ['cancel'] : ['run', 'cancel']
     case 'uncertain':
     case 'failed':
       return ['retry', 'cancel']
@@ -24,10 +24,6 @@ export function deliveryActions({ status, reason }: Delivery): readonly Delivery
     case 'canceled':
       return []
   }
-}
-
-export function isChainLimit(reason: DeliveryReason | undefined): boolean {
-  return reason === 'activation-limit' || reason === 'delegation-limit' || reason === 'chain-timeout'
 }
 
 export function currentChainId(thread: InboxThread): string | undefined {

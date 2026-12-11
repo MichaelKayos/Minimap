@@ -16,6 +16,7 @@ export const delivery = {
     'rate-limited': 'Rate limit',
     'session-not-found': 'Session nicht gefunden',
     'permission-required': 'Freigabe nötig',
+    'permission-contact-unavailable': 'Freigabe nötig',
     'invalid-result': 'Ungültiges Ergebnis',
     'invalid-input': 'Ungültige Eingabe',
     timeout: 'Zeitgrenze erreicht',

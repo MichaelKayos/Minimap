@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import type { DeliverySnapshot } from './delivery'
+import type { Delivery, DeliverySnapshot } from './delivery'
 import { inboxIdSchema, type InboxMessage, type InboxSnapshot } from './model'
 
 export const INBOX_OWNER = 'human:owner'
@@ -30,7 +30,7 @@ export interface InboxAttentionItem {
   id: string
   threadId: string
   messageId: string
-  kind: 'question' | 'decision_request' | 'failed' | 'uncertain'
+  kind: 'question' | 'decision_request' | 'permission-required' | 'failed' | 'uncertain'
   title: string
 }
 
@@ -67,6 +67,12 @@ export function forwardTargets(thread: Chat, question: InboxMessage, profiles: I
     .map(({ id }) => 'agent:' + id)
 }
 
+function deliveryAttentionKind({ status, reason, attempt }: Delivery): InboxAttentionItem['kind'] | undefined {
+  if (status === 'awaiting_approval' && reason === 'permission-contact-unavailable') return 'permission-required'
+  if (attempt > 0 && (status === 'failed' || status === 'uncertain')) return status
+  return undefined
+}
+
 export function inboxAttention(
   snapshot: InboxSnapshot,
   delivery?: Pick<DeliverySnapshot, 'deliveries'>
@@ -83,11 +89,13 @@ export function inboxAttention(
       title: thread.title
     }))
   })
-  for (const { id, threadId, messageId, status, attempt } of delivery?.deliveries ?? []) {
-    if ((status !== 'failed' && status !== 'uncertain') || attempt === 0) continue
+  for (const row of delivery?.deliveries ?? []) {
+    const kind = deliveryAttentionKind(row)
+    if (!kind) continue
+    const { id, threadId, messageId } = row
     const thread = sources.get(messageId)
     if (thread?.id !== threadId) continue
-    items.push({ id: 'delivery:' + id, threadId, messageId, kind: status, title: thread.title })
+    items.push({ id: 'delivery:' + id, threadId, messageId, kind, title: thread.title })
   }
   return items
 }

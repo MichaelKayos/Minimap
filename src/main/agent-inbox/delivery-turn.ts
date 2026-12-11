@@ -191,6 +191,9 @@ export async function finalizeTurn(
         body: messages().inbox.permissionQuestion
       }
     )
+    // Falls der Agent den Menschen nicht anschreiben darf, bleibt der Hinweis beim Zusteller.
+    if (saved.reason === 'unauthorized')
+      return { status: 'awaiting_approval', reason: 'permission-contact-unavailable' }
     return saved.status === 'completed' ? { status: 'awaiting_approval', reason: 'permission-required' } : saved
   }
   const ambiguous = outcome.reason === 'unclear' || outcome.reason === 'timeout' || outcome.reason === 'canceled'

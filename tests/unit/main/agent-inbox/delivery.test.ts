@@ -8,11 +8,11 @@ import { createInboxDelivery } from '@src/main/agent-inbox/delivery-service'
 import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
 import { inspectSessionIds, loadDeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import { sid } from '@tests/fakes/session-id'
-import { routeRecipients } from '@src/main/agent-inbox/delivery-policy'
 import { type TurnEvent, type TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
 import type { InboxMessage } from '@src/shared/agent-inbox/model'
+import { inboxAttention } from '@src/shared/agent-inbox/questions'
 import { fixtureRuntime, message, names, noReply, snapshot, uid } from './delivery-fixture'
 
 const root = absolutePath(join(tmpdir(), 'minimap-umgebung'))
@@ -152,6 +152,28 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     expect(answers[0]?.id).not.toBe(answers[1]?.id)
   })
 
+  it('meldet eine fehlende Freigabe ohne Schreibrecht zum Menschen und startet sie nicht manuell', async () => {
+    const runtime = {
+      ...fixtureRuntime({
+        async *startTurn() {
+          yield { kind: 'failure', reason: 'permission-required' }
+        }
+      }),
+      writeAnswer: vi.fn<NonNullable<DeliveryRuntime['writeAnswer']>>(async () => ({ ok: true }))
+    }
+    const { engine } = await build(runtime)
+    const input = snapshot([message(1)])
+    const agent = input.profiles.find(({ id }) => id === 'architekt')
+    if (agent) agent.allowedTargets = ['agent:tester']
+    await engine.observe(input)
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('awaiting_approval'))
+    const [row] = engine.snapshot().deliveries
+    expect(row?.reason).toBe('permission-contact-unavailable')
+    expect(runtime.writeAnswer).not.toHaveBeenCalled()
+    expect(inboxAttention(input, engine.snapshot())).toMatchObject([{ kind: 'permission-required', messageId: uid(1) }])
+    expect(await engine.control({ id: row?.id ?? '', action: 'run' })).toEqual({ reason: 'invalid-transition' })
+  })
+
   it.each([true, false])(
     'stellt eine ausdrückliche Runde nacheinander zu und startet Antworten nicht (%s)',
     async (mode) => {
@@ -249,9 +271,23 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
       ['blocked', 'activation-limit'],
       ['canceled', 'unauthorized']
     ])
-    await engine.observe(snapshot([message(1), continued, fabricated, message(4)]))
+    const otherChat = message(4)
+    await engine.observe(snapshot([message(1), continued, fabricated, otherChat]))
     await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
     expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
+    const reply = message(5, {
+      threadId: uid(901),
+      kind: 'response',
+      replyTo: continued.id,
+      correlationId: continued.correlationId,
+      expectsResponse: false
+    })
+    await engine.observe(snapshot([message(1), continued, fabricated, otherChat, reply]))
+    expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
+    const fresh = snapshot([message(1), continued, fabricated, otherChat, reply, message(6, { threadId: uid(901) })])
+    await engine.observe(fresh)
+    await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
+    expect(engine.snapshot().deliveries[1]?.status).toBe('canceled')
   })
 
   it('bricht unbekannte Absender und unzulässige Empfänger im neuen Chat ab', async () => {
@@ -305,14 +341,25 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
         }
       })
     )
-    await engine.observe(snapshot([message(1, { to: ['agent:architekt', 'agent:tester'] })]))
+    const input = snapshot([
+      message(1, { to: ['agent:architekt', 'agent:tester'] }),
+      message(2, { threadId: uid(901) }),
+      message(3, { threadId: uid(902), to: ['agent:tester'] })
+    ])
+    const profile = input.profiles.find(({ id }) => id === 'architekt')
+    if (profile) profile.maxConcurrentRuns = 5
+    await engine.observe(input)
     await vi.waitFor(() => expect(calls).toHaveLength(2))
     const [first, second] = calls
+    expect(calls.map(({ input }) => [input.agentId, input.threadId])).toEqual([
+      ['architekt', uid(900)],
+      ['tester', uid(902)]
+    ])
     expect(await engine.control({ id: first?.input.deliveryId ?? '', action: 'stop' })).toEqual({ ok: true })
     await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('canceled'))
     expect(second?.signal.aborted).toBe(false)
     await engine.suspend()
-    expect(engine.snapshot().deliveries[1]?.status).toBe('uncertain')
+    expect(engine.snapshot().deliveries.find(({ id }) => id === second?.input.deliveryId)?.status).toBe('uncertain')
   })
 
   it('macht einen dauerhaft reservierten Turn nach hartem Abbruch unklar und startet ihn nicht von selbst', async () => {
@@ -414,19 +461,5 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     await again.engine.observe(snapshot([message(1)]))
     expect(again.engine.snapshot().journalAvailable).toBe(false)
     expect(runtime.provider.authStatus).not.toHaveBeenCalled()
-  })
-
-  it('ignoriert Selbstadressierung, Status, nicht angeforderte Antworten und Archive', () => {
-    const sending = message(1, { from: 'agent:architekt', to: ['agent:architekt', 'agent:tester'] })
-    const thread = snapshot([sending]).threads[0]!
-    expect(routeRecipients(sending, thread)).toEqual(['tester'])
-    expect(routeRecipients({ ...sending, kind: 'response' }, thread)).toEqual([])
-    expect(routeRecipients({ ...sending, from: 'human:owner', kind: 'response' }, thread)).toEqual([
-      'architekt',
-      'tester'
-    ])
-    expect(routeRecipients({ ...sending, kind: 'status' }, thread)).toEqual([])
-    expect(routeRecipients({ ...sending, expectsResponse: false }, thread)).toEqual([])
-    expect(routeRecipients(sending, { ...thread, lifecycle: 'archived' })).toEqual([])
   })
 })

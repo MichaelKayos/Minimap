@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxAttentionStore } from '../../stores/inbox-attention'
+import type { InboxAttentionItem } from '../../../../shared/agent-inbox/questions'
 
 const t = useMessages()
 const store = useInboxAttentionStore()
+
+function status(kind: InboxAttentionItem['kind']): string {
+  if (kind === 'permission-required') return t.value.inbox.delivery.reasons[kind]
+  if (kind === 'failed' || kind === 'uncertain') return t.value.inbox.questions[kind]
+  return t.value.inbox.states.needs
+}
 </script>
 
 <template>
@@ -12,11 +19,7 @@ const store = useInboxAttentionStore()
     <ul>
       <li v-for="item in store.items" :key="item.id">
         <button type="button" class="button" @click="store.visit(item)">
-          <span class="status-needs-you status-word">
-            {{
-              item.kind === 'failed' || item.kind === 'uncertain' ? t.inbox.questions[item.kind] : t.inbox.states.needs
-            }}
-          </span>
+          <span class="status-needs-you status-word">{{ status(item.kind) }}</span>
           <span class="truncate">{{ item.title }}</span>
         </button>
       </li>

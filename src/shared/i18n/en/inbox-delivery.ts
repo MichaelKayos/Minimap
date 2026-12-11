@@ -18,6 +18,7 @@ export const delivery: typeof German = {
     'rate-limited': 'Rate limit',
     'session-not-found': 'Session not found',
     'permission-required': 'Approval needed',
+    'permission-contact-unavailable': 'Approval needed',
     'invalid-result': 'Invalid result',
     'invalid-input': 'Invalid input',
     timeout: 'Time limit reached',

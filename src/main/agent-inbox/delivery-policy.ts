@@ -127,33 +127,20 @@ export function turnPrompt(
   return prefix + marker + historyBytes.subarray(Math.max(0, historyBytes.length - limit)).toString('utf8')
 }
 
-function eligible(
-  row: DeliveryRecord,
-  active: DeliveryRecord[],
-  profile: AgentProfile | undefined,
-  paused: string[]
-): boolean {
+function eligible(row: DeliveryRecord, active: DeliveryRecord[], paused: string[]): boolean {
   if (row.status !== 'queued' && !(row.status === 'blocked' && row.reason === 'provider-unavailable')) return false
-  if (paused.includes(row.threadId) || active.some(({ id }) => id === row.id)) return false
-  if (active.filter(({ recipient }) => recipient === row.recipient).length >= (profile?.maxConcurrentRuns ?? 1))
-    return false
-  return !active.some(
-    (running) =>
-      running.threadId === row.threadId && (row.round || running.round || running.recipient === row.recipient)
-  )
+  if (paused.includes(row.threadId)) return false
+  return !active.some(({ threadId, recipient }) => threadId === row.threadId || recipient === row.recipient)
 }
 
 export function nextCandidate(
   journal: Pick<DeliveryJournal, 'deliveries' | 'pausedThreads'>,
-  profileOf: (id: string) => AgentProfile | undefined,
   active: DeliveryRecord[],
   seen: ReadonlySet<string>,
   lastThread: string | undefined
 ): DeliveryRecord | undefined {
   const records = [...journal.deliveries.values()]
-  const choices = records.filter(
-    (row) => !seen.has(row.id) && eligible(row, active, profileOf(row.recipient), journal.pausedThreads)
-  )
+  const choices = records.filter((row) => !seen.has(row.id) && eligible(row, active, journal.pausedThreads))
   const prioritized = choices.filter(({ approved }) => approved)
   const group = prioritized.length ? prioritized : choices
   const threadIds = [...new Set(records.map(({ threadId }) => threadId))]
@@ -171,16 +158,14 @@ export function controlledDelivery(
   now: number
 ): DeliveryRecord | undefined {
   if (action === 'cancel' && row.status !== 'running') return transition(row, 'canceled', now)
-  if (action === 'run' && row.status === 'awaiting_approval')
+  if (action === 'run' && row.status === 'awaiting_approval' && row.reason !== 'permission-contact-unavailable')
     return transition({ ...row, approved: true }, 'queued', now)
-  if (
-    action === 'retry' &&
-    (row.status === 'failed' ||
-      row.status === 'uncertain' ||
-      (row.status === 'blocked' && row.reason === 'provider-unavailable'))
-  )
-    return transition(row, 'queued', now)
+  if (action === 'retry' && canRetry(row)) return transition(row, 'queued', now)
   return undefined
+}
+
+function canRetry({ status, reason }: DeliveryRecord): boolean {
+  return status === 'failed' || status === 'uncertain' || (status === 'blocked' && reason === 'provider-unavailable')
 }
 
 export function interruptedDeliveries(rows: Iterable<DeliveryRecord>, now: number): DeliveryRecord[] {

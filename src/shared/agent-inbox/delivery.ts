@@ -26,6 +26,7 @@ const deliveryReasonSchema = v.union([
     'provider-unavailable',
     'source-changed',
     'unauthorized',
+    'permission-contact-unavailable',
     'interrupted',
     'answer-unconfirmed',
     'journal-unavailable'
@@ -98,6 +99,11 @@ export const deliveryCommandResultSchema = v.union([
 export type Delivery = v.InferOutput<typeof deliverySchema>
 export type DeliveryStatus = Delivery['status']
 export type DeliveryReason = NonNullable<Delivery['reason']>
+
+export function isChainLimit(reason: DeliveryReason | undefined): boolean {
+  return reason === 'activation-limit' || reason === 'delegation-limit' || reason === 'chain-timeout'
+}
+
 export type DeliveryChain = v.InferOutput<typeof deliveryChainSchema>
 export type DeliveryProvider = v.InferOutput<typeof deliveryProviderSchema>
 export type DeliverySnapshot = v.InferOutput<typeof deliverySnapshotSchema>

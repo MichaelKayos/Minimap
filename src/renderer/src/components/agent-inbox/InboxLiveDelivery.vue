@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { currentChainId, isChainLimit } from '../../agent-inbox/delivery-state'
+import { isChainLimit } from '../../../../shared/agent-inbox/delivery'
+import { currentChainId } from '../../agent-inbox/delivery-state'
 import { nameOf, type InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
