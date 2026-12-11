@@ -42,3 +42,33 @@ Requirements: `bash`, `git`, `awk` and `python3` (on Windows also `python`, and 
 Running sessions pick up the status line at their next redraw. If one does not, restart it with `claude --continue`.
 
 Or ask Claude Code: "Install the status line from `scripts/claude-statusline/` as described in its README, and test it with sample input."
+
+## Codex CLI
+
+`codex-statusline.py` brings the same layout to the Codex terminal footer. It uses
+the current thread's model, reasoning level, rate limits, context and cost when
+Codex reports them. Git supplies the branch, worktree and working-tree status.
+Both status lines use the same Minimap board counter. If `gh` is installed and
+authenticated, Codex also shows the pull request and its review state. Codex
+reports neither session duration nor session lines changed in the footer snapshot.
+When the terminal footer fits only one row, it shows the model, review count
+and usage percentages first. Git, pull request and gauge details use the
+additional rows Codex provides.
+
+Use Python 3 and Codex CLI 0.175.0 or later. Register the provider from the Minimap
+checkout and keep both Python files together. In PowerShell, run:
+
+```powershell
+codex mcp add minimap-statusline -- python -u (Resolve-Path scripts/claude-statusline/codex-statusline.py)
+codex features enable tui_extensions_statusline
+```
+
+In Bash, run:
+
+```sh
+codex mcp add minimap-statusline -- python3 -u "$PWD/scripts/claude-statusline/codex-statusline.py"
+codex features enable tui_extensions_statusline
+```
+
+Restart the CLI, open `/statusline`, and choose **Choose a status line provider**
+then **Minimap statusline**. This saves your choice for future CLI sessions.
