@@ -12,6 +12,10 @@ export const useDrawerStore = defineStore('drawer', () => {
   /** Die Schublade soll offen sein; zu sehen ist sie nur im schmalen Fenster. */
   const open = ref(false)
   const visible = computed(() => narrow.value && open.value)
+  const rightColumnOpen = ref(false)
+  const rightDrawerOpen = ref(false)
+  const rightDrawerVisible = computed(() => narrow.value && rightDrawerOpen.value)
+  const rightExpanded = computed(() => (narrow.value ? rightDrawerVisible.value : rightColumnOpen.value))
   /**
    * Die Marke: Nach dem Schließen soll der Fokus in den Arbeitsbereich (Terminal, Vorschau
    * oder Raster). Die Umgebung löst sie ein (`use-sidebar-drawer.ts`), sie hält das DOM.
@@ -21,6 +25,7 @@ export const useDrawerStore = defineStore('drawer', () => {
   let toggleHandler: (() => unknown) | undefined
   /** Setzt den Fokus auf den Knopf; die Titelzeile meldet es an, sie hält den Knopf. */
   let focusHandler: (() => void) | undefined
+  let rightFocusHandler: (() => void) | undefined
 
   function handleToggle(handler: () => unknown): () => void {
     toggleHandler = handler
@@ -53,5 +58,49 @@ export const useDrawerStore = defineStore('drawer', () => {
     focusHandler?.()
   }
 
-  return { narrow, open, visible, focusWorkspace, close, handleToggle, handleFocus, toggle, focusToggle }
+  function handleRightFocus(handler: () => void): () => void {
+    rightFocusHandler = handler
+    return () => {
+      if (rightFocusHandler === handler) rightFocusHandler = undefined
+    }
+  }
+
+  function toggleRight(): void {
+    if (narrow.value) {
+      if (!visible.value) rightDrawerOpen.value = !rightDrawerOpen.value
+      return
+    }
+    rightColumnOpen.value = !rightColumnOpen.value
+  }
+
+  function revealRight(): void {
+    if (narrow.value) {
+      open.value = false
+      rightDrawerOpen.value = true
+    } else rightColumnOpen.value = true
+  }
+
+  function closeRightDrawer(restoreFocus = false): void {
+    if (!rightDrawerOpen.value) return
+    rightDrawerOpen.value = false
+    if (restoreFocus) rightFocusHandler?.()
+  }
+
+  return {
+    narrow,
+    open,
+    visible,
+    focusWorkspace,
+    close,
+    handleToggle,
+    handleFocus,
+    toggle,
+    focusToggle,
+    rightDrawerVisible,
+    rightExpanded,
+    toggleRight,
+    revealRight,
+    closeRightDrawer,
+    handleRightFocus
+  }
 })

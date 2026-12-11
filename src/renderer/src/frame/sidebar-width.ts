@@ -25,9 +25,14 @@ export function shownWidth(stored: number, windowWidth: number): number {
 }
 
 /** Die neue Breite nach einer Taste, oder `undefined`, wenn die Taste nichts ändert. */
-export function stepWidth(current: number, key: string, shift: boolean, windowWidth: number): number | undefined {
-  const step = shift ? BIG_STEP : STEP
-  const max = maxWidthFor(windowWidth)
+export function stepWidth(
+  current: number,
+  key: string,
+  shift: boolean,
+  windowWidth: number,
+  { side = 'left', max = maxWidthFor(windowWidth) }: { side?: 'left' | 'right'; max?: number } = {}
+): number | undefined {
+  const step = (shift ? BIG_STEP : STEP) * (side === 'right' ? -1 : 1)
   switch (key) {
     case 'ArrowLeft':
       return Math.min(max, Math.max(MIN_WIDTH, current - step))

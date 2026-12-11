@@ -390,6 +390,7 @@ export const useShellsStore = defineStore('shells', () => {
     folderOf,
     retitled,
     restore,
+    create,
     openNew,
     openAt,
     follow,

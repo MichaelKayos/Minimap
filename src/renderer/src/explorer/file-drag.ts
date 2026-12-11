@@ -102,12 +102,8 @@ export function startNewDrag(data: DataTransfer, what: NewKind): void {
 }
 
 /** Was am Rand losgelassen wird: eine Datei, eine Session, ein Feld oder etwas Neues (`fresh`). */
-export type Dropped =
-  | { path: string }
-  | { sessionId: SessionId }
-  | { shellId: string }
-  | { pane: PaneId }
-  | { fresh: NewKind }
+export type SidebarDragItem = { sessionId: SessionId } | { shellId: string }
+export type Dropped = { path: string } | { pane: PaneId } | { fresh: NewKind } | SidebarDragItem
 
 /** Datei, Session, Feld oder etwas Neues: das nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {

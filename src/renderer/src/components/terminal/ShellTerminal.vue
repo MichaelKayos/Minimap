@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { outputAcks } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
@@ -34,11 +34,13 @@ const props = defineProps<{
   shellId: string
   /** In einem Feld, also bedienbar. */
   fullscreen: boolean
+  sidebarActive?: boolean | undefined
   /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
   target?: HTMLElement | undefined
 }>()
 
 const shells = useShellsStore()
+const hasKeys = computed(() => props.sidebarActive ?? shells.hasKeys(props.shellId))
 const view = useViewStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
@@ -84,7 +86,7 @@ function activate(): void {
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
-  if (!shells.hasKeys(props.shellId)) return terminal.blur()
+  if (!hasKeys.value) return terminal.blur()
   if (!keysHeldElsewhere()) terminal.focus()
 }
 
@@ -227,7 +229,7 @@ function drop(event: DragEvent): void {
   )
   if (!text) return
   terminal.paste(text)
-  if (props.fullscreen && shells.hasKeys(props.shellId)) terminal.focus()
+  if (props.fullscreen && hasKeys.value) terminal.focus()
 }
 
 /**
@@ -275,10 +277,10 @@ watch(
   [
     () => props.fullscreen,
     () => props.target,
-    () => shells.hasKeys(props.shellId),
+    hasKeys,
     () => dialogs.open,
     () => drag.pickerOpen,
-    () => view.activePane
+    () => (props.sidebarActive === undefined ? view.activePane : undefined)
   ],
   async () => {
     await nextTick()

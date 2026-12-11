@@ -22,6 +22,7 @@ const shells = useShellsStore()
 const t = useMessages()
 const handle = usePaneHandle(() => props.pane)
 const stage = useTemplateRef<HTMLElement>('stage')
+const actions = useTemplateRef('actions')
 
 const shell = computed<Omit<ShellEntry, 'id' | 'connected'>>(() => shells.byId(props.shellId) ?? { state: 'ended' })
 const title = computed(() => shells.titleOf(props.shellId))
@@ -34,7 +35,7 @@ defineExpose({ stage })
 
 <template>
   <div class="shell-pane" :class="{ current }">
-    <header class="bar" :class="{ 'active-pane': current }" v-bind="handle">
+    <header class="bar" :class="{ 'active-pane': current }" v-bind="handle" @contextmenu="actions?.openMenuAt($event)">
       <div class="identity">
         <h1 class="title" :title="title">
           <AppIcon name="terminal" />
@@ -50,7 +51,7 @@ defineExpose({ stage })
         <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
           {{ t.environment.shellClose.reopen }}
         </button>
-        <PaneActions :pane="pane" beside />
+        <PaneActions ref="actions" :pane="pane" beside />
       </div>
     </header>
     <div class="frame">

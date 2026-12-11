@@ -222,7 +222,7 @@ describe('Sessions', () => {
     vi.useFakeTimers()
     try {
       await mainView.showFile('a.md')
-      drag.treeSessionDragStarted()
+      drag.contentDragStarted()
       vi.advanceTimersByTime(1)
       expect(drag.zonesShown).toBe(true)
       drag.dropAtEdge({ pane: 'p1', edge: 'right' }, { sessionId: sid('b') })
@@ -230,7 +230,7 @@ describe('Sessions', () => {
       expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'b' })
       // Dieselbe Session noch einmal: Ihr Feld wird aktiv, es entsteht kein zweites.
       mainView.activate('p1')
-      drag.treeSessionDragStarted()
+      drag.contentDragStarted()
       vi.advanceTimersByTime(1)
       drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { sessionId: sid('b') })
       expect(mainView.panes).toHaveLength(2)

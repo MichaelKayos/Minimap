@@ -28,6 +28,13 @@ describe('Breite der Seitenleiste (session-baum-seitenleiste/42)', () => {
     expect(stepWidth(396, 'ArrowRight', false, 800)).toBe(400)
   })
 
+  it('verbreitert die rechte Leiste mit Pfeil links bis zu ihrer Grenze', () => {
+    const right = { side: 'right', max: 320 } as const
+    expect(stepWidth(300, 'ArrowLeft', true, 900, right)).toBe(320)
+    expect(stepWidth(300, 'ArrowRight', false, 900, right)).toBe(284)
+    expect(stepWidth(300, 'End', false, 900, right)).toBe(320)
+  })
+
   it('Home, End und Enter springen an den Anfang, ans Ende und zur Voreinstellung', () => {
     expect(stepWidth(300, 'Home', false, 1600)).toBe(200)
     expect(stepWidth(300, 'End', false, 1600)).toBe(480)

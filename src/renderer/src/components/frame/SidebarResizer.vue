@@ -4,44 +4,46 @@ import { DEFAULT_WIDTH, MIN_WIDTH, maxWidthFor, stepWidth } from '../../frame/si
 import { useSidebarStore } from '../../stores/sidebar'
 
 /**
- * Der Griff am rechten Rand der Seitenleiste: ziehen, mit Pfeiltasten verstellen
+ * Der Griff zwischen Seitenleiste und Arbeitsbereich: ziehen, mit Pfeiltasten verstellen
  * (Umschalt: große Schritte, Pos1/Ende: Grenzen, Enter: Voreinstellung) oder per
- * Doppelklick zurücksetzen. Er sitzt am rechten Rand des Elternelements, das
+ * Doppelklick zurücksetzen. Er sitzt am inneren Rand des Elternelements, das
  * `position: relative` haben muss, und ragt 5 px in den Hauptbereich.
  * Wie `SplitDivider` nimmt er beim Klicken keinen Fokus weg.
  */
-defineProps<{
+const props = defineProps<{
   label: string
   title: string
+  right?: boolean
   /** Die Breite als Satz für Screenreader, etwa „252 Pixel“. */
   valueText: (px: number) => string
 }>()
 
 const sidebar = useSidebarStore()
+const panel = computed(() => (props.right ? sidebar.right : sidebar))
 const handle = ref<HTMLElement>()
 const dragging = ref(false)
 let startX = 0
 let startWidth = 0
 let moved = false
 
-const max = computed(() => maxWidthFor(sidebar.windowWidth))
+const max = computed(() => (props.right ? sidebar.rightMax : maxWidthFor(sidebar.windowWidth)))
 
 function start(event: PointerEvent): void {
   if (event.button !== 0 || !event.isPrimary) return
   handle.value!.setPointerCapture(event.pointerId)
   startX = event.clientX
-  startWidth = sidebar.shown
+  startWidth = panel.value.shown
   moved = false
   dragging.value = true
 }
 
 const widthAt = (event: PointerEvent): number =>
-  Math.min(max.value, Math.max(MIN_WIDTH, startWidth + event.clientX - startX))
+  Math.min(max.value, Math.max(MIN_WIDTH, startWidth + (event.clientX - startX) * (props.right ? -1 : 1)))
 
 function move(event: PointerEvent): void {
   if (!dragging.value || (!moved && event.clientX === startX)) return
   moved = true
-  sidebar.preview(widthAt(event))
+  panel.value.preview(widthAt(event))
 }
 
 function end(event?: PointerEvent): void {
@@ -50,18 +52,21 @@ function end(event?: PointerEvent): void {
   // Ein abgebrochenes Ziehen (`pointercancel`, Verlust des Zeigers) merkt, was zuletzt zu sehen war.
   // Ein Klick ohne Bewegung speichert nichts: sonst würde die nur begrenzt gezeigte Breite zur gespeicherten.
   if (!moved) return
-  sidebar.save(event?.type === 'pointerup' ? widthAt(event) : sidebar.width)
+  panel.value.save(event?.type === 'pointerup' ? widthAt(event) : panel.value.width)
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const next = stepWidth(sidebar.shown, event.key, event.shiftKey, sidebar.windowWidth)
+  const next = stepWidth(panel.value.shown, event.key, event.shiftKey, sidebar.windowWidth, {
+    side: props.right ? 'right' : 'left',
+    max: max.value
+  })
   if (next === undefined) return
   event.preventDefault()
-  if (event.key === 'Enter') sidebar.save(next)
-  else sidebar.saveSoon(next)
+  if (event.key === 'Enter') panel.value.save(next)
+  else panel.value.saveSoon(next)
 }
 
-const reset = (): void => sidebar.save(DEFAULT_WIDTH)
+const reset = (): void => panel.value.save(DEFAULT_WIDTH)
 
 // Endet das Ziehen, weil die Seitenleiste verschwindet, kommt kein Loslassen mehr an.
 onBeforeUnmount(() => end())
@@ -71,17 +76,17 @@ onBeforeUnmount(() => end())
   <div
     ref="handle"
     class="resizer"
-    :class="{ dragging }"
+    :class="{ dragging, right }"
     role="separator"
     tabindex="0"
     aria-orientation="vertical"
-    aria-controls="environment-explorer"
+    :aria-controls="right ? 'environment-right-sidebar' : 'environment-explorer'"
     :aria-label="label"
     :title="title"
-    :aria-valuenow="sidebar.shown"
+    :aria-valuenow="panel.shown"
     :aria-valuemin="MIN_WIDTH"
     :aria-valuemax="max"
-    :aria-valuetext="valueText(sidebar.shown)"
+    :aria-valuetext="valueText(panel.shown)"
     @pointerdown="start"
     @mousedown.prevent
     @pointermove="move"
@@ -106,6 +111,12 @@ onBeforeUnmount(() => end())
   touch-action: none;
   /* Der Griff liegt über dem Rand des Hauptbereichs. */
   z-index: 2;
+}
+
+.resizer.right {
+  right: auto;
+  left: -5px;
+  transform: scaleX(-1);
 }
 
 /*

@@ -261,6 +261,7 @@ export type Step =
   | { type: 'lock-pane'; pane: PaneId; locked: boolean }
   /** Schließen auf Wunsch des Nutzers, auch beim erneuten Prüfen nach einer Rückfrage. */
   | { type: 'close-pane'; pane: PaneId }
+  | { type: 'move-to-sidebar'; pane: PaneId }
   | { type: 'detail'; content: Content }
   | { type: 'workspace' }
   /** Zurück zum Raster: Die Anordnung bleibt behalten; ohne Anordnung geht das Vollbild (`leave`). */
@@ -372,11 +373,24 @@ function restore(frame: Frame, target: View): Frame {
   return settle({ ...plain, paneCount: count }, { ...target, layout })
 }
 
+/** Gibt den Platz frei, auch wenn das Feld gerade hinter einer anderen Ansicht wartet. */
+function movePaneToSidebar(frame: Frame, pane: PaneId): Frame {
+  const layout = retainedLayoutOf(frame)
+  const moving = layout && layouts.paneById(layout, pane)
+  if (!moving || moving.locked) return frame
+  const parked = frame.parked && layouts.close(frame.parked, pane)
+  if (frame.view.kind === 'detail' && frame.view.layout.active === pane)
+    return apply({ ...frame, parked }, { type: 'close', pane })
+  if (frame.view.kind !== 'open') return { ...frame, parked }
+  return apply(frame, frame.view.layout.root.kind === 'pane' ? { type: 'leave' } : { type: 'close', pane })
+}
+
 /**
  * Der nächste Stand nach einem Schritt. Reine Funktion: `navigate` rechnet
  * erst alle Schritte durch, fragt dann die Wächter und setzt den Stand einmal.
  */
 export function advance(frame: Frame, step: Step): Frame {
+  if (step.type === 'move-to-sidebar') return movePaneToSidebar(frame, step.pane)
   if (step.type === 'close-pane') {
     const layout = layoutOf(frame.view)
     const pane = layout && layouts.paneById(layout, step.pane)

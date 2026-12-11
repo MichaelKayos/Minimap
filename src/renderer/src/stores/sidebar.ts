@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { SidebarTab } from '../../../shared/contract/app'
-import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../frame/sidebar-width'
+import { DEFAULT_WIDTH, drawerWidth, MAX_ABS_WIDTH, MIN_WIDTH, maxWidthFor, shownWidth } from '../frame/sidebar-width'
 import { useDomEvent } from '../composables/use-dom-event'
 import { followOnce } from '../composables/use-followers'
+import { useDrawerStore } from './drawer'
 import { useSettingsStore } from './settings'
 
 /** Wartezeit, bis Tastenschritte gespeichert werden. */
@@ -15,24 +16,49 @@ const SAVE_DELAY_MS = 400
  */
 export const useSidebarStore = defineStore('sidebar', () => {
   const settings = useSettingsStore()
-  /** Die gewählte Breite; das schmale Fenster kürzt nur, was `shown` liefert. Beim Ziehen noch nicht gemerkt. */
-  const width = ref(DEFAULT_WIDTH)
+  const drawer = useDrawerStore()
   /** Eingeklappt im breiten Fenster; im schmalen gilt stattdessen die Schublade (`drawer.ts`). */
   const collapsed = computed(() => settings.values.sidebarCollapsed)
   const windowWidth = ref(window.innerWidth)
   /** Der gewählte Reiter je Ordner; was der Nutzer nicht gewählt hat, ist der Explorer. */
   const tabs = computed(() => settings.values.sidebarTabs)
-  const shown = computed(() => shownWidth(width.value, windowWidth.value))
-  let timer: ReturnType<typeof setTimeout> | undefined
+  function widthControl(key: 'sidebarWidth' | 'rightSidebarWidth', displayed: (width: number) => number) {
+    const width = ref(settings.values[key] ?? DEFAULT_WIDTH)
+    const shown = computed(() => displayed(width.value))
+    let timer: ReturnType<typeof setTimeout> | undefined
 
-  const clamp = (px: number): number => Math.min(MAX_ABS_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
-  // Die gemerkte Breite, auch aus anderen Fenstern; beim Ziehen gilt bis zum Loslassen die Vorschau.
-  watch(
-    () => settings.values.sidebarWidth,
-    (next) => {
-      if (next !== null) width.value = clamp(next)
+    watch(
+      () => settings.values[key],
+      (next) => (width.value = next ?? DEFAULT_WIDTH)
+    )
+
+    function preview(px: number): void {
+      width.value = Math.min(MAX_ABS_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
     }
-  )
+
+    function save(px: number): void {
+      clearTimeout(timer)
+      preview(px)
+      settings.set(key, width.value)
+    }
+
+    function saveSoon(px: number): void {
+      preview(px)
+      clearTimeout(timer)
+      timer = setTimeout(() => save(width.value), SAVE_DELAY_MS)
+    }
+
+    return { width, shown, preview, save, saveSoon }
+  }
+
+  const left = widthControl('sidebarWidth', (width) => shownWidth(width, windowWidth.value))
+  const rightMax = computed(() => {
+    if (drawer.narrow) return Math.max(MIN_WIDTH, drawerWidth(MAX_ABS_WIDTH, windowWidth.value))
+    const leftWidth = collapsed.value ? 0 : left.shown.value
+    // Neben beiden Leisten bleibt Platz für den Arbeitsbereich.
+    return Math.max(MIN_WIDTH, Math.min(maxWidthFor(windowWidth.value), windowWidth.value - leftWidth - 320))
+  })
+  const right = reactive(widthControl('rightSidebarWidth', (width) => Math.min(width, rightMax.value)))
 
   /** Folgt der Breite des Fensters; mit dem Besitzer meldet sich der Zuhörer ab (technik/179). */
   const follow = followOnce(() => {
@@ -51,30 +77,10 @@ export const useSidebarStore = defineStore('sidebar', () => {
     settings.set('sidebarTabs', { ...tabs.value, [folder]: tab })
   }
 
-  /** Zeigt die Breite, ohne sie zu merken: beim Ziehen. */
-  function preview(px: number): void {
-    width.value = clamp(px)
-  }
-
-  /** Merkt die Breite sofort. */
-  function save(px: number): void {
-    clearTimeout(timer)
-    timer = undefined
-    width.value = clamp(px)
-    settings.set('sidebarWidth', width.value)
-  }
-
-  /** Merkt die Breite etwas später, für Tastenschritte hintereinander. */
-  function saveSoon(px: number): void {
-    preview(px)
-    clearTimeout(timer)
-    timer = setTimeout(() => save(width.value), SAVE_DELAY_MS)
-  }
-
   /** Klappt die Seitenleiste ein oder aus und merkt es. */
   function setCollapsed(next: boolean): void {
     settings.set('sidebarCollapsed', next)
   }
 
-  return { width, collapsed, setCollapsed, tabOf, setTab, windowWidth, shown, follow, preview, save, saveSoon }
+  return { ...left, right, rightMax, collapsed, setCollapsed, tabOf, setTab, windowWidth, follow }
 })

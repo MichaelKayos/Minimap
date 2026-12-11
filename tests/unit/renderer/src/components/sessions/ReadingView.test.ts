@@ -122,11 +122,11 @@ describe('ReadingView', () => {
       expect(status.text()).toBe('Kopiert. Füge es im Terminal ein.')
     })
 
-    it('sagt bei einer Host-App, dass es kein Übernehmen gibt', async () => {
+    it('zeigt bei einer Host-App nur den Lesehinweis ohne Anleitung zur Übernahme', async () => {
       const { wrapper } = await open(history, {}, { location: 'terminal', hostApp: 'vscode' })
       expect(wrapper.get('.handover .place').text()).toBe('In VS Code')
       expect(wrapper.find('.handover button.copy').exists()).toBe(false)
-      expect(wrapper.get('.handover details').text()).toContain('Übernehmen geht nur aus einem Terminal')
+      expect(wrapper.find('.handover details').exists()).toBe(false)
     })
 
     it('hat sonst keinen Hinweis', async () => {

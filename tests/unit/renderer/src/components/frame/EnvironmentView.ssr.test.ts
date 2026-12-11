@@ -43,9 +43,9 @@ describe('EnvironmentView', () => {
   it('zeigt Seitenleiste, Raster beim Laden und Fußzeile; Knopf und Ordner trägt die Titelzeile', async () => {
     const html = await render()
     // Die frühere Kopfzeile ist in die Titelzeile gewandert (TitleBar.vue in App.vue, app-rahmen/28).
-    expect(html).toMatch(
-      /^<div class="environment" style="--sidebar-width:\d+px;--drawer-width:\d+px;"> <aside id="environment-explorer" class="explorer" aria-label="[^"]+" tabindex="-1">/
-    )
+    expect(html).toMatch(/^<div class="environment" style="[^"]*--right-sidebar-width:\d+px;/)
+    expect(html).toContain('<aside id="environment-explorer" class="explorer"')
+    expect(html).toMatch(/<aside id="environment-right-sidebar"[^>]*style="display:none;"/)
     expect(html).not.toContain('<header class="app-header">')
     expect(html).not.toContain('sidebar-toggle')
     expect(html).not.toContain('sidebar-scrim')
@@ -87,7 +87,7 @@ describe('EnvironmentView', () => {
     // Ohne Anordnung keine Felder; das Terminal der neuen Session gibt es nur beim Start.
     expect(html).not.toContain('layout-area')
     expect(html).not.toContain('class="fullscreen')
-    expect(html).toContain('<div class="parking" inert> </div> </div> </main>')
+    expect(html).toContain('</main> <div class="parking" inert> </div>')
     expect(html).toMatch(
       /<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/
     )
@@ -144,8 +144,9 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('context-top')
     expect(html).toContain('class="view-row" aria-current="page"> <span class="name truncate">Workspace</span>')
     expect(html).toMatch(
-      /<div class="arrangement" role="group" aria-label="Workspace"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane terminal-surface">/
+      /<div class="arrangement" role="group" aria-label="Workspace"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage">/
     )
+    expect(html).toContain('</main> <div class="parking" inert> <div class="pane terminal-surface">')
     // Ein Feld allein: kein ✕, kein Teiler, nicht hervorgehoben.
     expect(html).not.toContain('close-pane')
     expect(html).not.toContain('data-divider')
@@ -169,7 +170,7 @@ describe('EnvironmentView', () => {
     terminals.builds.set(sid('a'), running)
     let html = await render()
     expect(html).toMatch(
-      /<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
+      /<div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
     )
 
     void mainView.navigate({

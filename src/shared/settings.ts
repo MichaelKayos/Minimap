@@ -30,6 +30,11 @@ export const SESSION_TREE_COLLAPSED_MAX = 300
 const listOf = <S extends v.GenericSchema>(entry: S) => v.pipe(v.array(entry), v.maxLength(MAX_ENTRIES))
 const perFolder = <S extends v.GenericSchema>(entry: S) => v.pipe(v.record(folder, entry), v.maxEntries(MAX_ENTRIES))
 
+const sidebarWidth = v.optional(
+  v.nullable(v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))),
+  null
+)
+
 /** Die Liste: Schlüssel in `settings.json` → Schema mit Vorgabe (`v.optional(schema, vorgabe)`). */
 export const SETTINGS = {
   /** „Automatisch speichern“ (Menü Datei). */
@@ -37,10 +42,8 @@ export const SETTINGS = {
   /** Die Sprache aus dem Menü; `system`: wie das System. */
   language: v.optional(v.picklist(['system', 'de', 'en']), 'system'),
   /** Die gezogene Breite der Seitenleiste in ganzen Pixeln; `null`: keine gewählt. */
-  sidebarWidth: v.optional(
-    v.nullable(v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))),
-    null
-  ),
+  sidebarWidth,
+  rightSidebarWidth: sidebarWidth,
   /** Seitenleiste im breiten Fenster eingeklappt (app-rahmen/31). */
   sidebarCollapsed: v.optional(v.boolean(), false),
   /** Der zuletzt gewählte Reiter der Seitenleiste je Ordner (technik/144). */
