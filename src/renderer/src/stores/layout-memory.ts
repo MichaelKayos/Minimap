@@ -1,16 +1,22 @@
 import { defineStore } from 'pinia'
 import * as v from 'valibot'
-import { watch } from 'vue'
-import { storedLayout } from '../../../shared/contract/stored-layout'
+import { shallowRef, watch } from 'vue'
+import { storedLayout, type StoredLayout } from '../../../shared/contract/stored-layout'
 import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { resolveWith, toStored } from '../frame/layout-memory'
+import type { Layout } from '../frame/layout'
 import { reportError } from '../errors/report-error'
 import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
 import { isReadOnly } from './terminals'
 import { useViewStore } from './view'
+
+interface LayoutOwner {
+  ready: Promise<unknown>
+  isUnnamed(): boolean
+}
 
 /**
  * Merkt sich die Anordnung je Umgebung (app-rahmen/43): lädt sie beim Öffnen
@@ -23,7 +29,9 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   const view = useViewStore()
   const sessions = useSessionsStore()
   const shells = useShellsStore()
+  const remembered = shallowRef<StoredLayout | null>(null)
   let loaded = false
+  let canWrite = false
   /** Was zuletzt an den Hauptprozess ging oder in der Datei steht, als JSON: Gleiches geht nicht noch einmal. */
   let sent = JSON.stringify(null)
 
@@ -45,9 +53,8 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   /** Ob schon gemeldet ist, dass die Anordnung nicht in die Datei passt: einmal je Fenster. */
   let tooLargeReported = false
 
-  function save(): void {
-    if (!loaded) return
-    const arrangement = view.arrangement
+  function capture(arrangement: Layout | undefined): void {
+    if (!canWrite || (!loaded && !arrangement)) return
     const stored = arrangement ? (toStored(arrangement) ?? null) : null
     // Mehr, als die Datei annimmt (`MAX_STORED_PANES`): Der Hauptprozess wiese es ab. Die gemerkte bleibt.
     if (stored && !v.is(storedLayout, stored)) {
@@ -58,25 +65,47 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     const json = JSON.stringify(stored)
     if (json === sent) return
     sent = json
+    remembered.value = stored
     api.app.setLayout(stored)
   }
 
-  async function load(): Promise<void> {
+  async function readRemembered(): ReturnType<typeof api.app.layout> {
     const found = await api.app.layout()
+    remembered.value = found?.layout ?? null
+    sent = JSON.stringify(remembered.value)
+    canWrite = true
+    return found
+  }
+
+  async function load(owner: LayoutOwner | undefined, read: ReturnType<typeof api.app.layout>): Promise<void> {
+    const found = await read
+    await owner?.ready
     if (!found) return
-    // Fällt beim Laden alles weg, verschwindet auch der Eintrag in der Datei.
-    sent = JSON.stringify(found.layout)
+    if (owner && !owner.isUnnamed()) return
     const list = await sessionList()
     // Felder mit Shells kommen nach dem Neuladen zurück, wenn das Fenster die Shell noch hat (terminal/48).
     const kept = await shells.restore()
+    if (owner && !owner.isUnnamed()) return
     view.offerRemembered(found.layout, resolveWith(list, isReadOnly, { missing: new Set(found.missing), shells: kept }))
   }
 
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */
-  const follow = followOnce(() => {
+  let owner: LayoutOwner | undefined
+  let readReady = Promise.resolve()
+  const start = followOnce(() => {
+    loaded = false
+    canWrite = false
+    const save = (): void => {
+      if (!owner || owner.isUnnamed()) capture(view.arrangement)
+    }
     // Im Scope des Besitzers: Mit ihm endet das Merken.
     watch(() => view.arrangement, save)
-    void load()
+    const read = readRemembered()
+    readReady = read.then(
+      () => undefined,
+      () => undefined
+    )
+    void load(owner, read)
       .catch((error: unknown) => reportError('Anordnung laden', error))
       .finally(() => {
         loaded = true
@@ -85,5 +114,11 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     return []
   })
 
-  return { follow }
+  function follow(selected?: LayoutOwner): Promise<void> {
+    owner = selected
+    start()
+    return readReady
+  }
+
+  return { remembered, capture, follow }
 })

@@ -141,7 +141,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openIds.value = openIds.value.filter((id) => id !== sessionId)
     // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
     const pane = view.paneOfTerminal(sessionId)
-    if (pane === undefined) return
+    if (pane === undefined || view.keepMissing([pane])) return
     void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' }, { ask: false })
   }
 
@@ -246,7 +246,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function syncWithSessions(sessions: Session[]): void {
     followRenamed(sessions)
     // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt, die Shells des Fensters auch.
-    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true, shells: useShellsStore().ids }))
+    const durable = view.parked?.fixed || view.parked?.durable
+    view.refreshParked(
+      resolveWith(sessions, (session) => isReadOnly(session) || (!!durable && !openIds.value.includes(session.id)), {
+        keepUnknown: true,
+        shells: useShellsStore().ids
+      })
+    )
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
@@ -297,6 +303,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
     const session = renamed ?? sessions.find(({ id }) => id === reading)
     if (!session) return leaveGone(pane, reading, sessions, previous)
+    if (session.archived && view.keepMissing([pane])) return
     // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
     if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
     moveReading(pane, session, !!renamed)
@@ -326,8 +333,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
     if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
-    else if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
-    else back()
+    else if (!view.keepMissing([pane])) {
+      if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
+      else back()
+    }
   }
 
   /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */

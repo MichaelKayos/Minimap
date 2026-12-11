@@ -9,6 +9,7 @@ import {
   panes as panesOf,
   setShare,
   setShares,
+  withoutResolvedContent,
   type Content,
   type Edge,
   type Layout,
@@ -289,9 +290,9 @@ export const useViewStore = defineStore('view', () => {
    * Die gemerkte Anordnung der Umgebung steht bereit (`layouts.json`), mit neuen
    * IDs. Hat das Fenster inzwischen schon eine, bleibt es bei der.
    */
-  function offerRemembered(stored: StoredLayout, resolve: Resolve): void {
+  function offerRemembered(stored: StoredLayout, resolve: Resolve, durable = false): void {
     if (arrangement.value) return
-    const restored = fromStored(stored, paneCount + 1, resolve)
+    const restored = fromStored(stored, paneCount + 1, resolve, durable)
     paneCount += storedPaneCount(stored)
     parked.value = restored
   }
@@ -539,10 +540,27 @@ export const useViewStore = defineStore('view', () => {
     refreshParked((content) => (content.kind === 'file' && gone(content.path) ? undefined : content))
     const deleted = panes.value.filter(({ content }) => content?.kind === 'file' && gone(content.path))
     if (!deleted.length) return
+    if (keepMissing(deleted.map(({ id }) => id))) return
     const steps: Step[] = deleted.map(({ id }) => ({ type: 'close', pane: id }))
     // Das letzte Feld schließt nicht (`close`): Waren alle gelöscht, geht das Vollbild.
     if (deleted.length === panes.value.length) steps.push({ type: 'leave' })
     void navigate(steps as NavigationStep[], { ask: false })
+  }
+
+  /** Eine automatisch verschwundene Ressource lässt einen dauerhaften Platz frei. */
+  function keepMissing(panes: readonly PaneId[]): boolean {
+    const current = layout.value
+    if (!current?.fixed && !current?.durable) return false
+    changeLayout((layout) => panes.reduce(withoutResolvedContent, layout))
+    return true
+  }
+
+  /** Eine gespeicherte Ansicht behält auch in freier Aufteilung ihre Plätze. */
+  function retainWorkspaceSlots(): void {
+    const durable = (layout: Layout): Layout => (layout.durable ? layout : { ...layout, durable: true })
+    if (parked.value) parked.value = durable(parked.value)
+    else changeLayout(durable)
+    restorations.value += 1
   }
 
   /** Etwas schwebt über einer Randzone, oder mit `undefined` nicht mehr. */
@@ -607,6 +625,8 @@ export const useViewStore = defineStore('view', () => {
     fillPane,
     splitAt,
     closeDeletedFiles,
+    keepMissing,
+    retainWorkspaceSlots,
     side,
     measured,
     /** Nur zum Lesen: Ändern gehen `toggleMaximized` und `restore`. */
