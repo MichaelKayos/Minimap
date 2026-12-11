@@ -396,6 +396,18 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(main.arrangement).toBe(workspace)
   })
 
+  it('markiert Karten, wenn die gelesenen Einstellungen keine Darstellungswahl enthalten', async () => {
+    const { wrapper, api } = await view()
+    const stored = settingDefaults()
+    Reflect.deleteProperty(stored, 'sessionsLayout')
+    api.settings.all.mockResolvedValue(stored)
+    useSettingsStore().follow()
+    await flushPromises()
+    expect(wrapper.find('.sessions-table').exists()).toBe(false)
+    expect(wrapper.get('.view-switch button:first-child').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('.view-switch button:last-child').attributes('aria-pressed')).toBe('false')
+  })
+
   it('merkt die Tabelle und behält die Kacheln beim Umschalten', async () => {
     const { wrapper, api } = await view()
     useSettingsStore().follow()
