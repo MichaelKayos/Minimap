@@ -302,7 +302,8 @@ defineExpose({
 .raster {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
-  grid-auto-rows: minmax(240px, auto);
+  /* Alle Zeilen so hoch wie die höchste Kachel: Die Karte „Neue Session“ gibt die erste vor, die anderen folgen. */
+  grid-auto-rows: minmax(240px, 1fr);
   align-content: start;
   gap: 14px;
   padding-bottom: 36px;
