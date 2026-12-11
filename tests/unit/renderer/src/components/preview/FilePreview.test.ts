@@ -1,10 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { effectScope, nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
 import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
 import { worker } from './file-preview-worker.testutil'
 import { open, text } from './file-preview.testutil'
@@ -55,6 +57,28 @@ describe('FilePreview', () => {
   })
 
   describe('Kopfzeile und Umschalter', () => {
+    it('verschiebt die Datei über das vorhandene Kopfmenü im selben Feld', async () => {
+      const { wrapper, api } = await open(text('x'))
+      const view = useViewStore()
+      await view.navigate({ type: 'open', content: { kind: 'file', path: 'docs/notiz.txt' }, edge: 'right' })
+      await view.navigate({ type: 'split', content: { kind: 'file', path: 'zweite.txt' }, edge: 'right' })
+      const [source, target] = view.panes
+      const scope = effectScope()
+      scope.run(() => useEntryMenuStore().follow())
+      await wrapper.get('button.more').trigger('click')
+      expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ paneLayout: 'free' }))
+      api.emit('explorer.paneLayoutChosen', { path: 'docs/notiz.txt', action: 'move' })
+      await flushPromises()
+      const dialog = wrapper.get('dialog.move-pane-dialog')
+      const [destination, edge] = dialog.findAll('select')
+      await destination!.setValue(target!.id)
+      await edge!.setValue('right')
+      await dialog.get('form').trigger('submit')
+      expect(view.panes).toEqual([target, source])
+      expect(view.activePane).toBe(source?.id)
+      scope.stop()
+    })
+
     it('zeigt Namen und Pfad der Datei', async () => {
       const { wrapper } = await open(text('x'), { path: 'docs/unter/notiz.txt' })
       expect(wrapper.get('h1.name').text()).toBe('notiz.txt')

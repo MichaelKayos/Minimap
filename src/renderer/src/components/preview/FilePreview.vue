@@ -16,7 +16,7 @@ import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../frame/pane-slots'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
-import { fileMention, visibleName } from '../../terminal/mention'
+import { visibleName } from '../../terminal/mention'
 import type { CanvasMode } from '../../canvas/notice'
 import { createEditorSession } from '../../composables/use-editor-session'
 import type { Notice } from '../../composables/use-edit-model'
@@ -41,11 +41,10 @@ import {
 import { jumpScroll, type CaretSpot } from '../../preview/line-target'
 import { createRenderer } from '../../preview/renderer'
 import { useEditingStore } from '../../stores/editing'
-import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
-import AppIcon from '../ui/AppIcon.vue'
+import FilePaneMenu from './FilePaneMenu.vue'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
@@ -78,7 +77,6 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
-const entryMenu = useEntryMenuStore()
 const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
 const mainView = useViewStore()
@@ -326,16 +324,7 @@ onBeforeUnmount(() => {
         </div>
         <SplitSessionButton :pane="pane" />
         <MaximizeButton v-if="pane !== undefined" :pane="pane" />
-        <button
-          type="button"
-          class="button more"
-          :title="t.files.preview.more"
-          :aria-label="t.files.preview.more"
-          aria-haspopup="menu"
-          @click="entryMenu.showEntryMenu(path, fileMention(path), false, { pane })"
-        >
-          <AppIcon name="more" />
-        </button>
+        <FilePaneMenu :path="path" :pane="pane" />
         <PaneCloseButton :pane="pane" :show-close="!!split" class="quiet square close" @close="leave('close')" />
       </div>
     </header>
