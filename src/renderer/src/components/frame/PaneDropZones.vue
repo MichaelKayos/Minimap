@@ -12,16 +12,13 @@
 import { computed } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
-import { useMessages } from '../../composables/use-i18n'
 import type { Edge } from '../../frame/layout'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
-import DropPreview from './DropPreview.vue'
 
 const props = defineProps<{ pane: PaneId }>()
 const drag = useDragStore()
 const mainView = useViewStore()
-const t = useMessages()
 const edges: Edge[] = ['left', 'right', 'top', 'bottom']
 
 /** Die Zone, über der gerade etwas schwebt, falls sie zu diesem Feld gehört. */
@@ -61,13 +58,6 @@ function dropped(event: DragEvent, edge: Edge): void {
       @dragleave="leave($event, edge)"
       @drop="dropped($event, edge)"
     ></div>
-    <DropPreview
-      v-if="hovered"
-      class="zone-target"
-      :class="hovered"
-      :data-target="hovered"
-      :label="t.environment.split.zone[hovered]"
-    />
   </div>
 </template>
 
@@ -96,19 +86,5 @@ function dropped(event: DragEvent, edge: Edge): void {
 }
 .zone.bottom {
   inset: 75% 25% 0;
-}
-
-/* Die Vorschau: Hier entstünde das neue Feld, die Hälfte des geteilten. */
-.zone-target.left {
-  inset: 0 50% 0 0;
-}
-.zone-target.right {
-  inset: 0 0 0 50%;
-}
-.zone-target.top {
-  inset: 0 0 50%;
-}
-.zone-target.bottom {
-  inset: 50% 0 0;
 }
 </style>

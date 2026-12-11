@@ -17,7 +17,6 @@ import {
   paneOfSession,
   panes,
   replace,
-  rootShare,
   sameShape,
   setShare,
   setShares,
@@ -305,13 +304,6 @@ describe('der äußere Rand (app-rahmen/38)', () => {
   it('eine schon vergebene ID ändert nichts', () => {
     const layout = single('p1')
     expect(insertRoot(layout, 'right', 'p1')).toBe(layout)
-  })
-
-  it('rootShare: der Anteil, den die Vorschau zeigt', () => {
-    const two = split(single('p1'), 'p1', 'right', 'p2')
-    expect(rootShare(single('p1'), 'left')).toBe(50)
-    expect(rootShare(two, 'right')).toBeCloseTo(100 / 3)
-    expect(rootShare(two, 'top')).toBe(50)
   })
 })
 

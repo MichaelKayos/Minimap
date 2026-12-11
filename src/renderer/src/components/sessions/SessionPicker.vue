@@ -132,19 +132,19 @@ function cardTitle(session: Session): string {
 function dragStart(event: DragEvent, session: Session): void {
   if (unavailable(session) || !event.dataTransfer) return event.preventDefault()
   startSessionDrag(event.dataTransfer, session.id)
-  drag.sessionDragStarted()
+  drag.sessionDragStarted({ sessionId: session.id })
 }
 
 function dragShellStart(event: DragEvent, shell: ShellEntry): void {
   if ((!fixed.value && !drag.shellAvailable(shell.id)) || !event.dataTransfer) return event.preventDefault()
   startShellDrag(event.dataTransfer, shell.id)
-  drag.sessionDragStarted()
+  drag.sessionDragStarted({ shellId: shell.id })
 }
 
 function dragNewStart(event: DragEvent, card: { what: NewKind; blocked: boolean }): void {
   if (card.blocked || !event.dataTransfer) return event.preventDefault()
   startNewDrag(event.dataTransfer, card.what)
-  drag.sessionDragStarted()
+  drag.sessionDragStarted({ fresh: card.what })
 }
 
 async function pick(next: PickerChoice): Promise<void> {

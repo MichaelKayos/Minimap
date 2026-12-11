@@ -227,7 +227,7 @@ function dragStarted(row: TreeRow, event: DragEvent): void {
   const shell = shellOf(row.node)
   if (shell && mainView.arrangement?.fixed && event.dataTransfer) {
     startShellDrag(event.dataTransfer, shell.shell.id)
-    drag.treeSessionDragStarted()
+    drag.treeSessionDragStarted({ shellId: shell.shell.id })
     return
   }
   const session = sessionOf(row.node)
@@ -238,7 +238,7 @@ function dragStarted(row: TreeRow, event: DragEvent): void {
   hideTip()
   if (toEdge) {
     startSessionDrag(event.dataTransfer, session.id)
-    drag.treeSessionDragStarted()
+    drag.treeSessionDragStarted({ sessionId: session.id })
   }
   event.dataTransfer.effectAllowed = toEdge && toLink ? 'linkMove' : toEdge ? 'move' : 'link'
 }

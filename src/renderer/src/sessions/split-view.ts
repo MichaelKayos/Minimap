@@ -165,21 +165,6 @@ export function edgeAt(box: Box, point: { x: number; y: number }, band = EDGE_BA
   return distance < band ? edge : undefined
 }
 
-/** Der Teil von `box` an der Seite `edge`, der `share` Prozent groß ist: dort entstünde das neue Feld. */
-export function partAt(box: Box, edge: Edge, share = 50): Box {
-  const part = share / 100
-  switch (edge) {
-    case 'left':
-      return { ...box, width: box.width * part }
-    case 'right':
-      return { ...box, x: box.x + box.width * (1 - part), width: box.width * part }
-    case 'top':
-      return { ...box, height: box.height * part }
-    case 'bottom':
-      return { ...box, y: box.y + box.height * (1 - part), height: box.height * part }
-  }
-}
-
 /** Ein Rechteck als Stil für `position: absolute`. */
 export function boxStyle(box: Box): Record<'left' | 'top' | 'width' | 'height', string> {
   return { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` }

@@ -481,6 +481,21 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
     expect(mainView.panes).toHaveLength(2)
   })
 
+  it('stellt nach Abbruch das vergrößerte Feld wieder her und lässt es nach einem Verschieben normal', async () => {
+    await twoPanes()
+    mainView.toggleMaximized('p2')
+    paneDragStarted('p2')
+    drag.fileDragEnded()
+    expect(mainView.maximized).toBe('p2')
+    expect(mainView.activePane).toBe('p2')
+
+    paneDragStarted('p2')
+    drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { pane: 'p2' })
+    expect(mainView.maximized).toBeUndefined()
+    expect(mainView.activePane).toBe('p2')
+    expect(mainView.panes[0]?.id).toBe('p2')
+  })
+
   it('eine Datei oder Session, die schon in einem Feld steht, verschiebt dieses Feld, statt ein zweites zu öffnen', async () => {
     await twoPanes()
     dragStarted('file')

@@ -255,12 +255,6 @@ export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Con
   return { ...layout, root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
 }
 
-/** Welchen Anteil ein neues Feld am äußeren Rand `edge` bekäme, in Prozent (für die Vorschau). */
-export function rootShare(layout: Layout, edge: Edge): number {
-  const { root } = layout
-  return root.kind === 'split' && root.direction === directionOf(edge) ? 100 / (root.children.length + 1) : 50
-}
-
 /**
  * Die kleinste Breite (`row`) oder Höhe (`column`) eines Teilbaums in Pixeln:
  * Nebeneinander addieren sich die Felder, quer dazu zählt das größte.

@@ -24,6 +24,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
   let grabbed = false
   /** Ob dieser Griff ein Ziehen begonnen hat und es noch nicht endete. */
   let dragging = false
+  let focused: HTMLElement | undefined
 
   return computed(() => {
     const id = pane()
@@ -41,6 +42,8 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
         if (!grabbed || !event.dataTransfer || event.target !== event.currentTarget) return event.preventDefault()
         startPaneDrag(event.dataTransfer, id)
         dragging = true
+        const active = document.activeElement
+        focused = view.maximized === id && active instanceof HTMLElement ? active : undefined
         drag.paneDragStarted(id)
       },
       onDragend(): void {
@@ -48,6 +51,8 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
         if (!dragging) return
         dragging = false
         drag.fileDragEnded()
+        if (view.maximized === id && focused?.isConnected) focused.focus({ preventScroll: true })
+        focused = undefined
       }
     }
   })
