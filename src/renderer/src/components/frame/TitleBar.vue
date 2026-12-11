@@ -24,6 +24,7 @@ import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import { historyShortcut } from '../../frame/history-keys'
 import { useMessages } from '../../composables/use-i18n'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewHistoryStore } from '../../stores/view-history'
@@ -36,6 +37,7 @@ defineProps<{ environment?: Environment | undefined }>()
 const t = useMessages()
 const drawer = useDrawerStore()
 const sidebar = useSidebarStore()
+const attention = useInboxAttentionStore()
 const viewHistory = useViewHistoryStore()
 /** Unter macOS steht das Menü in der Menüleiste des Systems, links die Ampel. */
 const mac = api.host.id === 'darwin'
@@ -148,6 +150,9 @@ if (!mac) {
     </div>
     <div v-if="environment" class="main" :inert="drawer.visible">
       <FolderSwitcher :environment="environment" />
+      <span v-if="attention.total" class="title-attention status-needs-you status-word">
+        {{ t.workflow.needsYou.count(attention.total) }}
+      </span>
       <span class="space"></span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (setup-onboarding/01). -->
       <ProjectSetup :environment-name="environment.name" />
@@ -156,6 +161,11 @@ if (!mac) {
 </template>
 
 <style scoped>
+.title-attention {
+  font-size: var(--text-s);
+  white-space: nowrap;
+  padding-inline: 8px;
+}
 .title-bar {
   display: flex;
   flex: none;

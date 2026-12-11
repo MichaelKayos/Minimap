@@ -1,6 +1,8 @@
 import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../../shared/agent-inbox/model'
 
-export const INBOX_OWNER = 'human:owner'
+import { INBOX_OWNER, openQuestions } from '../../../shared/agent-inbox/questions'
+
+export { INBOX_OWNER }
 export const inboxFilters = ['needs', 'unread', 'all', 'archive'] as const
 export type InboxFilter = (typeof inboxFilters)[number]
 export type InboxThread = InboxSnapshot['threads'][number]
@@ -11,6 +13,7 @@ export interface InboxRow {
   latest: InboxMessage | undefined
   unread: number
   questions: number
+  attention?: number
   invalid: boolean
 }
 
@@ -41,19 +44,6 @@ export function referenceLabel(reference: InboxReference): string {
   return reference.path
 }
 
-/** Die Frage bleibt beim Lesen offen. Eine verknüpfte Entscheidung oder Antwort schließt sie. */
-function openQuestions(messages: readonly InboxMessage[]): number {
-  const answered = new Set(
-    messages
-      .filter(({ from, kind }) => from === INBOX_OWNER && (kind === 'decision' || kind === 'response'))
-      .map(({ replyTo }) => replyTo)
-  )
-  return messages.filter(
-    ({ kind, to, id }) =>
-      (kind === 'question' || kind === 'decision_request') && to.includes(INBOX_OWNER) && !answered.has(id)
-  ).length
-}
-
 export function inboxRows(snapshot: InboxSnapshot, seen: ReadonlySet<string>): InboxRow[] {
   const invalidThreads = new Set(
     snapshot.diagnostics
@@ -65,7 +55,7 @@ export function inboxRows(snapshot: InboxSnapshot, seen: ReadonlySet<string>): I
       thread,
       latest: thread.messages.at(-1),
       unread: thread.messages.filter(({ id, from, isNew }) => isNew && from !== INBOX_OWNER && !seen.has(id)).length,
-      questions: openQuestions(thread.messages),
+      questions: openQuestions(thread.messages).length,
       invalid: invalidThreads.has(thread.id)
     }))
     .sort(
@@ -77,5 +67,9 @@ export function inboxRows(snapshot: InboxSnapshot, seen: ReadonlySet<string>): I
 
 export function matchesFilter(row: InboxRow, filter: InboxFilter): boolean {
   if (row.thread.lifecycle === 'archived') return filter === 'archive'
-  return filter === 'all' || (filter === 'unread' && row.unread > 0) || (filter === 'needs' && row.questions > 0)
+  return (
+    filter === 'all' ||
+    (filter === 'unread' && row.unread > 0) ||
+    (filter === 'needs' && (row.attention ?? row.questions) > 0)
+  )
 }

@@ -28,7 +28,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createInboxDelivery, createInboxReadModel, createInboxThreadWriter } from '../agent-inbox'
+import { createInboxDelivery, createInboxReadModel, createInboxThreadWriter, watchInboxAttention } from '../agent-inbox'
 import { inboxTurnContext } from './inbox-turn-context'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
@@ -271,7 +271,8 @@ function build(
     scopeOf,
     leave,
     mayCloseShells,
-    onEnvironmentOpen: (root) => inboxDelivery.subscribe(root, () => undefined),
+    onEnvironmentOpen: (root) =>
+      watchInboxAttention(root, inbox, inboxDelivery, (ids) => registry.showInboxAttention?.(root, ids), log),
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.

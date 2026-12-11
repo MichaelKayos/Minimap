@@ -15,6 +15,7 @@ import {
   newChatSchema,
   sendChatMessageSchema
 } from '../agent-inbox/chat-writes'
+import { questionActionSchema } from '../agent-inbox/questions'
 import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
 import {
   profileOpenResultSchema,
@@ -48,6 +49,7 @@ export const inbox = {
     out: v.nullable(chatDraftSchema),
     reads: true
   }),
+  answerQuestion: request('inbox.answer-question', { in: questionActionSchema, out: chatWriteResultSchema }),
   saveChatDraft: request('inbox.save-chat-draft', {
     in: v.object({ threadId: inboxIdSchema, draft: v.nullable(chatDraftSchema) }),
     out: ignoreChatResultSchema

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { openQuestions } from '../../../../shared/agent-inbox/questions'
 import type { AgentProfile } from '../../../../shared/agent-inbox/model'
 import { nameOf, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import InboxMessageRow from './InboxMessageRow.vue'
+import InboxQuestionCard from './InboxQuestionCard.vue'
 import InboxReferences from './InboxReferences.vue'
 
 const props = defineProps<{ row: InboxRow; profiles: AgentProfile[]; detailsOpen: boolean }>()
@@ -13,6 +15,10 @@ const t = useMessages()
 const timeline = useTemplateRef('timeline')
 const heading = useTemplateRef('heading')
 const byId = computed(() => new Map(props.row.thread.messages.map((message) => [message.id, message])))
+const questions = computed(
+  () =>
+    new Set(props.row.thread.lifecycle === 'open' ? openQuestions(props.row.thread.messages).map(({ id }) => id) : [])
+)
 const dayFormat = computed(() => new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium' }))
 
 function day(timestamp: string): string {
@@ -33,7 +39,16 @@ watch(
   { immediate: true }
 )
 
-defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true }) })
+async function focusMessage(id: string): Promise<void> {
+  await nextTick()
+  const message = Array.from(timeline.value?.querySelectorAll<HTMLElement>('[data-inbox-message]') ?? []).find(
+    (element) => element.dataset['inboxMessage'] === id
+  )
+  message?.scrollIntoView?.({ block: 'center' })
+  message?.focus({ preventScroll: true })
+}
+
+defineExpose({ focusMessage, focusHeading: () => heading.value?.focus({ preventScroll: true }) })
 </script>
 
 <template>
@@ -80,6 +95,12 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
           :profiles="profiles"
           :reply="message.replyTo ? byId.get(message.replyTo) : undefined"
         >
+          <InboxQuestionCard
+            v-if="questions.has(message.id)"
+            :message="message"
+            :thread="row.thread"
+            :profiles="profiles"
+          />
           <slot name="message-actions" :message="message" :thread="row.thread" />
         </InboxMessageRow>
       </template>

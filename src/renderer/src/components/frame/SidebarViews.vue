@@ -12,6 +12,7 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { isSimplePage } from '../../frame/pages'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useViewStore } from '../../stores/view'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useInboxStore } from '../../stores/inbox'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
@@ -24,6 +25,7 @@ import { visibleFeatures } from '../../workflow/feature-list'
 const t = useMessages()
 const sessions = useSessionsStore()
 const inbox = useInboxStore()
+const attention = useInboxAttentionStore()
 const board = useWorkflowStateStore()
 const boardSessions = useWorkflowSessionsStore()
 const navigation = useWorkflowNavigationStore()
@@ -111,7 +113,10 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         @click="actions.inbox()"
       >
         <span class="name truncate">{{ t.inbox.title }}</span>
-        <span class="count">{{ inbox.openCount }}</span>
+        <span v-if="attention.items.length" class="count status-needs-you status-word">
+          {{ t.workflow.needsYou.count(attention.items.length) }}
+        </span>
+        <span v-else class="count">{{ inbox.openCount }}</span>
       </button>
     </div>
   </nav>

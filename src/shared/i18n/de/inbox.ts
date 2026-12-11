@@ -1,9 +1,12 @@
 import { chatWrites } from './inbox-chat-writes'
 import { delivery } from './inbox-delivery'
 
+import { questions } from './inbox-questions'
+
 export const inbox = {
   chatWrites,
   delivery,
+  questions,
   title: 'Inbox',
   agents: 'Agenten',
   settings: 'Einstellungen',

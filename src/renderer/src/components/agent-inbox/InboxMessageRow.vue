@@ -22,7 +22,7 @@ function time(timestamp: string): string {
 </script>
 
 <template>
-  <article class="message">
+  <article class="message" :data-inbox-message="message.id" tabindex="-1">
     <header class="message-head">
       <strong class="who">{{ name(message.from) }}</strong>
       <span v-if="role" class="role">{{ role }}</span>

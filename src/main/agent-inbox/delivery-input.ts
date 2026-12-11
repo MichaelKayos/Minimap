@@ -66,16 +66,21 @@ export class DeliveryInput {
   async reconcile(journal: DeliveryJournal, id: () => string, now: number): Promise<void> {
     const checkout = this.checkout
     if (checkout === undefined) return
-    const seeds = [...this.messages.values()]
-      .map(({ message }) => message)
-      .filter(
-        (message) =>
-          message.isNew &&
-          message.from === 'human:owner' &&
-          message.id === message.correlationId &&
-          !journal.seeds.has(message.id)
-      )
-      .map((message) => ({ id: message.id, checkout }))
+    const newRoots = new Set(
+      [...this.messages.values()]
+        .map(({ message }) => message)
+        .filter(
+          (message) =>
+            message.isNew &&
+            message.from === 'human:owner' &&
+            (message.id === message.correlationId ||
+              (message.expectsResponse &&
+                !!message.replyTo &&
+                (message.questionAction === 'answer' || message.questionAction === 'forward')))
+        )
+        .map(({ correlationId }) => correlationId)
+    )
+    const seeds = [...newRoots].filter((id) => !journal.seeds.has(id)).map((id) => ({ id, checkout }))
     const changes: DeliveryRecord[] = this.recoverRows(journal, now)
     const seen = new Set(
       [...journal.deliveries.values()].map(({ messageId, recipient }) => messageId + ':' + recipient)

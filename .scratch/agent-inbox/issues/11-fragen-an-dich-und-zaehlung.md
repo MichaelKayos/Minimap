@@ -6,7 +6,7 @@
 
 **Blocked by:** 06, 08
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §5.5, §7, Q17, Q20, Q29, Q30, MI-06, MI-12. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -20,3 +20,6 @@ Plan: [spec.md](../spec.md), §5.5, §7, Q17, Q20, Q29, Q30, MI-06, MI-12. Click
 - [ ] Unit-Tests für die Zählung; e2e: Frage beantworten, weitergeben, erledigen.
 
 ## Comments
+
+- Fragen speichern Grund, Auswirkung und Optionen optional in question. Antworten, Weitergaben und Erledigungen verweisen als unveränderliche Datei mit question_action auf die Ursprungsfrage. Alte Fragen ohne Optionen nehmen Freitext an.
+- Lokale Typprüfung für Hauptprozess, Oberfläche und E2E-Vertrag, 30 gezielte Unit-Tests einschließlich Fensterzählung. Der Fake-E2E-Fall 42 wurde für den gemeinsamen Lauf hinzugefügt und hier nicht ausgeführt.

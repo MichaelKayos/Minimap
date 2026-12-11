@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { matchesFilter, nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useInboxStore } from '../../stores/inbox'
 import AppIcon from '../ui/AppIcon.vue'
 import InboxDeliveryLimits from './InboxDeliveryLimits.vue'
@@ -19,6 +20,7 @@ import InboxThreadList from './InboxThreadList.vue'
 import InboxToolbar from './InboxToolbar.vue'
 
 const store = useInboxStore()
+const attention = useInboxAttentionStore()
 const t = useMessages()
 const references = useInboxReferences()
 const filter = ref<InboxFilter>('all')
@@ -36,9 +38,15 @@ const profileCount = computed(
   () => store.profiles.length + store.snapshot.diagnostics.filter(({ kind }) => kind === 'profile').length
 )
 
+const rowsWithAttention = computed(() => {
+  const counts = new Map<string, number>()
+  for (const { threadId } of attention.items) counts.set(threadId, (counts.get(threadId) ?? 0) + 1)
+  return store.rows.map((row) => ({ ...row, attention: counts.get(row.thread.id) ?? 0 }))
+})
+
 const counts = computed(() => ({
   all: store.openCount,
-  needs: store.rows.filter((row) => matchesFilter(row, 'needs')).reduce((n, row) => n + row.questions, 0),
+  needs: attention.items.length,
   unread: store.rows.filter((row) => matchesFilter(row, 'unread')).length,
   archive: store.rows.filter((row) => matchesFilter(row, 'archive')).length
 }))
@@ -56,9 +64,11 @@ function matchesSearch({ thread }: InboxRow): boolean {
   return fields.some((field) => field.toLocaleLowerCase(locale).includes(query))
 }
 
-const visible = computed(() => store.rows.filter((row) => matchesFilter(row, filter.value) && matchesSearch(row)))
+const visible = computed(() =>
+  rowsWithAttention.value.filter((row) => matchesFilter(row, filter.value) && matchesSearch(row))
+)
 const selected = computed(() => {
-  const pinned = store.rows.find(({ thread }) => thread.id === selectedId.value)
+  const pinned = rowsWithAttention.value.find(({ thread }) => thread.id === selectedId.value)
   if (pinned && (pinned.thread.lifecycle === 'archived') === (filter.value === 'archive')) return pinned
   return visible.value[0]
 })
@@ -105,7 +115,25 @@ async function details(): Promise<void> {
   root.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
 }
 
-onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
+onMounted(() => {
+  if (!attention.target) root.value?.querySelector('h1')?.focus({ preventScroll: true })
+})
+
+watch(
+  () => [attention.target, store.rows] as const,
+  async ([target, rows]) => {
+    if (!target) return
+    const row = rows.find(({ thread }) => thread.id === target.threadId)
+    if (!row?.thread.messages.some(({ id }) => id === target.messageId)) return
+    attention.acknowledge(target)
+    filter.value = 'needs'
+    search.value = ''
+    await select(row)
+    await nextTick()
+    await conversation.value?.focusMessage(target.messageId)
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

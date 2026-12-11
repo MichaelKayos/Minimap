@@ -1,5 +1,6 @@
 import { inbox } from '../../../shared/contract/inbox'
 import {
+  answerInboxQuestion,
   createInboxThreadWriter,
   emptyDeliverySnapshot,
   emptyInboxSnapshot,
@@ -117,6 +118,14 @@ export function routeInbox(
       } catch {
         return null
       }
+    },
+    answerQuestion: async (input, sender) => {
+      const root = rootOf(sender)
+      if (!root || !writer) return { reason: 'unavailable' as const }
+      const subscription = subscriptions.of(scopeOf(sender), () =>
+        model.subscribe(root, (snapshot) => publish(sender, inbox.changed, snapshot))
+      )
+      return answerInboxQuestion(writer, root, await subscription.read(), input)
     },
     saveChatDraft: ({ threadId, draft }, sender) => {
       const root = rootOf(sender)

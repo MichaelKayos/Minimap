@@ -75,7 +75,7 @@ export function createWindows(
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
-  const { showAttention } = createAttention(titles)
+  const { showAttention, showInboxAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
@@ -270,6 +270,16 @@ export function createWindows(
       if (!window) return
       window.setBusy(text !== undefined)
       titles.setTitleProgress(pageId, window, text)
+    },
+
+    showInboxAttention(root, ids) {
+      const current = environmentWindows.get(root)
+      if (!current) return
+      const { window, environment } = current
+      showInboxAttention(host, window.page.id, window, environment.name, root, ids, {
+        dock: (badge, bounce) => native.setDock(badge, bounce),
+        log
+      })
     },
 
     showAttention(pageId, name, sessions) {

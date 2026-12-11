@@ -64,6 +64,14 @@ export const messageSchema = v.object({
   correlationId: inboxIdSchema,
   expectsResponse: v.boolean(),
   round: v.optional(v.boolean()),
+  question: v.optional(
+    v.object({
+      reason: v.optional(text(8_000)),
+      impact: v.optional(text(8_000)),
+      options: v.optional(v.pipe(v.array(name), v.maxLength(20)), [])
+    })
+  ),
+  questionAction: v.optional(v.picklist(['answer', 'forward', 'dismiss'])),
   references,
   sessionId: v.optional(sessionIdSchema),
   body: v.pipe(

@@ -45,6 +45,8 @@ function messageText(message: Message): string {
       correlation_id: message.correlationId,
       expects_response: message.expectsResponse,
       ...(message.round ? { round: true } : {}),
+      ...(message.question ? { question: message.question } : {}),
+      ...(message.questionAction ? { question_action: message.questionAction } : {}),
       references: message.references,
       ...(message.sessionId ? { session_id: message.sessionId } : {})
     },
@@ -90,9 +92,14 @@ function localMessage(id: string, threadId: string, input: NewChatInput | SendCh
 }
 
 function recipientsAllowed(message: Message, thread: Thread): boolean {
+  const personalDismissal =
+    message.from === owner &&
+    message.kind === 'status' &&
+    message.questionAction === 'dismiss' &&
+    !message.expectsResponse
   return (
     thread.participants.includes(message.from) &&
-    message.to.every((entry) => entry !== message.from && thread.participants.includes(entry))
+    message.to.every((entry) => (entry !== message.from || personalDismissal) && thread.participants.includes(entry))
   )
 }
 

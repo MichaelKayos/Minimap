@@ -72,6 +72,7 @@ export function readMessage(source: string) {
       replyTo: data['reply_to'],
       correlationId: data['correlation_id'],
       expectsResponse: data['expects_response'],
+      questionAction: data['question_action'],
       sessionId: data['session_id']
     }))
   )
