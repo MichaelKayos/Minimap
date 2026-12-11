@@ -46,14 +46,14 @@ async function openPicker() {
   await expect(find('input[type="search"]', picker())).toBeFocused()
 }
 
-const row = (name) =>
-  picker()
+const row = (name, group) =>
+  (group ? picker().getByRole('region', { name: group, exact: true }) : picker())
     .locator('.workspace-row-choice')
     .filter({ has: page().getByText(name, { exact: true }) })
 
-async function chooseLayout(name) {
+async function chooseLayout(name, group) {
   await openPicker()
-  await row(name).click()
+  await row(name, group).click()
   await expect(picker()).not.toBeVisible()
 }
 
@@ -192,9 +192,9 @@ nordlicht(({ openProject, startPage }) => {
     await shot('uebersicht')
     await newPreset(preset, 'Groß links')
     await openPicker()
-    await expect(row(preset)).toContainText('3 Felder')
+    await expect(row(preset, 'Anordnungsvorlagen')).toContainText('3 Felder')
     await shot('umschalter')
-    await row(preset).click()
+    await row(preset, 'Anordnungsvorlagen').click()
     await expect(fields()).toHaveCount(3)
     await expect(findAll('.arrangement:not(.away) .empty-pane')).toHaveCount(3)
     await checkJoinedFields()
@@ -220,7 +220,7 @@ nordlicht(({ openProject, startPage }) => {
     await field(0).getByRole('button', { name: 'Feld schließen', exact: true }).click()
     await expect(fields()).toHaveCount(2)
 
-    await chooseLayout(preset)
+    await chooseLayout(preset, 'Anordnungsvorlagen')
     await expect(applying()).toBeVisible()
     await shot('vorlage-anwenden')
     await applying().locator('input[value="empty"]').check()
@@ -246,7 +246,7 @@ nordlicht(({ openProject, startPage }) => {
     await newPreset(preset, 'Groß links')
     await openWorkspace()
     await chooseFile(0, original)
-    await chooseLayout(preset)
+    await chooseLayout(preset, 'Anordnungsvorlagen')
     await expect(applying()).toBeVisible()
     await find('button=Inhalte übernehmen', applying()).click()
     await expect(fields()).toHaveCount(3)
@@ -299,7 +299,7 @@ nordlicht(({ openProject, startPage }) => {
 
   test('app-rahmen/61: Abbruch beim zweiten Dateientwurf bewahrt auch den ersten', async () => {
     await newPreset(preset, 'Nebeneinander')
-    await chooseLayout(preset)
+    await chooseLayout(preset, 'Anordnungsvorlagen')
     await chooseFile(0, original)
     await chooseFile(1, second)
     await saveView(wideView)
