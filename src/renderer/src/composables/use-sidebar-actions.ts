@@ -112,9 +112,13 @@ export function useSidebarActions() {
       drag.closePicker()
       await mainView.navigate([{ type: 'park' }, { type: 'worktree', path }])
     },
-    /** Eine Datei aus dem Explorer ist in der Vorschau offen. */
+    /**
+     * Eine Datei aus dem Explorer ist in der Vorschau offen. Die Schublade schließt
+     * und gibt den Fokus an den Hauptbereich; die feste Seitenleiste behält ihn im
+     * Baum, damit Pfeile und Umschalt+Pfeil dort weiter wählen (dateien/24).
+     */
     openedFile(): void {
-      void focusItem()
+      drawer.close(intoWorkspace)
     },
     async workspace(): Promise<void> {
       drag.closePicker()
