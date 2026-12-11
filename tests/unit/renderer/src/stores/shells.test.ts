@@ -271,7 +271,7 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     shells.openNew()
     // „1“ öffnete diese Seite eben selbst; der Hauptprozess nennt sie schon mit.
     answer(kept)
-    await restoring
+    expect(await restoring).toEqual(new Set(['3']))
     expect(shells.shells.map(({ id, fromReload }) => ({ id, fromReload }))).toEqual([
       { id: '3', fromReload: true },
       { id: '1', fromReload: undefined }
@@ -287,11 +287,11 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     expect(shells.folderOf('1')).toBe('Nordlicht')
   })
 
-  it('holt einmal je Seite; scheitert es, beginnt das Fenster ohne', async () => {
+  it('holt einmal je Seite; eine gescheiterte Abfrage belegt keinen leeren Shell-Bestand', async () => {
     fakeApi().answer(shellContract.kept, () => {
       throw new Error('weg')
     })
-    expect(await shells.restore()).toEqual(new Set())
+    expect(await shells.restore()).toBeUndefined()
     await shells.restore()
     expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
     shells.openNew()

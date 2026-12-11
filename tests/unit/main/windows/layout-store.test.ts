@@ -64,6 +64,47 @@ describe('layouts.json (app-rahmen/43)', () => {
     expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
   })
 
+  it('überschreibt beim späten Dispose einer älteren Seite keinen neueren Stand', () => {
+    const store = createLayoutStore(data, log)
+    const old = store.writer()
+    const current = store.writer()
+    old.set(environment, null)
+    current.set(environment, twoPanes)
+    current.dispose()
+    old.dispose()
+
+    expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
+  })
+
+  it('bestätigt eine fehlgeschlagene Revision nicht und hält die letzte Datei lesbar', async () => {
+    writeFileSync(file, JSON.stringify({ version: 1, [environment]: twoPanes }))
+    const update = vi.fn(() => {
+      throw new Error('Zugriff verweigert')
+    })
+    const writer = createLayoutStore({ ...data, update }, log).writer()
+    const result = writer.set(environment, null)
+    writer.dispose()
+
+    expect(await result).toBe('failed')
+    expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
+  })
+
+  it('übernimmt aus einem geladenen Stand keine Korrektur mehr, wenn ein anderer Schreiber ihn geändert hat', async () => {
+    writeFileSync(file, JSON.stringify({ version: 1, [environment]: twoPanes }))
+    const store = createLayoutStore(data, log)
+    const user = store.writer()
+    const newer = { ...twoPanes, active: 0 }
+    const correction = store.writer()
+    user.set(environment, newer)
+    expect(await correction.set(environment, null, twoPanes)).toBe('superseded')
+    user.dispose()
+
+    const late = correction.set(environment, null, twoPanes)
+    correction.dispose()
+    expect(await late).toBe('superseded')
+    expect(store.remembered(environment)).toEqual(newer)
+  })
+
   it('liest die gemerkte Anordnung wieder; andere Umgebungen bleiben beim Schreiben, null entfernt nur die eigene', () => {
     writeFileSync(file, JSON.stringify({ version: 1, '/anderes': twoPanes }))
     const store = createLayoutStore(data, log)
@@ -75,33 +116,37 @@ describe('layouts.json (app-rahmen/43)', () => {
     again.set(environment, null)
     again.dispose()
     expect(stored()).toEqual({ version: 1, '/anderes': twoPanes })
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toBeNull()
   })
 
-  it('übergeht eine kaputte Datei und einen kaputten Eintrag, ohne Meldung; ohne version gilt Fassung 1 (dateien/29)', () => {
+  it('unterscheidet fehlende und kaputte Anordnungen; ohne version gilt Fassung 1 (dateien/29)', () => {
     const store = createLayoutStore(data, log)
+    expect(store.remembered(environment)).toBeNull()
     writeFileSync(file, '{ kaputt')
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toBe('unavailable')
     writeFileSync(file, JSON.stringify({ [environment]: twoPanes }))
     expect(store.remembered(environment)).toEqual(twoPanes)
     const broken = { ...twoPanes, root: { ...twoPanes.root, shares: [100] } }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: broken }))
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toBe('unavailable')
     const absolute = { root: { kind: 'pane', content: { kind: 'file', path: '/etc/passwd' } }, active: 0 }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: absolute }))
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toBe('unavailable')
     const outside = { root: { kind: 'pane', content: { kind: 'file', path: 'docs/../../geheim' } }, active: 0 }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: outside }))
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toBe('unavailable')
     expect(log.error).not.toHaveBeenCalled()
   })
 
-  it('überschreibt eine neuere Fassung nicht', () => {
+  it('überschreibt eine neuere Fassung nicht und bestätigt keinen Schreibvorgang', async () => {
     const newer = JSON.stringify({ version: 2, [environment]: 'von morgen' })
     writeFileSync(file, newer)
-    const writer = createLayoutStore(data, log).writer()
-    writer.set(environment, twoPanes)
+    const store = createLayoutStore(data, log)
+    expect(store.remembered(environment)).toBe('unavailable')
+    const writer = store.writer()
+    const result = writer.set(environment, twoPanes)
     writer.dispose()
+    expect(await result).toBe('failed')
     expect(readFileSync(file, 'utf8')).toBe(newer)
   })
 })
@@ -111,8 +156,16 @@ describe('missingFiles', () => {
     const kind = vi.fn((_environment: string, path: string) =>
       Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const))
     )
-    expect(await missingFiles({ kind }, environment, twoPanes)).toEqual(['docs/notiz.md'])
+    expect(await missingFiles({ kind }, environment, twoPanes)).toEqual({ missing: ['docs/notiz.md'] })
     expect(kind).toHaveBeenCalledWith(environment, 'docs/notiz.md')
+  })
+
+  it('eine verweigerte Prüfung ergibt einen unvollständigen Stand', async () => {
+    const kind = vi.fn(async () => ({ reason: 'denied' as const }))
+    expect(await missingFiles({ kind }, environment, twoPanes)).toEqual({
+      missing: ['docs/notiz.md'],
+      incomplete: true
+    })
   })
 
   it('missingPaths: dasselbe für beliebige Pfade, etwa bei Zurück und Vor (app-rahmen/44); eine abgewiesene Nachfrage zählt als fehlend', async () => {

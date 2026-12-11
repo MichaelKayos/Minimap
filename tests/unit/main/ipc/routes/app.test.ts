@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '@src/shared/contract/app'
+import { absolutePath } from '@src/shared/brands'
 import { fakeSystemHost } from '../../../fake-system-host'
 import { routeHarness } from '@tests/support/route-harness'
 import { createWindowScopes } from '@src/main/page/window-scope'
@@ -102,4 +103,23 @@ it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (
   const sender = page()
   route.send(app.showMenu, { x: 6, y: 35 }, sender)
   expect(shell.showMenu).toHaveBeenCalledExactlyOnceWith(sender, { x: 6, y: 35 })
+})
+
+it('gibt eine ausstehende Pfadprüfung beim Neuladen nicht an den neuen Fenster-Bereich weiter', async () => {
+  const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  vi.mocked(deps.registry.environmentOf).mockReturnValue({ path: absolutePath('/repo'), name: 'Repo' })
+  vi.mocked(deps.layouts.remembered).mockReturnValue({
+    root: { kind: 'pane', content: { kind: 'file', path: 'notiz.md' } },
+    active: 0
+  })
+  let answer!: (kind: 'file') => void
+  vi.mocked(deps.files.kind).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const sender = page()
+  const pending = route.call(app.layout, undefined, sender)
+  scopes.endScopeOf(sender, 'reload')
+  scopes.scopeOf(sender)
+  answer('file')
+
+  await expect(pending).resolves.toBe('unavailable')
 })
