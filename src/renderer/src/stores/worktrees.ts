@@ -203,7 +203,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     end: readonly SessionId[] = []
   ): Promise<GitRefusal<CleanUpReason> | undefined> {
     return settle(
-      'Worktree aufräumen',
+      (error) => reportError('Worktree aufräumen', error),
       () => api.git.cleanUp({ path, end: [...end] }),
       () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
     )
@@ -214,7 +214,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    * ein Fehler unterwegs als `git` (worktree-management/18).
    */
   async function settle<Reason extends string>(
-    label: string,
+    report: (error: unknown) => void,
     ask: () => Promise<{ ok: true } | ({ ok: false } & GitRefusal<Reason>)>,
     done: () => void
   ): Promise<GitRefusal<Reason | 'git'> | undefined> {
@@ -224,7 +224,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       done()
       return undefined
     } catch (error) {
-      reportError(label, error)
+      report(error)
       return { reason: 'git' }
     }
   }
@@ -242,7 +242,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    */
   async function deleteKeptBranch(path: string, branch: string): Promise<GitRefusal<DeleteBranchReason> | undefined> {
     return settle(
-      'Branch nach dem Aufräumen löschen',
+      (error) => reportError('Branch nach dem Aufräumen löschen', error),
       () => api.git.deleteKeptBranch({ branch }),
       () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
     )
@@ -266,7 +266,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     end: readonly SessionId[] = []
   ): Promise<GitRefusal<RemoveWorktreeReason> | undefined> {
     return settle(
-      'Worktree entfernen',
+      (error) => reportError('Worktree entfernen', error),
       () => api.git.removeWorktree({ path, end: [...end] }),
       () => finish(closeRemoveWorktree, m().sidebar.worktreeList.removeWorktreeDialog.done(worktreeName(path)))
     )
