@@ -122,14 +122,20 @@ class Scan {
     const id = found.name.slice(0, -3)
     const entry = childEntry(profileDir, found.name)
     if (!entry) return
+    const profile = await this.profileFromFile(entry, found, id)
+    if (profile) this.result.profiles.push(profile)
+  }
+
+  private async profileFromFile(entry: EntryPath, found: FolderEntry, id: string): Promise<AgentProfile | undefined> {
     if (!v.is(profileIdSchema, id)) {
       this.problem(entry, 'profile', 'id-mismatch')
-      return
+      return undefined
     }
     const profile = await this.read(entry, 'profile', found, readProfile)
-    if (!profile) return
-    if (profile.value.id === id) this.result.profiles.push(profile.value)
-    else this.problem(entry, 'profile', 'id-mismatch')
+    if (!profile) return undefined
+    if (profile.value.id === id) return profile.value
+    this.problem(entry, 'profile', 'id-mismatch')
+    return undefined
   }
 
   async message(folder: EntryPath, threadId: string, found: FolderEntry): Promise<MessageCandidate | undefined> {

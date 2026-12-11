@@ -11,7 +11,7 @@ import type {
 } from '../../shared/agent-inbox/chat-writes'
 import { inboxIdSchema, messageSchema, threadSchema, type Thread } from '../../shared/agent-inbox/model'
 import { splitHead } from '../../shared/frontmatter'
-import type { EnvironmentFiles } from '../ports/environment-files'
+import type { EnvironmentFiles, ReadTextResult } from '../ports/environment-files'
 import { readMessage, readThread } from './markdown'
 import { completeHandoff } from './handoff'
 
@@ -292,13 +292,21 @@ async function sourceMatches(
   fingerprint: string
 ): Promise<boolean> {
   const folder = folderFor(threadId)
-  if (!folder || !v.is(inboxIdSchema, messageId)) return false
+  if (!folder) return false
   const current = await loadThread(files, root, folder, threadId)
-  if ('reason' in current || current.thread.lifecycle !== 'open') return false
+  if (!openSource(current)) return false
   const message = await readUnchangedMessage(files, root, folder, messageId, fingerprint)
   return (
     message !== undefined && (await safeReferences(files, root, [...current.thread.references, ...message.references]))
   )
+}
+
+function openSource(current: Awaited<ReturnType<typeof loadThread>>): current is LoadedThread {
+  return !('reason' in current) && current.thread.lifecycle === 'open'
+}
+
+function sourceMessagePath(folder: EntryPath, id: string): EntryPath | undefined {
+  return v.is(inboxIdSchema, id) ? childEntry(folder, id + '.md') : undefined
 }
 
 async function readUnchangedMessage(
@@ -308,9 +316,13 @@ async function readUnchangedMessage(
   messageId: string,
   fingerprint: string
 ): Promise<Message | undefined> {
-  const path = childEntry(folder, messageId + '.md')
+  const path = sourceMessagePath(folder, messageId)
   if (!path || (await files.kind(root, path, { follow: false })) !== 'file') return undefined
   const source = await files.readText(root, path, { maxBytes })
+  return matchingMessage(source, fingerprint)
+}
+
+function matchingMessage(source: ReadTextResult, fingerprint: string): Message | undefined {
   if ('reason' in source || source.version !== fingerprint) return undefined
   const message = readMessage(source.text)
   return 'reason' in message ? undefined : message

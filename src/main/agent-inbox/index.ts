@@ -126,6 +126,10 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     for (const listener of listeners) listener(snapshot)
   }
 
+  function reusableChanges(checkout: string | null | undefined, ready: boolean, changes?: Set<string>) {
+    return ready && checkout !== undefined && checkout === scannedCheckout ? changes : undefined
+  }
+
   const follower = follow({
     async read() {
       const current = generation
@@ -133,7 +137,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
       const changes = dirtyChats
       dirtyChats = new Set()
       const before = await route()
-      const reusable = ready && before !== undefined && before === scannedCheckout ? changes : undefined
+      const reusable = reusableChanges(before, ready, changes)
       const scan = await scanInbox(reusable)
       const full = reusable === undefined
       const after = await route()
