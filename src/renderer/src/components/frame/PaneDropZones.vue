@@ -28,8 +28,7 @@ const hovered = computed(() => (mainView.hovering?.pane === props.pane ? mainVie
 function over(event: DragEvent, edge: Edge): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect =
-    drag.fromSidebar || drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
+  event.dataTransfer!.dropEffect = drag.movesResource || drag.dragging === 'pane' ? 'move' : 'copy'
   if (hovered.value !== edge) drag.hoverEdge({ pane: props.pane, edge })
 }
 

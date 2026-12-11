@@ -11,7 +11,6 @@ import {
   watch
 } from 'vue'
 import type { Environment } from '../../../../shared/environment'
-import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
@@ -23,7 +22,7 @@ import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
 import { useWorkspaceSidebarDrop } from '../../composables/use-workspace-sidebar-drop'
 import { useWorkspaceSwitcherKey } from '../../composables/use-workspace-switcher'
-import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
+import { isFullscreen } from '../../frame/workspace-view'
 import { isSimplePage } from '../../frame/pages'
 import { activePaneElement } from '../../frame/pane-element'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -49,7 +48,7 @@ import RightSidebarDrop from './RightSidebarDrop.vue'
 import SidebarResizer from './SidebarResizer.vue'
 import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
-import PaneTerminal from '../terminal/PaneTerminal.vue'
+import StartingSessionPane from './StartingSessionPane.vue'
 
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
@@ -113,18 +112,6 @@ watch(
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(mainView))
-/** Der Aufbau der neuen Session, solange sie startet. */
-const baseShownBuild = computed(() => (mainView.newSessionShown ? terminals.newSession?.build : undefined))
-// Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
-watch(baseShownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
-/** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
-const startsInTerminal = computed(() =>
-  startsInAppTerminal({ newSessionShown: mainView.newSessionShown, newSession: terminals.newSession })
-)
-/** Die Anfrage des Starts im Terminal der App; sonst keine. */
-const startRequestId = computed(() => (startsInTerminal.value ? terminals.newSession!.requestId : undefined))
-/** Die Schritte des Aufbaus, solange er läuft oder scheiterte; startet sie im Terminal der App, das Terminal. */
-const baseSteps = computed(() => (startsInTerminal.value ? undefined : unfinishedBuild(baseShownBuild.value)))
 /** Die Session des aktiven Feldes, im Session-Baum hervorgehoben. */
 const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainView.activeReading)
 
@@ -283,27 +270,7 @@ onBeforeUnmount(() => {
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
         <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
-        <PaneTerminal
-          v-if="mainView.newSessionShown"
-          :placement="undefined"
-          :placement-style="undefined"
-          headed
-          :session-id="undefined"
-          :sessions="sessions"
-          :build="baseSteps"
-          fade="steps"
-          :failure="terminals.newSession?.failure"
-          :pane="undefined"
-          takes-keys
-          :start-request-id="startRequestId"
-          @ready="newSessions.startInTerminal"
-          @retry="newSessions.retryNewSession"
-          @confirm="newSessions.confirmNewSession"
-          @anyway="newSessions.startAnyway"
-          @run="newSessions.runSetup"
-          @cancel="newSessions.cancelNewSession"
-          @key="(event) => terminals.typeAhead(event, undefined)"
-        />
+        <StartingSessionPane :sessions="sessions" />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
         <LayoutArea
           v-if="mainView.arrangement || mainView.detail"

@@ -14,7 +14,7 @@ const hovered = ref(false)
 function over(event: DragEvent): void {
   if (!event.dataTransfer || !isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  event.dataTransfer.dropEffect = drag.fromSidebar || drag.dragging === 'session' ? 'move' : 'copy'
+  event.dataTransfer.dropEffect = drag.movesResource ? 'move' : 'copy'
   drag.hoverEdge(undefined)
   hovered.value = true
 }
