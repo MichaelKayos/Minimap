@@ -18,6 +18,8 @@ import type { SessionId } from '../../../shared/brands'
 interface PickerFor {
   pane: PaneId
   mode: 'beside' | 'into'
+  owner: number
+  kind?: 'session' | 'shell'
 }
 
 /**
@@ -42,7 +44,8 @@ export const useDragStore = defineStore('drag', () => {
   const pickerOpen = computed(() => picker.value !== 'closed')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
   /** Randzonen gibt es an jedem Feld, sobald eine Anordnung offen ist, auch wenn schon geteilt ist. */
-  const zonesShown = computed(() => !!dragging.value && !!view.layout)
+  const zonesShown = computed(() => !!dragging.value && !!view.layout && !view.arrangement?.fixed)
+  const centerShown = computed(() => !!dragging.value && dragging.value !== 'pane' && !!view.layout)
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
   function fileDragStarted(): void {
@@ -91,15 +94,22 @@ export const useDragStore = defineStore('drag', () => {
    * neben ihm, oder für ein leeres Feld mit `into`. Es gibt immer Platz zum
    * Teilen, darum geht es immer, solange eine Anordnung offen ist.
    */
-  function openPicker(pane?: PaneId, mode: PickerFor['mode'] = 'beside'): void {
+  function openPicker(pane?: PaneId, mode: PickerFor['mode'] = 'beside', kind?: PickerFor['kind']): void {
     const target = pane ?? view.activePane
     if (target === undefined || dialogs.open) return
-    pickerFor.value = { pane: target, mode }
+    pickerFor.value = { pane: target, mode, owner: view.restorations, ...(kind && { kind }) }
     picker.value = 'open'
   }
 
   function closePicker(): void {
     if (picker.value === 'open') picker.value = 'closed'
+  }
+
+  function pickerTarget(mode: PickerFor['mode']): PickerFor | undefined {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || chosen?.mode !== mode || chosen.owner !== view.restorations) return undefined
+    if (!view.panes.some(({ id }) => id === chosen.pane)) return undefined
+    return chosen
   }
 
   /** Etwas schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
@@ -121,6 +131,20 @@ export const useDragStore = defineStore('drag', () => {
     if (zonesShown.value) {
       if ('fresh' in dropped) openNewAt(target, dropped.fresh)
       else placeAt(target, dropped)
+    }
+    fileDragEnded()
+  }
+
+  function dropInto(pane: PaneId, dropped: Dropped): void {
+    if (centerShown.value && view.panes.some(({ id, content, locked }) => id === pane && !content && !locked)) {
+      if ('path' in dropped) view.fillPane(pane, { kind: 'file', path: dropped.path })
+      if ('sessionId' in dropped) terminals.openSessionInto(pane, dropped.sessionId)
+      if ('shellId' in dropped && shells.byId(dropped.shellId))
+        view.fillPane(pane, { kind: 'shell', shell: dropped.shellId })
+      if ('fresh' in dropped) {
+        if (dropped.fresh === 'shell') shells.openInto(pane)
+        else void newSessions.startInPane(pane)
+      }
     }
     fileDragEnded()
   }
@@ -147,24 +171,24 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
   function chooseSessionAtEdge(edge: Edge, sessionId: SessionId): void {
-    const chosen = pickerFor.value
-    if (picker.value !== 'open' || !chosen) return
+    const chosen = pickerTarget('beside')
+    if (!chosen) return
     closePicker()
     terminals.openSessionAt({ pane: chosen.pane, edge }, sessionId)
   }
 
   /** „Neue Session“ oder „Neues Terminal“ an einer gewählten Seite des Feldes, aus dem das Popup kam (terminal/56). */
   function chooseNewAtEdge(edge: Edge, what: NewKind): void {
-    const chosen = pickerFor.value
-    if (picker.value !== 'open' || chosen?.mode !== 'beside') return
+    const chosen = pickerTarget('beside')
+    if (!chosen) return
     closePicker()
     openNewAt({ pane: chosen.pane, edge }, what)
   }
 
   /** Die Session für das leere Feld, aus dem das Popup kam. */
   function chooseSessionInto(sessionId: SessionId): void {
-    const chosen = pickerFor.value
-    if (picker.value !== 'open' || chosen?.mode !== 'into') return
+    const chosen = pickerTarget('into')
+    if (!chosen) return
     closePicker()
     terminals.openSessionInto(chosen.pane, sessionId)
   }
@@ -178,28 +202,28 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   function placeShellAt(target: DropTarget, shellId: string): void {
-    if (!view.layout || !shellAvailable(shellId)) return
+    if (!view.layout || !shells.byId(shellId)) return
     if (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane)) return
+    if (view.arrangement?.fixed) {
+      void view.placeFixed({ content: { kind: 'shell', shell: shellId }, label: shells.titleOf(shellId), target })
+      return
+    }
+    if (!shellAvailable(shellId)) return
     view.splitAt(target, { kind: 'shell', shell: shellId })
   }
 
   function chooseShellAtEdge(edge: Edge, shellId: string): void {
-    const chosen = pickerFor.value
-    if (picker.value !== 'open' || chosen?.mode !== 'beside') return
+    const chosen = pickerTarget('beside')
+    if (!chosen) return
     closePicker()
     placeShellAt({ pane: chosen.pane, edge }, shellId)
   }
 
   function chooseShellInto(shellId: string): void {
-    const chosen = pickerFor.value
-    if (picker.value !== 'open' || chosen?.mode !== 'into' || !shellAvailable(shellId)) return
-    const pane = view.panes.find(({ id }) => id === chosen.pane)
-    if (!pane || pane.content) return
+    const chosen = pickerTarget('into')
+    if (!chosen || !shells.byId(shellId)) return
     closePicker()
-    void view.navigate([
-      { type: 'replace', pane: pane.id, content: { kind: 'shell', shell: shellId } },
-      { type: 'activate', pane: pane.id }
-    ])
+    view.fillPane(chosen.pane, { kind: 'shell', shell: shellId })
   }
 
   return {
@@ -209,6 +233,7 @@ export const useDragStore = defineStore('drag', () => {
     pickerFor,
     pickerOpen,
     zonesShown,
+    centerShown,
     fileDragStarted,
     treeSessionDragStarted,
     sessionDragStarted,
@@ -218,6 +243,7 @@ export const useDragStore = defineStore('drag', () => {
     closePicker,
     hoverEdge,
     dropAtEdge,
+    dropInto,
     chooseSessionAtEdge,
     chooseNewAtEdge,
     chooseSessionInto,

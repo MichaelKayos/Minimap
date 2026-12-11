@@ -13,6 +13,7 @@ import type { Content, Edge, Layout, Pane } from './layout'
 import type { SimplePage } from './pages'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
+import { freeLayout, freeSlot } from './fixed-layout'
 
 type OpenView = Extract<View, { kind: 'open' }>
 type Via = NonNullable<OpenView['via']>
@@ -48,6 +49,8 @@ export type ViewEvent =
   | { type: 'move'; pane: PaneId; target: PaneId | 'root'; edge: Edge }
   /** Das Feld zeigt etwas anderes. */
   | { type: 'replace'; pane: PaneId; content: Content }
+  | { type: 'empty-pane'; pane: PaneId }
+  | { type: 'free-layout' }
   /** Ein Klick in ein Feld macht es aktiv. */
   | { type: 'activate'; pane: PaneId }
   /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das letzte Feld schließt so nicht. */
@@ -154,6 +157,12 @@ function show(view: View, content: Content, keepSplit: boolean, id: PaneId): Vie
 /** Öffnen, ohne zu ersetzen (terminal/35): Nur wenn das aktive Feld etwas zeigt, entsteht ein neues daneben. */
 function open(view: View, content: Content, edge: Edge, id: PaneId): View {
   const active = activePaneOf(view)
+  if (view.kind === 'open' && view.layout.fixed && !paneIn(view, content)) {
+    const slot = freeSlot(view.layout)
+    return slot
+      ? inLayout(view, (layout) => layouts.activate(layouts.replace(layout, slot.id, content), slot.id))
+      : view
+  }
   if (view.kind !== 'open' || !active?.content || paneIn(view, content)) return show(view, content, true, id)
   return { ...view, layout: layouts.split(view.layout, active.id, edge, id, content) }
 }
@@ -161,7 +170,7 @@ function open(view: View, content: Content, edge: Edge, id: PaneId): View {
 /** Ereignisse, die nur die Anordnung des Vollbilds ändern; ohne Vollbild bleibt die Ansicht. */
 type LayoutEvent = Extract<
   ViewEvent,
-  { type: 'split' | 'splitRoot' | 'move' | 'replace' | 'activate' | 'close' | 'follow' }
+  { type: 'split' | 'splitRoot' | 'move' | 'replace' | 'empty-pane' | 'free-layout' | 'activate' | 'close' | 'follow' }
 >
 
 const LAYOUT_EVENTS: ReadonlySet<ViewEvent['type']> = new Set<LayoutEvent['type']>([
@@ -169,6 +178,8 @@ const LAYOUT_EVENTS: ReadonlySet<ViewEvent['type']> = new Set<LayoutEvent['type'
   'splitRoot',
   'move',
   'replace',
+  'empty-pane',
+  'free-layout',
   'activate',
   'close',
   'follow'
@@ -195,6 +206,10 @@ function changeLayout(layout: Layout, event: LayoutEvent, id: PaneId): Layout {
       return layouts.move(layout, event.pane, event.target, event.edge)
     case 'replace':
       return layouts.replace(layout, event.pane, event.content)
+    case 'empty-pane':
+      return layouts.replace(layout, event.pane, undefined)
+    case 'free-layout':
+      return freeLayout(layout)
     case 'activate':
       return layouts.activate(layout, event.pane)
     case 'close':
@@ -320,6 +335,8 @@ function parkedAfter(parked: Layout | undefined, event: ViewEvent): Layout | und
   if (!parked) return parked
   if (event.type === 'follow') return layouts.followSession(parked, event.from, event.to)
   if (event.type === 'replace') return layouts.replace(parked, event.pane, event.content)
+  if (event.type === 'empty-pane') return layouts.replace(parked, event.pane, undefined)
+  if (event.type === 'free-layout') return freeLayout(parked)
   if (event.type === 'close') return layouts.close(parked, event.pane) ?? parked
   return parked
 }
@@ -329,12 +346,14 @@ const keepsMaximized = new Set<ViewEvent['type']>(['show', 'open', 'replace', 'f
 
 /** Ein Ereignis des Reducers; die behaltene Anordnung folgt, wo es sie betrifft. */
 function apply(frame: Frame, event: ViewEvent): Frame {
+  const splits = event.type === 'split' || event.type === 'splitRoot'
+  if ((splits || event.type === 'move') && arrangementOf(frame)?.fixed) return frame
   const detail = frame.view.kind === 'detail' ? frame.view : undefined
   const closesDetail = detail && event.type === 'close' && detail.layout.active === event.pane
   const parked = closesDetail ? frame.parked : parkedAfter(frame.parked, event)
   let current: Frame = { ...frame, parked }
   // Explizites Teilen macht die Detailansicht zum Workspace.
-  if (detail && (event.type === 'split' || event.type === 'splitRoot')) {
+  if (detail && splits) {
     const pane = activePaneOf(frame.view)!
     const edge = event.edge
     const workspace = frame.parked
@@ -393,6 +412,7 @@ export function advance(frame: Frame, step: Step): Frame {
     const layout = layoutOf(frame.view)
     const pane = layout && layouts.paneById(layout, step.pane)
     if (!pane || pane.locked) return frame
+    if (layout?.fixed && pane.content) return apply(frame, { type: 'empty-pane', pane: step.pane })
     const singleShell = pane.content?.kind === 'shell' && layout?.root.kind === 'pane'
     return apply(frame, singleShell ? { type: 'leave' } : { type: 'close', pane: step.pane })
   }

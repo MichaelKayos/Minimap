@@ -36,6 +36,7 @@ const ShellRenameDialog = defineAsyncComponent(() => import('./ShellRenameDialog
 // Ebenso die Rückfragen beim Aufräumen eines Worktrees: selten und nie im ersten Bild.
 const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
 const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
+const WorkspaceCapacityDialog = defineAsyncComponent(() => import('./WorkspaceCapacityDialog.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 
@@ -115,6 +116,11 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     v-else-if="open?.kind === 'search'"
     @close="dialogs.close('search')"
     @open="(path) => emit('openFound', path)"
+  />
+  <WorkspaceCapacityDialog
+    v-else-if="open?.kind === 'workspace-capacity'"
+    :request="open.request"
+    @answer="dialogs.answerCapacity"
   />
   <WorktreeMergePicker v-if="worktrees.merging !== undefined" :key="worktrees.merging" :path="worktrees.merging" />
   <WorktreeBusyDialog v-if="worktrees.busyQuestion" :question="worktrees.busyQuestion" />

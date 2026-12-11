@@ -156,8 +156,10 @@ const openFile = useOpenFile()
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen; der Fokus folgt der Vorschau. */
 async function openFound(path: string): Promise<void> {
+  const search = dialogs.open?.kind === 'search' ? dialogs.open.target : undefined
   dialogs.close('search')
-  await openFile(path)
+  if (search && search.owner !== mainView.restorations) return
+  await openFile(path, undefined, search?.pane)
 }
 
 /**

@@ -10,7 +10,12 @@ const emit = defineEmits<{ close: [] }>()
 const view = useViewStore()
 const t = useMessages()
 const locked = computed(() => view.isPaneLocked(props.pane))
-const label = computed(() => (locked.value ? t.value.environment.pane.unlock : t.value.environment.pane.close))
+const clears = computed(() => !!view.layout?.fixed && !!view.contentOf(props.pane))
+const label = computed(() => {
+  const words = t.value.environment.pane
+  if (locked.value) return words.unlock
+  return clears.value ? words.clear : words.close
+})
 
 function click(): void {
   if (locked.value && props.pane !== undefined) view.setPaneLocked(props.pane, false)
@@ -20,7 +25,7 @@ function click(): void {
 
 <template>
   <button
-    v-if="locked || showClose"
+    v-if="locked || showClose || clears"
     type="button"
     class="button"
     :class="locked ? 'unlock-pane' : 'close-pane'"

@@ -38,6 +38,9 @@ import { pageOf } from '../frame/pages'
 import type { LineTarget } from '../preview/line-target'
 import type { View } from '../frame/view-history'
 import { sideFor } from '../sessions/split-view'
+import { createFixedPlacement } from '../composables/use-fixed-placement'
+import { m } from '../composables/use-i18n'
+import { paneShowing } from '../frame/fixed-layout'
 import { useLeaveGuardsStore } from './leave-guards'
 import type { SessionId } from '../../../shared/brands'
 
@@ -254,6 +257,9 @@ export const useViewStore = defineStore('view', () => {
 
   /** Die Anordnung der offenen Ansicht. */
   const layout = computed(() => layoutOf(view.value))
+  const placeFixed = createFixedPlacement(frameNow, (before, after) =>
+    confirmWorkspace(before, after, () => commit(after))
+  )
   /** Die Anordnung des Fensters, gezeigt oder behalten. */
   const arrangement = computed(() => arrangementOf(frameNow()))
   const detail = computed(() => (view.value.kind === 'detail' ? activePaneOf(view.value) : undefined))
@@ -416,6 +422,11 @@ export const useViewStore = defineStore('view', () => {
    * behaltene Anordnung kommt dabei zurück.
    */
   function open(content: Content): Promise<boolean> {
+    if (arrangement.value?.fixed)
+      return placeFixed({
+        content,
+        label: content.kind === 'file' ? content.path : m().environment.split.openBeside
+      }).then((pane) => pane !== undefined)
     return navigate([{ type: 'unpark' }, { type: 'open', content, edge: side() }])
   }
 
@@ -476,6 +487,14 @@ export const useViewStore = defineStore('view', () => {
    * sich dort.
    */
   function showFileBeside(path: string, edge: Edge = 'right'): void {
+    if (arrangement.value?.fixed) {
+      void placeFixed({
+        content: { kind: 'file', path },
+        label: path,
+        target: { pane: activePane.value ?? 'root', edge }
+      })
+      return
+    }
     if (detail.value) return void navigate({ type: 'split', edge, content: { kind: 'file', path } })
     if (!arrangement.value) return void showFile(path)
     void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
@@ -498,6 +517,17 @@ export const useViewStore = defineStore('view', () => {
   /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
   function showFileAt(target: DropTarget, path: string): void {
     splitAt(target, { kind: 'file', path })
+  }
+
+  /** Eine Auswahl aus einem freien Feld darf nur dieses Feld befüllen. */
+  function fillPane(pane: PaneId, content: Content): void {
+    const now = arrangement.value
+    if (!now) return
+    const slot = paneById(now, pane)
+    if (!slot || slot.content || slot.locked) return
+    const existing = paneShowing(now, content)
+    if (existing) return void navigate([{ type: 'unpark' }, { type: 'activate', pane: existing.id }])
+    void navigate([{ type: 'unpark' }, { type: 'replace', pane, content }, { type: 'activate', pane }])
   }
 
   /**
@@ -573,6 +603,8 @@ export const useViewStore = defineStore('view', () => {
     takeJump,
     showFileBeside,
     showFileAt,
+    placeFixed,
+    fillPane,
     splitAt,
     closeDeletedFiles,
     side,

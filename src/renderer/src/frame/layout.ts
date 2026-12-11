@@ -150,6 +150,15 @@ export function activate(layout: Layout, id: PaneId): Layout {
   return layout.active === id || !paneById(layout, id) ? layout : { ...layout, active: id }
 }
 
+/** Bringt ein bereits montiertes Feld in eine vorhandene Position. */
+export function placePane(layout: Layout, id: PaneId, pane: Pane): Layout {
+  const next = withRoot(
+    layout,
+    mapPanes(layout.root, (slot) => (slot.id === id ? pane : slot))
+  )
+  return next !== layout && layout.active === id ? { ...next, active: pane.id } : next
+}
+
 /**
  * Die Session hat eine neue ID bekommen (`/clear`, `/bg`): Jedes Feld mit ihr
  * zeigt sie unter der neuen ID weiter, als Terminal oder Leseansicht wie vorher.

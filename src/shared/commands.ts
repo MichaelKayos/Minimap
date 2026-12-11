@@ -243,6 +243,8 @@ type EpicMenuCommandId = keyof typeof epicMenuCommands
 /** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
 export interface PaneMenuState {
   locked?: boolean
+  fixed?: boolean
+  occupied?: boolean
   /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
   inPane: boolean
   /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
@@ -283,13 +285,13 @@ export const paneMenuCommands = {
   'pane-split-right': {
     title: (m) => m.environment.pane.splitRight,
     keys: 'Mod+Shift+D',
-    visible: inPane,
+    visible: (s) => s.inPane && !s.fixed,
     section: 'layout'
   },
   'pane-split-down': {
     title: (m) => m.environment.pane.splitDown,
     keys: 'Mod+Shift+U',
-    visible: inPane,
+    visible: (s) => s.inPane && !s.fixed,
     section: 'layout'
   },
   // Unter 330 px steht der Knopf nicht mehr in der Kopfzeile, nur noch hier.
@@ -300,10 +302,15 @@ export const paneMenuCommands = {
     section: 'layout'
   },
   'pane-close': {
-    title: (m) => m.environment.pane.close,
-    visible: (s) => s.inPane && (s.closable || s.shell),
+    title: (m, s) => (s.fixed && s.occupied ? m.environment.pane.clear : m.environment.pane.close),
+    visible: (s) => s.inPane && (s.closable || s.shell || (s.fixed === true && s.occupied === true)),
     enabled: (s) => !s.locked,
     section: 'close'
+  },
+  'pane-free-layout': {
+    title: (m) => m.environment.pane.free,
+    visible: (s) => s.inPane && s.fixed === true,
+    section: 'layout'
   },
   'pane-lock': {
     title: (m, s) => (s.locked ? m.environment.pane.unlock : m.environment.pane.lock),
