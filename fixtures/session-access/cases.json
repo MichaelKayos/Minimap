@@ -452,7 +452,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -623,7 +624,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "andere"
+              "sessionId": "andere",
+              "resume": 1
             }
           ]
         },
@@ -684,7 +686,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -698,7 +701,8 @@
           "effects": [
             {
               "kind": "resume-joined",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -823,7 +827,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -961,7 +966,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -976,7 +982,8 @@
             },
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         }
@@ -1304,7 +1311,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 1
             }
           ]
         },
@@ -1350,7 +1358,8 @@
           "effects": [
             {
               "kind": "resume-run",
-              "sessionId": "s"
+              "sessionId": "s",
+              "resume": 3
             }
           ]
         }
@@ -1491,7 +1500,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -1555,7 +1565,7 @@
       ]
     },
     {
-      "note": "/clear: Endet das alte attach auch nach force nicht, wartet niemand länger; der Lebenszyklus weist das neue ab (ending)",
+      "note": "/clear: Ein unbestätigt endendes attach wird nach Ablauf der Wartezeit weiterhin als Schreiber gehalten (terminal/70)",
       "steps": [
         {
           "event": {
@@ -1722,9 +1732,9 @@
               "pty": 1
             },
             {
-              "kind": "ready",
+              "kind": "denied",
               "attempt": 1,
-              "generation": 1
+              "reason": "busy"
             }
           ]
         },
@@ -1738,15 +1748,7 @@
               "rows": 24
             }
           },
-          "effects": [
-            {
-              "kind": "refused",
-              "reason": "ending"
-            },
-            {
-              "kind": "attach-admitted"
-            }
-          ]
+          "effects": []
         },
         {
           "event": {
@@ -2275,7 +2277,8 @@
                 "code": 0,
                 "beforeOutput": false,
                 "killed": true
-              }
+              },
+              "processEnded": true
             }
           },
           "effects": [
@@ -2649,6 +2652,275 @@
             }
           },
           "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Verstrichene Wartezeit und verlorene Verbindung geben erst nach genau diesem Exit frei (terminal/70)",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "alt",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "sessionId": "alt",
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "alt",
+              "owner": 1,
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "force"
+            }
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "give-up"
+            }
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "resume-cancelled",
+              "resume": 1,
+              "sessionId": "neu"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "lost"
+            }
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "host-lost"
+              }
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 2,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "neu",
+              "reason": "busy"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 99,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 3,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "neu",
+              "reason": "busy"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "processEnded": true
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 4,
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "resume": 4,
+              "sessionId": "neu"
+            }
+          ]
         }
       ]
     }

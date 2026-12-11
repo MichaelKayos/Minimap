@@ -9,10 +9,10 @@
  * Wirkung an einer PTY tut: `terminal-runtime.ts`; die Schritte des Anhängens:
  * `attach-attempt.ts`; das Bild eines Terminals: `screen-requests.ts`.
  */
-import type { Failure } from '../../shared/failure'
+import { failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
-import type { StopSessionResult } from '../../shared/session'
+import type { ResumeSessionResult, StopSessionResult } from '../../shared/session'
 import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
 import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
 import { outputFlow } from '../../shared/terminal/output-flow'
@@ -47,9 +47,9 @@ import type { SessionId } from '../../shared/brands'
 
 /** Ein Fortsetzen, bis sein Ergebnis da ist. */
 interface ResumeRun {
-  id: number
-  result: Promise<{ attachId?: AttachId | undefined }>
+  result: Promise<ResumeSessionResult>
   run(): void
+  cancel(): void
 }
 
 /** Was die Terminals von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
@@ -80,8 +80,8 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   /** Nummern für Starts, Fortsetzen und Anhängen. */
   let lastId = 0
   const attempts = new Map<number, AttemptRun>()
-  /** Das laufende Fortsetzen je Session; ein Doppelklick bekommt sein Ergebnis. */
-  const resumes = new Map<string, ResumeRun>()
+  /** Ein Ergebnis je Fortsetzungsversuch; ein Doppelklick bekommt das laufende. */
+  const resumes = new Map<number, ResumeRun>()
   /** Das laufende Beenden je Session. */
   const stops = new Map<string, Promise<StopSessionResult>>()
   const screens = createScreenRequests()
@@ -94,12 +94,14 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     'attach-admitted'() {},
     'attach-rejected'() {},
     denied: (effect) => attempts.get(effect.attempt)?.denied(effect),
-    'resume-run': ({ sessionId }) => resumes.get(sessionId)?.run(),
+    'resume-run': ({ resume }) => resumes.get(resume)?.run(),
+    'resume-cancelled': ({ resume }) => resumes.get(resume)?.cancel(),
     // Diese liest, wer das Ereignis schickte.
     'resume-joined'() {},
     'resume-refused'() {},
     'stop-run'() {},
     'stop-joined'() {},
+    'stop-refused'() {},
     'rename-refused'() {}
   }
 
@@ -164,6 +166,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       steps,
       dispatch,
       forget: () => attempts.delete(attempt),
+      busy: detachIncomplete,
       admit(target, generation) {
         const effects = dispatch({ type: 'attach-admit', attempt, generation, size }, (effect) =>
           openAttachPty(ptyParts, target, effect, asking, dispatchTerminal)
@@ -228,50 +231,44 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     }
   }
 
-  /**
-   * Setzt die Session fort, wenn der Zugang es erlaubt: `run` läuft, sobald
-   * kein `attach` der Session mehr endet. `elsewhere`: Ein anderes Fenster setzt
-   * sie fort. `attached`: Sie ist in der App offen. Ein zweiter Aufruf desselben
-   * Fensters bekommt das laufende Ergebnis.
-   */
+  /** Setzt die Session erst fort, wenn der bisherige Schreiber nachweislich endete. */
   function beginResume(
     sessionId: SessionId,
     owner: Page,
     run: () => Promise<{ attachId?: AttachId | undefined }>
-  ): Promise<{ attachId?: AttachId | undefined }> | 'elsewhere' | 'attached' {
+  ): Promise<ResumeSessionResult> {
+    const failBusy = (): ResumeSessionResult => ({ outcome: 'failed', failure: detachIncomplete() })
+    const scope = scopeOf(owner)
+    if (!scope.alive) return Promise.resolve(failBusy())
     const id = ++lastId
-    const previous = resumes.get(sessionId)
-    let started!: () => void
-    const result = new Promise<{ attachId?: AttachId | undefined }>((resolve) => {
-      started = () => resolve(run())
-    })
-    const done = (keep: boolean, attachId?: AttachId): void => {
-      if (resumes.get(sessionId)?.id === id) resumes.delete(sessionId)
+    let resolve!: (value: ResumeSessionResult | Promise<ResumeSessionResult>) => void
+    const result = new Promise<ResumeSessionResult>((complete) => (resolve = complete))
+    const finish = (outcome: ResumeSessionResult, attachId?: AttachId): void => {
+      resumes.delete(id)
+      const keep = outcome.outcome === 'resumed' && !owner.isDestroyed()
       dispatch({ type: 'resume-done', resume: id, sessionId, keep, ...(attachId && { attachId }) })
+      resolve(outcome)
     }
-    const settled = result.then(
-      (found) => {
-        done(!owner.isDestroyed(), found.attachId)
-        return found
-      },
-      (error: unknown) => {
-        done(false)
-        throw error
-      }
-    )
-    resumes.set(sessionId, { id, result: settled, run: started })
+    resumes.set(id, {
+      result,
+      run: () =>
+        void run().then(
+          ({ attachId }) => finish({ outcome: 'resumed' }, attachId),
+          (error: unknown) => finish({ outcome: 'failed', failure: failureOf(error) })
+        ),
+      cancel: () => finish(failBusy())
+    })
     const effects = dispatch({ type: 'resume-begin', resume: id, sessionId, owner: owner.id })
-    for (const effect of effects) {
-      if (effect.kind === 'resume-refused' || effect.kind === 'resume-joined') {
-        if (previous) resumes.set(sessionId, previous)
-        else resumes.delete(sessionId)
-        // Nie gestartet: `settled` bleibt offen, niemand wartet darauf.
-        if (effect.kind === 'resume-joined') return previous!.result
-        return effect.reason
-      }
-    }
-    endWithWindow(owner)
-    return settled
+    const refused = effects.find((effect) => effect.kind === 'resume-refused' || effect.kind === 'resume-joined')
+    if (refused) {
+      resumes.delete(id)
+      if (refused.kind === 'resume-joined') resolve(resumes.get(refused.resume)!.result)
+      else
+        resolve(
+          refused.reason === 'busy' ? failBusy() : { outcome: refused.reason === 'attached' ? 'resumed' : 'elsewhere' }
+        )
+    } else endWithWindow(owner, scope)
+    return result
   }
 
   /**
@@ -281,6 +278,8 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   function stopSession(sessionId: SessionId, run: () => Promise<StopSessionResult>): Promise<StopSessionResult> {
     const effects = dispatch({ type: 'stop-begin', sessionId })
     if (effects.some((effect) => effect.kind === 'stop-joined')) return stops.get(sessionId)!
+    if (effects.some((effect) => effect.kind === 'stop-refused'))
+      return Promise.resolve({ ok: false, failure: { kind: 'busy', message: messages().failures.rename.changing } })
     const done = (stopped: boolean): void => {
       stops.delete(sessionId)
       dispatch({ type: 'stop-done', sessionId, ...(stopped && { stopped: true }) })

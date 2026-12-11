@@ -163,14 +163,20 @@ export type AccessOwnEffect =
   | {
       readonly kind: 'denied'
       readonly attempt: number
-      readonly reason: 'reserved' | 'resuming' | 'gone' | 'stopped' | 'cleared'
+      readonly reason: 'reserved' | 'resuming' | 'gone' | 'stopped' | 'cleared' | 'busy'
     }
-  | { readonly kind: 'resume-run'; readonly sessionId: SessionId }
-  | { readonly kind: 'resume-joined'; readonly sessionId: SessionId }
+  | { readonly kind: 'resume-run'; readonly resume: number; readonly sessionId: SessionId }
+  | { readonly kind: 'resume-cancelled'; readonly resume: number; readonly sessionId: SessionId }
+  | { readonly kind: 'resume-joined'; readonly resume: number; readonly sessionId: SessionId }
   /** `elsewhere`: Ein anderes Fenster setzt sie fort. `attached`: Sie ist in der App offen. */
-  | { readonly kind: 'resume-refused'; readonly sessionId: SessionId; readonly reason: 'elsewhere' | 'attached' }
+  | {
+      readonly kind: 'resume-refused'
+      readonly sessionId: SessionId
+      readonly reason: 'elsewhere' | 'attached' | 'busy'
+    }
   | { readonly kind: 'stop-run'; readonly sessionId: SessionId }
   | { readonly kind: 'stop-joined'; readonly sessionId: SessionId }
+  | { readonly kind: 'stop-refused'; readonly sessionId: SessionId }
   | { readonly kind: 'rename-refused'; readonly sessionId: SessionId }
 
 export type AccessEffect = LifecycleEffect | AccessOwnEffect

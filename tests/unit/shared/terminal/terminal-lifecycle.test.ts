@@ -1,11 +1,10 @@
+import { beginEnding, stepEnding } from '@src/shared/terminal/terminal-ending'
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/terminal-lifecycle/cases.json'
 import {
-  beginEnding,
   endingOf,
   next,
   noTerminals,
-  stepEnding,
   type Lifecycle,
   type LifecycleEvent
 } from '@src/shared/terminal/terminal-lifecycle'
@@ -18,7 +17,7 @@ import { sid } from '@tests/fakes/session-id'
 function processesPerSession(state: Lifecycle): Record<string, number> {
   const sessions = new Set([
     ...Object.keys(state.attached).map(sid),
-    ...Object.values(state.ending).flatMap(({ sessionId, movedTo }) => [sessionId, ...(movedTo ? [movedTo] : [])])
+    ...Object.values(state.ending).flatMap(({ sessionId, successors }) => [sessionId, ...(successors ?? [])])
   ])
   return Object.fromEntries(
     [...sessions].map((sessionId) => [

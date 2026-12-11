@@ -21,7 +21,12 @@
  * Die Fälle stehen in `fixtures/session-access/cases.json`.
  */
 import { cwdMatches, type PathPlatform } from '../path-containment'
-import { endingOf, next as nextTerminals, noTerminals, type LifecycleEvent } from '../terminal/terminal-lifecycle'
+import {
+  waitingOnWriters,
+  next as nextTerminals,
+  noTerminals,
+  type LifecycleEvent
+} from '../terminal/terminal-lifecycle'
 import type {
   AccessEffect,
   AccessEvent,
@@ -34,6 +39,8 @@ import type {
   SessionAccess
 } from './session-access-model'
 import type { SessionId } from '../brands'
+
+import { cancelResume, resumeBegin } from './session-resume-access'
 
 export type { AccessEffect, AccessEvent, SessionAccess } from './session-access-model'
 
@@ -264,7 +271,8 @@ function checked(state: SessionAccess, { attempt: id, generation, failed }: Of<'
   const attempt = state.attaching[id]
   if (attempt?.phase !== 'check' || attempt.generation !== generation) return same(state)
   if (failed) return rejected(state, id, attempt)
-  const ending = endingOf(state.terminals, attempt.sessionId)
+  const ending = waitingOnWriters(state.terminals, attempt.sessionId)
+  if (ending === 'busy') return deny(state, id, 'busy')
   return advance(withAttempt(state, id, { ...attempt, phase: 'ending', ending }), id)
 }
 
@@ -315,26 +323,6 @@ function startDone(state: SessionAccess, { start, session }: Of<'start-done'>): 
   return advanceAll(reserved, 'starts')
 }
 
-/** Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. */
-function resumeBegin(state: SessionAccess, { resume: id, sessionId, owner }: Of<'resume-begin'>): AccessStep {
-  const current = state.resuming[sessionId]
-  if (current && current.owner !== owner) {
-    return { state, effects: [{ kind: 'resume-refused', sessionId, reason: 'elsewhere' }] }
-  }
-  // Ein Doppelklick bekommt das Ergebnis des laufenden.
-  if (inProgress(current)) return { state, effects: [{ kind: 'resume-joined', sessionId }] }
-  if (sessionId in state.terminals.attached) {
-    return { state, effects: [{ kind: 'resume-refused', sessionId, reason: 'attached' }] }
-  }
-  // Endet noch ein `attach` der Session, läuft das Fortsetzen erst danach.
-  const ending = endingOf(state.terminals, sessionId)
-  const resume: Resume = { id, sessionId, owner, stage: ending.length ? 'waiting' : 'running', ending }
-  return {
-    state: { ...state, resuming: { ...state.resuming, [sessionId]: resume } },
-    effects: ending.length ? [] : [{ kind: 'resume-run', sessionId }]
-  }
-}
-
 function resumeDone(state: SessionAccess, { resume: id, sessionId, keep, attachId }: Of<'resume-done'>): AccessStep {
   const resume = state.resuming[sessionId]
   if (resume?.id !== id) return same(state)
@@ -352,16 +340,24 @@ function resumeDone(state: SessionAccess, { resume: id, sessionId, keep, attachI
 /** Der Eintrag entsteht ohne Warten: So kommt kein Anhängen dazwischen. */
 function stopBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
   if (sessionId in state.stopping) return { state, effects: [{ kind: 'stop-joined', sessionId }] }
+  const resume = state.resuming[sessionId]
+  if (resume?.stage === 'running') return { state, effects: [{ kind: 'stop-refused', sessionId }] }
+  const cancelling = resume?.stage === 'waiting'
   const stopping: SessionAccess = {
     ...state,
     stopping: { ...state.stopping, [sessionId]: true as const },
+    resuming: cancelling ? without(state.resuming, sessionId) : state.resuming,
     rounds: { ...state.rounds, [sessionId]: (state.rounds[sessionId] ?? 0) + 1 }
   }
   const waiting = Object.entries(stopping.attaching).reduce((current, [id, attempt]) => {
     if (attempt.sessionId !== sessionId || !canWaitForStop(attempt.phase)) return current
     return withAttempt(current, Number(id), { ...forgetCheck(attempt), phase: 'stop', ending: [] })
   }, stopping)
-  return { state: waiting, effects: [{ kind: 'stop-run', sessionId }] }
+  const stoppingStep: AccessStep = { state: waiting, effects: [{ kind: 'stop-run', sessionId }] }
+  if (!cancelling) return stoppingStep
+  return andThen({ state: waiting, effects: [...stoppingStep.effects, cancelResume(resume)] }, (current) =>
+    advanceAll(current, 'resumes')
+  )
 }
 
 function canWaitForStop(phase: AttemptPhase): boolean {
@@ -401,23 +397,31 @@ function renameBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId
  */
 function windowGone(state: SessionAccess, { owner, reload }: { owner: number; reload?: true }): AccessStep {
   const reserved = Object.fromEntries(Object.entries(state.reserved).filter(([, held]) => held.owner !== owner))
+  const effects: AccessOwnEffect[] = []
   const resuming = Object.fromEntries(
     Object.entries(state.resuming).flatMap(([sessionId, resume]): [string, Resume][] => {
       if (resume.owner !== owner) return [[sessionId, resume]]
-      return inProgress(resume) ? [[sessionId, { ...resume, abandoned: true }]] : []
+      if (resume.stage === 'running') return [[sessionId, { ...resume, abandoned: true }]]
+      if (resume.stage === 'waiting') effects.push(cancelResume(resume))
+      return []
     })
   )
   const cancelled = denyAttempts({ ...state, reserved, resuming }, 'gone', (attempt) => attempt.owner === owner)
-  return andThen(cancelled, (current) => terminal(current, { type: 'detach-window', owner, ...(reload && { reload }) }))
+  const detached = andThen({ state: cancelled.state, effects: [...effects, ...cancelled.effects] }, (current) =>
+    terminal(current, { type: 'detach-window', owner, ...(reload && { reload }) })
+  )
+  return effects.length ? andThen(detached, (current) => advanceAll(current, 'resumes')) : detached
 }
 
 /**
- * Ein Ereignis der Terminals. Endet dabei das Warten auf eine endende PTY
- * (`settled`), geht ein Anhängen oder Fortsetzen weiter.
+ * `settled` beendet die Wartezeit. Nur ein Prozessnachweis lässt den bisherigen
+ * Schreiber aus `ending` fallen und gibt das Fortsetzen oder Anhängen frei.
  */
 function terminal(state: SessionAccess, event: LifecycleEvent): AccessStep {
   const step = nextTerminals(state.terminals, event)
-  const settled = step.effects.flatMap((effect) => (effect.kind === 'settled' ? [effect.pty] : []))
+  const settled = step.effects.flatMap((effect) =>
+    effect.kind === 'settled' && effect.pty in state.terminals.ending ? [effect.pty] : []
+  )
   const moved = { state: { ...state, terminals: step.state }, effects: step.effects }
   if (event.type === 'cleared')
     return andThen(moved, (current) =>
@@ -426,25 +430,36 @@ function terminal(state: SessionAccess, event: LifecycleEvent): AccessStep {
   return settled.length ? andThen(moved, (current) => settle(current, settled)) : moved
 }
 
-/** Niemand wartet mehr auf diese PTYs. */
 function settle(state: SessionAccess, ptys: readonly number[]): AccessStep {
+  const expired = ptys.filter((pty) => pty in state.terminals.ending)
+  const waiting = (ending: readonly number[]): boolean => ending.some((pty) => ptys.includes(pty))
+  const timedOut = (ending: readonly number[]): boolean => ending.some((pty) => expired.includes(pty))
   const remaining = (ending: readonly number[]): number[] => ending.filter((pty) => !ptys.includes(pty))
+  const declined = denyAttempts(state, 'busy', (attempt) => attempt.phase === 'ending' && timedOut(attempt.ending))
   const attaching = Object.fromEntries(
-    Object.entries(state.attaching).map(([id, attempt]) => [id, { ...attempt, ending: remaining(attempt.ending) }])
+    Object.entries(declined.state.attaching).map(([id, attempt]) => [
+      id,
+      { ...attempt, ending: remaining(attempt.ending) }
+    ])
   )
-  const started: AccessOwnEffect[] = []
+  const effects = [...declined.effects]
   const resuming = Object.fromEntries(
-    Object.entries(state.resuming).map(([sessionId, resume]): [string, Resume] => {
-      if (resume.stage !== 'waiting') return [sessionId, resume]
+    Object.entries(state.resuming).flatMap(([sessionId, resume]): [string, Resume][] => {
+      if (resume.stage !== 'waiting' || !waiting(resume.ending)) return [[sessionId, resume]]
+      if (timedOut(resume.ending)) {
+        effects.push(cancelResume(resume))
+        return []
+      }
       const ending = remaining(resume.ending)
-      if (ending.length) return [sessionId, { ...resume, ending }]
-      started.push({ kind: 'resume-run', sessionId: resume.sessionId })
-      return [sessionId, { ...resume, ending, stage: 'running' }]
+      if (ending.length) return [[sessionId, { ...resume, ending }]]
+      effects.push({ kind: 'resume-run', resume: resume.id, sessionId: resume.sessionId })
+      return [[sessionId, { ...resume, ending, stage: 'running' }]]
     })
   )
-  return andThen({ state: { ...state, attaching, resuming }, effects: started }, (current) =>
+  const ready = andThen({ state: { ...declined.state, attaching, resuming }, effects }, (current) =>
     advanceAll(current, 'ending')
   )
+  return expired.length ? andThen(ready, (current) => advanceAll(current, 'resumes')) : ready
 }
 
 type Handlers = {

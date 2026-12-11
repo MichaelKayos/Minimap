@@ -17,9 +17,9 @@ const STOPPED = { kind: 'exited', code: 0, beforeOutput: false, killed: true } a
 
 /** Jede Session, die irgendwo vorkommt: angehängt, endend (auch unter neuer ID) oder fortgesetzt. */
 function sessionsIn(state: SessionAccess): SessionId[] {
-  const ending = Object.values(state.terminals.ending).flatMap(({ sessionId, movedTo }) => [
+  const ending = Object.values(state.terminals.ending).flatMap(({ sessionId, successors }) => [
     sessionId,
-    ...(movedTo ? [movedTo] : [])
+    ...(successors ?? [])
   ])
   const attached = Object.keys(state.terminals.attached).map(sid)
   return [...new Set([...attached, ...ending, ...Object.keys(state.resuming).map(sid)])]
@@ -117,7 +117,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
       : []
   /** Ein gebetener Prozess endet erst nach allem anderen. */
   const onKill = (effect: AccessEffect): AccessEvent[] =>
-    effect.kind === 'kill' ? [terminal({ type: 'exit', pty: effect.pty, exit: STOPPED })] : []
+    effect.kind === 'kill' ? [terminal({ type: 'exit', pty: effect.pty, exit: STOPPED, processEnded: true })] : []
 
   /** Spielt die Ereignisse wie der Hauptprozess und sammelt alle Wirkungen in ihrer Reihenfolge. */
   function run(events: AccessEvent[]): { state: SessionAccess; effects: AccessEffect[] } {

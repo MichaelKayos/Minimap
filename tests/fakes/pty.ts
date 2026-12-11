@@ -2,7 +2,7 @@
  * Ein `PtyHandle` und ein `PtyPort` für Tests: Der Test bestimmt Start,
  * Ausgabe und Ende und liest, was ankam.
  */
-import type { PtyExit, PtyHandle, PtyPort, PtyProcess, PtySpawnRequest } from '../../src/main/ports/pty'
+import type { PtyExit, PtyHandle, PtyPort, PtyProcess, PtyProcessEnd, PtySpawnRequest } from '../../src/main/ports/pty'
 
 type Disposable = ReturnType<PtyHandle['onData']>
 
@@ -73,7 +73,7 @@ export interface FakePtyOptions {
 
 export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}): FakePty {
   const data = listeners<string>()
-  const exits = listeners<PtyExit>()
+  const exits = listeners<{ exit: PtyExit; processEnd?: PtyProcessEnd }>()
   let markStarted!: (running: boolean) => void
   const started = new Promise<boolean>((resolve) => (markStarted = resolve))
   let exited = false
@@ -81,7 +81,7 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
   /** Die erste Hälfte eines Zeichens, bis die zweite kommt. */
   let half = ''
   /** Das Ende, für Zuhörer, die sich danach anmelden. */
-  let ending: PtyExit | undefined
+  let ending: { exit: PtyExit; processEnd?: PtyProcessEnd } | undefined
   const effective = new Set<KillMode>()
   /** Was das Programm angehalten schrieb. */
   const held: string[] = []
@@ -135,9 +135,12 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
       markStarted(false)
       const other = (value: typeof exit): value is Exclude<PtyExit, { kind: 'exited' }> =>
         value.kind !== undefined && value.kind !== 'exited'
-      ending = other(exit)
+      const observed: PtyExit = other(exit)
         ? exit
         : { beforeOutput: !hadOutput, killed: pty.kills.length > 0, code: 0, ...exit, kind: 'exited' }
+      const processEnd =
+        observed.kind === 'exited' ? 'root-exited' : observed.kind === 'open-failed' ? 'never-started' : undefined
+      ending = { exit: observed, ...(processEnd && { processEnd }) }
       exits.emit(ending)
     },
     write(text) {
@@ -171,12 +174,13 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
     },
     onData: (listener) => data.add(listener),
     onExit(listener) {
-      if (!ending) return exits.add(listener)
+      const notify = ({ exit, processEnd }: NonNullable<typeof ending>): void => listener(exit, processEnd)
+      if (!ending) return exits.add(notify)
       // Nachgeliefert im nächsten Mikrotask, wie im Port.
       const exit = ending
       let active = true
       queueMicrotask(() => {
-        if (active) call(listener, exit)
+        if (active) call(notify, exit)
       })
       return { dispose: () => void (active = false) }
     }

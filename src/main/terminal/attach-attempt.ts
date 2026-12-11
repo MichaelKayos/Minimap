@@ -40,6 +40,7 @@ interface AttemptParts {
   dispatch(event: AccessEvent): readonly AccessEffect[]
   /** Ist das Anhängen zu Ende, kennen die Terminals es nicht mehr. */
   forget(): void
+  busy(): Failure
   /** Bittet mit der geprüften Startumgebung um Freigabe und führt den erlaubten Spawn aus. */
   admit(target: AttachTarget, generation: number): AttachSessionResult | undefined
 }
@@ -52,7 +53,7 @@ const notAttached: AttachSessionResult = { ok: true, attached: false }
  * ohne Fehler nicht angehängt; ein `Failure` eines Schritts wird das Ergebnis.
  * Nur was nicht vorkommen darf (eine Ausnahme), lässt das Ergebnis scheitern.
  */
-export function attachAttempt({ attempt, steps, dispatch, forget, admit }: AttemptParts): {
+export function attachAttempt({ attempt, steps, dispatch, forget, admit, busy }: AttemptParts): {
   run: AttemptRun
   result: Promise<AttachSessionResult>
 } {
@@ -95,7 +96,7 @@ export function attachAttempt({ attempt, steps, dispatch, forget, admit }: Attem
             fail(error)
           }
         }),
-      denied: () => finish(() => resolve(notAttached))
+      denied: ({ reason }) => finish(() => resolve(reason === 'busy' ? { ok: false, failure: busy() } : notAttached))
     }
   })
   return { run, result }
