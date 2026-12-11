@@ -41,6 +41,8 @@ describe('Abbrechen am laufenden Schritt', () => {
     const finish = pendingStart()
     const started = newSessions.startNewSession(request)
     const requestId = terminals.newSession!.requestId
+    // Der Abbruch trifft den Start, den der Hauptprozess gerade ausführt.
+    expect(api.newSession.start.mock.lastCall?.[0]).toMatchObject({ requestId })
     newSessions.cancelStart()
     expect(api.newSession.cancel).toHaveBeenCalledExactlyOnceWith({ requestId })
     expect(terminals.newSession?.build.cancelling).toBe(true)
@@ -122,5 +124,55 @@ describe('Abbrechen am laufenden Schritt', () => {
     })
     await newSessions.startNewSession(request)
     expect(terminals.newSession?.build.setupOrigins).toEqual([{ file: 'package-lock.json', command: 'npm ci' }])
+  })
+
+  it('nach dem Neustart aus der Rückfrage trifft „Abbrechen“ den neuen Start', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'setup-approval', message: 'npm ci' },
+      worktree: PATH,
+      setup: ['npm ci']
+    })
+    await newSessions.startNewSession(request)
+    const finish = pendingStart()
+    const relaunched = newSessions.startAnyway()
+    const { requestId } = api.newSession.start.mock.lastCall?.[0] as { requestId: number }
+    expect(terminals.newSession?.requestId).toBe(requestId)
+    newSessions.cancelStart()
+    expect(api.newSession.cancel).toHaveBeenCalledExactlyOnceWith({ requestId })
+    finish({ ok: false, failure: { kind: 'preparation-cancelled', message: 'abgebrochen' }, worktree: PATH })
+    await relaunched
+  })
+
+  it('kommt statt des Abbruchs ein anderes Ergebnis, bietet der nächste Versuch „Abbrechen“ wieder an', async () => {
+    const finish = pendingStart()
+    const started = newSessions.startNewSession(request)
+    newSessions.cancelStart()
+    finish({
+      ok: false,
+      failure: { kind: 'preparation-failed', message: '„npm ci“ endete mit Code 1.' },
+      worktree: PATH
+    })
+    await started
+    expect(terminals.newSession?.build.cancelling).toBeUndefined()
+    const again = pendingStart()
+    const relaunched = newSessions.startAnyway()
+    newSessions.cancelStart()
+    expect(api.newSession.cancel).toHaveBeenCalledTimes(2)
+    again({ ok: true, sessionId: sid('neu') })
+    await relaunched
+  })
+
+  it('„Abbrechen“ an der Rückfrage: zurück, ohne Start', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'setup-approval', message: 'npm ci' },
+      worktree: PATH,
+      setup: ['npm ci']
+    })
+    await newSessions.startNewSession(request)
+    newSessions.cancelNewSession()
+    expect(terminals.newSession).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
   })
 })

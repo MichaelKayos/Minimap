@@ -76,8 +76,6 @@ void useEnvironmentStore()
 const busy = ref(false)
 const failure = ref<string>()
 
-const maxColumns = MAX_COLUMNS
-
 function change(next: WorkflowConfig): void {
   draft.value = next
   confirming.value = false
@@ -340,12 +338,12 @@ async function save(): Promise<void> {
           <button
             type="button"
             class="button add-column"
-            :disabled="draft.columns.length >= maxColumns"
+            :disabled="draft.columns.length >= MAX_COLUMNS"
             @click="addColumn"
           >
             <AppIcon name="plus" /> {{ t.workflow.config.addColumn }}
           </button>
-          <small class="column-count">{{ t.workflow.config.columnCount(draft.columns.length, maxColumns) }}</small>
+          <small class="column-count">{{ t.workflow.config.columnCount(draft.columns.length, MAX_COLUMNS) }}</small>
         </div>
       </section>
 

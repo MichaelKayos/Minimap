@@ -28,6 +28,11 @@ export function cancelled(current: Build, message: string, now: number): Build {
   const steps = current.steps.map((step): Step =>
     step.state === 'running' ? { ...step, state: 'cancelled', endedAt: now } : step
   )
+  return { ...settled(current), steps, failure: message }
+}
+
+/** Ein Ergebnis ist da, welches auch immer: Der Klick auf „Abbrechen“ ist erledigt, ein neuer Versuch bietet es wieder an. */
+export function settled(current: Build): Build {
   const { cancelling: _clicked, ...rest } = current
-  return { ...rest, steps, failure: message }
+  return rest
 }

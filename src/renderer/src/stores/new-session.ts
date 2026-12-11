@@ -22,7 +22,7 @@ import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
 import type { SessionId } from '../../../shared/brands'
 import { retryRequest, withSetup } from '../sessions/new-session-form'
-import { cancelled, cancelling } from '../sessions/start-cancel'
+import { cancelled, cancelling, settled } from '../sessions/start-cancel'
 import type { SetupOrigin } from '../../../shared/git/worktree-setup'
 
 /** Ergebnis von `startInBackground`. */
@@ -62,11 +62,10 @@ function failedStart(
 ): NewSessionState {
   const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
   const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
-  const failed = incomplete
-    ? steps.incomplete(current.build, result.failure.message, now)
-    : stopped(current.build, result.failure, now)
+  const from = settled(current.build)
+  const failed = incomplete ? steps.incomplete(from, result.failure.message, now) : stopped(from, result.failure, now)
   const build = asks
-    ? withOrigins(steps.ask(current.build, asks, now), result.setupOrigins)
+    ? withOrigins(steps.ask(from, asks, now), result.setupOrigins)
     : steps.withGitMessage(failed, result.gitMessage)
   return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
 }
