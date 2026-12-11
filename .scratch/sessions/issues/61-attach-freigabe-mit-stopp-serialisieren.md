@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 61: Anhängen und Session-Stopp abschließend synchronisieren
 
 **What to build:** Ein begonnenes Anhängen kann nach einer verspäteten Prüfung noch eine PTY starten, obwohl dieselbe Session gerade beendet wird.
@@ -35,3 +39,5 @@ In `nextAccess` den letzten gültigen Versuch und die Stop-Runde atomar gegen di
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P0.1 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 1 (`1c9f096e`), Prüfung am Ende.

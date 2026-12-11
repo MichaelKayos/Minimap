@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 54: Nativen Session-Menürückruf an seinen Fensterbereich binden
 
 **What to build:** Die Wahl aus einem nativen Session-Menü kann nach dem Reload desselben Fensters eintreffen, obwohl der Menüaufruf zu dessen alter Seite gehört.
@@ -35,3 +39,5 @@ Beim Aufruf den bestehenden Scope erfassen. Vor der Weitergabe aktuelle Eigentü
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.4, Abnahmematrix zur ursprünglichen Session und zum lebenden Fensterbereich; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 1 (`812cb481`), Prüfung am Ende.

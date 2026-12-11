@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 63: Cursorfilter an Streamgrenzen absichern
 
 **What to build:** Ein verzögertes Cursorereignis kann zwischen Chunks einer Terminal-Steuerfolge oder eines geteilten Zeichens eingefügt werden.
@@ -35,3 +39,5 @@ Die Korrektur im bestehenden Ausgabe-Modul halten. Vollständige Codepunkte aus 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.1 Nr. 1; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 1 (`b5ad2287`), Prüfung am Ende.
