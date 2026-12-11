@@ -13,7 +13,15 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
+import {
+  createCanvasWatch,
+  createExplorerWatch,
+  createFileSearch,
+  createPreviewTickets,
+  createPreviewWatch,
+  guardPreviewFrames,
+  handlePreviewScheme
+} from '../explorer'
 import {
   createBranchWatch,
   createCheckoutWatch,
@@ -245,6 +253,8 @@ function build(
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
+  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein, der Wächter prüft sie.
+  const previewTickets = createPreviewTickets()
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
@@ -387,7 +397,7 @@ function build(
         registry,
         scopes,
         explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
-        previews: createPreviewWatch({ files, scopeOf, log }),
+        previews: createPreviewWatch({ files, scopeOf, log, tickets: previewTickets }),
         canvases: createCanvasWatch({ files, scopeOf, log }),
         searches: createFileSearch(),
         branches: createBranchWatch(checkouts),
@@ -420,6 +430,8 @@ function build(
   own(scopes.track(shell))
   // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
   own(guardEveryPage(shell))
+  // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
+  own(guardPreviewFrames(shell, { tickets: previewTickets, log }))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
@@ -467,6 +479,8 @@ function build(
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
       own(shell.restrictPermissions(() => false))
+      // Vor dem ersten Fenster: Die Vorschau zeigt HTML über dieses Schema.
+      own(handlePreviewScheme(shell, files, previewTickets))
       language.useChosenLanguage()
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()

@@ -842,7 +842,7 @@ nordlicht(({ openProject, start }) => {
         window.addEventListener('keydown', window.minimapEscapeSpy)
       })
       try {
-        const arrow = find('.new-card button[aria-label="Vorlage wählen …"]')
+        const arrow = find('.new-card .new-template button.arrow')
         const picker = find('dialog.template-picker')
         const form = find('dialog.new-session-dialog')
         await arrow.click()

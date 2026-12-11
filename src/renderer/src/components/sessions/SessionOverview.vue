@@ -33,6 +33,7 @@ import SessionTile from './SessionTile.vue'
 import SessionOverviewTable from './SessionOverviewTable.vue'
 import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
+import WorktreeDetails from './WorktreeDetails.vue'
 import WorktreeEnded from './WorktreeEnded.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -264,6 +265,12 @@ defineExpose({
       :terminals="visibleShells"
       @focus-layout="focusLayout"
     />
+    <WorktreeDetails
+      v-if="worktreeShown"
+      :path="worktreeShown.path"
+      :environment-path="environmentPath"
+      :hidden="hidden"
+    />
     <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>
 </template>
@@ -304,7 +311,8 @@ defineExpose({
 .raster {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
-  grid-auto-rows: minmax(240px, auto);
+  /* Alle Zeilen so hoch wie die höchste Kachel: Die Karte „Neue Session“ gibt die erste vor, die anderen folgen. */
+  grid-auto-rows: minmax(240px, 1fr);
   align-content: start;
   gap: 14px;
   padding-bottom: 36px;

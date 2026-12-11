@@ -60,6 +60,36 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       ]
     ],
     [
+      'commitLog: zwei Punkte, ohne Signaturen, gekappt',
+      (cli) => cli.commitLog('/repo', 'main', 'minimap/feat/01-a'),
+      [
+        'log',
+        '--no-color',
+        '--no-show-signature',
+        '-z',
+        '--max-count=100',
+        '--format=%H%x00%an%x00%at%x00%s',
+        'main..minimap/feat/01-a',
+        '--'
+      ]
+    ],
+    [
+      'changedFiles: drei Punkte, Art und Zeilen, mit Umbenennungen',
+      (cli) => cli.changedFiles('/repo', 'main', 'minimap/feat/01-a'),
+      [
+        'diff',
+        '--no-color',
+        '--no-ext-diff',
+        '--no-textconv',
+        '-z',
+        '--raw',
+        '--numstat',
+        '-M',
+        'main...minimap/feat/01-a',
+        '--'
+      ]
+    ],
+    [
       'isMerged',
       (cli) => cli.isMerged('/repo', 'minimap/feat/01-a', 'main'),
       ['merge-base', '--is-ancestor', '--', 'minimap/feat/01-a', 'main']
@@ -115,6 +145,8 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       cli.listWorktrees('/r'),
       cli.countCommits('/r', 'main', 'b'),
       cli.committedPaths('/r', 'main', 'b', '.scratch/f/issues/'),
+      cli.commitLog('/r', 'main', 'b'),
+      cli.changedFiles('/r', 'main', 'b'),
       cli.isMerged('/r', 'b', 'main'),
       cli.unlockWorktree('/r', '/w'),
       cli.lockWorktree('/r', '/w'),
@@ -141,6 +173,10 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     ['countCommits (Branch)', (cli, name) => cli.countCommits('/r', 'main', name)],
     ['committedPaths (Basis)', (cli, name) => cli.committedPaths('/r', name, 'b', '.scratch/f/issues/')],
     ['committedPaths (Branch)', (cli, name) => cli.committedPaths('/r', 'main', name, '.scratch/f/issues/')],
+    ['commitLog (Basis)', (cli, name) => cli.commitLog('/r', name, 'b')],
+    ['commitLog (Branch)', (cli, name) => cli.commitLog('/r', 'main', name)],
+    ['changedFiles (Basis)', (cli, name) => cli.changedFiles('/r', name, 'b')],
+    ['changedFiles (Branch)', (cli, name) => cli.changedFiles('/r', 'main', name)],
     ['isMerged (Branch)', (cli, name) => cli.isMerged('/r', name, 'main')],
     ['isMerged (Basis)', (cli, name) => cli.isMerged('/r', 'b', name)],
     ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)]

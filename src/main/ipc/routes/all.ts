@@ -72,6 +72,8 @@ export interface RouteDependencies {
     | 'form'
     | 'agentWorktreeOf'
     | 'locationFolderOf'
+    | 'details'
+    | 'fileIn'
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeEntriesPreview'

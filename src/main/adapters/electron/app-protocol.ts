@@ -21,7 +21,10 @@ export const APP_PAGE_URL = `${APP_ORIGIN}/index.html`
 
 /**
  * Was die Seite laden darf, als Kopfzeile jeder Antwort des Schemas. Dazu kein
- * Plugin (`object-src`) und kein Rahmen (`frame-src`): Die Oberfläche bettet nichts ein.
+ * Plugin (`object-src`). Ein Rahmen (`frame-src`) nur für die HTML-Vorschau: `http:` und
+ * `https:` stehen dabei, weil Chromium einen Link nach außen sonst schon hier sperrt, bevor
+ * `will-frame-navigate` feuert. Dorthin lässt ihn der Wächter im Hauptprozess trotzdem nicht
+ * (`explorer/preview-frame-guard.ts`; Entscheidung des Nutzers, 9. Dezember 2026).
  * Das `<meta>` in `src/renderer/index.html` trägt dieselben Direktiven und gilt
  * auch beim Entwickeln; ein Test hält beide gleich (`app-protocol.test.ts`).
  */
@@ -35,7 +38,7 @@ export const APP_CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob:",
   "object-src 'none'",
-  "frame-src 'none'",
+  'frame-src minimap-preview: http: https:',
   "form-action 'none'",
   "base-uri 'none'"
 ].join('; ')

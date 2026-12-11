@@ -31,6 +31,7 @@ describe('compose', () => {
       'hülle.on:web-contents-created',
       // Der Schutz jeder Seite, vor dem ersten Fenster (technik/182).
       'hülle.on:web-contents-created',
+      'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
       'hülle.on:query-session-end',
@@ -39,6 +40,7 @@ describe('compose', () => {
       'hülle.on:window-all-closed',
       'hülle.bereit',
       'hülle.rechte',
+      'hülle.schema:minimap-preview',
       'sprache',
       'menü',
       'fenster.start',
@@ -58,6 +60,7 @@ describe('compose', () => {
     expect(registered().ipc).toBeGreaterThan(0)
     expect(registered().events).toHaveLength(8)
     expect(registered().permissions).toBe(1)
+    expect(registered().schemes).toEqual(['minimap-preview'])
     expect(registered().menus).toBe(1)
     expect(processListeners()).toBe(before + 2)
 
@@ -65,7 +68,7 @@ describe('compose', () => {
     composed.dispose()
 
     // Auch das Menü ist abgemeldet.
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], menus: 0 })
     expect(processListeners()).toBe(before)
   })
 
@@ -138,7 +141,7 @@ describe('compose', () => {
     expect(passed).not.toHaveBeenCalled()
     expect(spy.quit).not.toHaveBeenCalled()
     expect(started.order).toEqual(['bereich.terminal', 'pty.ende'])
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], menus: 0 })
     expect(processListeners()).toBe(before)
   })
 
@@ -150,7 +153,7 @@ describe('compose', () => {
     ready()
     await settle()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], menus: 0 })
     expect(started.order).not.toContain('fenster.start')
   })
 
@@ -163,7 +166,26 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(0)
     expect(spy.info).not.toHaveBeenCalled()
     expect(host.logged).not.toHaveBeenCalled()
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], menus: 0 })
+  })
+
+  it('hält die Rahmen jeder Seite bei einem gültigen Ticket der HTML-Vorschau (html-vorschau 4.3)', async () => {
+    const { shell, emit } = fakeShell()
+    const composed = compose(parts(), shell)
+    await settle()
+    const page = createFakeWebContents()
+    emit('web-contents-created', {}, page)
+    const away = {
+      url: 'https://fremd.example/',
+      isMainFrame: false,
+      frame: { url: `minimap-preview://${'b'.repeat(64)}/?v=1` },
+      preventDefault: vi.fn()
+    }
+    page.emit('will-frame-navigate', away)
+    expect(away.preventDefault).toHaveBeenCalledOnce()
+    // Ohne gültiges Ticket erfährt die Oberfläche davon nichts.
+    expect(page.send).not.toHaveBeenCalled()
+    composed.dispose()
   })
 
   it('setzt unter Windows zuerst die App-ID', () => {
@@ -209,7 +231,7 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(1)
     expect(printed).toHaveBeenCalledWith('Start der App:', new Error('Thema kaputt'))
     // Abgebaut, was schon angemeldet war; kein Fenster entsteht.
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], menus: 0 })
     expect(processListeners()).toBe(before)
     expect(started.order).not.toContain('fenster.start')
     printed.mockRestore()

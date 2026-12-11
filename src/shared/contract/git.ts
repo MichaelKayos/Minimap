@@ -3,6 +3,14 @@ import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
 import { CLEAN_UP_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
+import {
+  FILE_CHANGES,
+  STAGINGS,
+  UNCOMMITTED_CHANGES,
+  WORKTREE_DETAILS_REASONS,
+  type WorktreeDetails
+} from '../git/worktree-details'
+import { filledPath } from './values'
 import { event, message, none, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
@@ -41,10 +49,56 @@ const worktrees = schemaOf<WorktreeView[]>()(
         ])
       ),
       since: v.pipe(v.number(), v.minValue(0)),
-      lockedByOther: v.exactOptional(v.literal(true))
+      lockedByOther: v.exactOptional(v.literal(true)),
+      head: v.exactOptional(v.string())
     })
   )
 )
+
+const lines = v.nullable(count)
+/** Pfad und, bei Umbenennung und Kopie, der alte Pfad einer Datei in der Ansicht eines Worktrees. */
+const filePaths = { path: v.string(), from: v.nullable(v.string()) }
+
+/** Was die Ansicht eines Worktrees zeigt (worktree-management/16). */
+const details = schemaOf<WorktreeDetails>()(
+  v.object({
+    head: v.nullable(v.string()),
+    locked: v.boolean(),
+    ahead: v.nullable(count),
+    behind: v.nullable(count),
+    commits: v.nullable(
+      v.array(
+        v.object({ hash: v.string(), author: v.string(), time: v.pipe(v.number(), v.minValue(0)), subject: v.string() })
+      )
+    ),
+    files: v.nullable(
+      v.array(
+        v.object({
+          ...filePaths,
+          change: v.picklist(FILE_CHANGES),
+          added: lines,
+          deleted: lines
+        })
+      )
+    ),
+    fileCount: count,
+    uncommitted: v.nullable(
+      v.array(
+        v.object({
+          ...filePaths,
+          change: v.picklist(UNCOMMITTED_CHANGES),
+          staging: v.picklist(STAGINGS)
+        })
+      )
+    )
+  })
+)
+
+/** Ob das System einen Ordner oder eine Datei öffnete: `unknown` nicht erlaubt, `failed` Das System öffnete nicht. */
+const opened = v.variant('ok', [
+  v.object({ ok: v.literal(true) }),
+  v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
+])
 
 /** Ein Worktree der Umgebung, wie `worktrees` ihn nennt. */
 const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
@@ -85,10 +139,33 @@ export const git = {
    */
   openFolder: request('git.open-folder', {
     in: v.object({ path: v.pipe(v.string(), v.minLength(1)) }),
+    out: opened
+  }),
+  /**
+   * Was die Ansicht eines Worktrees zeigt (worktree-management/16): Commits des
+   * Branches seit der Abzweigung, committete und offene Dateien, voraus und
+   * zurück. `path: null` ist der Hauptordner, dort nur der Commit und die offenen
+   * Dateien. `unknown`: kein Worktree der Umgebung dieses Fensters; `git`: Git
+   * sagte nichts Lesbares. Ein einzelner Teil, den Git nicht lesbar nennt, ist `null`.
+   */
+  worktreeDetails: request('git.worktree-details', {
+    in: v.object({ path: v.nullable(worktreePath.entries.path) }),
     out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
-    ])
+      v.object({ ok: v.literal(true), ...details.entries }),
+      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DETAILS_REASONS) })
+    ]),
+    reads: true
+  }),
+  /**
+   * Eine Datei aus der Ansicht eines Worktrees, der nicht in der Umgebung liegt
+   * (worktree-management/16): öffnet sie mit dem Programm des Systems, wie
+   * „Datei öffnen“ bei einem Ticket aus einem Worktree. `file` relativ zum
+   * Worktree. `unknown`: kein Worktree, den das Fenster kennt, oder die Datei
+   * bliebe nicht darin; `failed`: Das System öffnete sie nicht.
+   */
+  openWorktreeFile: request('git.open-worktree-file', {
+    in: v.object({ path: worktreePath.entries.path, file: filledPath }),
+    out: opened
   }),
   /**
    * Was die Rückfrage beim Aufräumen nennt (worktree-management/11, Q25):

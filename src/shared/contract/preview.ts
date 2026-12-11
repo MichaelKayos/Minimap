@@ -1,6 +1,12 @@
 /** Vertrag für den Bereich Vorschau. */
 import * as v from 'valibot'
-import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewUpdate } from '../explorer'
+import {
+  PREVIEW_TEXT_BYTES,
+  type FilePreview,
+  type FileSaveResult,
+  type PreviewLinkRequest,
+  type PreviewUpdate
+} from '../explorer'
 import { event, message, request, schemaOf } from './define'
 import { bytes, entry, filledEntry, paneId } from './values'
 
@@ -22,7 +28,14 @@ export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable']
 
 export const filePreview = schemaOf<FilePreview>()(
   v.variant('kind', [
-    v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
+    v.object({
+      kind: v.literal('text'),
+      text: v.string(),
+      truncated: v.boolean(),
+      hash: v.string(),
+      frameUrl: v.exactOptional(v.string()),
+      tooLargeToRender: v.exactOptional(v.boolean())
+    }),
     v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
     v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
     v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
@@ -30,6 +43,10 @@ export const filePreview = schemaOf<FilePreview>()(
 )
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
+
+const previewLinkRequest = schemaOf<PreviewLinkRequest>()(
+  v.object({ slot: previewSlot, path: v.string(), address: v.string() })
+)
 
 const fileSaveResult = schemaOf<FileSaveResult>()(
   v.variant('ok', [
@@ -49,6 +66,8 @@ export const preview = {
     reads: true
   }),
   update: event('preview.update', previewUpdate),
+  /** Ein Link aus der HTML-Vorschau; geöffnet ist nichts. Höchstens fünf je Fenster und 10 s. */
+  linkRequested: event('preview.link-requested', previewLinkRequest),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile: request('preview.open-file', { in: entry, out: v.nullable(v.string()), reads: true }),
   /**

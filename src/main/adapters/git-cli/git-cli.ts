@@ -3,6 +3,7 @@
  * gestartet über die Plattform, die weiß, wo `git` liegt und wie es startet.
  */
 import { isSafeRefName } from '../../../shared/git/ref-name'
+import { MAX_DETAIL_COMMITS } from '../../../shared/git/worktree-details'
 import type { GitCli, GitRun } from '../../ports/git-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 
@@ -63,6 +64,35 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
           `${base}...${branch}`,
           '--',
           folder
+        ])
+      ),
+    commitLog: (repo, base, branch) =>
+      withRefs([base, branch], () =>
+        inRepo(repo, [
+          'log',
+          '--no-color',
+          // `log.showSignature` in der Konfiguration schriebe sonst Zeilen von gpg in die Ausgabe.
+          '--no-show-signature',
+          '-z',
+          `--max-count=${MAX_DETAIL_COMMITS}`,
+          '--format=%H%x00%an%x00%at%x00%s',
+          `${base}..${branch}`,
+          '--'
+        ])
+      ),
+    changedFiles: (repo, base, branch) =>
+      withRefs([base, branch], () =>
+        inRepo(repo, [
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--no-textconv',
+          '-z',
+          '--raw',
+          '--numstat',
+          '-M',
+          `${base}...${branch}`,
+          '--'
         ])
       ),
     isMerged: (repo, branch, base) =>

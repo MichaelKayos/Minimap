@@ -133,6 +133,31 @@ export const environment: EnvironmentMessages = {
     removed: 'Worktree removed',
     view: {
       ended: (count) => `${count} ended`
+    },
+    details: {
+      reading: 'Reading …',
+      failed: { unknown: 'Unknown worktree', git: 'Git unreadable' },
+      unreadable: 'unreadable',
+      commits: 'Commits',
+      files: 'Changed files',
+      uncommitted: 'Uncommitted changes',
+      noCommits: 'No commits',
+      noChanges: 'No changes',
+      more: (count) => `and ${count} more`,
+      changes: {
+        added: 'added',
+        modified: 'modified',
+        deleted: 'deleted',
+        renamed: 'renamed',
+        untracked: 'untracked',
+        conflict: 'conflict'
+      },
+      staging: { staged: 'staged', partly: 'partly staged' },
+      binary: 'binary',
+      lines: (added, deleted) => `${added} added, ${deleted} removed`,
+      behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),
+      locked: 'locked',
+      openFailed: 'The file could not be opened.'
     }
   },
   tile: {

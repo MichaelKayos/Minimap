@@ -27,7 +27,7 @@ import type { Logger } from '../ports/logger'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
 
-interface CleanUpSources {
+export interface CleanUpSources {
   cli: GitCli
   files: WorktreeFiles
   platform: PathPlatform
@@ -52,7 +52,7 @@ type RemoveEntriesResult = { ok: true } | { ok: false; reason: RemoveEntriesReas
 const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
 
 /** Der Hauptordner und der verknüpfte Worktree `path`, frisch von Git; sonst der Grund. */
-async function findWorktree(
+export async function findWorktree(
   environmentPath: string,
   path: string,
   sources: CleanUpSources
