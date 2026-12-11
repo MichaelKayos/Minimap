@@ -331,7 +331,7 @@ export function stepLabel(
 function copyLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'nothingToCopy' | 'notCopied'>) {
   if (step.key !== 'copying') return undefined
   if (step.state === 'skipped' && current.notCopied !== undefined)
-    return m().failures.newSession.copyFailed(current.notCopied)
+    return m().start.steps.copying.notCopied(current.notCopied)
   return step.state === 'done' && current.nothingToCopy ? m().start.steps.copying.nothing : undefined
 }
 

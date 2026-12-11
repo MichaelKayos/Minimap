@@ -48,7 +48,7 @@ describe('Ticket-Datei nicht kopiert (worktree-management/25)', () => {
     expect(stepLine(running)).toBe('Dateien werden kopiert …')
     const after = reach(running, 'folder', 10)
     expect(copying(after).state).toBe('skipped')
-    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}.`)
+    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}`)
     expect(currentStep(after)?.key).toBe('folder')
   })
 
@@ -64,12 +64,12 @@ describe('Ticket-Datei nicht kopiert (worktree-management/25)', () => {
   it('kommt die Meldung erst nach dem Kopieren, gilt sie trotzdem', () => {
     const after = noteCopy(reach(reach(fresh(), 'copying', 5), 'folder', 10), { notCopied: ticket }, 11)
     expect(copying(after).state).toBe('skipped')
-    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}.`)
+    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}`)
   })
 
   it('eine nicht kopierte Ticket-Datei geht vor „Nichts zu kopieren“', () => {
     const noted = noteCopy(noteCopy(reach(fresh(), 'copying', 5), 'nothing', 6), { notCopied: ticket }, 7)
     const after = reach(noted, 'folder', 10)
-    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}.`)
+    expect(stepText(copying(after), after)).toBe(`Nicht kopiert: ${ticket}`)
   })
 })

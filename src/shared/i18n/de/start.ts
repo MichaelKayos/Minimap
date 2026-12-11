@@ -40,7 +40,9 @@ export const start = {
       done: 'Dateien kopiert',
       failed: 'Dateien konnten nicht kopiert werden',
       // Nichts traf .worktreeinclude (worktree-management/25).
-      nothing: 'Nichts zu kopieren'
+      nothing: 'Nichts zu kopieren',
+      /** Die Datei des Tickets ließ sich nicht kopieren (worktree-management/25). */
+      notCopied: (file: string) => `Nicht kopiert: ${file}`
     },
     setup: {
       running: 'Worktree wird vorbereitet',
