@@ -18,8 +18,13 @@ jobs:
   # Am Stück liefen Typprüfung, Unit-Tests und die Fake-Stufe über das 15-Minuten-Limit. Darum
   # eigene Jobs: Typprüfung und Unit-Tests, die Fake-Stufe in drei Teilen (`--shard`), README-Bilder
   # und das Windows-Paket.
+  # Nach den E2E-Teilen: GitHub gibt einem Konto höchstens fünf macOS-Runner zugleich. Drei
+  # E2E-Teile und die zwei macOS-Jobs aus checks.yml belegen sie; ein sechster wartete ohne Runner
+  # bis zum Abbruch. `!cancelled()`: auch dann, wenn ein E2E-Teil scheitert.
   unit:
     name: Typprüfung und Unit-Tests (${{ matrix.platform }})
+    needs: electron
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
