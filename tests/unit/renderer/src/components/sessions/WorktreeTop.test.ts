@@ -64,9 +64,9 @@ describe('WorktreeTop: Zustände (worktree-management/24)', () => {
     expect(merge?.classes()).not.toContain('emphasised')
   })
 
-  it('Basis weitergelaufen: „Basis n neuer“ im Zustand', async () => {
+  it('Basis weitergelaufen: kein „Basis n neuer“ im Zustand, den Abstand nennt die Zeile darunter', async () => {
     const wrapper = await top(worktree({ behind: 4 }))
-    expect(wrapper.get('.meta .state').text()).toBe('3 Commits voraus · Basis 4 neuer')
+    expect(wrapper.get('.meta .state').text()).toBe('3 Commits voraus')
   })
 
   it('fehlt: „Eintrag entfernen …“ im Kopf öffnet die Rückfrage', async () => {
