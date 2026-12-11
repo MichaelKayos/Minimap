@@ -1,0 +1,1590 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Studio – Clickdummy</title>
+<style>
+/* Übernommen aus .scratch/worktree-management/prototype/worktrees/clickdummy.html, dort aus der App kopiert (Herkunft je Block). */
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 6px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+.row.ended-group { color: var(--muted); }
+.row .place { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.row.ended .title { color: var(--muted); }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .ui-icon { color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .ok { color: var(--green); }
+
+/* Dialoge (shell/dialog.css, NewSessionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.new-session-dialog[open] { display: flex; flex-direction: column; }
+.fields { display: flex; flex-direction: column; flex-shrink: 0; gap: 11px; padding: 14px 16px; }
+.heading-text { min-width: 0; }
+.subtitle { margin: 2px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.caption small { font-weight: 400; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.mode-note { color: var(--muted); font-size: var(--text-s); }
+.move-ticket { display: flex; align-items: center; gap: 8px; }
+.dlg select, .dlg textarea, .dlg input[type='text'] { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.dlg input[readonly] { color: var(--muted); }
+.dlg select { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px; cursor: pointer; }
+.dlg select:disabled { cursor: default; opacity: .6; }
+.dlg select:hover:not(:disabled) { border-color: var(--line-hover); }
+.dlg textarea { resize: vertical; }
+.dlg .mono { font-family: var(--mono); font-size: var(--text-m); }
+/* Neu: Warnung im Startdialog, Wortlaut aus der Spec (Q15). Rot wie andere Warnungen im Dialog (mode-note.danger). */
+.wt-warning { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+/* Rückfragen (QuitQuestionDialog.vue) mit Angaben als Liste */
+.question-dialog .facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.question-dialog dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.question-dialog dd ul { margin: 0; padding: 0; list-style: none; }
+.question-dialog .mono { font-family: var(--mono); font-size: var(--text-m); }
+.actions .left { margin-inline-end: auto; }
+.busy-question { width: min(660px, calc(100vw - 24px)); }
+/* Vorlagenauswahl, angedeutet (TemplatePicker.vue) */
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+/* ===== Rechte Seitenleiste (EnvironmentView.vue, RightSidebarContent.vue, Stand Arbeitsbaum = PR 20 b1958ccd) ===== */
+.environment { --right-track: 0px; grid-template-columns: 252px minmax(0, 1fr) var(--right-track); grid-template-areas: 'explorer workspace right' 'status status status'; }
+.environment.right-open { --right-track: var(--right-sidebar-width, 252px); }
+.right-sidebar { grid-area: right; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-left: 1px solid var(--line); }
+.sidebar-content { display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: inline-size; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.sidebar-handle { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; cursor: grab; }
+.sidebar-handle .ui-icon { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.identity { display: grid; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.identity strong { color: var(--text); font-size: var(--text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-actions { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.button.square { width: 28px; min-height: 28px; padding: 0; }
+.sidebar-terminal { position: relative; flex: 1; min-height: 0; margin: 8px; overflow: auto; background: var(--base); border-radius: var(--radius-m); }
+.sidebar-terminal .screen { padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screen .prompt { color: var(--text); }
+.screen .typing::after { content: '▍'; color: var(--accent); }
+.sidebar-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; }
+.sidebar-empty strong { font-size: var(--text-m); }
+.sidebar-empty .muted { color: var(--muted); font-size: var(--text-s); }
+.sidebar-empty .stack { display: flex; flex-direction: column; gap: 6px; width: min(220px, 100%); }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .right-sidebar { position: absolute; inset: 0 0 30px auto; width: min(320px, 92vw); z-index: 41; }
+  .environment:not(.right-open) .right-sidebar { display: none; }
+}
+
+/* ===== Neu: Reiter „Studio“ in der linken Seitenleiste (Q17); Zeilen wie der Baum, Mono für Quellen wie der Reiter „Worktrees“ ===== */
+.section-head { display: flex; align-items: center; gap: 4px; padding: 6px 12px 4px 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.section-head .grow { flex: 1; }
+.section-head .icon-button { width: 24px; height: 24px; }
+.proto-list { margin: 0; padding: 0 8px 10px; list-style: none; display: grid; gap: 2px; }
+.proto-item { display: grid; gap: 1px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.proto-item:hover { background: var(--hover); }
+.proto-item.current { background: var(--selected); }
+.proto-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.proto-item .p-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-m); font-weight: 600; }
+.proto-item .p-line { display: flex; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.proto-item .p-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.proto-item .p-src { color: var(--hidden); font-family: var(--mono); }
+.proto-item .p-line .dot { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.proto-item .p-open { flex: none; margin-inline-start: auto; }
+.proto-item.unset .p-name { font-weight: 400; color: var(--muted); }
+
+/* ===== Neu: Studio-Ansicht (Q2): Tableiste, Navigation, Modusleiste, Seite, Spalte ===== */
+.studio { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; container-type: inline-size; }
+.tabbar { display: flex; align-items: flex-end; gap: 2px; flex: none; height: 38px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; background: var(--sidebar); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.btab { position: relative; display: flex; align-items: center; gap: 4px; flex: 0 1 200px; min-width: 96px; height: 32px; padding: 0 4px 0 10px; color: var(--muted); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-m) var(--radius-m) 0 0; font-size: var(--text-m); cursor: pointer; }
+.btab:hover { color: var(--text); background: var(--hover); }
+.btab[aria-selected='true'] { color: var(--text); background: var(--base); border-color: var(--line); margin-bottom: -1px; height: 33px; }
+.btab .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.btab .kind { flex: none; color: var(--blue); font-size: var(--text-s); font-weight: 600; }
+.btab .icon-button { width: 22px; height: 22px; }
+.btab .icon-button .ui-icon { width: 13px; height: 13px; }
+.tabbar .new-tab { flex: none; align-self: center; width: 28px; height: 28px; }
+.navbar { display: flex; align-items: center; gap: 4px; flex: none; height: 44px; padding: 0 8px; background: var(--base); }
+.navbar .icon-button:disabled { opacity: .4; cursor: default; background: none; }
+.address { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 30px; margin-inline: 4px; padding: 0 4px 0 9px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.address:focus-within { border-color: var(--line-accent); }
+.address input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: none; border: 0; outline: none; font: var(--text-m) var(--mono); }
+.origin { flex: none; padding: 1px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); white-space: nowrap; }
+.origin.check { color: var(--blue); border-color: var(--frame-blue); }
+.navbar select { height: 30px; padding: 0 28px 0 8px; color: var(--text); background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 9px center / 12px; border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-m); appearance: none; cursor: pointer; }
+.navbar .col-toggle { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.navbar .col-toggle[aria-pressed='true'] { background: var(--selected); border-color: var(--line-accent); }
+.modebar { display: flex; align-items: center; gap: 6px 10px; flex: none; flex-wrap: wrap; min-height: 42px; padding: 5px 8px; background: var(--base); border-bottom: 1px solid var(--line); }
+.modes { display: flex; gap: 2px; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.modes button { min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; white-space: nowrap; }
+.modes button:hover { color: var(--text); }
+.modes button[aria-pressed='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.context-line { display: flex; flex: 1 1 0; overflow: hidden; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--muted); font-size: var(--text-m); }
+.context-line .what { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.modebar .button { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.markers-toggle { display: inline-flex; align-items: center; gap: 6px; margin-inline: 4px; color: var(--muted); font-size: var(--text-m); cursor: pointer; white-space: nowrap; }
+.studio-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 336px; flex: 1; min-height: 0; }
+.studio-body.col-closed { grid-template-columns: minmax(0, 1fr); }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: auto; background: var(--inset); }
+.stage-inner { position: relative; min-height: 100%; padding: 16px; }
+.frame-wrap { position: relative; margin: 0 auto; }
+.frame { position: absolute; top: 0; left: 0; overflow: auto; background: #fff; transform-origin: 0 0; border-radius: 2px; }
+.frame-meta { display: flex; justify-content: center; gap: 10px; margin: 8px 0 0; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.overlay { position: absolute; inset: 0; pointer-events: none; }
+.overlay.drawing { pointer-events: auto; cursor: crosshair; }
+.pick-hover { position: absolute; outline: 1px dashed var(--accent); outline-offset: 1px; }
+.pick-box { position: absolute; outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-box .pick-no, .marker { position: absolute; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; color: #17233a; background: var(--accent); border-radius: var(--radius-round); font: 650 var(--text-s)/1 var(--sans); }
+.pick-box .pick-no { top: -11px; left: -11px; }
+.marker { pointer-events: auto; cursor: pointer; border: 0; }
+.marker.review { background: var(--amber); color: #3a2a12; }
+.overlay.selecting .marker { opacity: .35; }
+.area-rect { position: absolute; border: 2px solid var(--accent); background: #b7ceff1f; }
+.area-rect.saved { border-style: dashed; background: none; }
+.area-size { position: absolute; top: -22px; left: -2px; padding: 0 6px; color: #17233a; background: var(--accent); border-radius: var(--radius-s); font-size: var(--text-s); white-space: nowrap; }
+.stage-state { display: grid; place-items: center; min-height: 100%; padding: 24px; }
+.state-card { display: grid; justify-items: center; gap: 10px; max-width: 420px; text-align: center; }
+.state-card h2 { margin: 0; font-size: var(--text-l); }
+.state-card .addr { color: var(--muted); font: var(--text-s) var(--mono); overflow-wrap: anywhere; }
+.state-card .row-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.frozen { position: absolute; inset: 0; display: grid; place-items: center; background: var(--backdrop); color: var(--muted); font-size: var(--text-s); }
+
+/* Spalte „Rückmeldungen“ / „Aufträge“ (Q11): Seitenleisten-Optik, Zeilen wie der Baum */
+.col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-left: 1px solid var(--line); }
+.col .panel-head { padding: 8px 10px; }
+.col-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
+.col-tools select, .col-tools input { min-height: 28px; padding: 2px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-s); }
+.col-tools input { flex: 1 1 120px; min-width: 0; }
+.col-tools select { appearance: none; padding-right: 24px; background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 7px center / 11px; cursor: pointer; }
+.col-count { padding: 0 20px 6px; color: var(--hidden); font-size: var(--text-s); }
+.note-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 8px; overflow: auto; list-style: none; }
+.note-row { display: grid; grid-template-columns: 28px 24px minmax(0, 1fr); align-items: start; gap: 0 4px; padding: 5px 6px 5px 0; border-radius: var(--radius-s); cursor: pointer; }
+.note-row:hover { background: var(--hover); }
+.note-row.current { background: var(--selected); }
+.note-row.saved-flash { outline: 1px solid var(--line-accent); }
+.note-row .check { display: grid; place-items: center; height: 24px; cursor: pointer; }
+.note-row input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: #c3d6ff; cursor: pointer; }
+.note-row .no { padding-top: 2px; color: var(--hidden); font: var(--text-s) var(--mono); }
+.note-row .text { margin: 0; font-size: var(--text-m); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.note-row .meta { grid-column: 3; display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--muted); font-size: var(--text-s); }
+.note-row .meta > span + span::before { margin-inline-end: 8px; content: '·'; color: var(--hidden); }
+.w-open { color: var(--text); font-weight: 600; }
+.w-review { color: var(--amber); font-weight: 600; }
+.w-done { color: var(--muted); }
+.w-missing { color: var(--red); font-weight: 600; }
+.w-ambig { color: var(--amber); font-weight: 600; }
+.w-ok { color: var(--muted); }
+.w-wait { color: var(--blue); font-weight: 600; }
+.col-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.col-foot .count { flex: 1; color: var(--muted); font-size: var(--text-s); }
+.col-empty { display: grid; place-items: center; flex: 1; padding: 24px; color: var(--muted); font-size: var(--text-m); text-align: center; }
+.detail { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+.detail-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.detail-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-base); text-overflow: ellipsis; white-space: nowrap; }
+.detail-head .rev { color: var(--hidden); font: var(--text-s) var(--mono); }
+.detail-body { display: grid; gap: 12px; padding: 12px; }
+.dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: var(--text-m); }
+.dl dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dl .mono, .mono { font-family: var(--mono); font-size: var(--text-s); }
+.comment { margin: 0; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); white-space: pre-wrap; }
+.shot { display: grid; place-items: center; height: 92px; color: var(--hidden); background: repeating-linear-gradient(135deg, var(--inset) 0 8px, var(--base) 8px 16px); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-s); }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-actions .button { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.targets { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.targets li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-m); }
+.targets li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cands { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.cands button { display: flex; justify-content: space-between; width: 100%; gap: 8px; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.cands button:hover { border-color: var(--line-hover); }
+.editor { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+.editor h2 { margin: 0; font-size: var(--text-base); }
+.editor textarea { width: 100%; min-height: 96px; padding: 7px 9px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.editor .field-error { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+.editor .chars { color: var(--hidden); font-size: var(--text-s); text-align: right; }
+.editor .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.editor label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-m); }
+.conflict { display: grid; gap: 8px; padding: 10px; background: var(--red-bg); border: 1px solid #6b3a40; border-radius: var(--radius-m); }
+.conflict strong { color: var(--red); font-size: var(--text-m); }
+.req-card { display: grid; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.req-card h3 { margin: 0; font-size: var(--text-m); }
+.req-card .line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+.result { display: grid; gap: 4px; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.result .who { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-s); color: var(--muted); }
+.timeline .bad { color: var(--red); }
+.scrim { position: absolute; inset: 0; z-index: 25; background: var(--backdrop); border: 0; }
+@container (max-width: 700px) {
+  .studio-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-body .col { position: absolute; inset: 0 0 0 auto; z-index: 30; width: min(360px, 100%); }
+  .studio-body.col-closed .col { display: none; }
+  .navbar .vp-label { display: none; }
+}
+@container (min-width: 701px) { .scrim { display: none; } }
+@container (max-width: 520px) { .context-line { flex-basis: 100%; order: 3; } .markers-toggle span { display: none; } }
+
+/* Neu: Listen in Dialogen (Session zuordnen, Elementliste, Aufnahmen) */
+.choice-list { max-height: 300px; overflow: auto; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.choice-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.choice-list label:hover { background: var(--hover); }
+.choice-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-list .role { color: var(--hidden); font-size: var(--text-s); }
+.pkg { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pkg li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-m); }
+.pkg .mono { flex: none; color: var(--muted); }
+.preview-md { max-height: 200px; overflow: auto; margin: 0; padding: 8px 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; }
+.radio-cards { display: grid; gap: 6px; }
+.radio-cards label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.radio-cards label:has(input:checked) { background: var(--selected); border-color: var(--line-accent); }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.split-status { display: flex; align-items: center; gap: 8px; }
+
+/* ===== Gastseite: fiktives Kundenportal (gehört nicht zur App, darum helles eigenes Styling) ===== */
+.kp { container-type: inline-size; min-height: 100%; color: #1d2733; background: #f6f7f9; font: 15px/1.45 system-ui, sans-serif; }
+.kp-top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #dfe3e8; }
+.kp-brand { font-weight: 700; color: #1b4d89; }
+.kp-nav { display: flex; gap: 14px; color: #5a6675; font-size: 14px; }
+.kp-main { padding: 24px; }
+.kp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.kp h1 { margin: 0; font-size: 26px; }
+.kp-btn { padding: 8px 14px; color: #fff; background: #1b4d89; border: 0; border-radius: 6px; font: 600 14px system-ui; cursor: pointer; }
+.kp-btn.ghost { color: #1b4d89; background: #fff; border: 1px solid #b9c6d6; }
+.kp-filters { display: flex; gap: 8px; margin-bottom: 14px; }
+.kp-filters input, .kp-filters select, .kp-form input, .kp-form select { padding: 8px 10px; color: #1d2733; background: #fff; border: 1px solid #c8d0da; border-radius: 6px; font: 14px system-ui; }
+.kp-filters input { flex: 1; min-width: 160px; }
+.kp-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe3e8; }
+.kp-table th, .kp-table td { padding: 10px 12px; border-bottom: 1px solid #edf0f3; text-align: left; font-size: 14px; }
+.kp-table th { color: #5a6675; font-weight: 600; }
+.kp-table tr[data-go] { cursor: pointer; }
+.kp-table tr[data-go]:hover td { background: #f0f5fb; }
+.kp-pill { padding: 2px 8px; color: #23613f; background: #e3f3ea; border-radius: 999px; font-size: 13px; }
+.kp-pill.lead { color: #7a4b0c; background: #fdf0dc; }
+.kp-form { display: grid; gap: 12px; max-width: 420px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+.kp-form label { display: grid; gap: 4px; font-size: 14px; }
+.kp-card { max-width: 520px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+.kp-back { color: #1b4d89; font-size: 14px; cursor: pointer; }
+.kp-ext { padding: 48px 24px; text-align: center; }
+@container (max-width: 600px) {
+  .kp-top .kp-nav { display: none; }
+  .kp-main { padding: 14px 16px; }
+  .kp h1 { font-size: 22px; }
+  .kp-filters { overflow-x: auto; }
+  .kp-table th:nth-child(3), .kp-table td:nth-child(3) { display: none; }
+}
+.stand-in { padding: 32px; color: #1d2733; font: 15px/1.5 system-ui; }
+.stand-in h1 { margin: 0 0 8px; font-size: 24px; }
+.stand-in .box { margin-top: 18px; height: 180px; background: repeating-linear-gradient(135deg, #eef1f5 0 10px, #f8f9fb 10px 20px); border: 1px solid #dfe3e8; border-radius: 8px; }
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/ui/AppIcon.vue; „reload“, „stop“, „grip“, „left“, „right“, „markers“ angelehnt -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 20 20"><path d="M15.5 7.5A6 6 0 1 0 16 11m-.5-3.5V3.5m0 4h-4"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5l3.5 3.5v11.5H5zM11.5 2.5V6H15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 20 20"><path d="M7.5 5h.01M7.5 10h.01M7.5 15h.01M12.5 5h.01M12.5 10h.01M12.5 15h.01"/></symbol>
+    <symbol id="i-left" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+    <symbol id="i-side" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zM12.5 4.5v11"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span class="spacer"></span>
+    <button type="button" class="icon-button" id="right-toggle" aria-label="Rechte Seitenleiste" aria-pressed="true"><svg class="ui-icon"><use href="#i-side"/></svg></button>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment right-open" id="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <aside class="right-sidebar" id="right" aria-label="Rechte Seitenleiste"></aside>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Design Studio</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Ordner, Bereiche und Clickdummies aus diesem Repo (11.12.2026). Kundenportal, Sessions, Rückmeldungen und Belege erfunden. Nichts wird gespeichert.</p>
+    <h2>Szenarien</h2>
+    <div class="proto-row" id="scenario-buttons"></div>
+    <h2>Ereignisse</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-ev="session-free">Session wird frei</button>
+      <button type="button" class="button" data-ev="session-run">Session läuft</button>
+      <button type="button" class="button" data-ev="session-end">Session beendet</button>
+      <button type="button" class="button" data-ev="result">Agent schreibt Ergebnis</button>
+      <button type="button" class="button" data-ev="foreign">Fremde Änderung an 01</button>
+      <button type="button" class="button" data-ev="file-change">Datei geändert</button>
+      <button type="button" class="button" data-ev="file-appears">Datei des neuen Prototyps entsteht</button>
+      <button type="button" class="button" data-ev="agent-check">Agent prüft im Prüftab</button>
+      <button type="button" class="button" data-ev="agent-click">Agent klickt im Prüftab</button>
+      <button type="button" class="button" data-ev="crash">Gast stürzt ab</button>
+      <button type="button" class="button" data-ev="restart">Neu starten</button>
+    </div>
+    <h2>Fassung der Seite</h2>
+    <div class="proto-row" id="rev-buttons"></div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-devoff"> Dev-Server aus</label>
+      <label><input type="checkbox" id="opt-https"> HTTPS auf dieser Plattform aus</label>
+      <label><input type="checkbox" id="opt-pane"> Session ist als Feld offen</label>
+      <label><input type="checkbox" id="opt-stress"> Viele (40 Rückmeldungen, 8 Tabs)</label>
+    </div>
+    <div class="proto-row"><button type="button" class="button" id="proto-reset">Zurücksetzen</button></div>
+    <h2>Was Minimap schreiben würde</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<dialog id="dialog" class="modal-dialog simple-dialog dlg"></dialog>
+<script>
+'use strict'
+/* ---------- Daten ---------- */
+const FIXED_NOW = '18:30'
+const PAGE = { desktop: [1440, 900], tablet: [768, 1024], mobile: [390, 844] }
+const VP_LABEL = { fit: 'An Fläche anpassen', desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobil', custom: 'Eigene Größe' }
+const REVS = { A: 'Fassung A', B: 'Fassung B', 'B-ambig': 'B · mehrdeutig', 'B-missing': 'B · Ziel fehlt' }
+
+function baseSessions() {
+  return [
+    { id: 's-click', title: 'Clickdummy Kundenportal', status: 'free', lines: ['> Baue den Clickdummy Kundenportal nach .scratch/design-studio/specs/kundenportal.md', '', '● Clickdummy unter .scratch/design-studio/prototype/kundenportal/clickdummy.html angelegt.', '  Liste, Formular „Kunde anlegen“ und Detailansicht sind klickbar.', ''] },
+    { id: 's-ui', title: 'UI-Implementierung Kundenportal', status: 'running', lines: ['> Setze die Kundenliste in src/kunden/ um', '', '● Lese src/kunden/KundenListe.vue', '● Bearbeite src/kunden/KundenFilter.vue …'] },
+    { id: 's-wt', title: 'Worktrees: Clickdummy Runde 2', status: 'ended', lines: ['● Runde 2 abgeschlossen.'] },
+    { id: 's-board', title: 'Workflow-Board: Epics', status: 'needs-you', lines: ['● Darf ich .minimap/workflow.json ändern?'] },
+  ]
+}
+function basePrototypes() {
+  return [
+    { id: 'p-file', name: 'Kundenportal', kind: 'file', src: '.scratch/design-studio/prototype/kundenportal/clickdummy.html', session: 's-click', area: 'design-studio', page: 'kp' },
+    { id: 'p-dev', name: 'Kundenportal (Dev)', kind: 'url', src: 'http://localhost:5173', session: 's-ui', page: 'kp' },
+  ]
+}
+function baseUnset() {
+  return [
+    { path: '.scratch/worktree-management/prototype/worktrees/clickdummy.html', area: 'worktree-management', name: 'Worktrees' },
+    { path: '.scratch/workflow-board/prototype/epics/clickdummy.html', area: 'workflow-board', name: 'Epics' },
+    { path: '.scratch/workflow-board/prototype/ai-workflow/clickdummy.html', area: 'workflow-board', name: 'AI-Workflow' },
+    { path: '.scratch/terminal/prototype/shell/clickdummy.html', area: 'terminal', name: 'Shell' },
+  ]
+}
+function baseNotes() {
+  return [
+    { id: 'an-01', no: 1, rev: 1, proto: 'p-file', route: '/kunden', vp: 'desktop', targets: ['create-customer'], area: null, text: '„Kunde anlegen“ ausschreiben und mobil sichtbar halten.', review: 'open', capture: false },
+    { id: 'an-02', no: 2, rev: 1, proto: 'p-file', route: '/kunden', vp: 'mobile', targets: [], area: { x: 16, y: 118, w: 358, h: 90 }, text: 'Filter unter der Suche umbrechen, damit kein horizontaler Scroll entsteht.', review: 'open', capture: true },
+    { id: 'an-03', no: 3, rev: 1, proto: 'p-file', route: '/kunden', vp: 'desktop', targets: ['heading', 'status-filter'], area: null, text: 'Überschrift und Filter am gleichen Raster ausrichten.', review: 'open', capture: false },
+  ]
+}
+const STRESS_TEXT = ['Abstand zwischen Tabelle und Filter verringern.', 'Spaltenkopf „Status“ linksbündig.', 'Leerer Zustand fehlt, wenn die Suche nichts findet.', 'Zeilenhöhe mobil auf 48 px, damit man trifft.', 'Datumsformat wie im Rest der App (TT.MM.JJJJ).', 'Pflichtfeld „Name“ kennzeichnen, ohne Sternchen-Erklärung darunter.', 'Speichern bleibt nach dem Klick aktiv – doppelt anlegen möglich.', 'Sehr lange Kundennamen wie „Aylin Demir-Schönberger-Vasquez de la Fuente Consulting GmbH & Co. KG“ brechen das Layout.']
+
+/* ---------- Zustand ---------- */
+let S
+function fresh(stress) {
+  const s = {
+    stress: !!stress, leftTab: 'studio', panel: false,
+    sessions: baseSessions(), prototypes: basePrototypes(), unset: baseUnset(), notes: baseNotes(), requests: [],
+    tabs: [], active: null, seq: { tab: 1, note: 4, req: 1, proto: 1 },
+    mode: 'browse', sel: [], hover: null, area: null, drawStart: null,
+    draft: null, savedFlash: null,
+    colTab: 'notes', colOpen: true, detail: null, reqDetail: null, ambig: null,
+    filter: { scope: 'page', status: 'active', q: '' }, checked: [],
+    revision: 'A', markers: true, devOff: false, httpsOff: false, sessionInPane: false,
+    rightOpen: true, rightCleared: false, crashed: {}, grant: null, evidence: [], log: [],
+    customers: [['KA-101', 'Aylin Demir', 'Aktiv'], ['KA-102', 'Mira Bauer', 'Interessentin'], ['KA-103', 'Noah Roth', 'Aktiv']],
+  }
+  if (stress) {
+    for (let i = 0; i < 37; i++) {
+      const no = 4 + i, reviews = ['open', 'open', 'open', 'review', 'done']
+      s.notes.push({ id: 'an-' + String(no).padStart(2, '0'), no, rev: 1 + (i % 3 === 0 ? 1 : 0), proto: i % 5 === 4 ? 'p-dev' : 'p-file', route: i % 4 === 3 ? '/kunden/neu' : '/kunden', vp: ['desktop', 'mobile', 'tablet'][i % 3], targets: i % 6 === 5 ? ['gone-' + i] : ['row-KA-10' + (1 + (i % 3))], area: null, text: STRESS_TEXT[i % STRESS_TEXT.length], review: reviews[i % 5], capture: i % 4 === 0 })
+    }
+    s.seq.note = 41
+    s.prototypes.push({ id: 'p-long', name: 'Kundenportal – Variante mit sehr langem Namen für die Tableiste und die Seitenleiste', kind: 'file', src: '.scratch/design-studio/prototype/kundenportal-variante-lang/clickdummy.html', session: 's-click', page: 'kp' })
+  }
+  return s
+}
+
+/* ---------- Helfer ---------- */
+const $ = (sel, root = document) => root.querySelector(sel)
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const icon = (name) => `<svg class="ui-icon"><use href="#i-${name}"/></svg>`
+const pad = (n) => String(n).padStart(2, '0')
+const proto = (id) => S.prototypes.find((p) => p.id === id)
+const session = (id) => S.sessions.find((x) => x.id === id)
+const tab = () => S.tabs.find((t) => t.id === S.active)
+const activeProto = () => (tab() ? proto(tab().proto) : null)
+const note = (id) => S.notes.find((n) => n.id === id)
+const req = (id) => S.requests.find((r) => r.id === id)
+const STATUS_WORD = { free: 'frei', running: 'läuft', 'needs-you': 'braucht dich', ended: 'beendet' }
+const STATUS_CLASS = { free: 'status-free', running: 'status-running', 'needs-you': 'status-needs-you', ended: 'status-ended' }
+const REVIEW = { open: ['offen', 'w-open'], review: ['zur Prüfung', 'w-review'], done: ['erledigt', 'w-done'] }
+const DELIVERY = { waiting: ['Wartet', 'w-wait'], delivered: ['Zugestellt', 'w-ok'], held: ['Zurückgehalten', 'w-done'], resume: ['Session beendet', 'w-missing'], typing: ['Wird gesendet', 'w-wait'] }
+function log(file, text) { S.log.unshift({ file, text }); renderLog() }
+function vpSize(t) {
+  if (t.vp === 'custom') return [t.cw, t.ch]
+  if (t.vp === 'fit') return null
+  return PAGE[t.vp]
+}
+function vpText(vp, t) {
+  if (vp === 'custom' && t) return `${t.cw} × ${t.ch}`
+  const s = PAGE[vp]
+  return s ? `${s[0]} × ${s[1]}` : 'angepasst'
+}
+function addressOf(t) {
+  const p = proto(t.proto)
+  if (t.external) return t.external
+  if (p.kind === 'url') return p.src + t.route
+  if (!p.page) return p.src
+  return p.src + (t.route === '/kunden' ? '' : '#' + t.route)
+}
+function originOf(t) {
+  if (t.kind === 'check') return ['Prüftab', 'check']
+  if (t.external) return ['HTTPS', '']
+  return proto(t.proto).kind === 'url' ? ['Lokaler Server', ''] : ['Datei', '']
+}
+
+/* ---------- Ziele und Wiederfinden (Q20: Schwellen aus SP-03, hier fest) ---------- */
+const TARGET_INFO = {
+  heading: ['Überschrift', 'Kunden'], 'create-customer': ['Button', '+ Neu'], search: ['Suchfeld', 'Suche'], 'status-filter': ['Auswahl', 'Alle Status'],
+  'region-filter': ['Auswahl', 'Alle Status'], 'row-KA-101': ['Zeile', 'Aylin Demir'], 'row-KA-102': ['Zeile', 'Mira Bauer'], 'row-KA-103': ['Zeile', 'Noah Roth'],
+  'form-title': ['Überschrift', 'Kunde anlegen'], 'f-name': ['Eingabefeld', 'Name'], 'f-status': ['Auswahl', 'Status'], 'f-save': ['Button', 'Speichern'], 'detail-title': ['Überschrift', 'Mira Bauer'],
+}
+function targetName(id) {
+  if (id === 'create-customer' && S.revision !== 'A') return 'Kunde anlegen'
+  return (TARGET_INFO[id] || ['Element', id])[1]
+}
+function anchorOf(n, id) {
+  if (n.fixed && n.fixed[id]) return 'ok'
+  if (id.startsWith('gone-')) return 'missing'
+  if (id === 'status-filter' && S.revision === 'B-ambig') return 'ambig'
+  if (id === 'status-filter' && S.revision === 'B-missing') return 'missing'
+  return 'ok'
+}
+function noteAnchor(n) {
+  if (n.area) return ['Nur Aufnahme', 'w-ok']
+  const st = n.targets.map((id) => anchorOf(n, id))
+  if (st.every((x) => x === 'ok')) return ['Ziel gefunden', 'w-ok']
+  if (st.includes('ambig')) return ['mehrdeutig', 'w-ambig']
+  if (st.every((x) => x === 'missing')) return ['Ziel fehlt', 'w-missing']
+  return ['teilweise zugeordnet', 'w-missing']
+}
+
+/* ---------- Gastseite ---------- */
+function kpPage(route) {
+  const t = (id, attrs = '') => `data-t="${id}" ${attrs}`
+  const top = `<div class="kp-top"><span class="kp-brand">Kundenportal</span><nav class="kp-nav"><span>Kunden</span><span>Aufträge</span><span>Berichte</span></nav></div>`
+  if (route === '/kunden/neu') {
+    return `<div class="kp">${top}<main class="kp-main"><p class="kp-back" data-go="/kunden">← Kunden</p><div class="kp-head"><h1 ${t('form-title')}>Kunde anlegen</h1></div>
+      <form class="kp-form" onsubmit="return false"><label>Name<input ${t('f-name')} id="kp-name" placeholder="Vor- und Nachname"></label>
+      <label>Status<select ${t('f-status')} id="kp-status"><option>Aktiv</option><option>Interessentin</option></select></label>
+      <div><button class="kp-btn" type="button" ${t('f-save')} data-act="save-customer">Speichern</button></div></form></main></div>`
+  }
+  if (route.startsWith('/kunden/KA-')) {
+    const c = S.customers.find((x) => '/kunden/' + x[0] === route)
+    return `<div class="kp">${top}<main class="kp-main"><p class="kp-back" data-go="/kunden">← Kunden</p><div class="kp-card"><h1 ${t('detail-title')}>${esc(c ? c[1] : 'Kunde nicht gefunden')}</h1><p>${esc(c ? c[0] + ' · ' + c[2] : '')}</p></div></main></div>`
+  }
+  const label = S.revision === 'A' ? '+ Neu' : 'Kunde anlegen'
+  let filters = `<input ${t('search')} placeholder="Suche">`
+  if (S.revision !== 'B-missing') filters += `<select ${t('status-filter')}><option>Alle Status</option><option>Aktiv</option><option>Interessentin</option></select>`
+  if (S.revision === 'B-ambig') filters += `<select ${t('region-filter')}><option>Alle Status</option><option>Nord</option><option>Süd</option></select>`
+  const rows = S.customers.map((c) => `<tr data-go="/kunden/${c[0]}" ${t('row-' + c[0])}><td>${esc(c[1])}</td><td><span class="kp-pill ${c[2] === 'Aktiv' ? '' : 'lead'}">${esc(c[2])}</span></td><td>${c[0]}</td></tr>`).join('')
+  return `<div class="kp">${top}<main class="kp-main"><div class="kp-head"><h1 ${t('heading')}>Kunden</h1><button class="kp-btn" type="button" data-go="/kunden/neu" ${t('create-customer')}>${label}</button></div>
+    <div class="kp-filters">${filters}</div><table class="kp-table"><thead><tr><th>Name</th><th>Status</th><th>Nummer</th></tr></thead><tbody>${rows}</tbody></table></main></div>`
+}
+function pageHtml(t) {
+  const p = proto(t.proto)
+  if (t.external) return `<div class="kp"><main class="kp-ext"><h1 data-t="ext-heading">Beispiel-Domain</h1><p data-t="ext-text">Externe Seite, nur Ansicht und Markieren.</p></main></div>`
+  if (p.page === 'kp') return kpPage(t.route)
+  return `<div class="stand-in"><h1 data-t="si-heading">${esc(p.name)}</h1><p data-t="si-text">${esc(p.src)}</p><div class="box" data-t="si-box"></div></div>`
+}
+
+/* ---------- Tabs ---------- */
+function openTab(protoId, opts = {}) {
+  if (!guard(() => openTab(protoId, opts))) return
+  const existing = !opts.forceNew && S.tabs.find((t) => t.proto === protoId && t.kind === (opts.kind || 'user') && !t.external)
+  if (existing) { activate(existing.id); return }
+  const t = { id: 't' + S.seq.tab++, proto: protoId, route: opts.route || '/kunden', back: [], fwd: [], vp: opts.vp || 'fit', cw: 1024, ch: 768, kind: opts.kind || 'user', loading: false, external: opts.external || null }
+  S.tabs.push(t)
+  S.active = t.id
+  S.rightCleared = false
+  resetSelection()
+  S.detail = null; S.reqDetail = null
+  render()
+}
+function activate(id) {
+  if (S.active === id) return
+  if (!guard(() => activate(id))) return
+  S.active = id
+  S.rightCleared = false
+  resetSelection()
+  render()
+}
+function closeTab(id) {
+  const doClose = () => {
+    const i = S.tabs.findIndex((t) => t.id === id)
+    const t = S.tabs[i]
+    S.tabs.splice(i, 1)
+    if (t.kind === 'check' && S.grant && S.grant.state === 'active') endGrant('Prüftab geschlossen')
+    if (S.active === id) S.active = (S.tabs[i] || S.tabs[i - 1] || {}).id || null
+    resetSelection(); render()
+  }
+  if (S.active === id && !guard(doClose)) return
+  doClose()
+}
+function navigate(route, push = true) {
+  const t = tab()
+  if (!t || t.route === route) return
+  if (!guard(() => navigate(route, push))) return
+  if (push) { t.back.push(t.route); t.fwd = [] }
+  t.route = route
+  resetSelection()
+  render()
+}
+function resetSelection() { S.sel = []; S.area = null; S.hover = null; S.drawStart = null; S.ambig = null }
+/* G2: Ein Entwurf mit Text verlangt erst Weiter bearbeiten oder Verwerfen. */
+function guard(next) {
+  if (!S.draft || !S.draft.text.trim() || S.draft.conflict) return true
+  openDialog('discard', { next })
+  return false
+}
+function setMode(m) {
+  if (S.mode === m) return
+  if (!guard(() => setMode(m))) return
+  S.mode = m
+  resetSelection()
+  render()
+}
+
+/* ---------- Rückmeldungen ---------- */
+function visibleNotes() {
+  const t = tab()
+  return S.notes.filter((n) => {
+    if (S.filter.scope === 'page') { if (!t || n.proto !== t.proto || n.route !== t.route) return false }
+    else if (S.filter.scope === 'proto') { if (!t || n.proto !== t.proto) return false }
+    if (S.filter.status === 'active' && n.review === 'done') return false
+    if (S.filter.status === 'done' && n.review !== 'done') return false
+    if (S.filter.q && !n.text.toLowerCase().includes(S.filter.q.toLowerCase())) return false
+    return true
+  })
+}
+function startDraft() {
+  const t = tab()
+  if (!S.sel.length && !S.area) return
+  S.draft = { editId: null, text: '', capture: !!S.area, targets: [...S.sel], area: S.area ? { ...S.area } : null, route: t.route, vp: t.vp === 'fit' ? 'desktop' : t.vp, error: null, conflict: null }
+  S.colOpen = true; S.colTab = 'notes'; S.detail = null
+  render()
+  $('#draft-text')?.focus()
+}
+function editNote(id) {
+  const n = note(id)
+  S.draft = { editId: id, baseRev: n.rev, text: n.text, capture: n.capture, targets: [...n.targets], area: n.area, route: n.route, vp: n.vp, error: null, conflict: null }
+  render(); $('#draft-text')?.focus()
+}
+function saveDraft(asNew) {
+  const d = S.draft
+  const text = d.text.trim()
+  if (!text) { d.error = 'Kommentar fehlt'; render(); $('#draft-text')?.focus(); return }
+  if (text.length > 2000) { d.error = 'Höchstens 2.000 Zeichen'; render(); return }
+  const t = tab()
+  if (d.editId && !asNew) {
+    const n = note(d.editId)
+    if (n.foreign) { d.conflict = { rev: n.rev + 1, text: n.foreign }; render(); return }
+    n.text = text; n.rev += 1; n.capture = d.capture
+    if (d.targets.length && d.reanchor) { n.targets = d.targets; n.fixed = null; n.review = n.review }
+    writeNote(n); flash(n.id)
+  } else {
+    const no = S.seq.note++
+    const n = { id: 'an-' + pad(no), no, rev: 1, proto: t.proto, route: d.route, vp: d.vp, targets: d.targets, area: d.area, text, review: 'open', capture: d.capture }
+    S.notes.push(n); writeNote(n); flash(n.id)
+    if (d.editId) { const o = note(d.editId); o.rev += 1; o.text = o.foreign; o.foreign = null }
+  }
+  S.draft = null; S.sel = []; S.area = null
+  render()
+  $('.note-row.saved-flash')?.focus()
+}
+function flash(id) { S.savedFlash = id; setTimeout(() => { if (S.savedFlash === id) { S.savedFlash = null; render() } }, 1600) }
+function writeNote(n) {
+  const tg = n.area ? `area: { x: ${n.area.x}, y: ${n.area.y}, w: ${n.area.w}, h: ${n.area.h} }` : 'targets:\n' + n.targets.map((id) => `  - { role: "${(TARGET_INFO[id] || ['Element'])[0]}", name: "${targetName(id)}", testid: "${id}" }`).join('\n')
+  log(`.minimap/studio/notes/${n.id}.md`, `---\nschema_version: 1\nprototype: "${n.proto}"\nroute: "${n.route}"\nviewport: "${vpText(n.vp)}"\nrevision: ${n.rev}\nreview: "${n.review}"\n${tg}\n---\n\n${n.text}`)
+}
+function setReview(id, review) {
+  const n = note(id); n.review = review; writeNote(n); render()
+}
+
+/* ---------- Aufträge (Q10, Q15) ---------- */
+function createRequest(instruction, ids, shots) {
+  const p = activeProto()
+  const s = session(p.session)
+  const id = 'ho-' + pad(S.seq.req++)
+  const r = { id, proto: p.id, session: s.id, instruction, items: ids.map((nid) => { const n = note(nid); return { id: n.id, no: n.no, rev: n.rev, text: n.text } }), shots, delivery: 'waiting', result: null, timeline: [`${FIXED_NOW} Auftrag angelegt`] }
+  S.requests.unshift(r)
+  log(`.minimap/studio/handoffs/${id}.md`, requestMarkdown(r))
+  S.checked = []
+  S.colTab = 'requests'; S.reqDetail = id; S.detail = null
+  deliver(r)
+}
+function requestMarkdown(r) {
+  const p = proto(r.proto)
+  return `# Auftrag ${r.id}\n\nPrototyp: ${p.name} (${p.src})\nSession: ${session(r.session).title}\n\n## Anweisung\n\n${r.instruction}\n\n## Rückmeldungen\n\n` + r.items.map((i) => `- ${i.id}@${i.rev}: ${i.text}`).join('\n') + (r.shots.length ? `\n\nAufnahmen: ${r.shots.join(', ')}` : '') + `\n\n## Ergebnis\n\n(Je Rückmeldung: Änderung, Dateien, Prüfung, offene Punkte.)`
+}
+function deliver(r) {
+  const s = session(r.session)
+  if (r.delivery === 'held') return
+  if (s.status === 'ended') { r.delivery = 'resume'; render(); return }
+  if (s.status !== 'free') { r.delivery = 'waiting'; r.timeline.push(`${FIXED_NOW} Wartet, Session ${STATUS_WORD[s.status]}`); render(); return }
+  r.delivery = 'typing'
+  const text = `Bearbeite den Auftrag .minimap/studio/handoffs/${r.id}.md`
+  s.typing = ''
+  S.rightCleared = false
+  render()
+  let i = 0
+  const step = () => {
+    i = Math.min(text.length, i + 4)
+    s.typing = text.slice(0, i)
+    renderRight()
+    if (i < text.length) { setTimeout(step, 18); return }
+    s.lines.push('> ' + text, '')
+    s.typing = null
+    s.status = 'running'
+    s.lines.push(`● Lese .minimap/studio/handoffs/${r.id}.md`)
+    r.delivery = 'delivered'
+    r.timeline.push(`${FIXED_NOW} Zugestellt an ${s.title}`)
+    log(`Terminal von „${s.title}“`, text + '⏎')
+    render()
+  }
+  setTimeout(step, 120)
+}
+function flushWaiting(sessionId) {
+  S.requests.filter((r) => r.session === sessionId && r.delivery === 'waiting').reverse().slice(0, 1).forEach(deliver)
+}
+function writeResult() {
+  const r = S.requests.find((x) => x.delivery === 'delivered' && !x.result)
+  if (!r) { toastLog('Kein zugestellter Auftrag ohne Ergebnis'); return }
+  r.result = r.items.map((i) => ({ id: i.id, change: i.id === 'an-01' ? 'Button heißt „Kunde anlegen“, bleibt mobil in der Kopfzeile.' : i.id === 'an-02' ? 'Filter brechen unter der Suche um.' : 'Umgesetzt.', files: i.id === 'an-02' ? 'clickdummy.html (Filter)' : 'clickdummy.html', check: 'Bei 1440 × 900 und 390 × 844 angesehen.', open: i.id === 'an-01' ? 'Icon fehlt noch.' : '–' }))
+  r.items.forEach((i) => { const n = note(i.id); if (n && n.review === 'open') n.review = 'review' })
+  r.timeline.push(`${FIXED_NOW} Ergebnis eingetragen`)
+  const s = session(r.session); s.status = 'free'; s.lines.push('● Ergebnis in die Auftragsdatei geschrieben.', '')
+  S.revision = 'B'
+  log(`.minimap/studio/handoffs/${r.id}.md`, '## Ergebnis\n\n' + r.result.map((x) => `### ${x.id}\n- Änderung: ${x.change}\n- Dateien: ${x.files}\n- Prüfung: ${x.check}\n- Offen: ${x.open}`).join('\n\n'))
+  S.colTab = 'requests'; S.reqDetail = r.id; S.colOpen = true
+  render()
+}
+function toastLog(text) { log('(nichts geschrieben)', text) }
+
+/* ---------- Prüftab und Freigabe (Stufe 3, Q19) ---------- */
+function grantAccess(scope, reqId) {
+  const r = req(reqId)
+  const p = proto(r.proto)
+  S.grant = { state: 'active', scope, req: reqId, session: r.session, minutes: 15, log: [`${FIXED_NOW} Freigabe „${scope === 'observe' ? 'Nur beobachten' : 'Lesen und testen'}“ erteilt`] }
+  r.timeline.push(`${FIXED_NOW} Prüftab freigegeben`)
+  log('(Hauptprozess, nicht gespeichert)', `Freigabe ${scope} für ${session(r.session).title}, Prüftab mit frischem Speicher, 15 min`)
+  const existing = S.tabs.find((t) => t.kind === 'check')
+  if (!existing) {
+    const t = { id: 't' + S.seq.tab++, proto: p.id, route: '/kunden', back: [], fwd: [], vp: 'mobile', cw: 1024, ch: 768, kind: 'check', external: null }
+    S.tabs.push(t)
+  }
+  render()
+}
+function endGrant(reason) {
+  if (!S.grant || S.grant.state !== 'active') return
+  S.grant.state = 'ended'; S.grant.reason = reason
+  S.grant.log.push(`${FIXED_NOW} Zugriff beendet: ${reason}`)
+  render()
+}
+function agentOp(kind) {
+  const g = S.grant
+  if (!g) { toastLog('Agent: keine Freigabe – abgewiesen'); return }
+  if (g.state !== 'active') { g.log.push(`${FIXED_NOW} abgewiesen: Zugriff beendet`); render(); return }
+  if (kind === 'click' && g.scope === 'observe') { g.log.push(`${FIXED_NOW} abgewiesen: „Kunde anlegen“ klicken braucht „Lesen und testen“`); render(); return }
+  if (kind === 'click') {
+    g.log.push(`${FIXED_NOW} Prüfschritt: „Kunde anlegen“ geklickt → /kunden/neu`)
+    const t = S.tabs.find((x) => x.kind === 'check'); if (t) { t.back.push(t.route); t.route = '/kunden/neu' }
+  } else {
+    g.log.push(`${FIXED_NOW} Erwartung geprüft: „Kunde anlegen“ sichtbar`)
+    S.evidence.push({ id: 'ev-' + pad(S.evidence.length + 1), req: g.req, what: '„Kunde anlegen“ ist sichtbar', vp: '390 × 844', at: FIXED_NOW, origin: 'Prüftab, App-geprüft' })
+  }
+  render()
+}
+
+/* ---------- Darstellung: linke Seitenleiste ---------- */
+function renderSidebar() {
+  const tabs = [['work', 'Work'], ['explorer', 'Dateien'], ['worktrees', 'Worktrees'], ['studio', 'Studio']]
+  let body = ''
+  if (S.leftTab === 'studio') {
+    const ap = activeProto()
+    const item = (p) => {
+      const s = session(p.session)
+      const open = S.notes.filter((n) => n.proto === p.id && n.review !== 'done').length
+      return `<li class="proto-item ${ap && ap.id === p.id ? 'current' : ''}" tabindex="0" data-open-proto="${p.id}" data-menu-proto="${p.id}">
+        <span class="p-name" title="${esc(p.name)}">${esc(p.name)}</span>
+        <span class="p-line"><span class="p-src" title="${esc(p.src || '')}">${esc(p.src || 'ohne Quelle')}</span></span>
+        <span class="p-line ${s ? STATUS_CLASS[s.status] : ''}">${s ? `<span class="dot"></span><span>${esc(s.title)}</span>` : '<span>ohne Session</span>'}<span class="p-open">${open ? open + ' offen' : ''}</span></span></li>`
+    }
+    body = `<div class="section-head"><span class="grow">Prototypen</span><button type="button" class="icon-button" id="proto-plus" aria-label="Prototyp hinzufügen" aria-haspopup="menu">${icon('plus')}</button></div>
+      <div class="scroller"><ul class="proto-list">${S.prototypes.map(item).join('')}</ul>
+      ${S.unset.length ? `<div class="section-head"><span class="grow">Nicht eingerichtet (${S.unset.length})</span></div><ul class="proto-list">${S.unset.map((u, i) => `<li class="proto-item unset" tabindex="0" data-unset="${i}"><span class="p-name">${esc(u.area)} · ${esc(u.name)}</span><span class="p-line"><span class="p-src" title="${esc(u.path)}">${esc(u.path.replace('.scratch/', ''))}</span></span></li>`).join('')}</ul>` : ''}</div>`
+  } else if (S.leftTab === 'work') {
+    body = `<div class="views"><button class="view-row" type="button"><span class="name">Alle Sessions</span><span class="count">${S.sessions.length}</span></button></div><div class="scroller"><ul class="tree">${S.sessions.map((s) => `<li class="row ${STATUS_CLASS[s.status]}" data-show-session="${s.id}"><span class="dot"></span><span class="title">${esc(s.title)}</span></li>`).join('')}</ul></div>`
+  } else if (S.leftTab === 'explorer') {
+    const files = ['.scratch/design-studio/prototype/kundenportal/clickdummy.html', ...S.unset.map((u) => u.path), 'README.md']
+    body = `<div class="scroller"><ul class="files">${files.map((f) => `<li class="row" data-file="${esc(f)}" title="${esc(f)}">${icon('file')}<span class="title">${esc(f.replace('.scratch/', ''))}</span></li>`).join('')}</ul></div>`
+  } else {
+    body = `<div class="panel-empty">Keine Worktrees</div>`
+  }
+  $('#sidebar').innerHTML = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${S.leftTab === k}" tabindex="${S.leftTab === k ? 0 : -1}" data-left-tab="${k}">${l}</button>`).join('')}</div></div><div class="tab-panel">${body}</div>`
+}
+
+/* ---------- Darstellung: rechte Seitenleiste (Q9) ---------- */
+function renderRight() {
+  const env = $('#environment')
+  env.classList.toggle('right-open', S.rightOpen)
+  $('#right-toggle').setAttribute('aria-pressed', String(S.rightOpen))
+  const p = activeProto()
+  const el = $('#right')
+  if (!p || S.rightCleared) {
+    el.innerHTML = `<div class="sidebar-empty"><strong>Leer</strong>${p && session(p.session) ? `<div class="stack"><button type="button" class="button" data-act="right-restore">${esc(session(p.session).title)}</button></div>` : ''}</div>`
+    return
+  }
+  const s = session(p.session)
+  if (!s) {
+    el.innerHTML = `<div class="sidebar-empty"><strong>Keine Session</strong><span class="muted">${esc(p.name)}</span><div class="stack"><button type="button" class="button primary" data-act="assign-session">Session zuordnen …</button><button type="button" class="button" data-act="new-session">Neue Session …</button></div></div>`
+    return
+  }
+  if (S.sessionInPane) {
+    el.innerHTML = `<div class="sidebar-empty"><strong>${esc(s.title)}</strong><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span><div class="stack"><button type="button" class="button" data-act="open-in-pane">Im Feld öffnen</button></div></div>`
+    return
+  }
+  const screen = s.lines.map((l) => `<span class="${l.startsWith('>') ? 'prompt' : l.startsWith('●') ? '' : 'dim'}">${esc(l)}</span>`).join('\n')
+  const input = s.status === 'ended' ? '' : `\n<span class="prompt ${s.typing != null ? 'typing' : ''}">&gt; ${esc(s.typing || '')}</span>`
+  el.innerHTML = `<div class="sidebar-content"><div class="sidebar-heading"><div class="sidebar-handle" draggable="true" title="In den Workspace ziehen">${icon('grip')}<div class="identity"><strong title="${esc(s.title)}">${esc(s.title)}</strong><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span></div></div>
+    <div class="sidebar-actions"><button class="button quiet square" type="button" aria-label="In den Workspace verschieben" title="In den Workspace verschieben" data-act="open-in-pane">${icon('left')}</button><button class="button quiet square" type="button" aria-label="Rechte Seitenleiste leeren" title="Rechte Seitenleiste leeren" data-act="right-clear">${icon('close')}</button></div></div>
+    <div class="sidebar-terminal"><pre class="screen">${screen}${input}</pre></div></div>`
+  const term = $('.sidebar-terminal', el); term.scrollTop = term.scrollHeight
+}
+
+/* ---------- Darstellung: Studio ---------- */
+function renderWorkspace() {
+  const ws = $('#workspace')
+  if (!S.tabs.length) {
+    ws.innerHTML = `<div class="studio"><div class="tabbar" role="tablist" aria-label="Tabs"><button type="button" class="icon-button new-tab" data-act="new-tab" aria-label="Neuer Tab">${icon('plus')}</button></div><div class="stage-state"><div class="state-card"><h2>Kein Tab offen</h2><div class="row-buttons"><button type="button" class="button primary" data-act="focus-studio-tab">Prototyp öffnen</button><button type="button" class="button" data-act="create-proto">Prototyp erstellen …</button></div></div></div></div>`
+    return
+  }
+  const t = tab()
+  const p = proto(t.proto)
+  const [oLabel, oClass] = originOf(t)
+  const tabsHtml = S.tabs.map((x) => {
+    const xp = proto(x.proto)
+    const label = x.external ? 'Beispiel-Domain' : xp.name
+    return `<div class="btab" role="tab" aria-selected="${x.id === S.active}" tabindex="${x.id === S.active ? 0 : -1}" data-tab="${x.id}" title="${esc(label)}"><span class="label">${esc(label)}</span>${x.kind === 'check' ? '<span class="kind">Prüftab</span>' : ''}<button type="button" class="icon-button" data-close-tab="${x.id}" aria-label="Tab schließen">${icon('close')}</button></div>`
+  }).join('')
+  const visible = visibleNotes()
+  const openCount = S.notes.filter((n) => t && n.proto === t.proto && n.review !== 'done').length
+  const vpOpts = ['fit', 'desktop', 'tablet', 'mobile', 'custom'].map((v) => `<option value="${v}" ${t.vp === v ? 'selected' : ''}>${VP_LABEL[v]}${PAGE[v] ? ' · ' + PAGE[v][0] + ' × ' + PAGE[v][1] : v === 'custom' ? ' …' : ''}</option>`).join('')
+  const selecting = S.mode !== 'browse'
+  let ctx = ''
+  if (S.mode === 'elements') ctx = S.sel.length ? `<span class="what">${esc(S.sel.map(targetName).join(', '))}</span><span>${S.sel.length} gewählt</span>` : '<span class="what" style="color:var(--muted)">Kein Ziel</span>'
+  if (S.mode === 'area') ctx = S.area ? `<span class="what">Bereich ${S.area.w} × ${S.area.h}</span>` : '<span class="what" style="color:var(--muted)">Kein Bereich</span>'
+  const blocked = stageBlock(t, p)
+  ws.innerHTML = `<div class="studio">
+    <div class="tabbar" role="tablist" aria-label="Tabs">${tabsHtml}<button type="button" class="icon-button new-tab" data-act="new-tab" aria-label="Neuer Tab">${icon('plus')}</button></div>
+    <div class="navbar">
+      <button type="button" class="icon-button" data-act="back" aria-label="Zurück" ${t.back.length ? '' : 'disabled'}>${icon('back')}</button>
+      <button type="button" class="icon-button" data-act="fwd" aria-label="Vorwärts" ${t.fwd.length ? '' : 'disabled'}>${icon('fwd')}</button>
+      <button type="button" class="icon-button" data-act="${t.loading ? 'stop' : 'reload'}" aria-label="${t.loading ? 'Stopp' : 'Neu laden'}">${icon(t.loading ? 'close' : 'reload')}</button>
+      <form class="address" id="address-form"><span class="origin ${oClass}">${oLabel}</span><input id="address" value="${esc(addressOf(t))}" aria-label="Adresse" spellcheck="false" autocomplete="off"></form>
+      <label class="markers-toggle"><input type="checkbox" id="markers" ${S.markers ? 'checked' : ''}><span>Marker</span></label>
+      <select id="vp" aria-label="Viewport">${vpOpts}</select>
+      ${S.colOpen ? '' : `<button type="button" class="button col-toggle" data-act="toggle-col" aria-expanded="false">${S.colTab === 'notes' ? 'Rückmeldungen' : 'Aufträge'} (${S.colTab === 'notes' ? openCount : S.requests.filter((r) => r.proto === t.proto).length})</button>`}
+    </div>
+    <div class="modebar">
+      <div class="modes" role="group" aria-label="Modus">${[['browse', 'Durchsuchen'], ['elements', 'Elemente markieren'], ['area', 'Bereich markieren']].map(([m, l]) => `<button type="button" aria-pressed="${S.mode === m}" data-mode="${m}">${l}</button>`).join('')}</div>
+      <div class="context-line" aria-live="polite">${ctx}</div>
+      ${S.mode === 'elements' ? `<button type="button" class="button" data-act="element-list">Elementliste …</button>` : ''}
+      ${S.mode === 'area' ? `<button type="button" class="button" data-act="area-numbers">Bereich eingeben …</button>` : ''}
+      ${selecting ? `<button type="button" class="button primary" data-act="add-comment" ${S.sel.length || S.area ? '' : 'disabled'}>Kommentar hinzufügen</button>` : ''}
+    </div>
+    <div class="studio-body ${S.colOpen ? '' : 'col-closed'}">
+      <div class="stage" id="stage"><div class="stage-inner" id="stage-inner">${blocked || `<div class="frame-wrap" id="frame-wrap"><div class="frame" id="frame">${pageHtml(t)}</div></div><div class="frame-meta" id="frame-meta"></div>`}<div class="overlay ${S.mode === 'area' && !blocked ? 'drawing' : ''} ${selecting ? 'selecting' : ''}" id="overlay"></div></div></div>
+      ${S.colOpen ? '<button type="button" class="scrim" data-act="toggle-col" aria-label="Spalte schließen"></button>' : ''}
+      <aside class="col" aria-label="Rückmeldungen und Aufträge">${renderColumn(t, visible)}</aside>
+    </div>
+  </div>`
+  layoutFrame()
+}
+function stageBlock(t, p) {
+  if (S.crashed[t.id]) return `<div class="stage-state"><div class="state-card"><h2>Browser-Tab wurde beendet</h2><div class="row-buttons"><button type="button" class="button primary" data-act="reload">Neu laden</button><button type="button" class="button" data-close-tab="${t.id}">Tab schließen</button></div></div></div>`
+  if (t.external && S.httpsOff) return `<div class="stage-state"><div class="state-card"><h2>Adresse blockiert</h2><p class="addr">${esc(t.external)}</p><div class="row-buttons"><button type="button" class="button primary" data-act="focus-address">Adresse ändern</button></div></div></div>`
+  if (t.blocked) return `<div class="stage-state"><div class="state-card"><h2>Adresse blockiert</h2><p class="addr">${esc(t.blocked)}</p><div class="row-buttons"><button type="button" class="button primary" data-act="focus-address">Adresse ändern</button></div></div></div>`
+  if (p.kind === 'url' && S.devOff && !t.external) return `<div class="stage-state"><div class="state-card"><h2>Dev-Server nicht erreichbar</h2><p class="addr">${esc(addressOf(t))}</p><div class="row-buttons"><button type="button" class="button primary" data-act="reload">Erneut versuchen</button></div></div></div>`
+  return ''
+}
+function renderColumn(t, visible) {
+  const tabs = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Spalte"><button type="button" role="tab" aria-selected="${S.colTab === 'notes'}" data-col-tab="notes">Rückmeldungen (${S.notes.filter((n) => n.proto === t.proto && n.review !== 'done').length})</button><button type="button" role="tab" aria-selected="${S.colTab === 'requests'}" data-col-tab="requests">Aufträge (${S.requests.filter((r) => r.proto === t.proto).length})</button></div><button type="button" class="icon-button" data-act="toggle-col" aria-label="Spalte schließen">${icon('close')}</button></div>`
+  if (S.colTab === 'requests') return tabs + (S.reqDetail ? renderRequest(req(S.reqDetail)) : renderRequests(t))
+  if (S.draft) return tabs + renderEditor(t)
+  if (S.detail) return tabs + renderNote(note(S.detail))
+  const rows = visible.map((n) => {
+    const [rw, rc] = REVIEW[n.review]; const [aw, ac] = noteAnchor(n)
+    return `<li class="note-row ${S.savedFlash === n.id ? 'saved-flash' : ''}" tabindex="0" data-note="${n.id}"><label class="check" title="Für den Auftrag wählen"><input type="checkbox" data-check="${n.id}" ${S.checked.includes(n.id) ? 'checked' : ''} aria-label="Rückmeldung ${pad(n.no)} wählen"></label><span class="no">${pad(n.no)}</span><p class="text">${esc(n.text)}</p>
+      <span class="meta"><span class="${rc}">${S.savedFlash === n.id ? 'Gespeichert' : rw}</span><span class="${ac}">${aw}</span><span>${VP_LABEL[n.vp]}</span>${n.rev > 1 ? `<span>r${n.rev}</span>` : ''}</span></li>`
+  }).join('')
+  const hiddenChecked = S.checked.filter((id) => !visible.some((n) => n.id === id)).length
+  const total = visible.length
+  return tabs + `<div class="col-tools"><select id="f-scope" aria-label="Umfang"><option value="page" ${S.filter.scope === 'page' ? 'selected' : ''}>Diese Seite</option><option value="proto" ${S.filter.scope === 'proto' ? 'selected' : ''}>Ganzer Prototyp</option><option value="all" ${S.filter.scope === 'all' ? 'selected' : ''}>Alle Prototypen</option></select>
+    <select id="f-status" aria-label="Status"><option value="active" ${S.filter.status === 'active' ? 'selected' : ''}>Offen und zur Prüfung</option><option value="done" ${S.filter.status === 'done' ? 'selected' : ''}>Erledigt</option><option value="all" ${S.filter.status === 'all' ? 'selected' : ''}>Alle</option></select>
+    <input id="f-q" type="search" placeholder="Suchen" value="${esc(S.filter.q)}" aria-label="In Kommentaren suchen"></div>
+    <div class="col-count">${total} ${total === 1 ? 'Rückmeldung' : 'Rückmeldungen'}${hiddenChecked ? ` · ${hiddenChecked} gewählt, ausgeblendet` : ''}</div>
+    ${total ? `<ul class="note-list" id="note-list">${rows}</ul>` : `<div class="col-empty">${S.filter.q || S.filter.status !== 'active' ? 'Keine passenden Rückmeldungen' : 'Keine Rückmeldungen'}</div>`}
+    <div class="col-foot"><span class="count" aria-live="polite">${S.checked.length} gewählt</span><button type="button" class="button primary" data-act="handoff" ${S.checked.length ? '' : 'disabled'}>Auftrag erstellen …</button></div>`
+}
+function renderEditor(t) {
+  const d = S.draft
+  const target = d.area ? `Bereich ${d.area.w} × ${d.area.h} bei ${d.area.x}, ${d.area.y}` : d.targets.map(targetName).join(', ')
+  const n = d.editId ? note(d.editId) : null
+  return `<div class="detail"><div class="editor"><h2>${n ? `Rückmeldung ${pad(n.no)} bearbeiten` : 'Neue Rückmeldung'}</h2>
+    <dl class="dl"><dt>Route</dt><dd class="mono">${esc(d.route)}</dd><dt>Viewport</dt><dd>${VP_LABEL[d.vp]} · ${vpText(d.vp, t)}</dd><dt>Ziel</dt><dd>${esc(target || '–')}</dd></dl>
+    ${d.conflict ? `<div class="conflict" role="alert"><strong>Inzwischen geändert · r${d.conflict.rev}</strong><p class="comment">${esc(d.conflict.text)}</p><div class="row-buttons"><button type="button" class="button" data-act="load-foreign">Aktuellen Stand laden</button><button type="button" class="button primary" data-act="save-as-new">Als neue Rückmeldung speichern</button></div></div>` : ''}
+    <textarea id="draft-text" aria-label="Kommentar" maxlength="2100" placeholder="Kommentar">${esc(d.text)}</textarea>
+    ${d.error ? `<span class="field-error" role="alert">${esc(d.error)}</span>` : ''}
+    <span class="chars">${d.text.length} / 2.000</span>
+    ${d.area ? `<label class="inline"><input type="checkbox" id="draft-capture" ${d.capture ? 'checked' : ''}> Aufnahme speichern</label><div class="shot">Aufnahme ${d.area.w} × ${d.area.h}</div>` : ''}
+    <div class="row-buttons"><button type="button" class="button" data-act="cancel-draft">Verwerfen</button><button type="button" class="button ${d.conflict ? '' : 'primary'}" data-act="save-draft" ${d.conflict ? 'disabled' : ''}>Speichern</button></div></div></div>`
+}
+function renderNote(n) {
+  if (!n) return '<div class="col-empty">Rückmeldung gelöscht</div>'
+  const [rw, rc] = REVIEW[n.review]; const [aw, ac] = noteAnchor(n)
+  const sent = S.requests.filter((r) => r.items.some((i) => i.id === n.id))
+  const targets = n.area ? '' : `<p class="sub">Ziele</p><ul class="targets">${n.targets.map((id) => { const st = anchorOf(n, id); const w = { ok: ['gefunden', 'w-ok'], ambig: ['mehrdeutig', 'w-ambig'], missing: ['fehlt', 'w-missing'] }[st]; return `<li><span>${esc((TARGET_INFO[id] || ['Element'])[0])} „${esc(targetName(id))}“ <span class="mono">${esc(id)}</span></span><span class="${w[1]}">${w[0]}</span></li>` }).join('')}</ul>`
+  const ambigIds = n.area ? [] : n.targets.filter((id) => anchorOf(n, id) === 'ambig')
+  const cands = ambigIds.length ? `<p class="sub">Kandidaten für „Alle Status“</p><ul class="cands"><li><button type="button" data-cand="status-filter" data-note-id="${n.id}"><span>Auswahl „Alle Status“ · nach der Suche</span><span class="w-ok">Score 72</span></button></li><li><button type="button" data-cand="region-filter" data-note-id="${n.id}"><span>Auswahl „Alle Status“ · Region</span><span class="w-ok">Score 64</span></button></li></ul>` : ''
+  const canReanchor = !n.area && noteAnchor(n)[0] !== 'Ziel gefunden'
+  return `<div class="detail"><div class="detail-head"><button type="button" class="icon-button" data-act="close-detail" aria-label="Zurück zur Liste">${icon('back')}</button><h2>Rückmeldung ${pad(n.no)}</h2><span class="rev">r${n.rev}</span><button type="button" class="icon-button" data-note-menu="${n.id}" aria-label="Weitere Aktionen">${icon('more')}</button></div>
+    <div class="detail-body"><dl class="dl"><dt>Review</dt><dd class="${rc}">${rw}</dd><dt>Ziel</dt><dd class="${ac}">${aw}</dd><dt>Route</dt><dd class="mono">${esc(n.route)}</dd><dt>Viewport</dt><dd>${VP_LABEL[n.vp]} · ${vpText(n.vp)}</dd>${sent.length ? `<dt>Aufträge</dt><dd>${sent.map((r) => `<span class="mono">${r.id}</span>`).join(', ')}</dd>` : ''}</dl>
+    <p class="comment">${esc(n.text)}</p>${targets}${cands}${n.area || n.capture ? `<div class="shot">Aufnahme ${n.area ? n.area.w + ' × ' + n.area.h : vpText(n.vp)} · ${VP_LABEL[n.vp]}</div>` : ''}
+    <div class="detail-actions">${!n.area && noteAnchor(n)[0] !== 'Ziel fehlt' ? `<button type="button" class="button" data-act="goto-target" data-id="${n.id}">Zum Ziel</button>` : ''}${n.area && tab() && tab().vp !== n.vp ? `<button type="button" class="button" data-act="capture-size" data-id="${n.id}">Aufnahmegröße anzeigen</button>` : ''}${canReanchor ? `<button type="button" class="button" data-act="reanchor" data-id="${n.id}">Neu zuordnen</button>` : ''}<button type="button" class="button" data-act="edit-note" data-id="${n.id}">Bearbeiten</button>
+    ${n.review === 'done' ? `<button type="button" class="button" data-act="reopen" data-id="${n.id}">Wieder öffnen</button>` : `<button type="button" class="button ${n.review === 'review' ? 'primary' : ''}" data-act="resolve" data-id="${n.id}">Erledigen</button>`}</div></div></div>`
+}
+function renderRequests(t) {
+  const list = S.requests.filter((r) => r.proto === t.proto)
+  if (!list.length) return '<div class="col-empty">Keine Aufträge</div>'
+  return `<ul class="note-list" style="padding-top:4px">${list.map((r) => { const [dw, dc] = DELIVERY[r.delivery]; return `<li class="note-row" tabindex="0" data-req="${r.id}" style="grid-template-columns: 0 52px minmax(0,1fr)"><span></span><span class="no">${r.id}</span><p class="text">${esc(r.instruction)}</p><span class="meta"><span class="${dc}">${dw}</span><span>${r.items.length} Rückmeldungen</span>${r.result ? '<span class="w-review">Ergebnis</span>' : ''}</span></li>` }).join('')}</ul>`
+}
+function renderRequest(r) {
+  const [dw, dc] = DELIVERY[r.delivery]
+  const s = session(r.session)
+  const g = S.grant && S.grant.req === r.id ? S.grant : null
+  const ev = S.evidence.filter((e) => e.req === r.id)
+  let deliveryActions = ''
+  if (r.delivery === 'waiting') deliveryActions = `<button type="button" class="button" data-act="hold" data-id="${r.id}">Zurückhalten</button>`
+  if (r.delivery === 'held') deliveryActions = `<button type="button" class="button primary" data-act="send-now" data-id="${r.id}">Senden</button>`
+  if (r.delivery === 'resume') deliveryActions = `<button type="button" class="button primary" data-act="resume-send" data-id="${r.id}">Fortsetzen und senden</button>`
+  const grantCard = r.delivery === 'delivered' ? `<div class="req-card"><h3>Prüftab</h3>${g && g.state === 'active' ? `<div class="line"><span class="w-wait">Aktiv</span><span>${g.scope === 'observe' ? 'Nur beobachten' : 'Lesen und testen'}</span><span>${g.minutes} min</span></div><div class="detail-actions"><button type="button" class="button" data-act="take-control">Steuerung übernehmen</button><button type="button" class="button danger" data-act="revoke">Widerrufen</button></div>` : g ? `<div class="line"><span class="w-done">Zugriff beendet</span><span>${esc(g.reason)}</span></div><div class="detail-actions"><button type="button" class="button" data-act="grant" data-id="${r.id}">Neu freigeben …</button></div>` : `<div class="detail-actions"><button type="button" class="button" data-act="grant" data-id="${r.id}">Prüftab freigeben …</button></div>`}${g ? `<ul class="timeline">${g.log.map((l) => `<li class="${l.includes('abgewiesen') ? 'bad' : ''}">${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''
+  return `<div class="detail"><div class="detail-head"><button type="button" class="icon-button" data-act="close-req" aria-label="Zurück zur Liste">${icon('back')}</button><h2>Auftrag ${r.id}</h2></div>
+    <div class="detail-body"><dl class="dl"><dt>Zustellung</dt><dd><span class="split-status"><span class="${dc}">${dw}</span></span></dd><dt>Session</dt><dd><span class="status-word ${STATUS_CLASS[s.status]}">${esc(s.title)} · ${STATUS_WORD[s.status]}</span></dd><dt>Datei</dt><dd class="mono">.minimap/studio/handoffs/${r.id}.md</dd></dl>
+    ${deliveryActions ? `<div class="detail-actions">${deliveryActions}</div>` : ''}
+    <p class="comment">${esc(r.instruction)}</p>
+    <p class="sub">Rückmeldungen</p>${r.items.map((i) => { const n = note(i.id); const res = r.result && r.result.find((x) => x.id === i.id); return `<div class="req-card"><div class="line"><span class="mono">${i.id}@${i.rev}</span>${n ? `<span class="${REVIEW[n.review][1]}">${REVIEW[n.review][0]}</span>` : '<span>gelöscht</span>'}${n && n.rev > i.rev ? `<span>aktuell r${n.rev}</span>` : ''}</div><div>${esc(i.text)}</div>${res ? `<div class="result"><span class="who">Agentennotiz</span><span>${esc(res.change)}</span><span class="mono">${esc(res.files)}</span><span>${esc(res.check)}</span>${res.open !== '–' ? `<span>Offen: ${esc(res.open)}</span>` : ''}</div>` : ''}${n && n.review !== 'done' && res ? `<div class="detail-actions"><button type="button" class="button primary" data-act="resolve" data-id="${n.id}">Erledigen</button><button type="button" class="button" data-act="show-note" data-id="${n.id}">Ansehen</button></div>` : n && n.review === 'done' ? `<div class="detail-actions"><button type="button" class="button" data-act="reopen" data-id="${n.id}">Wieder öffnen</button></div>` : ''}</div>` }).join('')}
+    ${r.shots.length ? `<p class="sub">Aufnahmen</p><div class="line mono">${r.shots.map(esc).join(', ')}</div>` : ''}
+    ${grantCard}
+    ${ev.length ? `<p class="sub">Belege</p>${ev.map((e) => `<div class="req-card"><div class="line"><span class="mono">${e.id}</span><span>${esc(e.origin)}</span><span>${e.vp}</span><span>${e.at}</span></div><div>${esc(e.what)}</div><div class="shot">Aufnahme ${e.vp}</div></div>`).join('')}` : ''}
+    <p class="sub">Verlauf</p><ul class="timeline">${r.timeline.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div></div>`
+}
+
+/* Rahmen skalieren und Overlay zeichnen */
+function layoutFrame() {
+  const t = tab(); const wrap = $('#frame-wrap'); const frame = $('#frame'); const stage = $('#stage')
+  if (!t || !wrap) { drawOverlay(); return }
+  const availW = stage.clientWidth - 32, availH = stage.clientHeight - 56
+  let size = vpSize(t), scale = 1
+  if (!size) size = [Math.max(320, availW), Math.max(320, availH)]
+  else scale = Math.min(1, availW / size[0])
+  t.scale = scale
+  frame.style.width = size[0] + 'px'; frame.style.height = size[1] + 'px'; frame.style.transform = `scale(${scale})`
+  wrap.style.width = size[0] * scale + 'px'; wrap.style.height = size[1] * scale + 'px'
+  $('#frame-meta').textContent = `${size[0]} × ${size[1]}` + (scale < 1 ? ` · ${Math.round(scale * 100)} %` : '') + (t.vp === 'fit' ? ' · angepasst' : '')
+  drawOverlay()
+}
+function rectIn(el, base) {
+  const r = el.getBoundingClientRect(), b = base.getBoundingClientRect()
+  return { left: r.left - b.left, top: r.top - b.top, width: r.width, height: r.height }
+}
+function drawOverlay() {
+  const ov = $('#overlay'); const inner = $('#stage-inner'); const frame = $('#frame'); const t = tab()
+  if (!ov || !inner) return
+  let html = ''
+  const box = (el, cls, extra = '') => { const r = rectIn(el, inner); return `<div class="${cls}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px">${extra}</div>` }
+  if (frame && t) {
+    if (S.markers && !S.draft) {
+      const groups = {}
+      S.notes.filter((n) => n.proto === t.proto && n.route === t.route && n.review !== 'done').forEach((n) => {
+        if (n.area) {
+          if (n.vp !== t.vp) return
+          const fr = rectIn(frame, inner), s = t.scale || 1
+          html += `<div class="area-rect saved" style="left:${fr.left + n.area.x * s}px;top:${fr.top + n.area.y * s}px;width:${n.area.w * s}px;height:${n.area.h * s}px"></div><button type="button" class="marker ${n.review === 'review' ? 'review' : ''}" style="left:${fr.left + n.area.x * s - 10}px;top:${fr.top + n.area.y * s - 10}px" data-marker="${n.id}" aria-label="Rückmeldung ${pad(n.no)}">${pad(n.no)}</button>`
+          return
+        }
+        const id = n.targets.find((x) => anchorOf(n, x) === 'ok')
+        if (!id || !frame.querySelector(`[data-t="${id}"]`)) return
+        ;(groups[id] = groups[id] || []).push(n)
+      })
+      /* Mehrere Rückmeldungen am selben Ziel: ein Marker mit der ersten Nummer und „+n“. */
+      Object.entries(groups).forEach(([id, list]) => {
+        const r = rectIn(frame.querySelector(`[data-t="${id}"]`), inner)
+        const n = list[0]
+        html += `<button type="button" class="marker ${list.some((x) => x.review === 'review') ? 'review' : ''}" style="left:${r.left + r.width - 6}px;top:${r.top - 10}px" data-marker="${n.id}" aria-label="Rückmeldung ${pad(n.no)}${list.length > 1 ? ' und ' + (list.length - 1) + ' weitere' : ''}">${pad(n.no)}${list.length > 1 ? ' +' + (list.length - 1) : ''}</button>`
+      })
+    }
+    if (S.mode === 'elements') {
+      if (S.hover && !S.sel.includes(S.hover)) { const el = frame.querySelector(`[data-t="${S.hover}"]`); if (el) html += box(el, 'pick-hover') }
+      S.sel.forEach((id, i) => { const el = frame.querySelector(`[data-t="${id}"]`); if (el) html += box(el, 'pick-box', `<span class="pick-no">${i + 1}</span>`) })
+    }
+    if (S.area && S.mode === 'area') {
+      const fr = rectIn(frame, inner), s = t.scale || 1
+      html += `<div class="area-rect" style="left:${fr.left + S.area.x * s}px;top:${fr.top + S.area.y * s}px;width:${S.area.w * s}px;height:${S.area.h * s}px"><span class="area-size">${S.area.w} × ${S.area.h}</span></div>`
+    }
+  }
+  ov.innerHTML = html
+}
+
+/* ---------- Statusleiste, Log, Gesamt ---------- */
+function renderStatus() {
+  const p = activeProto()
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}feature/new-areas-codebase-quality-session-templates</span><span class="spacer"></span>${p ? `<span>${esc(p.name)}</span><span>${REVS[S.revision]}</span>` : ''}`
+}
+function renderLog() {
+  $('#write-log').innerHTML = S.log.slice(0, 30).map((l) => `<li><div class="file">${esc(l.file)}</div><pre>${esc(l.text)}</pre></li>`).join('') || '<li><div class="file">Noch nichts</div></li>'
+}
+function render() { renderSidebar(); renderWorkspace(); renderRight(); renderStatus(); renderLog(); renderProtoButtons() }
+function renderProtoButtons() {
+  $('#rev-buttons').innerHTML = Object.entries(REVS).map(([k, l]) => `<button type="button" class="button" data-rev="${k}" aria-pressed="${S.revision === k}">${l}</button>`).join('')
+  $('#opt-devoff').checked = S.devOff; $('#opt-https').checked = S.httpsOff; $('#opt-pane').checked = S.sessionInPane; $('#opt-stress').checked = S.stress
+}
+
+/* ---------- Dialoge ---------- */
+function openDialog(kind, data = {}) {
+  const dlg = $('#dialog')
+  const head = (title, sub) => `<div class="dialog-heading"><div class="heading-text"><h1>${title}</h1>${sub ? `<p class="subtitle">${sub}</p>` : ''}</div><button type="button" class="button quiet close" data-dlg="close" aria-label="Schließen">${icon('close')}</button></div>`
+  let html = ''
+  dlg.className = 'modal-dialog simple-dialog dlg'
+  if (kind === 'discard') {
+    html = head('Entwurf verwerfen?') + `<div class="actions"><button type="button" class="button" data-dlg="discard">Verwerfen</button><button type="button" class="button primary" data-dlg="close">Weiter bearbeiten</button></div>`
+  } else if (kind === 'handoff') {
+    const p = activeProto(); const s = session(p.session)
+    const items = S.checked.map(note)
+    const shots = items.filter((n) => n.capture)
+    if (items.length > 10) { html = head('Auftrag erstellen') + `<div class="fields"><span class="wt-warning">Höchstens 10 Rückmeldungen je Auftrag (${items.length} gewählt)</span></div><div class="actions"><button type="button" class="button primary" data-dlg="close">Zurück</button></div>` }
+    else html = head('Auftrag erstellen', esc(p.name)) + `<div class="fields">
+      <div class="dfield"><span class="caption">Session</span><div class="status-word ${STATUS_CLASS[s.status]}">${esc(s.title)} · ${STATUS_WORD[s.status]}</div></div>
+      <label class="dfield"><span class="caption">Anweisung</span><textarea id="h-instr" rows="3">Überarbeite ${esc(p.name)} nach diesen Rückmeldungen und prüfe bei 1440 × 900 und 390 × 844.</textarea></label>
+      <div class="dfield"><span class="caption">Rückmeldungen (${items.length})</span><ul class="pkg">${items.map((n) => `<li><span class="mono">${n.id}@${n.rev}</span><span>${esc(n.text)}</span></li>`).join('')}</ul></div>
+      ${shots.length ? `<div class="dfield"><span class="caption">Aufnahmen</span><ul class="choice-list">${shots.map((n) => `<li><label><input type="checkbox" data-shot="art-${n.id}" checked><span class="grow mono">art-${n.id}.png</span><span class="role">${vpText(n.vp)}</span></label></li>`).join('')}</ul></div>` : ''}
+      <div class="dfield"><span class="caption">Datei</span><span class="mono">.minimap/studio/handoffs/ho-${pad(S.seq.req)}.md</span></div>
+      <details><summary class="caption">Text der Datei</summary><pre class="preview-md" id="h-preview"></pre></details></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="send">${s.status === 'free' ? 'Senden' : s.status === 'ended' ? 'Anlegen' : 'Einreihen'}</button></div>`
+  } else if (kind === 'assign') {
+    const p = data.proto || activeProto()
+    const pre = 's-click'
+    html = head('Session zuordnen', esc(p.name)) + `<div class="fields"><ul class="choice-list">${S.sessions.map((s) => `<li><label><input type="radio" name="as" value="${s.id}" ${s.id === pre ? 'checked' : ''}><span class="grow">${esc(s.title)}</span><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span></label></li>`).join('')}</ul></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="assign" data-proto="${p.id}">Zuordnen</button></div>`
+  } else if (kind === 'new-session') {
+    const p = data.create ? null : activeProto()
+    const prompt = p ? `Arbeite am Prototyp ${p.name} (${p.src}).` : 'Baue einen Clickdummy für … unter .scratch/<bereich>/prototype/<thema>/clickdummy.html.'
+    dlg.className = 'modal-dialog simple-dialog dlg new-session-dialog'
+    html = head('Neue Session', p ? esc(p.name) : 'Prototyp erstellen') + `<div class="fields">
+      <label class="dfield"><span class="caption">Startordner</span><input type="text" readonly value="C:\\Projects\\Minimap"></label>
+      <label class="dfield"><span class="caption">Vorlage</span><select id="ns-template"><option>Keine</option><option ${p ? '' : 'selected'}>Clickdummy</option></select></label>
+      ${p ? '' : `<label class="dfield"><span class="caption">Name des Prototyps</span><input type="text" id="ns-name" value="Kundenportal Detail"></label>`}
+      <label class="dfield"><span class="caption">Startauftrag</span><textarea id="ns-prompt" rows="4">${esc(prompt)}</textarea></label></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="start" data-create="${data.create ? 1 : ''}">Starten</button></div>`
+  } else if (kind === 'dev-url') {
+    html = head('Dev-URL hinzufügen') + `<div class="fields"><label class="dfield"><span class="caption">Name</span><input type="text" id="du-name" value="Kundenportal (Vite)" maxlength="80"></label>
+      <label class="dfield"><span class="caption">Adresse</span><input type="text" id="du-url" class="mono" value="http://localhost:5174/kunden"></label><span class="mode-note" id="du-origin"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="save-url">Speichern und öffnen</button></div>`
+  } else if (kind === 'element-list') {
+    const frame = $('#frame')
+    const els = frame ? [...frame.querySelectorAll('[data-t]')] : []
+    html = head('Elemente', `${els.length} auf dieser Seite`) + `<div class="fields"><ul class="choice-list" id="el-list">${els.map((el) => { const id = el.dataset.t; return `<li><label><input type="checkbox" data-el="${id}" ${S.sel.includes(id) ? 'checked' : ''}><span class="grow">${esc(targetName(id))}</span><span class="role">${esc((TARGET_INFO[id] || ['Element'])[0])}</span></label></li>` }).join('')}</ul></div>
+      <div class="actions"><span class="mode-note left" id="el-count">${S.sel.length} gewählt</span><button type="button" class="button" data-dlg="close">Fertig</button><button type="button" class="button primary" data-dlg="el-comment">Kommentar hinzufügen</button></div>`
+  } else if (kind === 'area-numbers') {
+    const a = S.area || { x: 16, y: 118, w: 358, h: 90 }
+    html = head('Bereich eingeben', 'CSS-Pixel') + `<div class="fields"><div class="numbers">${['x', 'y', 'w', 'h'].map((k) => `<label class="dfield"><span class="caption">${{ x: 'x', y: 'y', w: 'Breite', h: 'Höhe' }[k]}</span><input type="text" inputmode="numeric" id="an-${k}" value="${a[k]}"></label>`).join('')}</div><span class="wt-warning" id="an-err"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="area-ok">Übernehmen</button></div>`
+  } else if (kind === 'custom-vp') {
+    const t = tab()
+    html = head('Eigene Größe', 'CSS-Pixel') + `<div class="fields"><div class="pair"><label class="dfield"><span class="caption">Breite (320–1920)</span><input type="text" id="cv-w" value="${t.cw}"></label><label class="dfield"><span class="caption">Höhe (320–1440)</span><input type="text" id="cv-h" value="${t.ch}"></label></div><span class="wt-warning" id="cv-err"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="cv-ok">Übernehmen</button></div>`
+  } else if (kind === 'grant') {
+    const r = req(data.id); const s = session(r.session)
+    html = head('Prüftab freigeben') + `<div class="question-dialog"><dl class="facts-list"><dt>Session</dt><dd>${esc(s.title)}</dd><dt>Prototyp</dt><dd>${esc(proto(r.proto).name)}</dd><dt>Quelle</dt><dd class="mono">${esc(proto(r.proto).src)}</dd><dt>Dauer</dt><dd>15 Minuten</dd><dt>Speicher</dt><dd>frisch, ohne Anmeldungen</dd></dl></div>
+      <div class="fields"><div class="radio-cards"><label><input type="radio" name="scope" value="observe" checked><span>Nur beobachten</span></label><label><input type="radio" name="scope" value="test"><span>Lesen und testen</span></label></div></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="grant-ok" data-id="${r.id}">Freigeben</button></div>`
+  } else if (kind === 'delete') {
+    const n = note(data.id); const sent = S.requests.filter((r) => r.items.some((i) => i.id === n.id))
+    html = head(`Rückmeldung ${pad(n.no)} löschen?`) + `<div class="question-dialog"><dl class="facts-list"><dt>Datei</dt><dd class="mono">.minimap/studio/notes/${n.id}.md</dd>${sent.length ? `<dt>Bleibt in</dt><dd class="mono">${sent.map((r) => r.id).join(', ')}</dd>` : ''}</dl></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button danger" data-dlg="delete-ok" data-id="${n.id}">Löschen</button></div>`
+  }
+  dlg.innerHTML = html
+  dlg._data = data; dlg._kind = kind
+  if (!dlg.open) dlg.showModal()
+  if (kind === 'handoff') updatePreview()
+  if (kind === 'dev-url') updateOrigin()
+  const first = dlg.querySelector('textarea, input:not([readonly]):not([type=radio]):not([type=checkbox])') || dlg.querySelector('.button.primary')
+  first?.focus()
+}
+function closeDialog() { const d = $('#dialog'); if (d.open) d.close() }
+function updatePreview() {
+  const el = $('#h-preview'); if (!el) return
+  const p = activeProto()
+  const shots = [...document.querySelectorAll('[data-shot]')].filter((c) => c.checked).map((c) => c.dataset.shot + '.png')
+  const fake = { id: 'ho-' + pad(S.seq.req), proto: p.id, session: p.session, instruction: $('#h-instr').value, items: S.checked.map((id) => { const n = note(id); return { id, rev: n.rev, text: n.text } }), shots }
+  el.textContent = requestMarkdown(fake)
+}
+function updateOrigin() {
+  const v = $('#du-url').value.trim(); const out = $('#du-origin')
+  try {
+    const u = new URL(v)
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+    out.className = local ? 'mode-note' : 'wt-warning'
+    out.textContent = local ? `Herkunft ${u.origin}` : 'Nur lokale Adressen (localhost, 127.0.0.1, [::1])'
+    return local ? u : null
+  } catch { out.className = 'wt-warning'; out.textContent = 'Keine gültige Adresse'; return null }
+}
+
+/* ---------- Kontextmenü ---------- */
+function openMenu(x, y, items) {
+  $('#menu-root').innerHTML = `<div class="context-menu" role="menu" style="left:${Math.min(x, innerWidth - 230)}px;top:${Math.min(y, innerHeight - items.length * 30 - 20)}px">${items.map((it) => it === '-' ? '<div class="separator"></div>' : `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" data-menu="${it.act}" data-id="${it.id || ''}">${esc(it.label)}</button>`).join('')}</div>`
+  $('#menu-root [role=menuitem]')?.focus()
+}
+function closeMenu() { $('#menu-root').innerHTML = '' }
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click', (e) => {
+  const tEl = e.target
+  if (!tEl.closest('.context-menu') && !tEl.closest('#proto-plus') && !tEl.closest('[data-note-menu]')) closeMenu()
+  const m = tEl.closest('[data-menu]')
+  if (m) { menuAction(m.dataset.menu, m.dataset.id); closeMenu(); return }
+  const d = tEl.closest('[data-dlg]')
+  if (d) { dialogAction(d.dataset.dlg, d); return }
+  const lt = tEl.closest('[data-left-tab]'); if (lt) { S.leftTab = lt.dataset.leftTab; render(); return }
+  const op = tEl.closest('[data-open-proto]'); if (op) { openTab(op.dataset.openProto); return }
+  const un = tEl.closest('[data-unset]'); if (un) { registerUnset(+un.dataset.unset); return }
+  const ct = tEl.closest('[data-close-tab]'); if (ct) { e.stopPropagation(); closeTab(ct.dataset.closeTab); return }
+  const tb = tEl.closest('[data-tab]'); if (tb) { activate(tb.dataset.tab); return }
+  const md = tEl.closest('[data-mode]'); if (md) { setMode(md.dataset.mode); return }
+  const cTab = tEl.closest('[data-col-tab]'); if (cTab) { S.colTab = cTab.dataset.colTab; S.detail = null; S.reqDetail = null; render(); return }
+  if (tEl.closest('[data-check]') || tEl.closest('.check')) { return }
+  const nr = tEl.closest('[data-note]'); if (nr) { S.detail = nr.dataset.note; render(); return }
+  const rr = tEl.closest('[data-req]'); if (rr) { S.reqDetail = rr.dataset.req; render(); return }
+  const mk = tEl.closest('[data-marker]'); if (mk) { S.colOpen = true; S.colTab = 'notes'; S.detail = mk.dataset.marker; render(); return }
+  const cd = tEl.closest('[data-cand]'); if (cd) { confirmCandidate(cd.dataset.noteId, cd.dataset.cand); return }
+  const nm = tEl.closest('[data-note-menu]'); if (nm) { const r = nm.getBoundingClientRect(); openMenu(r.left - 150, r.bottom + 4, [{ act: 'export', label: 'Pfad kopieren', id: nm.dataset.noteMenu }, '-', { act: 'delete', label: 'Löschen …', id: nm.dataset.noteMenu, danger: true }]); return }
+  const rv = tEl.closest('[data-rev]'); if (rv) { S.revision = rv.dataset.rev; render(); return }
+  const ev = tEl.closest('[data-ev]'); if (ev) { protoEvent(ev.dataset.ev); return }
+  const sc = tEl.closest('[data-scenario]'); if (sc) { scenario(sc.dataset.scenario); return }
+  const sh = tEl.closest('[data-show-session]'); if (sh) { return }
+  const fl = tEl.closest('[data-file]'); if (fl) { const r = fl.getBoundingClientRect(); openMenu(r.left + 40, r.bottom, [{ act: 'open-file', label: 'Im Studio öffnen', id: fl.dataset.file }, { act: 'noop', label: 'In der Vorschau öffnen' }]); return }
+  if (tEl.closest('#proto-plus')) { const r = tEl.closest('#proto-plus').getBoundingClientRect(); openMenu(r.left, r.bottom + 4, [{ act: 'dev-url', label: 'Dev-URL hinzufügen …' }, { act: 'create-proto', label: 'Prototyp erstellen …' }]); return }
+  const a = tEl.closest('[data-act]'); if (a) { act(a.dataset.act, a) }
+  // Gastseite im Durchsuchen-Modus
+  if (S.mode === 'browse') {
+    const go = tEl.closest('#frame [data-go]'); if (go) { navigate(go.dataset.go); return }
+  }
+}, false)
+
+/* Markieren: Klicks der Seite abfangen, bevor sie Seitenaktionen auslösen (AN-01–03). */
+document.addEventListener('click', (e) => {
+  if (S.mode !== 'elements') return
+  const frame = $('#frame'); if (!frame || !frame.contains(e.target)) return
+  e.preventDefault(); e.stopPropagation()
+  const el = e.target.closest('[data-t]'); if (!el) return
+  const id = el.dataset.t
+  if (S.sel.includes(id)) S.sel = S.sel.filter((x) => x !== id)
+  else if (S.sel.length >= 8) return
+  else S.sel.push(id)
+  if (S.draft && S.draft.reanchor) S.draft.targets = [...S.sel]
+  renderWorkspace()
+}, true)
+document.addEventListener('mouseover', (e) => {
+  if (S.mode !== 'elements') return
+  const el = e.target.closest && e.target.closest('#frame [data-t]')
+  const id = el ? el.dataset.t : null
+  if (id !== S.hover) { S.hover = id; drawOverlay() }
+})
+document.addEventListener('pointerdown', (e) => {
+  const ov = e.target.closest && e.target.closest('#overlay.drawing'); if (!ov) return
+  const fr = $('#frame').getBoundingClientRect(), s = tab().scale || 1
+  S.drawStart = { x: (e.clientX - fr.left) / s, y: (e.clientY - fr.top) / s }
+  ov.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove', (e) => {
+  if (!S.drawStart) return
+  const fr = $('#frame').getBoundingClientRect(), s = tab().scale || 1
+  const x = (e.clientX - fr.left) / s, y = (e.clientY - fr.top) / s
+  S.area = { x: Math.round(Math.max(0, Math.min(x, S.drawStart.x))), y: Math.round(Math.max(0, Math.min(y, S.drawStart.y))), w: Math.round(Math.abs(x - S.drawStart.x)), h: Math.round(Math.abs(y - S.drawStart.y)) }
+  drawOverlay()
+})
+document.addEventListener('pointerup', () => {
+  if (!S.drawStart) return
+  S.drawStart = null
+  if (S.area && (S.area.w < 8 || S.area.h < 8)) S.area = null
+  renderWorkspace()
+})
+document.addEventListener('change', (e) => {
+  const tEl = e.target
+  if (tEl.id === 'vp') { const t = tab(); if (tEl.value === 'custom') { openDialog('custom-vp'); tEl.value = t.vp; return } t.vp = tEl.value; resetSelection(); render(); return }
+  if (tEl.id === 'markers') { S.markers = tEl.checked; drawOverlay(); return }
+  if (tEl.id === 'f-scope') { S.filter.scope = tEl.value; render(); return }
+  if (tEl.id === 'f-status') { S.filter.status = tEl.value; render(); return }
+  if (tEl.dataset.check) { const id = tEl.dataset.check; S.checked = tEl.checked ? [...S.checked, id] : S.checked.filter((x) => x !== id); render(); return }
+  if (tEl.dataset.el) { const id = tEl.dataset.el; S.sel = tEl.checked ? (S.sel.length < 8 ? [...S.sel, id] : S.sel) : S.sel.filter((x) => x !== id); tEl.checked = S.sel.includes(id); $('#el-count').textContent = `${S.sel.length} gewählt`; renderWorkspace(); return }
+  if (tEl.dataset.shot) { updatePreview(); return }
+  if (tEl.id === 'draft-capture') { S.draft.capture = tEl.checked; return }
+  if (tEl.id === 'opt-devoff') { S.devOff = tEl.checked; render(); return }
+  if (tEl.id === 'opt-https') { S.httpsOff = tEl.checked; render(); return }
+  if (tEl.id === 'opt-pane') { S.sessionInPane = tEl.checked; render(); return }
+  if (tEl.id === 'opt-stress') { applyStress(tEl.checked); return }
+})
+document.addEventListener('input', (e) => {
+  const tEl = e.target
+  if (tEl.id === 'draft-text') { S.draft.text = tEl.value; S.draft.error = null; const c = tEl.closest('.editor').querySelector('.chars'); if (c) c.textContent = `${tEl.value.length} / 2.000`; return }
+  if (tEl.id === 'f-q') { S.filter.q = tEl.value; const pos = tEl.selectionStart; render(); const f = $('#f-q'); f.focus(); f.setSelectionRange(pos, pos); return }
+  if (tEl.id === 'h-instr') { updatePreview(); return }
+  if (tEl.id === 'du-url') { updateOrigin(); return }
+})
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'address-form') return
+  e.preventDefault()
+  const v = $('#address').value.trim(); const t = tab()
+  if (!guard(() => {})) return
+  t.blocked = null
+  if (/^https:\/\//.test(v)) { t.back.push(t.route); t.external = v; resetSelection(); render(); return }
+  if (/^http:\/\/(localhost|127\.0\.0\.1)/.test(v)) { const p = proto(t.proto); if (p.kind === 'url' && v.startsWith(p.src)) { t.external = null; navigate(v.slice(p.src.length) || '/kunden') } else { openDialog('dev-url') } return }
+  if (v.includes('#/')) { t.external = null; navigate(v.slice(v.indexOf('#') + 1)); return }
+  if (/^(http:|file:|javascript:|data:)/.test(v)) { t.blocked = v; render(); return }
+  $('#address').value = addressOf(t)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'address' && e.key === 'Escape') { e.target.value = addressOf(tab()); return }
+  if ($('#dialog').open) return
+  if (e.key === 'Escape' && $('#menu-root').innerHTML) { closeMenu(); return }
+  if (e.key === 'Escape' && S.mode !== 'browse' && !S.draft) {
+    if (S.sel.length || S.area) { S.sel = []; S.area = null; renderWorkspace() } else setMode('browse')
+    return
+  }
+  if (e.key === 'Enter' && S.mode !== 'browse' && !S.draft && (S.sel.length || S.area) && !e.target.closest('input, textarea, select, button')) { startDraft(); return }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.proto-item, .note-row')) { e.preventDefault(); e.target.click(); return }
+  if (e.target.matches('[role=tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    const list = [...e.target.parentElement.querySelectorAll('[role=tab]')]; let i = list.indexOf(e.target)
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length
+    list[i].focus(); return
+  }
+  if (e.target.matches('[role=tab]') && e.key === 'Enter') e.target.click()
+  if ((e.key === 'Enter' || e.key === 'F10' && e.shiftKey) && e.target.matches('.proto-item:not(.unset)')) { const r = e.target.getBoundingClientRect(); protoMenu(e.target.dataset.openProto, r.left + 20, r.bottom) }
+})
+document.addEventListener('contextmenu', (e) => {
+  const it = e.target.closest('[data-menu-proto]'); if (!it) return
+  e.preventDefault(); protoMenu(it.dataset.menuProto, e.clientX, e.clientY)
+})
+function protoMenu(id, x, y) {
+  openMenu(x, y, [{ act: 'open-proto', label: 'Öffnen', id }, { act: 'assign', label: 'Session wechseln …', id }, { act: 'new-session-for', label: 'Neue Session …', id }, '-', { act: 'remove-proto', label: 'Entfernen', id, danger: true }])
+}
+$('#dialog').addEventListener('close', () => { $('#dialog').innerHTML = '' })
+$('#dialog').addEventListener('cancel', (e) => { /* Esc schließt, Text im Entwurf bleibt */ })
+addEventListener('resize', () => layoutFrame())
+document.addEventListener('scroll', (e) => { if (e.target.id === 'stage' || (e.target.closest && e.target.closest('#frame'))) drawOverlay() }, true)
+
+function act(a, el) {
+  const t = tab()
+  const id = el.dataset.id
+  switch (a) {
+    case 'back': if (t.back.length) { if (!guard(() => act('back', el))) return; t.fwd.push(t.route); if (t.external) t.external = null; else t.route = t.back.pop(); resetSelection(); render() } break
+    case 'fwd': if (t.fwd.length) { t.back.push(t.route); t.route = t.fwd.pop(); resetSelection(); render() } break
+    case 'reload': S.crashed[t.id] = false; t.loading = true; render(); setTimeout(() => { t.loading = false; render() }, 700); break
+    case 'stop': t.loading = false; render(); break
+    case 'toggle-col': S.colOpen = !S.colOpen; render(); break
+    case 'new-tab': S.leftTab = 'studio'; render(); $('.proto-item')?.focus(); break
+    case 'focus-studio-tab': S.leftTab = 'studio'; render(); $('.proto-item')?.focus(); break
+    case 'focus-address': $('#address')?.select(); break
+    case 'create-proto': openDialog('new-session', { create: true }); break
+    case 'add-comment': startDraft(); break
+    case 'element-list': openDialog('element-list'); break
+    case 'area-numbers': openDialog('area-numbers'); break
+    case 'save-draft': saveDraft(false); break
+    case 'save-as-new': saveDraft(true); break
+    case 'load-foreign': { const n = note(S.draft.editId); S.draft.text = n.foreign; n.text = n.foreign; n.rev += 1; n.foreign = null; S.draft.conflict = null; render() } break
+    case 'cancel-draft': S.draft = null; render(); break
+    case 'close-detail': S.detail = null; render(); break
+    case 'close-req': S.reqDetail = null; render(); break
+    case 'edit-note': editNote(id); break
+    case 'resolve': setReview(id, 'done'); break
+    case 'reopen': setReview(id, 'open'); break
+    case 'show-note': S.colTab = 'notes'; S.reqDetail = null; S.detail = id; render(); break
+    case 'goto-target': { const n = note(id); if (t.route !== n.route) navigate(n.route); S.mode = 'browse'; render(); const tg = n.targets.find((x) => anchorOf(n, x) === 'ok'); const elx = tg && $(`#frame [data-t="${tg}"]`); if (elx) { elx.scrollIntoView({ block: 'center' }); S.sel = [tg]; S.mode = 'elements'; renderWorkspace() } } break
+    case 'capture-size': { const n = note(id); t.vp = n.vp; render() } break
+    case 'reanchor': { const n = note(id); S.mode = 'elements'; S.sel = n.targets.filter((x) => anchorOf(n, x) === 'ok'); S.draft = { editId: id, baseRev: n.rev, text: n.text, capture: n.capture, targets: [...S.sel], area: null, route: n.route, vp: n.vp, error: null, conflict: null, reanchor: true }; render() } break
+    case 'handoff': openDialog('handoff'); break
+    case 'hold': { const r = req(id); r.delivery = 'held'; r.timeline.push(`${FIXED_NOW} Zurückgehalten`); render() } break
+    case 'send-now': { const r = req(id); r.delivery = 'waiting'; deliver(r) } break
+    case 'resume-send': { const r = req(id); const s = session(r.session); s.status = 'free'; s.lines.push('', '(fortgesetzt)'); r.delivery = 'waiting'; r.timeline.push(`${FIXED_NOW} Session fortgesetzt`); deliver(r) } break
+    case 'grant': openDialog('grant', { id }); break
+    case 'revoke': endGrant('vom Nutzer widerrufen'); break
+    case 'take-control': endGrant('Steuerung übernommen'); break
+    case 'assign-session': openDialog('assign'); break
+    case 'new-session': openDialog('new-session'); break
+    case 'open-in-pane': log('(Ansicht)', 'Session öffnet als Feld im Hauptbereich – im Clickdummy nicht nachgebaut'); break
+    case 'right-clear': S.rightCleared = true; renderRight(); break
+    case 'right-restore': S.rightCleared = false; renderRight(); break
+    case 'save-customer': break
+  }
+}
+/* Formular der Gastseite (nur Durchsuchen) */
+document.addEventListener('click', (e) => {
+  if (S.mode !== 'browse') return
+  const b = e.target.closest('#frame [data-act="save-customer"]'); if (!b) return
+  const name = $('#kp-name').value.trim() || 'Neue Kundin'
+  S.customers.push(['KA-10' + (S.customers.length + 1), name, $('#kp-status').value])
+  navigate('/kunden')
+})
+function menuAction(a, id) {
+  if (a === 'dev-url') openDialog('dev-url')
+  if (a === 'create-proto') openDialog('new-session', { create: true })
+  if (a === 'open-proto') openTab(id)
+  if (a === 'assign') openDialog('assign', { proto: proto(id) })
+  if (a === 'new-session-for') { openTab(id); openDialog('new-session') }
+  if (a === 'remove-proto') { const p = proto(id); S.prototypes = S.prototypes.filter((x) => x.id !== id); S.tabs = S.tabs.filter((t) => t.proto !== id); if (!S.tabs.find((t) => t.id === S.active)) S.active = S.tabs[0]?.id || null; log(`.minimap/studio/prototypes/${id}.json`, '(gelöscht)'); if (p.kind === 'file') S.unset.push({ path: p.src, area: p.area || 'design-studio', name: p.name }); render() }
+  if (a === 'delete') openDialog('delete', { id })
+  if (a === 'export') log('(Zwischenablage)', `.minimap/studio/notes/${id}.md`)
+  if (a === 'open-file') { const u = S.unset.findIndex((x) => x.path === id); if (u >= 0) registerUnset(u); else openTab('p-file') }
+}
+function dialogAction(a, el) {
+  const dlg = $('#dialog')
+  if (a === 'close') { closeDialog(); return }
+  if (a === 'discard') { const next = dlg._data.next; S.draft = null; closeDialog(); next && next(); return }
+  if (a === 'send') {
+    const shots = [...dlg.querySelectorAll('[data-shot]')].filter((c) => c.checked).map((c) => c.dataset.shot)
+    const instr = $('#h-instr').value.trim()
+    closeDialog(); createRequest(instr, [...S.checked], shots); return
+  }
+  if (a === 'assign') { const v = dlg.querySelector('input[name=as]:checked').value; const p = proto(el.dataset.proto); p.session = v; log(`.minimap/studio/prototypes/${p.id}.json`, JSON.stringify({ name: p.name, source: { kind: p.kind, value: p.src }, session: v }, null, 2)); closeDialog(); S.rightCleared = false; render(); return }
+  if (a === 'start') {
+    const create = el.dataset.create
+    const sid = 's-new' + S.seq.proto++
+    const prompt = $('#ns-prompt').value
+    S.sessions.unshift({ id: sid, title: create ? 'Clickdummy ' + $('#ns-name').value : 'Arbeit an ' + activeProto().name, status: 'running', lines: ['> ' + prompt, '', '● Lese .scratch/…'] })
+    if (create) {
+      const pid = 'p-new' + sid
+      S.prototypes.push({ id: pid, name: $('#ns-name').value, kind: 'file', src: null, session: sid, page: 'kp', pending: true })
+      log(`.minimap/studio/prototypes/${pid}.json`, JSON.stringify({ name: $('#ns-name').value, source: null, session: sid }, null, 2))
+      closeDialog(); S.leftTab = 'studio'; render(); return
+    }
+    activeProto().session = sid
+    closeDialog(); render(); return
+  }
+  if (a === 'save-url') {
+    const u = updateOrigin(); if (!u) return
+    const id = 'p-url' + S.seq.proto++
+    S.prototypes.push({ id, name: $('#du-name').value.trim() || u.host, kind: 'url', src: u.origin, session: null, page: 'kp' })
+    log(`.minimap/studio/prototypes/${id}.json`, JSON.stringify({ name: $('#du-name').value, source: { kind: 'url', value: u.origin }, session: null }, null, 2))
+    closeDialog(); openTab(id, { route: u.pathname || '/kunden' }); return
+  }
+  if (a === 'el-comment') { closeDialog(); startDraft(); return }
+  if (a === 'area-ok') {
+    const v = Object.fromEntries(['x', 'y', 'w', 'h'].map((k) => [k, parseInt($('#an-' + k).value, 10)]))
+    if (Object.values(v).some((x) => !Number.isFinite(x) || x < 0)) { $('#an-err').textContent = 'Nur Zahlen ab 0'; return }
+    if (v.w < 8 || v.h < 8) { $('#an-err').textContent = 'Mindestens 8 × 8'; return }
+    S.area = v; closeDialog(); renderWorkspace(); return
+  }
+  if (a === 'cv-ok') {
+    const w = parseInt($('#cv-w').value, 10), h = parseInt($('#cv-h').value, 10)
+    if (!(w >= 320 && w <= 1920 && h >= 320 && h <= 1440)) { $('#cv-err').textContent = 'Breite 320–1920, Höhe 320–1440'; return }
+    const t = tab(); t.cw = w; t.ch = h; t.vp = 'custom'; closeDialog(); render(); return
+  }
+  if (a === 'grant-ok') { const scope = $('#dialog input[name=scope]:checked').value; closeDialog(); grantAccess(scope, el.dataset.id); return }
+  if (a === 'delete-ok') { const id = el.dataset.id; S.notes = S.notes.filter((n) => n.id !== id); S.checked = S.checked.filter((x) => x !== id); S.detail = null; log(`.minimap/studio/notes/${id}.md`, '(gelöscht)'); closeDialog(); render(); return }
+}
+function registerUnset(i) {
+  const u = S.unset[i]
+  const id = 'p-' + u.area + '-' + S.seq.proto++
+  S.unset.splice(i, 1)
+  S.prototypes.push({ id, name: u.name, kind: 'file', src: u.path, session: null, area: u.area, page: null })
+  log(`.minimap/studio/prototypes/${id}.json`, JSON.stringify({ name: u.name, source: { kind: 'file', value: u.path }, session: null }, null, 2))
+  openTab(id)
+}
+function confirmCandidate(nid, cand) {
+  const n = note(nid)
+  n.fixed = Object.assign({}, n.fixed, { 'status-filter': true })
+  if (cand === 'region-filter') n.targets = n.targets.map((x) => (x === 'status-filter' ? 'region-filter' : x))
+  n.rev += 1
+  writeNote(n); render()
+}
+function protoEvent(k) {
+  const p = activeProto(); const s = p && session(p.session)
+  if (k === 'session-free' && s) { s.status = 'free'; s.lines.push('● Fertig.', ''); render(); flushWaiting(s.id) }
+  if (k === 'session-run' && s) { s.status = 'running'; s.lines.push('● Arbeitet an etwas anderem …'); render() }
+  if (k === 'session-end' && s) { s.status = 'ended'; s.lines.push('', '(Session beendet)'); render() }
+  if (k === 'result') writeResult()
+  if (k === 'foreign') { const n = note('an-01'); if (n) { n.foreign = '„Kunde anlegen“ ausschreiben; auf Mobil als Icon-Button mit Beschriftung.'; log('.minimap/studio/notes/an-01.md', '(von außen geändert, r' + (n.rev + 1) + ')'); render() } }
+  if (k === 'file-change') { if (S.draft || S.mode !== 'browse') { log('(Studio)', '„Neue Version verfügbar“ – Entwurf bleibt'); } else { const t = tab(); if (t) { t.loading = true; render(); setTimeout(() => { t.loading = false; render() }, 500) } } }
+  if (k === 'file-appears') { const np = S.prototypes.find((x) => x.pending); if (!np) { toastLog('Kein Prototyp ohne Quelle'); return } np.pending = false; np.src = '.scratch/design-studio/prototype/kundenportal-detail/clickdummy.html'; log(`.minimap/studio/prototypes/${np.id}.json`, JSON.stringify({ name: np.name, source: { kind: 'file', value: np.src }, session: np.session }, null, 2)); render() }
+  if (k === 'agent-check') agentOp('check')
+  if (k === 'agent-click') agentOp('click')
+  if (k === 'crash') { const t = tab(); if (t) { S.crashed[t.id] = true; if (t.kind === 'check') endGrant('Prüftab beendet'); render() } }
+  if (k === 'restart') {
+    const snap = { tabs: S.tabs.map((t) => ({ ...t, back: [], fwd: [], loading: false })), active: S.active, draft: S.draft && S.draft.text ? S.draft : null }
+    if (S.grant) endGrant('Neustart')
+    S.tabs = snap.tabs.filter((t) => t.kind !== 'check'); S.active = S.tabs.find((t) => t.id === snap.active) ? snap.active : S.tabs[0]?.id || null
+    S.crashed = {}; S.mode = 'browse'; resetSelection(); S.draft = snap.draft
+    log('(App-Daten)', `Tabs wiederhergestellt: ${S.tabs.length}${snap.draft ? ', Entwurf' : ''}; Auswahl und Freigabe beendet`)
+    render()
+  }
+}
+function applyStress(on) {
+  const keep = S.panel
+  S = fresh(on); S.panel = keep
+  if (on) {
+    const order = ['p-file', 'p-dev', 'p-long', 'p-file', 'p-file', 'p-dev', 'p-long', 'p-file']
+    order.forEach((pid, i) => S.tabs.push({ id: 't' + S.seq.tab++, proto: pid, route: ['/kunden', '/kunden/neu', '/kunden/KA-102'][i % 3], back: [], fwd: [], vp: 'fit', cw: 1024, ch: 768, kind: 'user', external: null }))
+    S.active = S.tabs[0].id; S.filter.scope = 'all'
+  } else openTab('p-file')
+  render()
+}
+
+/* ---------- Szenarien C01–C11 (Q22) ---------- */
+const SCENARIOS = {
+  C01: 'Neu: Prototyp erstellen', C02: 'Durchsuchen / Markieren', C03: 'Gruppe per Tastatur', C04: 'Mobiler Bereich', C05: 'Wiederfinden',
+  C06: 'Auftrag senden', C07: 'Session läuft: Wartet', C08: 'Prüftab und Review', C09: 'Wiederaufnahme', C10: 'Verwerfen und Konflikt', C11: 'Ergebnis zur Prüfung',
+}
+function scenario(c) {
+  const keep = S.panel
+  S = fresh(false); S.panel = keep
+  if (innerWidth <= 760) { S.rightOpen = false; S.colOpen = /C0[5-8]|C1/.test(c) }
+  location.hash = 'c=' + c + (S.panel ? '&panel' : '')
+  const open = () => openTab('p-file')
+  switch (c) {
+    case 'C01': S.leftTab = 'studio'; render(); openDialog('new-session', { create: true }); return
+    case 'C02': open(); break
+    case 'C03': open(); S.mode = 'elements'; render(); openDialog('element-list'); return
+    case 'C04': open(); tab().vp = 'mobile'; S.mode = 'area'; break
+    case 'C05': open(); S.revision = 'B-ambig'; S.detail = 'an-03'; break
+    case 'C06': open(); S.checked = ['an-01', 'an-02']; render(); openDialog('handoff'); return
+    case 'C07': open(); session('s-click').status = 'running'; S.checked = ['an-01', 'an-02']; render(); openDialog('handoff'); return
+    case 'C08': case 'C11': {
+      open()
+      const r = { id: 'ho-01', proto: 'p-file', session: 's-click', instruction: 'Überarbeite Kundenportal nach diesen Rückmeldungen und prüfe bei 1440 × 900 und 390 × 844.', items: [{ id: 'an-01', no: 1, rev: 1, text: note('an-01').text }, { id: 'an-02', no: 2, rev: 1, text: note('an-02').text }], shots: ['art-an-02'], delivery: 'delivered', result: null, timeline: ['18:21 Auftrag angelegt', '18:21 Zugestellt an Clickdummy Kundenportal'] }
+      S.requests = [r]; S.seq.req = 2
+      const s = session('s-click'); s.status = 'running'; s.lines.push('> Bearbeite den Auftrag .minimap/studio/handoffs/ho-01.md', '', '● Lese .minimap/studio/handoffs/ho-01.md', '● Bearbeite clickdummy.html …')
+      S.colTab = 'requests'; S.reqDetail = 'ho-01'
+      if (c === 'C11') { render(); writeResult(); return }
+      break
+    }
+    case 'C09': open(); S.notes[0].text += ' '; break
+    case 'C10': open(); render(); editNote('an-01'); S.draft.text = '„Kunde anlegen“ ausschreiben, mobil oben rechts.'; render(); return
+  }
+  render()
+}
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+$('#scenario-buttons').innerHTML = Object.entries(SCENARIOS).map(([k, l]) => `<button type="button" class="button" data-scenario="${k}" title="${esc(l)}">${k}</button>`).join('')
+function setPanel(open) { S.panel = open; $('#proto-panel').hidden = !open; $('#proto-toggle').setAttribute('aria-expanded', String(open)) }
+$('#proto-toggle').addEventListener('click', () => setPanel(!S.panel))
+$('#proto-close').addEventListener('click', () => setPanel(false))
+$('#proto-reset').addEventListener('click', () => { const keep = S.panel; S = fresh(false); S.panel = keep; history.replaceState(null, '', location.pathname); openTab('p-file') })
+$('#right-toggle').addEventListener('click', () => { S.rightOpen = !S.rightOpen; renderRight() })
+
+S = fresh(false)
+if (innerWidth <= 760) { S.rightOpen = false; S.colOpen = false }
+const hash = new URLSearchParams(location.hash.slice(1))
+setPanel(hash.has('panel'))
+if (hash.has('stress')) applyStress(true)
+else if (hash.get('c') && SCENARIOS[hash.get('c')]) scenario(hash.get('c'))
+else openTab('p-file')
+setPanel(hash.has('panel'))
+renderProtoButtons()
+</script>
+</body>
+</html>
