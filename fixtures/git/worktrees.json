@@ -222,7 +222,7 @@
       "expected": null
     },
     {
-      "name": "ungespeicherte Änderungen vor Commits voraus",
+      "name": "offene Änderungen vor Commits voraus",
       "facts": {
         "folder": true,
         "changes": 3,
@@ -271,7 +271,7 @@
       }
     },
     {
-      "name": "ohne Branch oder Basis nur sauber oder ungespeichert",
+      "name": "ohne Branch oder Basis nur sauber oder offene Änderungen",
       "facts": {
         "folder": true,
         "changes": 0,
@@ -293,7 +293,7 @@
       "expected": null
     },
     {
-      "name": "`rev-list` scheiterte bei ungespeicherten Änderungen: die Änderungen zählen",
+      "name": "`rev-list` scheiterte bei offenen Änderungen: die Änderungen zählen",
       "facts": {
         "folder": true,
         "changes": 2,

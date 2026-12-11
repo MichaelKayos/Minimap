@@ -51,7 +51,7 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
     wrapper.unmount()
   })
 
-  it('warnt bei ungespeicherten Änderungen im Hauptordner und startet trotzdem', async () => {
+  it('warnt bei offenen Änderungen im Hauptordner und startet trotzdem', async () => {
     const { wrapper } = await mountDialog(undefined, {
       newSession: { worktreeForm: () => Promise.resolve({ ...worktreeForm, dirty: true }) }
     })
