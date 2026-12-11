@@ -1,0 +1,35 @@
+# 70: Schreibfreigabe an bestätigtes Prozessende binden
+
+**What to build:** Ein Zeitlimit für das Ende einer alten PTY kann eine Fortsetzung freigeben, obwohl die alte PTY noch als endend geführt wird.
+
+**Type:** bug
+
+**Status:** needs-triage
+
+Priorität P0. [Bestätigter Plan](../../terminal/research/terminal-session-p0-lebenszyklus.md).
+
+## Was passiert
+
+Ein Zeitlimit für das Ende einer alten PTY kann eine Fortsetzung freigeben, obwohl die alte PTY noch als endend geführt wird.
+
+## Was passieren sollte
+
+Das Zeitlimit beendet das Warten mit dem bestehenden erneut versuchbaren Busy-Ergebnis. Eine neue Schreibfreigabe braucht das bestätigte Ende der alten Prozessinstanz.
+
+## Schritte zum Nachstellen
+
+Ein Attach trennen, Resume im Wartezustand beginnen und die normale sowie die erzwungene Wartefrist ohne Exit auslösen. Danach ein verspätetes passendes und ein nicht passendes Exit liefern.
+
+## Entwurf
+
+In Terminal-Lifecycle und Session-Zugriff den Ablauf einer Wartefrist vom Prozessnachweis unterscheiden. Eine ungeklärte Instanz samt `/clear`-Nachfolger hält die Schreibsperre. Synthetische Timeout- oder Hostverlust-Ereignisse zählen nur mit zusätzlichem belastbarem Nachweis. Die Prozessbaumregeln aus ADR 0018 gelten weiter.
+
+## Abnahmekriterien
+
+- [ ] Ein zunächst fehlschlagender Fixture-Test belegt, dass `give-up` und `lost` kein konkurrierendes Attach oder Resume freigeben.
+- [ ] Die Anfrage endet innerhalb der vereinbarten Frist mit dem vorhandenen Busy-Ergebnis. Passendes bestätigtes Exit hebt nur die zugehörige Sperre auf. Ein verspätetes, fremdes oder doppeltes Ereignis hat keine weitere Wirkung.
+- [ ] Fensterende und App-Quit bleiben zeitlich begrenzt. Die bestehende Behandlung des unabhängigen Claude-Diensts bleibt in `terminal/57` prüfbar.
+
+## Comments
+
+- 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
