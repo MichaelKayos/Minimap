@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/git/worktree-cleanup.json'
 import {
+  baseCheckedOut,
   branchDeletion,
-  cleanUpOffered,
+  cleanUpOffer,
   cleanUpRefusal,
   ignoredFilesOf,
   pruneCandidates,
@@ -12,8 +13,14 @@ import {
 import type { WorktreeState } from '@src/shared/git/worktrees'
 
 describe('Angebot „Aufräumen“ (fixtures/git/worktree-cleanup.json)', () => {
-  it.each(table.offer)('$name', ({ state, running, expected }) => {
-    expect(cleanUpOffered(state as WorktreeState | null, running)).toBe(expected)
+  it.each(table.offer)('$name', ({ state, expected, ...given }) => {
+    expect(cleanUpOffer(state as WorktreeState | null, given)).toBe(expected)
+  })
+})
+
+describe('Ein Maßstab: Basis im Hauptordner ausgecheckt (fixtures/git/worktree-cleanup.json)', () => {
+  it.each(table.base)('$name', ({ base, mainBranch, expected }) => {
+    expect(baseCheckedOut(base, mainBranch)).toBe(expected)
   })
 })
 

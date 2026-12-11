@@ -21,6 +21,10 @@ export const sidebar: SidebarMessages = {
     moreLabel: (count) => (count === 1 ? '1 more session' : `${count} more sessions`),
     actions: (name) => `Actions for ${name}`,
     cleanUp: 'Clean up',
+    held: {
+      sessions: (count) => (count === 1 ? '1 session running' : `${count} sessions running`),
+      terminals: (count) => (count === 1 ? '1 terminal open' : `${count} terminals open`)
+    },
     menu: {
       openFolder: { darwin: 'Open in Finder', win32: 'Open in Explorer', linux: 'Open in file manager' },
       openTerminal: 'Open in terminal',
@@ -37,16 +41,21 @@ export const sidebar: SidebarMessages = {
       folder: 'Folder',
       branch: 'Branch',
       sessions: 'Can no longer be resumed',
+      ending: 'Will be ended',
       ignored: 'Will be lost',
       moreIgnored: (count) => `and ${count} more`,
       reading: 'Reading …',
       running: 'Cleaning up …',
       confirm: 'Clean up',
+      retry: 'Try again',
+      deleteBranch: 'Delete branch …',
+      done: (name) => `${name} cleaned up`,
       failed: {
         unknown: 'Git no longer knows this worktree.',
         changed: 'No longer merged and clean. Nothing was removed.',
         running: 'A session or terminal is running in it. Nothing was removed.',
         locked: 'Someone else locked this worktree. Nothing was removed.',
+        'base-elsewhere': "The main folder isn't on the base branch. Nothing was removed.",
         unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
         git: "Git didn't answer. Nothing was removed.",
         'remove-refused': 'Git refused to remove it. The worktree stays.',
@@ -59,11 +68,14 @@ export const sidebar: SidebarMessages = {
       folder: 'Folder',
       branch: 'Kept',
       sessions: 'Can no longer be resumed',
+      ending: 'Will be ended',
       ignored: 'Will be lost',
       moreIgnored: (count) => `and ${count} more`,
       reading: 'Reading …',
       running: 'Removing …',
       confirm: 'Remove',
+      retry: 'Try again',
+      done: (name) => `${name} removed`,
       failed: {
         unknown: 'Git no longer knows this worktree.',
         changed: 'No longer clean or ahead. Nothing was removed.',
@@ -72,6 +84,17 @@ export const sidebar: SidebarMessages = {
         git: "Git didn't answer. Nothing was removed.",
         'remove-refused': 'Git refused to remove it. The worktree stays.',
         timeout: 'Removing took too long and was stopped. The folder may be partly deleted.'
+      }
+    },
+    deleteBranchDialog: {
+      title: (branch) => `Delete branch ${branch}?`,
+      branch: 'Branch',
+      running: 'Deleting …',
+      confirm: 'Delete branch',
+      failed: {
+        unknown: 'Minimap no longer knows this branch.',
+        refused: 'Git refused to delete it. The branch stays.',
+        git: "Git didn't answer. The branch stays."
       }
     },
     removeEntryDialog: {

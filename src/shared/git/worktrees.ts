@@ -181,4 +181,10 @@ export interface WorktreeView {
   lockedByOther?: true
   /** Der Commit von `HEAD`, wenn Git ihn nennt: So bringt jeder neue Commit eine neue Meldung (worktree-management/16). */
   head?: string
+  /**
+   * Der Hauptordner steht nicht auf der Basis (`baseCheckedOut`, Q39), mit seinem
+   * Branch (`null` ohne Branch): Dann gibt es statt „Aufräumen“ „Worktree
+   * entfernen …“ (worktree-management/18). Fehlt es, steht er auf der Basis.
+   */
+  offBase?: { mainBranch: string | null }
 }

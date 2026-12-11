@@ -20,6 +20,11 @@ export const sidebar = {
     moreLabel: (count: number) => (count === 1 ? '1 weitere Session' : `${count} weitere Sessions`),
     actions: (name: string) => `Aktionen für ${name}`,
     cleanUp: 'Aufräumen',
+    /** Was Aufräumen oder Entfernen sperrt, hinter dem gesperrten Eintrag: „Aufräumen · 1 Session läuft“ (worktree-management/18, Q38). */
+    held: {
+      sessions: (count: number) => (count === 1 ? '1 Session läuft' : `${count} Sessions laufen`),
+      terminals: (count: number) => (count === 1 ? '1 Terminal offen' : `${count} Terminals offen`)
+    },
     menu: {
       openFolder: { darwin: 'Im Finder öffnen', win32: 'Im Explorer öffnen', linux: 'Im Dateimanager öffnen' },
       openTerminal: 'Im Terminal öffnen',
@@ -38,16 +43,23 @@ export const sidebar = {
       folder: 'Ordner',
       branch: 'Branch',
       sessions: 'Nicht mehr fortsetzbar',
+      /** Freie Sessions, die Minimap vor dem Aufräumen beendet (worktree-management/18, Q38). */
+      ending: 'Wird beendet',
       ignored: 'Geht verloren',
       moreIgnored: (count: number) => `und ${count} weitere`,
       reading: 'Wird gelesen …',
       running: 'Wird aufgeräumt …',
       confirm: 'Aufräumen',
+      retry: 'Erneut versuchen',
+      /** Nach `branch-kept`: der nächste Schritt (worktree-management/18). */
+      deleteBranch: 'Branch löschen …',
+      done: (name: string) => `${name} aufgeräumt`,
       failed: {
         unknown: 'Git kennt diesen Worktree nicht mehr.',
         changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
         running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
         locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        'base-elsewhere': 'Der Hauptordner steht nicht auf der Basis. Nichts wurde entfernt.',
         unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
@@ -61,11 +73,14 @@ export const sidebar = {
       folder: 'Ordner',
       branch: 'Bleibt',
       sessions: 'Nicht mehr fortsetzbar',
+      ending: 'Wird beendet',
       ignored: 'Geht verloren',
       moreIgnored: (count: number) => `und ${count} weitere`,
       reading: 'Wird gelesen …',
       running: 'Wird entfernt …',
       confirm: 'Entfernen',
+      retry: 'Erneut versuchen',
+      done: (name: string) => `${name} entfernt`,
       failed: {
         unknown: 'Git kennt diesen Worktree nicht mehr.',
         changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
@@ -74,6 +89,18 @@ export const sidebar = {
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
         timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.'
+      }
+    },
+    /** Rückfrage „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur `branch -d`. */
+    deleteBranchDialog: {
+      title: (branch: string) => `Branch ${branch} löschen?`,
+      branch: 'Branch',
+      running: 'Wird gelöscht …',
+      confirm: 'Branch löschen',
+      failed: {
+        unknown: 'Minimap kennt diesen Branch nicht mehr.',
+        refused: 'Git hat das Löschen verweigert. Der Branch bleibt.',
+        git: 'Git hat nicht geantwortet. Der Branch bleibt.'
       }
     },
     /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */

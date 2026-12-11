@@ -132,6 +132,8 @@ export const environment: EnvironmentMessages = {
       missing: 'missing'
     },
     removed: 'Worktree removed',
+    mergedElsewhere: (base, mainBranch) =>
+      `merged into ${base} · ${mainBranch === null ? 'main folder without branch' : `main folder on ${mainBranch}`}`,
     view: {
       ended: (count) => `${count} ended`
     },
