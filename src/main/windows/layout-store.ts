@@ -7,7 +7,7 @@
  * Eine fehlende und eine nicht verwendbare Anordnung sind verschiedene Ergebnisse.
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import type { LayoutWriteResult } from '../../shared/contract/app'
+import type { LayoutWriteOutcome } from '../../shared/contract/app'
 import * as v from 'valibot'
 import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
 import { filledEntry } from '../../shared/contract/values'
@@ -32,7 +32,7 @@ const realTimers: Timers = {
 /** Ein Schreiber je Fenster: Die letzte Anordnung gewinnt; `dispose` schreibt, was noch wartet. */
 export interface LayoutWriter {
   /** `null`: Die Umgebung hat keine Anordnung mehr. */
-  set(environmentPath: AbsolutePath, layout: StoredLayout | null, ifStored?: StoredLayout): Promise<LayoutWriteResult>
+  set(environmentPath: AbsolutePath, layout: StoredLayout | null, ifStored?: StoredLayout): Promise<LayoutWriteOutcome>
   dispose(): void
 }
 
@@ -49,7 +49,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
     return parsed.success ? parsed.output : 'unavailable'
   }
 
-  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): LayoutWriteResult {
+  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): LayoutWriteOutcome {
     try {
       let updated = false
       appData.update(APP_FILES.layouts, (current) => {
@@ -73,7 +73,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
           layout: StoredLayout | null
           revision: number
           ifStored?: StoredLayout | undefined
-          settle(result: LayoutWriteResult): void
+          settle(result: LayoutWriteOutcome): void
         }
       | undefined
     let timer: unknown
