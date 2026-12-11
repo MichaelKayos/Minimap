@@ -165,7 +165,9 @@ describe('Einen Worktree anlegen', () => {
 
   it('kopiert genau die Datei des Tickets, wenn sie nicht committet ist', async () => {
     const { parts, copies } = sources(repo({ status: status(`? ${ticket}`) }))
-    await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    const created = await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    // Der Start weiß, dass etwas kopiert wurde (worktree-management/25).
+    expect(created).toMatchObject({ ticket: { path: ticket, copied: true } })
     expect(copies).toEqual([
       {
         from: expect.stringMatching(/repo[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/),
@@ -181,7 +183,9 @@ describe('Einen Worktree anlegen', () => {
     expect(
       await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
     ).toMatchObject({
-      path: '/repo.worktrees/board-12'
+      path: '/repo.worktrees/board-12',
+      // Der Aufbau zeigt den Schritt als gescheitert (worktree-management/25).
+      ticket: { path: ticket, copied: false }
     })
     expect(log.error).toHaveBeenCalledWith('worktrees.copy-ticket', expect.any(Error))
   })

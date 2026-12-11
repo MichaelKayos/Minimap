@@ -50,6 +50,8 @@ interface PrepareReport {
   phase(step: 'copying' | 'setup'): void
   /** Ausgabe der Befehle, ohne Steuerzeichen des Terminals. */
   output(text: string): void
+  /** `.worktreeinclude` traf keine Datei: „Nichts zu kopieren“ (worktree-management/25). */
+  nothing?: (() => void) | undefined
   /** Variablen für die Befehle (`worktreeEnvironment`). */
   env: Readonly<Record<string, string>>
   /** Bricht Kopieren und Befehle ab: beim Beenden der App und mit „Abbrechen“ (worktree-management/19). */
@@ -86,15 +88,20 @@ async function includedFiles(
   return found
 }
 
-/** Kopiert, was `.worktreeinclude` nennt; ohne die Datei nichts. Ein Abbruch hält vor der nächsten Datei (worktree-management/19). */
+/**
+ * Kopiert, was `.worktreeinclude` nennt; ohne die Datei oder ohne Treffer
+ * nichts, und das meldet `nothing` (worktree-management/25). Ein Abbruch hält
+ * vor der nächsten Datei (worktree-management/19).
+ */
 async function copyIncluded(
   environmentPath: string,
   worktree: string,
   sources: Pick<PrepareSources, 'cli' | 'files'>,
-  signal: AbortSignal | undefined
+  { signal, nothing }: Pick<PrepareReport, 'signal' | 'nothing'>
 ): Promise<PrepareResult> {
   const found = await includedFiles(environmentPath, sources)
   if (!found) return { ok: false, step: 'copy', ignored: true }
+  if (found.length === 0) nothing?.()
   const failed: string[] = []
   for (const file of found) {
     if (signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
@@ -162,7 +169,7 @@ export async function prepareWorktree(
 ): Promise<PrepareResult> {
   if (report.approved === undefined) {
     report.phase('copying')
-    const copied = await copyIncluded(environmentPath, worktree, sources, report.signal)
+    const copied = await copyIncluded(environmentPath, worktree, sources, report)
     if (!copied.ok) return copied
     if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
   }
@@ -188,7 +195,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
       environmentPath: string,
       worktreePath: string,
       worktree: AgentWorktree,
-      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal'>
+      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal' | 'nothing'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)
