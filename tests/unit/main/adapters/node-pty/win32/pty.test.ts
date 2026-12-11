@@ -406,10 +406,15 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
     expect(log.error).toHaveBeenCalledWith('Terminal öffnen', expect.any(Error))
   })
 
-  it('open-failed vom Helfer: started ist false', async () => {
+  it.each([undefined, 'never-started'])('gibt einen belegten Startfehler weiter (%s)', async (processEnd) => {
     const pty = spawn()
-    helper().emit('message', { kind: 'open-failed', id: lastId(), error: 'EINVAL' })
+    const id = lastId()
+    const listener = vi.fn()
+    pty.onExit(listener)
+    helper().emit('message', { kind: 'open-failed', id, error: 'EINVAL', processEnd })
+    helper().emit('message', { id, ...exited(1) })
     await expect(pty.started).resolves.toBe(false)
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ kind: 'open-failed', error: 'EINVAL' }, processEnd)
   })
 
   it('wer sich nach dem Ende anmeldet, bekommt es nachgeliefert', async () => {
