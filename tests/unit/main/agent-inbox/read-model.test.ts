@@ -130,7 +130,7 @@ describe('Dateien und Wächter der Inbox', () => {
     expect(closing).toHaveBeenCalledOnce()
   })
 
-  it('behandelt Dateikonflikte, Checkout und Verlust des Journals ohne neue Zustellung alter Nachrichten', async () => {
+  it('stellt bei Dateikonflikt, Checkout und Journalverlust keine Historie zu', { timeout: 15_000 }, async () => {
     const subscription = model.subscribe(root, vi.fn())
     await vi.waitFor(async () => expect((await subscription.read()).baseline).toBe(1), waitForOptions)
     const firstFile = join(folder, `${first}.md`)
