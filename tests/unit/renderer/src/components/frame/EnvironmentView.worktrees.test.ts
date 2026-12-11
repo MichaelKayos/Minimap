@@ -8,6 +8,7 @@ import type { Environment } from '@src/shared/environment'
 import type { WorktreeView } from '@src/shared/git/worktrees'
 import type { Session } from '@src/shared/session'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useShellsStore, type ShellEntry } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
@@ -54,8 +55,17 @@ const SidePanelStub = defineComponent({
   }
 })
 
+/** Die Kachel eines Terminals nur mit seiner Nummer. */
+const ShellTileStub = defineComponent({
+  props: { shell: { type: Object as PropType<ShellEntry>, required: true } },
+  setup(props) {
+    return () => h('section', { class: 'shell-stub', 'data-id': props.shell.id })
+  }
+})
+
 const stubs = {
   SessionTile: TileStub,
+  ShellTile: ShellTileStub,
   TerminalPane: true,
   FileExplorer: true,
   WorkflowView: true,
@@ -290,5 +300,30 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     await flushPromises()
     expect(useViewStore().view).toEqual({ kind: 'grid' })
     expect(useWorktreesStore().worktrees).toEqual([])
+  })
+})
+
+describe('EnvironmentView: Terminals in der Ansicht eines Worktrees', () => {
+  it('zeigt nur die Terminals, die im gezeigten Ordner starten; die anderen bleiben unsichtbar im Raster', async () => {
+    const { wrapper, api, open } = await view()
+    // Pfade wie unter Windows, dem System dieses Fensters (`host.id`).
+    const karte: WorktreeView = { ...board, path: 'C:\\p\\demo.worktrees\\karte' }
+    api.emit('git.worktrees', [board, karte])
+    useShellsStore().$patch({
+      shells: [
+        { id: 't1', state: 'open', connected: true, folder: 'C:\\p\\demo' },
+        { id: 't2', state: 'open', connected: true, folder: 'C:\\p\\demo.worktrees\\karte\\src' },
+        { id: 't3', state: 'open', connected: false }
+      ]
+    })
+    await flushPromises()
+    const visibleShells = () =>
+      wrapper.findAll('.raster > section.shell-stub:not(.filtered-out)').map((tile) => tile.attributes('data-id'))
+    expect(visibleShells()).toEqual(['t1', 't2', 't3'])
+    await open(karte.path)
+    expect(visibleShells()).toEqual(['t2'])
+    await open(null)
+    expect(visibleShells()).toEqual(['t1', 't3'])
+    expect(wrapper.findAll('.raster > section.shell-stub')).toHaveLength(3)
   })
 })

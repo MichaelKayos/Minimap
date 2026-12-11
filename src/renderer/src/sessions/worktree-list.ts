@@ -6,7 +6,8 @@
  */
 import { listed } from '../../../shared/explorer-delete'
 import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
-import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
+import { worktreeRootOf, type WorktreeOwner, type WorktreeView } from '../../../shared/git/worktrees'
+import type { PathPlatform } from '../../../shared/path-containment'
 import type { Session } from '../../../shared/session'
 import { rasterRank } from './raster-tiles'
 
@@ -37,6 +38,22 @@ export function worktreeSections(worktrees: readonly WorktreeView[]): {
 export function sessionsIn(sessions: readonly Session[] | undefined, path: string | null): Session[] {
   return (sessions ?? []).filter(
     (session) => !session.archived && !session.worktreeRemoved && (session.worktree ?? null) === path
+  )
+}
+
+/**
+ * Die Terminals im Ordner `path` wie bei `sessionsIn`: Ein Terminal gehört zum
+ * innersten Worktree seines Startordners (`roots`), sonst zum Hauptordner
+ * (`null`), auch solange sein Ordner noch nicht bekannt ist.
+ */
+export function shellsIn<T extends { folder?: string | undefined }>(
+  shells: readonly T[],
+  path: string | null,
+  roots: readonly string[],
+  platform: PathPlatform
+): T[] {
+  return shells.filter(
+    (shell) => (shell.folder === undefined ? null : (worktreeRootOf(shell.folder, roots, platform) ?? null)) === path
   )
 }
 

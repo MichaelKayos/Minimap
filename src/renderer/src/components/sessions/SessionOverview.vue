@@ -15,7 +15,9 @@ import { useMessages } from '../../composables/use-i18n'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
 import { hasId, rasterTiles, tileAction, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
-import { sessionsIn } from '../../sessions/worktree-list'
+import { sessionsIn, shellsIn } from '../../sessions/worktree-list'
+import { pathPlatformFor } from '../../../../shared/path-containment'
+import { api } from '../../app/api'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
@@ -102,6 +104,13 @@ function outsideWorktree(session: TileSession): boolean {
 
 /** Verborgen, samt Terminal: vom Filter der Status oder, in der Ansicht eines Worktrees, aus einem anderen. */
 const tileHidden = (session: TileSession): boolean => filteredOut(session) || outsideWorktree(session)
+/** In der Ansicht eines Worktrees die Terminals, die dort starten; die anderen bleiben nur unsichtbar, samt Terminal. */
+const shellsShown = computed(() => {
+  const shown = worktreeShown.value
+  if (!shown) return undefined
+  const roots = worktrees.worktrees.map((one) => one.path)
+  return new Set(shellsIn(shells.shells, shown.path, roots, pathPlatformFor(api.host.id)).map((shell) => shell.id))
+})
 /** Wo „Neue Session“ startet: im gezeigten Worktree, `NO_WORKTREE` im Hauptordner (Q29), leer im ganzen Raster. */
 const newSessionWorktree = computed(() => newSessionWorktreeOf(worktreeShown.value))
 /** Die Sessions sind gelesen, und keine steht im Raster. */
@@ -242,7 +251,7 @@ defineExpose({
       <ShellTile
         v-for="shell in shells.shells"
         :key="`shell:${shell.id}`"
-        :class="{ 'filtered-out': tableMode || !!statusFilter }"
+        :class="{ 'filtered-out': tableMode || !!statusFilter || (shellsShown && !shellsShown.has(shell.id)) }"
         :shell="shell"
         @slot="(id, slot) => emit('shellSlot', id, slot)"
       />

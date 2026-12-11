@@ -22,6 +22,14 @@
   scrollbar-gutter: stable;
 }
 
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
 .page .title-row {
   display: flex;
   flex-wrap: wrap;
