@@ -15,113 +15,25 @@
 import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 import type { SessionId } from '../brands'
 
-type KillMode = 'hangup' | 'terminate' | 'force'
+import {
+  beginEnding,
+  stepEnding,
+  type KillMode,
+  type Ending,
+  type EndingTimer,
+  type EndingEffect,
+  type EndingEvent
+} from './terminal-ending'
+
+export { LOST_AFTER_MS } from './terminal-ending'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 export const SHOW_ALL_AFTER_MS = 10_000
-/** So lange darf ein Prozess nach der Bitte zum Enden brauchen, bevor die App ihn hart beendet. */
-const FORCE_AFTER_MS = 3_000
-/** So lange wartet sie danach noch auf sein Ende. */
-const GIVE_UP_AFTER_MS = 1_000
-/** Nach dem harten Beenden: So lange noch, dann gilt der Prozess als verloren. */
-export const LOST_AFTER_MS = 5_000
 /**
  * So lange hält die App eine Shell nach dem Neuladen ihres Fensters, bis die
  * neue Seite sie wieder öffnet; dann endet sie wie beim Schließen (terminal/48, wie VS Code).
  */
 export const RECONNECT_WITHIN_MS = 60_000
-
-// --- Beenden: bitten, nach N s hart beenden (Anhängen und Start-Terminal) ---
-
-type EndingTimer = 'force' | 'give-up' | 'lost'
-
-/** Ein Prozess, den die App zu Ende bittet und, endet er nicht, hart beendet. */
-interface Ending {
-  /** Erst ab dem Start der PTY läuft die Frist: Vorher liest ein ConPTY die Bitte nicht. */
-  readonly started: boolean
-  /** asked: gebeten; forced: hart beendet; over: zu Ende oder verloren. */
-  readonly stage: 'asked' | 'forced' | 'over'
-}
-
-type EndingEvent =
-  | { readonly type: 'started' }
-  | { readonly type: 'timeout'; readonly timer: EndingTimer }
-  | { readonly type: 'exit' }
-
-type EndingEffect =
-  | { readonly kind: 'kill'; readonly mode: KillMode }
-  | { readonly kind: 'set-timer'; readonly timer: EndingTimer; readonly ms: number }
-  | { readonly kind: 'clear-timer'; readonly timer: EndingTimer }
-  /** Wer auf das Ende wartet, wartet nicht länger: Es kam, oder die App gibt auf. */
-  | { readonly kind: 'settled' }
-  /** Endete auch nach `force` nicht: gilt als verloren. */
-  | { readonly kind: 'lost' }
-
-interface EndingStep {
-  readonly ending: Ending
-  readonly effects: readonly EndingEffect[]
-}
-
-const forceTimer: EndingEffect = { kind: 'set-timer', timer: 'force', ms: FORCE_AFTER_MS }
-
-/**
- * Bittet den Prozess zu enden. Der Kill steht in jeder Folge zuletzt: Endet
- * der Prozess darauf sofort, sind die Zeitgeber schon gesetzt und werden mit
- * dem Ende wieder gelöscht.
- */
-export function beginEnding(ask: Exclude<KillMode, 'force'>, started: boolean): EndingStep {
-  return {
-    ending: { started, stage: 'asked' },
-    effects: [...(started ? [forceTimer] : []), { kind: 'kill', mode: ask }]
-  }
-}
-
-const unchanged = (ending: Ending): EndingStep => ({ ending, effects: [] })
-
-function endingStarted(ending: Ending): EndingStep {
-  if (ending.started) return unchanged(ending)
-  return { ending: { ...ending, started: true }, effects: ending.stage === 'asked' ? [forceTimer] : [] }
-}
-
-function endingTimeout(ending: Ending, timer: EndingTimer): EndingStep {
-  if (timer === 'force') {
-    if (ending.stage !== 'asked') return unchanged(ending)
-    return {
-      ending: { ...ending, stage: 'forced' },
-      effects: [
-        { kind: 'set-timer', timer: 'give-up', ms: GIVE_UP_AFTER_MS },
-        { kind: 'set-timer', timer: 'lost', ms: LOST_AFTER_MS },
-        { kind: 'kill', mode: 'force' }
-      ]
-    }
-  }
-  if (timer === 'give-up') return { ending, effects: [{ kind: 'settled' }] }
-  return { ending: { ...ending, stage: 'over' }, effects: [{ kind: 'lost' }, { kind: 'settled' }] }
-}
-
-/** Die Zeitgeber, die in dieser Stufe noch laufen können. */
-function pendingTimers(ending: Ending): EndingTimer[] {
-  if (ending.stage === 'forced') return ['give-up', 'lost']
-  return ending.started ? ['force'] : []
-}
-
-function endingExit(ending: Ending): EndingStep {
-  return {
-    ending: { ...ending, stage: 'over' },
-    effects: [
-      ...pendingTimers(ending).map((timer): EndingEffect => ({ kind: 'clear-timer', timer })),
-      { kind: 'settled' }
-    ]
-  }
-}
-
-/** Ein Schritt des Beendens. Ist es vorbei, ändert nichts mehr etwas. */
-export function stepEnding(ending: Ending, event: EndingEvent): EndingStep {
-  if (ending.stage === 'over') return unchanged(ending)
-  if (event.type === 'started') return endingStarted(ending)
-  if (event.type === 'timeout') return endingTimeout(ending, event.timer)
-  return endingExit(ending)
-}
 
 // --- Die Terminals zum Anhängen ---
 
@@ -147,12 +59,13 @@ interface Attached {
 interface Detached {
   readonly sessionId: SessionId
   /**
-   * Die neue ID derselben Session, zu der das Terminal zog (nach `/clear`). Das
-   * neue Anhängen wartet auch auf dieses Ende: Claude Code beendet das alte
-   * `claude attach` nicht (terminal/28).
+   * Nachfolgende IDs derselben Session nach `/clear`. Claude Code beendet
+   * dabei das alte `claude attach` nicht (terminal/28).
    */
-  readonly movedTo?: SessionId
+  readonly successors?: readonly SessionId[]
   readonly ending: Ending
+  /** Die Wartefrist ist abgelaufen; der Schreiber ist noch ungeklärt. */
+  readonly waitExpired?: true
 }
 
 /** Ein Terminal ohne Session, das seinem Fenster gehört: Start-Terminal oder Shell. */
@@ -214,7 +127,7 @@ export type LifecycleEvent =
   | { readonly type: 'write'; readonly sessionId: SessionId; readonly owner: number; readonly data: string }
   | { readonly type: 'started'; readonly pty: number }
   | { readonly type: 'output'; readonly pty: number; readonly data: string }
-  | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit }
+  | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit; readonly processEnded?: true }
   /**
    * Das Fenster baut das Terminal ab. `movedTo`: Es zog zu dieser neuen ID der
    * Session, etwa nach `/clear` (terminal/28).
@@ -327,7 +240,16 @@ function sessionOf(state: Lifecycle, pty: number): SessionId | undefined {
 export function endingOf(state: Lifecycle, sessionId: SessionId): number[] {
   return Object.keys(state.ending)
     .map(Number)
-    .filter((pty) => [state.ending[pty]!.sessionId, state.ending[pty]!.movedTo].includes(sessionId))
+    .filter((pty) => {
+      const ending = state.ending[pty]!
+      return ending.sessionId === sessionId || ending.successors?.includes(sessionId)
+    })
+}
+
+/** Wartepartner für einen Schreiber. Nach Fristablauf muss der Aufrufer neu versuchen. */
+export function waitingOnWriters(state: Lifecycle, sessionId: SessionId): number[] | 'busy' {
+  const ending = endingOf(state, sessionId)
+  return ending.some((pty) => state.ending[pty]!.waitExpired) ? 'busy' : ending
 }
 
 function attachStarting(state: Lifecycle, { sessionId, owner }: Of<'attach-starting'>): LifecycleStep {
@@ -381,16 +303,21 @@ function forPty(pty: number, effects: readonly EndingEffect[]): LifecycleEffect[
   return effects.map((effect) => ({ ...effect, pty }))
 }
 
-/** Ein Schritt des Beendens einer getrennten PTY; ist es vorbei, fällt sie heraus. */
-function stepDetached(state: Lifecycle, pty: number, event: EndingEvent): LifecycleStep {
+/** Der Wartezustand kann enden, während der Prozess noch ungeklärt ist. */
+function stepDetached(state: Lifecycle, pty: number, event: EndingEvent, processEnded?: true): LifecycleStep {
   const detached = state.ending[pty]
   if (!detached) return same(state)
   const step = stepEnding(detached.ending, event)
-  const ending =
-    step.ending.stage === 'over'
-      ? without(state.ending, pty)
-      : { ...state.ending, [pty]: { ...detached, ending: step.ending } }
-  return { state: { ...state, ending }, effects: forPty(pty, step.effects) }
+  const effects = detached.waitExpired ? step.effects.filter(({ kind }) => kind !== 'settled') : step.effects
+  if (!processEnded && step.ending === detached.ending && !effects.length) return same(state)
+  const waitExpired = detached.waitExpired || effects.some(({ kind }) => kind === 'settled')
+  const ending = processEnded
+    ? without(state.ending, pty)
+    : {
+        ...state.ending,
+        [pty]: { ...detached, ending: step.ending, ...(waitExpired && { waitExpired: true as const }) }
+      }
+  return { state: { ...state, ending }, effects: forPty(pty, effects) }
 }
 
 function started(state: Lifecycle, { pty }: { pty: number }): LifecycleStep {
@@ -411,13 +338,23 @@ function output(state: Lifecycle, { pty, data }: { pty: number; data: string }):
 }
 
 /** Endet das offene Terminal von selbst, zeigt es noch das Zurückgehaltene: Darin steht, warum. */
-function exit(state: Lifecycle, { pty, exit: how }: { pty: number; exit: PtyExit }): LifecycleStep {
+function exit(state: Lifecycle, { pty, exit: how, processEnded }: Of<'exit'>): LifecycleStep {
   if (pty in state.starts) return stepStart(state, pty, { type: 'exit' }, how)
   if (pty in state.shells) return shellExit(state, pty, how)
   const sessionId = sessionOf(state, pty)
-  if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' })
+  if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' }, processEnded)
+  const ending = processEnded
+    ? state.ending
+    : {
+        ...state.ending,
+        [pty]: {
+          sessionId,
+          ending: { stage: 'over' as const, started: state.attached[sessionId]!.started },
+          waitExpired: true as const
+        }
+      }
   return {
-    state: { ...state, attached: without(state.attached, sessionId) },
+    state: { ...state, attached: without(state.attached, sessionId), ending },
     effects: [
       { kind: 'clear-timer', pty, timer: 'show-all' },
       { kind: 'show-held', pty },
@@ -443,7 +380,11 @@ function detach(
   if (!open) return same(state)
   const { pty } = open
   const begun = beginEnding('hangup', open.started)
-  const detached: Detached = { sessionId, ...(movedTo !== undefined && { movedTo }), ending: begun.ending }
+  const detached: Detached = {
+    sessionId,
+    ...(movedTo !== undefined && { successors: [movedTo] }),
+    ending: begun.ending
+  }
   return {
     state: {
       ...state,
@@ -495,7 +436,11 @@ function cleared(state: Lifecycle, event: Of<'cleared'>): LifecycleStep {
   if (!pending.length) return detachPane(state, event)
 
   const ending = { ...state.ending }
-  for (const pty of pending) ending[pty] = { ...ending[pty]!, movedTo }
+  for (const pty of pending) {
+    const own = ending[pty]!
+    if (own.sessionId !== movedTo && !own.successors?.includes(movedTo))
+      ending[pty] = { ...own, successors: [...(own.successors ?? []), movedTo] }
+  }
   return detachPane({ ...state, ending }, event)
 }
 

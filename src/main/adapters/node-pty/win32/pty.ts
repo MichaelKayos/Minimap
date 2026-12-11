@@ -229,7 +229,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
       try {
         current = runningHelper()
       } catch (error) {
-        return openFailedPty(error, log)
+        return openFailedPty(error, log, 'never-started')
       }
       const { child, terminals } = current
       const id = ++nextId

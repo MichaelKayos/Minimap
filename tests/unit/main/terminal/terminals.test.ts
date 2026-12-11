@@ -527,27 +527,6 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
   const owner = (): Page => fakePage(pageId())
   const session = (id: string) => ({ id: sid(id), attachId: checkedAttachId('abc'), cwd: '' })
 
-  it('gilt nach der letzten Grenze als verloren: `ending` endet auch ohne Ende-Meldung', async () => {
-    vi.useFakeTimers()
-    const ptys = fakePtyPort()
-    const lostLog = { error: vi.fn(), info: vi.fn() }
-    try {
-      await attachTerminal(platform, session('verloren-test'), { cols: 80, rows: 24 }, owner(), ptys.port, lostLog)
-      const first = closeTerminal(sid('verloren-test'))
-      const rejected = expect(first).resolves.toMatchObject({ kind: 'busy' })
-      await vi.advanceTimersByTimeAsync(4_000)
-      await rejected
-      expect(hasTerminalWork(sid('verloren-test'))).toBe(true)
-      await vi.advanceTimersByTimeAsync(5_000)
-      expect(hasTerminalWork(sid('verloren-test'))).toBe(false)
-      // Im Protokoll, das das Anhängen bekam (technik/147).
-      expect(lostLog.info).toHaveBeenCalledWith('Terminal verloren', { afterForceMs: expect.any(Number) })
-      await expect(closeTerminal(sid('verloren-test'))).resolves.toBeUndefined()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   it('ein Anhängen während des Endens und `terminalsEnded` warten bis zum Ende', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort()

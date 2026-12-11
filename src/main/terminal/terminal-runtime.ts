@@ -35,6 +35,8 @@ export interface Runtime {
   owner: Page
   /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
   timings?: TerminalTimings
+  /** Claude läuft direkt als Wurzel der PTY, ohne Shell-Wrapper. */
+  directWriter?: boolean
   /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
   filter: OutputFilter
   cursor: OutputBatcher
@@ -42,6 +44,7 @@ export interface Runtime {
   /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
   settled: Promise<void>
   settle(): void
+  endOutput(): void
   /** Das Protokoll, das das Terminal bekam. */
   log: Pick<Logger, 'info'>
   /** Nur beim Start-Terminal: sein Ende, ohne `exit`, wenn die App den Prozess verloren gab. */
@@ -61,7 +64,7 @@ export interface Runtime {
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */
-export type RuntimeParts = Omit<Runtime, 'timers' | 'settled' | 'settle'>
+export type RuntimeParts = Omit<Runtime, 'timers' | 'settled' | 'settle' | 'endOutput'>
 
 /** Startet die PTY zur Wirkung `spawn`. */
 export type Spawn = (effect: Extract<LifecycleEffect, { kind: 'spawn' }>) => Runtime
@@ -114,7 +117,7 @@ export function lifecyclePerformers(
     'clear-timer': ({ pty, timer }) => runtime(pty)?.timers.clear(timer),
     show: ({ pty, data }) => runtime(pty)?.filter.receive(data),
     'show-held': ({ pty }) => runtime(pty)?.filter.release(),
-    'end-output': ({ pty }) => runtime(pty)?.cursor.end(),
+    'end-output': ({ pty }) => runtime(pty)?.endOutput(),
     'report-exit'({ pty, sessionId, exit, stopping }) {
       const owner = runtime(pty)?.owner
       if (owner) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
@@ -149,27 +152,41 @@ export function lifecyclePerformers(
 export function forgetUnknown(runtimes: Map<number, Runtime>, lifecycle: Lifecycle): void {
   const attached = new Set(Object.values(lifecycle.attached).map((open) => open.pty))
   for (const pty of runtimes.keys()) {
-    if (!(pty in lifecycle.ending || pty in lifecycle.starts || pty in lifecycle.shells || attached.has(pty)))
+    const ending = lifecycle.ending[pty]?.ending
+    if (
+      !(ending && ending.stage !== 'over') &&
+      !(pty in lifecycle.starts || pty in lifecycle.shells || attached.has(pty))
+    )
       runtimes.delete(pty)
   }
 }
 
 /** Hängt die PTY an den Lebenszyklus: Ihre Ereignisse und Zeitgeber gehen an `dispatch`. */
 export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: LifecycleEvent) => void): Runtime {
-  const { pty, timings } = parts
+  const { pty, timings, directWriter } = parts
   let settle!: () => void
   const settled = new Promise<void>((resolve) => (settle = resolve))
   const timers = namedTimers<LifecycleTimer>((timer) => dispatch({ type: 'timeout', pty: id, timer }))
-  pty.onData((data) => {
+  const output = pty.onData((data) => {
     timings?.output(data)
     dispatch({ type: 'output', pty: id, data })
   })
-  pty.onExit((exit) => {
+  pty.onExit((exit, processEnd) => {
     timings?.exited()
-    dispatch({ type: 'exit', pty: id, exit })
+    const processEnded = processEnd === 'never-started' || (directWriter && processEnd === 'root-exited')
+    dispatch({ type: 'exit', pty: id, exit, ...(processEnded && { processEnded: true }) })
   })
-  void pty.started.then(() => dispatch({ type: 'started', pty: id }))
-  return { ...parts, timers, settled, settle }
+  void pty.started.then((started) => started && dispatch({ type: 'started', pty: id }))
+  return {
+    ...parts,
+    timers,
+    settled,
+    settle,
+    endOutput: () => {
+      output.dispose()
+      parts.cursor.end()
+    }
+  }
 }
 
 /** Startet `claude attach` für die Session in der PTY `id`; ihre Ausgabe geht an `owner`. */
@@ -200,6 +217,7 @@ export function openAttachPty(
       pty,
       owner,
       timings: terminalTimings(pty.started),
+      directWriter: command.startMarker === null,
       filter: startFilter(command.startMarker, (data) => cursor.push(data)),
       cursor,
       log

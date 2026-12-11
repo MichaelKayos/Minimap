@@ -4,7 +4,7 @@
  */
 import type { Disposable } from '../../ports/disposable'
 import type { Logger } from '../../ports/logger'
-import type { PtyExit, PtyHandle, PtyProcess } from '../../ports/pty'
+import type { PtyExit, PtyHandle, PtyProcess, PtyProcessEnd } from '../../ports/pty'
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -59,16 +59,16 @@ function listeners<T>(log: Logger) {
 interface AdapterPty {
   readonly handle: PtyHandle
   /** Beendet den Handle mit `exit`, falls er nicht schon geendet hat. */
-  end(exit: PtyExit): void
+  end(exit: PtyExit, processEnd?: PtyProcessEnd): void
 }
 
 export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): AdapterPty {
   const { started, log } = options
   const data = listeners<string>(log)
-  const exits = listeners<PtyExit>(log)
+  const exits = listeners<{ exit: PtyExit; processEnd?: PtyProcessEnd }>(log)
   const sent = new Set<KillMode>()
   /** Das Ende, sobald es feststeht; spätere Zuhörer bekommen es nachgeliefert. */
-  let ending: PtyExit | undefined
+  let ending: { exit: PtyExit; processEnd?: PtyProcessEnd } | undefined
   let hadOutput = false
   let killed = false
   let paused = false
@@ -97,10 +97,10 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
     }
   }
 
-  const end = (exit: PtyExit): void => {
+  const end = (exit: PtyExit, processEnd?: PtyProcessEnd): void => {
     if (ending) return
-    ending = exit
-    exits.emit(exit)
+    ending = { exit, ...(processEnd && { processEnd }) }
+    exits.emit(ending)
   }
 
   raw.onData((text) => {
@@ -109,7 +109,9 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
     data.emit(text)
   })
   raw.onExit((exit) => {
-    if (!ending) end(options.exitOf(exit, { beforeOutput: !hadOutput, killed }))
+    if (ending) return
+    const observed = options.exitOf(exit, { beforeOutput: !hadOutput, killed })
+    end(observed, observed.kind === 'exited' ? 'root-exited' : undefined)
   })
 
   const handle: PtyHandle = {
@@ -148,12 +150,13 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
     },
     onData: (listener) => data.add(listener),
     onExit(listener) {
-      if (!ending) return exits.add(listener)
+      const notify = ({ exit, processEnd }: NonNullable<typeof ending>): void => listener(exit, processEnd)
+      if (!ending) return exits.add(notify)
       // Nachgeliefert, nie während des Aufrufs: Der Aufrufer ist dann fertig angemeldet.
       const exit = ending
       let active = true
       queueMicrotask(() => {
-        if (active) call(listener, exit, log)
+        if (active) call(notify, exit, log)
       })
       return { dispose: () => void (active = false) }
     }
@@ -162,12 +165,12 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
 }
 
 /** Ein Handle für eine PTY, die sich nicht anlegen ließ: `started` ist false, das Ende `open-failed`. */
-export function openFailedPty(error: unknown, log: Logger): PtyHandle {
+export function openFailedPty(error: unknown, log: Logger, processEnd?: 'never-started'): PtyHandle {
   const { handle, end } = ptyHandle<never>(
     { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
     { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, processes: async () => [], log }
   )
   log.error('Terminal öffnen', error)
-  end({ kind: 'open-failed', error: String(error) })
+  end({ kind: 'open-failed', error: String(error) }, processEnd)
   return handle
 }
