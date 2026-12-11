@@ -1,4 +1,4 @@
-import { showInbox } from './support/inbox-fixture.mjs'
+import { openInbox } from './support/inbox-fixture.mjs'
 import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eRoot, expect, find, inPage, test, waitUntil } from '../support/harness.mjs'
@@ -43,7 +43,8 @@ nordlicht(({ openProject }) => {
         }) + '\n'
       )
       await openProject()
-      await showInbox()
+      // Erst wenn die Inbox sichtbar ist: Die Karte im Raster würde die freie Session sonst anhängen.
+      await openInbox()
       await writeFile(
         agentsFile,
         JSON.stringify([
