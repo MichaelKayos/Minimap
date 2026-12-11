@@ -29,13 +29,11 @@ import {
   sessionsUnder,
   typeAheadIndex,
   visibleRows,
-  activityWords,
-  descendantActivityCounts,
-  groupActivityWords,
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../../sessions/session-tree'
 import { treeKey, type TreeKeyAction } from '../../sessions/session-tree-keys'
+import { activityWords, descendantActivityCounts, groupActivityWords } from '../../sessions/tree-activity'
 import { tipSpot, tipTop } from '../../sessions/session-tree-tip'
 import { TypedWord } from '../../terminal/typed-word'
 import { sessionStatusWord, titleOf, waitingWord } from '../../sessions/status'

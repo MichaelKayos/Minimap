@@ -10,7 +10,8 @@
 import { computed, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { descendantActivityCounts, groupActivityCounts, type TreeNode } from '../../sessions/session-tree'
+import type { TreeNode } from '../../sessions/session-tree'
+import { descendantActivityCounts, groupActivityCounts } from '../../sessions/tree-activity'
 import { sessionStatusWord, statusClass, waitingWord } from '../../sessions/status'
 import ActivityWords from './ActivityWords.vue'
 

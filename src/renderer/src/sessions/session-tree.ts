@@ -12,9 +12,9 @@
  * Nur Daten: `sessionTree` baut die Knoten, `visibleRows` legt sie für die
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
  */
-import type { Messages } from '../../../shared/i18n'
-import { sessionRank, sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
+import type { Session } from '../../../shared/session'
 import { sessionLookup } from '../../../shared/workflow/board'
+import { activityIn, activityRank, type GroupActivity } from './tree-activity'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 
 /** Was der Baum von einer Session braucht. */
@@ -76,20 +76,6 @@ interface GroupNode<S extends TreeSession = TreeSession> {
   hit: boolean
   children: TreeNode<S>[]
 }
-
-/**
- * Was eine eingeklappte Überschrift als Punkt zeigt: den dringendsten Status unter
- * ihr, solange dort eine Session nicht beendet ist. Beendete zeigen keinen.
- */
-type GroupActivity = Exclude<SessionStatus, 'ended'>
-
-/**
- * Die Reihenfolge im Baum und für zusammengefasste Punkte: wie überall der Rang
- * aus `sessionRank` (braucht dich, frei, läuft), ohne *beendet*.
- */
-const ACTIVITY_ORDER: readonly GroupActivity[] = sessionStatuses
-  .filter((status): status is GroupActivity => status !== 'ended')
-  .sort((a, b) => sessionRank[a] - sessionRank[b])
 
 export type TreeNode<S extends TreeSession = TreeSession> =
   | SessionNode<S>
@@ -176,12 +162,6 @@ function parents<S extends TreeSession>(sessions: readonly S[]): Map<string, S> 
 const hasLive = (node: SessionNode): boolean =>
   !isEnded(node.session) || node.children.some((child) => child.kind === 'session' && hasLive(child))
 
-/** Der Rang einer Session samt Nachkommen: kleiner heißt dringender, Beendete zuletzt. */
-function urgency(node: SessionNode): number {
-  const activity = activityIn([node])
-  return activity ? ACTIVITY_ORDER.indexOf(activity) : ACTIVITY_ORDER.length
-}
-
 /**
  * Je Ebene zuerst, was dich braucht, dann was läuft, dann was frei ist; sonst bleibt
  * die Reihenfolge. Beendete ohne laufende Nachkommen fassen sich zu einer Zeile
@@ -189,7 +169,7 @@ function urgency(node: SessionNode): number {
  */
 function fold<S extends TreeSession>(nodes: SessionNode<S>[], parentKey: string, searching: boolean): TreeNode<S>[] {
   const sorted = nodes
-    .map((node) => ({ node, rank: urgency(node) }))
+    .map((node) => ({ node, rank: activityRank(node) }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ node }) => node)
   if (searching) return sorted
@@ -225,58 +205,6 @@ function sessionNodes<S extends TreeSession>(
     parentKey,
     context.searching
   )
-}
-
-/** Gibt es darunter eine Session mit diesem Status, auch eingeklappt? */
-function hasStatus(nodes: readonly TreeNode[], status: GroupActivity): boolean {
-  return nodes.some(
-    (node) => (node.kind === 'session' && node.session.status === status) || hasStatus(node.children, status)
-  )
-}
-
-/** Wie viele Sessions unter einem Knoten diesen Status haben, er selbst eingeschlossen. */
-function countStatus(node: TreeNode, status: SessionStatus): number {
-  const own = node.kind === 'session' && node.session.status === status ? 1 : 0
-  return own + node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
-}
-
-/** Je Status unter einer Überschrift seine Zahl, in der Reihenfolge des Baums; ohne die, die fehlen. */
-export function groupActivityCounts(node: TreeNode): { status: GroupActivity; count: number }[] {
-  return ACTIVITY_ORDER.map((status) => ({ status, count: countStatus(node, status) })).filter(({ count }) => count)
-}
-
-/** Wie `groupActivityCounts`, aber nur für die Nachkommen, ohne den Knoten selbst. */
-export function descendantActivityCounts(node: TreeNode): { status: GroupActivity; count: number }[] {
-  return ACTIVITY_ORDER.map((status) => ({
-    status,
-    count: node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
-  })).filter(({ count }) => count)
-}
-
-/**
- * Was eine eingeklappte Session mit Kindern als Punkt zeigt: das Dringendste samt
- * Nachkommen, damit ein verstecktes Kind, das dich braucht, nicht unsichtbar wird.
- */
-export function collapsedSessionActivity(node: TreeNode): GroupActivity | undefined {
-  return activityIn([node])
-}
-
-/** Zahlen je Status als Wörter: „1 braucht dich“, „2 laufen“. */
-export function activityWords(
-  counts: readonly { status: GroupActivity; count: number }[],
-  text: Pick<Messages, 'status'>
-): string[] {
-  return counts.map(({ status, count }) => `${count} ${text.status.sessionCount[status](count)}`)
-}
-
-/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „1 frei“, „2 laufen“; leer, wenn nichts geschieht. */
-export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'status'>): string[] {
-  return activityWords(groupActivityCounts(node), text)
-}
-
-/** Der Punkt einer Überschrift: *braucht dich* vor *läuft* vor *frei*, sonst keiner. */
-function activityIn(nodes: readonly TreeNode[]): GroupActivity | undefined {
-  return ACTIVITY_ORDER.find((status) => hasStatus(nodes, status))
 }
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
