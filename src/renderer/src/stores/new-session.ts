@@ -379,7 +379,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (!removed?.ok) return refusedRemoval(failed, removed)
     if (recreate) return startNewSessionNow(failed.request, failed.ticket)
     terminals.newSession = undefined
-    terminals.back()
+    void terminals.back()
   }
 
   /** Der gescheiterte Start mit halbem Worktree, wenn gerade nichts anderes läuft. */
