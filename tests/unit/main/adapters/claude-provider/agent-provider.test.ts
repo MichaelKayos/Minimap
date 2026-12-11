@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
 import { claudeProvider } from '@src/main/adapters/claude-provider'
 import { claudeCli } from '@src/main/adapters/claude-cli'
+import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import type { AgentProvider } from '@src/main/ports/agent-provider'
 import { providerAuthStatusSchema, turnEventSchema, type TurnEvent } from '@src/shared/agent-provider'
 import { attachIdFrom } from '@src/shared/claude/claude-cli'
@@ -132,6 +133,29 @@ describe('Agent-Provider für Claude-Sessions', () => {
     const { provider, runClaude } = claude(auth)
     expect(await provider.authStatus()).toBe(expected)
     expect(runClaude).toHaveBeenCalledExactlyOnceWith(['auth', 'status', '--json'])
+  })
+
+  it('meldet den bereinigten Anmeldestatus und nutzt bei Verweigerung keinen anderen Startweg', async () => {
+    const { runClaude, claudeTerminal } = claude()
+    const printClaude = vi.fn<NonNullable<ClaudeProcess['printClaude']>>(async (_args, _options, output) => {
+      output(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }))
+      return { exitCode: 0, stderr: '' }
+    })
+    const platform = { runClaude, claudeTerminal, printClaude }
+    const available = vi.fn(async () => true)
+    const provider = claudeProvider(platform, claudeCli(platform), fakeClaudeData().data, {
+      available,
+      permissions: async () => ({})
+    })
+    expect(await provider.authStatus()).toBe('signed-in')
+    printClaude.mockResolvedValueOnce({ reason: 'not-installed' })
+    expect(await provider.authStatus()).toBe('unavailable')
+    printClaude.mockResolvedValueOnce({ reason: 'timeout' })
+    expect(await provider.authStatus()).toBe('unknown')
+    available.mockResolvedValueOnce(false)
+    expect(await provider.authStatus()).toBe('unavailable')
+    expect(printClaude).toHaveBeenCalledTimes(3)
+    expect(runClaude).not.toHaveBeenCalled()
   })
 
   it('liefert Ergebnisse, wenn der Prozess oder das Transkript nicht erreichbar ist', async () => {

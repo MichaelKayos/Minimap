@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, rmdir, symlink, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -8,7 +8,7 @@ import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
 import { writeInboxAnswer } from '@src/main/agent-inbox/write-answer'
 import { agentProfileSchema } from '@src/shared/agent-inbox/model'
 import * as v from 'valibot'
-import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { NewChatInput } from '@src/shared/agent-inbox/chat-writes'
 
 const input: NewChatInput = {
@@ -64,6 +64,41 @@ describe('Schreiben in die Inbox', () => {
     )
     expect(readThread(await readFile(join(folder, 'thread.md'), 'utf8'))).toMatchObject({ title: 'Neuer Titel' })
     expect(await readFile(join(folder, first), 'utf8')).toBe(original)
+  })
+
+  it('bestätigt nur die unveränderte Quelle im offenen Chat mit zulässigen Verweisen', async () => {
+    const reference = join(root, 'hinweise')
+    await mkdir(reference)
+    const created = await writer.create(root, {
+      ...input,
+      references: [{ kind: 'artifact', path: 'hinweise/Hinweis.md' }]
+    })
+    if (!('ok' in created)) throw new Error(created.reason)
+    const folder = entryPath('.minimap', 'chats', created.id)
+    const file = (await readdir(join(root, folder))).find((name) => name !== 'thread.md')!
+    const message = entryPath(folder, file)
+    const id = file.slice(0, -3)
+    const versionOf = async () => {
+      const read = await environmentFiles.readText(root, message)
+      if ('reason' in read) throw new Error(read.reason)
+      return read.version
+    }
+
+    const initial = await versionOf()
+    expect(await writer.sourceMatches(root, created.id, id, initial)).toBe(true)
+    const outside = join(directory, 'extern')
+    await mkdir(outside)
+    await rmdir(reference)
+    await symlink(outside, reference, 'junction')
+    expect(await writer.sourceMatches(root, created.id, id, initial)).toBe(false)
+    await unlink(reference)
+    await mkdir(reference)
+    await appendFile(join(root, message), '\nNachtrag\n')
+    expect(await writer.sourceMatches(root, created.id, id, initial)).toBe(false)
+    const latest = await versionOf()
+    expect(await writer.sourceMatches(root, created.id, id, latest)).toBe(true)
+    await writer.change(root, { threadId: created.id, change: { kind: 'archive' } })
+    expect(await writer.sourceMatches(root, created.id, id, latest)).toBe(false)
   })
 
   it('verweigert Löschen offener Chats und Senden an archivierte Chats', async () => {

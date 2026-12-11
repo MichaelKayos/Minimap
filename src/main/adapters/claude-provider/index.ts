@@ -24,6 +24,26 @@ async function authStatus(platform: Pick<ClaudeProcess, 'runClaude'>): Promise<P
   return result.exitCode === 0 && read.output.authMethod === 'claude.ai' ? 'signed-in' : 'unknown'
 }
 
+const printAuthStates: Partial<Record<Awaited<ReturnType<typeof claudePrintAuth>>, ProviderAuthStatus>> = {
+  'signed-in': 'signed-in',
+  'signed-out': 'signed-out',
+  'not-installed': 'unavailable',
+  unsupported: 'unavailable'
+}
+
+async function printAuthStatus(
+  print: NonNullable<ClaudeProcess['printClaude']>,
+  settings?: ClaudeTurnSettings
+): Promise<ProviderAuthStatus> {
+  if (settings && !(await settings.available().catch(() => false))) return 'unavailable'
+  const state = await claudePrintAuth(print, {
+    stdin: '',
+    deadline: Date.now() + 10_000,
+    signal: new AbortController().signal
+  })
+  return printAuthStates[state] ?? 'unknown'
+}
+
 async function fromSession<T>(run: () => Promise<T>): Promise<SessionResult<T>> {
   try {
     return { ok: true, value: await run() }
@@ -48,17 +68,7 @@ export function claudeProvider(
   const print = platform.printClaude?.bind(platform)
   return {
     id: 'claude',
-    authStatus: async () => {
-      if (!print) return authStatus(platform)
-      if (turnSettings && !(await turnSettings.available().catch(() => false))) return 'unavailable'
-      const state = await claudePrintAuth(print, {
-        stdin: '',
-        deadline: Date.now() + 10_000,
-        signal: new AbortController().signal
-      })
-      if (state === 'signed-in' || state === 'signed-out') return state
-      return state === 'not-installed' || state === 'unsupported' ? 'unavailable' : 'unknown'
-    },
+    authStatus: () => (print ? printAuthStatus(print, turnSettings) : authStatus(platform)),
     ...(print && turnSettings ? { turns: claudeTurns(print, turnSettings) } : {}),
     sessions: {
       ...(print && turnSettings ? { inboxBackground: createInboxBackground(print, turnSettings) } : {}),

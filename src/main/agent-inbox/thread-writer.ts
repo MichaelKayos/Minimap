@@ -295,14 +295,25 @@ async function sourceMatches(
   if (!folder || !v.is(inboxIdSchema, messageId)) return false
   const current = await loadThread(files, root, folder, threadId)
   if ('reason' in current || current.thread.lifecycle !== 'open') return false
-  const path = childEntry(folder, messageId + '.md')
-  if (!path || (await files.kind(root, path, { follow: false })) !== 'file') return false
-  const source = await files.readText(root, path, { maxBytes })
-  if ('reason' in source || source.version !== fingerprint) return false
-  const message = readMessage(source.text)
+  const message = await readUnchangedMessage(files, root, folder, messageId, fingerprint)
   return (
-    !('reason' in message) && (await safeReferences(files, root, [...current.thread.references, ...message.references]))
+    message !== undefined && (await safeReferences(files, root, [...current.thread.references, ...message.references]))
   )
+}
+
+async function readUnchangedMessage(
+  files: Files,
+  root: AbsolutePath,
+  folder: EntryPath,
+  messageId: string,
+  fingerprint: string
+): Promise<Message | undefined> {
+  const path = childEntry(folder, messageId + '.md')
+  if (!path || (await files.kind(root, path, { follow: false })) !== 'file') return undefined
+  const source = await files.readText(root, path, { maxBytes })
+  if ('reason' in source || source.version !== fingerprint) return undefined
+  const message = readMessage(source.text)
+  return 'reason' in message ? undefined : message
 }
 
 const ignoreLine = '/.minimap/chats/'

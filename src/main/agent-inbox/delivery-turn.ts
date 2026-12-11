@@ -169,36 +169,58 @@ export async function finalizeTurn(
   turn: FinishedTurn
 ): Promise<FinalTurn> {
   const { stop, outcome } = turn
-  if (stop === 'user' && 'reason' in outcome && outcome.reason === 'canceled')
-    return { status: 'canceled', reason: 'canceled' }
-  if (stop) return { status: 'uncertain', reason: stop === 'timeout' ? 'timeout' : 'interrupted' }
+  if (stop) return stoppedTurn(stop, outcome)
   if (!(await sourceIsCurrent(runtime, turn.root, turn.row, turn.live)))
     return { status: 'uncertain', reason: 'interrupted' }
   if ('decision' in outcome) return writeDecision(runtime, turn, outcome.decision)
-  if (outcome.reason === 'permission-required') {
-    const id = turn.row.approvalId
-    if (!id) return { status: 'uncertain', reason: 'journal-unavailable' }
-    const row = {
-      ...turn.row,
-      responseId: id,
-      sessionId: undefined,
-      updatedAt: turn.row.firstStartedAt ?? turn.row.updatedAt
-    }
-    const saved = await writeDecision(
-      runtime,
-      { ...turn, row },
-      {
-        kind: 'request_human',
-        body: messages().inbox.permissionQuestion
-      }
-    )
-    // Falls der Agent den Menschen nicht anschreiben darf, bleibt der Hinweis beim Zusteller.
-    if (saved.reason === 'unauthorized')
-      return { status: 'awaiting_approval', reason: 'permission-contact-unavailable' }
-    return saved.status === 'completed' ? { status: 'awaiting_approval', reason: 'permission-required' } : saved
+  if (outcome.reason === 'permission-required') return requestApproval(runtime, turn)
+  return rejectedTurn(outcome.reason)
+}
+
+function stoppedTurn(stop: Stop, outcome: TurnOutcome): FinalTurn {
+  if (stop === 'timeout') return { status: 'uncertain', reason: 'timeout' }
+  if (stop === 'user' && wasCanceled(outcome)) return { status: 'canceled', reason: 'canceled' }
+  return { status: 'uncertain', reason: 'interrupted' }
+}
+
+function wasCanceled(outcome: TurnOutcome): boolean {
+  return 'reason' in outcome && outcome.reason === 'canceled'
+}
+
+async function requestApproval(
+  runtime: Pick<DeliveryRuntime, 'writeAnswer' | 'sourceMatches'>,
+  turn: FinishedTurn
+): Promise<FinalTurn> {
+  const id = turn.row.approvalId
+  if (!id) return { status: 'uncertain', reason: 'journal-unavailable' }
+  const row = {
+    ...turn.row,
+    responseId: id,
+    sessionId: undefined,
+    updatedAt: turn.row.firstStartedAt ?? turn.row.updatedAt
   }
-  const ambiguous = outcome.reason === 'unclear' || outcome.reason === 'timeout' || outcome.reason === 'canceled'
-  return { status: ambiguous ? 'uncertain' : 'failed', reason: outcome.reason }
+  const saved = await writeDecision(
+    runtime,
+    { ...turn, row },
+    {
+      kind: 'request_human',
+      body: messages().inbox.permissionQuestion
+    }
+  )
+  return approvalState(saved)
+}
+
+function approvalState(saved: FinalTurn): FinalTurn {
+  // Falls der Agent den Menschen nicht anschreiben darf, bleibt der Hinweis beim Zusteller.
+  if (saved.reason === 'unauthorized') return { status: 'awaiting_approval', reason: 'permission-contact-unavailable' }
+  if (saved.status === 'completed') return { status: 'awaiting_approval', reason: 'permission-required' }
+  return saved
+}
+
+const ambiguousReasons: readonly DeliveryReason[] = ['unclear', 'timeout', 'canceled']
+
+function rejectedTurn(reason: DeliveryReason): FinalTurn {
+  return { status: ambiguousReasons.includes(reason) ? 'uncertain' : 'failed', reason }
 }
 
 async function writeDecision(
