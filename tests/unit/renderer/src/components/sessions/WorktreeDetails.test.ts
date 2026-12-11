@@ -119,13 +119,15 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
     expect(texts(wrapper, 'h2')).toEqual(['Commits2', 'Geänderte Dateien2'])
   })
 
-  it('eine Datei neben dem Ordner öffnet das System, eine gelöschte ist kein Knopf', async () => {
+  it('Programmcode neben dem Ordner öffnet nur lesend in einem Feld, nie mit dem System; eine gelöschte ist kein Knopf', async () => {
     const { wrapper, api } = await open(() => details())
     const rows = wrapper.findAll('.file-row')
     expect(rows.map((row) => row.element.tagName)).toEqual(['BUTTON', 'SPAN', 'BUTTON'])
+    const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
     await rows[0]!.trigger('click')
     await flushPromises()
-    expect(api.git.openWorktreeFile).toHaveBeenCalledWith({ path: PATH, file: 'src/karte.ts' })
+    expect(opened).toHaveBeenCalledWith({ kind: 'worktreeFile', path: 'src/karte.ts', worktree: PATH })
+    expect(api.git.openWorktreeFile).not.toHaveBeenCalled()
   })
 
   it('im Hauptordner öffnet ein Klick die Vorschau', async () => {
