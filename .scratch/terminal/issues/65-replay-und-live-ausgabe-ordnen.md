@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 65: Replay und Live-Ausgabe beim Reload ordnen
 
 **What to build:** Der bestehende Shell-Reload soll gepufferte Ausgabe und neue Ausgabe innerhalb der gleichen Verbindung eindeutig und geordnet weitergeben.
@@ -25,3 +29,5 @@ Replay und Live-Beginn im bestehenden Shell-Vertrag als Daten markieren, einschl
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.1 Nr. 2–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 4 (23fea756), Prüfung am Ende.

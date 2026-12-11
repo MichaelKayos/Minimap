@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 55: Letzte gültige Anordnung bei Lade- und Schreibfehlern erhalten
 
 **What to build:** Bei fehlgeschlagenem oder unvollständigem Laden sowie fehlgeschlagenem Schreiben bleibt die letzte gültige gespeicherte Anordnung erhalten.
@@ -23,3 +27,5 @@ Den vorhandenen Layout-Store und AppData verwenden. Fehlt ein Ergebnis oder ist 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P3.1 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 4 (bbd39389), Prüfung am Ende.
