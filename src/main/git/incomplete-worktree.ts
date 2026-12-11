@@ -13,7 +13,7 @@
 import { discardRefusal, type DiscardIncompleteReason } from '../../shared/git/incomplete-worktree'
 import { commitCountOf } from '../../shared/git/worktree-output'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
-import { findWorktree, removeFolder, type CleanUpSources } from './worktree-cleanup'
+import { findWorktree, removeFolder, succeeded, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
 
 type DiscardResult = { ok: true } | { ok: false; reason: DiscardIncompleteReason; gitMessage?: string }
@@ -37,8 +37,6 @@ export function createHalfCreated(platform: PathPlatform) {
   }
 }
 type HalfCreated = ReturnType<typeof createHalfCreated>
-
-const succeeded = (run: { exitCode: number } | { reason: string }) => !('reason' in run) && run.exitCode === 0
 
 /**
  * Verwirft den halb angelegten Worktree `path`: frisch prüfen, die eigene

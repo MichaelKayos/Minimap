@@ -67,7 +67,7 @@ type RemoveEntriesPreview =
 type RemoveEntriesResult = { ok: true } | { ok: false; reason: RemoveEntriesReason }
 
 /** Ist der Lauf gelungen? Nur der Exit-Code zählt, nie der Text einer Meldung (ADR 0016). */
-const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
+export const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
 
 /** Der Hauptordner und der verknüpfte Worktree `path`, frisch von Git; sonst der Grund. */
 export async function findWorktree(

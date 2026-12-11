@@ -14,7 +14,7 @@ import { onlyDeletions, retryStep } from '../../shared/git/timed-out-removal'
 import type { WorktreeEntry } from '../../shared/git/worktree-output'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { BranchPlan } from './squash-branch'
-import { removeFolder, type CleanUpSources } from './worktree-cleanup'
+import { removeFolder, succeeded, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeGuard } from './worktree-holds'
 import { listOf, NOT_MAIN } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
@@ -44,8 +44,6 @@ export function createTimedOut(platform: PathPlatform) {
     }
   }
 }
-
-const succeeded = (run: { exitCode: number } | { reason: string }) => !('reason' in run) && run.exitCode === 0
 
 /** Nennt `git status` im Ordner nur gelöschte Dateien? Fehlt `.git`, startet kein `status` (es läse sonst ein Repo darüber). */
 async function deletionsOnlyIn(entry: WorktreeEntry, linked: boolean, { cli }: CleanUpSources): Promise<boolean> {
