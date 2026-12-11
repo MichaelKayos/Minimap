@@ -59,7 +59,10 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     ])
     if (signal.aborted) return undefined
     const alreadyArranged = view.arrangement !== undefined
-    view.offerRemembered(layout, resolveWith(list ?? [], isReadOnly, { missing: new Set(missing), shells: kept }))
+    view.offerRemembered(
+      layout,
+      resolveWith(list ?? [], isReadOnly, { missing: new Set(missing), ...(kept && { shells: kept }) })
+    )
     if (incomplete || !list || !kept) return undefined
     const partial = !alreadyArranged && view.arrangementPanes.length < storedPaneCount(layout)
     return { confirmed: layout, partial, normalising: !alreadyArranged }
