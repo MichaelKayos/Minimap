@@ -406,12 +406,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /**
-   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Eine Datei oder Canvas mit
+   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Ein einzelnes Shell-Feld
+   * führt zurück zur vorherigen Ansicht. Eine Datei oder Canvas mit
    * Änderungen fragt vorher (`navigate`). Das Versprechen erfüllt sich, wenn das
    * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
    */
   async function closePane(pane: PaneId | undefined): Promise<void> {
-    if (pane !== undefined) await view.navigate({ type: 'close', pane })
+    if (pane === undefined) return
+    const singleShell = !view.isSplit && view.contentOf(pane)?.kind === 'shell'
+    await view.navigate(singleShell ? { type: 'leave' } : { type: 'close', pane })
   }
 
   /**

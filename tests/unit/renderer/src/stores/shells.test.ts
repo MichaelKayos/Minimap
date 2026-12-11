@@ -438,14 +438,13 @@ describe('Ende und Schließen (terminal/43)', () => {
     expect(shells.shells).toEqual([])
   })
 
-  it('das Kürzel schließt die Shell des Feldes; ein Feld ohne Shell bleibt dem Feld', async () => {
+  it('„Terminal schließen“ entfernt das Shell-Feld und lässt das Nachbarfeld stehen', async () => {
     const api = fakeApi()
     api.answer(contract.shell.program, () => ({ running: false }))
     void view.navigate({ type: 'show', content: file('a.md') })
-    expect(shells.closeIn(view.activePane)).toBe(false)
     shells.openNew()
-    expect(shells.closeIn(view.activePane)).toBe(true)
-    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    await shells.close('1')
+    expect(shells.shells).toEqual([])
     expect(contents()).toEqual([file('a.md')])
     expect(api.shell.close).toHaveBeenCalledOnce()
   })

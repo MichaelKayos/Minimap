@@ -241,6 +241,7 @@ export interface PaneMenuState {
   inPane: boolean
   /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
   session: boolean
+  shell: boolean
   renameBlocked: string | undefined
   /** Beenden geht (`stopOption`, nicht in der Leseansicht). */
   stoppable: boolean
@@ -294,8 +295,14 @@ export const paneMenuCommands = {
   },
   'pane-close': {
     title: (m) => m.environment.pane.close,
-    visible: (s) => s.inPane && s.closable,
+    visible: (s) => s.inPane && (s.closable || s.shell),
     section: 'close'
+  },
+  'pane-close-shell': {
+    title: (m) => m.environment.shellClose.close,
+    visible: (s) => s.inPane && s.shell,
+    section: 'stop',
+    danger: true
   },
   'pane-stop': {
     title: (m) => m.environment.sessionHeader.stop,

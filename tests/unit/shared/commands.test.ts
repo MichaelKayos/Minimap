@@ -107,6 +107,7 @@ describe('Befehls-Register (technik/140)', () => {
     const pane = {
       inPane: true,
       session: true,
+      shell: false,
       renameBlocked: undefined,
       stoppable: true,
       stopping: false,
@@ -138,6 +139,16 @@ describe('Befehls-Register (technik/140)', () => {
       'pane-rename',
       'pane-stop'
     ])
+    const shell = { ...pane, session: false, stoppable: false, shell: true }
+    const shellEntries = menuEntries(paneMenuCommands, en, shell, 'win32')
+    expect(ids(shellEntries)).toEqual([
+      'pane-beside',
+      'pane-split-right',
+      'pane-split-down',
+      'pane-close',
+      'pane-close-shell'
+    ])
+    expect(shellEntries.at(-1)).toMatchObject({ label: 'Close terminal', separated: true, danger: true })
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {

@@ -1,7 +1,7 @@
 // Shell: Ende nach `exit` und Schließen (terminal/43): Code 0 nimmt Kachel und Feld mit, ein
 // anderer Code lässt beide mit „beendet (Code n)“ stehen, mit „Schließen“ und „Neu öffnen“;
-// ✕ in der Kopfzeile und „Feld schließen“ aus dem Menü (`Strg+Umschalt+W`) schließen die Shell auch
-// ohne Teilung. Die Shell ist `tests/e2e/fixtures/fake-shell.cjs` (`exit [n]`); sie startet keine
+// ✕ in der Kopfzeile und „Feld schließen“ (`Strg+Umschalt+W`) schließen das Feld.
+// „Terminal schließen“ steht im ⋯-Menü. Die Shell ist `tests/e2e/fixtures/fake-shell.cjs` (`exit [n]`); sie startet keine
 // Kindprozesse, darum fragt hier nichts. Rückfrage, Zuordnung der Enden und den Prozessbaum prüfen
 // die Unit-Tests (`shells.test.ts`, `shell-facts.test.ts`, `terminals.test.ts`, ADR 0018).
 import { expect, find, findAll, inPage, innerText, keys, test, waitUntil } from '../support/harness.mjs'
@@ -47,7 +47,7 @@ nordlicht(({ openProject }) => {
     const header = find('.shell-pane .bar')
     await expect(header.locator('.state-word')).toHaveText('beendet (Code 3)', innerText)
     await expect(header.locator('button.reopen')).toHaveText('Neu öffnen', innerText)
-    await expect(header.locator('button.close-pane')).toHaveAttribute('aria-label', 'Terminal schließen')
+    await expect(header.locator('button.close-pane')).toHaveAttribute('aria-label', 'Feld schließen')
     // Die letzte Ausgabe bleibt lesbar.
     expect(await bufferText()).toContain('exit 3')
 
@@ -75,21 +75,29 @@ nordlicht(({ openProject }) => {
     expect(await kept()).toEqual([])
   })
 
-  test('✕ in der Kopfzeile schließt eine offene Shell ohne Programm ohne Rückfrage, auch ohne Teilung', async () => {
+  test('✕ schließt das Feld; „Terminal schließen“ im ⋯-Menü beendet die Shell ohne laufendes Programm', async () => {
     await openProject()
     await newShell()
+    const [shell] = await kept()
     await find('.shell-pane .bar button.close-pane').click()
+    await expect(findAll('.shell-pane')).toHaveCount(0)
+    await expect(find('.raster > article.shell .state-word')).toHaveText('offen', innerText)
+    expect(await kept()).toEqual([shell])
+
+    await find('.raster > article.shell button.open-session').click()
+    await find('.shell-pane .bar button.pane-more').click()
+    await find('button[role="menuitem"]*=Terminal schließen').click()
     await expect(findAll('.ask-dialog')).toHaveCount(0)
     await expect(findAll('.shell-pane')).toHaveCount(0)
     await expect(findAll('.raster > article.shell')).toHaveCount(0)
     await waitUntil(async () => (await kept()).length === 0, { timeoutMsg: 'Der Hauptprozess hält die Shell noch.' })
   })
 
-  test('„Feld schließen“ (Strg+Umschalt+W) im Feld einer Shell schließt die Shell', async () => {
+  test('„Feld schließen“ (Strg+Umschalt+W) lässt die Shell offen', async () => {
     await openProject()
     await newShell()
     await goTo('closePane')
     await expect(findAll('.shell-pane')).toHaveCount(0)
-    await expect(findAll('.raster > article.shell')).toHaveCount(0)
+    await expect(find('.raster > article.shell .state-word')).toHaveText('offen', innerText)
   })
 })
