@@ -8,6 +8,8 @@ export const sidebar: SidebarMessages = {
   worktrees: 'Worktrees',
   worktreeList: {
     label: 'Worktrees',
+    search: 'Search worktrees',
+    noMatch: (query) => `No worktree matches “${query}”.`,
     count: (count) => (count === 1 ? '1 worktree' : `${count} worktrees`),
     mainFolder: 'Main folder',
     mainLabel: (branch, sessions) =>
