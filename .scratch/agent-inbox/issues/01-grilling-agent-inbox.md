@@ -4,7 +4,7 @@
 
 **Type:** grilling
 
-**Status:** needs-triage
+**Status:** resolved
 
 Bezug: [Spezifikation](../spec.md), [Researchreport](../research/agent-inbox/research-report.md), [always-on-agents](../../always-on-agents/spec.md), [the-minimap-cli](../../the-minimap-cli/spec.md), [kosten](../../kosten/spec.md), [sessions/34](../../sessions/issues/34-merken-wenn-eine-session-dich-braucht.md), [workflow-board/33](../../workflow-board/issues/33-was-dich-braucht-im-workflow.md), [release/07](../../release/issues/07-probe-mit-externen-nutzern.md), `GLOSSARY.md`.
 
