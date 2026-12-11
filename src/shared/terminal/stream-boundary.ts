@@ -50,7 +50,9 @@ function continueSequence(sequence: Sequence, code: number): Sequence {
       return code >= 0x30 ? 'text' : sequence
     case 'csi':
       return code >= 0x40 && code < 0x7f ? 'text' : sequence
-    default:
+    case 'text':
+    case 'osc':
+    case 'string':
       return sequence
   }
 }
