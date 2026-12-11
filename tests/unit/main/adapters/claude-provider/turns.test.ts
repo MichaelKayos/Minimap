@@ -52,11 +52,12 @@ const fake = claudeTurns(fakePrint, policy)
 
 async function events(
   extra: Partial<TurnInput> = {},
-  trigger?: (event: TurnEvent, controller: AbortController) => void
+  trigger?: (event: TurnEvent, controller: AbortController) => void,
+  turns = fake
 ): Promise<TurnEvent[]> {
   const values: TurnEvent[] = []
   const controller = new AbortController()
-  for await (const event of fake.startTurn({ ...input, deadline: Date.now() + 10_000, ...extra }, controller.signal)) {
+  for await (const event of turns.startTurn({ ...input, deadline: Date.now() + 10_000, ...extra }, controller.signal)) {
     values.push(event)
     trigger?.(event, controller)
   }
@@ -131,15 +132,34 @@ it('liest nur Freigaberegeln und verweigert umgedeutete oder verwaltete Regeln',
     const settings = claudeTurnSettings({ claudeDir: () => home, managedSettingsDir: () => managed })
     expect(await settings.available()).toBe(true)
     const file = join(home, 'settings.json')
+    const permissions = {
+      allow: ['Read'],
+      deny: ['Bash'],
+      blockReadsOutsideWorkingDirectories: true,
+      blockWritesOutsideWorkingDirectories: true
+    }
     await writeFile(
       file,
       JSON.stringify({
-        permissions: { allow: ['Read'], deny: ['Bash'] },
+        permissions,
         env: { ANTHROPIC_API_KEY: 'ersatz' },
         apiKeyHelper: 'ersatz'
       })
     )
-    expect(await settings.permissions()).toEqual({ allow: ['Read'], deny: ['Bash'] })
+    expect(await settings.permissions()).toEqual(permissions)
+    const result = (await events({ capabilityProfile: 'full' }, undefined, claudeTurns(fakePrint, settings))).at(-1)
+    if (result?.kind !== 'result' || result.decision.kind !== 'reply') throw new Error('Antwort erwartet')
+    expect(JSON.parse(result.decision.body)).toMatchObject({
+      mode: 'dontAsk',
+      settings: { disableAllHooks: true, permissions },
+      badEnv: false
+    })
+    await writeFile(file, JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: 'true' } }))
+    expect(await settings.permissions()).toBeUndefined()
+    await writeFile(file, JSON.stringify({ permissions, sandbox: { enabled: true } }))
+    expect(await settings.permissions()).toBeUndefined()
+    await writeFile(file, JSON.stringify({ permissions, sandbox: { enabled: false } }))
+    expect(await settings.permissions()).toEqual(permissions)
     await writeFile(file, JSON.stringify({ permissions: { deny: ['Read(/secret)'] } }))
     expect(await settings.permissions()).toBeUndefined()
     await writeFile(join(managed, 'managed-settings.json'), '{}')

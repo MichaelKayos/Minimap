@@ -1,12 +1,22 @@
 import { lstat, readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { safeParse, array, object, optional, pipe, string, maxLength, union, literal } from 'valibot'
+import { safeParse, array, object, optional, pipe, string, maxLength, union, literal, boolean } from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { HostPlatform } from '../../ports/host-platform'
 
 const rules = optional(array(pipe(string(), maxLength(2048))))
 const userPolicy = object({
-  permissions: optional(object({ allow: rules, ask: rules, deny: rules }))
+  // Eine aktive Sandbox darf durch das Auslassen der übrigen Einstellungen nicht entfallen.
+  sandbox: optional(object({ enabled: literal(false) })),
+  permissions: optional(
+    object({
+      allow: rules,
+      ask: rules,
+      deny: rules,
+      blockReadsOutsideWorkingDirectories: optional(boolean()),
+      blockWritesOutsideWorkingDirectories: optional(boolean())
+    })
+  )
 })
 
 type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'> & Partial<Pick<HostPlatform, 'shellVariables'>>
