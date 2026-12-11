@@ -374,9 +374,11 @@ describe('TicketDetails: Schalter „Worktree“ neben dem Start (worktree-manag
     ]
     await flushPromises()
     const toggle = wrapper.get('footer button.worktree-switch')
-    expect(toggle.text()).toBe('alpha-02')
+    // Mit dem Zustand des Worktrees wie im Reiter (worktree-management/20).
+    expect(toggle.get('.switch-name').text()).toBe('alpha-02')
+    expect(toggle.get('.switch-state').text()).toBe('· sauber')
     expect(toggle.attributes('aria-pressed')).toBe('true')
-    expect(toggle.attributes('aria-label')).toBe('Worktree alpha-02')
+    expect(toggle.attributes('aria-label')).toBe('Worktree alpha-02 · sauber')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-pressed')).toBe('false')
     expect(toggle.text()).toBe('Worktree')
