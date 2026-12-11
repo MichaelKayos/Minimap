@@ -26,7 +26,7 @@ export type AttachSessionResult = { ok: true; attached: boolean } | { ok: false;
 /** Die Verbindung des Fensters. Dieselbe Session kann nacheinander mehrere davon haben. */
 export interface TerminalConnection {
   sessionId: SessionId
-  connection?: number
+  connection?: string
 }
 
 /** Ausgabe aus dem Terminal einer Session. */

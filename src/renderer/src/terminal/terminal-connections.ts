@@ -4,10 +4,9 @@ import { reconnects } from '../sessions/reconnect'
 
 type ConnectionEnd = 'ignore' | 'stopped' | 'exited' | 'failed' | { retry: true; notify: boolean }
 
-/** Jede Instanz eines Terminals hat im Fenster eine einmalige Verbindung. Ein Ende zählt nur einmal. */
+/** Jede Instanz hat auch nach dem Laden einer neuen Seite eine eigene Verbindung. Ein Ende zählt nur einmal. */
 export function terminalConnections() {
-  let last = 0
-  const active = new Map<SessionId, { id: number; ended: boolean }>()
+  const active = new Map<SessionId, { id: string; ended: boolean }>()
   const reconnectedAt = new Map<SessionId, number>()
   let notified = false
 
@@ -24,8 +23,8 @@ export function terminalConnections() {
   }
 
   return {
-    open(sessionId: SessionId): number {
-      const id = ++last
+    open(sessionId: SessionId): string {
+      const id = crypto.randomUUID()
       active.set(sessionId, { id, ended: false })
       return id
     },

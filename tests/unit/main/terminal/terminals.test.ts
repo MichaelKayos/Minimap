@@ -251,16 +251,17 @@ it('meldet den Verlust als PtyExit mit der Verbindung des Attach', async () => {
   const ptys = fakePtyPort()
   const owner = fakePage(pageId())
   const target = { id: sid('verloren-test'), attachId: checkedAttachId('abc'), cwd: '' }
+  const connection = '8a026697-4db4-464b-a724-0ee952e9c75a'
   current = { platform, port: ptys.port, log }
   await terminals.attachSession(target.id, { cols: 80, rows: 24 }, owner, {
-    connection: 17,
+    connection,
     lookUp: async () => target.attachId,
     check: async () => target
   })
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, {
     sessionId: 'verloren-test',
-    connection: 17,
+    connection,
     exit: { kind: 'host-lost' }
   })
 })

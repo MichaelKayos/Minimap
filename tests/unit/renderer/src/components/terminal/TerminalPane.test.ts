@@ -158,7 +158,7 @@ describe('TerminalPane: verspätetes Anhängen', () => {
     await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
     const connection = api.terminal.attach.mock.calls[0]![0].connection!
 
-    api.emitFor('terminal.data', sessionId, { sessionId, connection: connection - 1, data: 'alt' })
+    api.emitFor('terminal.data', sessionId, { sessionId, connection: crypto.randomUUID(), data: 'alt' })
     api.emitFor('terminal.data', sessionId, { sessionId, connection, data: 'aktuell' })
 
     expect(xterm.instances[0]!.written).toEqual(['aktuell'])

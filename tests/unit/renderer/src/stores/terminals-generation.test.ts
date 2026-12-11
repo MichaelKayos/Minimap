@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { RECONNECT_AGAIN_AFTER_MS } from '@src/renderer/src/sessions/reconnect'
+import { terminalConnections } from '@src/renderer/src/terminal/terminal-connections'
 import { sid } from '@tests/fakes/session-id'
 import { session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
@@ -37,7 +38,7 @@ it('nach erneutem Verbinden zählt nur das erste Ende der aktuellen Verbindung',
     await terminals.open(sessionId)
     const old = terminals.connections.open(sessionId)
     const current = terminals.connections.open(sessionId)
-    const lost = (connection: number) =>
+    const lost = (connection: string) =>
       api.emitFor('terminal.exit', sessionId, { sessionId, connection, exit: { kind: 'host-lost' } })
 
     lost(old)
@@ -50,4 +51,14 @@ it('nach erneutem Verbinden zählt nur das erste Ende der aktuellen Verbindung',
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('die erste Verbindung einer neu geladenen Seite kennt keine Ereignisse der alten', () => {
+  const sessionId = sid('s')
+  const old = terminalConnections().open(sessionId)
+  const current = terminalConnections()
+  const connection = current.open(sessionId)
+
+  expect(current.current({ sessionId, connection: old })).toBe(false)
+  expect(current.current({ sessionId, connection })).toBe(true)
 })

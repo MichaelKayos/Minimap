@@ -44,7 +44,7 @@ const attachResult = schemaOf<AttachSessionResult>()(
   ])
 )
 
-const connection = v.exactOptional(requestId)
+const connection = v.exactOptional(v.pipe(v.string(), v.uuid()))
 const terminalExit = schemaOf<TerminalExit>()(
   v.object({ sessionId, connection, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
 )

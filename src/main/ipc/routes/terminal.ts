@@ -53,7 +53,7 @@ const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages()
  * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
  */
 function attach(
-  { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: number },
+  { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: string },
   asking: Page,
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {

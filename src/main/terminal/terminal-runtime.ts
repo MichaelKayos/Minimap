@@ -34,7 +34,7 @@ export interface Runtime {
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
   owner: Page
   /** Die Verbindung des Renderers, der dieses Attach bestellt hat. */
-  connection?: number | undefined
+  connection?: string | undefined
   /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
   timings?: TerminalTimings
   /** Claude läuft direkt als Wurzel der PTY, ohne Shell-Wrapper. */
@@ -202,7 +202,7 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
 export function openAttachPty(
   { platform, pty: ptyPort, log }: PtyParts,
   session: AttachTarget,
-  { pty: id, size, connection }: { pty: number; size: TerminalSize; connection?: number | undefined },
+  { pty: id, size, connection }: { pty: number; size: TerminalSize; connection?: string | undefined },
   owner: Page,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
