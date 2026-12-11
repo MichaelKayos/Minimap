@@ -15,7 +15,9 @@ import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { cleanable, folderRemovable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { useWorktreeOffers } from '../../composables/use-worktree-offers'
+import { heldLabels } from '../../sessions/worktree-offers'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
@@ -40,6 +42,7 @@ const sessions = useSessionsStore()
 const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
 const view = useViewStore()
+const offersOf = useWorktreeOffers()
 const list = useTemplateRef('list')
 const search = useTemplateRef('search')
 const query = ref('')
@@ -74,8 +77,6 @@ const visibleKeys = computed(() => [
 ])
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
-/** Was läuft, steht im Raster; beendete nicht. */
-const runningIn = (path: string): Session[] => sessionsIn(sessions.inRaster, path)
 const featureTitle = (id: string): string | undefined => workflow.features.find((one) => one.id === id)?.title
 
 /** Die offene Ansicht als Schlüssel; sonst keine. */
@@ -180,16 +181,19 @@ const menuItems = computed<MenuItem[]>(() => {
   const worktree = menuWorktree.value
   if (!worktree) return []
   const { path } = worktree
+  // Gesperrt mit dem Wort, warum; neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (worktree-management/18).
+  const offers = offersOf(worktree)
   const state: WorktreeMenuState = {
     host: api.host.id,
     missing: worktree.state?.kind === 'missing',
     merged: worktree.state?.kind === 'merged',
-    cleanable: cleanable(worktree, runningIn(path), store.openShellsIn(path)),
+    cleanable: offers.cleanUp === 'offered',
+    mergedElsewhere: offers.cleanUp === 'elsewhere',
     removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
-    folderRemovable: folderRemovable(worktree, runningIn(path), store.openShellsIn(path)),
+    folderRemovable: offers.remove === 'offered',
     offers: store.offers
   }
-  return toMenuItems(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), {
+  return toMenuItems(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), {
     'worktree-open-folder': () => void store.openFolder(path),
     'worktree-open-terminal': () => store.openShell(path),
     'worktree-copy-path': () => store.copyPath(path),
@@ -201,7 +205,12 @@ const menuItems = computed<MenuItem[]>(() => {
 })
 
 const offerCleanUp = (worktree: WorktreeView): boolean =>
-  store.offers.cleanUp && cleanable(worktree, runningIn(worktree.path), store.openShellsIn(worktree.path))
+  store.offers.cleanUp && offersOf(worktree).cleanUp === 'offered'
+/** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
+const cleanUpHeld = (worktree: WorktreeView): string => {
+  const offers = offersOf(worktree)
+  return offers.cleanUp === 'blocked' ? offers.held : ''
+}
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -255,6 +264,7 @@ defineExpose({ focusList })
               :active="activeKey === worktree.path"
               :current="currentKey === worktree.path"
               :offer-clean-up="offerCleanUp(worktree)"
+              :clean-up-held="cleanUpHeld(worktree)"
               @open="open(worktree.path)"
               @open-session="emit('open-session', $event)"
               @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"

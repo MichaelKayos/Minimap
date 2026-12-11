@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import type { WorktreeView } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
 import { worktreeStateWord } from '../../sessions/worktree-facts'
+import { mergedElsewhereWord } from '../../sessions/worktree-offers'
 import { ownerParts } from '../../sessions/worktree-list'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 
@@ -19,7 +20,8 @@ const props = defineProps<{
 const t = useMessages()
 const workflow = useWorkflowStateStore()
 
-const state = computed(() => worktreeStateWord(props.worktree?.state))
+/** Neben der Basis: „zusammengeführt in main · Hauptordner auf feature-x“ (worktree-management/18, Q39). */
+const state = computed(() => mergedElsewhereWord(props.worktree) ?? worktreeStateWord(props.worktree?.state))
 const missing = computed(() => props.worktree?.state?.kind === 'missing')
 const owner = computed(() =>
   props.worktree

@@ -15,9 +15,9 @@ import type { SessionStatus } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
-import { cleanable, folderRemovable, sessionsIn } from '../../sessions/worktree-list'
+import { useWorktreeOffers } from '../../composables/use-worktree-offers'
+import { withHeld } from '../../sessions/worktree-offers'
 import { useGitBranchStore } from '../../stores/git-branch'
-import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore } from '../../stores/worktrees'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
@@ -37,7 +37,7 @@ const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
 
 const t = useMessages()
 const store = useWorktreesStore()
-const sessions = useSessionsStore()
+const offersOf = useWorktreeOffers()
 const gitBranch = useGitBranchStore()
 const heading = useTemplateRef('heading')
 const actions = useSidebarActions()
@@ -48,27 +48,23 @@ const missing = computed(() => worktree.value?.state?.kind === 'missing')
 const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : (worktree.value?.branch ?? '')))
 /** Ein fehlender oder schon zusammengeführter Worktree hat nichts zusammenzuführen. */
 const showMerge = computed(() => props.path !== null && !missing.value && worktree.value?.state?.kind !== 'merged')
-const offerCleanUp = computed(
-  () =>
-    store.offers.cleanUp &&
-    !!worktree.value &&
-    cleanable(
-      worktree.value,
-      sessionsIn(sessions.inRaster, worktree.value.path),
-      store.openShellsIn(worktree.value.path)
-    )
+/**
+ * „Aufräumen“ und „Worktree entfernen …“ (worktree-management/11, 17, 18): angeboten,
+ * gesperrt mit dem Wort, warum („Aufräumen · 1 Session läuft“), oder gar nicht;
+ * neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (Q39).
+ */
+const offers = computed(() => (worktree.value ? offersOf(worktree.value) : undefined))
+const cleanUpShown = computed(
+  () => store.offers.cleanUp && (offers.value?.cleanUp === 'offered' || offers.value?.cleanUp === 'blocked')
 )
+/** Gesperrt steht „Worktree entfernen …“ im Kopf nur, wo es „Aufräumen“ ersetzt; sonst bleibt der Kopf ruhig. */
+const removeShown = computed(
+  () =>
+    offers.value?.remove === 'offered' || (offers.value?.remove === 'blocked' && offers.value.cleanUp === 'elsewhere')
+)
+const label = (text: string, offer: string | undefined): string =>
+  offer === 'blocked' ? withHeld(text, offers.value?.held ?? '') : text
 const folder = computed(() => props.path ?? props.environmentPath)
-/** „Worktree entfernen …“ bei „sauber“ und „n Commits voraus“ ohne laufende Session (worktree-management/17). */
-const offerRemove = computed(
-  () =>
-    !!worktree.value &&
-    folderRemovable(
-      worktree.value,
-      sessionsIn(sessions.inRaster, worktree.value.path),
-      store.openShellsIn(worktree.value.path)
-    )
-)
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -109,11 +105,23 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         <button type="button" class="button" :disabled="missing || !store.offers.shell" @click="store.openShell(path)">
           {{ t.sidebar.worktreeList.menu.openTerminal }}
         </button>
-        <button v-if="offerCleanUp && path !== null" type="button" class="button" @click="store.cleanUp(path)">
-          {{ t.sidebar.worktreeList.cleanUp }}
+        <button
+          v-if="cleanUpShown && path !== null"
+          type="button"
+          class="button"
+          :disabled="offers?.cleanUp !== 'offered'"
+          @click="store.cleanUp(path)"
+        >
+          {{ label(t.sidebar.worktreeList.cleanUp, offers?.cleanUp) }}
         </button>
-        <button v-if="offerRemove && path !== null" type="button" class="button" @click="store.removeWorktree(path)">
-          {{ t.sidebar.worktreeList.menu.removeWorktree }}
+        <button
+          v-if="removeShown && path !== null"
+          type="button"
+          class="button"
+          :disabled="offers?.remove !== 'offered'"
+          @click="store.removeWorktree(path)"
+        >
+          {{ label(t.sidebar.worktreeList.menu.removeWorktree, offers?.remove) }}
         </button>
       </div>
     </div>

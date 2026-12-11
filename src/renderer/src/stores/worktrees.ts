@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
-import type { CleanUpReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
+import type { CleanUpReason, DeleteBranchReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
 import type { RemoveWorktreeReason } from '../../../shared/git/worktree-remove'
 import { promptForWorktree } from '../../../shared/git/worktree-agent'
 import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
-import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
+import { worktreeName, type WorktreeSupport, type WorktreeView } from '../../../shared/git/worktrees'
+import type { SessionId } from '../../../shared/brands'
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
 import { sessionLookup } from '../../../shared/workflow/board'
 import { followOnce } from '../composables/use-followers'
@@ -192,19 +193,59 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /**
-   * Nach der Rückfrage: Worktree und Branch entfernen. `undefined`: erledigt,
-   * die Rückfrage schließt; sonst der Grund für die Rückfrage, mit Git's
-   * erster Zeile, wenn es das Entfernen verweigerte (worktree-management/17).
+   * Nach der Rückfrage: die freien Sessions `end` beenden (Q38), Worktree und
+   * Branch entfernen. `undefined`: erledigt, die Rückfrage schließt mit der
+   * Meldung „<name> aufgeräumt“ (worktree-management/18); sonst der Grund für
+   * die Rückfrage, mit Git's erster Zeile, wenn es verweigerte (worktree-management/17).
    */
-  async function confirmCleanUp(path: string): Promise<GitRefusal<CleanUpReason> | undefined> {
+  async function confirmCleanUp(
+    path: string,
+    end: readonly SessionId[] = []
+  ): Promise<GitRefusal<CleanUpReason> | undefined> {
+    return settle(
+      'Worktree aufräumen',
+      () => api.git.cleanUp({ path, end: [...end] }),
+      () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
+    )
+  }
+
+  /**
+   * Fragt den Hauptprozess und schließt bei Erfolg mit `done`; sonst der Grund,
+   * ein Fehler unterwegs als `git` (worktree-management/18).
+   */
+  async function settle<Reason extends string>(
+    label: string,
+    ask: () => Promise<{ ok: true } | ({ ok: false } & GitRefusal<Reason>)>,
+    done: () => void
+  ): Promise<GitRefusal<Reason | 'git'> | undefined> {
     try {
-      const done = await api.git.cleanUp({ path })
-      if (done.ok) closeCleanUp()
-      return done.ok ? undefined : done
+      const answer = await ask()
+      if (!answer.ok) return answer
+      done()
+      return undefined
     } catch (error) {
-      reportError('Worktree aufräumen', error)
+      reportError(label, error)
       return { reason: 'git' }
     }
+  }
+
+  /** Schließt die Rückfrage und sagt, was geschah (worktree-management/18). */
+  function finish(close: () => void, notice: string): void {
+    close()
+    notices.showNotice(notice)
+  }
+
+  /**
+   * „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur `branch -d`.
+   * `undefined`: gelöscht, das Aufräumen ist fertig, die Rückfrage schließt mit
+   * „<name> aufgeräumt“; sonst der Grund, mit Git's erster Zeile.
+   */
+  async function deleteKeptBranch(path: string, branch: string): Promise<GitRefusal<DeleteBranchReason> | undefined> {
+    return settle(
+      'Branch nach dem Aufräumen löschen',
+      () => api.git.deleteKeptBranch({ branch }),
+      () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
+    )
   }
 
   /** Der Worktree, dessen Rückfrage „Worktree entfernen …“ offen ist (worktree-management/17). */
@@ -219,16 +260,16 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     removingWorktree.value = undefined
   }
 
-  /** Nach der Rückfrage: nur den Ordner entfernen. `undefined`: erledigt, sonst der Grund (wie `confirmCleanUp`). */
-  async function confirmRemoveWorktree(path: string): Promise<GitRefusal<RemoveWorktreeReason> | undefined> {
-    try {
-      const done = await api.git.removeWorktree({ path })
-      if (done.ok) closeRemoveWorktree()
-      return done.ok ? undefined : done
-    } catch (error) {
-      reportError('Worktree entfernen', error)
-      return { reason: 'git' }
-    }
+  /** Nach der Rückfrage: nur den Ordner entfernen. `undefined`: erledigt, „<name> entfernt“; sonst der Grund (wie `confirmCleanUp`). */
+  async function confirmRemoveWorktree(
+    path: string,
+    end: readonly SessionId[] = []
+  ): Promise<GitRefusal<RemoveWorktreeReason> | undefined> {
+    return settle(
+      'Worktree entfernen',
+      () => api.git.removeWorktree({ path, end: [...end] }),
+      () => finish(closeRemoveWorktree, m().sidebar.worktreeList.removeWorktreeDialog.done(worktreeName(path)))
+    )
   }
 
   /** „Eintrag entfernen …“ bei „fehlt“ (Q30): Die Rückfrage nennt alle verwaisten Einträge, nicht nur diesen. */
@@ -475,6 +516,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     cleaning,
     closeCleanUp,
     confirmCleanUp,
+    deleteKeptBranch,
     removingWorktree,
     removeWorktree,
     closeRemoveWorktree,
