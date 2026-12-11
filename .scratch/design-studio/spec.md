@@ -84,3 +84,7 @@ Betroffen: Q7 und Q14 (Session-Bezug lokal, N14), Q9 (N13), Q10 (Terminal-Weg bl
 ## Tickets
 
 [issues/](issues/)
+
+## Clickdummy
+
+Runde 2 am 2026-12-11 abgenommen ([Clickdummy](prototype/design-studio/clickdummy.html), [README](prototype/design-studio/README.md)). Er zeigt Q1–Q22 und N1–N15; bei 700 px liegt die rechte Leiste über der Seite.
