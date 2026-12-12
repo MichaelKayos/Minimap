@@ -16,6 +16,8 @@ export type GitFiles = GitFacts
 export interface WorktreeFiles extends Pick<GitFacts, 'kind'> {
   /** Der Pfad ohne Verknüpfungen; nichts, wenn es ihn nicht gibt. */
   realPath(path: string): Promise<string | undefined>
+  /** Die Identität desselben Ordners bleibt über Umbenennungen seiner Dateien erhalten. */
+  directoryId(path: string): Promise<string | undefined>
   /**
    * Kopiert eine Datei in den Worktree `root`, etwa die Datei des Tickets in
    * einen neuen Worktree (worktree-management/04); legt fehlende Ordner an und

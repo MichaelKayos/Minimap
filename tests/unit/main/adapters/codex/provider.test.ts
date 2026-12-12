@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest'
 import * as v from 'valibot'
 import { nativeOpen, nativeStart, nativeAnswer } from '@src/shared/sessions/native-provider'
 import { applyNativeEvent, nativeEvent, type NativeEvent } from '@src/shared/sessions/native-session'
+import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { createNativeSessions } from '@src/main/sessions'
 import { createCodex } from '@src/main/adapters/codex/provider'
 import type { Pipe } from '@src/main/adapters/codex/process'
@@ -252,7 +253,8 @@ it('führt Text und bestätigtes Ende im selben Eintrag des nativen Registers', 
         change(undefined)
       }
     },
-    provider
+    provider,
+    fakeNativeFolders()
   )
   const opened = await sessions.open(open.cwd)
   if ('reason' in opened) throw Error(opened.reason)
