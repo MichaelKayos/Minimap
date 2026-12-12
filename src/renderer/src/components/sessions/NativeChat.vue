@@ -15,6 +15,7 @@ import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import NativeDecision from './NativeDecision.vue'
 import NativeContext from './NativeContext.vue'
 import NativeOptions from './NativeOptions.vue'
+import SplitSessionButton from './SplitSessionButton.vue'
 import NativeActivity from './NativeActivity.vue'
 import NativeReview from './NativeReview.vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
@@ -104,6 +105,7 @@ async function copy(id: string, text: string) {
         status ? messages.status.session[status] : t.loading
       }}</span>
       <NativeContext v-if="snapshot" :snapshot="snapshot" :draft="draft" :cwd="cwd" />
+      <SplitSessionButton :pane="pane" />
       <MaximizeButton :pane="pane" />
       <PaneCloseButton :pane="pane" :show-close="view.isSplit" @close="terminals.closePane(pane)" />
     </header>
