@@ -41,16 +41,16 @@ export function cardTitle(
 }
 
 /**
- * Die Zeile über den Knöpfen: das Gewählte, sonst „nichts verfügbar“ oder „wähle“;
- * ohne Einträge nichts, dort sagt es schon der leere Zustand.
+ * Die Zeile über den Knöpfen: das Gewählte, oder dass nichts verfügbar ist. Vor der Wahl
+ * bleibt sie leer: Die Karten sagen selbst, dass man eine wählt. Ohne Einträge sagt es
+ * schon der leere Zustand.
  */
 export function selectionLine(
   state: { selectedTitle: string | undefined; cannotChoose: boolean; nothingToChoose: boolean; noItems: boolean },
-  words: { selected: (title: string) => string; noneAvailable: string; chooseItem: string }
+  words: { selected: (title: string) => string; noneAvailable: string }
 ): string {
   if (!state.cannotChoose && state.selectedTitle) return words.selected(state.selectedTitle)
-  if (state.noItems) return ''
-  return state.nothingToChoose ? words.noneAvailable : words.chooseItem
+  return state.nothingToChoose && !state.noItems ? words.noneAvailable : ''
 }
 
 /** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */

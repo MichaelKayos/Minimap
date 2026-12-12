@@ -190,6 +190,11 @@
   font-size: var(--text-s);
 }
 
+/* Vor der Wahl steht nichts darin: keine leere Zeile über den Knöpfen. */
+.selection:empty {
+  display: none;
+}
+
 .sides {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

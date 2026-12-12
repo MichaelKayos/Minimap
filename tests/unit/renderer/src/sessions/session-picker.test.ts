@@ -86,12 +86,12 @@ describe('Grund einer gesperrten Karte', () => {
 })
 
 describe('Zeile über den Seiten-Knöpfen', () => {
-  const words = { selected: (title: string) => `Gewählt: ${title}`, noneAvailable: 'Nichts frei', chooseItem: 'Wähle' }
+  const words = { selected: (title: string) => `Gewählt: ${title}`, noneAvailable: 'Nichts frei' }
   const state = { selectedTitle: undefined, cannotChoose: true, nothingToChoose: false, noItems: false }
 
-  it('nennt das Gewählte, wenn es sich wählen lässt', () => {
+  it('nennt das Gewählte, wenn es sich wählen lässt, und bleibt sonst leer', () => {
     expect(selectionLine({ ...state, selectedTitle: 'A', cannotChoose: false }, words)).toBe('Gewählt: A')
-    expect(selectionLine({ ...state, selectedTitle: 'A' }, words)).toBe('Wähle')
+    expect(selectionLine({ ...state, selectedTitle: 'A' }, words)).toBe('')
   })
   it('sagt ohne freie Einträge „nichts frei“ und ohne Einträge nichts', () => {
     expect(selectionLine({ ...state, nothingToChoose: true }, words)).toBe('Nichts frei')

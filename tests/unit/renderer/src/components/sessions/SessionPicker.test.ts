@@ -85,7 +85,7 @@ describe('SessionPicker', () => {
 
   it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/56)', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
-    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
+    expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper)).toHaveLength(4)
     wrapper.unmount()
   })
@@ -266,7 +266,7 @@ describe('SessionPicker', () => {
 
   it('nennt die Wahl im Fuß des Dialogs und gibt die Seiten frei', async () => {
     const { wrapper } = mountPicker()
-    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
+    expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
     await card(wrapper, 'other').trigger('click')
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
