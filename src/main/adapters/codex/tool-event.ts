@@ -1,10 +1,11 @@
 import * as v from 'valibot'
-import { actionId, subject, tool } from '../../../shared/sessions/native-values'
+import { actionId, subject, tool, cwd } from '../../../shared/sessions/native-values'
 
 const command = v.object({
   id: actionId,
   type: v.literal('commandExecution'),
   command: subject,
+  cwd: v.optional(cwd),
   status: v.string(),
   exitCode: v.nullish(v.pipe(v.number(), v.safeInteger())),
   aggregatedOutput: v.nullish(v.string())
@@ -13,11 +14,19 @@ const files = v.object({
   id: actionId,
   type: v.literal('fileChange'),
   status: v.string(),
-  changes: v.array(v.object({ path: subject, diff: v.string() }))
+  changes: v.array(
+    v.object({
+      path: subject,
+      diff: v.string(),
+      kind: v.optional(v.object({ type: v.string(), move_path: v.nullish(subject), movePath: v.nullish(subject) }))
+    })
+  )
 })
 type Tool = v.InferOutput<typeof tool>
 function status(value: string): Tool['status'] {
   switch (value) {
+    case 'interrupted':
+    case 'skipped':
     case 'declined':
     case 'completed':
     case 'failed':
@@ -39,6 +48,7 @@ export function toolEvents(item: unknown): Tool[] {
       target: data.command,
       status: status(data.status)
     }
+    if (data.cwd) event.cwd = data.cwd
     if (data.exitCode != null) event.exitCode = data.exitCode
     if (data.aggregatedOutput != null) {
       const text = data.aggregatedOutput.slice(0, 65536)
@@ -53,7 +63,12 @@ export function toolEvents(item: unknown): Tool[] {
   return data.changes.map((change) => ({
     action: 'file',
     actionId: data.id,
-    target: change.path,
+    target: change.kind?.move_path ?? change.kind?.movePath ?? change.path,
+    ...(change.kind?.type === 'delete'
+      ? { change: 'deleted' as const }
+      : change.kind?.move_path || change.kind?.movePath
+        ? { change: 'renamed' as const }
+        : {}),
     status: state,
     provenance: state === 'completed' ? 'provider' : 'proposal',
     diff: {

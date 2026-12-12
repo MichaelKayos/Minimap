@@ -4,6 +4,7 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { sessionId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AppData } from '../ports/app-data'
 import { nativeOverview } from './native-overview'
@@ -29,7 +30,8 @@ function restored(entry: NativeEntry) {
 export function createNativeSessions(
   data: Pick<AppData, 'readChecked' | 'update'>,
   provider: NativeAgentProvider,
-  folders: NativeFolders
+  folders: NativeFolders,
+  files?: Pick<EnvironmentFiles, 'readText'>
 ) {
   let loaded: NativeReply<Registry> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -58,7 +60,7 @@ export function createNativeSessions(
     for (const entry of read.value)
       value.set(
         entry.conversation.snapshot.sessionId,
-        new NativeConversation(restored(entry), provider, save, folders, overview.changed)
+        new NativeConversation(restored(entry), provider, save, folders, overview.changed, files)
       )
     loaded = { value }
     return loaded
@@ -120,7 +122,8 @@ export function createNativeSessions(
       provider,
       save,
       folders,
-      overview.changed
+      overview.changed,
+      files
     )
     item.attach(snapshot)
     all.value.set(id, item)

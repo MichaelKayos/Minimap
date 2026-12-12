@@ -66,6 +66,15 @@ const reference = v.variant('kind', [
   v.strictObject({ kind: v.literal('file'), entry: filledEntry }),
   v.strictObject({ kind: v.literal('lines'), entry: filledEntry, from: line, to: line }),
   v.strictObject({ kind: v.literal('quote'), text: subject }),
+  v.strictObject({
+    kind: v.literal('review-line'),
+    sequence,
+    entry: filledEntry,
+    side: v.picklist(['source', 'diff']),
+    version: identifier,
+    line,
+    text: v.pipe(v.string(), v.maxLength(4096))
+  }),
   v.strictObject({ kind: v.literal('skill'), id: identifier })
 ])
 export const message = {

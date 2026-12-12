@@ -56,6 +56,13 @@ export function useNativeStream(threadId: string) {
   )
   const rows = shallowReactive<Row[]>([])
   let messageId: string | undefined
+  let cwd: Extract<NativeEvent, { kind: 'started' }>['config']['cwd'] | undefined
+  function activity(event: NativeEvent) {
+    if (event.kind === 'started') cwd = event.config.cwd
+    if (event.kind === 'started') return
+    if (event.kind === 'tool' && !event.tool.cwd && cwd) event = { ...event, tool: { ...event.tool, cwd } }
+    rows.push({ id: 'e' + event.sequence, kind: 'event', event })
+  }
   function append(event: NativeEvent) {
     if (event.kind === 'text-delta') {
       if (!messageId) {
@@ -70,12 +77,12 @@ export function useNativeStream(threadId: string) {
     messageId = undefined
     if (event.kind === 'started') push({ type: EventType.RUN_STARTED, threadId, runId: event.runId })
     if (event.kind === 'completed') push({ type: EventType.RUN_FINISHED, threadId, runId: event.runId })
-    if (event.kind !== 'started' && event.kind !== 'resolved')
-      rows.push({ id: 'e' + event.sequence, kind: 'event', event })
+    activity(event)
   }
 
   function reset(history: InferOutput<typeof conversation>['history']) {
     rows.length = 0
+    cwd = undefined
     messageId = undefined
     const messages: Message[] = []
     for (const turn of history) {
@@ -91,8 +98,7 @@ export function useNativeStream(threadId: string) {
             messages.push({ id, role: 'assistant', content: event.text })
             rows.push({ id, kind: 'assistant' })
           }
-        } else if (event.kind !== 'started' && event.kind !== 'resolved')
-          rows.push({ id: 'e' + event.sequence, kind: 'event', event })
+        } else activity(event)
       }
     }
     push({ type: EventType.MESSAGES_SNAPSHOT, messages })
