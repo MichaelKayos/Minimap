@@ -114,6 +114,8 @@ export function routeNative(
     interrupt: (input, page) => run(page, input.sessionId, (item) => item.interrupt(input)),
     answer: (input, page) => run(page, input.sessionId, (item) => item.answer(input)),
     close: (id, page) => run(page, id, (item) => item.close()),
+    files: (id, page) => run(page, id, (item) => item.files()),
+    skills: (id, page) => run(page, id, (item) => item.skills()),
     review: ({ sessionId, sequence }, page) => run(page, sessionId, (item) => item.review(sequence)),
     snapshot: (id, page) =>
       run(page, id, (item) => {

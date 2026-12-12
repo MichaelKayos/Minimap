@@ -25,6 +25,8 @@ export function nextOptions(data: NativeCapabilities, previous?: NativeDraft['op
 
 export function referenceLabel(reference: NativeDraft['references'][number]): string {
   switch (reference.kind) {
+    case 'attachment':
+      return reference.name
     case 'skill':
       return reference.id
     case 'file':
