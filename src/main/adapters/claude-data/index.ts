@@ -4,7 +4,7 @@
  * `sessions/<PID>.json`, `jobs/<ID>/state.json`, Einstellungen). Geschrieben
  * wird nur der Titel, über das SDK.
  */
-import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
+import { archiveSession, getSessionInfo, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
 import { absolutePath, sessionIdFrom, type SessionId } from '../../../shared/brands'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
@@ -41,10 +41,12 @@ type ListedSession = Omit<LocatedSession, 'cwd' | 'sessionId'> & { sessionId: st
 /** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
 interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSession'> {
   listSessions(): Promise<ListedSession[]>
+  getSessionInfo(sessionId: SessionId): Promise<ListedSession | undefined>
 }
 
 const agentSdk: SessionStore = {
   listSessions: () => timeOperation('sdk.listSessions', () => listSessions()),
+  getSessionInfo: (id) => timeOperation('sdk.getSessionInfo', () => getSessionInfo(id)),
   renameSession: (sessionId, title, dir) =>
     inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
   archiveSession: (sessionId, dir) =>
@@ -75,10 +77,13 @@ export function claudeData(
   store: SessionStore = agentSdk
 ): ClaudeData {
   let cwdOf: ReturnType<typeof transcriptCwds> | undefined
+  const locate = (rows: ListedSession[]) => located(rows, (cwdOf ??= transcriptCwds(places.claudeDir())))
   return {
-    async listSessions() {
-      cwdOf ??= transcriptCwds(places.claudeDir())
-      return located(await store.listSessions(), cwdOf)
+    listSessions: async () => locate(await store.listSessions()),
+    async getSessionInfo(id) {
+      const info = await store.getSessionInfo(id)
+      if (info?.sessionId !== id) return undefined
+      return (await locate([info]))[0]
     },
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
     archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),

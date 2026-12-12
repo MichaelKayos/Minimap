@@ -1413,9 +1413,19 @@ def validate_run(kb: Path, notes: List[Note], registry: dict, run: str) -> List[
         if manifest.get("completed") in (None, "none"):
             issues.append(Issue(mpath, manifest.line("completed"), "ERROR", "RUN_COMPLETED_DATE",
                                 "status %s requires a completed date" % status))
-        if step != 27:
+        if step == 27:
+            issues.append(Issue(mpath, manifest.line("current_step"), "WARN", "RUN_STEP_LEGACY",
+                                "current_step 27 is the final step of the earlier 27-step procedure; "
+                                "runs finished now build the HTML report (step 27) and end at 28"))
+        elif step != 28:
             issues.append(Issue(mpath, manifest.line("current_step"), "ERROR", "RUN_STEP",
-                                "status %s but current_step is %d, expected 27" % (status, step)))
+                                "status %s but current_step is %d, expected 28" % (status, step)))
+        else:
+            html_path = kb / "html" / ("%s.html" % run)
+            if not html_path.is_file():
+                issues.append(Issue(mpath, manifest.line("current_step"), "ERROR", "RUN_HTML_MISSING",
+                                    "current_step 28 requires the HTML report %s (SOP step 27: "
+                                    "python <skill_root>/scripts/build-html-report.py <kb> --run %s)" % (posix(html_path), run)))
         covered = set(lists["gates_passed"]) | set(lists["gates_waived"])
         if status == "completed":
             for key in ("gates_failed", "agents_failed", "agents_unavailable"):
@@ -1603,7 +1613,9 @@ def validate_entities(notes: List[Note], registry: dict, today: _dt.date, freshn
     groups: Dict[str, List[Note]] = {}
     for ev in evidence_notes:
         ok = ev.get("origin_key")
-        if isinstance(ok, str) and ok != "unknown":
+        # A superseded note is an older capture of the same source (a file at an
+        # earlier commit, a re-captured page): same origin by design, not a repeat.
+        if isinstance(ok, str) and ok != "unknown" and ev.get("status") != "superseded":
             groups.setdefault(ok, []).append(ev)
     for ok in sorted(groups):
         group = sorted(groups[ok], key=lambda n: n.stem)
@@ -1646,9 +1658,15 @@ def collect_research_issues(kb: Path, registry: dict, run: Optional[str], today:
         issues.extend(validate_note_frontmatter(note, registry))
     issues.extend(validate_references(notes, registry, kb))
     issues.extend(validate_entities(notes, registry, today, freshness_days))
+    import cpi_staging  # staging and merge-map checks; imported here because it imports this module
+    issues.extend(cpi_staging.check_repo_origins(notes))
     run = run or latest_run(kb)
     if run:
         issues.extend(validate_run(kb, notes, registry, run))
+        manifest = next((n for n in notes if n.type == "research-run" and n.stem == run), None)
+        step = manifest.get("current_step") if manifest else None
+        if manifest is not None and isinstance(step, str) and step.isdigit() and int(step) >= 11:
+            issues.extend(cpi_staging.check_lead_changes(kb, run, manifest))
     else:
         issues.append(Issue(posix(kb / "runs"), 1, "WARN", "RUN_NONE", "no run folder found; run-level checks skipped"))
     return issues

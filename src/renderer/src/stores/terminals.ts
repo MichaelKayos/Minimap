@@ -573,7 +573,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     takeTyped,
     typeEarly,
     buildEnded,
-    retryAttach,
+    retryAttach(sessionId: SessionId) {
+      if (builds.get(sessionId)?.restartBlocked) api.terminal.reconnect()
+      retryAttach(sessionId)
+    },
     detach,
     open,
     back: backToGrid,

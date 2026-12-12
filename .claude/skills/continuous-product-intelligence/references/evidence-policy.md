@@ -85,6 +85,8 @@ Two pieces of evidence are independent only if they go back to different origina
 6. For interviews, surveys and first-party data without a URL: `interview:<run-id>:<pseudonym>`, `survey:<survey-name>:<date>`, `analytics:<dataset>:<date>`.
 7. For research observations: `observation:<subject>:<object>`, keyed by **what** was observed, not by who observed it or when. `<subject>` is the competitor ID (`CMP-0003`) or `product` for the own product; `<object>` is the capability ID (`CAP-0012`) or, for something that is not a capability, a short slug (`observation:CMP-0003:pricing-tiers`). In staging, an entity without a stable ID yet is written `new-<name>` and the lead rewrites the key at merge. Two observations with the same key are the same origin, whichever perspective or run made them: a later run that repeats an observation **revalidates** the existing evidence note (§8) or supersedes it when the observed state changed; it never adds an origin.
 
+8. For files of the own product repository (source code, docs, tickets, ADRs, changelogs): `repo:<path>`, the path relative to the repository root, without commit or line numbers (`repo:docs/adr/0016-no-git-ui.md`). One file is one origin, whichever perspective read it; the commit belongs in `observed`. The validator warns `RES_REPO_ORIGIN` when an evidence note's `source_url` is a file of the repository named in a baseline but its key is not `repo:<path>`, when a `repo:` key carries a commit or line numbers, or when a `source-code` or `internal-doc` note is keyed `observation:product:`. Behaviour seen in the running product stays an observation (rule 7).
+
 Counting rules:
 
 - Count `independent_sources`, `request_count` and confidence origins by **distinct `origin_key`**, never by evidence notes or URLs.
@@ -95,7 +97,7 @@ Counting rules:
 **`duplicate_of` vs `superseded_by`** on evidence notes:
 
 - `duplicate_of: "[[EV-0012]]"`: this note is a copy of the same original as EV-0012 (same `origin_key`, different URL, e.g. a repost or mirror). Status stays as it is (`current` etc.); the note is kept for traceability and counts zero extra origins. The target must exist. Do not mint a second EV note for the identical URL; update the existing one instead.
-- `superseded_by: "[[EV-0040]]"` with `status: superseded`: the source was replaced by a newer version of itself (a changed pricing page re-captured, a new docs version). The old note keeps what it observed at its date.
+- `superseded_by: "[[EV-0040]]"` with `status: superseded`: the source was replaced by a newer version of itself (a changed pricing page re-captured, a new docs version). The old note keeps what it observed at its date. A file of the own repository read again at a newer commit is the same case: write a new note with the same `repo:<path>` key and supersede the old one; a superseded note is not counted as a repeat of its origin.
 
 ## 6. Significant findings
 
@@ -189,5 +191,5 @@ A **sensitive finding** is a suspected, undisclosed vulnerability or exposure of
 
 - The perspective that finds it records it in its staging file with the attribute `sensitive: true`, one sentence naming the weakness class and location, no exploit steps, payloads, secrets or personal data, and the note that it needs responsible disclosure.
 - Its details (exploit steps, payloads, secrets, personal data) enter no file of the KB, staging files included; the one-sentence description stays in the staging file only, and nothing of the finding enters living notes, evidence notes, reports or the manifest. At merge (SOP step 10) the lead maps each to `dropped: sensitive, withheld` in the merge map, and the quality report holds only the line `N sensitive findings withheld; reported to the user privately.` (N the count).
-- The lead hands the details to the user in the final summary of the run (SOP step 27) as a separate, private item, with the product's security policy or disclosure channel where one is known. Unattended runs print only the same withheld line; a maintainer reads the one-sentence description in the staging file.
+- The lead hands the details to the user in the final summary of the run (SOP step 28) as a separate, private item, with the product's security policy or disclosure channel where one is known. Unattended runs print only the same withheld line; a maintainer reads the one-sentence description in the staging file.
 - Staging files are part of the immutable run record (hashed in the snapshot's `## Files` table, [knowledge-management §11](knowledge-management.md#11-snapshots-and-immutability)) and stay committed, so the one-sentence descriptions stay in the KB. Share the KB only with people who may see them.

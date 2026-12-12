@@ -60,9 +60,14 @@ export interface StartedSession {
   resultAt?: number | undefined
 }
 
-export type TranscriptChange = 'append' | 'metadata' | 'subagents'
+export interface TranscriptChange {
+  sessionId: SessionId
+  kind: 'append' | 'metadata' | 'removed' | 'archive' | 'subagents' | 'ambiguous'
+}
 
 export interface TranscriptIndex {
+  /** Frische Gegenprobe: Für den Zugang genügt die Einzelabfrage des SDK. */
+  canReadSingle(sessionId: SessionId): Promise<boolean>
   /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: SessionId): Promise<TranscriptSummary>
   /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */
@@ -92,7 +97,7 @@ export interface TranscriptIndex {
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: SessionId[]): SessionId[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  historyOf(sessionId: SessionId): Promise<HistoryEntry[]>
+  historyOf(sessionId: SessionId, authorize?: () => Promise<void>): Promise<HistoryEntry[]>
   /**
    * Die kurze ID des Jobs von `claude --bg`, den das Transkript am Anfang nennt.
    * Fehlt bei Sessions außerhalb eines Jobs und in der ersten Runde eines Jobs,
@@ -110,6 +115,8 @@ export interface DesktopArchive {
 }
 
 export interface SessionMetadata {
+  /** Einzelner Eintrag der Session-Liste, wenn er sich schon lesen lässt. */
+  getSessionInfo(sessionId: SessionId): Promise<LocatedSession | undefined>
   /** Schreibt den Titel einer Session. `dir` ist ihr Arbeitsordner. */
   renameSession(sessionId: SessionId, title: string, dir: string): Promise<void>
   /** Archiviert eine Session wie die Desktop-App. `dir` ist ihr Arbeitsordner. */

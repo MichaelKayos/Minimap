@@ -21,7 +21,7 @@ Since then, three things happened outside the KB:
 
 Meanwhile, the community forum is down and the issue tracker rate-limits the research agents.
 
-## The 27 steps
+## The 28 steps
 
 **1. Load configuration.** The lead reads the configuration. It gives the KB path (`docs/research/product-intelligence/`), the freshness limits, `allow_waivers` and `retry_failed_once`. Files changed: none.
 
@@ -156,14 +156,16 @@ Each gets `last_run: "[[RUN-20261001-01]]"`, its `delta`, `last_reviewed: 2026-1
 
 The 4 new notes (EV-0013 to EV-0015 and MS-0002) start their History. The 22 untouched notes keep `last_run: "[[RUN-20260901-01]]"`.
 
-**26. Archive the run.** `python scripts/generate-delta.py snapshot <kb> --run RUN-20261001-01` writes [`SNAP-RUN-20261001-01.md`](example-knowledge-base/runs/RUN-20261001-01/SNAP-RUN-20261001-01.md) with 38 entities in `## Entities` and, in `## Files`, the hashes of the run folder's reports and staging files and of PB-20261001-01 (the manifest and the snapshot are left out, because steps 26 and 27 still write to the manifest). The manifest gets:
+**26. Archive the run.** `python scripts/generate-delta.py snapshot <kb> --run RUN-20261001-01` writes [`SNAP-RUN-20261001-01.md`](example-knowledge-base/runs/RUN-20261001-01/SNAP-RUN-20261001-01.md) with 38 entities in `## Entities` and, in `## Files`, the hashes of the run folder's reports and staging files and of PB-20261001-01 (the manifest and the snapshot are left out, because steps 26 to 28 still write to the manifest). The manifest gets:
 - `status: completed-with-limitations` and `completed: 2026-10-02`
-- `current_step: 27`
+- `current_step: 26` (27 and 28 follow)
 - all 19 gates in `gates_passed`, with empty `gates_failed` and `gates_waived`
 
 From then on, `runs/RUN-20261001-01/` and PB-20261001-01 are immutable: a later run's validation compares them with the `## Files` hashes (`RUN_IMMUTABLE`, QG-19).
 
-**27. Final summary.** The message to the user:
+**27. HTML report.** `python scripts/build-html-report.py <kb> --run RUN-20261001-01 --lang en` writes [`html/RUN-20261001-01.html`](example-knowledge-base/html/RUN-20261001-01.html). Its first screen shows the run as completed with limitations and DEC-0001 as the one open decision, with its route to REC-0001, GAP-0003 and the evidence. The page sits outside `runs/`, so it is not hashed and can be rebuilt. The manifest gets `current_step: 27`.
+
+**28. Final summary.** The manifest gets `current_step: 28`; the validator exits 0. The message to the user:
 
 > **Research run RUN-20261001-01: incremental, light. Completed with limitations.**
 > Execution: parallel subagents (competitive, market, capability, review). The Voice of Customer perspective failed twice: the forum returned HTTP 503 and the issue tracker rate-limited the agents. User problems and requests were not reviewed this run.
@@ -177,7 +179,7 @@ From then on, `runs/RUN-20261001-01/` and PB-20261001-01 are immutable: a later 
 >
 > Changes since RUN-20260901-01: 4 new, 5 strengthened, 1 changed, 1 resolved, 5 unchanged, 22 not reviewed.
 > Gates: all 19 passed; none failed or waived. The limitation is the failed mandatory perspective.
-> Reports: `docs/research/product-intelligence/runs/RUN-20261001-01/reports/`. Start with the executive summary and the delta report.
+> Start reading with the HTML report: `docs/research/product-intelligence/html/RUN-20261001-01.html`. The Markdown reports are in `docs/research/product-intelligence/runs/RUN-20261001-01/reports/`.
 
 ## Why the run is completed-with-limitations
 

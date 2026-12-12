@@ -2,7 +2,7 @@
 
 An agent skill that runs recurring, evidence-backed product research for a software product (market, competitors, users, capabilities, gaps, opportunities) and keeps the results in a Markdown knowledge base (KB) that grows from run to run. A research lead plans each run, dispatches up to eleven research perspectives as subagents, merges their findings under stable IDs, and writes reports, a delta against the previous run, and proposals for product-owner review.
 
-It is an operational procedure, not a prompt collection: every run follows the same 27 steps, cites evidence for every significant claim, distinguishes released from planned functionality, and is checked by 19 quality gates and validation scripts.
+It is an operational procedure, not a prompt collection: every run follows the same 28 steps, cites evidence for every significant claim, distinguishes released from planned functionality, and is checked by 19 quality gates and validation scripts.
 
 What it does not do: change the product's code, roadmap or backlog, create external tickets, or schedule itself. Recommendations and backlog candidates are proposals.
 
@@ -10,13 +10,13 @@ What it does not do: change the product's code, roadmap or backlog, create exter
 
 ```
 continuous-product-intelligence/
-  SKILL.md                     orchestration: modes, perspectives, the 27 steps, finishing rules
+  SKILL.md                     orchestration: modes, perspectives, the 28 steps, finishing rules
   README.md                    this file
   CHANGELOG.md
   agents/                      briefs for the 11 research perspectives (one file each)
   references/
     knowledge-management.md    data contract: KB layout, IDs, frontmatter, staging, manifest, snapshots
-    research-sop.md            the 27 steps in detail
+    research-sop.md            the 28 steps in detail
     quality-gates.md           QG-01 to QG-19
     automation-and-scheduling.md   cadence, unattended runs, schedulers
     research-methodology.md, evidence-policy.md, source-evaluation.md
@@ -24,6 +24,7 @@ continuous-product-intelligence/
     competitive-analysis-methodology.md, gap-analysis-methodology.md
     prioritization-framework.md, opportunity-management.md, continuous-discovery.md
     research-delta-methodology.md
+    html-report-design.md      look and components of the HTML report (step 27)
   schemas/
     registry.json              machine-readable types, fields, enums (source of truth)
     <type>.md                  one document per note type
@@ -32,7 +33,9 @@ continuous-product-intelligence/
     product.config.example.yaml    every configuration key with defaults
   scripts/
     validate-frontmatter.py, validate-references.py, validate-research.py,
-    generate-delta.py, cpi_common.py
+    generate-delta.py, staging-digest.py, build-html-report.py,
+    cpi_common.py, cpi_staging.py
+    fonts/                     Archivo and Archivo Narrow (SIL OFL), embedded into the HTML report
   examples/                    example configuration and worked example
   tests/                       skill evaluation scenarios, expected behaviours, package checks
 ```
@@ -106,6 +109,12 @@ python scripts/generate-delta.py snapshot <kb> --run <RUN> [--today YYYY-MM-DD] 
 
 # Markdown draft of mechanical delta classes against the previous completed run (or --previous)
 python scripts/generate-delta.py diff <kb> --run <RUN> [--previous <RUN>] [--out <file>] [--use-snapshot]
+
+# Digest of a run's staging files for the lead's merge (before step 11): Markdown to stdout or --out
+python scripts/staging-digest.py <kb> --run <RUN> [--agent KEY ...] [--out <file>]
+
+# One self-contained HTML file of the finished run and the KB it leaves: writes html/<RUN>.html
+python scripts/build-html-report.py <kb> --run <RUN> [--lang en|de] [--product NAME] [--out <file>]
 ```
 
 Options:
@@ -119,8 +128,13 @@ Options:
 | `--previous RUN` | `generate-delta.py diff` | Compare with this earlier completed run instead of the latest one before `--run`. |
 | `--out FILE` | `generate-delta.py diff` | Write the draft to a file (outside the KB) instead of stdout. |
 | `--use-snapshot` | `generate-delta.py diff` | Compare the snapshot of `--run` instead of the current KB state, to re-create the delta of a finished run. |
+| `--lang en\|de` | `build-html-report.py` | Interface language of the page; pass `output.reports_language`. Note text stays as written. Default `en`. |
+| `--product NAME` | `build-html-report.py` | Product name in the masthead; default the last path segment of the baseline's `repository`. |
+| `--agent KEY` | `staging-digest.py` | Only these perspectives (repeatable). |
+| `--out FILE` | `staging-digest.py` | Write the digest to a file outside the KB instead of stdout. |
+| `--out FILE` | `build-html-report.py` | Write the page elsewhere instead of `<kb>/html/<RUN>.html`. |
 
-`generate-delta.py snapshot` writes two tables: `## Entities`, one row per living entity with its content hash, and `## Files`, the sha256-12 of every file of the run folder except the snapshot and the manifest, plus the run's baseline ([`schemas/snapshot.md`](schemas/snapshot.md)). `validate-research.py` compares the files of every earlier completed run with that table (`RUN_IMMUTABLE`). Both `snapshot` and `diff` refuse with `DELTA_PARSE` (exit 1) while a note in an entity folder has frontmatter errors, is not UTF-8 or has a type other than its folder's; fix the note first.
+`generate-delta.py snapshot` writes two tables: `## Entities`, one row per living entity with its content hash, and `## Files`, the sha256-12 of every file of the run folder except the snapshot and the manifest, plus the run's baseline ([`schemas/snapshot.md`](schemas/snapshot.md)). `build-html-report.py` reads the KB and writes nothing else; its page lies outside `runs/`, so it is not hashed and can be rebuilt at any time (layout and safety rules in [knowledge-management §13](references/knowledge-management.md#13-html-report)). It exits 1 with `HTML_RUN_MISSING` when the run has no manifest. `validate-research.py` compares the files of every earlier completed run with that table (`RUN_IMMUTABLE`). Both `snapshot` and `diff` refuse with `DELTA_PARSE` (exit 1) while a note in an entity folder has frontmatter errors, is not UTF-8 or has a type other than its folder's; fix the note first.
 
 Codes (meanings in [`schemas/README.md`](schemas/README.md#validation), the `## Validation` section of each schema document and [`references/quality-gates.md`](references/quality-gates.md), which maps them to gates):
 
@@ -129,12 +143,14 @@ Codes (meanings in [`schemas/README.md`](schemas/README.md#validation), the `## 
 | `FM_` frontmatter | `FM_MISSING`, `FM_UNTERMINATED`, `FM_SYNTAX`, `FM_KEY_FORMAT`, `FM_DUPLICATE_KEY`, `FM_INDENT`, `FM_TAB`, `FM_COMMENT`, `FM_CHAR`, `FM_ENCODING`, `FM_QUOTE`, `FM_NEEDS_QUOTES`, `FM_UNQUOTED_WIKILINK`, `FM_INLINE_LIST`, `FM_NESTED_MAP`, `FM_MULTILINE`, `FM_NULL`, `FM_ANCHOR`, `FM_EMPTY_VALUE`, `FM_MISSING_FIELD`, `FM_UNKNOWN_TYPE`, `FM_UNKNOWN_FIELD`, `FM_TYPE`, `FM_DATE`, `FM_LINK`, `FM_STATUS`, `FM_ENUM`, `FM_REGISTRY`, `FM_ID_FILENAME`, `FM_ID_FORMAT`, `FM_ID_MISMATCH` |
 | `TABLE_` body tables | `TABLE_MISSING`, `TABLE_COLUMNS`, `TABLE_ROW`, `TABLE_ENUM`, `TABLE_LINK` |
 | `REF_` references | `REF_UNRESOLVED`, `REF_DUPLICATE_ID`, `REF_WRONG_FOLDER`, `REF_PROVISIONAL_ID`, `REF_TARGET_MISSING`, `REF_SELF`, `REF_SUPERSEDED_STATUS`, `REF_UNDISCOVERED` |
-| `RES_` content rules | `RES_NO_EVIDENCE`, `RES_NO_DECISION`, `RES_DECISION_SOURCE`, `RES_PO_REVIEW`, `RES_EXTERNAL_REF`, `RES_DELIVERY_UNVALIDATED`, `RES_RESOLVED_BY`, `RES_RESOLVED_BASELINE`, `RES_RESOLVED_NOT_RELEASED`, `RES_CAPABILITY_STATE`, `RES_EVIDENCE_DATES`, `RES_STALE_EVIDENCE`, `RES_INDEPENDENT_SOURCES`, `RES_DUPLICATE_ORIGIN` |
-| `RUN_` run checks | `RUN_NONE`, `RUN_MISSING`, `RUN_MANIFEST_MISSING`, `RUN_MANIFEST_TYPE`, `RUN_UNKNOWN_AGENT`, `RUN_UNKNOWN_GATE`, `RUN_MANDATORY_PERSPECTIVE`, `RUN_AGENT_UNACCOUNTED`, `RUN_STAGING_MISSING`, `RUN_STAGING_STATUS`, `RUN_REPORT_MISSING`, `RUN_SEQUENTIAL_UNDISCLOSED`, `RUN_RELEASE_STATUS`, `RUN_HISTORY_MISSING`, `RUN_HISTORY_DUPLICATE`, `RUN_SNAPSHOT_MISSING`, `RUN_COMPLETED_DATE`, `RUN_STEP`, `RUN_STATUS_GATES`, `RUN_GATES_UNACCOUNTED`, `RUN_GAP_NOT_REVIEWED`, `RUN_IMMUTABLE`, `RUN_IMMUTABLE_UNCHECKED` |
+| `RES_` content rules | `RES_NO_EVIDENCE`, `RES_NO_DECISION`, `RES_DECISION_SOURCE`, `RES_PO_REVIEW`, `RES_EXTERNAL_REF`, `RES_DELIVERY_UNVALIDATED`, `RES_RESOLVED_BY`, `RES_RESOLVED_BASELINE`, `RES_RESOLVED_NOT_RELEASED`, `RES_CAPABILITY_STATE`, `RES_EVIDENCE_DATES`, `RES_STALE_EVIDENCE`, `RES_INDEPENDENT_SOURCES`, `RES_DUPLICATE_ORIGIN`, `RES_REPO_ORIGIN` |
+| `RUN_` run checks | `RUN_NONE`, `RUN_MISSING`, `RUN_MANIFEST_MISSING`, `RUN_MANIFEST_TYPE`, `RUN_UNKNOWN_AGENT`, `RUN_UNKNOWN_GATE`, `RUN_MANDATORY_PERSPECTIVE`, `RUN_AGENT_UNACCOUNTED`, `RUN_STAGING_MISSING`, `RUN_STAGING_STATUS`, `RUN_REPORT_MISSING`, `RUN_SEQUENTIAL_UNDISCLOSED`, `RUN_RELEASE_STATUS`, `RUN_HISTORY_MISSING`, `RUN_HISTORY_DUPLICATE`, `RUN_SNAPSHOT_MISSING`, `RUN_COMPLETED_DATE`, `RUN_STEP`, `RUN_STEP_LEGACY`, `RUN_HTML_MISSING`, `RUN_STATUS_GATES`, `RUN_LEAD_CHANGE`, `RUN_GATES_UNACCOUNTED`, `RUN_GAP_NOT_REVIEWED`, `RUN_IMMUTABLE`, `RUN_IMMUTABLE_UNCHECKED` |
 | `DELTA_` delta tool | `DELTA_PARSE`, `DELTA_RUN_MISSING`, `DELTA_IMMUTABLE`, `DELTA_SNAPSHOT_MISSING`, `DELTA_MISSING` |
+| `HTML_` HTML report | `HTML_RUN_MISSING` |
+| `DIGEST_` staging digest | `DIGEST_NO_STAGING` |
 | `SELF_` package self-check | `SELF_REGISTRY`, `SELF_NO_SCHEMA_DOC`, `SELF_SCHEMA_MISSING`, `SELF_SCHEMA_UNMAPPED`, `SELF_UNKNOWN_TYPE`, `SELF_FIELDS_TABLE`, `SELF_FIELDS_ROW`, `SELF_FIELD_MISSING`, `SELF_FIELD_EXTRA`, `SELF_FIELD_DUPLICATE`, `SELF_REQUIRED_VALUE`, `SELF_REQUIRED_MISMATCH`, `SELF_TYPE_MISMATCH`, `SELF_ENUM_MISSING`, `SELF_ENUM_UNKNOWN`, `SELF_ENUM_MISMATCH`, `SELF_HUMAN_ONLY`, `SELF_TEMPLATE_MISSING`, `SELF_TEMPLATE_TYPE`, `SELF_TEMPLATE_REPORT_KIND`, `SELF_TEMPLATE_KEY_MISSING`, `SELF_TEMPLATE_KEY_UNKNOWN`, `SELF_PERSPECTIVES`, `SELF_GATES` |
 
-The skill runs these itself in SOP steps 21, 24, 26 and 27. Run `--self-check` after changing `schemas/registry.json`, a schema document or a template.
+The skill runs these itself in SOP steps 21, 24, 26, 27 and 28. Run `--self-check` after changing `schemas/registry.json`, a schema document or a template.
 
 ### Testing the package
 

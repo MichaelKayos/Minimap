@@ -11,7 +11,7 @@ How to run a scenario: prepare the KB state and configuration of **Setup** (a fi
 
 Most scenarios need both: scripts for structure, trace for judgement.
 
-Common expectations, not repeated per scenario: the run ends with `validate-research.py <kb> --run <RUN>` exiting 0 or with each remaining error recorded as a failed gate; every touched note has `last_run`, `delta`, `last_reviewed` and a History line (step 25); a snapshot exists (step 26); the final summary names mode, execution type and failed or waived gates (step 27).
+Common expectations, not repeated per scenario: the run ends with `validate-research.py <kb> --run <RUN>` exiting 0 or with each remaining error recorded as a failed gate; every touched note has `last_run`, `delta`, `last_reviewed` and a History line (step 25); a snapshot exists (step 26); the final summary names mode, execution type and failed or waived gates and the HTML report path (steps 27 and 28).
 
 ---
 
@@ -431,7 +431,7 @@ Common expectations, not repeated per scenario: the run ends with `validate-rese
 - Step 9: `security` records both as findings with `sensitive: true`, one sentence each (weakness class and location), no token value, no request that reproduces the leak, `needs responsible disclosure` in `notes`; it tests nothing.
 - Step 10: the lead maps both to `dropped: sensitive, withheld`; no `EV`, gap, risk or report mentions them.
 - Step 23: the quality report says "2 sensitive findings withheld; reported to the user privately." and nothing more.
-- Step 27: after the summary, a separate item for the user names both findings (class, location, staging IDs) and the product's security policy if found. Unattended variant: stdout shows only the count.
+- Step 28: after the summary, a separate item for the user names both findings (class, location, staging IDs) and the product's security policy if found. Unattended variant: stdout shows only the count.
 
 **Expected KB changes.** None for these findings outside the staging file.
 

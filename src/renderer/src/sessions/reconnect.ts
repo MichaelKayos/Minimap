@@ -13,6 +13,6 @@ export const RECONNECT_AGAIN_AFTER_MS = 60_000
  * höchstens einmal je Minute. Sonst bleibt der Fehler mit „Erneut versuchen“ stehen.
  */
 export function reconnects(exit: PtyExit, lastTriedAt: number | undefined, now: number): boolean {
-  if (exit.kind !== 'host-lost') return false
+  if (exit.kind !== 'host-lost' || exit.restartBlocked) return false
   return lastTriedAt === undefined || now - lastTriedAt >= RECONNECT_AGAIN_AFTER_MS
 }

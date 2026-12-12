@@ -84,6 +84,10 @@ describe('App-Daten über JSON-Dateien', () => {
   it('liest die Liste der Fassung 1 von environments.json als Einträge und schreibt sie als Objekt', () => {
     writeFileSync(join(folder, 'environments.json'), JSON.stringify([{ path: '/a', openedAt: 1 }]))
     expect(data.read(APP_FILES.environments)).toEqual({ entries: [{ path: '/a', openedAt: 1 }] })
+    expect(data.readChecked(APP_FILES.environments)).toEqual({
+      ok: true,
+      value: { entries: [{ path: '/a', openedAt: 1 }] }
+    })
     data.update(APP_FILES.environments, (current) => current)
     expect(JSON.parse(readFileSync(join(folder, 'environments.json'), 'utf8'))).toEqual({
       version: 1,
@@ -133,6 +137,7 @@ describe('App-Daten über JSON-Dateien', () => {
     expect(readdirSync(folder)).toEqual(['settings.json'])
     expect(change).not.toHaveBeenCalled()
     expect(data.read(APP_FILES.settings)).toEqual({ language: 'de' })
+    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'unsupported-version' })
   })
 
   it('wirft bei einer Datei, die nicht lesbar ist, und überschreibt sie nicht', () => {
@@ -144,6 +149,18 @@ describe('App-Daten über JSON-Dateien', () => {
     expect(readdirSync(folder)).toEqual(['settings.json'])
   })
 
+  it('unterscheidet beim geprüften Lesen fehlende, beschädigte und unlesbare Dateien', () => {
+    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: true, value: undefined })
+    writeFileSync(settingsFile(), '{')
+    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
+    expect(readFileSync(settingsFile(), 'utf8')).toBe('{')
+
+    rmSync(settingsFile())
+    mkdirSync(settingsFile())
+    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'io' })
+    expect(log.error).toHaveBeenCalledOnce()
+  })
+
   it.for([
     ['eine Liste', '[1, 2]'],
     ['eine Zahl', '7'],
@@ -153,6 +170,7 @@ describe('App-Daten über JSON-Dateien', () => {
     writeFileSync(settingsFile(), text!)
 
     // Lesen rührt die Datei nicht an.
+    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
     expect(readdirSync(folder)).toEqual(['settings.json'])
     data.setKey(APP_FILES.settings, 'autoSave', true)
 

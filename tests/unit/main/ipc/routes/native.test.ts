@@ -8,24 +8,14 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { createNativeSessions } from '@src/main/sessions'
 import type { Page } from '@src/main/ports/page'
-import type { AppData } from '@src/main/ports/app-data'
+import { nativeAppData } from '@tests/fakes/native-app-data'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { routeHarness } from '@tests/support/route-harness'
 
 function page(id: number) {
   return { id, isDestroyed: () => false, isLoading: () => false, isCrashed: () => false, send: vi.fn() }
 }
-function memory() {
-  let value: unknown
-  const data: Pick<AppData, 'readChecked' | 'update'> = {
-    readChecked: () => ({ ok: true, value }),
-    update: (_file, change) => {
-      value = structuredClone(change(value))
-    }
-  }
-  return data
-}
-function setup(mode: 'wait' | 'complete' | 'question' = 'wait', data = memory()) {
+function setup(mode: 'wait' | 'complete' | 'question' = 'wait', data = nativeAppData()) {
   const a = page(1),
     b = page(2),
     other = page(3)

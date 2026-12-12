@@ -33,9 +33,13 @@ nordlicht(({ openProject, start }) => {
     await restartApp()
     await expect(find('h1=Startseite')).toBeVisible({ timeout: 20_000 })
     start.window = windows()[0]
-    const directory = await recordDiagnostics()
     await openProject()
     await expect(sessionHeading(sessionTitles.review)).toBeVisible()
+    // Das Startfenster ist jetzt geschlossen. Während des Trace bleibt derselbe
+    // Renderer beteiligt, auch wenn Chromium einen Fensterwechsel langsam abbaut.
+    const directory = await recordDiagnostics()
+    const count = await inPage(async () => (await window.minimap.sessions.list()).sessions.length)
+    expect(count).toBeGreaterThan(0)
     const { trace, events } = await saveDiagnostics(directory)
     expect(events.some((event) => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
     expect(events.some((event) => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)

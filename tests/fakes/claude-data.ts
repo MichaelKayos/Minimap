@@ -16,6 +16,7 @@ import type {
 /** Ein Index ohne Transkripte: Alles ist leer, `close` zählt. */
 export function fakeTranscriptIndex(): TranscriptIndex {
   return {
+    canReadSingle: async () => false,
     summaryOf: async () => ({}),
     modifiedAt: () => undefined,
     subagentsOf: async () => undefined,
@@ -38,7 +39,6 @@ export function fakeDesktopArchive(): DesktopArchive {
 export function fakeAppData(): AppData {
   return {
     read: () => undefined,
-    inspect: () => ({ kind: 'missing' }),
     readChecked: () => ({ ok: true, value: undefined }),
     setKey: vi.fn(),
     update: vi.fn()
@@ -57,6 +57,7 @@ export function fakeClaudeData(
   let changed: (change?: TranscriptChange) => void = () => {}
   const data: ClaudeData = {
     listSessions,
+    getSessionInfo: async () => undefined,
     renameSession: async () => {},
     archiveSession: async () => {},
     watchTranscripts: async (callback) => {

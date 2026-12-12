@@ -341,6 +341,7 @@ export const useShellsStore = defineStore('shells', () => {
   function reopen(id: string): void {
     const old = byId(id)
     if (old?.state !== 'ended') return
+    if (old.end?.kind === 'restart-blocked') api.terminal.reconnect()
     api.shell.forget({ shellId: id })
     sentNumbers.delete(id)
     const start = old.worktree === undefined ? old.startIn : { worktree: old.worktree }

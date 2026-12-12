@@ -38,7 +38,7 @@ const baseSteps = computed(() => (startsInTerminal.value ? undefined : unfinishe
     headed
     :session-id="undefined"
     :sessions="sessions"
-    :build="baseSteps"
+    :build="baseShownBuild?.restartBlocked ? baseShownBuild : baseSteps"
     fade="steps"
     :failure="terminals.newSession?.failure"
     :pane="undefined"

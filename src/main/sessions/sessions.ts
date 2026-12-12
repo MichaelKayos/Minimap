@@ -20,8 +20,8 @@ import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { watchActivity, type ActivityWatch, type Whereabouts } from './activity'
+import { cacheSessionList } from './session-inventory'
 import {
-  cacheSessionList,
   inRemoved,
   isSessionInside,
   overviewOf,
@@ -127,9 +127,9 @@ export function createSessions({
     return (await inboxSessionIds()).has(id)
   }
 
-  /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
-  const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
-  const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
+  // Zugangsentscheidungen bleiben so frisch wie bisher, auch bei einem verpassten Ereignis.
+  const accessReuseMs = platform.id === 'win32' ? 2_500 : 0
+  const sessionList = cacheSessionList(data, schedulePush)
 
   let startedFromSource: StartedFromSource | undefined
 
@@ -150,8 +150,6 @@ export function createSessions({
   let jobs: Promise<{ close(): void }> | undefined
   let focusListener: Disposable | undefined
   let activity: ActivityWatch | undefined
-  let metadataTimer: NodeJS.Timeout | undefined
-  let lastAppendAt = -Infinity
   /** Nach `dispose`: kein Zeitgeber und keine Abfrage mehr (technik/148). */
   let disposed = false
   /**
@@ -162,28 +160,25 @@ export function createSessions({
 
   // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
   function watchedTranscripts(): Promise<TranscriptIndex> {
-    transcripts ??= data.watchTranscripts(transcriptChanged)
+    transcripts ??= data.watchTranscripts(transcriptChanged).then((index) => {
+      // Der erste Durchgang meldet keine Ereignisse. Eine frühere Abfrage für
+      // den Zugang kann Änderungen aus dieser Zeit noch nicht enthalten.
+      sessionList.invalidate()
+      return index
+    })
     return transcripts
   }
 
   function watchedDesktopArchive(): Promise<DesktopArchive> {
-    desktopArchive ??= data.watchDesktopArchive(invalidateSessionMetadata)
+    desktopArchive ??= data.watchDesktopArchive(schedulePush)
     return desktopArchive
   }
 
   function transcriptChanged(change?: TranscriptChange): void {
     // Auch Metadaten und Subagents: Jede Datei von Claude kann einen Statuswechsel bedeuten.
     activity?.wake()
-    if (!change || change === 'metadata') return invalidateSessionMetadata()
-    if (change === 'append' && sessionListReuseMs > 0 && !disposed) {
-      lastAppendAt = performance.now()
-      // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
-      // Weitere Zeilen schieben den Termin nicht nach hinten.
-      metadataTimer ??= setTimeout(() => {
-        metadataTimer = undefined
-        if (!sessionList.beganSince(lastAppendAt)) invalidateSessionMetadata()
-      }, sessionListReuseMs)
-    }
+    if (!change) return invalidateSessionMetadata()
+    sessionList.changed(change)
     schedulePush()
   }
 
@@ -229,12 +224,22 @@ export function createSessions({
     return watchedActivity().whereabouts(sessionId)
   }
 
+  /** Die Leseansicht fragt bei jeder neuen Nachricht. Niemals den zwischengespeicherten Ordner verwenden. */
+  async function freshInfo(sessionId: SessionId): Promise<LocatedSession | undefined> {
+    const watched = await transcripts
+    if (watched && (await watched.canReadSingle(sessionId))) {
+      const info = await data.getSessionInfo(sessionId).catch(() => undefined)
+      if (info?.sessionId === sessionId) return info
+    }
+    return (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
+  }
+
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
   async function cwdInEnvironment(
     environmentPath: AbsolutePath,
     sessionId: SessionId
   ): Promise<AbsolutePath | undefined> {
-    const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
+    const info = await freshInfo(sessionId)
     if (!info || (await isInboxSession(sessionId))) return undefined
     const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
     // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
@@ -267,8 +272,8 @@ export function createSessions({
     watchedActivity().forgetLocation(sessionId)
   }
 
-  async function sessionHistory(sessionId: SessionId): Promise<HistoryEntry[]> {
-    return (await watchedTranscripts()).historyOf(sessionId)
+  async function sessionHistory(...args: Parameters<TranscriptIndex['historyOf']>): Promise<HistoryEntry[]> {
+    return (await watchedTranscripts()).historyOf(...args)
   }
 
   async function environmentSessions(
@@ -304,7 +309,7 @@ export function createSessions({
     if (folders.inboxSessionIds?.has(sessionId)) return false
     const liveActivity = watchedActivity()
     return (
-      isSessionInside(folders, sessionId, await sessionList.read(), liveActivity) ||
+      isSessionInside(folders, sessionId, await sessionList.forAccess(accessReuseMs), liveActivity) ||
       isSessionInside(folders, sessionId, await sessionList.fresh(), liveActivity)
     )
   }
@@ -426,7 +431,7 @@ export function createSessions({
 
   /**
    * Der Abbau (technik/148): Die Abfrage des Status endet, das Melden und der
-   * Zeitgeber für die Titel auch, und die Wächter über Transkripte und Archiv
+   * Zeitgeber für den Abgleich auch, und die Wächter über Transkripte und Archiv
    * schließen. Ein laufendes Lesen der Liste meldet nichts mehr.
    */
   function dispose(): void {
@@ -434,8 +439,7 @@ export function createSessions({
     disposed = true
     activity?.dispose()
     lists.close()
-    clearTimeout(metadataTimer)
-    metadataTimer = undefined
+    sessionList.close()
     const closed = (error: unknown) => log.error('Sessions abbauen', error)
     transcripts?.then((index) => index.close()).catch(closed)
     desktopArchive?.then((archive) => archive.close()).catch(closed)

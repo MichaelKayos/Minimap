@@ -32,6 +32,7 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
 describe('Änderungen an den Dateien', () => {
   const claudeDir = resolve('claude')
   const transcript = resolve(claudeDir, 'projects', 'projekt', 'abc.jsonl')
+  const metadata = { kind: 'metadata', sessionId: sid('abc') }
   const stats = (size: number, ino = 1) => ({ dev: 1, ino, size, mtimeMs: size }) as Stats
 
   async function watched() {
@@ -57,47 +58,48 @@ describe('Änderungen an den Dateien', () => {
 
   it('erkennt ein Anhängen an dieselbe Datei, sonst nur neue Metadaten', async () => {
     const { index, update } = await watched()
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(10))).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(10))).toEqual(metadata)
     expect(index.modifiedAt(sid('abc'))).toBe(10)
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('append')
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(30, 2))).toBe('metadata')
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(15))).toBe('metadata')
-    expect(update(['projekt', 'abc.jsonl'], transcript, false)).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual({
+      kind: 'append',
+      sessionId: sid('abc')
+    })
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual(metadata)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(30, 2))).toEqual(metadata)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(15))).toEqual(metadata)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false)).toEqual(metadata)
     expect(index.modifiedAt(sid('abc'))).toBeUndefined()
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toEqual(metadata)
   })
 
-  it('zählt das Anhängen nur für die Datei, die die Session gerade hat', async () => {
+  it('gleicht bei mehreren Dateien je ID jede Änderung vollständig ab und liest nur eindeutige Dateien', async () => {
     const { index, update } = await watched()
     const other = resolve(claudeDir, 'projects', 'anderes', 'abc.jsonl')
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
-    update(['anderes', 'abc.jsonl'], other, false, stats(10))
-    // Die Session hatte zuletzt die andere Datei; jetzt wieder diese.
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
-    // Eine Datei, die die Session nicht mehr hat, verschwindet: Sie bleibt bei ihrer.
-    expect(update(['anderes', 'abc.jsonl'], other, true)).toBe('metadata')
+    const ambiguous = { kind: 'ambiguous', sessionId: sid('abc') }
+    expect(update(['anderes', 'abc.jsonl'], other, false, stats(30))).toEqual(ambiguous)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual(ambiguous)
+    expect(index.modifiedAt(sid('abc'))).toBeUndefined()
+    expect(update(['projekt', 'abc', 'archived.json'], transcript + '.mark', false, stats(1))).toEqual(ambiguous)
+    expect(update(['anderes', 'abc.jsonl'], other, true)).toEqual(ambiguous)
     expect(index.modifiedAt(sid('abc'))).toBe(20)
-    expect(update(['projekt', 'abc.jsonl'], transcript, true)).toBe('metadata')
+    await index.summaryOf(sid('abc'))
+    expect(readTranscriptSummary).toHaveBeenCalledWith(transcript)
+    expect(update(['projekt', 'abc.jsonl'], transcript, true)).toEqual({ kind: 'removed', sessionId: sid('abc') })
     expect(index.modifiedAt(sid('abc'))).toBeUndefined()
     await expect(index.historyOf(sid('abc'))).resolves.toEqual([])
     expect(readHistoryFile).not.toHaveBeenCalled()
   })
 
-  it('liest Zusammenfassung und Verlauf nach jeder Änderung neu', async () => {
+  it('liest die Zusammenfassung nach jeder Änderung neu', async () => {
     const { index, update } = await watched()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
     await index.summaryOf(sid('abc'))
     await index.summaryOf(sid('abc'))
-    await index.historyOf(sid('abc'))
-    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledOnce()
-    expect(readHistoryFile).toHaveBeenCalledOnce()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(20))
     await index.summaryOf(sid('abc'))
-    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledTimes(2)
-    expect(readHistoryFile).toHaveBeenCalledTimes(2)
   })
 
   it('meldet Archiv-Marke und Dateien der Subagents', async () => {
@@ -105,12 +107,15 @@ describe('Änderungen an den Dateien', () => {
     const mark = resolve(claudeDir, 'projects', 'projekt', 'abc', 'archived.json')
     const meta = resolve(claudeDir, 'projects', 'projekt', 'abc', 'subagents', 'agent-x.meta.json')
     const parts = ['projekt', 'abc', 'subagents', 'agent-x.meta.json']
-    expect(update(['projekt', 'abc', 'archived.json'], mark, false, stats(1))).toBe('metadata')
-    expect(update(['projekt', 'abc', 'archived.json'], mark, true)).toBe('metadata')
+    expect(update(['projekt', 'abc', 'archived.json'], mark, false, stats(1))).toEqual({
+      kind: 'archive',
+      sessionId: sid('abc')
+    })
+    expect(update(['projekt', 'abc', 'archived.json'], mark, true)).toEqual({ kind: 'archive', sessionId: sid('abc') })
     expect(update(parts, meta, true)).toBe(false)
-    expect(update(parts, meta, false, stats(1))).toBe('subagents')
-    expect(update(parts, meta, false, stats(2))).toBe('subagents')
-    expect(update(parts, meta, true)).toBe('subagents')
+    expect(update(parts, meta, false, stats(1))).toEqual({ kind: 'subagents', sessionId: sid('abc') })
+    expect(update(parts, meta, false, stats(2))).toEqual({ kind: 'subagents', sessionId: sid('abc') })
+    expect(update(parts, meta, true)).toEqual({ kind: 'subagents', sessionId: sid('abc') })
     expect(update(parts, meta, true)).toBe(false)
   })
 })

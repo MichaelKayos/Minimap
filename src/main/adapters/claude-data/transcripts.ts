@@ -4,9 +4,9 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
-import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
+import { transcriptPaths } from './transcript-paths'
 import { readHistoryFile } from './history'
 import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
@@ -104,7 +104,8 @@ export async function watchTranscripts(
   watcher: FileWatcher
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
-  const files = new Map<SessionId, string>()
+  const paths = transcriptPaths(join(claudeDir, 'projects'))
+  const files = paths.current
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
@@ -150,7 +151,7 @@ export async function watchTranscripts(
     } else if (kind === 'subagent') {
       return updateSubagent(sessionId, file, removed)
     }
-    return 'metadata'
+    return { kind: paths.ambiguous(sessionId) ? 'ambiguous' : 'archive', sessionId }
   }
 
   /** Was aus der Datei gelesen war, gilt nach einer Änderung nicht mehr. */
@@ -171,28 +172,29 @@ export async function watchTranscripts(
     const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
     forgetRead(file)
     if (previous && stats && rewritten(previous, stats)) forgetStarts(file)
-    files.set(sessionId, file)
+    paths.record(sessionId, file)
     if (stats) fileStats.set(file, stats)
     else fileStats.delete(file)
-    return appended ? 'append' : 'metadata'
+    if (paths.ambiguous(sessionId)) return { kind: 'ambiguous', sessionId }
+    return { kind: appended ? 'append' : 'metadata', sessionId }
   }
 
   function removeTranscript(sessionId: SessionId, file: string): TranscriptChange {
     forgetRead(file)
     forgetStarts(file)
     endingReaders.delete(file)
-    if (files.get(sessionId) === file) files.delete(sessionId)
+    paths.remove(sessionId, file)
     fileStats.delete(file)
-    return 'metadata'
+    return { kind: files.has(sessionId) || paths.ambiguous(sessionId) ? 'ambiguous' : 'removed', sessionId }
   }
 
   function updateSubagent(sessionId: SessionId, file: string, removed: boolean): TranscriptChange | false {
     const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
-    if (removed) return known.delete(file) ? 'subagents' : false
+    if (removed) return known.delete(file) ? { kind: 'subagents', sessionId } : false
     const entry = known.get(file) ?? {}
     entry.read = undefined
     subagents.set(sessionId, known.set(file, entry))
-    return 'subagents'
+    return { kind: 'subagents', sessionId }
   }
 
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {
@@ -234,6 +236,7 @@ export async function watchTranscripts(
 
   return {
     close: () => watching.close(),
+    canReadSingle: paths.canReadSingle,
     modifiedAt(sessionId) {
       const file = files.get(sessionId)
       const stats = file ? fileStats.get(file) : undefined
@@ -250,16 +253,14 @@ export async function watchTranscripts(
       }
       return [...files].filter(([, file]) => folders.has(dirname(file))).map(([id]) => id)
     },
-    async historyOf(sessionId) {
-      const file = files.get(sessionId)
-      if (!file) return []
-      const stats = await stat(file).catch(() => undefined)
-      const mark = stats && `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
-      const cached = histories.get(file)
-      if (cached && cached.mark === mark) return cached.history
-      const history = readHistoryFile(file)
-      histories.set(file, { mark, history })
-      return history
+    historyOf(sessionId, authorize) {
+      return paths.history(sessionId, authorize, (file, handle, mark) => {
+        const cached = histories.get(file)
+        if (cached?.mark === mark) return cached.history
+        const history = readHistoryFile(handle)
+        histories.set(file, { mark, history })
+        return history
+      })
     },
     async summaryOf(sessionId) {
       const file = files.get(sessionId)

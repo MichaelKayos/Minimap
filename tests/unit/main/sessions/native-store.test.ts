@@ -9,12 +9,13 @@ describe('Lokaler nativer Verlauf', () => {
     expect(nativeStore({ readChecked: () => ({ ok: false, reason }) })).toEqual({ reason })
   })
   it('weist spätere Verlaufsversionen und beschädigte Inhalte getrennt ab', () => {
-    const read = (value: unknown) => nativeStore({ readChecked: () => ({ ok: true, value }) })
+    const read = (value: Record<string, unknown>) => nativeStore({ readChecked: () => ({ ok: true, value }) })
     expect(read({ format: 2 })).toEqual({ reason: 'unsupported-version' })
     expect(read({ format: 1, entries: [{}] })).toEqual({ reason: 'corrupt' })
     expect(read({ format: 1, entries: [] })).toEqual({ value: [] })
   })
   it('meldet nicht lesbare oder nicht beschreibbare Dateien', () => {
+    expect(nativeStore({ readChecked: () => ({ ok: false, reason: 'io' }) })).toEqual({ reason: 'storage' })
     const fail = () => {
       throw Error('EACCES')
     }

@@ -1,6 +1,6 @@
 // Das Lesemodell (Kacheln und Startseite) aus einem Ordner mit Beispieldateien,
 // ohne das Agent SDK: Die Liste der Sessions kommt aus dem Test.
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, type SessionId } from '@src/shared/brands'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -9,6 +9,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { claudeData, type LocatedSession } from '@src/main/adapters/claude-data'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity, type ActivityWatch } from '@src/main/sessions/activity'
+import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { overviewOf, sessionsOf } from '@src/main/sessions/session-list'
 import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
@@ -43,8 +44,8 @@ const ended = {
   activityOf: () => ({ status: 'ended', location: 'nowhere' })
 } as unknown as ActivityWatch
 
-async function readModel(sessions: LocatedSession[] = listed) {
-  const data = claudeData(
+function fromStore(store: NonNullable<Parameters<typeof claudeData>[3]>) {
+  return claudeData(
     {
       claudeDir: () => home,
       desktopSessionsDirs: () => [join(home, 'desktop')],
@@ -53,8 +54,17 @@ async function readModel(sessions: LocatedSession[] = listed) {
     },
     { error: vi.fn(), info: vi.fn() },
     fakeFileWatcher(),
-    { listSessions: async () => sessions, renameSession: vi.fn(), archiveSession: vi.fn() }
+    store
   )
+}
+
+async function readModel(sessions: LocatedSession[] = listed) {
+  const data = fromStore({
+    listSessions: async () => sessions,
+    getSessionInfo: vi.fn(),
+    renameSession: vi.fn(),
+    archiveSession: vi.fn()
+  })
   const all = await data.listSessions()
   const transcripts = await data.watchTranscripts(vi.fn())
   const desktop = await data.watchDesktopArchive(vi.fn())
@@ -62,6 +72,44 @@ async function readModel(sessions: LocatedSession[] = listed) {
 }
 
 describe('Lesemodell aus Beispieldateien', () => {
+  it('führt das Inventar bei neuen, geänderten, umbenannten, archivierten und gelöschten Sessions wie das SDK', async () => {
+    const store = new Map(listed.map((row) => [row.sessionId, row]))
+    const listSessions = vi.fn(async () => [...store.values()].sort((a, b) => b.lastModified - a.lastModified))
+    const getSessionInfo = vi.fn(async (id: SessionId) => store.get(id))
+    const data = fromStore({ listSessions, getSessionInfo, renameSession: vi.fn(), archiveSession: vi.fn() })
+    const inventory = cacheSessionList(data, vi.fn())
+    const id = sid('neu')
+    const created = { sessionId: id, cwd: absolutePath(resolve('/demo/src')), summary: 'Neu', lastModified: 4 }
+    try {
+      await inventory.read()
+      async function expectParity(full = 0) {
+        const current = await inventory.read()
+        expect(listSessions).toHaveBeenCalledTimes(full)
+        expect(current).toEqual(await data.listSessions())
+        listSessions.mockClear()
+      }
+      listSessions.mockClear()
+      store.set(id, created)
+      inventory.changed({ kind: 'metadata', sessionId: id })
+      await expectParity()
+      store.set(drafted, { ...listed[0]!, lastModified: 5 })
+      inventory.changed({ kind: 'append', sessionId: drafted })
+      await expectParity()
+      store.set(id, { ...created, summary: 'Neuer Titel', lastModified: 6 })
+      inventory.changed({ kind: 'append', sessionId: id })
+      await expectParity()
+      store.set(id, { ...store.get(id)!, archived: true })
+      inventory.changed({ kind: 'archive', sessionId: id })
+      await expectParity()
+      store.delete(drafted)
+      inventory.changed({ kind: 'removed', sessionId: drafted })
+      await expectParity(1)
+      expect(getSessionInfo.mock.calls).toEqual([[id], [drafted], [id], [id]])
+    } finally {
+      inventory.close()
+    }
+  })
+
   it('zeigt die Sessions der Umgebung mit Model, letzter Nachricht und Subagents', async () => {
     const { all, transcripts, desktop } = await readModel()
 

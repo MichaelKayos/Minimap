@@ -9,6 +9,7 @@ import {
   expect,
   find,
   inPage,
+  page,
   switchTo,
   test,
   waitUntil,
@@ -211,6 +212,9 @@ export function nordlicht(define) {
         await expectWindows(projectName)
         return kept
       }
+      // Nach restartApp gehört die bisherige Startseite noch zum alten Prozess.
+      // Das Fenster der angeklickten Karte darf nicht als neue Umgebung zählen.
+      startWindow = page()
       // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
       await clickClosingWindow(projectCard())
       return switchToProjectWindow()

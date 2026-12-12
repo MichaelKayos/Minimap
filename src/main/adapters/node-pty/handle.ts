@@ -166,11 +166,16 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
 
 /** Ein Handle für eine PTY, die sich nicht anlegen ließ: `started` ist false, das Ende `open-failed`. */
 export function openFailedPty(error: unknown, log: Logger, processEnd?: 'never-started'): PtyHandle {
+  log.error('Terminal öffnen', error)
+  return unstartedPty({ kind: 'open-failed', error: String(error) }, log, processEnd)
+}
+
+/** Auch wenn der Helfer gesperrt ist, bekommt jeder Aufrufer einen Handle und genau ein Ende. */
+export function unstartedPty(exit: PtyExit, log: Logger, processEnd?: 'never-started'): PtyHandle {
   const { handle, end } = ptyHandle<never>(
     { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
     { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, processes: async () => [], log }
   )
-  log.error('Terminal öffnen', error)
-  end({ kind: 'open-failed', error: String(error) }, processEnd)
+  end(exit, processEnd)
   return handle
 }

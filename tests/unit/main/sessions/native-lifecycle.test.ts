@@ -6,21 +6,11 @@ import { createNativeSessions } from '@src/main/sessions'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
-import type { AppData } from '@src/main/ports/app-data'
+import { nativeAppData } from '@tests/fakes/native-app-data'
 
 const root = absolutePath('/a')
-function memory() {
-  let saved: unknown
-  const data: Pick<AppData, 'readChecked' | 'update'> = {
-    readChecked: () => ({ ok: true, value: saved }),
-    update: (_, change) => {
-      saved = structuredClone(change(saved))
-    }
-  }
-  return data
-}
 async function setup() {
-  const data = memory()
+  const data = nativeAppData()
   const provider = fakeNativeProvider('wait')
   const source = vi.spyOn(provider, 'open')
   const folders = fakeNativeFolders()

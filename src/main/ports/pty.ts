@@ -126,11 +126,14 @@ export interface PtyHandle {
 export interface PtyPort {
   /**
    * Startet den Prozess. Wirft nie: Lässt sich die PTY gar nicht anlegen, kommt
-   * ein Handle mit `started: false`, dessen Ende `open-failed` ist.
+   * ein Handle mit `started: false`, dessen Ende `open-failed` ist oder bei
+   * gesperrtem Helfer `host-lost` mit `restartBlocked`.
    */
   spawn(request: PtySpawnRequest): PtyHandle
   /** Bereitet vor, was das erste Terminal sonst abwarten müsste. */
   warmUp(): void
+  /** Nur mit Helfer: „Neu verbinden“ hebt die Neustartsperre auf und startet den Helfer einmal. */
+  reconnect?(): void
   /**
    * Ob das Beenden der App auf das Ende der Terminals warten muss (Frist:
    * `quitWaitMs` in `app/quit-drain.ts`). Bei beiden Adaptern ja: Erst danach
@@ -144,7 +147,7 @@ export interface PtyPort {
    * (terminal/54). Was dazu zählt, legt eine Momentaufnahme hier fest, je nach
    * `PtySpawnRequest.tree` wie bei `kill` (terminal/25, ADR 0018): bei
    * `descendants` nie, wer sich gelöst hat, also nie der Hintergrunddienst von
-   * Claude Code. Windows: ohne Wirkung; das Job-Objekt des Terminals trägt die
+   * Claude Code. Windows: keine Neustarts mehr; das Job-Objekt des Terminals trägt die
    * Zusage.
    */
   beginQuit(): void

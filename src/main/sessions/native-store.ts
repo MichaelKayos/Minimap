@@ -47,7 +47,7 @@ function consistent(entries: NativeEntry[]) {
 export function nativeStore(data: Pick<AppData, 'readChecked'>): NativeReply<NativeEntry[]> {
   try {
     const read = data.readChecked(APP_FILES.nativeSessions)
-    if (!read.ok) return { reason: read.reason }
+    if (!read.ok) return { reason: read.reason === 'io' ? 'storage' : read.reason }
     if (read.value === undefined) return { value: [] }
     if (v.is(newer, read.value)) return { reason: 'unsupported-version' }
     const parsed = v.safeParse(file, read.value)
