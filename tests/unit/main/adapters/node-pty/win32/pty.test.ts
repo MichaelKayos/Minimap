@@ -74,6 +74,24 @@ describe('Ein Helfer für alle Terminals', () => {
     expect(helper().kill).not.toHaveBeenCalled()
   })
 
+  it('bestätigt bei vorzeitig geschlossener Leitung ohne Exit-Code kein Prozessende (terminal/72)', () => {
+    const lost = vi.fn()
+    spawn().onExit(lost)
+    const id = lastId()
+    helper().emit('message', { kind: 'started', id })
+    helper().emit('message', { kind: 'data', id, data: 'exit 3' })
+    helper().emit('message', { kind: 'exit', id, beforeOutput: false, killed: false })
+    expect(lost.mock.calls).toEqual([[{ kind: 'host-lost' }, undefined]])
+
+    const reopened = vi.fn()
+    spawn().onExit(reopened)
+    helper().emit('message', { id: lastId(), ...exited(3) })
+    expect(reopened.mock.calls).toEqual([
+      [{ kind: 'exited', code: 3, beforeOutput: false, killed: false }, 'root-exited']
+    ])
+    expect(helper().kill).not.toHaveBeenCalled()
+  })
+
   it('hangup und terminate sind dasselbe erste kill, force das zweite; nie ein drittes (node-pty #983)', async () => {
     const pty = spawn()
     helper().emit('message', { kind: 'started', id: lastId() })

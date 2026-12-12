@@ -183,6 +183,12 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
         log.error('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
       }
       const { exitCode: code, signal, beforeOutput, killed } = message
+      // node-pty kann beim Schließen der Leitung schon „exit“ melden, bevor der
+      // Prozess-Code vorliegt. Das belegt nur den Verbindungsverlust (terminal/72).
+      if (!Number.isInteger(code)) {
+        log.error('ConPTY-Helfer: Exit-Code fehlt', message.id)
+        return terminal.finish({ kind: 'host-lost' })
+      }
       if (beforeOutput && !killed && code !== 0) log.error('Terminal-Start gescheitert', `Code ${code}`)
       terminal.finish({ kind: 'exited', code, ...(signal ? { signal } : {}), beforeOutput, killed })
     }
