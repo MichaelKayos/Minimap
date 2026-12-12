@@ -6,6 +6,7 @@ import type { ClaudeStatus } from '@src/shared/claude-check'
 import { de } from '@src/shared/i18n/de'
 import { liveText } from '@src/renderer/src/composables/use-announcer'
 import { setLanguage } from '@src/renderer/src/composables/use-i18n'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
@@ -32,7 +33,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.running).toEqual([])
   })
 
-  it('während der Prüfung startet keine Session; das wird angesagt, die Fehlerbehebung bleibt zu', async () => {
+  it('während der Prüfung bleibt der Dialog verfügbar, der Terminal-Start wartet auf Claude Code', async () => {
     const api = fakeApi()
     api.app.claudeStatus.mockResolvedValue({ state: 'checking' })
     const startup = useStartupStore()
@@ -50,11 +51,13 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
 
     const newSessions = useNewSessionStore()
     await newSessions.startNewSession()
-    newSessions.openDialog()
     await terminals.resume(sid('s1'))
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.open?.kind === 'new-session').toBe(false)
+    expect(dialogs.open?.kind).not.toBe('new-session')
+    newSessions.openDialog()
+    expect(dialogs.open?.kind).toBe('new-session')
+    expect(startup.troubleshooting).toBe(false)
 
     api.emit('app.claudeStatusChanged', { state: 'ok' })
     expect(startup.claudePending).toBe(false)
@@ -98,7 +101,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.requireClaude()).toBe(true)
   })
 
-  it('nennt den Grund, warum keine Session startet: erst „wird geprüft“, auch ohne Antwort, dann „nicht verfügbar“', async () => {
+  it('nennt den Grund für die Sperre des Terminal-Starts, erst „wird geprüft“, auch ohne Antwort, dann „nicht verfügbar“', async () => {
     const api = fakeApi()
     api.app.claudeStatus.mockReturnValue(new Promise<ClaudeStatus>(() => undefined))
     const startup = useStartupStore()
@@ -125,7 +128,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.running).toEqual([])
   })
 
-  it('Neue Session, Dialog und Fortsetzen starten ohne Claude Code nicht, sondern öffnen die Fehlerbehebung', async () => {
+  it('ohne Claude Code öffnet der Agenten-Start den Dialog und der Terminal-Start die Fehlerbehebung', async () => {
     const api = fakeApi()
     api.app.claudeStatus.mockResolvedValue(failed)
     const startup = useStartupStore()
@@ -136,11 +139,17 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     const dialogs = useDialogsStore()
 
     await newSessions.startNewSession()
-    newSessions.openDialog()
     await terminals.resume(sid('s1'))
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.open?.kind === 'new-session').toBe(false)
+    expect(dialogs.open?.kind).not.toBe('new-session')
     expect(startup.troubleshooting).toBe(true)
+
+    startup.closeTroubleshooting()
+    useSettingsStore().set('preferredSessionKind', 'native')
+    await newSessions.startNewSession()
+    expect(dialogs.open?.kind).toBe('new-session')
+    expect(startup.troubleshooting).toBe(false)
+    expect(api.newSession.start).not.toHaveBeenCalled()
   })
 })
