@@ -99,7 +99,8 @@ function world({ startedAtOnce = true } = {}) {
     registry,
     files,
     scopeOf: scopes.scopeOf,
-    worktrees,
+    // Die Worktrees, wie Git sie nennt; den Beobachter braucht es dafür hier nicht. Reserviert wird echt.
+    worktrees: { ...worktrees, rootsOf: () => [listedFolder, sibling] },
     pathPlatform: 'posix' as const
   }
   const route = routeHarness<Page>((router) => {
@@ -149,6 +150,8 @@ function world({ startedAtOnce = true } = {}) {
         worktreeWindow
       ),
     openSibling: () => route.call(shell.open, { shellId: 's2', size, folder: 'anderes' }, mainWindow),
+    /** „Im Terminal öffnen“ (worktree-management/22): aus dem Hauptfenster, mit dem Pfad, wie Git ihn nennt. */
+    openInWorktree: () => route.call(shell.open, { shellId: 's3', size, worktree: listedFolder }, mainWindow),
     kept: () => route.call(shell.kept, undefined, worktreeWindow),
     close: () => route.send(shell.close, { shellId: 's1' }, worktreeWindow),
     dispose() {
@@ -301,6 +304,38 @@ describe('Shell-Start und Aufräumen eines Worktrees (worktree-management/15)', 
       await expect(app.openSibling()).resolves.toMatchObject({ ok: true, folder: sibling })
       expect(app.ptys.spawned.map(({ request }) => request.cwd)).toEqual([sibling])
     } finally {
+      app.dispose()
+    }
+  })
+
+  it("„Im Terminal öffnen“ startet in Git's Schreibweise und hält das Aufräumen am kanonischen Ordner auf", async () => {
+    const app = world()
+    try {
+      await expect(app.openInWorktree()).resolves.toMatchObject({ ok: true, folder: listedFolder })
+      expect(app.ptys.last().request.cwd).toBe(listedFolder)
+      await expect(app.cleanUp()).resolves.toEqual(occupied)
+      expect(app.removeWorktree).not.toHaveBeenCalled()
+    } finally {
+      app.dispose()
+    }
+  })
+
+  it('„Im Terminal öffnen“ startet nicht, während Git den Worktree entfernt', async () => {
+    const app = world()
+    const removing = deferred<void>()
+    const release = deferred<GitRun>()
+    app.removeWorktree.mockImplementationOnce(async () => {
+      removing.resolve()
+      return release.promise
+    })
+    try {
+      const cleaned = app.cleanUp()
+      await removing.promise
+      await expect(app.openInWorktree()).resolves.toEqual(denied)
+      release.resolve(gitOutput(''))
+      await expect(cleaned).resolves.toEqual({ ok: true })
+    } finally {
+      release.resolve(gitOutput(''))
       app.dispose()
     }
   })

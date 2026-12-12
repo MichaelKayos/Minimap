@@ -51,6 +51,11 @@ export function createTimedOut(platform: PathPlatform) {
     planOf(environmentPath: string, path: string): BranchPlan | null | undefined {
       return known[at(environmentPath, path)]?.plan
     },
+    /** Vergisst den Worktree und gibt seine Reservierung heraus, ohne sie freizugeben. */
+    take(environmentPath: string, path: string): Disposable | undefined {
+      const index = at(environmentPath, path)
+      return index >= 0 ? known.splice(index, 1)[0]?.reservation : undefined
+    },
     /** Vergisst den Worktree und gibt seinen Ordner frei. */
     forget(environmentPath: string, path: string): void {
       const index = at(environmentPath, path)

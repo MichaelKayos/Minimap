@@ -99,6 +99,26 @@ describe('createWorktreeRemoval', () => {
     expect(changed).toHaveBeenCalledWith('/repo')
   })
 
+  it('nach einem Zeitlimit beim Verwerfen geht ein zweites Verwerfen weiter und gibt den Ordner danach frei (worktree-management/15)', async () => {
+    const { cli, activity, removal, use } = setup([], { forceRemoveWorktree: { reason: 'timeout' } })
+    removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'timeout' })
+    expect(use.reserveShellFolder(WORKTREE)).toBeUndefined()
+    cli.forceRemoveWorktree = vi.fn(async () => gitOutput(''))
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({ ok: true })
+    expect(use.reserveShellFolder(WORKTREE)).toBeDefined()
+  })
+
+  it('wirft das Verwerfen, gibt es den Ordner wieder frei', async () => {
+    const { cli, activity, removal, use } = setup([])
+    removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
+    cli.forceRemoveWorktree = vi.fn(async () => {
+      throw new Error('kaputt')
+    })
+    await expect(removal.discardIncomplete('/repo', WORKTREE, activity)).rejects.toThrow('kaputt')
+    expect(use.reserveShellFolder(WORKTREE)).toBeDefined()
+  })
+
   it('den halben Worktree verwirft es nicht mit --force, wenn eine Shell darin offen ist', async () => {
     const { cli, activity, removal } = setup([WORKTREE])
     removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })

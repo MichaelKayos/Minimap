@@ -46,7 +46,8 @@ export function createWorktreeRemoval(
   /**
    * Führt `work` unter der Reservierung des kanonischen Ordners von `path` aus;
    * ist er belegt, `busy`. Endet Git ohne Ergebnis, bleibt die Reservierung:
-   * nach einem Zeitlimit bei der Notiz für „Erneut versuchen“, sonst bis zum Neustart.
+   * nach einem Zeitlimit bei der Notiz für „Erneut versuchen“, die auch der
+   * nächste gewöhnliche Versuch übernimmt (`take`), sonst bis zum Neustart.
    */
   async function reserved<R extends Outcome, B extends string>(
     environmentPath: string,
@@ -54,12 +55,19 @@ export function createWorktreeRemoval(
     busy: B,
     work: () => Promise<R>
   ): Promise<R | { ok: false; reason: B }> {
-    const reservation = sources.reserveCleanup((await sources.files.realPath(path)) ?? path)
+    // Nach einem Zeitlimit gilt die gemerkte Reservierung weiter (etwa beim zweiten Verwerfen).
+    const reservation =
+      timedOut.take(environmentPath, path) ?? sources.reserveCleanup((await sources.files.realPath(path)) ?? path)
     if (!reservation) return { ok: false, reason: busy }
-    const result = await work()
-    if (result.ok || !result.uncertain) reservation.dispose()
-    else if (result.reason === 'timeout') timedOut.note(environmentPath, path, result.pending ?? null, reservation)
-    return result
+    let held = false
+    try {
+      const result = await work()
+      held = !result.ok && result.uncertain === true
+      if (held && result.reason === 'timeout') timedOut.note(environmentPath, path, result.pending ?? null, reservation)
+      return result
+    } finally {
+      if (!held) reservation.dispose()
+    }
   }
 
   /**
