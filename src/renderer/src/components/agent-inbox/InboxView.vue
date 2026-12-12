@@ -18,6 +18,7 @@ import InboxProfileDialogs from './InboxProfileDialogs.vue'
 import InboxThreadDetails from './InboxThreadDetails.vue'
 import InboxThreadList from './InboxThreadList.vue'
 import InboxToolbar from './InboxToolbar.vue'
+import './inbox-view.css'
 
 const store = useInboxStore()
 const attention = useInboxAttentionStore()

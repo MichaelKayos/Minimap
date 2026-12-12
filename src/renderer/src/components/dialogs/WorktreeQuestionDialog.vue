@@ -50,7 +50,7 @@ const titleId = useId()
     </header>
     <slot />
     <p v-if="detail" class="detail" :class="{ failure, waiting }" :role="failure ? 'alert' : 'status'">
-      <span v-if="waiting" class="spinner" aria-hidden="true"></span>{{ detail }}
+      <span v-if="waiting" class="spinner small" aria-hidden="true"></span>{{ detail }}
     </p>
     <p v-if="failure && gitMessage" class="git-message">{{ gitMessage }}</p>
     <div class="actions">
@@ -82,12 +82,5 @@ const titleId = useId()
   color: var(--muted);
   font: var(--text-s) / 1.5 var(--mono);
   overflow-wrap: anywhere;
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 </style>

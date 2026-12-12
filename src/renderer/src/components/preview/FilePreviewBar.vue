@@ -64,11 +64,11 @@ const t = useMessages()
       </p>
     </div>
     <div class="preview-actions">
-      <div v-if="modeSwitch" class="modes" role="group" :aria-label="t.files.preview.view">
-        <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
+      <div v-if="modeSwitch" class="modes segmented" role="group" :aria-label="t.files.preview.view">
+        <button type="button" :aria-pressed="!showSource" @click="showSource = false">
           {{ t.files.preview.rendered }}
         </button>
-        <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
+        <button type="button" :aria-pressed="showSource" @click="showSource = true">
           {{ t.files.preview.source }}
         </button>
       </div>
@@ -150,31 +150,15 @@ const t = useMessages()
   padding: 0;
 }
 
+/* Gezeichnet oder Quelltext: `.segmented` in styles/buttons.css. */
 .modes {
-  display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
 }
 
-.modes .button {
+.modes button {
   min-height: 0;
   padding: 3px 6px;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-}
-
-.modes .button:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.modes .button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--selected);
+  font-size: var(--text-s);
 }
 
 @container (max-width: 280px) {

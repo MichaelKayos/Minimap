@@ -51,13 +51,21 @@
   border: 0;
 }
 
-/* Dreht sich, solange etwas lädt. Die Größe setzt, wer ihn zeigt; bei reduzierter Bewegung steht er still. */
+/* Dreht sich, solange etwas lädt: 14 px, klein (`.small`) 12 px; bei reduzierter Bewegung steht er still. */
 .spinner {
   flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
   border: 2px solid var(--line);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spinner-turn 0.9s linear infinite;
+}
+
+.spinner.small {
+  width: 12px;
+  height: 12px;
 }
 
 @keyframes spinner-turn {
@@ -106,7 +114,7 @@
   white-space: pre;
 }
 
-/* Abstände und Ausrichtung gemeinsamer Listen, Steuerelemente und Kopfzeilen. */
+/* Abstände und Ausrichtung gemeinsamer Listen und Reihen aus Steuerelementen. */
 .compact-list {
   display: flex;
   flex-direction: column;
@@ -128,18 +136,4 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.message-byline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-
-.inbox-detail-heading {
-  margin: 16px 0 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
 }

@@ -18,9 +18,9 @@ defineProps<{ label: string }>()
   color: var(--muted);
 }
 
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css; hier mit seinem Rand so groß wie die Schrift daneben. */
 .indicator {
-  width: 0.85em;
-  height: 0.85em;
+  width: calc(0.85em + 4px);
+  height: calc(0.85em + 4px);
 }
 </style>

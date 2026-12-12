@@ -32,7 +32,7 @@ const t = useMessages()
     </span>
     <FileGlyph :name="name" :folder="folder" :expanded="expanded" />
     <bdi class="name">{{ visibleName(name) }}</bdi>
-    <span v-if="deleting" class="spinner" aria-hidden="true"></span>
+    <span v-if="deleting" class="spinner small" aria-hidden="true"></span>
     <span v-if="deleting" class="in-field-label">{{ t.files.explorer.deleting }}</span>
     <span v-else-if="inField" class="in-field-label">· {{ t.files.explorer.inField }}</span>
     <svg v-if="link" class="line-icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
@@ -70,10 +70,6 @@ const t = useMessages()
 
 /* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .spinner {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
   margin-left: 6px;
 }
 

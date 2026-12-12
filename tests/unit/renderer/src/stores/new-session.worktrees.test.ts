@@ -247,4 +247,26 @@ describe('Kopieren beim Anlegen ehrlich zeigen (worktree-management/25)', () => 
     expect(terminals.newSession!.build).toMatchObject({ notCopied: ticket, nothingToCopy: true })
     expect(terminals.newSession!.build.failure).toBeUndefined()
   })
+
+  it('Kopiermeldung und letzte Ausgabe nach der Antwort gehen nicht verloren, etwa nach der Rückfrage (Q34)', async () => {
+    // Ereignis und Antwort kommen auf getrennten Wegen; die Meldung darf die Antwort nicht überholen müssen.
+    newSessions.follow()
+    let answer!: (result: Awaited<ReturnType<FakeApi['newSession']['start']>>) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const started = newSessions.startNewSession(request)
+    await vi.waitFor(() => expect(terminals.newSession).toBeDefined())
+    const { requestId } = terminals.newSession!
+    api.emit('sessions.progress', { kind: 'start', requestId, phase: 'copying' })
+    api.emit('sessions.progress', { kind: 'start', requestId, phase: 'setup' })
+    answer({ ok: false, failure: { kind: 'setup-approval', message: 'npm ci' }, setup: ['npm ci'] })
+    await started
+    expect(terminals.newSession!.build.failure).toBeDefined()
+    api.emit('sessions.progress', { kind: 'copy', requestId, note: 'nothing' })
+    api.emit('sessions.progress', { kind: 'output', requestId, text: 'zuletzt\n' })
+    expect(terminals.newSession!.build).toMatchObject({ nothingToCopy: true, output: 'zuletzt\n' })
+    // Ein späterer Schritt ändert am gescheiterten Aufbau nichts.
+    const steps = terminals.newSession!.build.steps
+    api.emit('sessions.progress', { kind: 'start', requestId, phase: 'launching' })
+    expect(terminals.newSession!.build.steps).toEqual(steps)
+  })
 })

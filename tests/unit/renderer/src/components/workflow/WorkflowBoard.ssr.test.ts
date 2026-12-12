@@ -161,7 +161,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
     expect(html).toContain('type="search"')
     expect(html).toContain('aria-keyshortcuts="/"')
     expect(html.match(/<label class="toggle">/g)).toHaveLength(2)
-    expect(html).toContain('<div class="layout" role="group"')
+    expect(html).toContain('<div class="layout segmented" role="group"')
     expect(html).toMatch(/<button type="button" aria-pressed="true">[\s\S]*?Board/)
     // „Nur offene“ blendet die leere geschlossene Spalte aus; ohne „Archiv zeigen“ keine Archiv-Spalte.
     expect(html).not.toContain('column-closed')

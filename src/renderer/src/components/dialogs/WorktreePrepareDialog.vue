@@ -44,7 +44,7 @@ const status = computed(() => prepareStatusText(props.preparing))
       </button>
     </header>
     <p class="detail" :class="{ waiting }" role="status">
-      <span v-if="waiting" class="spinner" aria-hidden="true"></span>{{ status }}
+      <span v-if="waiting" class="spinner small" aria-hidden="true"></span>{{ status }}
     </p>
     <p v-if="preparing.state === 'failed'" class="detail failure" role="alert">{{ preparing.failure }}</p>
     <StartApproval
@@ -81,12 +81,5 @@ const status = computed(() => prepareStatusText(props.preparing))
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 </style>

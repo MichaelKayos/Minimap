@@ -469,7 +469,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function showProgress(progress: SessionProgress): void {
     if (progress.kind === 'stop') return
     const state = terminals.newSession
-    if (state?.requestId !== progress.requestId || state.failure) return
+    if (state?.requestId !== progress.requestId) return
+    // Meldung und Antwort kommen auf getrennten Wegen: Was zum Kopieren und die
+    // letzte Ausgabe dürfen nach einem Fehler oder der Rückfrage noch kommen
+    // (worktree-management/25). Jeder neue Versuch hat eine eigene `requestId`;
+    // Schritte ändern am gescheiterten Aufbau nichts (`reach`).
+    if (state.failure && progress.kind === 'start') return
     terminals.newSession = { ...state, build: progressed(state.build, progress, performance.now()) }
   }
 

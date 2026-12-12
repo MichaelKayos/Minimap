@@ -9,7 +9,7 @@ const t = useMessages()
 <template>
   <div class="top raster-top">
     <h1 class="page-title" tabindex="-1">{{ t.inbox.title }}</h1>
-    <div class="actions">
+    <div class="actions control-row">
       <slot name="agents">
         <button class="button" type="button" disabled>
           {{ t.inbox.agents }} <span class="count">({{ profileCount }})</span>
@@ -36,12 +36,6 @@ const t = useMessages()
   gap: 8px 16px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .count {

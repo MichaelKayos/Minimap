@@ -27,7 +27,7 @@ const origin = computed(() => setupOriginLine(props.origins))
   <div class="approval">
     <p v-if="origin" class="origin">{{ origin }}</p>
     <pre class="commands">{{ commands }}</pre>
-    <div class="actions">
+    <div class="actions control-row">
       <button type="button" class="button" @click="emit('cancel')">{{ t.start.steps.cancel }}</button>
       <button v-if="!noStart" type="button" class="button" @click="emit('anyway')">
         {{ t.start.steps.withoutSetup }}
@@ -67,11 +67,5 @@ const origin = computed(() => setupOriginLine(props.origins))
   font: var(--text-s) / 1.5 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 </style>

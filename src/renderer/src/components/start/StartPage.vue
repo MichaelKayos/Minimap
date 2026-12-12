@@ -323,12 +323,6 @@ h1 {
   place-items: center;
 }
 
-.open-icon.spinner {
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-}
-
 .open-icon.spinner > * {
   display: none;
 }

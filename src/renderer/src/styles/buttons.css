@@ -1,4 +1,4 @@
-/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`. */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
 
 .button {
   display: inline-flex;
@@ -204,4 +204,55 @@
 
 .menu-item:focus-visible {
   outline-offset: -2px;
+}
+
+/*
+ * Ein Umschalter aus Segmenten (`.segmented` mit role="group"), etwa Karten | Tabelle:
+ * eine Rille, das gedrückte Segment (`aria-pressed="true"`) liegt ruhig getönt darin.
+ * Größe, Abstände und Schrift der Segmente setzt jede Ansicht selbst.
+ */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+:where(.segmented) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--muted);
+  font: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.segmented > button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.segmented > button:disabled {
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .segmented > button[aria-pressed='true'] {
+    color: Highlight;
+    border-color: Highlight;
+  }
 }
