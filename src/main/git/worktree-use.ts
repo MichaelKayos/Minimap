@@ -12,15 +12,26 @@ function hold(claims: Set<Claim>, path: string): Disposable {
   return { dispose: () => void claims.delete(claim) }
 }
 
-export function createWorktreeUse(platform: PathPlatform) {
+/** `realPath`: der kanonische Ordner eines Worktrees, wie das Aufräumen ihn reserviert (`worktree-removal.ts`). */
+export function createWorktreeUse(
+  platform: PathPlatform,
+  realPath: (path: string) => Promise<string | undefined> = async () => undefined
+) {
   const shells = new Set<Claim>()
   const cleanups = new Set<Claim>()
 
+  /** Mehrere Shells dürfen im selben Ordner laufen. Aufräumen ist allein. */
+  function reserveShellFolder(cwd: string): Disposable | undefined {
+    if ([...cleanups].some(({ path }) => containsPath(path, cwd, platform))) return undefined
+    return hold(shells, cwd)
+  }
+
   return {
-    /** Mehrere Shells dürfen im selben Ordner laufen. Aufräumen ist allein. */
-    reserveShellFolder(cwd: string): Disposable | undefined {
-      if ([...cleanups].some(({ path }) => containsPath(path, cwd, platform))) return undefined
-      return hold(shells, cwd)
+    reserveShellFolder,
+
+    /** Eine Shell im Worktree `path` (worktree-management/22): am kanonischen Ordner; sie startet in Git's Schreibweise. */
+    async reserveWorktreeShell(path: string): Promise<Disposable | undefined> {
+      return reserveShellFolder((await realPath(path)) ?? path)
     },
 
     reserveCleanup(root: string): Disposable | undefined {

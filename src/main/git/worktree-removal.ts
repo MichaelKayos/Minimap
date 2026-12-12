@@ -24,7 +24,7 @@ import { removeWorktree } from './worktree-remove'
 type DeleteBranchResult = { ok: true } | { ok: false; reason: DeleteBranchReason; gitMessage?: string }
 
 /** Was das Entfernen außer Git braucht: die Reservierung des Ordners gegen Shell-Starts (`worktree-use.ts`). */
-export type RemovalSources = CleanUpSources & { reserveCleanup(path: string): Disposable | undefined }
+type RemovalSources = CleanUpSources & { reserveCleanup(path: string): Disposable | undefined }
 
 /** Wie ein Entfernen ausging; `uncertain`: Git endete ohne Ergebnis. `pending`: der Plan für den Branch. */
 type Outcome = { ok: true } | { ok: false; reason: string; uncertain?: true; pending?: BranchPlan }

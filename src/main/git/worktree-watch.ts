@@ -358,12 +358,9 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     }
   }
   const memory = createWorktreeMemory(appData, sources.log, sources.platform)
-  const use = createWorktreeUse(sources.platform)
-  const { noteCreated, discardCancelled, ...removal } = createWorktreeRemoval(
-    { ...sources, reserveCleanup: use.reserveCleanup },
-    memory,
-    changed
-  )
+  const use = createWorktreeUse(sources.platform, sources.files.realPath)
+  const removalSources = { ...sources, reserveCleanup: use.reserveCleanup }
+  const { noteCreated, discardCancelled, ...removal } = createWorktreeRemoval(removalSources, memory, changed)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
@@ -503,8 +500,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   return {
     rootsOf,
     reserveShellFolder: use.reserveShellFolder,
-    /** Reserviert den Startordner einer Shell im Worktree `path` an seinem kanonischen Ordner, wie das Aufräumen. */
-    reserveWorktreeShell: async (path: string) => use.reserveShellFolder((await sources.files.realPath(path)) ?? path),
+    reserveWorktreeShell: use.reserveWorktreeShell,
     show,
     sessionsChanged,
     create,
