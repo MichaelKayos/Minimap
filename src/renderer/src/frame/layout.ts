@@ -332,11 +332,12 @@ function arrangementOf(node: LayoutNode): string {
  * Rand. Es bleibt dasselbe Feld, mit derselben ID und demselben Inhalt, und
  * wird aktiv. `target` kann auch die Teilung sein, aus der es kommt. Ein Feld
  * auf sich selbst, ein unbekanntes Feld, das einzige Feld und ein Ziel, an dem
- * es ohnehin liegt, ändern nichts (dieselbe Anordnung).
+ * es ohnehin liegt, ändern nichts (dieselbe Anordnung). Ein gesperrtes Feld
+ * bleibt, wo es ist; als Ziel taugt es weiter.
  */
 export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: Edge): Layout {
   const pane = paneById(layout, id)
-  if (!pane || target === id || (target !== 'root' && !paneById(layout, target))) return layout
+  if (!pane || pane.locked || target === id || (target !== 'root' && !paneById(layout, target))) return layout
   const rest = close(layout, id)
   if (!rest) return layout
   const moved =
