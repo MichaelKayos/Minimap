@@ -5,8 +5,9 @@
  * in der Desktop-App, steht das Feld erst hinter den Bilddaten. Das Format ist
  * intern: Gelesen wird nur der Wert des ersten Feldes `cwd`.
  */
-import { open, readdir, stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { join } from 'node:path'
+import { uniqueTranscript } from './transcript-paths'
 import type { SessionId } from '../../../shared/brands'
 
 const MARKER = Buffer.from('"cwd":"')
@@ -62,33 +63,13 @@ export async function readTranscriptCwd(file: string, maxBytes = MAX_BYTES): Pro
 }
 
 /**
- * Findet zu Sessions ohne Arbeitsordner das Transkript unter `projects/` und
- * liest ihn daraus. Ein Fund bleibt; ohne Fund liest die App erst wieder, wenn
- * die Datei gewachsen ist.
+ * Der Ordner entscheidet über den Zugriff. Dieselbe ID kann nach einem
+ * Austausch zu einer anderen Datei gehören, auch bei gleicher Größe.
  */
 export function transcriptCwds(claudeDir: string) {
-  const known = new Map<string, { cwd?: string | undefined; size: number }>()
-
-  async function fileOf(sessionId: SessionId): Promise<{ file: string; size: number } | undefined> {
-    const projects = join(claudeDir, 'projects')
-    const folders = await readdir(projects, { withFileTypes: true }).catch(() => [])
-    for (const folder of folders) {
-      if (!folder.isDirectory()) continue
-      const file = join(projects, folder.name, `${sessionId}.jsonl`)
-      const found = await stat(file).catch(() => undefined)
-      if (found?.isFile()) return { file, size: found.size }
-    }
-    return undefined
-  }
-
+  const projects = join(claudeDir, 'projects')
   return async function cwdOf(sessionId: SessionId): Promise<string | undefined> {
-    const before = known.get(sessionId)
-    if (before?.cwd) return before.cwd
-    const located = await fileOf(sessionId)
-    if (!located) return undefined
-    if (before && before.size === located.size) return undefined
-    const cwd = await readTranscriptCwd(located.file).catch(() => undefined)
-    known.set(sessionId, { cwd, size: located.size })
-    return cwd
+    const file = await uniqueTranscript(projects, sessionId + '.jsonl').catch(() => undefined)
+    return file ? readTranscriptCwd(file).catch(() => undefined) : undefined
   }
 }

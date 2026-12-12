@@ -20,13 +20,14 @@ async function noContinuation(file: string): Promise<boolean> {
 }
 
 /** Auch ein noch nicht gemeldetes zweites Transkript schließt die Einzelabfrage aus. */
-async function unique(projects: string, file: string): Promise<boolean> {
+export async function uniqueTranscript(projects: string, name: string): Promise<string | undefined> {
+  if (name !== basename(name) || !name.endsWith('.jsonl')) return undefined
   const folders = await readdir(projects, { withFileTypes: true })
   const matches = await Promise.all(
     folders
       .filter((folder) => folder.isDirectory() || folder.isSymbolicLink())
       .map(async (folder) => {
-        const candidate = join(projects, folder.name, basename(file))
+        const candidate = join(projects, folder.name, name)
         const found = await lstat(candidate).catch((error: unknown) => {
           if (asObject(error)['code'] === 'ENOENT') return undefined
           throw error
@@ -36,7 +37,11 @@ async function unique(projects: string, file: string): Promise<boolean> {
       })
   )
   const present = matches.filter((path) => path !== undefined)
-  return present.length === 1 && present[0] === file
+  return present.length === 1 && typeof present[0] === 'string' ? present[0] : undefined
+}
+
+async function unique(projects: string, file: string): Promise<boolean> {
+  return (await uniqueTranscript(projects, basename(file))) === file
 }
 
 function mark(stats: BigIntStats): string {
