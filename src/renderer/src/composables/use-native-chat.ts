@@ -8,6 +8,8 @@ import {
   type NativeEvent,
   type NativeSnapshot
 } from '../../../shared/sessions/native-session'
+import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
+import { nextOptions } from '../sessions/native-options'
 import { api } from '../app/api'
 import { useNativeChatStore } from '../stores/native-chat'
 import { useNativeStream } from './use-native-stream'
@@ -87,29 +89,38 @@ export function useNativeChat(sessionId: SessionId) {
   const { snapshot } = feed
   const store = useNativeChatStore()
   const draft = store.draftFor(sessionId)
+  const capabilities = shallowRef<NativeCapabilities>()
+  const profileRefused = ref(false)
   const busy = ref(false)
   const refused = ref(false)
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
   const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
   const canSend = computed(
-    () => status.value === 'free' && !busy.value && !disconnected.value && !!draft.text.trim() && !!draft.options
+    () =>
+      status.value === 'free' &&
+      !busy.value &&
+      !disconnected.value &&
+      !!draft.text.trim() &&
+      !!draft.options &&
+      !!capabilities.value
   )
 
   async function loadOptions() {
     const state = snapshot.value
-    if (!state || draft.options) return
+    if (!state) return
     try {
       const result = await api.native.capabilities(state.providerId)
-      if ('reason' in result || !result.value.profiles.includes('read-only')) {
+      if ('reason' in result) {
         refused.value = true
         return
       }
-      const model = result.value.models[0]
-      if (!model) {
+      const options = nextOptions(result.value, draft.options)
+      if (!options) {
         refused.value = true
         return
       }
-      draft.options ??= { model: model.id, effort: model.defaultEffort, profile: 'read-only' }
+      capabilities.value = result.value
+      draft.options = options
     } catch {
       refused.value = true
     }
@@ -120,16 +131,23 @@ export function useNativeChat(sessionId: SessionId) {
     if (!canSend.value || !draft.options) return
     busy.value = true
     const { text, quote, options } = draft
+    const references = [...draft.references]
     try {
       const result = await store.start({
         sessionId,
         commandId: crypto.randomUUID(),
         prompt: text,
         options: { ...options },
-        references: quote ? [{ kind: 'quote', text: quote }] : []
+        references: [
+          ...references.map((item) => ({ ...item })),
+          ...(quote ? [{ kind: 'quote' as const, text: quote }] : [])
+        ]
       })
       refused.value = 'reason' in result
+      profileRefused.value = 'reason' in result && options.profile === 'approval'
+      if (profileRefused.value) draft.options.profile = snapshot.value?.lastRun?.config.profile ?? 'read-only'
       if ('value' in result) {
+        draft.references = draft.references.filter((item) => !references.includes(item))
         feed.reset(result.value)
         if (draft.text === text) draft.text = ''
         if (draft.quote === quote) draft.quote = ''
@@ -160,6 +178,8 @@ export function useNativeChat(sessionId: SessionId) {
   return {
     snapshot,
     draft,
+    capabilities,
+    profileRefused,
     status,
     rows: feed.rows,
     texts: feed.texts,
