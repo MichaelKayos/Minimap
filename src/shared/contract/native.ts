@@ -16,12 +16,14 @@ function reply<S extends v.GenericSchema>(value: S) {
 
 const events = v.array(nativeEvent)
 const history = v.array(v.strictObject({ commandId: identifier, prompt: nativeMessage.prompt, events }))
-const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
+export const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
 const current = reply(conversation)
 const accepted = reply(v.literal(true))
 const access = { in: providerId, out: nativeConnection }
 // Der Arbeitsordner, das Konto und die Thread-Bindung kommen aus dem Hauptprozess.
 const draft = v.strictObject({ sessionId, commandId: identifier, options, ...nativeMessage })
+
+export type NativeDraft = v.InferOutput<typeof draft>
 
 export const native = {
   connection: request('native.connection', { ...access, reads: true }),
