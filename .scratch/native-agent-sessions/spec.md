@@ -11,6 +11,8 @@ Die [UX-Recherche und der Interaktionsentwurf](ui-discovery.md) beschreiben den 
 
 [HTML-Clickdummy öffnen](prototype/agent-sessions/clickdummy.html) · [Rundgang und Direkteinstiege](prototype/agent-sessions/README.md) · [Impeccable-Review und Chat-Entwurf](prototype/agent-sessions/review.md)
 
+[Implementierungsplan für native Agenten-Sessions](specs/agenten-sessions-plan.md) · [Tickets](issues/)
+
 ## Ziel und erste Ausbaustufe
 
 Wer einen Ordner in Minimap öffnet, kann darin einen Agenten mit Dokumenten oder Code beauftragen, seine Arbeit verfolgen und Fragen oder Freigaben direkt beantworten. Die neue **Agenten-Session** zeigt einen Gesprächsverlauf mit Nachrichten, Aktionen und überprüfbaren Ergebnissen in Minimap. Sie nutzt das bestehende Abo des Nutzers beim Anbieter. **Terminal-Sessions** bleiben ein gleichwertiger Einstieg für Menschen, die direkt im Terminal arbeiten wollen. Beide erscheinen gemeinsam im Raster und im Work-Reiter.
