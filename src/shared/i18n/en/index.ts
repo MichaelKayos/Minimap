@@ -1,5 +1,6 @@
 /** Der englische Katalog. Fehlt ein Eintrag aus `de`, scheitert die Typprüfung. */
 import type { Messages } from '../de'
+import { nativeChat } from './native-chat'
 import { dialogs } from './dialogs'
 import { environment } from './environment'
 import { failures } from './failures'
@@ -17,6 +18,7 @@ import { workflow } from './workflow'
 import { workspace } from './workspace'
 
 export const en: Messages = {
+  nativeChat,
   language,
   status,
   start,

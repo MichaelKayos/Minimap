@@ -1,0 +1,174 @@
+import type { InferOutput } from 'valibot'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import type { SessionId } from '../../../shared/brands'
+import type { conversation } from '../../../shared/contract/native'
+import {
+  applyNativeEvent,
+  nativeStatus,
+  type NativeEvent,
+  type NativeSnapshot
+} from '../../../shared/sessions/native-session'
+import { api } from '../app/api'
+import { useNativeChatStore } from '../stores/native-chat'
+import { useNativeStream } from './use-native-stream'
+
+type Conversation = InferOutput<typeof conversation>
+
+function useConversation(sessionId: SessionId) {
+  const stream = useNativeStream(sessionId)
+  const store = useNativeChatStore()
+  const snapshot = shallowRef<NativeSnapshot>()
+  const disconnected = ref(false)
+  let disposed = false
+  const backlog: NativeEvent[] = []
+  let loading = false
+
+  function reset(value: Conversation) {
+    if (disposed || value.snapshot.sessionId !== sessionId || value.snapshot.sequence < (snapshot.value?.sequence ?? 0))
+      return
+    stream.reset(value.history)
+    snapshot.value = value.snapshot
+    disconnected.value = false
+  }
+  function apply(event: NativeEvent) {
+    const state = snapshot.value
+    if (!state || event.sessionId !== sessionId) return false
+    if (event.sequence <= state.sequence) return true
+    // Beim Start in einem anderen Fenster liefert nur der Snapshot auch die Eingabe.
+    if (event.kind === 'started') return false
+    const next = applyNativeEvent(state, event)
+    if ('reason' in next) return false
+    stream.append(event)
+    snapshot.value = next
+    return true
+  }
+  async function replay(after: number) {
+    const result = await api.native.replay({ sessionId, after })
+    if (disposed || 'reason' in result) return false
+    if ('snapshot' in result.value) reset(result.value)
+    else if (!result.value.events.every(apply)) return false
+    return (snapshot.value?.sequence ?? 0) > after
+  }
+  async function sync(after?: number) {
+    if (loading || disposed) return
+    loading = true
+    try {
+      if (after === undefined || !(await replay(after))) {
+        const result = await api.native.snapshot(sessionId)
+        if ('reason' in result) {
+          disconnected.value = true
+          return
+        }
+        reset(result.value)
+      }
+      if (!disposed && !backlog.splice(0).every(apply)) disconnected.value = true
+    } catch {
+      disconnected.value = true
+    } finally {
+      loading = false
+    }
+  }
+  const off = api.native.onUpdated(sessionId, (event) => {
+    if (!loading && apply(event)) return
+    backlog.push(event)
+    void sync(snapshot.value?.sequence)
+  })
+  onScopeDispose(() => {
+    disposed = true
+    off()
+    store.unsubscribe(sessionId)
+  })
+  void sync()
+  return { ...stream, snapshot, reset, disconnected, sync }
+}
+
+export function useNativeChat(sessionId: SessionId) {
+  const feed = useConversation(sessionId)
+  const { snapshot } = feed
+  const store = useNativeChatStore()
+  const draft = store.draftFor(sessionId)
+  const busy = ref(false)
+  const refused = ref(false)
+  const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
+  const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
+  const canSend = computed(
+    () => status.value === 'free' && !busy.value && !disconnected.value && !!draft.text.trim() && !!draft.options
+  )
+
+  async function loadOptions() {
+    const state = snapshot.value
+    if (!state || draft.options) return
+    try {
+      const result = await api.native.capabilities(state.providerId)
+      if ('reason' in result || !result.value.profiles.includes('read-only')) {
+        refused.value = true
+        return
+      }
+      const model = result.value.models[0]
+      if (!model) {
+        refused.value = true
+        return
+      }
+      draft.options ??= { model: model.id, effort: model.defaultEffort, profile: 'read-only' }
+    } catch {
+      refused.value = true
+    }
+  }
+  watch(snapshot, () => void loadOptions(), { once: true })
+
+  async function submit() {
+    if (!canSend.value || !draft.options) return
+    busy.value = true
+    const { text, quote, options } = draft
+    try {
+      const result = await store.start({
+        sessionId,
+        commandId: crypto.randomUUID(),
+        prompt: text,
+        options: { ...options },
+        references: quote ? [{ kind: 'quote', text: quote }] : []
+      })
+      refused.value = 'reason' in result
+      if ('value' in result) {
+        feed.reset(result.value)
+        if (draft.text === text) draft.text = ''
+        if (draft.quote === quote) draft.quote = ''
+      }
+    } catch {
+      feed.disconnected.value = true
+    } finally {
+      busy.value = false
+    }
+  }
+  async function interrupt() {
+    const state = snapshot.value
+    if (state?.phase !== 'active' || busy.value) return
+    busy.value = true
+    try {
+      refused.value = 'reason' in (await store.interrupt(state))
+    } catch {
+      feed.disconnected.value = true
+    } finally {
+      busy.value = false
+    }
+  }
+  async function retry() {
+    refused.value = false
+    await feed.sync()
+    await loadOptions()
+  }
+  return {
+    snapshot,
+    draft,
+    status,
+    rows: feed.rows,
+    texts: feed.texts,
+    disconnected,
+    refused,
+    canSend,
+    busy,
+    submit,
+    interrupt,
+    retry
+  }
+}
