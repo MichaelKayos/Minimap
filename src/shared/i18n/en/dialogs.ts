@@ -23,6 +23,10 @@ export const dialogs: DialogsMessages = {
     detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
   },
   quit: {
+    nativeClosing: (count) =>
+      count === 1 ? '1 agent task will be interrupted.' : count + ' agent tasks will be interrupted.',
+    keepTerminals: 'Keep terminal sessions running',
+    nativeDetail: 'Only terminal sessions can continue in the background. Agent session history will be saved.',
     inboxClosing: (count) => (count === 1 ? '1 inbox turn will stop.' : `${count} inbox turns will stop.`),
     inboxQuit: (count) =>
       count === 1 ? '1 inbox turn will stop. Quit Minimap?' : `${count} inbox turns will stop. Quit Minimap?`,

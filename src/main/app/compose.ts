@@ -27,7 +27,6 @@ import {
   createCheckoutWatch,
   createSetupApprovals,
   createWorktreePreparation,
-  createNativeFolders,
   createWorktrees
 } from '../git'
 import { createLanguage } from '../i18n'
@@ -41,7 +40,8 @@ import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
-import { sameFolder, pathPlatformFor } from '../../shared/path-containment'
+import { allowClose, nativeFoldersFor } from './native-lifecycle'
+import { pathPlatformFor } from '../../shared/path-containment'
 import { gitFolder } from '../../shared/git/worktrees'
 import { createLayoutStore, createLeave, createWorkspaceLibrary, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
@@ -237,7 +237,9 @@ function build(
   // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
   const mayCloseShells = async (page: Page): Promise<boolean> => {
     const count = await runningShells(terminals, page)
-    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+    return allowClose(page, registry, nativeSessions, count, (native) =>
+      quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry }, native)
+    )
   }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
@@ -315,23 +317,7 @@ function build(
     log
   })
   own(sessions)
-  const nativeFolders = createNativeFolders({
-    platform: pathPlatformFor(platform.id),
-    linked: worktrees.linkedFolders,
-    realPath: gitFiles.realPath,
-    directoryId: gitFiles.directoryId,
-    reserve: worktrees.reserveShellFolder,
-    async occupied(root) {
-      const active = await sessions.environmentSessions(root, { fresh: true })
-      return (path) =>
-        terminals.isStartingIn(path) ||
-        active.some(
-          (item) =>
-            sameFolder(item.worktree ?? item.cwd, path, pathPlatformFor(platform.id)) &&
-            (item.location !== 'nowhere' || terminals.isResuming(item.id))
-        )
-    }
-  })
+  const nativeFolders = nativeFoldersFor(pathPlatformFor(platform.id), worktrees, gitFiles, sessions, terminals)
   const nativeSessions = own(createNativeSessions(appData, own(parts.nativeProvider(appFiles)), nativeFolders, files))
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
   const actions = sessionActions(sessions, {
@@ -440,6 +426,7 @@ function build(
           ...actions.stop,
           openSessions: sessions.openWindowSessions,
           runningShells: () => runningShells(terminals),
+          runningNative: nativeSessions.runningCount,
           runningInboxTurns: inboxDelivery.runningCount,
           dialog,
           windows: registry,
@@ -447,7 +434,10 @@ function build(
         }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () =>
-        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
+        registry.environmentPages().length === 0 &&
+        !terminals.anyStopping() &&
+        !inboxDelivery.runningCount() &&
+        !nativeSessions.runningCount(),
       steps: lifecycle.quitSteps,
       log,
       stepLimitMs: QUIT_STEP_LIMIT_MS,
