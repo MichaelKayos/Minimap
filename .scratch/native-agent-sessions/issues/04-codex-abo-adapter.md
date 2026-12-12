@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 04: Codex-Abo-Anmeldung und App-Server-Adapter
 
 **What to build:** Den im Spike nachgewiesenen ChatGPT-Abo-Zugang und einen wiederverwendbaren Codex-App-Server-Adapter für den Hauptprozess umsetzen. Native Aufträge nutzen nur den für Minimap bestätigten Abo-Pfad.
@@ -21,3 +25,4 @@ An Anbieterprüfung und Adaptervertrag aus 01 bis 03 anschließen. Prozess- und 
 - [ ] Ein dokumentierter Smoke-Lauf mit dem bewilligten Konto zeigt auf der zuerst qualifizierten Plattform einen echten Abo-Textlauf und das Fortsetzen desselben Threads. Laufzeitversion, Plattform, eindeutige Abo-Evidenz und Abweichungen sind ohne Zugangsdaten festgehalten. Für eine ungeklärte Kombination bleibt der Adapter deaktiviert.
 
 ## Comments
+- c7af153e, 0768ac81, 28f0e289, 2fc8e57b: gebaut in Welle 2, Prüfung am Ende.
