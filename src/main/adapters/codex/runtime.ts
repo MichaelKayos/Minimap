@@ -126,6 +126,10 @@ export function runtime(backend: Backend, account: string, observe: (message: Me
     current = undefined
     previous?.rpc.close()
     const next = await launch(state, backend, (message) => {
+      if (current && message && JSON.stringify(message).includes(state.token)) {
+        current.rpc.close()
+        return
+      }
       if (current) observe(message)
     })
     if ('reason' in next) return next

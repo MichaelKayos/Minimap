@@ -282,3 +282,61 @@ it('führt Text und bestätigtes Ende im selben Eintrag des nativen Registers', 
   sessions.dispose()
   provider.dispose()
 })
+it('führt einen fehlgeschlagenen Befehl getrennt von einer folgenden Dateiänderung', async () => {
+  const { provider, events, emit, latest } = setup(true)
+  await provider.open(open, emit)
+  await provider.start(v.parse(nativeStart, { ...input, config: { ...config, profile: 'approval' } }))
+  latest().send('item/completed', {
+    ...bound,
+    item: {
+      id: 'cmd',
+      type: 'commandExecution',
+      command: 'npm test',
+      cwd: open.cwd,
+      status: 'failed',
+      exitCode: 1,
+      aggregatedOutput: 'test failed'
+    }
+  })
+  latest().send('item/completed', {
+    ...bound,
+    item: { id: 'patch', type: 'fileChange', status: 'completed', changes: [{ path: 'app.ts', diff: '-a\n+b' }] }
+  })
+  expect(events.slice(1)).toMatchObject([
+    {
+      kind: 'tool',
+      tool: {
+        action: 'command',
+        status: 'failed',
+        target: 'npm test',
+        exitCode: 1,
+        output: { text: 'test failed', truncated: false }
+      }
+    },
+    {
+      kind: 'tool',
+      tool: {
+        action: 'file',
+        status: 'completed',
+        target: 'app.ts',
+        provenance: 'provider',
+        diff: { base: null, coverage: 'unknown', text: '-a\n+b' }
+      }
+    }
+  ])
+})
+
+it('verweigert Befehle im Leseprofil und akzeptiert keine zusätzlichen Rechte', async () => {
+  const { provider, emit, latest, events } = setup()
+  await provider.open(open, emit)
+  await provider.start(input)
+  latest().send(
+    'item/commandExecution/requestApproval',
+    { ...bound, itemId: 'cmd', command: 'git status', cwd: open.cwd },
+    21
+  )
+  expect(latest().sent.at(-1)).toEqual({ id: 21, result: { decision: 'decline' } })
+  latest().send('item/fileChange/requestApproval', { ...bound, itemId: 'patch' }, 22)
+  expect(latest().sent.at(-1)).toEqual({ id: 22, result: { decision: 'decline' } })
+  expect(events.map((e) => e.kind)).toEqual(['started'])
+})
