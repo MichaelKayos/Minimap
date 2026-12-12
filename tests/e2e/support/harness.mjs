@@ -54,7 +54,8 @@ async function launch() {
   forwardLogs(app)
   session.app = app
   await fixWindowSize(app)
-  const first = await app.firstWindow()
+  // Ein neuer Windows-Renderer brauchte unter Last bis zu 60 s (codebase-quality/60).
+  const first = await app.firstWindow({ timeout: process.platform === 'win32' ? 60_000 : 30_000 })
   session.current = first
   await first.bringToFront()
   return app
@@ -559,11 +560,14 @@ export const test = base.extend(
     minimapApp: [
       // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
       async ({}, use) => {
-        await launch()
-        await use(session)
-        await shutdown()
+        try {
+          await launch()
+          await use(session)
+        } finally {
+          await shutdown()
+        }
       },
-      { scope: 'worker', auto: true, timeout: 60_000 }
+      { scope: 'worker', auto: true, timeout: process.platform === 'win32' ? 100_000 : 60_000 }
     ],
     // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
     // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
