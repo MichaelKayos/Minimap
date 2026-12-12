@@ -33,7 +33,7 @@ export const ptyExit = schemaOf<PtyExit>()(
     }),
     v.object({ kind: v.literal('open-failed'), error: v.string() }),
     v.object({ kind: v.literal('start-timeout') }),
-    v.object({ kind: v.literal('host-lost') })
+    v.object({ kind: v.literal('host-lost'), restartBlocked: v.exactOptional(v.literal(true)) })
   ])
 )
 
