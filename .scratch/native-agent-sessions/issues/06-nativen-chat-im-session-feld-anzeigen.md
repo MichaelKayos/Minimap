@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 06: Nativen Chat im Session-Feld anzeigen
 
 **What to build:** Vue-Chat und Composer für eine Agenten-Session im vorhandenen Session-Feld anzeigen. Validierte Minimap-Ereignisse über eine IPC-Connection in den TanStack-AI-Vue-Client übertragen.
@@ -20,3 +24,4 @@ Der Renderer verwendet den Session- und Laufvertrag aus [Spezifikation](../spec.
 - [ ] Status und Abschluss werden als Wörter angezeigt und für Bedienhilfen begrenzt angekündigt. Anbietertexte werden als unvertrauenswürdige Inhalte behandelt. Ein Tastaturdurchlauf prüft Fokus, Springen, Kopieren und Senden in deutscher und englischer UI.
 
 ## Comments
+- 39a88555, 4d6c0c9a: gebaut in Welle 4, Prüfung am Ende.
