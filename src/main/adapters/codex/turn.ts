@@ -3,6 +3,7 @@ import type { NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReason } from '../../../shared/sessions/native-values'
 import { identifier } from '../../../shared/sessions/native-values'
 import { asObject } from '../../../shared/util/as-object'
+import { toolEvents } from './tool-event'
 import { approvals } from './approvals'
 import { classify, type Message, type Rpc } from './rpc'
 
@@ -64,6 +65,7 @@ export function createTurn(
         failure = classify(params['error'])
         break
       case 'item/completed':
+        for (const tool of toolEvents(params['item'])) emit({ kind: 'tool', tool })
         break
       default:
         emit({ kind: 'unknown-message', interactive: false })

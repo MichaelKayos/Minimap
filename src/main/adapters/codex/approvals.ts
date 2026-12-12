@@ -1,5 +1,6 @@
 import { win32 } from 'node:path'
 import * as v from 'valibot'
+import { sameFolder, containsPath } from '../../../shared/path-containment'
 import type { NativeAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import { actionId, requestId, subject } from '../../../shared/sessions/native-values'
@@ -26,14 +27,14 @@ function commandSubject(cwd: string, params: unknown) {
   const parsed = v.safeParse(command, params)
   if (!parsed.success) return
   const data = parsed.output
-  if (win32.resolve(data.cwd).toLowerCase() !== win32.resolve(cwd).toLowerCase()) return
+  if (!sameFolder(data.cwd, cwd, 'win32')) return
   if (data.availableDecisions && !data.availableDecisions.includes('accept')) return
   return data.command
 }
 
 function inside(cwd: string, path: string) {
-  const relative = win32.relative(cwd, win32.resolve(cwd, path))
-  return !!relative && !relative.startsWith('..') && !win32.isAbsolute(relative)
+  const target = win32.resolve(cwd, path)
+  return containsPath(cwd, target, 'win32') && !sameFolder(cwd, target, 'win32')
 }
 
 export function approvals(input: NativeStart, rpc: Rpc, emit: Emit) {
