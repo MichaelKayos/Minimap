@@ -12,15 +12,17 @@ Die Messung in `terminal/17` lief auf einem Rechner mit 8 GB; zehn Hintergrund-S
 
 ## Wie
 
-Wie in `terminal/17` (Skripte unter `../technik/assets/feinschliff/24-messung/`): Paket per Doppelklick im Explorer starten, Diagnose-Aufzeichnung (Menü), Umgebung mit zehn Sessions öffnen, danach zehn Minuten mit zehn Sessions laufen lassen. Vor der Messung den freien Zusagespeicher notieren.
+Wie in [terminal/17](17-den-ausgelieferten-stand-messen.md) mit den [Messskripten](../../technik/assets/feinschliff/24-messung/): Paket per Doppelklick im Explorer starten, Diagnose-Aufzeichnung (Menü), Umgebung mit zehn Sessions öffnen, danach zehn Minuten mit zehn Sessions laufen lassen. Vor der Messung den freien Zusagespeicher notieren.
 
 ## Abnahmekriterien
 
 - [ ] [terminal/09](09-gestaffelt-anhaengen.md): Aufzeichnung beim Öffnen einer Umgebung mit zehn Sessions unter Windows: 99 % der Schleifen des Hauptprozesses unter 50 ms. Vorher und nachher unter „Comments“
-- [ ] [terminal/17](17-den-ausgelieferten-stand-messen.md): Alle zehn Größen gemessen, Tabelle mit Mittel und schlechtestem Wert unter „Comments“, Aufzeichnungen liegen unter `../technik/assets/feinschliff/`
+- [ ] [terminal/17](17-den-ausgelieferten-stand-messen.md): Alle zehn Größen gemessen, Tabelle mit Mittel und schlechtestem Wert unter „Comments“, Aufzeichnungen liegen unter [Feinschliff](../../technik/assets/feinschliff/)
 - [ ] [terminal/18](18-zehn-sessions-auf-8-gb.md): Messung zu 3 mit Aufzeichnung
-- [ ] [terminal/12](12-abnahme-auf-beiden-systemen.md): Die Zielwerte aus `spec.md` Abschnitt 6 sind mit einer Aufzeichnung belegt
+- [ ] [terminal/12](12-abnahme-auf-beiden-systemen.md): Die Zielwerte aus [Windows-Terminal](../specs/windows-terminal.md), Abschnitt 6, sind mit einer Aufzeichnung belegt
 - [ ] [terminal/10](10-ein-pty-prozess-mit-buendeln-und-bremse.md): `terminal:conpty-start` ist beim ersten Terminal nicht langsamer als bei den folgenden: Der Helfer steht schon
-- [ ] Die Aufzeichnungen liegen unter `../technik/assets/feinschliff/24-messung/` oder einem neuen Ordner daneben, mit dem freien Speicher vor der Messung
+- [ ] Die Aufzeichnungen liegen unter [24-messung](../../technik/assets/feinschliff/24-messung/) oder einem neuen Ordner daneben, mit dem freien Speicher vor der Messung
 
 ## Comments
+
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): Die Aufzeichnungen im verlinkten Ordner stammen aus dem Lauf auf dem 8-GB-Rechner in terminal/17. Der zehnminütige Speicherlauf enthält fünf Sessions. Der Messlauf mit zehn Sessions auf dem größeren Windows-Rechner steht aus.

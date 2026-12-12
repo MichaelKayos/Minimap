@@ -23,3 +23,6 @@ Die Aufräum-Tickets aus 05 stehen unter `**Blocked by:**`; die Tickets, die 17 
 Stand 2026-12-10: Komplexität und CRAP blockieren schon gegen einen Deckel als Zahl (Ticket 62); hier bleiben die Duplikate und der Deckel 0.
 
 Triage am 2026-12-08 mit dem Nutzer: blockiert lokal in `npm run check` und in CI, in allen Kategorien einschließlich CRAP. Die Tickets ab 18 aus 17 kommen beim Abschluss von 17 unter `**Blocked by:**` dazu.
+
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): `fc09b990` stellt Duplikate auf blockierend und setzt `MAX_HEALTH_FINDINGS` auf 0. [`npm run check`](../../../package.json) und [CI](../../../.github/workflows/checks.yml) rufen die Qualitätsprüfung nach `npm test` mit gemessener Coverage auf. Toter Code, Import-Zyklen und Grenzverletzungen liefern ebenfalls einen Fehlerstatus. Der [Bereichstext](../spec.md) beschreibt den gemergten Zustand. Für die Abnahme fehlen der vollständige Prüflauf und die im zweiten Kriterium genannte Probe mit einem ungenutzten Export.
+- Die Konstante `MAX_HEALTH_FINDINGS` und das [Prüfskript](../../../scripts/quality/quality.mjs) bestehen weiter. Das Skript steuert Coverage und die getrennten Konfigurationsläufe. Das ursprüngliche Kriterium zur Entfernung von Konstante und Skript bleibt offen. `npm run quality -- <Fall>` ist weiterhin für bewusst berichtende Einzelabfragen verfügbar.

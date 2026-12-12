@@ -30,7 +30,7 @@ Gemessen am 2026-12-09 mit `claude` 2.1.340, `claude attach` über node-pty wie 
 
 ## Entwurf
 
-Ein Filter in der Ausgabe des Hauptprozesses (`src/shared/terminal-output.ts`, in `src/main/terminals.ts` hinter dem `outputFilter`), für alle Systeme: Ein `ESC[?25l` geht nicht sofort weiter, sondern erst, wenn nach 150 ms kein `ESC[?25h` kam; kommt es vorher, fallen beide weg. Alles andere geht unverändert und ohne Verzögerung weiter.
+Ein Filter in der Ausgabe des Hauptprozesses ([`terminal-output.ts`](../../../src/shared/terminal/terminal-output.ts), aufgerufen im [Session-Terminal](../../../src/main/terminal/terminal-runtime.ts) und [Start-Terminal](../../../src/main/terminal/start-terminal.ts)) für alle Systeme. Der Filter hält `ESC[?25l` bis zu 150 ms zurück. Trifft vorher `ESC[?25h` ein, entfallen beide Folgen. Die übrige Ausgabe geht unverändert und ohne Verzögerung weiter.
 
 ## Abnahmekriterien
 
@@ -50,3 +50,4 @@ Ein Filter in der Ausgabe des Hauptprozesses (`src/shared/terminal-output.ts`, i
 - Frage an den Nutzer: Ohne `cursorBlink` steht die Marke jetzt ruhig, sie blinkt nicht. Soll sie regelmäßig blinken (`cursorBlink: true` in `terminal-look.ts`)?
 - 2026-12-09, Antwort: ja, und auch das Terminal für eine neue Session filtern. Umgesetzt: `terminalLookFor` setzt `cursorBlink`, außer bei `prefers-reduced-motion: reduce` (eigene Entscheidung, passend zu „ruhig statt aufdringlich“ in `PRODUCT.md`). `start-terminal.ts` filtert jetzt die Ausgabe ans Fenster; das Ergebnis (`stdout`, daraus liest die App die ID) bleibt ungefiltert. Tests in `terminal-look.test.ts` und `start-terminal.test.ts`. `npm run check`: wie oben nur die zwei vorbestehenden Fehler in `claude-cli.test.ts`.
 - 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien). Offen ist nur der Blick unter Windows (Marke beim Tippen ruhig); das kann nur ein Mensch. Status `ready-for-human`.
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): Der [Test für die ruhige Schreibmarke](../../../tests/unit/shared/terminal/terminal-output.test.ts) enthält inzwischen auch geteilte Folgen und einen zwischen zwei Stücken ablaufenden Timer ([terminal/63](63-cursorfilter-an-streamgrenzen-absichern.md)). Die Sichtprüfung beim Tippen in einer echten Session unter Windows bleibt offen.
