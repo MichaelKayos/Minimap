@@ -3,7 +3,7 @@ import * as v from 'valibot'
 import { sameFolder, containsPath } from '../../../shared/path-containment'
 import type { NativeAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
-import { actionId, requestId, subject } from '../../../shared/sessions/native-values'
+import { actionId, nativeRequestId as requestId, subject } from '../../../shared/sessions/native-values'
 import type { Message, Rpc } from './rpc'
 
 const command = v.object({

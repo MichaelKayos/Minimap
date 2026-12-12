@@ -6,10 +6,10 @@ import {
   config,
   nativeReason,
   providerId,
-  requestId,
+  nativeRequestId as requestId,
   runId,
   sequence,
-  sessionId,
+  nativeSessionId as sessionId,
   subject,
   threadId,
   tool

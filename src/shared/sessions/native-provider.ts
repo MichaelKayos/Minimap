@@ -10,10 +10,10 @@ import {
   identifier,
   nativeReason,
   profile,
-  requestId,
+  nativeRequestId as requestId,
   runId,
   sequence,
-  sessionId,
+  nativeSessionId as sessionId,
   subject,
   threadId
 } from './native-values'
@@ -79,7 +79,7 @@ const reference = v.variant('kind', [
   v.strictObject({ kind: v.literal('attachment'), name: attachmentName }),
   v.strictObject({ kind: v.literal('skill'), id: skillId })
 ])
-export const message = {
+export const nativeMessage = {
   prompt: v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PROMPT)),
   references: v.pipe(
     v.array(reference),
@@ -89,7 +89,7 @@ export const message = {
 }
 export const nativeInterrupt = v.strictObject({ sessionId, runId })
 export type NativeInterrupt = v.InferOutput<typeof nativeInterrupt>
-export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, contents, ...message })
+export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, contents, ...nativeMessage })
 export type NativeStart = v.InferOutput<typeof nativeStart>
 
 const target = { ...nativeInterrupt.entries, requestId, actionId, subject }

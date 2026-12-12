@@ -3,9 +3,9 @@ import { sessionIdSchema } from '../brands'
 import { turnFailureReasonSchema } from '../agent-provider'
 
 export const identifier = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
-export const sessionId = v.pipe(sessionIdSchema, v.uuid())
+export const nativeSessionId = v.pipe(sessionIdSchema, v.uuid())
 export const runId = v.pipe(identifier, v.brand('NativeRunId'))
-export const requestId = v.pipe(identifier, v.brand('NativeRequestId'))
+export const nativeRequestId = v.pipe(identifier, v.brand('NativeRequestId'))
 export const actionId = v.pipe(identifier, v.brand('NativeActionId'))
 export const sequence = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 export const providerId = v.pipe(identifier, v.brand('NativeProviderId'))

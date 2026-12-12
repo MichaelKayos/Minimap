@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { parse } from 'valibot'
 import { mountWithApp } from '@tests/unit/mount'
 import { nativeReview } from '@src/shared/sessions/native-review'
-import { sessionId } from '@src/shared/sessions/native-values'
+import { nativeSessionId as sessionId } from '@src/shared/sessions/native-values'
 import NativeReview from '@src/renderer/src/components/sessions/NativeReview.vue'
 const id = parse(sessionId, '027b2e9a-bffc-4d8c-89e2-10665685212b')
 function setup() {

@@ -4,11 +4,18 @@ import {
   nativeCapabilities,
   nativeConnection,
   nativeInterrupt,
-  message as nativeMessage
+  nativeMessage
 } from '../sessions/native-provider'
 import { nativeReview } from '../sessions/native-review'
 import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
-import { identifier, nativeReason, options, providerId, sequence, sessionId } from '../sessions/native-values'
+import {
+  identifier,
+  nativeReason,
+  options,
+  providerId,
+  sequence,
+  nativeSessionId as sessionId
+} from '../sessions/native-values'
 import { sessionList } from './sessions'
 import { name } from './values'
 import { attachments, skillId } from '../sessions/native-context'
