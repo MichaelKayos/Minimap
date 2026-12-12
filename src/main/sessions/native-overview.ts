@@ -23,6 +23,7 @@ function summary(entry: NativeEntry): Session {
     id: snapshot.sessionId,
     kind: 'native',
     cwd: entry.cwd,
+    worktree: entry.cwd === entry.environment ? undefined : entry.cwd,
     archived: false,
     status: nativeStatus(snapshot),
     location: snapshot.phase === 'ended' ? 'nowhere' : 'app',

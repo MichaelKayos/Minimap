@@ -32,7 +32,7 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
     const button = wrapper.get('button.new-session')
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.attributes('title')).toBe(de.environment.background.claudeUnavailable)
-    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeUndefined()
     await button.trigger('click')
     expect(api.newSession.start).not.toHaveBeenCalled()
   })
