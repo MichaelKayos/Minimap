@@ -41,7 +41,7 @@ it('akzeptiert weder einen fremden Pfad noch einen ausgetauschten Ordner oder ei
   if ('reason' in entries) throw Error(entries.reason)
   const key = entries.value[1]!.key
   expect(await folders.claim(root, 'C:/other', false)).toEqual({ reason: 'missing-folder' })
-  directoryId.mockResolvedValue('other')
+  directoryId.mockResolvedValue('B')
   expect(await folders.claim(root, key, false)).toEqual({ reason: 'missing-folder' })
   directoryId.mockResolvedValue('A')
   realPath.mockImplementation(async (path) => (path === linked ? 'C:/other' : path))
