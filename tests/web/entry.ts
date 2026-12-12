@@ -9,6 +9,10 @@ import { createSampleTransport, type WebView } from './sample-data'
 const view: WebView = new URLSearchParams(location.search).get('view') === 'start' ? 'start' : 'environment'
 
 const fake = createSampleTransport(view)
+if (new URLSearchParams(location.search).get('view') === 'mixed') {
+  const { mixedSessions } = await import('./native-overview')
+  mixedSessions(fake)
+}
 window.minimap = { ...createApi(fake.transport), pathOfFile: () => '' }
 
 // Erst jetzt: `app/api.ts` liest `window.minimap` beim Laden.
