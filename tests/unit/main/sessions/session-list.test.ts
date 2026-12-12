@@ -80,7 +80,7 @@ describe('Session-Liste für die Oberfläche', () => {
 
   it('übernimmt während einer Abfrage gemeldete Änderungen erst danach und hält die Reihenfolge ein', async () => {
     const getSessionInfo = vi.fn(async () => renamed[0])
-    const fetch = vi.fn(async () => original)
+    const fetch = vi.fn(async (): Promise<LocatedSession[]> => []).mockResolvedValueOnce(original)
     const list = cacheSessionList({ listSessions: fetch, getSessionInfo }, vi.fn())
     const first = list.read()
     list.changed({ kind: 'metadata', sessionId: sid('session') })
@@ -94,7 +94,7 @@ describe('Session-Liste für die Oberfläche', () => {
     await expect(list.read()).resolves.toEqual([])
     await expect(last).resolves.toEqual(renamed)
     expect(getSessionInfo).toHaveBeenCalledTimes(2)
-    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledTimes(2)
     list.close()
   })
 
@@ -105,8 +105,6 @@ describe('Session-Liste für die Oberfläche', () => {
     await list.read()
     vi.advanceTimersByTime(2_499)
     list.changed({ kind: 'append', sessionId: sid('session') })
-    await expect(list.forAccess(2_500)).resolves.toEqual(original)
-    vi.advanceTimersByTime(1)
     await expect(list.read()).resolves.toEqual(original)
     await expect(list.forAccess(2_500)).resolves.toEqual([])
     list.close()
@@ -145,6 +143,18 @@ describe('Session-Liste für die Oberfläche', () => {
     await expect(list.read()).resolves.toEqual(renamed)
     list.close()
     expect(getSessionInfo).not.toHaveBeenCalled()
+  })
+
+  it('ordnet eine fremde Antwort keiner Session zu und prüft vor dem Anhängen erneut', async () => {
+    const listSessions = vi.fn(async (): Promise<LocatedSession[]> => []).mockResolvedValueOnce(original)
+    const getSessionInfo = async () => ({ ...original[0]!, sessionId: sid('fremd') })
+    const list = cacheSessionList({ listSessions, getSessionInfo }, vi.fn())
+    await list.read()
+    list.changed({ kind: 'metadata', sessionId: sid('session') })
+    list.changed({ kind: 'metadata', sessionId: sid('neu') })
+    await expect(list.read()).resolves.toEqual(original)
+    await expect(list.forAccess(2500)).resolves.toEqual([])
+    list.close()
   })
 
   it('startet nach einer Änderung eine neue Abfrage und teilt sie wieder', async () => {

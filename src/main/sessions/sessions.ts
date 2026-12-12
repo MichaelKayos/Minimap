@@ -229,7 +229,7 @@ export function createSessions({
     const watched = await transcripts
     if (watched && (await watched.canReadSingle(sessionId))) {
       const info = await data.getSessionInfo(sessionId).catch(() => undefined)
-      if (info) return info
+      if (info?.sessionId === sessionId) return info
     }
     return (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
   }

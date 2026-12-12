@@ -9,6 +9,7 @@
 // wenn der Ordner woanders liegt.
 import {
   appendFileSync,
+  writeFileSync,
   cpSync,
   mkdtempSync,
   readdirSync,
@@ -22,6 +23,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ClaudeData, LocatedSession } from '@src/main/ports/claude-data'
+import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { sid } from '@tests/fakes/session-id'
 
@@ -160,6 +162,29 @@ describe('Agent SDK gegen das Fixture-Home', () => {
       expect(await index.canReadSingle(id)).toBe(false)
     } finally {
       index.close()
+    }
+  })
+
+  it('zeigt nach dem Löschen einer Fortsetzung wieder die anfangs vom SDK ausgeblendete Session', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const after = '11111111-0000-4000-8000-000000000022'
+    const source = inHome(file)
+    const successor = source.replace(sessionId, after)
+    writeFileSync(successor, readFileSync(source, 'utf8').replaceAll(sessionId, after))
+    appendFileSync(source, JSON.stringify({ type: 'continued-in', continuedInSessionId: after }) + '\n')
+    const list = cacheSessionList(data, () => {})
+    try {
+      const before = (await list.read()).map((row) => row.sessionId)
+      expect(before).toContain(after)
+      expect(before).not.toContain(sessionId)
+      rmSync(successor)
+      list.changed({ kind: 'removed', sessionId: sid(after) })
+      const full = await data.listSessions()
+      expect(full.map((row) => row.sessionId)).toContain(sessionId)
+      expect(await list.read()).toEqual(full)
+    } finally {
+      list.close()
     }
   })
 

@@ -82,9 +82,9 @@ describe('Lesemodell aus Beispieldateien', () => {
     const created = { sessionId: id, cwd: absolutePath(resolve('/demo/src')), summary: 'Neu', lastModified: 4 }
     try {
       await inventory.read()
-      async function expectParity() {
+      async function expectParity(full = 0) {
         const current = await inventory.read()
-        expect(listSessions).not.toHaveBeenCalled()
+        expect(listSessions).toHaveBeenCalledTimes(full)
         expect(current).toEqual(await data.listSessions())
         listSessions.mockClear()
       }
@@ -103,7 +103,7 @@ describe('Lesemodell aus Beispieldateien', () => {
       await expectParity()
       store.delete(drafted)
       inventory.changed({ kind: 'removed', sessionId: drafted })
-      await expectParity()
+      await expectParity(1)
       expect(getSessionInfo.mock.calls).toEqual([[id], [drafted], [id], [id]])
     } finally {
       inventory.close()
