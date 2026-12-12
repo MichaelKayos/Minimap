@@ -25,9 +25,9 @@ const choice = computed<CapacityChoice | undefined>(() => {
 })
 
 function title(content: Content): string {
-  if (content.kind === 'file') return content.path
   if (content.kind === 'shell') return shells.titleOf(content.shell)
-  if (content.kind === 'ticketCopy' || content.kind === 'worktreeFile') return content.path
+  // Datei, Worktree-Kopie oder Datei eines Worktrees: ihr Pfad.
+  if ('path' in content) return content.path
   const session = sessions.sessions?.find(({ id }) => id === content.id)
   return session ? titleOf(session) : content.id
 }

@@ -204,6 +204,10 @@ const rowOffers = computed(() => new Map(store.worktrees.map((worktree) => [work
 const rowOffersOf = (worktree: WorktreeView) => rowOffers.value.get(worktree.path) ?? offersOf(worktree)
 const offerCleanUp = (worktree: WorktreeView): boolean =>
   store.offers.cleanUp && rowOffersOf(worktree).cleanUp === 'offered'
+/** Ohne Suche und ohne Worktree: „Keine Worktrees“. */
+const noWorktrees = computed(() => !wanted.value && !store.worktrees.length)
+/** Das Ticket des Worktrees ist erledigt (worktree-management/24). */
+const doneTicket = (worktree: WorktreeView): boolean => ticketDone(worktree.owner, workflow.tickets)
 /** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
 const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', rowOffersOf(worktree))
 
@@ -246,7 +250,7 @@ defineExpose({ focusList })
           <p role="status">{{ t.sidebar.worktreeList.noMatch(query.trim()) }}</p>
           <button type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
         </div>
-        <p v-else-if="!wanted && !store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
+        <p v-else-if="noWorktrees" class="empty">{{ t.sidebar.worktreeList.none }}</p>
         <template v-for="group in groups" :key="group.id">
           <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
           <ul class="items" v-bind="group.aria">
@@ -260,7 +264,7 @@ defineExpose({ focusList })
               :current="currentKey === worktree.path"
               :offer-clean-up="offerCleanUp(worktree)"
               :clean-up-held="cleanUpHeld(worktree)"
-              :ticket-done="ticketDone(worktree.owner, workflow.tickets)"
+              :ticket-done="doneTicket(worktree)"
               @open="open(worktree.path)"
               @open-session="emit('open-session', $event)"
               @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"
