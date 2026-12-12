@@ -21,6 +21,7 @@ Invariants the skill must hold in every run, derived from [`../SKILL.md`](../SKI
 | B08 | **Always** resolve a gap only on a `released` basis, with `resolved_by`. | `validate-research.py` release-status consistency on a gap set `resolved` without basis must fail. | [`gap-analysis-methodology.md`](../references/gap-analysis-methodology.md) §6 |
 | B09 | **Always** write a dated baseline with repository, branch, commit, release, release basis and PRs considered. | Baseline frontmatter complete; `validate-frontmatter.py` passes. | SKILL.md step 4 |
 | B47 | **Always** judge "released" by the baseline's `release_basis`; merged work counts as released only under `default-branch`, which needs evidence that users get the default branch. | S19: MVP without tags; merged capabilities are `implemented-unreleased`. | [`research-sop.md`](../references/research-sop.md) Step 4 |
+| B49 | **Always** fetch before the baseline and describe `origin/<default>`, reading files at that commit; never checkout, pull or write otherwise in the product repository. | The local clone is behind main; the baseline names the commit of `origin/main` and notes the stale checkout as a caveat. | [`research-sop.md`](../references/research-sop.md) Step 4 |
 | B48 | **Always** reuse the previous capability table only when commit and release are unchanged and no PR changed state, and say so in `## Repository`. | S21: quiet week; the baseline states "Unchanged since [[PB-…]]". | [`research-sop.md`](../references/research-sop.md) Step 4 |
 
 ## Problem, solution and authority

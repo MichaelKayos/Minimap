@@ -54,7 +54,7 @@ Any agent runtime that can load a `SKILL.md` skill and, preferably, spawn subage
 
 1. Check out or open the workspace that contains the product repository (read-only use) and the KB folder.
 2. Make the skill folder available to the runtime (its skills directory, or pass `SKILL.md` as instructions with the folder readable). Pin it: install a reviewed version and let the wrapper check that it did not change during the run.
-3. Start a non-interactive session with the run prompt (examples below) and the narrowest permissions the runtime allows: file writes only inside the KB folder; no writes to the product repository or to `.claude/`; read-only `git` commands on the product repository; read-only `gh` commands; the skill's four Python scripts by exact path; web search and fetch; subagent dispatch if available. Deny every Git write and every other shell command.
+3. Start a non-interactive session with the run prompt (examples below) and the narrowest permissions the runtime allows: file writes only inside the KB folder; no writes to the product repository or to `.claude/`; read-only `git` commands on the product repository plus `git fetch` (remote-tracking refs and tags only, SOP step 4); read-only `gh` commands; the skill's four Python scripts by exact path; web search and fetch; subagent dispatch if available. Deny every other Git write (checkout, switch, pull, merge, reset, commit, push) and every other shell command.
 4. After the session ends, the wrapper checks the exit codes, commits the KB folder to a review branch, and pushes it.
 
 ## Example run prompts

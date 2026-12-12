@@ -764,6 +764,15 @@ class ResearchChecks(KBTestCase):
         self.assertIn(" WARN RES_DUPLICATE_ORIGIN ", out)
         self.assertIn(" WARN RES_INDEPENDENT_SOURCES ", out)
 
+    def test_superseded_capture_is_not_a_duplicate_origin(self):
+        ev2 = self.path_of("EV-0002")
+        self.edit(ev2, "origin_key: https://example.com/rival/changelog", "origin_key: https://example.com/forum/1")
+        text = ev2.read_text(encoding="utf-8")
+        text = text.replace("status: current", "status: superseded\nsuperseded_by: \"[[EV-0001]]\"", 1)
+        ev2.write_text(text, encoding="utf-8")
+        code, out, err = self.research()
+        self.assertNotIn(" RES_DUPLICATE_ORIGIN ", out)
+
     def test_sequential_execution_must_be_disclosed(self):
         self.edit(self.manifest(), "execution: parallel-subagents", "execution: sequential-disclosed")
         self.assertFails(self.research(), "RUN_SEQUENTIAL_UNDISCLOSED")

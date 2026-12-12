@@ -1613,7 +1613,9 @@ def validate_entities(notes: List[Note], registry: dict, today: _dt.date, freshn
     groups: Dict[str, List[Note]] = {}
     for ev in evidence_notes:
         ok = ev.get("origin_key")
-        if isinstance(ok, str) and ok != "unknown":
+        # A superseded note is an older capture of the same source (a file at an
+        # earlier commit, a re-captured page): same origin by design, not a repeat.
+        if isinstance(ok, str) and ok != "unknown" and ev.get("status") != "superseded":
             groups.setdefault(ok, []).append(ev)
     for ok in sorted(groups):
         group = sorted(groups[ok], key=lambda n: n.stem)

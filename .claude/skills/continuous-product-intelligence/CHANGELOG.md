@@ -19,6 +19,8 @@ Lessons from the first real baseline run, and a reader's page for every run.
 - The procedure has 28 steps; the final summary moves to step 28, sets `current_step: 28` and names the HTML report. Finished runs at `current_step: 27` still validate, with a warning.
 - Step 8: perspectives may read the baseline note when the KB sits inside the product repository; only the rest of the KB folder is forbidden by name.
 - Lead context: run `staging-digest.py` before step 11 and merge from the digest.
+- Step 4: the lead runs `git fetch --tags origin` and builds the baseline at `origin/<default>`, reading files through `git show <commit>:<file>`; checkout, pull and every other Git write stay forbidden. The first run had to describe a clone that was behind main.
+- A superseded evidence note no longer counts as a repeat of its origin (`RES_DUPLICATE_ORIGIN`): a repository file read again at a newer commit gets a new note with the same `repo:<path>` key.
 - Step 11: a lead change to a perspective's value carries its cause in the merge map; minted IDs are final, and follow-up evidence (step 15) takes the next free numbers.
 - Steps 16 to 23: provisional IDs are replaced by stable IDs while writing notes and reports.
 - The example knowledge base ends both runs at step 28 and includes their HTML pages.

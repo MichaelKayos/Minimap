@@ -97,7 +97,7 @@ Counting rules:
 **`duplicate_of` vs `superseded_by`** on evidence notes:
 
 - `duplicate_of: "[[EV-0012]]"`: this note is a copy of the same original as EV-0012 (same `origin_key`, different URL, e.g. a repost or mirror). Status stays as it is (`current` etc.); the note is kept for traceability and counts zero extra origins. The target must exist. Do not mint a second EV note for the identical URL; update the existing one instead.
-- `superseded_by: "[[EV-0040]]"` with `status: superseded`: the source was replaced by a newer version of itself (a changed pricing page re-captured, a new docs version). The old note keeps what it observed at its date.
+- `superseded_by: "[[EV-0040]]"` with `status: superseded`: the source was replaced by a newer version of itself (a changed pricing page re-captured, a new docs version). The old note keeps what it observed at its date. A file of the own repository read again at a newer commit is the same case: write a new note with the same `repo:<path>` key and supersede the old one; a superseded note is not counted as a repeat of its origin.
 
 ## 6. Significant findings
 
