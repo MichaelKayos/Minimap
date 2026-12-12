@@ -7,7 +7,10 @@ export const dialogs = {
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
-    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
+    traceExportPending: 'Eine Chromium-Aufzeichnung wird noch gespeichert.',
+    traceExportTimeout: 'Chromium hat den Trace nicht innerhalb der Frist gespeichert.',
+    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.',
+    crashFolderFailed: 'Der Ordner der Absturzberichte ließ sich nicht öffnen.'
   },
   about: {
     message: 'Minimap',
@@ -21,9 +24,16 @@ export const dialogs = {
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
   },
   quit: {
+    inboxClosing: (count: number) =>
+      count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
+    inboxQuit: (count: number) =>
+      count === 1
+        ? '1 Inbox-Turn wird beendet. Minimap beenden?'
+        : `${count} Inbox-Turns werden beendet. Minimap beenden?`,
     stillRunning: (count: number) =>
       count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
-    stillRunningDetail: 'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
+    stillRunningDetail:
+      'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
     keep: 'Im Hintergrund weiterlaufen lassen',
     stopAll: (count: number) => (count === 1 ? '1 laufende beenden' : `${count} laufende beenden`),
     stopping: (count: number) => (count === 1 ? '1 Session wird beendet …' : `${count} Sessions werden beendet …`),
@@ -32,6 +42,21 @@ export const dialogs = {
       count === 1 ? '1 Session ließ sich nicht beenden.' : `${count} Sessions ließen sich nicht beenden.`,
     stopFailedItem: (title: string, reason: string) => `„${title}“: ${reason}`,
     staysOpen: 'Minimap bleibt offen.'
+  },
+  // Shells, in denen ein Programm läuft, enden mit dem Fenster und mit der App (terminal/44).
+  shells: {
+    closing: (count: number) =>
+      count === 1 ? '1 Terminal wird geschlossen.' : `${count} Terminals werden geschlossen.`,
+    quit: (count: number) =>
+      count === 1
+        ? 'Minimap beenden? 1 Terminal wird geschlossen.'
+        : `Minimap beenden? ${count} Terminals werden geschlossen.`,
+    quitButton: 'Minimap beenden',
+    closeWindow: (count: number) =>
+      count === 1
+        ? 'Fenster schließen? 1 Terminal wird geschlossen.'
+        : `Fenster schließen? ${count} Terminals werden geschlossen.`,
+    closeButton: 'Fenster schließen'
   },
   stop: {
     question: (title: string) => `„${title}“ beenden?`,
@@ -47,17 +72,29 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
-    openBeside: 'Daneben öffnen',
+    /** Mit dem Namen der aktiven Session, in die eingefügt wird (app-rahmen/39). */
+    insertInto: (title: string) => `In „${title}“ einfügen`,
+    newSession: 'Neue Session mit Datei…',
+    /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
+    newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
+    /** Nur an Ordnern: eine Shell mit diesem Ordner als Startordner (terminal/46). */
+    terminalHere: 'Terminal hier öffnen',
+    /** Steht die Datei schon in einem Feld, macht dieser Eintrag es aktiv; die beiden „daneben“-Einträge sind dann aus (app-rahmen/39). */
+    activatePane: 'Feld aktivieren',
+    openBeside: 'Rechts daneben öffnen',
+    openBelow: 'Darunter öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     gone: 'Diesen Eintrag gibt es nicht mehr.',
-    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`
+    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`,
+    delete: 'Löschen …'
   },
   // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
   runProgram: {
     question: (name: string) => `„${name}“ kann ein Programm starten. Trotzdem öffnen?`,
-    detail: 'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
+    detail:
+      'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     open: 'Öffnen',
     cancel: 'Abbrechen'
@@ -69,10 +106,28 @@ export const dialogs = {
     shown: 'Text im Terminal:',
     open: 'Im Browser öffnen'
   },
+  leaveUnanswered: {
+    message: 'Das Fenster antwortet nicht.',
+    detail: 'Ungespeicherte Änderungen darin gehen beim Schließen verloren.',
+    leave: 'Trotzdem schließen',
+    stay: 'Offen lassen'
+  },
   // Die Oberfläche eines Fensters ist abgestürzt (A15).
   crash: {
     message: 'Die Ansicht ist abgestürzt',
     detail: 'Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.',
+    reload: 'Neu laden',
+    close: 'Fenster schließen'
+  },
+  unresponsive: {
+    message: 'Die Ansicht reagiert nicht',
+    detail: 'Die Sessions laufen weiter. „Neu laden“ startet die Ansicht neu, „Warten“ gibt ihr mehr Zeit.',
+    reload: 'Neu laden',
+    wait: 'Warten'
+  },
+  loadFailed: {
+    message: 'Die Ansicht ließ sich nicht laden',
+    detail: (logFolder: string) => `Die Sessions laufen weiter. Was geschah, steht im Protokoll:\n${logFolder}`,
     reload: 'Neu laden',
     close: 'Fenster schließen'
   }

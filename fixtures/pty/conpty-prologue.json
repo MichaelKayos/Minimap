@@ -1,0 +1,39 @@
+[
+  {
+    "input": "\u001b[1t",
+    "expected": {
+      "da1": false,
+      "rest": "\u001b[1t"
+    }
+  },
+  {
+    "input": "\u001b[c\u001b[?1004h\u001b[?9001h",
+    "expected": {
+      "da1": true,
+      "rest": "\u001b[?1004h\u001b[?9001h"
+    }
+  },
+  {
+    "input": "\u001b[0c",
+    "expected": {
+      "da1": true,
+      "rest": ""
+    }
+  },
+  {
+    "input": "\u001b[cHallo",
+    "expected": null
+  },
+  {
+    "input": "\u001b[?1049h",
+    "expected": null
+  },
+  {
+    "input": "\u001b[?1;2c",
+    "expected": null
+  },
+  {
+    "input": "",
+    "expected": null
+  }
+]

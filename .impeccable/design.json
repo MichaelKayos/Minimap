@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-06T22:49:08+00:00",
+  "generatedAt": "2026-12-09T01:18:23+00:00",
   "title": "Design System: Minimap",
   "extensions": {
     "colorMeta": {
@@ -577,7 +577,7 @@
       {
         "name": "status-breathe",
         "value": "2.8s ease-in-out infinite",
-        "purpose": "Status frame of running and needs-you tiles; off under reduced motion."
+        "purpose": "Second status frame of needs-you tiles only, every such tile in the same phase (set from the wall clock); running tiles keep a still frame. Off under reduced motion."
       }
     ],
     "breakpoints": [
@@ -644,9 +644,9 @@
       "name": "Session Tile (needs you)",
       "kind": "card",
       "refersTo": "session-tile-needs-you",
-      "description": "Signature tile: status as word, dot and a breathing amber frame.",
+      "description": "Signature tile: status as word, dot and a breathing amber frame; all needs-you tiles breathe in the same beat.",
       "html": "<article class=\"ds-tile\"><strong class=\"ds-tile-title\">Workflow-Board bauen</strong><span class=\"ds-tile-status\"><span class=\"ds-dot\"></span>braucht dich</span></article>",
-      "css": ".ds-tile { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; position:relative; display:flex; flex-direction:column; gap:8px; width:260px; padding:14px; color:#ebeff5; background:#251f18; border:1px solid #9c764c; border-radius:12px; } .ds-tile::after { content:''; position:absolute; inset:0; border:1px solid #f0bf78; border-radius:12px; opacity:0; animation:ds-pulse 2.8s ease-in-out infinite; pointer-events:none; } @keyframes ds-pulse { 50% { opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-tile::after { animation:none; } } .ds-tile-title { font-weight:650; } .ds-tile-status { display:flex; align-items:center; gap:6px; color:#f0bf78; font-size:12px; font-weight:600; } .ds-dot { width:7px; height:7px; border-radius:50%; background:#f0bf78; }"
+      "css": ".ds-tile { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; position:relative; display:flex; flex-direction:column; gap:8px; width:260px; padding:14px; color:#ebeff5; background:#251f18; border:1px solid #9c764c; border-radius:12px; } .ds-tile::after { content:''; position:absolute; inset:0; border:1px solid #f0bf78; border-radius:12px; opacity:0; animation:ds-pulse 2.8s ease-in-out infinite; animation-delay:var(--pulse-delay, 0ms); pointer-events:none; } @keyframes ds-pulse { 50% { opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-tile::after { animation:none; } } .ds-tile-title { font-weight:650; } .ds-tile-status { display:flex; align-items:center; gap:6px; color:#f0bf78; font-size:12px; font-weight:600; } .ds-dot { width:7px; height:7px; border-radius:50%; background:#f0bf78; }"
     },
     {
       "name": "Ticket Card",
@@ -660,14 +660,14 @@
       "name": "Segmented Switch",
       "kind": "nav",
       "refersTo": "",
-      "description": "Joined view switch, e.g. Board | Liste.",
+      "description": "Joined view switch, e.g. Board | Liste; also the look of tablists such as Workflow | Vorlagen and Explorer | Sessions.",
       "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Board</button><button aria-pressed=\"false\">Liste</button></div>",
       "css": ".ds-seg { display:inline-flex; border:1px solid #2b333e; border-radius:7px; overflow:hidden; } .ds-seg button { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; font-size:12px; padding:4px 10px; color:#a4afbf; background:transparent; border:0; cursor:pointer; } .ds-seg button + button { border-left:1px solid #2b333e; } .ds-seg button[aria-pressed='true'] { background:#23344e; color:#ebeff5; } .ds-seg button:focus-visible { outline:2px solid #b7ceff; outline-offset:-2px; }"
     }
   ],
   "narrative": {
     "northStar": "The Night Control Room",
-    "overview": "**Creative North Star: \"The Night Control Room\"**\n\nMinimap is a quiet dark room with many screens. Everything that happens in the project is on view at once: the files, the backlog and every agent session. The room is dim and even, so that the one thing that needs you is the only thing that lights up. Colour is not decoration here. It carries state: amber means a session needs you, blue means it is running, green means it is ready, gray means it has ended. Everything else stays in cool blue-grays.\n\nThe interface is restrained and precise. Surfaces are flat and separated by thin 1px lines and small steps in tone, never by shadows. Corners are soft but small. The single light-blue primary button in a view is the loudest element on screen, and it is loud only because nothing else competes. Type is the system font of the OS at modest sizes; hierarchy comes from weight and tone, not from size jumps. Motion is minimal and purposeful: a status frame breathes slowly on a tile that is running or needs you, and stops when the user asks for reduced motion.\n\nThe room is built for long working days with many parallel sessions. It rejects neon \"gamer\" dark modes with glows and gradients, the bubbles and avatars of chat apps, and the toolbar-and-panel clutter of a full IDE.",
+    "overview": "**Creative North Star: \"The Night Control Room\"**\n\nMinimap is a quiet dark room with many screens. Everything that happens in the project is on view at once: the files, the backlog and every agent session. The room is dim and even, so that the one thing that needs you is the only thing that lights up. Colour is not decoration here. It carries state: amber means a session needs you, blue means it is running, green means it is ready, gray means it has ended. Everything else stays in cool blue-grays.\n\nThe interface is restrained and precise. Surfaces are flat and separated by thin 1px lines and small steps in tone, never by shadows. Corners are soft but small. The single light-blue primary button in a view is the loudest element on screen, and it is loud only because nothing else competes. Type is the system font of the OS at modest sizes; hierarchy comes from weight and tone, not from size jumps. Motion is minimal and purposeful: a status frame breathes slowly on a tile that needs you, every such tile in the same beat, and stops when the user asks for reduced motion.\n\nThe room is built for long working days with many parallel sessions. It rejects neon \"gamer\" dark modes with glows and gradients, the bubbles and avatars of chat apps, and the toolbar-and-panel clutter of a full IDE.",
     "keyCharacteristics": [
       "Dark, cool blue-gray ground with tonal steps instead of shadows.",
       "Colour reserved for state; status is always a word as well as a colour.",
@@ -684,7 +684,7 @@
       },
       {
         "name": "The Word Beside the Colour Rule",
-        "body": "A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first.",
+        "body": "A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first. *One exception:* the session tree in the side panel (sessions/42) shows only the 7px dot beside a title, because the narrow column has no room for words; the word is in the row's `aria-label` and in its tooltip (mouse and keyboard focus), and headings carry only an amber dot when a session below needs you.",
         "section": "colors"
       },
       {

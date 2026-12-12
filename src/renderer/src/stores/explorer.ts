@@ -1,8 +1,10 @@
 /** Der Stand des Datei-Baums: was aufgeklappt ist und was darin liegt. */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
-import { childPath, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
+import { childPath, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
+import { currentLocale } from '../composables/use-i18n'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
 const REVEAL_MS = 10_000
@@ -43,10 +45,9 @@ export const useExplorerStore = defineStore('explorer', () => {
         return
       }
       if (!listing.entries.length) rows.push({ kind: 'note', note: 'empty', path: folder, depth })
-      for (const entry of listing.entries) {
+      for (const entry of sortEntries(listing.entries, currentLocale())) {
         const path = childPath(folder, entry.name)
-        const expandable =
-          entry.kind === 'folder' && (entry.link === undefined || entry.link === 'inside')
+        const expandable = entry.kind === 'folder' && (entry.link === undefined || entry.link === 'inside')
         const open = expandable && expanded.value.has(path)
         rows.push({ ...entry, path, depth, expandable, expanded: open })
         if (open) addFolder(path, depth + 1)
@@ -85,33 +86,41 @@ export const useExplorerStore = defineStore('explorer', () => {
     expanded.value.clear()
   }
 
-  let following = false
+  const following = ref(false)
+  // Gezeigte Ordner meldet der Store, solange er folgt (in der Liste von `EnvironmentView`,
+  // technik/179). Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue
+  // Liste. Das Nullzeichen kommt in keinem Namen vor.
+  watch(
+    () => (following.value ? tree.value.folders.join('\0') : undefined),
+    (key) => {
+      if (key === undefined) return
+      const folders = [...tree.value.folders]
+      // Was nicht mehr beobachtet wird, veraltet.
+      const shown = new Set(folders)
+      for (const folder of listings.value.keys()) {
+        if (!shown.has(folder)) listings.value.delete(folder)
+      }
+      api.explorer.showFolders(folders)
+    },
+    { immediate: true }
+  )
+
   /** Beginnt, die gezeigten Ordner zu lesen und zu beobachten. */
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onListing((listing) => {
-      // Der Ordner kann inzwischen zugeklappt sein.
-      if (!tree.value.folders.includes(listing.folder)) return
-      listings.value.set(listing.folder, listing)
-      triggerRef(listings)
-    })
-    // Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue Liste.
-    // Das Nullzeichen kommt in keinem Namen vor.
-    watch(
-      () => tree.value.folders.join('\0'),
-      () => {
-        const folders = [...tree.value.folders]
-        // Was nicht mehr beobachtet wird, veraltet.
-        const shown = new Set(folders)
-        for (const folder of listings.value.keys()) {
-          if (!shown.has(folder)) listings.value.delete(folder)
-        }
-        api.explorer.showFolders(folders)
-      },
-      { immediate: true }
-    )
-  }
+  const follow = followOnce(
+    () => [
+      // Der Inhalt kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
+      api.explorer.onListing((listing) => {
+        // Der Ordner kann inzwischen zugeklappt sein.
+        if (!tree.value.folders.includes(listing.folder)) return
+        // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (technik/149).
+        const known = listings.value.get(listing.folder)
+        if (known && listing.revision <= known.revision) return
+        listings.value.set(listing.folder, listing)
+        triggerRef(listings)
+      })
+    ],
+    following
+  )
 
   return {
     rows: computed(() => tree.value.rows),

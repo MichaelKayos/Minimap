@@ -1,0 +1,62 @@
+{
+  "kind": "unlinkSession",
+  "cases": [
+    {
+      "note": "eine von zwei Sessions geht, die Spalte bleibt",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nsessions: [\"abc\", \"def\"]\nstage: build\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "unlinkSession",
+        "sessionIds": [
+          "abc"
+        ]
+      },
+      "expected": {
+        "text": "---\nsessions: [\"def\"]\nstage: build\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "die letzte geht, auch unter einer früheren ID: das Feld fällt weg",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nsessions: [\"alt\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "unlinkSession",
+        "sessionIds": [
+          "neu",
+          "alt"
+        ]
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "nicht verknüpft: nichts ändert sich",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "unlinkSession",
+        "sessionIds": [
+          "abc"
+        ]
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "auch an einem geschlossenen Ticket lässt sie sich lösen",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nsessions: [\"abc\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "unlinkSession",
+        "sessionIds": [
+          "abc"
+        ]
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    }
+  ]
+}

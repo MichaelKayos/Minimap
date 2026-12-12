@@ -5,50 +5,14 @@
  */
 import { computed } from 'vue'
 import type { SHAPES } from '../../../../shared/canvas/model'
+import { MIN_SHAPE_SIZE, shapeGeometry } from '../../canvas/shape-geometry'
 
 const props = defineProps<{ shape: (typeof SHAPES)[number]; width: number; height: number }>()
 
-const w = computed(() => Math.max(props.width, 4))
-const h = computed(() => Math.max(props.height, 4))
+const w = computed(() => Math.max(props.width, MIN_SHAPE_SIZE))
+const h = computed(() => Math.max(props.height, MIN_SHAPE_SIZE))
 
-/** Pfad oder Linien der Form; ein Abstand von 1 hält die Linie im Bild. */
-const geometry = computed(() => {
-  const W = w.value
-  const H = h.value
-  switch (props.shape) {
-    case 'pill':
-      return { kind: 'rect' as const, rx: H / 2 }
-    case 'diamond':
-      return { kind: 'path' as const, d: `M ${W / 2} 1 L ${W - 1} ${H / 2} L ${W / 2} ${H - 1} L 1 ${H / 2} Z` }
-    case 'parallelogram': {
-      const s = Math.min(W * 0.2, 40)
-      return { kind: 'path' as const, d: `M ${s} 1 L ${W - 1} 1 L ${W - s} ${H - 1} L 1 ${H - 1} Z` }
-    }
-    case 'circle':
-      return { kind: 'ellipse' as const }
-    case 'predefined-process': {
-      const x = Math.min(14, W * 0.1)
-      return { kind: 'path' as const, d: `M 1 1 H ${W - 1} V ${H - 1} H 1 Z M ${x} 1 V ${H - 1} M ${W - x} 1 V ${H - 1}` }
-    }
-    case 'document': {
-      const r = Math.min(16, H * 0.15)
-      return {
-        kind: 'path' as const,
-        d: `M 1 1 H ${W - 1} V ${H - r} Q ${W * 0.75} ${H} ${W / 2} ${H - r} T 1 ${H - r} Z`
-      }
-    }
-    case 'database': {
-      const ry = Math.min(14, H * 0.12)
-      const rx = W / 2 - 1
-      return {
-        kind: 'path' as const,
-        d: `M 1 ${ry} A ${rx} ${ry} 0 0 1 ${W - 1} ${ry} V ${H - ry} A ${rx} ${ry} 0 0 1 1 ${H - ry} Z M 1 ${ry} A ${rx} ${ry} 0 0 0 ${W - 1} ${ry}`
-      }
-    }
-    default:
-      return { kind: 'rect' as const, rx: 8 }
-  }
-})
+const geometry = computed(() => shapeGeometry(props.shape, props.width, props.height))
 </script>
 
 <template>

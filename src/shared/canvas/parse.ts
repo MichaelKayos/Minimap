@@ -1,6 +1,7 @@
 /** Liest den Text einer .canvas-Datei und merkt sich, wie er aussah. */
 import * as v from 'valibot'
 import { DEFAULT_LAYOUT } from './model'
+import { crlfIfAny, stripBom } from '../text-shape'
 import type { CanvasDoc, ParseResult, TextLayout } from './model'
 
 const sides = v.picklist(['top', 'right', 'bottom', 'left'])
@@ -27,7 +28,7 @@ const node = v.looseObject({
   collapsed: v.optional(v.boolean()),
   dynamicHeight: v.optional(v.boolean()),
   ratio: v.optional(v.number()),
-  styleAttributes: v.optional(styleAttributes),
+  styleAttributes: v.optional(styleAttributes)
 })
 
 const edge = v.looseObject({
@@ -42,19 +43,19 @@ const edge = v.looseObject({
   toFloating: v.optional(v.boolean()),
   color: v.optional(v.string()),
   label: v.optional(v.string()),
-  styleAttributes: v.optional(styleAttributes),
+  styleAttributes: v.optional(styleAttributes)
 })
 
 const doc = v.looseObject({
   nodes: v.optional(v.array(node)),
   edges: v.optional(v.array(edge)),
-  metadata: v.optional(v.looseObject({ version: v.optional(v.string()) })),
+  metadata: v.optional(v.looseObject({ version: v.optional(v.string()) }))
 })
 
 /** Stil, Einrückung und Zeilenende aus dem Text ablesen. */
 function detectLayout(text: string, raw: Record<string, unknown>): TextLayout {
   const finalNewline = text.endsWith('\n')
-  const newline = text.includes('\r\n') ? '\r\n' : '\n'
+  const newline = crlfIfAny(text)
   const body = text.replace(/\r?\n$/, '')
   const rest = { newline, finalNewline, hadNodes: 'nodes' in raw, hadEdges: 'edges' in raw } as const
   const lines = body.split(/\r?\n/)
@@ -70,7 +71,8 @@ export function parseCanvas(text: string): ParseResult {
   if (text.trim() === '') return { ok: true, file: { doc: { nodes: [], edges: [] }, layout: { ...DEFAULT_LAYOUT } } }
   let raw: unknown
   try {
-    raw = JSON.parse(text)
+    // Eine Marke am Anfang (Editor) gehört nicht zum JSON.
+    raw = JSON.parse(stripBom(text))
   } catch {
     return { ok: false, reason: 'json' }
   }
@@ -80,7 +82,7 @@ export function parseCanvas(text: string): ParseResult {
   const root = raw as Record<string, unknown>
   const layout = detectLayout(text, root)
   // Fehlende Listen hängen hinten an; hadNodes/hadEdges lassen sie beim Schreiben wieder weg.
-  root.nodes ??= []
-  root.edges ??= []
+  root['nodes'] ??= []
+  root['edges'] ??= []
   return { ok: true, file: { doc: root as CanvasDoc, layout } }
 }

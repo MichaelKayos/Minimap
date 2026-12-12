@@ -60,6 +60,8 @@ flowchart TB
 
 ### 2.2 Ordner
 
+> **Überholt (9. Dezember 2026).** Diese Ordner gibt es so nicht, und es wird nicht nach `features/` umgezogen: entschieden in `.scratch/technik/issues/135-entscheidung-ordnerumzug-features.md`. Den heutigen Aufbau beschreibt [docs/architecture.md](../architecture.md). Der Abschnitt bleibt als Teil des damaligen Plans stehen.
+
 ```
 src/
   shared/
@@ -422,9 +424,10 @@ flowchart LR
 
 - **Ein Pull Request verschiebt oder ändert, nie beides.** Erst umziehen ohne Änderung, dann im nächsten Schritt umbauen. So bleibt der Diff lesbar.
 - **Kommentare ziehen mit.** Steht an einer Zeile ein „warum“, steht es danach an der neuen Stelle oder als Name eines Tests.
-- **Die Ausnahmeliste der Importregeln wird nur kürzer.** Jeder Pull Request, der eine Datei anfasst, die dort steht, nimmt sie nach Möglichkeit heraus.
+- **Die Ausnahmeliste der Importregeln wird nur kürzer.** Jeder Pull Request, der eine Datei anfasst, die dort steht, nimmt sie nach Möglichkeit heraus. Die Liste (`eslint-suppressions.json`, heute die Dateien, die `electron` außerhalb von `src/main/app` und `src/main/adapters/electron` importieren, technik/65) wird erzeugt, nicht von Hand geschrieben: `npx eslint . --suppress-rule no-restricted-imports --pass-on-unpruned-suppressions`, danach `npx eslint . --prune-suppressions`. Nur, wenn ESLint sonst nichts unter `no-restricted-imports` meldet; Näheres im Kopf von `eslint.config.js`.
 - **Jede Phase endet mit grünem E2E auf macOS und Windows** und einem Blick von Hand auf die Abläufe, die E2E nicht abdeckt (echtes `claude`, echte Fremde Session, Übernehmen nach `/bg`).
 - **Spezifikation, Glossar und `docs/user-flows.md` bleiben aktuell.** Ändert eine Entscheidung aus Abschnitt 6 das Verhalten, steht das im selben Pull Request dort.
+- **Die Leitregel steht im ADR.** Entscheidungen liegen in `src/shared`, der Hauptprozess liest, schreibt und startet hinter Ports, und die Nähte liegen nur an echten Grenzen. Das regelt [ADR 0015](../adr/0015-hauptprozess-als-duenne-schicht.md).
 - **Neue Begriffe kommen ins Glossar.** Der Plan führt für den Code „Fenster-Bereich“, „Session-Steuerung“ und „Lesemodell“ ein. Das sind Begriffe für Entwickler, keine für die Oberfläche.
 
 ## 6. Offene Entscheidungen

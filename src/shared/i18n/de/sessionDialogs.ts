@@ -8,6 +8,38 @@ export const sessionDialogs = {
   newSession: {
     title: 'Neue Session',
     folder: 'Startordner',
+    /** Wo die Session arbeitet (worktree-management/04): kein, ein neuer oder ein vorhandener Worktree. */
+    worktree: {
+      label: 'Worktree',
+      none: 'Keiner',
+      new: 'Neuer Worktree',
+      existing: 'Vorhanden',
+      base: 'Basis',
+      branch: 'Branch',
+      dirty: 'Ungespeicherte Änderungen bleiben im Hauptordner',
+      /** Warum sich keiner wählen lässt, als Wort. */
+      unavailable: {
+        'no-git': 'Kein Git',
+        'git-too-old': 'Git zu alt',
+        'no-repo': 'Kein Repo',
+        'no-commits': 'Keine Commits',
+        'not-main': 'Kein Hauptordner'
+      },
+      /** Der Schalter an den Einstiegen (worktree-management/05), mit dem Namen eines vorausgewählten Worktrees. */
+      switchNamed: (name: string) => `Worktree ${name}`,
+      /** Ein neuer Worktree ließ sich für den Start nicht vorbereiten: das Wort, warum. */
+      newFailed: (reason: string) => `Kein neuer Worktree: ${reason}`,
+      /** Kein freier Name oder kein nutzbarer Ort für einen neuen Worktree. */
+      noName: 'kein freier Name oder Ort',
+      /** Rückfrage, wenn im gewählten Worktree schon eine Session läuft (Q12). */
+      busy: {
+        title: (name: string) => `In ${name} läuft schon eine Session`,
+        session: 'Session',
+        open: 'Zur Session wechseln',
+        here: 'Trotzdem hier starten',
+        newWorktree: 'Neuen Worktree'
+      }
+    },
     model: 'Modell',
     effort: 'Aufwand (Effort)',
     permissionMode: 'Berechtigungsmodus',
@@ -15,14 +47,17 @@ export const sessionDialogs = {
      * Die Wahl ohne Schalter; mit dem Namen dessen, was dann aus den
      * Claude-Einstellungen gilt (U11).
      */
-    standard: (current: string | undefined) => (current ? `Standard – jetzt ${current}` : 'Standard'),
-    bypassWarning: '– ohne jede Rückfrage',
+    standard: (current: string | undefined) => (current ? `Standard (aktuell ${current})` : 'Standard'),
+    bypassWarning: 'ohne jede Rückfrage',
     /** Je Modus ein Name und eine Zeile, was er tut. Der Wert für `claude` steht daneben. */
     permissionModes: {
       manual: { name: 'Nachfragen', explanation: 'Fragt vor jeder Änderung an Dateien und vor Befehlen.' },
       acceptEdits: { name: 'Änderungen annehmen', explanation: 'Ändert Dateien ohne Rückfrage, fragt vor Befehlen.' },
       plan: { name: 'Nur planen', explanation: 'Liest und schlägt vor, ändert nichts.' },
-      auto: { name: 'Automatisch', explanation: 'Entscheidet selbst, was ohne Rückfrage geht, und fragt bei Riskantem.' },
+      auto: {
+        name: 'Automatisch',
+        explanation: 'Entscheidet selbst, was ohne Rückfrage geht, und fragt bei Riskantem.'
+      },
       dontAsk: { name: 'Nicht fragen', explanation: 'Fragt nie. Was nicht vorher erlaubt ist, lässt es.' },
       bypassPermissions: { name: 'Alles erlauben', explanation: 'Tut alles ohne jede Rückfrage, auch Riskantes.' }
     },
@@ -32,8 +67,13 @@ export const sessionDialogs = {
     name: 'Name',
     prompt: 'Erste Nachricht',
     optional: '(optional)',
-    /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit der Wahl, die sich aufklappen lässt. */
-    options: 'Modell · Aufwand · Rechte',
+    /** Feld „Verknüpfen mit“ (sessions/60): Ticket oder Feature, an das die neue Session kommt. */
+    link: 'Verknüpfen mit',
+    noLink: 'Nichts',
+    linkHits: 'Tickets und Features',
+    clearLink: 'Verknüpfung entfernen',
+    /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit je Einstellung Name und Wahl, die sich aufklappen lässt. */
+    summaryLabels: { model: 'Modell', effort: 'Aufwand', permissionMode: 'Rechte' },
     standardShort: 'Standard',
     change: 'ändern',
     collapse: 'einklappen',
@@ -60,7 +100,11 @@ export const sessionDialogs = {
     failed: (reason: string) => `Fortsetzen nicht möglich: ${reason}`
   },
   startupHint: {
-    title: 'Minimap kann noch nicht starten',
+    title: 'Claude Code ist nicht bereit',
+    /** Was ohne Claude Code geht und was nicht (app-rahmen/32). */
+    intro:
+      'Sessions starten und fortsetzen geht erst, wenn Claude Code bereit ist. Projekte, Explorer und Dateien gehen weiter.',
+    close: 'Schließen',
     /** `shell` aus `shell` unten, je Plattform. */
     install: (shell: string) => `Installieren mit diesem Befehl ${shell}:`,
     update: (shell: string) => `Aktualisieren mit diesem Befehl ${shell}:`,
@@ -73,13 +117,15 @@ export const sessionDialogs = {
     retry: 'Erneut prüfen'
   },
   lists: {
-    backToGrid: 'Zurück zum Raster',
-    grid: 'Raster',
+    backToGrid: 'Zurück zu den Sessions',
+    grid: 'Sessions',
     archive: 'Archiv',
     ended: 'Beendet',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     noArchived: 'Keine archivierten Sessions.',
+    /** Tooltip eines Eintrags im Archiv (app-rahmen/21, F19). */
+    openReading: 'In der Leseansicht öffnen',
     noEnded: 'Keine beendeten Sessions.'
   }
 }

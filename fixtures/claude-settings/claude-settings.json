@@ -1,0 +1,198 @@
+{
+  "note": "Eingelesene Einstellungsdateien (die höchste zuerst: managed, local, project, user) und Variablen der Shell → Standardwerte. Fehlende oder kaputte Dateien stehen als leeres content.",
+  "cases": [
+    {
+      "note": "ohne Dateien und Variablen kein Wert",
+      "files": [],
+      "variables": {},
+      "expected": {}
+    },
+    {
+      "note": "die höchste Datei gilt",
+      "files": [
+        { "scope": "managed", "content": {} },
+        { "scope": "local", "content": { "model": "lokal" } },
+        { "scope": "project", "content": { "model": "projekt" } },
+        { "scope": "user", "content": { "model": "benutzer" } }
+      ],
+      "variables": {},
+      "expected": { "model": "lokal" }
+    },
+    {
+      "note": "ein leerer Text gilt wie nicht gesetzt",
+      "files": [
+        { "scope": "project", "content": { "model": "" } },
+        { "scope": "user", "content": { "model": "benutzer" } }
+      ],
+      "variables": {},
+      "expected": { "model": "benutzer" }
+    },
+    {
+      "note": "ANTHROPIC_MODEL geht jeder Datei vor",
+      "files": [{ "scope": "user", "content": { "model": "benutzer" } }],
+      "variables": { "ANTHROPIC_MODEL": "variable" },
+      "expected": { "model": "variable" }
+    },
+    {
+      "note": "ANTHROPIC_DEFAULT_MODEL gilt erst nach allen Dateien",
+      "files": [{ "scope": "user", "content": { "model": "benutzer" } }],
+      "variables": { "ANTHROPIC_DEFAULT_MODEL": "rückfall" },
+      "expected": { "model": "benutzer" }
+    },
+    {
+      "note": "ANTHROPIC_DEFAULT_MODEL ohne Datei",
+      "files": [{ "scope": "user", "content": {} }],
+      "variables": { "ANTHROPIC_DEFAULT_MODEL": "rückfall" },
+      "expected": { "model": "rückfall" }
+    },
+    {
+      "note": "ein Eintrag unter env ersetzt den Wert aus der Shell",
+      "files": [{ "scope": "user", "content": { "env": { "ANTHROPIC_MODEL": "aus-env" } } }],
+      "variables": { "ANTHROPIC_MODEL": "aus-shell" },
+      "expected": { "model": "aus-env" }
+    },
+    {
+      "note": "CLAUDE_CODE_EFFORT_LEVEL geht allen Dateien vor, unabhängig von Groß- und Kleinschreibung",
+      "files": [{ "scope": "managed", "content": { "effortLevel": "low" } }],
+      "variables": { "CLAUDE_CODE_EFFORT_LEVEL": "HIGH" },
+      "expected": { "effort": "high" }
+    },
+    {
+      "note": "CLAUDE_CODE_EFFORT_LEVEL=auto heißt: kein Wert",
+      "files": [{ "scope": "managed", "content": { "effortLevel": "low" } }],
+      "variables": { "CLAUDE_CODE_EFFORT_LEVEL": "auto" },
+      "expected": {}
+    },
+    {
+      "note": "max nicht aus einer Datei",
+      "files": [{ "scope": "project", "content": { "effortLevel": "max" } }],
+      "variables": {},
+      "expected": {}
+    },
+    {
+      "note": "max aus der Variablen",
+      "files": [{ "scope": "project", "content": { "effortLevel": "max" } }],
+      "variables": { "CLAUDE_CODE_EFFORT_LEVEL": "max" },
+      "expected": { "effort": "max" }
+    },
+    {
+      "note": "der Eintrag für das Model geht dem allgemeinen vor",
+      "files": [
+        {
+          "scope": "project",
+          "content": {
+            "model": "opus",
+            "effortLevel": "low",
+            "modelSettings": { "claude-opus-5-5": { "effortLevel": "high" } }
+          }
+        }
+      ],
+      "variables": {},
+      "expected": { "model": "opus", "effort": "high" }
+    },
+    {
+      "note": "Model unter Alias, mit [1m] und Datum",
+      "files": [
+        { "scope": "project", "content": { "modelSettings": { "Claude-Sonnet-5-5-20261101[1m]": { "effortLevel": "medium" } } } }
+      ],
+      "variables": {},
+      "chosenModel": "sonnet",
+      "expected": { "effort": "medium" }
+    },
+    {
+      "note": "eigene Zuordnung eines Alias über ANTHROPIC_DEFAULT_HAIKU_MODEL",
+      "files": [{ "scope": "project", "content": { "modelSettings": { "mein-haiku": { "effortLevel": "low" } } } }],
+      "variables": { "ANTHROPIC_DEFAULT_HAIKU_MODEL": "mein-haiku" },
+      "chosenModel": "haiku",
+      "expected": { "effort": "low" }
+    },
+    {
+      "note": "die Wahl im Dialog statt des Standard-Models",
+      "files": [
+        {
+          "scope": "project",
+          "content": { "model": "opus", "modelSettings": { "opus": { "effortLevel": "high" }, "haiku": { "effortLevel": "low" } } }
+        }
+      ],
+      "variables": {},
+      "chosenModel": "haiku",
+      "expected": { "model": "opus", "effort": "low" }
+    },
+    {
+      "note": "ohne Model kein Effort, sobald eine Datei Einträge je Model hat",
+      "files": [{ "scope": "project", "content": { "effortLevel": "low", "modelSettings": { "opus": { "effortLevel": "high" } } } }],
+      "variables": {},
+      "expected": {}
+    },
+    {
+      "note": "effortLevel des Benutzers gilt für Fable 5.1",
+      "files": [{ "scope": "user", "content": { "effortLevel": "low" } }],
+      "variables": { "ANTHROPIC_MODEL": "claude-fable-5-1" },
+      "expected": { "model": "claude-fable-5-1", "effort": "low" }
+    },
+    {
+      "note": "effortLevel des Benutzers gilt nicht für Opus 5.5",
+      "files": [{ "scope": "user", "content": { "effortLevel": "low" } }],
+      "variables": { "ANTHROPIC_MODEL": "claude-opus-5-5" },
+      "expected": { "model": "claude-opus-5-5" }
+    },
+    {
+      "note": "effortLevel des Benutzers gilt nicht für ein unbekanntes Model",
+      "files": [{ "scope": "user", "content": { "effortLevel": "low" } }],
+      "variables": { "ANTHROPIC_MODEL": "etwas" },
+      "expected": { "model": "etwas" }
+    },
+    {
+      "note": "effortLevel aus dem Projekt für jedes Model",
+      "files": [{ "scope": "project", "content": { "effortLevel": "low" } }],
+      "variables": { "ANTHROPIC_MODEL": "claude-opus-5-5" },
+      "expected": { "model": "claude-opus-5-5", "effort": "low" }
+    },
+    {
+      "note": "default heißt manual, Unbekanntes zählt nicht",
+      "files": [
+        { "scope": "project", "content": { "permissions": { "defaultMode": "yolo" } } },
+        { "scope": "user", "content": { "permissions": { "defaultMode": "default" } } }
+      ],
+      "variables": {},
+      "expected": { "permissionMode": "manual" }
+    },
+    {
+      "note": "ein Projekt gibt sich bypassPermissions nicht selbst",
+      "files": [
+        { "scope": "local", "content": { "permissions": { "defaultMode": "bypassPermissions" } } },
+        { "scope": "project", "content": { "permissions": { "defaultMode": "auto" } } },
+        { "scope": "user", "content": { "permissions": { "defaultMode": "plan" } } }
+      ],
+      "variables": {},
+      "expected": { "permissionMode": "plan" }
+    },
+    {
+      "note": "disableAutoMode unter permissions nimmt auto",
+      "files": [
+        { "scope": "project", "content": { "permissions": { "disableAutoMode": "disable" } } },
+        { "scope": "user", "content": { "permissions": { "defaultMode": "auto" } } }
+      ],
+      "variables": {},
+      "expected": {}
+    },
+    {
+      "note": "disableBypassPermissionsMode auf oberster Ebene nimmt bypassPermissions",
+      "files": [
+        { "scope": "project", "content": { "disableBypassPermissionsMode": "disable" } },
+        { "scope": "user", "content": { "permissions": { "defaultMode": "bypassPermissions" } } }
+      ],
+      "variables": {},
+      "expected": {}
+    },
+    {
+      "note": "Firmenvorgabe mit env, permissions und Model",
+      "files": [
+        { "scope": "managed", "content": { "env": { "ANTHROPIC_MODEL": "aus-firma", "CLAUDE_CODE_EFFORT_LEVEL": "low" }, "permissions": { "defaultMode": "plan" } } },
+        { "scope": "user", "content": { "model": "benutzer" } }
+      ],
+      "variables": {},
+      "expected": { "model": "aus-firma", "effort": "low", "permissionMode": "plan" }
+    }
+  ]
+}

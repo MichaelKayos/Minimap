@@ -1,0 +1,182 @@
+# continuous-product-intelligence: product configuration (example)
+#
+# Copy this file into the product's workspace (suggested name:
+# product-intelligence.config.yaml) and adjust it. The skill reads it in SOP step 1.
+# Scripts never parse this file; nested YAML is fine here.
+#
+# Every key is OPTIONAL unless marked REQUIRED. An absent key takes the default
+# shown here; the run lists the defaults it used in the manifest step log.
+# The product below is a neutral placeholder ("Example Product", URLs on example.com).
+# A filled-in example for a real repository: ../examples/example-product.config.yaml
+
+product:
+  name: Example Product                 # REQUIRED. Used in titles and reports.
+  description: >-                       # Default: taken from the repository README.
+    One or two sentences on what the product does and for whom.
+  stage: growth                         # idea | mvp | growth | mature. Default: unknown (decided in the baseline run).
+                                        # idea and mvp shift the method (references/opportunity-management.md §11).
+  vision_docs:                          # Vision, positioning, PRD documents (paths in the repository). Default: [README.md]
+    - README.md
+    - docs/vision.md
+  business_model: freemium SaaS, per-seat paid tier   # Free text. Default: unknown (business perspective researches it).
+
+repository:
+  url: https://example.com/example-product.git         # Default: none. Either url or local_path is REQUIRED.
+  local_path: ../example-product                        # Read-only for the skill. Default: the workspace root.
+  default_branch: main                                  # Default: detected (git rev-parse --abbrev-ref origin/HEAD), else main.
+  release_branch: none                                  # Branch that is deployed/released, if the project releases from a branch. Default: none (releases = tags/GitHub releases).
+  release_basis: auto                                   # auto | tagged-release | release-branch | default-branch: what counts as released.
+                                                        # auto: tagged-release with tags or GitHub releases, release-branch when release_branch
+                                                        # is set, default-branch only with evidence that users get the default branch
+                                                        # (references/research-sop.md step 4). Default: auto
+  branches:                                             # Further branches to inspect for in-development work. Default: [default_branch]
+    - main
+  pull_requests:
+    include_open: true                                  # Open PRs are recorded as proposed-in-pr, never released. Default: true
+    include_merged_days: 30                             # Merged PRs within this many days feed SOP step 5. Default: research.time_window_days
+
+docs:                                   # Paths in the repository; "none" when absent. Default for each: none (then searched for by name).
+  readme: README.md
+  roadmap: docs/roadmap.md
+  backlog: none                         # Read-only. The skill never writes into the product's backlog.
+  architecture: docs/architecture.md   # A path or a list of paths.
+  changelog: CHANGELOG.md
+  research: docs/research/              # Earlier research: input to re-verify, never evidence by itself.
+  feedback:                             # Channels of first-party feedback.
+    - issue tracker of the repository
+  analytics: none                       # Never estimated when none.
+
+audiences:                              # Target users; recorded as hypothesized segments until validated. Default: [] (strategy perspective proposes).
+  - small product teams (3 to 15 people)
+  - agencies managing client work on boards
+
+markets:
+  categories:                           # Market categories to search. Default: [] (market perspective derives them from docs).
+    - team task management
+    - kanban boards
+  geographies:                          # Default: [global]
+    - global
+  languages:                            # Research languages (ISO 639-1). Default: [en]
+    - en
+
+competitors:
+  known:                                # Seed list; entered with discovered_by: config-seed, still verified with evidence. Default: []
+    - name: Example Boards
+      url: https://example.com/boards
+      category: direct                  # direct | indirect | emerging | substitute | manual-workflow
+      note: seed from team knowledge, unverified
+  discovery:
+    enabled: true                       # Default: true
+    strategy: >-                        # Free text guiding discovery. Default: search per market category for first-party product pages, release notes and repositories.
+      Per category, search first-party product pages and release notes; include
+      substitutes such as spreadsheets and chat-based task tracking.
+    max_new_per_run: 5                  # New competitor notes per run; more candidates go to open questions. Default: 5
+
+sources:
+  preferred:                            # Searched first. Default: []
+    - https://example.com/example-product/docs
+  allowed_types:                        # Values of registry enum source_type. Default: all source types.
+    - first-party-docs
+    - release-notes
+    - source-code
+    - pricing-page
+    - first-party-feedback
+    - independent-review
+    - community-discussion
+    - issue-tracker
+    - research-publication
+    - market-analysis
+    - social-media
+    - interview
+    - survey
+    - analytics
+    - internal-doc
+    - product-inspection
+  excluded: []                          # Domains or source names never used. Default: []
+  require_public_or_authorized: true    # Always true; the skill uses only public or authorized sources.
+
+research:
+  default_mode: auto                    # auto | baseline | incremental | focused | deep. Default: auto.
+                                        # auto applies the mode rule (references/research-sop.md step 2: baseline without a
+                                        # completed run, deep when the last completed baseline/deep run is older than
+                                        # deep_interval_days, else incremental).
+                                        # A fixed mode here disables that rule for requests that name no mode.
+  cadence:                              # Informational; the skill does not schedule. See references/automation-and-scheduling.md.
+    incremental_light: weekly
+    incremental_standard: monthly
+    deep: quarterly
+    focused: on-demand
+  time_window_days: 30                  # Look-back when no previous run gives a window, and the length of the frequency
+                                        # window (references/user-research-methodology.md). Default: 30
+  frequency_decay_runs: 3               # Runs a frequency class is kept without new reports before it drops a class. Default: 3
+  deep_interval_days: 90                # Default: 90
+  depth: standard                       # light | standard, depth of incremental runs without an explicit request. Default: standard
+  budget:
+    max_sources_per_agent: 25           # Sources consulted per perspective before it stops. Default: 25
+    max_follow_up_rounds: 2             # Rounds in SOP step 15. Default: 2
+    max_tokens_hint: unknown            # Advisory token budget per perspective where the environment exposes it. Default: unknown
+
+evidence:
+  freshness_days:                       # Days after an evidence note's last_reviewed (at creation its retrieval date) after which
+                                        # it is due for revalidation (SOP step 6, references/evidence-policy.md §8).
+    competitor_capability: 90           # Default: 90
+    pricing: 60                         # Default: 60
+    user_signal: 180                    # Default: 180
+    market: 180                         # Default: 180
+    security: 120                       # Default: 120
+  revalidate_per_run: 10                # Due items revalidated per incremental run (deep: all due). Default: 10
+
+execution:
+  subagents: auto                       # auto | parallel | sequential. Default: auto (parallel where available, else sequential-disclosed).
+  max_parallel_agents: 4                # Default: 4
+  retry_failed_once: true               # Retry a failed perspective once with narrower scope. Default: true
+  perspectives:                         # Per agent key: "on" | "off" | "auto". Quote the values: bare on/off are YAML booleans.
+    strategy: "auto"                    # Default for every key: "auto" (the perspective table of SKILL.md and its triggers decide).
+    market: "auto"
+    competitive: "auto"
+    voc: "auto"
+    ux: "auto"
+    capability: "auto"
+    engineering: "auto"
+    security: "auto"
+    business: "auto"
+    opportunity: "auto"
+    review: "auto"                      # "off" is ignored for review: the critical review always runs.
+
+prioritization:
+  weights:                              # Weights of the nine criteria in the attractiveness mean; meaning in
+                                        # references/prioritization-framework.md. Defaults as shown. score_evidence has no
+                                        # weight: it feeds confidence, not attractiveness (an evidence key here is ignored).
+    user_impact: 3
+    severity: 2                         # 0 counts user harm once (user_impact and severity overlap by design).
+    recurrence: 2
+    alignment: 3
+    market_expectation: 1
+    competitive_urgency: 1
+    differentiation: 2
+    business_value: 2
+    risk_reduction: 1
+  confidence_factors:                   # RICE confidence factor per confidence level; used only with use_rice.
+    high: 1.0                           # Items with confidence unknown are excluded from RICE.
+    medium: 0.8                         # See references/prioritization-framework.md. Defaults as shown.
+    low: 0.5
+  use_rice: false                       # Only with real reach and effort estimates. Default: false
+  use_wsjf: false                       # Only with real engineering estimates. Default: false
+
+output:
+  knowledge_base_dir: docs/research/product-intelligence   # KB folder, relative to the workspace root. Default: docs/research/product-intelligence
+  reports_language: en                       # Language of reports; notes keep English keys and enums. Default: en
+  report_formats:                            # Default: [markdown]
+    - markdown
+
+quality:
+  block_on_failed_gates: true           # true: a gate still failed after the correction pass stops the run as interrupted
+                                        # (reports stay draft) until corrected or waived. false: the run ends
+                                        # completed-with-limitations. Default: true
+  allow_waivers: true                   # Waivers need a reason in the manifest and the quality report. Default: true
+  min_independent_sources_for_confirmed: 2   # Independent sources for a user problem to be "confirmed". Default: 2
+
+reporting:
+  executive_summary_max_items: 5        # Default: 5
+  include_evidence_register: true       # Evidence register section in the research report. Default: true
+  audience: product owner               # Who the reports are written for. Default: product owner

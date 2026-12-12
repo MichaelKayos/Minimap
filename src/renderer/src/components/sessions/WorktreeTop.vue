@@ -1,0 +1,125 @@
+<script setup lang="ts">
+/**
+ * Der Kopf über dem Raster in der Ansicht eines Worktrees (worktree-management/09,
+ * Q28, wie im Clickdummy): der Name, darunter Zustand · Besitzer · `Branch ← Basis`,
+ * darunter Commit, Zeit, Abstand zur Basis und Ordner (WorktreeFacts.vue,
+ * worktree-management/16), die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
+ * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
+ * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
+ * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
+ */
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { worktreeName } from '../../../../shared/git/worktrees'
+import type { SessionStatus } from '../../../../shared/session'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { cleanable, sessionsIn } from '../../sessions/worktree-list'
+import { useGitBranchStore } from '../../stores/git-branch'
+import { useSessionsStore } from '../../stores/sessions'
+import { useWorktreesStore } from '../../stores/worktrees'
+import AppIcon from '../ui/AppIcon.vue'
+import StatusCounts from './StatusCounts.vue'
+import WorktreeFacts from './WorktreeFacts.vue'
+import WorktreeMeta from './WorktreeMeta.vue'
+
+const props = defineProps<{
+  /** Der Worktree, wie Git ihn nennt; `null` der Hauptordner. */
+  path: string | null
+  /** Der Pfad der Umgebung: Ihn öffnet „Im Explorer öffnen“ beim Hauptordner. */
+  environmentPath: string
+  counts: { status: SessionStatus; count: number | undefined }[]
+  showCounts: boolean
+  statusFilter: SessionStatus | undefined
+}>()
+const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
+
+const t = useMessages()
+const store = useWorktreesStore()
+const sessions = useSessionsStore()
+const gitBranch = useGitBranchStore()
+const heading = useTemplateRef('heading')
+
+const worktree = computed(() => store.worktrees.find(({ path }) => path === props.path))
+const name = computed(() => (props.path === null ? t.value.sidebar.worktreeList.mainFolder : worktreeName(props.path)))
+const missing = computed(() => worktree.value?.state?.kind === 'missing')
+const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : (worktree.value?.branch ?? '')))
+/** Ein fehlender oder schon zusammengeführter Worktree hat nichts zusammenzuführen. */
+const showMerge = computed(() => props.path !== null && !missing.value && worktree.value?.state?.kind !== 'merged')
+const offerCleanUp = computed(
+  () =>
+    store.offers.cleanUp &&
+    !!worktree.value &&
+    cleanable(worktree.value, sessionsIn(sessions.inRaster, worktree.value.path))
+)
+const folder = computed(() => props.path ?? props.environmentPath)
+
+// Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
+let releaseBranch: (() => void) | undefined
+onMounted(() => (releaseBranch = gitBranch.watch()))
+onBeforeUnmount(() => releaseBranch?.())
+
+/** Wie OverviewTop.vue: Der Fokus landet auf der Überschrift, wenn die Ansicht kommt. */
+defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true }) })
+</script>
+
+<template>
+  <div class="top raster-top worktree-top">
+    <div class="overview-title">
+      <h1 ref="heading" tabindex="-1" class="page-title inline-content">
+        <AppIcon :name="path === null ? 'folder' : 'branch'" />
+        <bdi class="truncate">{{ name }}</bdi>
+      </h1>
+      <div class="list-buttons">
+        <button
+          v-if="showMerge && path !== null"
+          type="button"
+          class="button"
+          :disabled="!store.offers.merge"
+          @click="store.merge(path)"
+        >
+          {{ t.sidebar.worktreeList.menu.merge }}
+        </button>
+        <button type="button" class="button open-folder" :disabled="missing" @click="store.openFolder(folder)">
+          {{ t.sidebar.worktreeList.menu.openFolder[api.host.id] }}
+        </button>
+        <button
+          type="button"
+          class="button"
+          :disabled="missing || !store.offers.shell"
+          @click="store.openShell(folder)"
+        >
+          {{ t.sidebar.worktreeList.menu.openTerminal }}
+        </button>
+        <button v-if="offerCleanUp && path !== null" type="button" class="button" @click="store.cleanUp(path)">
+          {{ t.sidebar.worktreeList.cleanUp }}
+        </button>
+      </div>
+    </div>
+    <WorktreeMeta :worktree="worktree" :branch="branch" />
+    <WorktreeFacts :path="path" :folder="folder" />
+    <StatusCounts
+      v-if="showCounts"
+      :counts="counts"
+      :status-filter="statusFilter"
+      @toggle="(status) => emit('toggle', status)"
+      @show-all="emit('showAll')"
+    />
+  </div>
+</template>
+
+<style scoped>
+.overview-title {
+  margin-bottom: 8px;
+}
+
+.overview-title h1 svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--hidden);
+}
+
+.overview-title h1 bdi {
+  min-width: 0;
+}
+</style>

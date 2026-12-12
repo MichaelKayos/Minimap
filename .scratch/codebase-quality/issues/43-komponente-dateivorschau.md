@@ -1,0 +1,56 @@
+# 43: Dateivorschau und Editor als Komponente prüfen
+
+**What to build:** `FilePreview.vue` hat Komponententests für Umschalter, Zeilennummern, Hinweise, Bearbeiten, Speichern und Nachladen; die E2E-Fälle dazu sind entfernt oder auf Layout und Zwischenablage gekürzt.
+
+**Type:** task
+
+**Blocked by:** 40
+
+**Status:** needs-triage
+
+## Abnahmekriterien
+
+- [x] `src/renderer/src/components/FilePreview.test.ts` (Renderer-Worker und `CanvasView` gestubbt) prüft:
+  - [x] Umschalter Quelltext/Gerendert, Kopfzeilenpfad, Esc emittiert `back` (3477)
+  - [x] Zeilennummern in Code und Text, keine in gerendertem Markdown (3964, ohne Layout)
+  - [x] Hinweise „gibt es nicht“, „Keine Vorschau“, „nur der Anfang“, „außerhalb des Ordners“ und der Knopf für das Standardprogramm (4086)
+  - [x] Tippen setzt `*`, Speichern ruft `api.preview.save` (4205)
+  - [x] gerendertes Markdown ohne Textfeld, der Entwurf bleibt beim Umschalten (4258)
+  - [x] kein Editor bei `kind: none` oder `truncated` (4284)
+  - [x] gescheitertes Speichern zeigt das Banner mit `role=alert`, `*` und Text bleiben (4313)
+  - [x] speichert nur in der aktiven Hälfte (4335)
+  - [x] stilles Nachladen behält die Auswahl (4597)
+  - [x] „Automatisch speichern“ nach der letzten Eingabe, mit Fake-Timern (4755)
+  - [x] Banner-Knöpfe „Meine Fassung behalten“ und „Neu laden“ (Rest von 4633)
+- [ ] E2E: 4086, 4258, 4284, 4313, 4335, 4597, 4633, 4755 entfernt; 3477, 3964, 4205 auf Layout und Zwischenablage gekürzt (Ticket 56).
+- [x] `npm run check` grün.
+
+## Comments
+
+Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. `FilePreview.vue` hat 761 Zeilen; das Mounten ist die größte Einzelinvestition (M), danach je Fall S. Zeigt der Spike in 40, dass `selectionStart` in der DOM-Umgebung nicht trägt, bleibt 4597 E2E. 4313 läuft heute unter Windows nicht (übersprungen).
+
+### Umsetzung (2026-12-08)
+
+**Herausgezogen** (Verhalten, Texte, Klassen und DOM unverändert):
+
+- `preview/editor-session.ts` (neu): Editor-Modell, Auto-Speichern und Wächter zusammen. Daraus kommen `input`, `reloadFromDisk`, `keepMine` (ruft `autoSaver.touch()`), `autoSaveChanged`, `saveNow`, `dispose` und `failedSave` aus `FilePreview.vue`.
+- `preview/file-view.ts` (neu): Hinweise „Keine Vorschau“ (`nothingOf`), Standardprogramm, Bild, abgeschnittener Text, angezeigter Text, Canvas-Zustand und -Hinweis, Umschalter, Zeilennummern, Auftrag an den Arbeits-Thread, Ergebnis/ausstehend, Auswahl nach dem Nachladen, Filter für Stände der eigenen Hälfte, Cmd+S nur aktiv.
+- `preview/escape.ts` (neu): Esc-Entscheidung und zurück/schließen, gemeinsam für `FilePreview.vue` und `ReadingView.vue`.
+- `preview/reading.ts` (neu): Übernehmen, „am Ende“, oberste Zeile, Zusammenführen der dargestellten Nachrichten aus `ReadingView.vue`.
+- `preview/link.ts` (neu): Linkklick aus `MarkdownView.vue`.
+
+**Tests:** Unit 54 neue Tests in neuen Dateien (`file-view` 25, `editor-session` 13, `reading` 8, `escape` 4, `link` 4) und einer in einer bestehenden; Komponenten: `FilePreview.test.ts` von 4 auf 39, 12 in `ReadingView.test.ts`, 4 in `MarkdownView.test.ts`, 1 in `LoadingNotice.test.ts`. Der Spike trägt: `selectionStart/End` und Fokus funktionieren in happy-dom (mit `attach`).
+
+**E2E-Fälle:** Alle Aussagen dieser Fälle sind durch Unit- und Komponententests gedeckt, wenn nicht anders vermerkt:
+
+- 4086 (Hinweise, Standardprogramm): gedeckt. Das externe Nachladen selbst deckt „lädt ohne * still nach“ im Smoke.
+- 4258 (Markdown nur lesen, Entwurf bleibt): gedeckt.
+- 4284 (nur erkannter Text bearbeitbar, `truncated`/`none`): gedeckt.
+- 4313 (gescheitertes Speichern): gedeckt (läuft unter Windows ohnehin nicht).
+- 4335 (nur aktive Hälfte): gedeckt für das Speichern der Ansicht. Das Ziehen an den Rand ist Ticket 56.
+- 4597 (stilles Nachladen behält Auswahl): gedeckt für die Auswahl. Der Scrollstand (`scrollTop`) ist Layout und bleibt E2E (Ticket 56).
+- 4633 („Meine Fassung behalten“/„Neu laden“): gedeckt.
+- 4755 (Auto-Speichern nach der letzten Eingabe, Cmd+S sofort): gedeckt mit Fake-Timern.
+- 4786 („pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde“): gedeckt in `FilePreview.test.ts` und `editor-session.test.ts`; entfällt im E2E.
+- 3477, 3964, 4205: Umschalter, Kopfzeilenpfad, Esc, Nummern und Speichern sind gedeckt; bleiben als Layout-/Zwischenablage-/Smoke-Rest in Ticket 56 (Ausrichtung der letzten Zeile, Kopieren ohne Nummern, `scrollLeft`, Menü-Speichern auf Platte).
+- E2E entfernt (Koordinator, 2026-12-08): „lädt die Vorschau neu und öffnet anderes im Standardprogramm“; „lässt Markdown gerendert nur lesen und im Quelltext bearbeiten, ohne Änderungen beim Umschalten zu verlieren“; „bearbeitet nur, was die Vorschau als Text erkennt“; „meldet ein gescheitertes Speichern und behält * und Text“; „lässt mit * die Wahl: „Meine Fassung behalten“ oder „Neu laden““; „speichert kurz nach der letzten Eingabe, und Cmd+S speichert weiter sofort“; „pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde“. Kriterium bleibt offen. Es bleiben: „schreibt nur in die aktive Hälfte“ (4335; der Fall zieht echt an den Rand, Rest ist das Ziehen, das „öffnet die Datei beim Loslassen, hält genau eine Hälfte aktiv und schreibt nur dorthin“ schon prüft, Entscheidung des Nutzers) und „behält beim stillen Nachladen Auswahl und Scrollstand“ (4597; `scrollTop` ist Layout, der Fall wird auf `scrollTop` gekürzt, Ticket 56). 3477, 3964, 4205 kürzt Ticket 56.

@@ -1,12 +1,15 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
-import type { WebContents } from 'electron'
+import type { AbsolutePath } from '../../shared/brands'
+import type { Page } from '../ports/page'
 import { search as contract } from '../../shared/contract/search'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
-import { timeOperation } from '../../shared/timing'
+import { timeOperation } from '../../shared/util/timing'
 import { listFiles } from './file-list'
-import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import type { Logger } from '../ports/logger'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
 class SearchOfWindow implements Disposable {
@@ -18,28 +21,40 @@ class SearchOfWindow implements Disposable {
   }
 }
 
-const searches = new WindowPart<SearchOfWindow>()
+/** Die Dateiliste der Suche je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createFileSearch() {
+  const searches = new WindowPart<SearchOfWindow>()
 
-export function stopFileSearch(contents: WebContents): void {
-  searches.find(scopeOf(contents))?.dispose()
+  function stopFileSearch(contents: Page, scopeOf: ScopeOf): void {
+    searches.find(scopeOf(contents))?.dispose()
+  }
+
+  /** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
+  function startFileSearch(
+    files: EnvironmentFiles,
+    environmentPath: AbsolutePath,
+    searchId: number,
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
+    search.dispose()
+    const controller = new AbortController()
+    search.running = controller
+    const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
+    timeOperation('explorer.search-index', () =>
+      listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
+        signal: controller.signal
+      })
+    )
+      .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
+      .finally(() => {
+        if (search.running === controller) search.running = undefined
+      })
+  }
+
+  return { stopFileSearch, startFileSearch }
 }
 
-/** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
-export function startFileSearch(
-  environmentPath: string,
-  searchId: number,
-  contents: WebContents
-): void {
-  const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
-  search.dispose()
-  const controller = new AbortController()
-  search.running = controller
-  const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
-  timeOperation('explorer.search-index', () => listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
-    signal: controller.signal
-  }))
-    .catch((error: unknown) => logError(`Dateien von ${environmentPath}`, error))
-    .finally(() => {
-      if (search.running === controller) search.running = undefined
-    })
-}
+export type FileSearch = ReturnType<typeof createFileSearch>

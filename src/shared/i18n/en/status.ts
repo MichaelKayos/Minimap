@@ -7,6 +7,12 @@ export const status: StatusMessages = {
     running: 'running',
     ended: 'ended'
   },
+  sessionCount: {
+    'needs-you': (count) => (count === 1 ? 'needs you' : 'need you'),
+    free: () => 'ready',
+    running: () => 'running',
+    ended: () => 'ended'
+  },
   subagent: {
     running: 'running',
     finished: 'done',
@@ -24,6 +30,11 @@ export const status: StatusMessages = {
     free: 'ready: done, waiting for your next message',
     running: 'running: working, nothing for you to do',
     ended: 'ended: the conversation is kept and can be resumed'
+  },
+  waitingFor: {
+    'permission prompt': 'waiting for your permission',
+    'input needed': 'waiting for your input',
+    other: (reason) => `waiting for: ${reason}`
   },
   originHint: {
     app: 'Origin: started in the Claude desktop app.',

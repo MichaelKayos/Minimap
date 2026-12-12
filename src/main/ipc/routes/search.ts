@@ -1,17 +1,26 @@
 /** Anfragen des Bereichs Suche. */
 import { search } from '../../../shared/contract/search'
-import { startFileSearch, stopFileSearch } from '../../explorer/file-search'
-import { environmentOf } from '../../windows'
+import type { FileSearch } from '../../explorer'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
 
-export function routeSearch(router: AppRouter): Disposable {
-  return disposeAll([
-    router.on(search.start, (searchId, sender) => {
-      const environment = environmentOf(sender)
-      if (environment) startFileSearch(environment.path, searchId, sender)
-    }),
-    router.on(search.stop, (_input, sender) => stopFileSearch(sender))
-  ])
+export function routeSearch(
+  router: AppRouter,
+  files: EnvironmentFiles,
+  registry: Pick<WindowRegistry, 'environmentOf'>,
+  scopeOf: ScopeOf,
+  log: Pick<Logger, 'error'>,
+  searches: FileSearch
+): Disposable {
+  return router.area(search, {
+    start: (searchId, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) searches.startFileSearch(files, environment.path, searchId, sender, scopeOf, log)
+    },
+    stop: (_input, sender) => searches.stopFileSearch(sender, scopeOf)
+  })
 }

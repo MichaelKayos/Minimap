@@ -2,7 +2,7 @@
 /** Die kleine Leiste zum Anlegen von Knoten: Text, Datei, Link, Gruppe. Der Link fragt seine Adresse hier ab. */
 import { nextTick, ref } from 'vue'
 import { parseLinkUrl } from '../../canvas/interaction'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{ disabled: boolean }>()
 const emit = defineEmits<{ text: []; file: []; link: [url: string]; group: [] }>()
@@ -39,10 +39,22 @@ function confirmLink(): void {
 
 <template>
   <div class="toolbar" role="toolbar" :aria-label="t.files.canvas.edit.toolbar">
-    <button type="button" class="button" :disabled="disabled" :title="t.files.canvas.edit.addTextTitle" @click="emit('text')">
+    <button
+      type="button"
+      class="button"
+      :disabled="disabled"
+      :title="t.files.canvas.edit.addTextTitle"
+      @click="emit('text')"
+    >
       {{ t.files.canvas.edit.addText }}
     </button>
-    <button type="button" class="button" :disabled="disabled" :title="t.files.canvas.edit.addFileTitle" @click="emit('file')">
+    <button
+      type="button"
+      class="button"
+      :disabled="disabled"
+      :title="t.files.canvas.edit.addFileTitle"
+      @click="emit('file')"
+    >
       {{ t.files.canvas.edit.addFile }}
     </button>
     <button
@@ -55,7 +67,13 @@ function confirmLink(): void {
     >
       {{ t.files.canvas.edit.addLink }}
     </button>
-    <button type="button" class="button" :disabled="disabled" :title="t.files.canvas.edit.addGroupTitle" @click="emit('group')">
+    <button
+      type="button"
+      class="button"
+      :disabled="disabled"
+      :title="t.files.canvas.edit.addGroupTitle"
+      @click="emit('group')"
+    >
       {{ t.files.canvas.edit.addGroup }}
     </button>
     <form v-if="linkOpen && !disabled" class="link" @submit.prevent="confirmLink">

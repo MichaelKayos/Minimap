@@ -13,7 +13,9 @@ export const menu: MenuMessages = {
     label: 'File',
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
+    newTerminal: 'New Terminal',
     fileSearch: 'Find File …',
+    setup: 'Set Up Project …',
     openFolder: 'Open Folder …',
     save: 'Save',
     autoSave: 'Auto Save',
@@ -23,11 +25,19 @@ export const menu: MenuMessages = {
   },
   go: {
     label: 'Go',
-    backToGrid: 'Back to Grid',
-    features: 'Features',
-    switchSession: 'Switch Session …',
+    backToGrid: 'Back to Sessions',
+    features: 'Feature Backlog',
+    explorer: 'Explorer',
+    sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
-    openBeside: 'Open Beside …'
+    splitRight: 'Split Right',
+    splitDown: 'Split Down',
+    maximize: 'Maximize or Restore Pane',
+    closePane: 'Close Pane',
+    paneLeft: 'Pane to the Left',
+    paneRight: 'Pane to the Right',
+    paneUp: 'Pane Above',
+    paneDown: 'Pane Below'
   },
   edit: {
     label: 'Edit',
@@ -40,6 +50,7 @@ export const menu: MenuMessages = {
   },
   view: {
     label: { darwin: 'View', win32: 'View', linux: 'View' },
+    sidebar: 'Sidebar',
     reload: 'Reload',
     forceReload: 'Force Reload',
     devTools: 'Developer Tools',
@@ -54,9 +65,12 @@ export const menu: MenuMessages = {
     logFolder: 'Open Log Folder'
   },
   diagnostics: {
+    label: 'Diagnostics',
     start: 'Start Performance Recording',
     stop: 'Save Recording',
-    openFolder: 'Open Diagnostics Folder'
+    openFolder: 'Open Diagnostics Folder',
+    openCrashFolder: 'Open Crash Reports Folder',
+    devTools: 'Open Developer Tools'
   },
   window: {
     label: 'Window',

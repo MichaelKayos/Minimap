@@ -14,6 +14,8 @@ export const failures = {
   common: {
     /** Ein Fehler ohne Text. */
     unknown: 'Unbekannter Fehler.',
+    /** Ein Fehler ohne Art (`unexpected`): Der Router hat ihn protokolliert, sein Text steht unter „Details“. */
+    unexpected: 'Das hat nicht geklappt. Genaueres steht im Protokoll.',
     /** Klappt den ganzen Fehlertext auf. */
     details: 'Details',
     unexpectedId: (id: string) => `Unerwartete ID: ${id}`,
@@ -52,20 +54,45 @@ export const failures = {
   newSession: {
     workspaceTrust: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
     bypassDisclaimer: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
-    bypassDeclined: 'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
+    bypassDeclined:
+      'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
     endedInTerminal: (command: string, exitCode: number | null) =>
       `„${command}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`,
     notAFolder: (folder: string) => `Der Startordner „${folder}“ liegt nicht im geöffneten Ordner.`,
     listFailed: (attachId: string) =>
       `Die Session ${attachId} ist gestartet, aber „claude agents --json“ ist gescheitert.`,
     notListed: (attachId: string) =>
-      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`
+      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`,
+    /** Der Worktree entstand nicht; der Grund als Wort, bei `exit` dazu Exit-Code und Meldung von Git. */
+    worktreeFailed: (reason: string) => `Der Worktree wurde nicht angelegt: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git taugt in diesem Ordner nicht',
+      exists: 'kein freier Name',
+      exit: 'Git lehnte ab',
+      missing: 'Git fehlt',
+      timeout: 'Zeitlimit überschritten',
+      failed: 'Git lief nicht bis zum Ende',
+      refused: 'Name abgelehnt'
+    },
+    notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.',
+    /** Die Vorbereitung des Worktrees scheiterte (worktree-management/06); er steht trotzdem. */
+    ignoredUnknown: 'Git nannte die ignorierten Dateien nicht. Aus .worktreeinclude wurde nichts kopiert.',
+    copyFailed: (files: string) => `Nicht kopiert: ${files}.`,
+    setupExit: (command: string, exitCode: number) => `„${command}“ endete mit Code ${exitCode}.`,
+    setupStopped: (command: string, reason: string) => `„${command}“: ${reason}.`,
+    setupReasons: {
+      missing: 'die Shell startete nicht',
+      timeout: 'Zeitlimit überschritten',
+      cancelled: 'abgebrochen',
+      failed: 'lief nicht bis zum Ende'
+    }
   },
   resume: {
     noHistory: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.',
     folderMissing: (folder: string) => `Der Arbeitsordner „${folder}“ fehlt.`,
     inTerminal: 'Die Session läuft inzwischen in einem Terminal.',
     elsewhere: 'Die Session läuft inzwischen woanders.',
+    worktreeRemoved: 'Der Worktree dieser Session ist aufgeräumt. Sie lässt sich nur noch lesen.',
     newId: 'Die Session läuft inzwischen unter einer neuen ID weiter.',
     listFailed: (attachId: string, error: string) =>
       `Die Session ${attachId} läuft im Hintergrund, aber „claude agents --json“ ist gescheitert (${error}). ` +
@@ -96,24 +123,27 @@ export const failures = {
     claudeExeMissing: 'Weder claude.exe noch claude.cmd wurde im PATH oder im Benutzerordner gefunden.',
     claudeTimeout: 'Zeitlimit für Claude Code überschritten.',
     claudeEnded: 'Claude Code wurde vorzeitig beendet.',
+    gitTimeout: 'Zeitlimit für git überschritten.',
+    gitEnded: 'git wurde vorzeitig beendet.',
     workerEnded: (code: number) => `CLI-Arbeits-Thread wurde beendet (Code ${code}).`,
-    workerNoMemory: (detail: string) => `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
+    workerNoMemory: (detail: string) =>
+      `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
     loginShellTimeout: 'Zeitlimit der Login-Shell überschritten.',
     loginShellFailed: 'Die Login-Shell hat den Befehl nicht ausgeführt.'
   },
   explorer: {
     outside: 'Das Ziel fehlt oder liegt außerhalb des Ordners.'
   },
-  /** Warum „Speichern“ in der Vorschau nicht ging (`SaveResult.message`). */
+  /** Warum „Speichern“ in der Vorschau nicht ging (`FileSaveResult.message`). */
   save: {
     outside: 'Der Pfad liegt nicht in der Umgebung.',
     linkOutside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
     linkMissing: 'Das Ziel des Verweises gibt es nicht.',
-    invalidPath: 'Der Pfad ist ungültig.',
     folderGone: 'Der Ordner dieser Datei gibt es nicht mehr.',
     noPermission: 'Dafür fehlen die Rechte.',
-    readOnly: 'Das Laufwerk ist nur lesbar.',
+    readOnly: 'Die Datei oder das Laufwerk ist schreibgeschützt.',
     diskFull: 'Es ist kein Speicherplatz mehr frei.',
+    notSaved: 'Die Datei ließ sich nicht speichern.',
     isFolder: 'Das ist ein Ordner.',
     existsNow: 'Die Datei gibt es inzwischen.',
     invalidInput: 'Die Eingabe ist ungültig.',
@@ -121,12 +151,32 @@ export const failures = {
     changed: 'Die Datei wurde außerhalb geändert.',
     tooLarge: 'Die Datei wäre größer als 1 MB. So große Dateien bearbeitet die App nicht.'
   },
+  /** Warum eine Datei der Umgebung nicht ging, je Grund des Datei-Ports (`fileProblemText`, technik/164). */
+  file: {
+    missing: 'Den Eintrag oder seinen Ordner gibt es nicht.',
+    notAFile: 'Dort liegt etwas anderes, etwa ein Ordner statt einer Datei.',
+    outside: 'Der Pfad liegt nicht in der Umgebung.',
+    tooLarge: 'Die Datei ist zu groß.',
+    notText: 'Die Datei ist kein Text.',
+    locked: 'Ein anderes Programm hält die Datei.',
+    changed: 'Die Datei wurde inzwischen geändert.',
+    exists: 'Dort gibt es schon etwas.',
+    denied: 'Dafür fehlen die Rechte.',
+    noSpace: 'Es ist kein Speicherplatz mehr frei.',
+    readOnly: 'Das Laufwerk ist nur lesbar.',
+    failed: 'Das ging nicht.',
+    /** `entry`: relativ zur Umgebung; `problem`: einer der Sätze oben. */
+    at: (entry: string, problem: string) => `${entry}: ${problem}`,
+    /** Beim Löschen: Das Zurückbenennen nach der Probe ging schief. */
+    leftAs: (problem: string, name: string) => `${problem} Er liegt jetzt unter dem Namen „${name}“.`
+  },
   /** Abgewiesene Anfragen über IPC. Sie stehen auch im Protokoll. */
   router: {
     invalidInput: (channel: string, issue: string) => `Ungültige Eingabe für ${channel}: ${issue}`,
     tooManyArguments: 'mehr als ein Argument',
     expected: (path: string | undefined, expected: string) => `${path ?? 'Eingabe'}: erwartet ${expected}`,
-    unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`
+    unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`,
+    messageFailed: 'Das hat nicht geklappt. Genaueres steht im Protokoll.'
   }
 }
 

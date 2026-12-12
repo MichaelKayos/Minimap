@@ -1,0 +1,67 @@
+/*
+ * Was die Teile der Ansicht eines Worktrees unter seinem Raster teilen
+ * (WorktreeDetails.vue, WorktreeListSection.vue, worktree-management/16):
+ * Abstände wie das Raster, Überschriften (auch „n beendet“, WorktreeEnded.vue),
+ * Zahl, leere Liste und „und n weitere“.
+ */
+.worktree-details {
+  display: grid;
+  gap: 22px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 var(--overview-padding) 28px;
+  color: var(--text);
+}
+
+.worktree-details > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.worktree-details h2,
+.worktree-ended h2 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.worktree-details h2 .count {
+  margin-inline-start: 8px;
+  color: var(--hidden);
+  font-weight: 400;
+}
+
+.worktree-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worktree-details .empty {
+  margin: 0;
+  padding: 0 8px;
+  color: var(--hidden);
+  font-size: var(--text-m);
+}
+
+.worktree-details .more {
+  margin: 2px 0 0;
+  padding: 2px 8px;
+  color: var(--hidden);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-s);
+}
+
+.worktree-details button.more {
+  cursor: pointer;
+}
+
+.worktree-details button.more:hover {
+  color: var(--text);
+  background: var(--hover);
+}

@@ -1,163 +1,306 @@
 /** Anfragen des Bereichs Workflow-Board. */
 import { join } from 'node:path'
-import { app } from 'electron'
+import type { AbsolutePath } from '../../../shared/brands'
 import { workflow } from '../../../shared/contract/workflow'
-import { currentLanguage } from '../../../shared/i18n/current'
+import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
-import { publish } from '../publish'
-import { environmentOf, environmentWindowContents } from '../../windows'
-import { resolveEntry } from '../../explorer/entries'
-import type { WebContents } from 'electron'
-import type { WorkflowConfigState } from '../../../shared/workflow/model'
-import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
-import { readTicketImage } from '../../workflow/images'
-import { resolveRoot } from '../../workflow/read'
-import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
-import { forgetLink, pendingLinks, rememberLink } from '../../workflow/pending-links'
-import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
-import { onRepoConfigChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
-import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
+import type { Logger } from '../../ports/logger'
+import type { AppData } from '../../ports/app-data'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { AppFiles } from '../../host'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { ShellHost } from '../../ports/host-shell'
+import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
+import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
+import {
+  saveWorkflowConfig,
+  storedWorkflowEntry,
+  workflowDefaults,
+  readTicketImage,
+  ticketImageToOpen,
+  resolveRoot,
+  writeRepoConfig,
+  type Board,
+  type BoardWrite,
+  deleteTemplate,
+  planBuiltinTemplates,
+  readTemplateLists,
+  seedBuiltinTemplates,
+  type TemplateStore,
+  writeTemplate,
+  assignEpic,
+  editFeature,
+  linkFeatureSession,
+  unlinkFeatureSession,
+  checkReference,
+  existingEntries,
+  createFeature,
+  setFeatureSunset,
+  createTicket,
+  updateTicket,
+  localTemplates,
+  publishConfig,
+  publishLinks,
+  publishTemplates,
+  workflowState,
+  copyOfTicket
+} from '../../workflow'
+import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
+import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
-import { environmentPathOf } from './window'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
+import { environmentPathIn } from './window'
 
-const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
-
-/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (workflow-board/41). */
-const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
-  workflowConfigState(configFilePath(), environmentPath, currentLanguage())
-
-const configOf = async (environmentPath: string): Promise<WorkflowConfigState['config']> => (await stateOf(environmentPath)).config
-
-/** Alle Fenster der Umgebung bekommen den neuen Stand und lesen vom Basisordner darin. */
-function publishConfig(environmentPath: string, state: WorkflowConfigState): void {
-  for (const { environment, contents } of environmentWindowContents()) {
-    if (environment.path !== environmentPath) continue
-    publishConfigTo(contents, environmentPath, state)
-  }
+/** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+export interface WorkflowParts {
+  files: EnvironmentFiles
+  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
+  board: Board
+  appData: AppData
+  appFiles: Pick<AppFiles, 'file'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
+  /** „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12). */
+  shell: Pick<ShellHost, 'openPath'>
+  scopeOf: ScopeOf
+  log: Logger
 }
 
-function publishConfigTo(contents: WebContents, environmentPath: string, state: WorkflowConfigState): void {
-  if (contents.isDestroyed()) return
-  publish(contents, workflow.configChanged, state)
-  showWorkflow(environmentPath, state.config.root, contents)
+const templateStore = (
+  parts: WorkflowParts,
+  origin: TemplateFileOrigin,
+  environmentPath: AbsolutePath
+): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : localTemplates(parts))
+
+/**
+ * Der Satz, der als Dateien angelegt wird: der eingebaute in der Sprache der
+ * App, mit den Texten aus `prompt`, `featurePrompt` und `boardPrompt`, auch
+ * wenn es schon andere Datei-Vorlagen gibt (sonst gingen eigene Prompts verloren).
+ */
+async function seedSet(
+  parts: WorkflowParts,
+  environmentPath: AbsolutePath
+): Promise<ReturnType<typeof builtinTemplates>> {
+  return builtinTemplates(processLanguage(), await configOf(parts, environmentPath))
 }
 
-/** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
-function publishLinks(environmentPath: string, links: ReturnType<typeof pendingLinks>): void {
-  for (const { environment, contents } of environmentWindowContents()) {
-    if (environment.path === environmentPath) publish(contents, workflow.pendingLinksChanged, links)
-  }
+/**
+ * Gibt es Datei-Vorlagen (Repo oder lokal)? Ab dann sind `prompt`,
+ * `featurePrompt` und `boardPrompt` keine Quelle mehr und kommen nicht mehr in
+ * `.minimap/workflow.json` (session-templates/04).
+ */
+async function hasFileTemplates(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
+  const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
+  return lists.repo.length + lists.local.length > 0
 }
 
-export function routeWorkflow(router: AppRouter): Disposable {
-  // `.scratch/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
-  onRepoConfigChange((environmentPath, contents) => {
-    void stateOf(environmentPath).then((state) => publishConfigTo(contents, environmentPath, state))
-  })
-  return disposeAll([
-    router.on(workflow.show, async (_input, sender) => {
-      const environment = environmentOf(sender)
-      if (environment) showWorkflow(environment.path, (await configOf(environment.path)).root, sender)
-    }),
-    router.handle(workflow.config, (_input, sender) => stateOf(environmentPathOf(sender))),
-    router.handle(workflow.preferences, () => boardPreferences()),
-    router.on(workflow.setPreferences, (change) => setBoardPreferences(change)),
-    router.handle(workflow.checkRoot, async (root, sender) => {
-      const resolved = await resolveRoot(environmentPathOf(sender), root)
-      return 'problem' in resolved ? resolved.problem : undefined
-    }),
-    router.handle(workflow.saveConfig, async ({ config: input, hash }, sender) => {
+/** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (technik/176). */
+const boardWriteOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<BoardWrite> => ({
+  state: parts.board.state,
+  files: parts.files,
+  environmentPath,
+  config: await configOf(parts, environmentPath),
+  language: processLanguage()
+})
+
+const configOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<WorkflowConfigState['config']> =>
+  (await workflowState(parts, environmentPath)).config
+
+/**
+ * Was am Ordner der Tickets nicht geht, wenn man ihn speichern will. Ein unbrauchbarer Pfad fällt beim
+ * Prüfen auf die Vorgabe zurück; das hier meldet ihn. Ein Ordner, den es noch nicht gibt, ist erlaubt:
+ * „Neues Feature“ legt ihn an. Nur nicht hinter einem Verweis nach draußen.
+ */
+async function rootProblem(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  root: string
+): Promise<RootProblem | undefined> {
+  const resolved = await resolveRoot(files, environmentPath, root)
+  if (!('problem' in resolved)) return undefined
+  if (resolved.problem !== 'missing') return resolved.problem
+  return (await checkReference(files, environmentPath, root)) === undefined ? 'outside' : undefined
+}
+
+export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
+  const { files, appData, registry } = parts
+  const environmentPathOf = environmentPathIn(registry)
+  return router.area(workflow, {
+    show: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment)
+        parts.board.watch.showWorkflow(environment.path, (await configOf(parts, environment.path)).root, sender)
+    },
+    config: (_input, sender) => workflowState(parts, environmentPathOf(sender)),
+    checkRoot: async (root, sender) => {
+      const resolved = await resolveRoot(files, environmentPathOf(sender), root)
+      return 'problem' in resolved ? resolved.problem : null
+    },
+    saveConfig: async ({ config: input, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const language = currentLanguage()
+      const language = processLanguage()
       const wanted = normalizeConfig(input, workflowDefaults(language))
-      // Ein unbrauchbarer Pfad fällt beim Prüfen auf die Vorgabe zurück; das hier meldet ihn.
-      const resolved = await resolveRoot(environmentPath, input.root)
-      // Ein Ordner, den es noch nicht gibt, ist erlaubt: „Neues Feature“ legt ihn an. Nur nicht hinter einem Verweis nach draußen.
-      const problem = 'problem' in resolved && resolved.problem === 'missing' && (await checkReference(environmentPath, input.root)) === undefined
-        ? 'outside' as const
-        : 'problem' in resolved && resolved.problem !== 'missing' ? resolved.problem : undefined
+      const problem = await rootProblem(files, environmentPath, input.root)
       if (problem) return { kind: 'invalid' as const, problem }
-      const before = await stateOf(environmentPath)
+      const before = await workflowState(parts, environmentPath)
       // Der Dialog hat einen anderen Stand bearbeitet: Die Datei im Repository ist entstanden, verschwunden oder geändert.
       if (before.hash !== hash) {
-        publishConfig(environmentPath, before)
+        publishConfig(parts, environmentPath, before)
         return { kind: 'changed' as const, state: before }
       }
       if (before.source === 'repo') {
-        const written = await writeRepoConfig(environmentPath, wanted, before.hash ?? '')
-        const after = await stateOf(environmentPath)
-        if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
+        const written = await writeRepoConfig(
+          files,
+          environmentPath,
+          wanted,
+          before.hash ?? '',
+          !(await hasFileTemplates(parts, environmentPath))
+        )
+        const after = await workflowState(parts, environmentPath)
+        if (written.kind === 'failed') return written
         if (written.kind !== 'saved') {
-          publishConfig(environmentPath, after)
+          publishConfig(parts, environmentPath, after)
           return { kind: 'changed' as const, state: after }
         }
-        publishConfig(environmentPath, after)
+        publishConfig(parts, environmentPath, after)
         return { kind: 'saved' as const, state: after }
       }
-      saveWorkflowConfig(configFilePath(), environmentPath, wanted, language)
-      const after = await stateOf(environmentPath)
+      saveWorkflowConfig(appData, environmentPath, wanted, language)
+      const after = await workflowState(parts, environmentPath)
       // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
-      publishConfig(environmentPath, after)
+      publishConfig(parts, environmentPath, after)
       return { kind: 'saved' as const, state: after }
-    }),
-    router.handle(workflow.storeConfigInRepo, async (_input, sender) => {
+    },
+    storeConfigInRepo: async (_input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const before = await stateOf(environmentPath)
+      const before = await workflowState(parts, environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
-      const written = await writeRepoConfig(environmentPath, before.config, null)
-      const after = await stateOf(environmentPath)
+      const carried = before.source === 'local' ? storedWorkflowEntry(appData, environmentPath) : undefined
+      const written = await writeRepoConfig(
+        files,
+        environmentPath,
+        before.config,
+        null,
+        !(await hasFileTemplates(parts, environmentPath)),
+        carried
+      )
+      const after = await workflowState(parts, environmentPath)
       if (written.kind === 'refused') return { kind: 'refused' as const }
-      if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
-      publishConfig(environmentPath, after)
-      return written.kind === 'saved' ? { kind: 'saved' as const, state: after } : { kind: 'exists' as const, state: after }
-    }),
-    router.handle(workflow.ticketImage, ({ ticket, src }, sender) => readTicketImage(environmentPathOf(sender), ticket, src)),
-    router.handle(workflow.update, async ({ path, hash, change }, sender) => {
+      if (written.kind === 'failed') return written
+      publishConfig(parts, environmentPath, after)
+      return written.kind === 'saved'
+        ? { kind: 'saved' as const, state: after }
+        : { kind: 'exists' as const, state: after }
+    },
+    // Gilt die Fassung aus einem Worktree, liegen ihre Bilder dort (worktree-management/12).
+    ticketImage: async ({ ticket, src }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await updateTicket(environmentPath, await configOf(environmentPath), path, hash, change, currentLanguage())
-      refreshWorkflow(sender)
+      const copy = await copyOfTicket(parts.board.state, files, environmentPath, ticket)
+      return readTicketImage(files, copy ?? environmentPath, ticket, src)
+    },
+    // Nur die Datei der geltenden Fassung, aus dem Ordner, den der Hauptprozess bestimmt.
+    openTicketFile: async ({ path }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), path)
+      if (copy === undefined) return { kind: 'main' as const }
+      const opened = await parts.shell.openPath(join(copy, ...path.split('/')))
+      return { kind: opened === null ? ('opened' as const) : ('failed' as const) }
+    },
+    // Ein Bild der Fassung im Worktree: Welche Datei, bestimmt der Hauptprozess, nie die Seite.
+    openTicketImage: async ({ ticket, src }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), ticket)
+      if (copy === undefined) return { kind: 'main' as const }
+      const target = await ticketImageToOpen(files, copy, ticket, src)
+      if (target === undefined) return { kind: 'failed' as const }
+      return { kind: (await parts.shell.openPath(target)) === null ? ('opened' as const) : ('failed' as const) }
+    },
+    update: async ({ path, hash, change }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await updateTicket(await boardWriteOf(parts, environmentPath), path, hash, change)
+      parts.board.watch.refreshWorkflow(sender)
       return result
-    }),
-    router.handle(workflow.createTicket, async (input, sender) => {
+    },
+    createTicket: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await createTicket(environmentPath, await configOf(environmentPath), input, currentLanguage())
-      refreshWorkflow(sender)
+      const result = await createTicket(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
       return result
-    }),
-    router.handle(workflow.createFeature, async (input, sender) => {
+    },
+    createFeature: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const config = await configOf(environmentPath)
-      const result = await createFeature(environmentPath, config, input, currentLanguage())
+      const write = await boardWriteOf(parts, environmentPath)
+      const config = write.config
+      const result = await createFeature(write, input)
       // Ein eben angelegter Basisordner braucht einen Wächter.
-      showWorkflow(environmentPath, config.root, sender)
-      refreshWorkflow(sender)
+      parts.board.watch.showWorkflow(environmentPath, config.root, sender)
+      parts.board.watch.refreshWorkflow(sender)
       return result
-    }),
-    router.handle(workflow.editFeature, async (input, sender) => {
+    },
+    editFeature: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await editFeature(environmentPath, await configOf(environmentPath), input, currentLanguage())
-      refreshWorkflow(sender)
+      const result = await editFeature(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
       return result
-    }),
-    router.handle(workflow.sunsetFeature, async (input, sender) => {
+    },
+    linkFeatureSession: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await setFeatureSunset(environmentPath, await configOf(environmentPath), input, currentLanguage())
-      refreshWorkflow(sender)
+      const result = await linkFeatureSession(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
       return result
-    }),
-    router.handle(workflow.pendingLinks, (_input, sender) => pendingLinks(environmentPathOf(sender))),
-    router.on(workflow.rememberLink, (link, sender) => publishLinks(environmentPathOf(sender), rememberLink(environmentPathOf(sender), link))),
-    router.on(workflow.forgetLink, ({ sessionId }, sender) => publishLinks(environmentPathOf(sender), forgetLink(environmentPathOf(sender), sessionId))),
-    router.handle(workflow.existing, async (paths, sender) => {
+    },
+    unlinkFeatureSession: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const entries = await Promise.all(paths.map(async (path) => {
-        const inside = await checkReference(environmentPath, path)
-        const found = inside === undefined ? undefined : await resolveEntry(environmentPath, inside)
-        return [path, !!found?.target] as const
-      }))
-      return Object.fromEntries(entries)
-    })
-  ])
+      const result = await unlinkFeatureSession(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
+      return result
+    },
+    assignEpic: async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await assignEpic(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
+      return result
+    },
+    sunsetFeature: async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await setFeatureSunset(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
+      return result
+    },
+    templates: (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplates(parts)),
+    saveTemplate: async ({ origin, id, template, hash }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await writeTemplate(files, templateStore(parts, origin, environmentPath), id, template, hash)
+      if (result.kind === 'saved') publishTemplates(parts, origin, environmentPath)
+      return result
+    },
+    planTemplates: async ({ origin }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      return planBuiltinTemplates(
+        files,
+        templateStore(parts, origin, environmentPath),
+        await seedSet(parts, environmentPath)
+      )
+    },
+    seedTemplates: async ({ origin }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await seedBuiltinTemplates(
+        files,
+        templateStore(parts, origin, environmentPath),
+        await seedSet(parts, environmentPath)
+      )
+      if (result.some(({ action }) => action === 'create')) publishTemplates(parts, origin, environmentPath)
+      return result
+    },
+    deleteTemplate: async ({ origin, id, hash }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await deleteTemplate(files, templateStore(parts, origin, environmentPath), id, hash)
+      if (result.kind === 'deleted') publishTemplates(parts, origin, environmentPath)
+      return result
+    },
+    pendingLinks: (_input, sender) => pendingLinks(environmentPathOf(sender)),
+    rememberLink: (link, sender) =>
+      publishLinks(parts, environmentPathOf(sender), rememberLink(environmentPathOf(sender), link)),
+    forgetLink: ({ sessionId }, sender) =>
+      publishLinks(parts, environmentPathOf(sender), forgetLink(environmentPathOf(sender), sessionId)),
+    existing: (paths, sender) => existingEntries(files, environmentPathOf(sender), paths)
+  })
 }

@@ -2,14 +2,17 @@
 description: "Mit welchem Framework, welcher Sprache und welcher Terminal-Bibliothek wird die App gebaut, und wie liest sie die Session-Daten?"
 ---
 
-# Technik festlegen
+# 01: Technik festlegen
 
 **Früher:** `session-app/06`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by: sessions/01, sessions/02, terminal/01
+
+**Type:** grilling
+
+**Status:** resolved
+
+**Blocked by:** sessions/01, sessions/02, terminal/01
 
 ## Question
 

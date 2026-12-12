@@ -1,0 +1,18 @@
+# Rezepte für häufige Änderungen
+
+Je Rezept die Dateien in der Reihenfolge, in der man sie ändert, mit einem Beispiel aus dem Repo. Zuerst [docs/architecture.md](../architecture.md) lesen. Stand: 9. Dezember 2026; die Rezepte werden nach jeder Welle des Plans `.scratch/technik/specs/politur.md` nachgeführt.
+
+| Rezept | Dateien ohne Tests (gezählt) |
+|---|---|
+| [Anfrage oder Ereignis hinzufügen](anfrage-oder-ereignis.md) | Anfrage 3 bis 5, Ereignis 3 (auch je Session) |
+| [Port mit Adapter](port-mit-adapter.md) | 5 bis 8 |
+| [Ansicht im Hauptbereich](ansicht-im-hauptbereich.md) | 3 bis 6, mit „Gehe zu“ 7 bis 8 |
+| [Gespeicherte Einstellung](gespeicherte-einstellung.md) | 2 bis 3 (vor app-rahmen/50: 8 bis 9) |
+| [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md) | 4, dazu 1 Test mit fester Liste (vor app-rahmen/49: 8 bis 9) |
+| [Dialog](dialog.md) | 4 bis 6, mit Menü und Kürzel 8 (vor app-rahmen/49: 12) |
+| [E2E-Fall](e2e-fall.md) | 1 bis 7 |
+| [Feld am Ticket](feld-am-ticket.md) | 6 bis 10, dazu bis zu 17 mit Testdaten |
+| [Neues beobachtetes Ding](beobachtetes-ding.md) | 3 bis 5, meist 4 |
+| [Fixtures für eine neue Version von Claude Code](fixtures-neue-claude-version.md) | 1 Skript, dazu `expected/<version>.json` |
+
+Vor dem Commit: `npm run format`, `npm run lint`, `npm run typecheck`, gezielte Tests mit `npx vitest run <pfad>`; vor der Prüfspalte `npm run check` und `npm run quality:change` (siehe `CLAUDE.md`).

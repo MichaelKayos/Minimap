@@ -2,13 +2,19 @@ import { messages } from '../../../shared/i18n/current'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { timingSink } from '../../../shared/timing'
+import { timingSink } from '../../../shared/util/timing'
 import commandWorker from './win32-command?modulePath'
 import type { WindowsCommand, WindowsCommandResult } from './win32-command'
-import type { ShellResult } from '../../ports/claude-cli'
+import type { ClaudePrintOptions, ClaudePrintResult, ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
-import { claudeEnvironment, findClaudeLaunch, type ClaudeLaunch } from './win32-launch'
+import type { GitRun } from '../../ports/git-cli'
+import { findInFolders, gitEnvironment, gitRunner, isFile } from './git-launch'
+import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
+import printWorker from './claude-print-process?modulePath'
+import { printEnvironment, type WindowsPrint, type WindowsPrintMessage } from './claude-print-process'
+import { systemShellHost } from './shell-host'
+import { windowsShellCommand, type ShellHost } from './shell-launch'
 
 function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
@@ -19,6 +25,14 @@ export class ClaudeNotStarted extends Error {
   override name = 'ClaudeNotStarted'
 }
 
+/** Der Befehl lief bis zum Zeitlimit. */
+class CommandTimedOut extends Error {}
+
+/** `git.exe` im PATH, wie es Git for Windows einträgt (`…\Git\cmd`). */
+function findGit(): string | undefined {
+  return findInFolders(searchFoldersOf(process.env['PATH'] ?? '', ''), 'git.exe', isFile, join)
+}
+
 /** Ein Worker, der nicht startet, meist bei vollem Speicher (Nachlauf 02): lesbar statt nur „EINVAL“. */
 export function readableWorkerFailure(error: unknown): unknown {
   const code = (error as { code?: unknown } | undefined)?.code
@@ -26,31 +40,70 @@ export function readableWorkerFailure(error: unknown): unknown {
   return new Error(messages().failures.platform.workerNoMemory(code), { cause: error })
 }
 
-function runInWorker(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
-  const timing = command ? timingSink() : undefined
+function runInWorker(
+  file: string,
+  args: readonly string[],
+  cwd?: string,
+  command?: string,
+  env?: Readonly<Record<string, string>>
+): Promise<ShellResult> {
+  const text = messages().failures.platform
+  return startInWorker({
+    kind: 'minimap.windows-command',
+    file,
+    args,
+    cwd,
+    env: { ...claudeEnvironment(), ...env },
+    timing: command,
+    texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
+  })
+}
+
+/** Startet `git` im Worker; Gründe statt Ausnahmen. */
+async function runGitInWorker(
+  file: string,
+  args: readonly string[],
+  cwd: string | undefined,
+  timeoutMs: number
+): Promise<GitRun> {
+  const text = messages().failures.platform
+  try {
+    return await startInWorker({
+      kind: 'minimap.windows-command',
+      file,
+      args,
+      cwd,
+      env: gitEnvironment(process.env),
+      timeoutMs,
+      texts: { timeout: text.gitTimeout, ended: text.gitEnded }
+    })
+  } catch (error) {
+    if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
+    return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
+  }
+}
+
+/** Der Fehler zu einer gescheiterten Antwort des Workers: nicht gestartet, zu lange gelaufen oder sonst gescheitert. */
+function workerError(message: { error: string; notStarted?: boolean; timedOut?: boolean }): Error {
+  if (message.notStarted) return new ClaudeNotStarted(message.error)
+  return message.timedOut ? new CommandTimedOut(message.error) : new Error(message.error)
+}
+
+function startInWorker(command: WindowsCommand): Promise<ShellResult> {
+  const timing = command.timing ? timingSink() : undefined
   const text = messages().failures.platform
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     let worker: Worker
     try {
-      worker = new Worker(commandWorker, {
-        workerData: {
-          kind: 'minimap.windows-command',
-          file,
-          args,
-          cwd,
-          env: claudeEnvironment(),
-          timing: timing ? command : undefined,
-          texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
-        } satisfies WindowsCommand
-      })
+      worker = new Worker(commandWorker, { workerData: { ...command, timing: timing ? command.timing : undefined } })
     } catch (error) {
       reject(readableWorkerFailure(error))
       return
     }
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message) reject(message.notStarted ? new ClaudeNotStarted(message.error) : new Error(message.error))
+      if ('error' in message) reject(workerError(message))
       else resolve(message.result)
     })
     worker.once('error', (error) => reject(readableWorkerFailure(error)))
@@ -58,10 +111,58 @@ function runInWorker(file: string, args: readonly string[], cwd?: string, comman
   })
 }
 
-export interface WindowsLaunchDependencies {
+function printInWorker(
+  launch: ClaudeLaunch,
+  args: readonly string[],
+  { signal, ...options }: ClaudePrintOptions,
+  stdout: (text: string) => void
+): Promise<ClaudePrintResult> {
+  if (signal.aborted) return Promise.resolve({ reason: 'canceled' })
+  return new Promise((resolve) => {
+    const { file, prefixArgs } = launch
+    const input: WindowsPrint = {
+      kind: 'minimap.windows-print',
+      file,
+      args: [...prefixArgs, ...args],
+      env: printEnvironment(claudeEnvironment()),
+      options
+    }
+    let worker: Worker
+    try {
+      worker = new Worker(printWorker, { workerData: input, env: {} })
+    } catch {
+      resolve({ reason: 'failed' })
+      return
+    }
+    const stop = () => worker.postMessage(null)
+    function finish(result: ClaudePrintResult): void {
+      signal.removeEventListener('abort', stop)
+      resolve(result)
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    if (signal.aborted) stop()
+    worker.on('message', (message: WindowsPrintMessage) => {
+      if (message.kind === 'stdout') stdout(message.text)
+      else finish(message.result)
+    })
+    worker.once('error', () => finish({ reason: 'unclear' }))
+    worker.once('exit', () => finish({ reason: 'unclear' }))
+  })
+}
+
+interface WindowsLaunchDependencies {
   find(): ClaudeLaunch | undefined
   exists(file: string): boolean
-  run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult>
+  /** `env` kommt zu den Variablen für `claude` dazu (worktree-management/07). */
+  run(
+    file: string,
+    args: readonly string[],
+    cwd?: string,
+    command?: string,
+    env?: Readonly<Record<string, string>>
+  ): Promise<ShellResult>
+  findGit(): string | undefined
+  runGit(file: string, args: readonly string[], cwd: string | undefined, timeoutMs: number): Promise<GitRun>
 }
 
 /**
@@ -71,7 +172,14 @@ export interface WindowsLaunchDependencies {
  * (Start der App, „Erneut prüfen“) und wenn das Gemerkte nicht mehr da ist.
  */
 export function createWindowsPlatform(
-  deps: WindowsLaunchDependencies = { find: findLaunch, exists: existsSync, run: runInWorker }
+  deps: WindowsLaunchDependencies = {
+    find: findLaunch,
+    exists: existsSync,
+    run: runInWorker,
+    findGit,
+    runGit: runGitInWorker
+  },
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let known: ClaudeLaunch | undefined
 
@@ -98,10 +206,12 @@ export function createWindowsPlatform(
       const found = findAfresh()
       return { stdout: found?.found ?? '', stderr: '', exitCode: found ? 0 : 1 }
     },
-    async runClaude(args, { cwd, timing } = {}) {
+    async runClaude(args, { cwd, timing, env } = {}) {
       const used = launch()
+      // Nur mit Variablen ein fünftes Argument: Sonst bleibt der Aufruf, wie er war.
+      const extra = env ? [env] : []
       try {
-        return await deps.run(used.file, [...used.prefixArgs, ...args], cwd, timing)
+        return await deps.run(used.file, [...used.prefixArgs, ...args], cwd, timing, ...extra)
       } catch (error) {
         // Nur wenn `claude` gar nicht lief und das Gemerkte fehlt (deinstalliert,
         // aktualisiert): einmal neu suchen. Lief es schon, etwa bis zur Zeitüberschreitung,
@@ -109,9 +219,14 @@ export function createWindowsPlatform(
         if (!(error instanceof ClaudeNotStarted) || deps.exists(used.file)) throw error
         if (known === used) known = undefined
         const again = launch()
-        return deps.run(again.file, [...again.prefixArgs, ...args], cwd, timing)
+        return deps.run(again.file, [...again.prefixArgs, ...args], cwd, timing, ...extra)
       }
     },
+    printClaude(args, options, stdout) {
+      const found = known && deps.exists(known.file) ? known : findAfresh()
+      return found ? printInWorker(found, args, options, stdout) : Promise.resolve({ reason: 'not-installed' })
+    },
+    runGit: gitRunner(deps.findGit, (git, args, { cwd, timeoutMs }) => deps.runGit(git, args, cwd, timeoutMs)),
     claudeTerminal(args) {
       // Selten: Hier lohnt die Prüfung vorab, ein Terminal kann nicht wiederholen.
       const { file, prefixArgs } = checkedLaunch()
@@ -120,11 +235,10 @@ export function createWindowsPlatform(
         args: [...prefixArgs, ...args],
         env: claudeEnvironment(),
         // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
-        outputFilter: (forward) => ({ receive: forward, release() {} })
+        startMarker: null
       }
     },
     readsLocalSettingsAtRepositoryRoot: false,
-    canSignalTerminalProcess: false,
     async shellVariables<Name extends string>(names: readonly Name[]) {
       const found: Partial<Record<Name, string>> = {}
       for (const name of names) {
@@ -142,7 +256,8 @@ export function createWindowsPlatform(
       const packaged = join(local, 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming')
       return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
     },
-    claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex'
+    claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
+    shellTerminal: () => windowsShellCommand(shellHost)
   }
 }
 

@@ -2,72 +2,47 @@
  * Naht „Claude-CLI“: was die App von `claude` will, und was der Adapter dafür
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
-import type { NewSessionChoices, NewSessionRequest } from '../../shared/new-session'
+import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
+import type { SessionId } from '../../shared/brands'
+import type { Refused } from '../../shared/file-problem'
+import type { Backgrounded, SessionListingOptions, TerminalCommand } from './agent-provider'
 
-/** Die volle ID einer Session, wie sie `claude agents` und die Transkripte nennen. */
-export type SessionId = string & { readonly __brand: 'SessionId' }
-/** Die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft. */
-export type AttachId = string & { readonly __brand: 'AttachId' }
+export type { Backgrounded, TerminalCommand } from './agent-provider'
 
-export interface ShellResult {
-  stdout: string
-  stderr: string
-  exitCode: number
-}
+// Die Formen der Ein- und Ausgabe gehören zum Session-Modell der App.
+export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 
-export interface ClaudeRunOptions {
+interface ClaudeRunOptions {
   cwd?: string
   /** Unter diesem Namen misst die Plattform, wo sie es kann, die Teile des Starts. */
   timing?: string
+  /** Kommt zu den Variablen dazu, mit denen die Plattform `claude` startet (worktree-management/07). */
+  env?: Readonly<Record<string, string>> | undefined
 }
 
-export interface TerminalCommand {
-  file: string
-  args: string[]
-  env: Record<string, string | undefined>
-  /** Schneidet die Ausgabe der Startdateien weg. Den Rest gibt er an `forward`. */
-  outputFilter(forward: (data: string) => void): OutputFilter
+export interface ClaudePrintOptions {
+  cwd?: string | undefined
+  stdin: string
+  deadline: number
+  signal: AbortSignal
 }
 
-export interface OutputFilter {
-  /** Für jedes Stück Ausgabe aus dem Terminal. */
-  receive(data: string): void
-  /**
-   * Gibt das Zurückgehaltene doch noch aus, falls der Befehl nie anfängt: Dann
-   * steht darin der Fehler oder eine Rückfrage der Shell.
-   */
-  release(): void
-}
+export type ClaudePrintResult =
+  | { exitCode: number; stderr: string }
+  | Refused<'not-installed' | 'unsupported' | 'canceled' | 'timeout' | 'failed' | 'unclear'>
 
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */
 export interface ClaudeProcess {
   /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
   runClaude(args: readonly string[], options?: ClaudeRunOptions): Promise<ShellResult>
+  /** Nur die direkt aufgelöste CLI. Die Plattform begrenzt die Laufzeit und filtert die Umgebung. */
+  printClaude?(
+    args: readonly string[],
+    options: ClaudePrintOptions,
+    stdout: (text: string) => void
+  ): Promise<ClaudePrintResult>
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
-}
-
-/** Ein Eintrag aus `claude agents --json`. Was die CLI nicht verlässlich liefert, bleibt `unknown`. */
-export interface ListedAgent {
-  sessionId: SessionId
-  /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
-  attachId?: AttachId | undefined
-  cwd?: unknown
-  name?: unknown
-  startedAt?: unknown
-  pid?: unknown
-  kind?: unknown
-  status?: unknown
-}
-
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
-
-/** Eine Session, die `claude --bg` gestartet hat. */
-export interface Backgrounded {
-  attachId: AttachId
-  /** stderr und stdout ohne Steuerzeichen, für Meldungen. */
-  output: string
 }
 
 export interface ClaudeCli {
@@ -75,11 +50,24 @@ export interface ClaudeCli {
   probeList(): Promise<ShellResult>
   /** `claude attach --help` ungelesen, für die Prüfung beim Start. */
   probeAttach(): Promise<ShellResult>
-  /** Die laufenden Sessions; mit `includeStopped` auch gestoppte im Hintergrund. */
-  listAgents(options?: { includeStopped?: boolean }): Promise<ListedAgent[]>
-  startInBackground(input: StartInput, cwd: string): Promise<Backgrounded>
-  /** `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet. */
-  resumeInBackground(sessionId: string, cwd: string): Promise<Backgrounded & { copy: boolean }>
+  /** `claude --version`: die Nummer, oder `undefined`, wenn sie sich nicht lesen ließ. Fragt kein Modell an. */
+  version(): Promise<string | undefined>
+  /**
+   * Die laufenden Sessions; mit `includeStopped` auch gestoppte im Hintergrund.
+   * `onUnreadable` hört die Zahl der Einträge, die sich nicht lesen ließen.
+   */
+  listAgents(options?: SessionListingOptions): Promise<ListedAgent[]>
+  /** `env` kommt zu den Variablen der Plattform dazu, etwa die des Worktrees (worktree-management/07). */
+  startInBackground(input: StartInput, cwd: string, env?: Readonly<Record<string, string>>): Promise<Backgrounded>
+  /**
+   * `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet.
+   * `env` wie bei `startInBackground`: Eine Session im Worktree behält ihre Variablen.
+   */
+  resumeInBackground(
+    sessionId: SessionId,
+    cwd: string,
+    env?: Readonly<Record<string, string>>
+  ): Promise<Backgrounded & { copy: boolean }>
   stop(attachId: AttachId): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

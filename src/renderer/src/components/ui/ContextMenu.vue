@@ -1,0 +1,177 @@
+<script setup lang="ts">
+/**
+ * Das Kontextmenü im Session-Baum (sessions/42) und in der Featureliste. In der Oberfläche statt nativ:
+ * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben (`menuKey`, wie die
+ * Menüs an einem Knopf), und Esc wie Tab geben
+ * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
+ * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
+ * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (technik/137).
+ * Die Einträge kommen aus dem Register (`menu-items.ts`, technik/140).
+ */
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useDomEvent } from '../../composables/use-dom-event'
+import { useOverlay } from '../../composables/use-overlay'
+import type { MenuItem } from '../../menus/menu-items'
+import { menuKey } from '../../menus/menu-keyboard'
+
+const props = withDefaults(
+  defineProps<{ items: MenuItem[]; x: number; y: number; label: string; focusFirst?: boolean }>(),
+  {
+    focusFirst: true
+  }
+)
+const emit = defineEmits<{ close: [restoreFocus: boolean] }>()
+
+const menu = useTemplateRef('menu')
+useOverlay('menu')
+const position = ref({ left: `${props.x}px`, top: `${props.y}px` })
+
+const entries = (): HTMLButtonElement[] => [
+  ...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
+]
+
+function choose(item: MenuItem): void {
+  if (item.disabled) return
+  emit('close', true)
+  item.run()
+}
+
+/** `menuKey`; Esc und Tab geben den Fokus zurück. */
+function onKeydown(event: KeyboardEvent): void {
+  event.stopPropagation()
+  const list = entries()
+  const at = list.indexOf(document.activeElement as HTMLButtonElement)
+  const action = menuKey(
+    event,
+    at,
+    list.length,
+    list.map((entry) => entry.textContent?.trim() ?? '')
+  )
+  if (!action) return
+  event.preventDefault()
+  if (action.kind === 'focus') list[action.index]?.focus()
+  else emit('close', true)
+}
+
+/** Ein Klick daneben schließt es, ohne den Fokus zurückzuholen. */
+function onPointerDown(event: PointerEvent): void {
+  if (!menu.value?.contains(event.target as Node)) emit('close', false)
+}
+
+onMounted(async () => {
+  await nextTick()
+  const box = menu.value?.getBoundingClientRect()
+  if (box) {
+    position.value = {
+      left: `${Math.max(4, Math.min(props.x, window.innerWidth - box.width - 4))}px`,
+      top: `${Math.max(4, Math.min(props.y, window.innerHeight - box.height - 4))}px`
+    }
+  }
+  const target = props.focusFirst ? entries()[0] : menu.value
+  target?.focus({ preventScroll: true })
+})
+useDomEvent('window', 'pointerdown', onPointerDown, { capture: true })
+useDomEvent('window', 'blur', closeQuietly)
+useDomEvent('window', 'resize', closeQuietly)
+
+function closeQuietly(): void {
+  emit('close', false)
+}
+</script>
+
+<template>
+  <div
+    ref="menu"
+    class="context-menu"
+    role="menu"
+    tabindex="-1"
+    :aria-label="label"
+    :style="position"
+    @keydown="onKeydown"
+  >
+    <!-- Nach Stelle, nicht nach Text: Ändert sich ein Eintrag live („Beenden …“ wird „Fortsetzen“), bleibt der Fokus. -->
+    <template v-for="(item, index) in items" :key="index">
+      <div v-if="item.separated" class="separator" role="separator"></div>
+      <button
+        type="button"
+        role="menuitem"
+        tabindex="-1"
+        :data-command="item.id"
+        :class="{ danger: item.danger }"
+        :aria-disabled="item.disabled ? 'true' : undefined"
+        :title="item.title"
+        @click="choose(item)"
+      >
+        <span>{{ item.label }}</span>
+        <kbd v-if="item.key" class="menu-shortcut" aria-hidden="true">{{ item.key }}</kbd>
+      </button>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.context-menu {
+  position: fixed;
+  -webkit-app-region: no-drag;
+  z-index: 60;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.context-menu:focus {
+  outline: none;
+}
+
+[role='menuitem'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+[role='menuitem']:hover:not([aria-disabled='true']),
+[role='menuitem']:focus-visible,
+[role='menuitem']:focus {
+  background: var(--hover);
+  outline: none;
+}
+
+[role='menuitem'][aria-disabled='true'] {
+  color: var(--hidden);
+  cursor: default;
+}
+
+[role='menuitem'].danger:not([aria-disabled='true']) {
+  color: var(--red);
+}
+
+.separator {
+  margin: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (forced-colors: active) {
+  [role='menuitem']:focus {
+    outline: 2px solid Highlight;
+  }
+
+  [role='menuitem'][aria-disabled='true'] {
+    color: GrayText;
+  }
+}
+</style>

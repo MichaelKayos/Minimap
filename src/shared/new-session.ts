@@ -1,4 +1,5 @@
 /** Was der Dialog „Neue Session“ zur Wahl stellt und was er zurückgibt. */
+import type { WorktreeUnavailable } from './git/new-worktree'
 
 /**
  * Die einzige Stelle mit festen Modell-Namen: die Aliase von Claude Code, ihr
@@ -20,14 +21,7 @@ export const models = Object.keys(modelAliases) as readonly Model[]
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 /** In der Reihenfolge des Dialogs: `bypassPermissions` steht unten. */
-export const permissionModes = [
-  'manual',
-  'acceptEdits',
-  'plan',
-  'auto',
-  'dontAsk',
-  'bypassPermissions'
-] as const
+export const permissionModes = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'] as const
 
 export type Effort = (typeof efforts)[number]
 export type PermissionMode = (typeof permissionModes)[number]
@@ -44,10 +38,61 @@ export interface NewSessionChoices {
   permissionMode?: PermissionMode | undefined
 }
 
+/**
+ * Wo die Session arbeitet (worktree-management/04): in einem neuen Worktree,
+ * der von `base` abzweigt, mit dem Ticket (Pfad relativ zur Umgebung) als
+ * Besitzer, ohne Ticket dem Feature (Ordnername, worktree-management/05), und
+ * `short` als `<kurz>` einer freien Session; oder in einem vorhandenen
+ * Worktree der Umgebung. Ohne Angabe im Ordner selbst. Die App merkt sich die
+ * Wahl nicht.
+ */
+export type WorktreeRequest =
+  | {
+      kind: 'new'
+      base: string
+      ticket?: string | undefined
+      feature?: string | undefined
+      short: string
+      /** Der Aufbau zeigt „Worktree wird vorbereitet“ (aus `WorktreeForm.prepares`, worktree-management/06). */
+      prepares?: boolean | undefined
+    }
+  | {
+      kind: 'existing'
+      path: string
+      /**
+       * „Ausführen“ (Q34): genau diese Befehle der Vorbereitung hat der Nutzer
+       * gerade zugelassen; der Start führt sie im Worktree aus, wenn er noch
+       * genau diese nennt, sonst fragt er neu.
+       */
+      setup?: string[] | undefined
+    }
+
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
 export interface NewSessionRequest extends NewSessionChoices {
   name: string
   prompt: string
+  worktree?: WorktreeRequest | undefined
+}
+
+/**
+ * Was der Dialog zur Wahl eines Worktrees braucht. `unavailable`: warum sich
+ * keiner wählen lässt, als Wort. `base` und `bases`: die Basis, der
+ * ausgecheckte Branch zuerst. `dirty`: Im Hauptordner sind Änderungen nicht
+ * committet (`null`: unbekannt). `names`: Name, Branch und Ort eines neuen
+ * Worktrees, wenn er jetzt angelegt würde.
+ */
+export interface WorktreeForm {
+  unavailable?: WorktreeUnavailable | undefined
+  base?: string | undefined
+  bases: string[]
+  dirty: boolean
+  short: string
+  names?: { name: string; branch: string; path: string } | undefined
+  /**
+   * Gibt es Befehle der Vorbereitung (`.minimap/worktree.json` oder Lockdatei),
+   * nach dem Stand des Hauptordners (worktree-management/06)?
+   */
+  prepares?: boolean | undefined
 }
 
 /** Womit der Dialog beginnt. */

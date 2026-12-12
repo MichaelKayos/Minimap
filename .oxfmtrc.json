@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "trailingComma": "none",
+  "printWidth": 120,
+  "ignorePatterns": [
+    ".scratch/**",
+    "docs/**",
+    ".claude/**",
+    ".github/**",
+    ".impeccable/**",
+    ".minimap/**",
+    "**/*.md",
+    "**/fixtures/**",
+    "**/__snapshots__/**",
+    "package.json",
+    "package-lock.json",
+    "eslint-suppressions.json",
+    "out*/**",
+    "dist*/**",
+    "build/**",
+    "coverage/**",
+    "scripts/claude-statusline/**",
+    "src/renderer/src/assets/**"
+  ]
+}

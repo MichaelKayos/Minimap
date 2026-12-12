@@ -9,6 +9,7 @@ const hostApps: Record<HostApp, string> = {
 export const failures: FailuresMessages = {
   common: {
     unknown: 'Unknown error.',
+    unexpected: 'That did not work. The log has details.',
     details: 'Details',
     unexpectedId: (id) => `Unexpected ID: ${id}`,
     notInBackground: 'The session is not running in the background.',
@@ -43,18 +44,40 @@ export const failures: FailuresMessages = {
   newSession: {
     workspaceTrust: 'Claude Code wants you to confirm that you trust this folder.',
     bypassDisclaimer: 'Claude Code wants you to confirm before it works without asking.',
-    bypassDeclined: 'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',
-    endedInTerminal: (command, exitCode) =>
-      `"${command}" exited without a new session (exit code ${exitCode}).`,
+    bypassDeclined:
+      'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',
+    endedInTerminal: (command, exitCode) => `"${command}" exited without a new session (exit code ${exitCode}).`,
     notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
     listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,
-    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`
+    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`,
+    worktreeFailed: (reason) => `The worktree was not created: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git cannot be used in this folder',
+      exists: 'no free name',
+      exit: 'Git refused',
+      missing: 'Git is missing',
+      timeout: 'timed out',
+      failed: 'Git did not finish',
+      refused: 'name refused'
+    },
+    notAWorktree: 'This worktree does not belong to the open folder.',
+    ignoredUnknown: 'Git did not list the ignored files. Nothing from .worktreeinclude was copied.',
+    copyFailed: (files) => `Not copied: ${files}.`,
+    setupExit: (command, exitCode) => `“${command}” exited with code ${exitCode}.`,
+    setupStopped: (command, reason) => `“${command}”: ${reason}.`,
+    setupReasons: {
+      missing: 'the shell did not start',
+      timeout: 'timed out',
+      cancelled: 'cancelled',
+      failed: 'did not finish'
+    }
   },
   resume: {
     noHistory: 'This session has no history in this folder.',
     folderMissing: (folder) => `The working folder "${folder}" is missing.`,
     inTerminal: 'The session is now running in a terminal.',
     elsewhere: 'The session is now running somewhere else.',
+    worktreeRemoved: "This session's worktree was cleaned up. It can only be read now.",
     newId: 'The session now continues under a new ID.',
     listFailed: (attachId, error) =>
       `The session ${attachId} is running in the background, but Claude Code could not list the sessions (${error}). ` +
@@ -82,11 +105,15 @@ export const failures: FailuresMessages = {
     connectionLost: 'The terminal connection was lost.'
   },
   platform: {
-    claudeExeMissing: 'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
+    claudeExeMissing:
+      'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
     claudeTimeout: 'Claude Code did not respond in time.',
     claudeEnded: 'Claude Code stopped before it finished.',
+    gitTimeout: 'git did not respond in time.',
+    gitEnded: 'git stopped before it finished.',
     workerEnded: (code) => `Minimap lost its connection to Claude Code (code ${code}).`,
-    workerNoMemory: (detail) => `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,
+    workerNoMemory: (detail) =>
+      `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,
     loginShellTimeout: 'The login shell did not respond in time.',
     loginShellFailed: 'The login shell did not run the command.'
   },
@@ -97,11 +124,11 @@ export const failures: FailuresMessages = {
     outside: 'The path is not inside the folder.',
     linkOutside: 'The link points to a target outside the folder.',
     linkMissing: 'The target of the link does not exist.',
-    invalidPath: 'The path is not valid.',
     folderGone: 'The folder of this file no longer exists.',
     noPermission: 'You do not have permission to do this.',
-    readOnly: 'The drive is read-only.',
+    readOnly: 'The file or the drive is read-only.',
     diskFull: 'There is no free space left.',
+    notSaved: 'The file could not be saved.',
     isFolder: 'This is a folder.',
     existsNow: 'The file exists now.',
     invalidInput: 'The input is not valid.',
@@ -109,10 +136,27 @@ export const failures: FailuresMessages = {
     changed: 'The file was changed outside the app.',
     tooLarge: 'The file would be larger than 1 MB. The app does not edit files that large.'
   },
+  file: {
+    missing: 'The entry or its folder does not exist.',
+    notAFile: 'Something else is there, such as a folder instead of a file.',
+    outside: 'The path is not inside the folder.',
+    tooLarge: 'The file is too large.',
+    notText: 'The file is not text.',
+    locked: 'Another program is holding the file.',
+    changed: 'The file has changed in the meantime.',
+    exists: 'Something already exists there.',
+    denied: 'You do not have permission to do this.',
+    noSpace: 'There is no free space left.',
+    readOnly: 'The drive is read-only.',
+    failed: 'That did not work.',
+    at: (entry, problem) => `${entry}: ${problem}`,
+    leftAs: (problem, name) => `${problem} It is now named "${name}".`
+  },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,
     tooManyArguments: 'more than one argument',
     expected: (path, expected) => `${path ?? 'input'}: expected ${expected}`,
-    unknownSender: (channel) => `Unknown sender for ${channel}.`
+    unknownSender: (channel) => `Unknown sender for ${channel}.`,
+    messageFailed: 'That did not work. The log has details.'
   }
 }

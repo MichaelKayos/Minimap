@@ -10,107 +10,65 @@
  * schließt und gibt den Fokus an den Knopf zurück, ein Buchstabe springt zum
  * nächsten Wort mit diesem Anfang.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { commandTitle } from '../../../../shared/commands'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import { placeWithoutAnchor } from '../../terminal/anchor-placement'
+import { useMessages } from '../../composables/use-i18n'
+import { usePopupMenu } from '../../composables/use-popup-menu'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
-const workflow = useWorkflowStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const menuId = useId()
 const hintId = useId()
-/** Das Menü hängt am Knopf (CSS-Anker), damit der rollende Bereich der Details es nicht abschneidet. */
+/** Das Menü hängt am Knopf (CSS-Anker, ohne Unterstützung `placeWithoutAnchor`), damit der rollende Bereich der Details es nicht abschneidet. */
 const anchor = `--status-menu-${menuId.replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const menu = ref<HTMLElement>()
 const items = ref<HTMLButtonElement[]>([])
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
+  items: () => items.value,
+  show: (focus) => void show(focus)
+})
 
-const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
-const choices = computed(() => manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) })))
+const word = computed(() => (props.status ? statusLabel(props.status) : t.value.workflow.ticket.noStatus))
+const choices = computed(() =>
+  manualStatuses.map((status) => ({ status, word: statusLabel(status), title: statusTitle(status) }))
+)
 
 async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   open.value = true
   await nextTick()
+  placeWithoutAnchor(menu.value, toggle.value, { align: 'start', inset: 6 })
   const current = manualStatuses.findIndex((status) => status === props.status)
   const at = focus === 'last' ? items.value.length - 1 : focus === 'current' && current >= 0 ? current : 0
   items.value[at]?.focus()
 }
 
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
-}
-
 async function choose(status: ManualStatus): Promise<void> {
   hide(true)
   if (status === props.status || props.busy) return
-  await workflow.setStatus(props.path, status)
+  await writes.setStatus(props.path, status)
   // Der Knopf bleibt, das Wort wechselt: Der Fokus bleibt, wo er war.
   await nextTick()
   if (!toggle.value?.isConnected) return
   if (document.activeElement === document.body) toggle.value.focus()
 }
 
-function onToggleKey(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    void show('current')
-  } else if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    void show('last')
-  }
-}
-
-function focusItem(at: number): void {
-  const count = items.value.length
-  items.value[(at + count) % count]?.focus()
-}
-
-function onMenuKey(event: KeyboardEvent): void {
-  const at = items.value.findIndex((item) => item === document.activeElement)
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    hide(true)
-  } else if (event.key === 'Tab') {
-    hide(false)
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    focusItem(at + (event.key === 'ArrowDown' ? 1 : -1))
-  } else if (event.key === 'Home' || event.key === 'End') {
-    event.preventDefault()
-    focusItem(event.key === 'Home' ? 0 : -1)
-  } else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    // Tippen springt zum nächsten Wort mit diesem Anfang.
-    const letter = event.key.toLocaleLowerCase()
-    const list = choices.value
-    for (let step = 1; step <= list.length; step++) {
-      const next = (at + step) % list.length
-      if (list[next]!.word.toLocaleLowerCase().startsWith(letter)) {
-        event.preventDefault()
-        focusItem(next)
-        return
-      }
-    }
-  }
-}
-
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
-watch(() => props.busy, (now) => now && hide(false))
-watch(() => props.path, () => hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
+watch(
+  () => props.busy,
+  (now) => now && hide(false)
+)
+watch(
+  () => props.path,
+  () => hide(false)
+)
 </script>
 
 <template>
@@ -121,7 +79,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       class="status-toggle"
       :disabled="busy"
       :aria-label="t.workflow.statusMenu.menu(word)"
-      :title="status ? `${workflow.statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
+      :title="status ? `${statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
       aria-haspopup="menu"
       :style="`anchor-name: ${anchor}`"
       :aria-expanded="open"
@@ -133,14 +91,21 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       <AppIcon name="right" class="chevron" />
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
-    <div v-if="open" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
-      <div :id="menuId" class="menu-items" role="menu" :aria-label="t.workflow.statusMenu.label" :aria-describedby="hintId">
+    <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
+      <div
+        :id="menuId"
+        class="menu-items"
+        role="menu"
+        :aria-label="commandTitle(t, 'ticket-status')"
+        :aria-describedby="hintId"
+      >
         <button
           v-for="choice in choices"
           :key="choice.status"
           ref="items"
           type="button"
           role="menuitemradio"
+          data-command="ticket-status"
           class="menu-item"
           :aria-checked="choice.status === status"
           :title="choice.title"
@@ -214,9 +179,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
 
 .menu {
   position: fixed;
+  -webkit-app-region: no-drag;
   top: calc(anchor(bottom) + 4px);
   left: calc(anchor(left) - 6px);
-  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -235,29 +204,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   flex-direction: column;
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in styles/buttons.css (`.menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px 0 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item[aria-checked='true'] .item-word {

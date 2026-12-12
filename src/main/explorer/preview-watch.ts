@@ -2,88 +2,108 @@
  * Hält die offene Vorschau aktuell. Die App sieht regelmäßig nach dieser einen
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
+ *
+ * Bewusst nicht über den Port `FileWatcher` (technik/121): Der folgt einem
+ * Verweis auf dem Weg zur Datei nicht, solange sich an ihr nichts tut, und
+ * die Vorschau muss ohnehin das eigene Schreiben der App abwarten. Der
+ * Zeitgeber läuft nur, solange eine Vorschau offen ist (höchstens zwei je
+ * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab;
+ * solange sie sich nicht ändert, seltener (`poll`, technik/167).
  */
-import { realpath, stat } from 'node:fs/promises'
-import type { WebContents } from 'electron'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
-import { publish } from '../ipc/publish'
-import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
-import { timeOperation } from '../../shared/timing'
-import { resolveEntry } from './entries'
+import { publish } from '../page/publish'
+import { isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
+import { framed } from '../../shared/preview-frame'
+import type { PaneId } from '../../shared/pane'
+import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
-import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { writes } from './write-guard'
+import type { PreviewTickets, TicketTarget } from './preview-tickets'
+import { poll } from '../../shared/util/follow'
+import type { Logger } from '../ports/logger'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
-/** So oft sieht die App nach der Datei. */
+/** So oft sieht die App nach der Datei, solange sich etwas ändert. */
 const CHECK_MS = 500
 
-/** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
-export async function stateOf(environmentPath: string, entry: string): Promise<string> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return 'fehlt'
-  if (!found.target) {
-    // Nach außen oder ins Leere: Die Vorschau nennt verschiedene Gründe.
-    const outside = await realpath(found.path).catch(() => undefined)
-    return outside === undefined ? 'ohne Ziel' : 'nach außen'
-  }
-  try {
-    const { dev, ino, mode, size, mtimeNs, ctimeNs } = await stat(found.target, { bigint: true })
-    return [found.target, dev, ino, mode, size, mtimeNs, ctimeNs].join(':')
-  } catch {
-    return 'fehlt'
-  }
+/**
+ * Ändert sich, sobald sich ändert, was die Vorschau zeigt: der Stand der Datei
+ * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
+ */
+export async function stateOf(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath
+): Promise<string> {
+  const found = await files.stat(environmentPath, entry)
+  return 'reason' in found ? found.reason : found.stamp
 }
 
 /**
  * Meldet den Inhalt und danach jede Änderung. Gibt eine Funktion zum Beenden
- * zurück.
+ * zurück. Nachgesehen wird mit `poll`: alle `checkMs`, und seltener, solange
+ * sich nichts ändert (technik/167).
  */
 export function watchPreview(
-  environmentPath: string,
-  entry: string,
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   show: (preview: FilePreview) => void,
+  log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
-  let closed = false
-  let timer: NodeJS.Timeout | undefined
-  let shown: string | undefined
+  const poller = poll<{ state: string; stamp: number }>({
+    // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
+    // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
+    async look() {
+      const { busy, stamp } = files.writing(environmentPath)
+      return busy ? undefined : { state: await stateOf(files, environmentPath, entry), stamp }
+    },
+    same: (previous, next) => previous.state === next.state,
+    async apply({ stamp }, live) {
+      const preview = await timeOperation('explorer.preview', () => readPreview(files, environmentPath, entry))
+      // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
+      // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
+      const writing = files.writing(environmentPath)
+      if (writing.busy || writing.stamp !== stamp) return false
+      if (live()) show(preview)
+      return true
+    },
+    ms: checkMs,
+    failed: (error) => log.error(`Vorschau von ${entry}`, error)
+  })
+  return () => poller.close()
+}
 
-  async function check(): Promise<void> {
-    try {
-      // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
-      // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
-      const stamp = writes.stamp()
-      const state = writes.busy() ? shown : await stateOf(environmentPath, entry)
-      if (!closed && state !== shown) {
-        const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
-        if (closed) return
-        // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
-        // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
-        if (writes.busy() || writes.stamp() !== stamp) {
-          timer = setTimeout(() => void check(), checkMs)
-          return
-        }
-        shown = state
-        show(preview)
-      }
-    } catch (error) {
-      logError(`Vorschau von ${entry}`, error)
-    }
-    // Erst danach: So überholt kein Lesen das nächste.
-    if (!closed) timer = setTimeout(() => void check(), checkMs)
-  }
-  void check()
-
-  return () => {
-    closed = true
-    clearTimeout(timer)
+/**
+ * Gibt Updates einer HTML-Datei mit Adresse weiter; alle anderen unverändert
+ * und ohne Ticket. Ein Ticket gilt für die ganze Zeit, die dieses Feld diese
+ * Datei zeigt; die Version steigt mit jedem Update (`nextUrl`), damit der
+ * Rahmen neu lädt.
+ */
+export function framedUpdates(
+  tickets: Pick<PreviewTickets, 'issueTicket'>,
+  target: TicketTarget,
+  show: (preview: FilePreview) => void
+): { show(preview: FilePreview): void; dispose(): void } {
+  if (!isHtmlFile(target.entry)) return { show, dispose: () => undefined }
+  const issued = tickets.issueTicket(target)
+  return {
+    show: (preview) => show(framed(preview, issued.nextUrl())),
+    dispose: () => issued.dispose()
   }
 }
 
-/** Je Fenster und Hälfte läuft höchstens ein Wächter. Sie enden mit dem Fenster. */
+/**
+ * Je Fenster und Feld (Slot) läuft höchstens ein Wächter. Er endet, wenn die
+ * Oberfläche das Feld ohne Datei meldet (das Feld schließt oder zeigt anderes),
+ * spätestens mit dem Fenster.
+ */
 class PreviewsOfWindow implements Disposable {
-  readonly slots = new Map<PreviewSlot, () => void>()
+  readonly slots = new Map<PaneId, () => void>()
 
   dispose(): void {
     for (const close of this.slots.values()) close()
@@ -91,27 +111,47 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-const previews = new WindowPart<PreviewsOfWindow>()
+/** Was die Vorschau braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
+interface PreviewWatchParts {
+  files: EnvironmentFiles
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+  /** Dieselben Tickets, die das Schema `minimap-preview:` einlöst. */
+  tickets: Pick<PreviewTickets, 'issueTicket'>
+}
 
-/**
- * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
- * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
- */
-export function showPreview(
-  environmentPath: string,
-  slot: PreviewSlot,
-  entry: string | undefined,
-  contents: WebContents
-): void {
-  const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
-  slots.get(slot)?.()
-  slots.delete(slot)
-  if (entry === undefined) return
-  slots.set(
-    slot,
-    watchPreview(environmentPath, entry, (preview) => {
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createPreviewWatch({ files, scopeOf, log, tickets }: PreviewWatchParts) {
+  const previews = new WindowPart<PreviewsOfWindow>()
+
+  /**
+   * Ab jetzt zeigt dieses Feld des Fensters die Vorschau der Datei, ohne `entry`
+   * keine: Dann endet sein Wächter, etwa weil das Feld schließt. Ihr Inhalt kommt
+   * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
+   */
+  function showPreview(
+    environmentPath: AbsolutePath,
+    slot: PaneId,
+    entry: EntryPath | undefined,
+    contents: Page
+  ): void {
+    const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
+    slots.get(slot)?.()
+    slots.delete(slot)
+    if (entry === undefined) return
+    const updates = framedUpdates(tickets, { environmentPath, slot, entry }, (preview) => {
       const update: PreviewUpdate = { slot, path: entry, preview }
       publish(contents, contract.update, update)
     })
-  )
+    const stop = watchPreview(files, environmentPath, entry, updates.show, log)
+    // Mit dem Wächter endet auch das Ticket: beim Wechsel der Datei, mit dem Feld und mit dem Fenster.
+    slots.set(slot, () => {
+      stop()
+      updates.dispose()
+    })
+  }
+
+  return { showPreview }
 }
+
+export type PreviewWatch = ReturnType<typeof createPreviewWatch>

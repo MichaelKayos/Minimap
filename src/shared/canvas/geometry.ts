@@ -3,7 +3,7 @@ import type { CanvasDoc, Side } from './model'
 
 export type Box = { x: number; y: number; width: number; height: number }
 export type Point = { x: number; y: number }
-export type PathKind = 'bezier' | 'direct' | 'square' | 'a-star'
+type PathKind = 'bezier' | 'direct' | 'square' | 'a-star'
 
 /** Knoten (ohne die Gruppe selbst), deren Rechteck ganz im Rechteck der Gruppe liegt; Ränder zählen mit. */
 export function groupContents(doc: CanvasDoc, groupId: string): string[] {
@@ -16,7 +16,7 @@ export function groupContents(doc: CanvasDoc, groupId: string): string[] {
         n.x >= group.x &&
         n.y >= group.y &&
         n.x + n.width <= group.x + group.width &&
-        n.y + n.height <= group.y + group.height,
+        n.y + n.height <= group.y + group.height
     )
     .map((n) => n.id)
 }
@@ -35,7 +35,7 @@ const DIRECTION: Record<Side, Point> = {
   top: { x: 0, y: -1 },
   right: { x: 1, y: 0 },
   bottom: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
+  left: { x: -1, y: 0 }
 }
 
 /** Mindestweg, den eine eckige Kante senkrecht von der Seite weggeht. */

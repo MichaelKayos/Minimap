@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import {
+  shellsIn,
+  cleanable,
+  ownerParts,
+  sessionPreview,
+  sessionsIn,
+  worktreeListEmpty,
+  worktreeSections
+} from '@src/renderer/src/sessions/worktree-list'
+import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
+import { session } from '../../../builders'
+
+function view(path: string, since: number, state: WorktreeState | null = { kind: 'clean' }): WorktreeView {
+  return { path, branch: `minimap/${path}`, base: 'main', owner: { kind: 'none' }, state, since }
+}
+
+describe('Reihenfolge im Reiter „Worktrees“ (Runde 3)', () => {
+  it('neueste zuerst', () => {
+    const { open } = worktreeSections([view('a', 1), view('b', 3), view('c', 2)])
+    expect(open.map(({ path }) => path)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('bei gleicher Zeit wie Git sie nennt', () => {
+    const { open } = worktreeSections([view('b', 5), view('a', 5), view('c', 9)])
+    expect(open.map(({ path }) => path)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('springt nicht, wenn sich ein Zustand ändert', () => {
+    const before = worktreeSections([view('a', 1, { kind: 'clean' }), view('b', 2, { kind: 'dirty' })])
+    const after = worktreeSections([view('a', 1, { kind: 'ahead', commits: 3 }), view('b', 2, null)])
+    expect(after.open.map(({ path }) => path)).toEqual(before.open.map(({ path }) => path))
+  })
+
+  it('zusammengeführte stehen gesammelt darunter, auch dort neueste zuerst', () => {
+    const { open, merged } = worktreeSections([
+      view('a', 1, { kind: 'merged' }),
+      view('b', 2),
+      view('c', 3, { kind: 'merged' }),
+      view('d', 4, { kind: 'missing' })
+    ])
+    expect(open.map(({ path }) => path)).toEqual(['d', 'b'])
+    expect(merged.map(({ path }) => path)).toEqual(['c', 'a'])
+  })
+
+  it('ohne Worktrees zwei leere Abschnitte', () => {
+    expect(worktreeSections([])).toEqual({ open: [], merged: [] })
+  })
+})
+
+describe('Sessions eines Worktrees', () => {
+  const sessions = [
+    session({ id: 'main', worktree: undefined }),
+    session({ id: 'a1', worktree: '/wt/a' }),
+    session({ id: 'a2', worktree: '/wt/a', archived: true }),
+    session({ id: 'b1', worktree: '/wt/b' })
+  ]
+
+  it('im Worktree die, die darin arbeiten, ohne archivierte', () => {
+    expect(sessionsIn(sessions, '/wt/a').map(({ id }) => id)).toEqual(['a1'])
+  })
+
+  it('im Hauptordner die ohne Worktree', () => {
+    expect(sessionsIn(sessions, null).map(({ id }) => id)).toEqual(['main'])
+  })
+
+  it('im Hauptordner nicht die aus entfernten Worktrees (worktree-management/11)', () => {
+    const removed = session({ id: 'weg', worktreeRemoved: true })
+    expect(sessionsIn([...sessions, removed], null).map(({ id }) => id)).toEqual(['main'])
+  })
+
+  it('ohne bekannten Stand keine', () => {
+    expect(sessionsIn(undefined, null)).toEqual([])
+  })
+})
+
+describe('Höchstens zwei Sessions je Worktree, dringendste zuerst', () => {
+  it('in der Folge des Rasters: braucht dich, frei, läuft, beendet', () => {
+    const preview = sessionPreview([
+      session({ id: 'ended', status: 'ended' }),
+      session({ id: 'running', status: 'running' }),
+      session({ id: 'free', status: 'free' }),
+      session({ id: 'needs', status: 'needs-you' })
+    ])
+    expect(preview.shown.map(({ id }) => id)).toEqual(['needs', 'free'])
+    expect(preview.more).toBe(2)
+  })
+
+  it('bei gleichem Status die zuletzt aktive zuerst', () => {
+    const preview = sessionPreview([
+      session({ id: 'old', status: 'running', lastActivity: 1 }),
+      session({ id: 'new', status: 'running', lastActivity: 9 })
+    ])
+    expect(preview.shown.map(({ id }) => id)).toEqual(['new', 'old'])
+    expect(preview.more).toBe(0)
+  })
+
+  it('ohne Sessions nichts und kein „+n“', () => {
+    expect(sessionPreview([])).toEqual({ shown: [], more: 0 })
+  })
+})
+
+describe('Besitzer im Reiter', () => {
+  const titles: Record<string, string> = { board: 'Workflow Board' }
+  const title = (id: string) => titles[id]
+
+  it('Ticket: Titel des Features und Nummer', () => {
+    expect(ownerParts({ kind: 'ticket', feature: 'board', number: '12' }, title)).toEqual({
+      feature: 'Workflow Board',
+      number: '#12'
+    })
+  })
+
+  it('Feature ohne bekannten Titel: sein Ordnername', () => {
+    expect(ownerParts({ kind: 'feature', feature: 'neu' }, title)).toEqual({ feature: 'neu' })
+  })
+
+  it('ohne Besitzer nichts', () => {
+    expect(ownerParts({ kind: 'none' }, title)).toBeUndefined()
+  })
+})
+
+describe('Aufräumen anbieten (Q17)', () => {
+  it('zusammengeführt und ohne laufende Session', () => {
+    expect(cleanable({ state: { kind: 'merged' } }, [])).toBe(true)
+  })
+
+  it('nicht, solange eine Session darin läuft', () => {
+    expect(cleanable({ state: { kind: 'merged' } }, [session({ status: 'running' })])).toBe(false)
+  })
+
+  it('nicht, solange er nicht zusammengeführt ist', () => {
+    expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
+    expect(cleanable({ state: null }, [])).toBe(false)
+  })
+})
+
+describe('Terminals in der Ansicht eines Worktrees', () => {
+  const roots = ['C:\\p\\app.worktrees\\a', 'C:\\p\\app\\.claude\\worktrees\\b']
+  const shells = [
+    { id: 'haupt', folder: 'C:\\p\\app' },
+    { id: 'unterordner', folder: 'C:\\p\\app\\src' },
+    { id: 'a', folder: 'C:\\p\\app.worktrees\\a\\src' },
+    { id: 'b', folder: 'C:\\p\\app\\.claude\\worktrees\\b' },
+    { id: 'unbekannt' }
+  ]
+  const ids = (path: string | null) => shellsIn(shells, path, roots, 'win32').map((one) => one.id)
+
+  it('zeigt im Worktree nur die Terminals, die in ihm starten, auch in Unterordnern', () => {
+    expect(ids(roots[0]!)).toEqual(['a'])
+    expect(ids(roots[1]!)).toEqual(['b'])
+  })
+
+  it('zeigt im Hauptordner die übrigen, auch ohne bekannten Ordner, aber keins aus einem Worktree darin', () => {
+    expect(ids(null)).toEqual(['haupt', 'unterordner', 'unbekannt'])
+  })
+})
+
+describe('Leerer Zustand im Reiter „Worktrees“', () => {
+  it('meldet keine Treffer, solange nichts sichtbar ist', () => {
+    expect(worktreeListEmpty(0, true, 3)).toBe('noMatch')
+    expect(worktreeListEmpty(0, false, 0)).toBe('noMatch')
+  })
+  it('sagt ohne Suche und ohne Worktrees „keine Worktrees“', () => {
+    expect(worktreeListEmpty(1, false, 0)).toBe('none')
+  })
+  it('zeigt sonst keinen leeren Zustand', () => {
+    expect(worktreeListEmpty(1, true, 0)).toBeUndefined()
+    expect(worktreeListEmpty(2, false, 1)).toBeUndefined()
+  })
+})

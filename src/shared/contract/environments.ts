@@ -1,30 +1,48 @@
 /** Vertrag für den Bereich Umgebungen. */
 import * as v from 'valibot'
 import type { RecentEnvironment } from '../environment'
-import { event, none, request, type } from './define'
+import { event, none, nothing, request, schemaOf } from './define'
 import { filledPath } from './values'
+
+const recentEnvironments = schemaOf<RecentEnvironment[]>()(
+  v.array(
+    v.object({
+      name: v.string(),
+      path: v.string(),
+      openedAt: v.number(),
+      missing: v.exactOptional(v.literal(true))
+    })
+  )
+)
 
 export const environments = {
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */
-  recent: request('environments.recent', { in: none, out: type<RecentEnvironment[]>() }),
+  recent: request('environments.recent', { in: none, out: recentEnvironments, reads: true }),
   /** Lässt einen Ordner wählen und öffnet ihn wie `open`. */
-  choose: request('environments.choose', { in: none, out: type<void>() }),
+  choose: request('environments.choose', { in: none, out: nothing, reads: true }),
   /**
    * Öffnet die Umgebung an diesem Pfad oder holt ihr Fenster nach vorn. Danach
    * schließt sich das fragende Fenster, außer es zeigt die Umgebung selbst.
    */
-  open: request('environments.open', { in: filledPath, out: type<void>() }),
+  open: request('environments.open', { in: filledPath, out: nothing, reads: true }),
+  /**
+   * Wie `open`, aber das fragende Fenster bleibt offen (Umschalter der
+   * Titelzeile, app-rahmen/29). Es fragt dabei nichts.
+   */
+  openBeside: request('environments.open-beside', { in: filledPath, out: nothing, reads: true }),
+  /** Wie `choose`, aber das fragende Fenster bleibt offen. */
+  chooseBeside: request('environments.choose-beside', { in: none, out: nothing, reads: true }),
   /**
    * Nimmt die Umgebung an diesem Pfad aus der Liste der zuletzt geöffneten.
    * Der Ordner und ein offenes Fenster bleiben.
    */
-  forget: request('environments.forget', { in: filledPath, out: type<void>() }),
+  forget: request('environments.forget', { in: filledPath, out: nothing }),
   /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück („Rückgängig“). */
   restore: request('environments.restore', {
     // Nur der Pfad: Die Zeit kennt der Hauptprozess, er holt nur eben Entferntes zurück.
     in: v.object({ path: filledPath }),
-    out: type<void>()
+    out: nothing
   }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
-  recentChanged: event('environments.recent-changed', type<RecentEnvironment[]>())
+  recentChanged: event('environments.recent-changed', recentEnvironments)
 }

@@ -1,0 +1,143 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { mountWithApp } from '@tests/unit/mount'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import { de } from '@src/shared/i18n/de'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import NewSessionCard from '@src/renderer/src/components/sessions/NewSessionCard.vue'
+import { sid } from '@tests/fakes/session-id'
+
+const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
+
+const mountCard = (status: ClaudeStatus = failed, props: { worktree?: string } = {}) =>
+  mountWithApp(NewSessionCard, {
+    props,
+    stubs: { TemplateSplitButton: true },
+    api: {
+      app: { claudeStatus: () => Promise.resolve(status) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    }
+  })
+
+describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
+  it('ist aus, wenn Claude Code nicht verfügbar ist, und sagt das (Wort und Tooltip)', async () => {
+    const { wrapper, api } = mountCard()
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('.claude-unavailable').text()).toBe(de.environment.background.claudeUnavailable)
+    const button = wrapper.get('button.new-session')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('title')).toBe(de.environment.background.claudeUnavailable)
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('„Neues Terminal“ bleibt an und öffnet eine Shell, denn sie braucht kein Claude (terminal/42)', async () => {
+    const { wrapper } = mountCard()
+    useStartupStore().follow()
+    await flushPromises()
+    const button = wrapper.get('.new-actions > button.new-terminal')
+    expect(button.text()).toBe('Neues Terminal')
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('title')).toBeUndefined()
+    await button.trigger('click')
+    expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
+    expect(useViewStore().contentOf(useViewStore().activePane)).toEqual({ kind: 'shell', shell: '1' })
+  })
+
+  it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {
+    const { wrapper } = mountWithApp(NewSessionCard, {
+      stubs: { TemplateSplitButton: true },
+      api: {
+        app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) },
+        newSession: { choices: () => Promise.resolve({ folder: '' }) }
+      }
+    })
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-session').attributes('title')).toBe(de.environment.background.claudePending)
+  })
+
+  it('ist aus, solange Claude Code geprüft wird, und sagt das', async () => {
+    const { wrapper, api } = mountCard({ state: 'checking' })
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('.claude-pending').text()).toBe(de.environment.background.claude)
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    api.emit('app.claudeStatusChanged', { state: 'ok' })
+    await flushPromises()
+    expect(wrapper.find('.claude-pending').exists()).toBe(false)
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeUndefined()
+  })
+})
+
+describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () => {
+  it('ohne Git aus mit dem Wort; mit Git umgelegt startet „Neue Session“ in einem neuen Worktree', async () => {
+    const { wrapper, api } = mountCard({ state: 'ok' })
+    useStartupStore().follow()
+    await flushPromises()
+    const toggle = wrapper.get('label.worktree-switch')
+    const box = () => toggle.get('input[type="checkbox"]').element as HTMLInputElement
+    expect(box().disabled).toBe(true)
+
+    const worktrees = useWorktreesStore()
+    worktrees.support = 'none'
+    await flushPromises()
+    expect(toggle.text()).toBe('Kein Git')
+
+    worktrees.support = 'git'
+    await flushPromises()
+    expect(toggle.text()).toBe('Worktree')
+    expect(box().checked).toBe(false)
+    await toggle.get('input').setValue(true)
+    expect(box().checked).toBe(true)
+
+    api.newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
+    await wrapper.get('button.new-session').trigger('click')
+    await flushPromises()
+    expect(api.newSession.worktreeForm).toHaveBeenCalledWith({})
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({ worktree: { kind: 'new', base: 'main', short: 'ab12' } })
+      })
+    )
+  })
+
+  it('mit der Voreinstellung des Ordners ist er gedrückt', async () => {
+    const { wrapper } = mountCard({ state: 'ok' })
+    useWorktreesStore().support = 'git'
+    useWorkflowStateStore().config = { worktreeDefault: true } as never
+    await flushPromises()
+    expect((wrapper.get('.worktree-switch input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('in der Ansicht des Hauptordners ohne Schalter; „Neue Session“ startet dort, auch mit Voreinstellung (Q29)', async () => {
+    const { wrapper, api } = mountCard({ state: 'ok' }, { worktree: 'none' })
+    useStartupStore().follow()
+    useWorktreesStore().support = 'git'
+    useWorkflowStateStore().config = { worktreeDefault: true } as never
+    await flushPromises()
+    expect(wrapper.find('.worktree-switch').exists()).toBe(false)
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
+    await wrapper.get('button.new-session').trigger('click')
+    await flushPromises()
+    expect(api.newSession.worktreeForm).not.toHaveBeenCalled()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({ request: expect.not.objectContaining({ worktree: expect.anything() }) })
+    )
+  })
+})

@@ -3,14 +3,19 @@
  * wo Claude Code liegt und welche Variablen gelten (ADR 0007). Was sich je
  * System unterscheidet (Shell, Ordner), steht in `darwin.ts` und `linux.ts`.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { messages } from '../../../shared/i18n/current'
 import { randomUUID } from 'node:crypto'
+import type { Readable } from 'node:stream'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { OutputFilter, ShellResult } from '../../ports/claude-cli'
+import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
+import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { runClaudePrint } from './claude-print-process'
+import { systemShellHost } from './shell-host'
+import { unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -44,32 +49,26 @@ const quoteForShell = (text: string): string =>
     .map((part) => (part ? `'${part}'` : ''))
     .join("\\'") || '""'
 
-const claudeCommand = (args: readonly string[]): string =>
-  ['claude', ...args.map(quoteForShell)].join(' ')
+const claudeCommand = (args: readonly string[]): string => ['claude', ...args.map(quoteForShell)].join(' ')
 
-/** Hält die Ausgabe zurück, bis die Marke kommt, und verwirft alles bis dahin. */
-function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
-  /** `undefined`, sobald nichts mehr zurückgehalten wird. */
-  let held: string | undefined = ''
-  return {
-    receive(data) {
-      if (held === undefined) return forward(data)
-      held += data
-      const start = held.indexOf(marker)
-      if (start < 0) return
-      const rest = held.slice(start + marker.length)
-      held = undefined
-      if (rest) forward(rest)
-    },
-    release() {
-      if (held) forward(held)
-      held = undefined
-    }
-  }
-}
+/**
+ * Die Startzeile eines Terminals über die Login-Shell (terminal/52): `claude`
+ * ersetzt die Shell mit `exec`, damit das harte Beenden `claude` trifft und
+ * nicht nur die Shell. Ein Alias oder eine Funktion kennt `exec` nicht (es sucht
+ * nur im PATH); dann läuft die letzte Zeile wie bisher, als letzter Befehl, den
+ * bash 5.2 bei einem Alias selbst durch `claude` ersetzt. `alias` und
+ * `typeset -f` verstehen zsh und bash gleich; fish fragt die App nie (`linux.ts`).
+ * Scheitert `exec`, endet die Shell, statt `claude` ein zweites Mal zu suchen.
+ */
+const claudeTerminalCommand = (args: readonly string[]): string =>
+  `alias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec ${claudeCommand(args)} || exit\n` +
+  claudeCommand(args)
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
-export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
+export type LoginShell = (
+  command: string,
+  options?: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined }
+) => Promise<ShellResult>
 /** Startet ein Programm ohne Shell. Tests geben ein eigenes. */
 export type DirectRun = (
   file: string,
@@ -94,8 +93,6 @@ function terminalEnvironment(
   return env
 }
 
-const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
-
 /** Was eine POSIX-Plattform von der anderen unterscheidet. */
 export interface UnixFlavor {
   id: Exclude<PlatformId, 'win32'>
@@ -107,6 +104,8 @@ export interface UnixFlavor {
   fallbackLocale: string
   managedSettingsDir: string
   desktopSessionsDirs: () => string[]
+  /** Ob das gefundene `git` laufen kann, ohne das System etwas installieren zu lassen. Ohne Angabe: ja. */
+  gitUsable?: (file: string) => Promise<boolean>
 }
 
 /**
@@ -118,7 +117,8 @@ export interface UnixFlavor {
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
-  direct: DirectRun = runDirect
+  direct: DirectRun = runDirect,
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
@@ -150,9 +150,30 @@ export function createUnixPlatform(
     },
     async runClaude(args, options) {
       const found = await runtime().catch(() => undefined)
-      if (found?.kind === 'direct') return direct(found.file, args, found.env, options?.cwd)
+      if (found?.kind === 'direct') {
+        const env = options?.env ? { ...found.env, ...options.env } : found.env
+        return direct(found.file, args, env, options?.cwd)
+      }
       return shell(claudeCommand(args), options)
     },
+    async printClaude(args, options, stdout) {
+      const found = await runtime().catch(() => undefined)
+      if (!found || found.kind === 'missing') return { reason: 'not-installed' }
+      if (found.kind !== 'direct') return { reason: 'unsupported' }
+      return runClaudePrint(found.file, args, found.env, options, stdout)
+    },
+    runGit: gitRunner(
+      async () =>
+        findPosixGit(
+          await runtime().then(
+            (found) => found.env,
+            () => ({ ...process.env })
+          ),
+          isFile,
+          flavor.gitUsable
+        ),
+      (git, args, { cwd, timeoutMs }) => spawnGit(git.file, args, { cwd, env: git.env, timeoutMs })
+    ),
     claudeTerminal(args) {
       if (resolved?.kind === 'direct') {
         return {
@@ -160,19 +181,18 @@ export function createUnixPlatform(
           args: [...args],
           env: terminalEnvironment(resolved.env, flavor.fallbackLocale),
           // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
-          outputFilter: passThrough
+          startMarker: null
         }
       }
       const startMarker = newMarker()
       return {
         file: flavor.shell,
-        args: shellArgs(`printf %s ${startMarker}\n${claudeCommand(args)}`),
+        args: shellArgs(`printf %s ${startMarker}\n${claudeTerminalCommand(args)}`),
         env: terminalEnvironment(process.env, flavor.fallbackLocale),
-        outputFilter: (forward) => afterMarker(startMarker, forward)
+        startMarker
       }
     },
     readsLocalSettingsAtRepositoryRoot: true,
-    canSignalTerminalProcess: true,
     async shellVariables<Name extends string>(names: readonly Name[]) {
       // Die Meldung der Shell kann Werte enthalten, etwa mit `set -x`. Darum
       // kommt sie nicht weiter.
@@ -190,8 +210,44 @@ export function createUnixPlatform(
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
-    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash'
+    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
+    shellTerminal: () => unixShellCommand(flavor, shellHost)
   }
+}
+
+/**
+ * Sammelt stdout und stderr eines Kindprozesses bis zum Ende. `kill` beendet ihn
+ * nach dem Zeitlimit; `finish` macht aus Ausgabe und Exitcode das Ergebnis oder
+ * einen Fehler.
+ */
+function collect(
+  child: ChildProcessByStdio<null, Readable, Readable>,
+  timeoutMessage: string,
+  kill: () => void,
+  finish: (exitCode: number | null, stdout: string, stderr: string) => ShellResult | Error
+): Promise<ShellResult> {
+  return new Promise((resolve, reject) => {
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
+    child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
+    const timeout = setTimeout(() => {
+      kill()
+      child.stdout.destroy()
+      child.stderr.destroy()
+      reject(new Error(timeoutMessage))
+    }, SHELL_TIMEOUT_MS)
+    child.on('error', (error) => {
+      clearTimeout(timeout)
+      reject(error)
+    })
+    child.on('close', (exitCode) => {
+      clearTimeout(timeout)
+      const result = finish(exitCode, stdout, stderr)
+      if (result instanceof Error) reject(result)
+      else resolve(result)
+    })
+  })
 }
 
 /** Startet `claude` ohne Shell, mit den Variablen der Login-Shell. */
@@ -201,53 +257,37 @@ function runDirect(
   env: Record<string, string | undefined>,
   cwd?: string
 ): Promise<ShellResult> {
-  return new Promise((resolve, reject) => {
-    // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-    const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
-    child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
-    const timeout = setTimeout(() => {
-      child.kill('SIGKILL')
-      child.stdout.destroy()
-      child.stderr.destroy()
-      reject(new Error(messages().failures.platform.claudeTimeout))
-    }, SHELL_TIMEOUT_MS)
-    child.on('error', (error) => {
-      clearTimeout(timeout)
-      reject(error)
-    })
-    child.on('close', (exitCode) => {
-      clearTimeout(timeout)
-      if (exitCode === null) reject(new Error(messages().failures.platform.claudeEnded))
-      else resolve({ stdout, stderr, exitCode })
-    })
-  })
+  // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
+  const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  return collect(
+    child,
+    messages().failures.platform.claudeTimeout,
+    () => child.kill('SIGKILL'),
+    (exitCode, stdout, stderr) =>
+      exitCode === null ? new Error(messages().failures.platform.claudeEnded) : { stdout, stderr, exitCode }
+  )
 }
 
 function runInLoginShell(
   shell: string,
   command: string,
-  options: { cwd?: string | undefined } = {}
+  options: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined } = {}
 ): Promise<ShellResult> {
-  return new Promise((resolve, reject) => {
-    const marker = newMarker()
-    const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
-      cwd: options.cwd,
-      // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
-      // `npm run dev` nicht das Terminal an sich ziehen.
-      detached: true
-    })
-
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
-    child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
-
-    const timeout = setTimeout(() => {
+  const marker = newMarker()
+  const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
+    cwd: options.cwd,
+    // Mit eigenen Variablen (worktree-management/07) zu denen der App dazu; ohne erbt die Shell sie.
+    ...(options.env && { env: { ...process.env, ...options.env } }),
+    // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
+    // `npm run dev` nicht das Terminal an sich ziehen.
+    detached: true
+  })
+  return collect(
+    child,
+    messages().failures.platform.loginShellTimeout,
+    () => {
       // Die ganze Prozessgruppe beenden, nicht nur die Shell.
       if (child.pid) {
         try {
@@ -256,26 +296,26 @@ function runInLoginShell(
           // Die Gruppe ist schon weg.
         }
       }
-      child.stdout.destroy()
-      child.stderr.destroy()
-      reject(new Error(messages().failures.platform.loginShellTimeout))
-    }, SHELL_TIMEOUT_MS)
+    },
+    (exitCode, stdout, stderr) => loginShellResult(exitCode, stdout, stderr, marker)
+  )
+}
 
-    child.on('error', (error) => {
-      clearTimeout(timeout)
-      reject(error)
-    })
-    child.on('close', (exitCode) => {
-      clearTimeout(timeout)
-      const out = betweenMarkers(stdout, marker)
-      const err = betweenMarkers(stderr, marker)
-      if (exitCode === null || out === undefined || err === undefined) {
-        // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
-        const text = messages().failures
-        reject(new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`))
-      } else {
-        resolve({ stdout: out, stderr: err, exitCode })
-      }
-    })
-  })
+/** Das Ergebnis eines Befehls in der Login-Shell: nur, was zwischen den Marken steht. */
+export function loginShellResult(
+  exitCode: number | null,
+  stdout: string,
+  stderr: string,
+  marker: string
+): ShellResult | Error {
+  const out = betweenMarkers(stdout, marker)
+  const err = betweenMarkers(stderr, marker)
+  if (exitCode !== null && out !== undefined && err !== undefined) return { stdout: out, stderr: err, exitCode }
+  // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
+  const text = messages().failures
+  return new Error(
+    exitCode === null
+      ? text.platform.loginShellFailed
+      : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`
+  )
 }

@@ -15,8 +15,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  electron:
-    name: Electron (${{ matrix.platform }})
+  # Am Stück liefen Typprüfung, Unit-Tests und die Fake-Stufe über das 15-Minuten-Limit. Darum
+  # eigene Jobs: Typprüfung und Unit-Tests, die Fake-Stufe in drei Teilen (`--shard`), README-Bilder
+  # und das Windows-Paket.
+  # Nach den E2E-Teilen: GitHub gibt einem Konto höchstens fünf macOS-Runner zugleich. Drei
+  # E2E-Teile und die zwei macOS-Jobs aus checks.yml belegen sie; ein sechster wartete ohne Runner
+  # bis zum Abbruch. `!cancelled()`: auch dann, wenn ein E2E-Teil scheitert.
+  # Die Wartezeit auf einen Runner zählt zu `timeout-minutes`: Ein macOS-Job, der hinter den Jobs
+  # aus checks.yml wartete, brach nach 15 Minuten ohne Runner ab. Unter macOS hat der Job darum
+  # 35 Minuten; die Laufzeit der Prüfung begrenzen die Limits der Schritte.
+  unit:
+    name: Typprüfung und Unit-Tests (${{ matrix.platform }})
+    needs: electron
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +37,7 @@ jobs:
           - platform: windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
     env:
       TZ: Etc/UTC
     steps:
@@ -38,25 +49,105 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 5
       - run: npm run typecheck
+        timeout-minutes: 5
       - run: npm test
+        timeout-minutes: 12
+
+  electron:
+    name: Electron (${{ matrix.platform }}, ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, windows]
+        shard: [1, 2, 3]
+        include:
+          - platform: macos
+            runner: macos-15
+          - platform: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        timeout-minutes: 5
+      - run: npm run build:e2e
+        timeout-minutes: 3
       - name: Prüfe Electron und erzeuge README-Screenshots
-        run: npm run screenshots
+        timeout-minutes: 12
+        run: node tests/e2e/run.mjs --screenshots --shard=${{ matrix.shard }}/3
         env:
           MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots
-      - name: Lade README-Screenshots hoch
+      # Jeder Teil lädt die Bilder hoch, die in seinen Fällen entstanden; der Job screenshots fügt sie zusammen.
+      - name: Lade README-Screenshots dieses Teils hoch
         uses: actions/upload-artifact@v7
         with:
-          name: readme-screenshots-${{ matrix.platform }}
+          name: readme-screenshots-${{ matrix.platform }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
-          if-no-files-found: error
+          if-no-files-found: ignore
       - name: Lade E2E-Protokolle und Fehlerbilder hoch
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: electron-e2e-diagnostics-${{ matrix.platform }}
+          name: electron-e2e-diagnostics-${{ matrix.platform }}-${{ matrix.shard }}
           path: artifacts/e2e/
           if-no-files-found: ignore
-      - name: Paket für Windows x64 bauen
-        if: runner.os == 'Windows'
-        run: npm run build:win
+
+  # Alle sechs README-Bilder je System beisammen, wie früher aus einem Lauf.
+  screenshots:
+    name: README-Screenshots (${{ matrix.platform }})
+    needs: electron
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: readme-screenshots-${{ matrix.platform }}-*
+          path: screenshots
+          merge-multiple: true
+      - name: Prüfe, ob alle sechs Bilder da sind
+        shell: bash
+        run: |
+          missing=0
+          for file in startseite session-raster leseansicht neue-session workflow-features workflow-ticket; do
+            if [ ! -f "screenshots/$file.png" ]; then
+              echo "::error::README-Screenshot fehlt: $file.png"
+              missing=1
+            fi
+          done
+          exit $missing
+      - name: Lade README-Screenshots hoch
+        uses: actions/upload-artifact@v7
+        with:
+          name: readme-screenshots-${{ matrix.platform }}
+          path: screenshots/*.png
+          if-no-files-found: error
+
+  windows-package:
+    name: Paket für Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:win

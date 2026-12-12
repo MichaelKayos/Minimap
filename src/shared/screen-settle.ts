@@ -1,9 +1,9 @@
 /** So lange ohne neue Ausgabe, dann steht das Bild. */
-export const SETTLE_QUIET_MS = 150
+const SETTLE_QUIET_MS = 150
 /** Nach dem Ende einer synchronisierten Ausgabe reicht weniger Ruhe. */
-export const SETTLE_AFTER_SYNC_MS = 50
+const SETTLE_AFTER_SYNC_MS = 50
 /** Spätestens dann wird gezeigt, was da ist, auch wenn weiter Ausgabe kommt. */
-export const SETTLE_AT_MOST_MS = 2_000
+const SETTLE_AT_MOST_MS = 2_000
 /**
  * Kommt nach dem ersten Stück so lange nur „Attaching…“ oder „Session is
  * starting“, wird trotzdem gezeigt, was da ist. Das Wecken einer ruhenden
@@ -14,17 +14,22 @@ export const SETTLE_GIVE_UP_MS = 20_000
 /** Ende einer synchronisierten Ausgabe (DEC-Modus 2026). */
 const SYNC_END = '\u001b[?2026l'
 
-/* eslint-disable no-control-regex -- Steuerfolgen des Terminals */
+/* oxlint-disable no-control-regex -- Steuerfolgen des Terminals */
 /** CSI-, OSC- und kurze Folgen, dazu eine am Ende abgeschnittene. */
-const SEQUENCES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
-/* eslint-enable no-control-regex */
+const SEQUENCES =
+  /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
+/* oxlint-enable no-control-regex */
 /**
  * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
  * Kaltstart, der Hintergrund-Dienst (aufgezeichnet in
- * `fixtures/cold-start-2.1.336.json`).
+ * `fixtures/screen-settle/cold-start-2.1.336.json`). Weckt `attach` eine
+ * gestoppte Session, sind es drei Zeilen untereinander, ohne Farben (2.1.341,
+ * `fixtures/screen-settle/wake-2.1.341.json`): „Waking session <ID>…“,
+ * „Attaching…“, „Waiting for session to redraw… · ctrl+z to detach“.
  */
-const PLACEHOLDERS = /Attaching|Session is starting|Starting background service/gi
-const WAKING = /Session is starting/i
+const PLACEHOLDERS =
+  /Attaching|Session is starting|Starting background service|Waking session(?: [0-9a-f]+)?|Waiting for session to redraw|· ctrl\+z to detach/gi
+const WAKING = /Session is starting|Waking session/i
 const SERVICE = /Starting background service/i
 
 /** Der sichtbare Text, ohne Steuerfolgen. */
@@ -33,7 +38,14 @@ function visibleText(output: string): string {
 }
 
 /** Die Platzhalter ohne Leerraum, für einen am Ende abgeschnittenen. */
-const PLACEHOLDER_WORDS = ['attaching', 'sessionisstarting', 'startingbackgroundservice']
+const PLACEHOLDER_WORDS = [
+  'attaching',
+  'sessionisstarting',
+  'startingbackgroundservice',
+  'wakingsession',
+  'waitingforsessiontoredraw',
+  '·ctrl+ztodetach'
+]
 
 /** Länger ist eine Zeile kein Zwischentext mehr. */
 const SHORT_LINE = 60
@@ -48,7 +60,10 @@ function isPlaceholder(text: string): boolean {
   const known = text.replace(PLACEHOLDERS, '')
   const rest = known.replace(/[\s.…]/g, '').toLowerCase()
   if (PLACEHOLDER_WORDS.some((word) => word.startsWith(rest))) return true
-  const lines = known.split(/\r?\n|\r/).map((line) => line.trim()).filter(Boolean)
+  const lines = known
+    .split(/\r?\n|\r/)
+    .map((line) => line.trim())
+    .filter(Boolean)
   return lines.length === 1 && lines[0]!.length <= SHORT_LINE && /(?:…|\.\.\.)$/.test(lines[0]!)
 }
 
@@ -58,9 +73,9 @@ export function isPlaceholderLine(line: string): boolean {
 }
 
 /** Was ein Zwischentext über den Aufbau sagt. */
-export type PlaceholderNote = 'waking' | 'service'
+type PlaceholderNote = 'waking' | 'service'
 
-export interface SettleDetector {
+interface SettleDetector {
   receive(data: string): void
   dispose(): void
 }
@@ -76,10 +91,7 @@ export interface SettleDetector {
  * Stück trotzdem als stehend. `onNote` meldet je einmal „Session is starting“
  * (`waking`) und „Starting background service“ (`service`).
  */
-export function settleDetector(
-  onSettled: () => void,
-  onNote?: (note: PlaceholderNote) => void
-): SettleDetector {
+export function settleDetector(onSettled: () => void, onNote?: (note: PlaceholderNote) => void): SettleDetector {
   let quiet: ReturnType<typeof setTimeout> | undefined
   let atMost: ReturnType<typeof setTimeout> | undefined
   let giveUp: ReturnType<typeof setTimeout> | undefined
@@ -87,7 +99,10 @@ export function settleDetector(
   const noted = new Set<PlaceholderNote>()
 
   function note(text: string): void {
-    for (const [kind, pattern] of [['service', SERVICE], ['waking', WAKING]] as const) {
+    for (const [kind, pattern] of [
+      ['service', SERVICE],
+      ['waking', WAKING]
+    ] as const) {
       if (noted.has(kind) || !pattern.test(text)) continue
       noted.add(kind)
       onNote?.(kind)

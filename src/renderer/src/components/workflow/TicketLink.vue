@@ -2,37 +2,36 @@
 /**
  * Die Brücke von einer Session zum Board, an Kachel und Kopf:
  * - verknüpft: der Chip „Alpha #02“ springt zum Ticket;
+ * - am Feature selbst (sessions/54): der Chip „Alpha“ öffnet sein Board;
  * - Verknüpfung gescheitert: „#04 nicht verknüpft“ mit „Erneut verknüpfen“, bis es klappt oder verworfen ist;
- * - sonst, wenn es offene Tickets gibt: „Verknüpfen …“ öffnet die Auswahl.
+ * - sonst, wenn es ein laufendes Feature gibt: „Verknüpfen …“ öffnet die Auswahl.
  */
 import { computed, ref } from 'vue'
-import { isOpenWork, ticketOfSession } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import { useMessages } from '../../composables/use-i18n'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'
+import { featureTitle as titleOf, sessionTicket } from '../../workflow/ticket-view'
+import type { SessionId } from '../../../../shared/brands'
 
-const props = defineProps<{ sessionId: string | undefined }>()
+const props = defineProps<{ sessionId: SessionId | undefined }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const picking = ref(false)
 
-const featureTitle = (id: string): string => workflow.features.find((feature) => feature.id === id)?.title ?? id
+const featureTitle = (id: string): string => titleOf(board.features, id)
 
-const ticket = computed(() => (props.sessionId ? ticketOfSession(workflow.tickets, props.sessionId) : undefined))
-/** Die gescheiterte Verknüpfung dieser Session, mit dem Ticket, falls es noch da ist. */
-const failed = computed(() => {
-  if (!props.sessionId || ticket.value) return undefined
-  const link = workflow.failedLinks.find(({ sessionId }) => sessionId === props.sessionId)
-  if (!link) return undefined
-  const target = workflow.tickets.find(({ path }) => path === link.path)
-  return { label: target ? `${featureTitle(target.feature)} #${target.number}` : link.path }
-})
-/** Verknüpfen lohnt nur, wenn es ein offenes Ticket in einem aktiven Feature gibt. */
-const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.value &&
-  workflow.tickets.some((one) => isOpenWork(one) &&
-    !workflow.features.find(({ id }) => id === one.feature)?.sunset))
+/** Verknüpft, am Feature, gescheitert oder das Angebot (`sessionTicket`); verknüpfen lohnt nur mit laufendem Feature. */
+const state = computed(() => sessionTicket(props.sessionId, board.tickets, board.features, writes.failedLinks))
+const ticket = computed(() => (state.value?.kind === 'linked' ? state.value.ticket : undefined))
+const feature = computed(() => (state.value?.kind === 'feature' ? state.value.feature : undefined))
+const failed = computed(() => (state.value?.kind === 'failed' ? state.value : undefined))
+const canLink = computed(() => state.value?.kind === 'offer')
 </script>
 
 <template>
@@ -42,11 +41,33 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
     class="ticket-link"
     :title="t.workflow.session.ticketIn(featureTitle(ticket.feature), `#${ticket.number}`, ticket.title)"
     :aria-label="t.workflow.session.openTicketIn(featureTitle(ticket.feature), `#${ticket.number}`)"
-    @click.stop="workflow.openTicketOfSession(sessionId)"
+    @click.stop="navigation.openTicketOfSession(sessionId)"
   >
     <AppIcon name="board" />
-    <span class="feature">{{ featureTitle(ticket.feature) }}</span>
+    <span class="feature truncate">{{ featureTitle(ticket.feature) }}</span>
     <span class="number">#{{ ticket.number }}</span>
+  </button>
+  <button
+    v-else-if="feature"
+    type="button"
+    class="ticket-link"
+    :title="t.workflow.session.featureOf(feature.title)"
+    :aria-label="t.workflow.session.openFeature(feature.title)"
+    @click.stop="navigation.showBoard(feature.id)"
+  >
+    <AppIcon name="board" />
+    <span class="feature truncate">{{ feature.title }}</span>
+  </button>
+  <!-- Vertan? Die Verknüpfung lässt sich ändern oder lösen (sessions/55). -->
+  <button
+    v-if="(ticket || feature) && sessionId"
+    type="button"
+    class="link-action icon change-link"
+    :title="t.workflow.links.change"
+    :aria-label="t.workflow.links.change"
+    @click.stop="picking = true"
+  >
+    <AppIcon name="link" />
   </button>
   <span
     v-else-if="failed && sessionId"
@@ -56,7 +77,7 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
     @click.stop
   >
     <span class="failed-word">{{ t.workflow.links.failed(failed.label) }}</span>
-    <button type="button" class="link-action" @click="workflow.retryLink(sessionId)">
+    <button type="button" class="link-action" @click="writes.retryLink(sessionId)">
       {{ t.workflow.ticket.retryLink }}
     </button>
     <button
@@ -64,7 +85,7 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
       class="link-action icon"
       :title="t.workflow.links.discard"
       :aria-label="t.workflow.links.discard"
-      @click="workflow.discardLink(sessionId)"
+      @click="writes.discardLink(sessionId)"
     >
       <AppIcon name="close" />
     </button>
@@ -73,8 +94,8 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
     v-else-if="canLink"
     type="button"
     class="link-offer"
-    :title="t.workflow.links.linkToTicket"
-    :aria-label="t.workflow.links.linkToTicket"
+    :title="t.workflow.links.linkTo"
+    :aria-label="t.workflow.links.linkTo"
     @click.stop="picking = true"
   >
     <AppIcon name="link" /> <span>{{ t.workflow.links.link }}</span>
@@ -116,9 +137,6 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
 .feature {
   min-width: 0;
   max-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .number {
@@ -136,7 +154,6 @@ const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.val
 .ticket-link:focus-visible,
 .link-offer:focus-visible,
 .link-action:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 

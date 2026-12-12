@@ -1,0 +1,143 @@
+[
+  {
+    "name": "zeigt Eingaben und Antworten im Klartext, in der Reihenfolge der Datei",
+    "lines": [
+      "userString",
+      "assistantText",
+      "userTextBlock"
+    ],
+    "expected": [
+      {
+        "kind": "message",
+        "role": "user",
+        "text": "Bitte lies die Datei."
+      },
+      {
+        "kind": "message",
+        "role": "assistant",
+        "text": "Ich habe die Datei gelesen.\n\nDer Test ist grün."
+      },
+      {
+        "kind": "message",
+        "role": "user",
+        "text": "Und jetzt die Tests."
+      }
+    ]
+  },
+  {
+    "name": "zeigt einen Werkzeug-Aufruf als Zeile mit dem Namen des Werkzeugs",
+    "lines": [
+      "assistantToolUse"
+    ],
+    "expected": [
+      {
+        "kind": "tool",
+        "name": "Read",
+        "subagent": false
+      }
+    ]
+  },
+  {
+    "name": "zeigt einen Subagent aus einer echten Zeile mit seinem Namen",
+    "lines": [
+      "assistantSubagentCall"
+    ],
+    "expected": [
+      {
+        "kind": "tool",
+        "name": "Tests schreiben",
+        "subagent": true
+      }
+    ]
+  },
+  {
+    "name": "zeigt einen Slash-Befehl so, wie er getippt wurde",
+    "lines": [
+      "slashCommand"
+    ],
+    "expected": [
+      {
+        "kind": "message",
+        "role": "user",
+        "text": "/mein-plugin:planen das Raster"
+      }
+    ]
+  },
+  {
+    "name": "lässt aus: assistantThinking",
+    "lines": [
+      "assistantThinking"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: userToolResult",
+    "lines": [
+      "userToolResult"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: metaLine",
+    "lines": [
+      "metaLine"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: peerMessage",
+    "lines": [
+      "peerMessage"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: taskNotification",
+    "lines": [
+      "taskNotification"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: localCommandCaveat",
+    "lines": [
+      "localCommandCaveat"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: systemReminder",
+    "lines": [
+      "systemReminder"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: interrupted",
+    "lines": [
+      "interrupted"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: systemLine",
+    "lines": [
+      "systemLine"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: customTitle",
+    "lines": [
+      "customTitle"
+    ],
+    "expected": []
+  },
+  {
+    "name": "lässt aus: queueOperation",
+    "lines": [
+      "queueOperation"
+    ],
+    "expected": []
+  }
+]

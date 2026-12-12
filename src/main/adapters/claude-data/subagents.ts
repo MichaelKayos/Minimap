@@ -7,13 +7,15 @@
  * `"stoppedByUser": true`. Stoppt ihn die Session, steht dort nichts. Das nennt
  * dann nur das Eltern-Transkript. Beim Fortsetzen fällt `finished` wieder weg.
  */
-import { open, readFile, stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { cleanSessionName } from '../../../shared/session-name'
 import type { Ending, SubagentMeta } from '../../ports/claude-data'
-import { isObject, parseLine, type Json } from './transcript-lines'
+import { followLines } from './follow-lines'
+import { parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
+import { isRecord } from '../../../shared/util/as-object'
 
-export type { Ending, SubagentMeta } from '../../ports/claude-data'
+export type { SubagentMeta } from '../../ports/claude-data'
 
 /**
  * Gilt, solange sich eine Datei noch nie ganz lesen ließ. Ohne Namen sagt die
@@ -30,7 +32,7 @@ export function subagentIdOf(metaFile: string): string {
 }
 
 function nameOf(meta: Json): string {
-  const [name, type, description] = [meta.name, meta.agentType, meta.description].map((value) =>
+  const [name, type, description] = [meta['name'], meta['agentType'], meta['description']].map((value) =>
     typeof value === 'string' ? cleanSessionName(value) : ''
   )
   return name || [type, description].filter(Boolean).join(' · ') || UNREAD_META.name
@@ -40,7 +42,7 @@ function nameOf(meta: Json): string {
 export function readSubagentMeta(text: string): SubagentMeta | undefined {
   const meta = parseLine(text)
   if (!meta) return undefined
-  return { name: nameOf(meta), ended: meta.finished === true || meta.stoppedByUser === true }
+  return { name: nameOf(meta), ended: meta['finished'] === true || meta['stoppedByUser'] === true }
 }
 
 /** `undefined`, wenn die Datei nicht oder noch nicht ganz zu lesen ist. */
@@ -81,7 +83,7 @@ function tagContent(text: string, tag: string): string | undefined {
 function notificationEnd(entry: Json): string | undefined {
   // Dieselbe Meldung steht noch einmal da, sobald die Session sie liest, dann
   // womöglich erst nach einem Fortsetzen. Nur beim Einreihen stimmt die Zeit.
-  if (entry.type !== 'queue-operation' || entry.operation !== 'enqueue') return undefined
+  if (entry['type'] !== 'queue-operation' || entry['operation'] !== 'enqueue') return undefined
   const { content } = entry
   if (typeof content !== 'string' || !content.startsWith('<task-notification>')) return undefined
   // Ab hier steht Text vom Model, der Tags nachmachen kann.
@@ -93,12 +95,12 @@ function notificationEnd(entry: Json): string | undefined {
 function eventOf(entry: Json): { id: string; ended: boolean } | undefined {
   const notified = notificationEnd(entry)
   if (notified) return { id: notified, ended: true }
-  const result = entry.type === 'user' ? entry.toolUseResult : undefined
-  if (!isObject(result)) return undefined
-  if (typeof result.resumedAgentId === 'string') return { id: result.resumedAgentId, ended: false }
-  if (typeof result.agentId !== 'string') return undefined
-  if (result.status === 'async_launched') return { id: result.agentId, ended: false }
-  if (result.status === 'completed') return { id: result.agentId, ended: true }
+  const result = entry['type'] === 'user' ? entry['toolUseResult'] : undefined
+  if (!isRecord(result)) return undefined
+  if (typeof result['resumedAgentId'] === 'string') return { id: result['resumedAgentId'], ended: false }
+  if (typeof result['agentId'] !== 'string') return undefined
+  if (result['status'] === 'async_launched') return { id: result['agentId'], ended: false }
+  if (result['status'] === 'completed') return { id: result['agentId'], ended: true }
   return undefined
 }
 
@@ -111,14 +113,12 @@ export function collectEndings(text: string, endings: Endings): void {
   for (const line of text.split('\n')) {
     // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
     const relevant =
-      line.includes('<task-notification>') ||
-      line.includes('"agentId"') ||
-      line.includes('"resumedAgentId"')
+      line.includes('<task-notification>') || line.includes('"agentId"') || line.includes('"resumedAgentId"')
     if (!relevant) continue
     const entry = parseLine(line)
     const event = entry && eventOf(entry)
     if (!event) continue
-    const parsed = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+    const parsed = typeof entry['timestamp'] === 'string' ? Date.parse(entry['timestamp']) : NaN
     addEnding(endings, event.id, { at: Number.isFinite(parsed) ? parsed : 0, ended: event.ended })
   }
 }
@@ -128,8 +128,6 @@ export function addEnding(endings: Endings, id: string, ending: Ending): void {
   if (!known || ending.at >= known.at) endings.set(id, ending)
 }
 
-const CHUNK_BYTES = 1024 * 1024
-
 /**
  * Liest ein Eltern-Transkript fortlaufend: Jeder Aufruf liest nur, was seit dem
  * letzten dazukam, denn Transkripte werden groß. Ist die Datei nicht lesbar,
@@ -137,41 +135,9 @@ const CHUNK_BYTES = 1024 * 1024
  */
 export function followEndings(file: string): () => Promise<Endings> {
   const endings: Endings = new Map()
-  /** So weit ist die Datei gelesen, immer bis hinter eine ganze Zeile. */
-  let offset = 0
-
-  async function readOn(): Promise<void> {
-    const handle = await open(file, 'r')
-    try {
-      const { size } = await handle.stat()
-      if (size < offset) {
-        offset = 0
-        endings.clear()
-      }
-      let length = CHUNK_BYTES
-      while (offset < size) {
-        const buffer = Buffer.alloc(Math.min(length, size - offset))
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
-        const end = buffer.subarray(0, bytesRead).lastIndexOf('\n') + 1
-        if (end) {
-          collectEndings(buffer.toString('utf8', 0, end), endings)
-          offset += end
-          length = CHUNK_BYTES
-        } else if (bytesRead === buffer.length && offset + bytesRead < size) {
-          // Die Zeile ist länger als der Ausschnitt.
-          length *= 2
-          // Auch, wenn die Datei während des Lesens kürzer wurde.
-        } else break
-      }
-    } finally {
-      await handle.close()
-    }
-  }
-
-  let reading = Promise.resolve()
-  return () => {
-    // Nacheinander, sonst läsen zwei Aufrufe dieselbe Stelle.
-    reading = reading.then(readOn).catch(() => {})
-    return reading.then(() => new Map(endings))
-  }
+  return followLines(file, {
+    take: (text) => collectEndings(text, endings),
+    reset: () => endings.clear(),
+    snapshot: () => new Map(endings)
+  })
 }

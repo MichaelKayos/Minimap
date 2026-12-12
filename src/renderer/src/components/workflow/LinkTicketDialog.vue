@@ -1,64 +1,74 @@
 <script setup lang="ts">
 /**
- * „Mit Ticket verknüpfen“: die offenen Tickets der Features dieses Ordners,
- * nach Feature gruppiert. Ein Klick verknüpft; Enter im Filter nimmt den
- * ersten Treffer. Die Spalte des Tickets bleibt (`workflow.linkSession`).
+ * „Mit Ticket oder Feature verknüpfen“: je Feature dieses Ordners das Feature
+ * selbst (sessions/54) und seine offenen Tickets. Ein Klick verknüpft; Enter
+ * im Filter nimmt den ersten Treffer. Hängt die Session schon, heißt der
+ * Dialog „Verknüpfung ändern“, nennt die jetzige und bietet „Verknüpfung
+ * lösen“; ein Klick hängt dann um (sessions/55). Die Spalte eines Tickets
+ * bleibt (`writes.relinkSession`).
  */
 import { computed, ref } from 'vue'
-import { isOpenWork } from '../../../../shared/workflow/board'
-import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
-import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
+import { useMessages } from '../../composables/use-i18n'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import { anyLinkable, firstLinkable, linkGroups, sessionOwners } from '../../workflow/link-ticket'
+import { featureTitle } from '../../workflow/ticket-view'
+import type { SessionLink } from '../../sessions/dialog-preset'
 import WorkflowDialog from './WorkflowDialog.vue'
+import type { SessionId } from '../../../../shared/brands'
 
-const props = defineProps<{ sessionId: string }>()
+const props = defineProps<{ sessionId: SessionId }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const query = ref('')
 const busy = ref(false)
 
-const matches = (ticket: Ticket, words: string): boolean =>
-  !words || `#${ticket.number} ${ticket.number} ${ticket.title}`.toLowerCase().includes(words)
+/** Je Feature, das nicht eingestellt ist, das Feature selbst und seine offenen Tickets nach Nummer. */
+const groups = computed(() => linkGroups(board.features, board.tickets, props.sessionId, query.value))
+const anyOpen = computed(() => anyLinkable(board.features))
 
-/** Je Feature, das nicht eingestellt ist, seine offenen Tickets nach Nummer. */
-const groups = computed(() => {
-  const words = query.value.trim().toLowerCase()
-  return workflow.features
-    .filter((feature) => !feature.sunset)
-    .map((feature) => ({
-      feature,
-      tickets: workflow.tickets
-        .filter((ticket) => ticket.feature === feature.id && isOpenWork(ticket) &&
-          !ticket.sessions.includes(props.sessionId) &&
-          (matches(ticket, words) || feature.title.toLowerCase().includes(words)))
-        .sort((a, b) => Number(a.number) - Number(b.number))
-    }))
-    .filter(({ tickets }) => tickets.length > 0)
-})
-const anyOpen = computed(() => workflow.tickets.some((ticket) => isOpenWork(ticket) &&
-  !workflow.features.find(({ id }) => id === ticket.feature)?.sunset))
+/** Wo die Session jetzt hängt, als „Alpha #02“ oder „Alpha“. */
+const current = computed(() =>
+  sessionOwners(writes.linkIdsOf(props.sessionId), board.tickets, board.features).map((owner) => {
+    if ('feature' in owner) return featureTitle(board.features, owner.feature)
+    const found = board.tickets.find(({ path }) => path === owner.path)
+    return found ? `${featureTitle(board.features, found.feature)} #${found.number}` : owner.path
+  })
+)
 
-async function link(path: string): Promise<void> {
+async function linkWith(write: () => Promise<boolean>): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    await workflow.linkSession(path, props.sessionId)
+    await write()
   } finally {
     busy.value = false
     emit('close')
   }
 }
 
+const relink = (target?: SessionLink): Promise<void> => linkWith(() => writes.relinkSession(props.sessionId, target))
+const link = (path: string): Promise<void> => relink({ path })
+const linkFeature = (id: string): Promise<void> => relink({ feature: id })
+
 function linkFirst(): void {
-  const first = groups.value[0]?.tickets[0]
-  if (first) void link(first.path)
+  const first = firstLinkable(groups.value)
+  if (first?.kind === 'feature') void linkFeature(first.id)
+  else if (first) void link(first.path)
 }
 </script>
 
 <template>
-  <WorkflowDialog :title="t.workflow.links.pickTitle" @close="emit('close')" @submit="linkFirst">
+  <WorkflowDialog
+    :title="current.length ? t.workflow.links.changeTitle : t.workflow.links.pickTitle"
+    @close="emit('close')"
+    @submit="linkFirst"
+  >
+    <p v-if="current.length" class="current">{{ t.workflow.links.current(current.join(', ')) }}</p>
     <p class="hint">{{ t.workflow.links.pickHint }}</p>
     <input
       v-if="anyOpen"
@@ -72,35 +82,58 @@ function linkFirst(): void {
     />
     <p v-if="!anyOpen" class="empty">{{ t.workflow.links.none }}</p>
     <p v-else-if="!groups.length" class="empty">{{ t.workflow.links.noMatch(query.trim()) }}</p>
-    <section v-for="group in groups" :key="group.feature.id" class="group" :aria-labelledby="`link-feature-${group.feature.id}`">
-      <h2 :id="`link-feature-${group.feature.id}`">{{ group.feature.title }}</h2>
+    <section
+      v-for="group in groups"
+      :key="group.feature.id"
+      class="group"
+      :aria-labelledby="`link-feature-${group.feature.id}`"
+    >
+      <!-- Das Feature ist die Überschrift seiner Gruppe und wählbar wie ein Ticket. -->
+      <h2 :id="`link-feature-${group.feature.id}`">
+        <button
+          v-if="group.offerFeature"
+          type="button"
+          class="pick feature"
+          :disabled="busy"
+          @click="linkFeature(group.feature.id)"
+        >
+          <span class="title truncate">{{ group.feature.title }}</span>
+        </button>
+        <span v-else class="feature-title">{{ group.feature.title }}</span>
+      </h2>
       <ul>
         <li v-for="ticket in group.tickets" :key="ticket.path">
           <button type="button" class="pick" :disabled="busy" @click="link(ticket.path)">
             <span class="number">#{{ ticket.number }}</span>
-            <span class="title">{{ ticket.title }}</span>
+            <span class="title truncate">{{ ticket.title }}</span>
             <span class="status" :title="statusTitle(ticket.status)">{{ statusLabel(ticket.status) }}</span>
           </button>
         </li>
       </ul>
     </section>
     <template #actions>
-      <button type="button" class="button quiet" @click="emit('close')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
+      <button v-if="current.length" type="button" class="button quiet unlink" :disabled="busy" @click="relink()">
+        {{ t.workflow.links.unlink }}
+      </button>
+      <button type="button" class="button quiet" @click="emit('close')">
+        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+      </button>
     </template>
   </WorkflowDialog>
 </template>
 
 <style scoped>
+/* Das Feld selbst wie alle (styles/fields.css), hier volle Breite. */
 .filter {
   width: 100%;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
+}
+
+.current {
+  margin: 0;
+}
+
+.unlink {
+  margin-right: auto;
 }
 
 .empty {
@@ -146,7 +179,6 @@ ul {
 }
 
 .pick:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -160,10 +192,15 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Die Überschrift als Knopf: wie ein Ticket wählbar, im Text wie eine Überschrift. */
+.pick.feature {
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 600;
+}
+
+.feature-title {
+  display: block;
+  padding: 0 9px;
 }
 
 .status {

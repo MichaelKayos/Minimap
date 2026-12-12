@@ -3,23 +3,48 @@
  * „Neues Feature“: Name, Ordnername und Beschreibung; legt spec.md und issues/
  * an. Mit dem Haken „Gleich eine Session starten“ (Vorgabe aus der
  * Konfiguration) kommt das Ticket „Erstes Konzept“ dazu, und gleich startet
- * eine Session daran, die nach dem Feature fragt.
+ * eine Session daran, mit der Standard-Vorlage für „Neues Feature“; der
+ * Pfeil am Knopf „Anlegen + <Vorlage>“ wählt eine andere (session-templates/05).
  */
 import { computed, ref } from 'vue'
-import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
-import { FEATURE_SLUG, isReservedName } from '../../../../shared/workflow/paths'
-import { api } from '../../app/api'
-import { useMessages } from '../../i18n'
-import { errorText } from '../../readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
+import { useCreateStart } from '../../composables/use-create-start'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { useMadeEpic } from '../../composables/use-made-epic'
+import { errorText } from '../../errors/readable-error'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from '../../workflow/epic-field'
+import EpicField from './EpicField.vue'
+import {
+  canCreateFeature,
+  createFeatureRequest,
+  featureFailure,
+  featureSubject,
+  offersComplete,
+  resultPath as pathOf,
+  shownSlug as slugOf,
+  slugProblemOf,
+  typedAnything
+} from '../../workflow/new-feature-form'
+import StartSessionToggle from './StartSessionToggle.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const title = ref('')
@@ -28,29 +53,65 @@ const slugEdited = ref(false)
 const description = ref('')
 const busy = ref(false)
 const problem = ref<string>()
+/**
+ * Das Epic (workflow-board/50): im geöffneten Epic oder über „Neues Feature darin“
+ * vorbelegt. „Neues Epic …“ legt es erst an, wenn das Feature angelegt wird.
+ */
+const epic = ref<EpicChoice>(
+  noEpicChoice(
+    usableEpic(
+      (workflowDialogs.current?.kind === 'new-feature' ? workflowDialogs.current.epic : undefined) ??
+        (board.view === 'features' ? navigation.backEpic?.id : undefined)
+    )
+  )
+)
+const epicInvalid = ref(false)
+/** Rot erst nach einem Versuch, und nur, solange die Wahl nicht reicht. */
+const epicShownInvalid = computed(() => epicInvalid.value && !epicChoiceReady(epic.value))
+const madeEpic = useMadeEpic()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
-const startSession = ref(!!workflow.config?.featureSession)
+const startSession = ref(!!board.config?.featureSession)
+const { startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart('new-feature', startSession)
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
-const typed = computed(() => !!title.value.trim() || !!description.value.trim() || slugEdited.value)
+const fields = computed(() => ({
+  title: title.value,
+  slug: slug.value,
+  slugEdited: slugEdited.value,
+  description: description.value
+}))
+const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.value) && !!epic.value.title.trim()))
+
+/** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
+function leave(): void {
+  madeEpic.discard()
+  emit('close')
+}
 
 function requestClose(): void {
-  if (!typed.value || busy.value) return emit('close')
+  if ((!typed.value && !madeEpic.made.value) || busy.value) return leave()
   confirming.value = !confirming.value
 }
 
-const root = computed(() => workflow.config?.root ?? workflow.snapshot?.root ?? '')
-const shownSlug = computed(() => (slugEdited.value ? slug.value : folderSlug(title.value)))
-const resultPath = computed(() => `${root.value}/${shownSlug.value || '…'}/spec.md · issues/`)
+const root = computed(() => board.config?.root ?? board.snapshot?.root ?? '')
+const shownSlug = computed(() => slugOf(fields.value))
+const resultPath = computed(() => pathOf(root.value, shownSlug.value))
 const slugProblem = computed(() => {
-  if (!shownSlug.value) return undefined
-  if (!FEATURE_SLUG.test(shownSlug.value)) return t.value.workflow.newFeature.invalidName
-  if (isReservedName(shownSlug.value)) return t.value.workflow.newFeature.reserved
-  return undefined
+  const found = slugProblemOf(shownSlug.value)
+  return found && (found === 'invalid' ? t.value.workflow.newFeature.invalidName : t.value.workflow.newFeature.reserved)
 })
+
+const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
+const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
+const sessionHint = computed(() =>
+  startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint
+)
+const templateName = computed(() => template.value?.name ?? '')
+/** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
+const subject = (): PromptSubject => featureSubject(root.value, fields.value, firstTickets[currentLanguage()].title)
 
 function editSlug(event: Event): void {
   slug.value = (event.target as HTMLInputElement).value
@@ -60,29 +121,60 @@ function editSlug(event: Event): void {
 
 function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
   const text = t.value.workflow.newFeature
-  if (result.kind === 'exists') return text.exists
-  if (result.kind === 'invalid') return result.reason === 'reserved' ? text.reserved : result.reason === 'root' ? text.invalidRoot : text.invalidName
-  return `${t.value.workflow.ticket.writeFailed(result.message)} ${text.partial(result.created)}`
+  const failure = featureFailure(result)
+  switch (failure.kind) {
+    case 'exists':
+      return text.exists
+    case 'reserved':
+      return text.reserved
+    case 'invalidRoot':
+      return text.invalidRoot
+    case 'invalidName':
+      return text.invalidName
+    case 'partial':
+      return `${t.value.workflow.ticket.writeFailed(failure.message)} ${text.partial(failure.created)}`
+  }
 }
 
-async function create(complete = false): Promise<void> {
-  if (busy.value || !title.value.trim() || !shownSlug.value || slugProblem.value) return
+/**
+ * `choice` kommt aus der Auswahl der Vorlage; ohne sie startet (mit Haken)
+ * die Standard-Vorlage. Ein unveränderter Text wird erst mit den wirklichen
+ * Pfaden gefüllt, ein geänderter gilt wörtlich.
+ */
+async function create(complete = false, picked?: TemplateChoice): Promise<void> {
+  const choice = choiceOf(picked)
+  if (!canCreate.value) return
+  if (!epicChoiceReady(epic.value)) {
+    epicInvalid.value = true
+    return
+  }
   busy.value = true
   problem.value = undefined
   try {
-    const result = await api.workflow.createFeature({
-      slug: shownSlug.value, title: title.value.trim(), description: description.value.trim(), complete, startSession: startSession.value
-    })
+    const chosen = await madeEpic.chosenId(epic)
+    if (!chosen.ok) {
+      problem.value = chosen.message
+      return
+    }
+    const epicId = chosen.id
+    const result = await writes.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
+      // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
+      madeEpic.settle(epicId)
       emit('close')
-      workflow.openCreatedFeature(shownSlug.value)
+      navigation.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
-        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startSession.value
+        title: title.value.trim(),
+        path: result.path,
+        description: description.value.trim(),
+        ticket: result.ticket,
+        startSession: startNow.value,
+        choice
       })
       return
     }
     problem.value = describe(result)
-    offerComplete.value = result.kind === 'failed' && result.created.length > 0
+    offerComplete.value = offersComplete(result)
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -95,7 +187,17 @@ async function create(complete = false): Promise<void> {
   <WorkflowDialog :title="t.workflow.newFeature.title" :busy="busy" @close="requestClose" @submit="create()">
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.name }}</span>
-      <input v-model="title" type="text" maxlength="80" required autofocus @input="offerComplete = false; confirming = false" />
+      <input
+        v-model="title"
+        type="text"
+        maxlength="80"
+        required
+        autofocus
+        @input="
+          offerComplete = false;
+          confirming = false
+        "
+      />
     </label>
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.slug }}</span>
@@ -109,34 +211,59 @@ async function create(complete = false): Promise<void> {
         aria-describedby="feature-slug-hint feature-result"
         @input="editSlug"
       />
-      <small id="feature-slug-hint">{{ slugProblem ?? t.workflow.newFeature.slugHint }}</small>
+      <small id="feature-slug-hint">{{ slugHint }}</small>
     </label>
     <div class="field">
       <span class="caption">{{ t.workflow.newFeature.result }}</span>
       <p id="feature-result" class="path">{{ resultPath }}</p>
     </div>
     <label class="field">
-      <span class="caption">{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <span class="caption"
+        >{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span
+      >
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
-    <div class="session-choice">
-      <label class="toggle">
-        <input v-model="startSession" type="checkbox" aria-describedby="feature-session-hint" />
-        {{ t.workflow.newFeature.startSession }}
-      </label>
-      <small id="feature-session-hint" class="toggle-hint">{{ startSession ? t.workflow.newFeature.startSessionHint : t.workflow.newFeature.hint }}</small>
-    </div>
+    <EpicField v-if="board.config" v-model="epic" :invalid="epicShownInvalid" />
+    <StartSessionToggle
+      v-model="startSession"
+      :label="t.workflow.newFeature.startSession"
+      :hint="sessionHint"
+      hint-id="feature-session-hint"
+    />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
+      <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="leave" />
       <template v-else>
         <!-- Eine Nebenaktion steht links abseits (DESIGN.md, Dialoge). -->
         <button v-if="offerComplete" type="button" class="button side-action" :disabled="busy" @click="create(true)">
           {{ t.workflow.newFeature.complete }}
         </button>
-        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <button type="submit" class="button primary" :disabled="busy || !title.trim() || !shownSlug || !!slugProblem">
-          <AppIcon :name="startSession ? 'play' : 'folder'" /> {{ startSession ? t.workflow.newFeature.createAndStart : t.workflow.newFeature.create }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">
+          {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+        </button>
+        <TemplateSplitButton
+          v-if="withTemplate"
+          entry="new-feature"
+          :subject="subject"
+          arrow-class="button primary"
+          :disabled="!canCreate"
+          :context="picker.forNewFeature(title.trim())"
+          :start-label="picker.createAndStart"
+          :options-label="picker.createWithOptions"
+          @start="(choice) => create(false, choice)"
+        >
+          <button
+            type="submit"
+            class="button primary main"
+            :disabled="!canCreate"
+            :title="`${picker.startWith(templateName)}. ${picker.altHint}`"
+            @click="(event: MouseEvent) => alt.mark(event)"
+          >
+            <AppIcon name="play" /> {{ picker.createWith(templateName) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+          </button>
+        </TemplateSplitButton>
+        <button v-else type="submit" class="button primary" :disabled="!canCreate">
+          <AppIcon name="folder" /> {{ t.workflow.newFeature.create }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>
       </template>
     </template>
@@ -144,31 +271,6 @@ async function create(complete = false): Promise<void> {
 </template>
 
 <style scoped>
-.session-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-
-small.toggle-hint {
-  padding-inline-start: 24px;
-  line-height: 1.5;
-}
-
 .side-action {
   margin-inline-end: auto;
 }

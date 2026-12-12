@@ -1,6 +1,26 @@
 {
-  "src/main/rename/prompt-screen.ts": {
-    "no-misleading-character-class": {
+  "src/main/adapters/node-pty/win32/pty.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/diagnostics/logger.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/environment/open-environment.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/sessions/sessions.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/sessions/session-list.ts": {
+    "no-restricted-imports": {
       "count": 1
     }
   }

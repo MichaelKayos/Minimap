@@ -1,0 +1,106 @@
+/*
+ * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
+ * `status-<status>` bekommt seine Farbe in `--status-color`.
+ */
+.status-needs-you {
+  --status-color: var(--amber);
+}
+
+.status-free {
+  --status-color: var(--green);
+}
+
+.status-running {
+  --status-color: var(--blue);
+}
+
+.status-ended {
+  --status-color: var(--muted);
+}
+
+/* Der Punkt in der Farbe des Status, immer neben dem Wort. */
+.status-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-round);
+  background: var(--status-color, var(--muted));
+}
+
+/*
+ * Der Punkt einer laufenden Session pulsiert, alle im selben Takt (`pulse-sync.ts`).
+ * Nur Deckkraft, damit Chromium nichts neu anordnet.
+ */
+.status-running .status-dot,
+.status-dot.status-running {
+  animation: status-dot-pulse 2.8s ease-in-out infinite;
+  animation-play-state: var(--status-motion, running);
+}
+
+@keyframes status-dot-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-running .status-dot,
+  .status-dot.status-running {
+    animation: none;
+  }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-dot {
+    border: 1px solid CanvasText;
+  }
+}
+
+.status-word {
+  color: var(--status-color, inherit);
+  font-weight: 600;
+}
+
+/* Subagents bekommen keine Rahmenfarbe, nur ihr Status-Wort eine Farbe. */
+.subagent-running {
+  color: var(--blue);
+}
+
+.subagent-finished {
+  /* Gedämpft: Grün heißt „frei“ und gehört der Session (app-rahmen/21, F6). */
+  color: var(--muted);
+}
+
+.subagent-unknown {
+  font-style: italic;
+}
+
+/*
+ * Die Stufen-Töne der Spalten im Workflow-Board. Ein Element mit der Klasse
+ * `stage-<ton>` bekommt seinen Ton in `--stage-color`. Kein Status: dafür gibt
+ * es die Klassen oben.
+ */
+.stage-slate {
+  --stage-color: var(--stage-slate);
+}
+
+.stage-violet {
+  --stage-color: var(--stage-violet);
+}
+
+.stage-teal {
+  --stage-color: var(--stage-teal);
+}
+
+.stage-orchid {
+  --stage-color: var(--stage-orchid);
+}
+
+.stage-moss {
+  --stage-color: var(--stage-moss);
+}
+
+.stage-stone {
+  --stage-color: var(--stage-stone);
+}

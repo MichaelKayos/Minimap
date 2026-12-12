@@ -1,0 +1,114 @@
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}

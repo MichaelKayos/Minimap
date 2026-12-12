@@ -1,0 +1,208 @@
+import type { WebContents } from 'electron'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import type { Failure } from '@src/shared/failure'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { ListedNow } from '@src/shared/sessions/listed-activity'
+import { runningOf, stopRunning } from '@src/main/quit/stop'
+import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main/quit/stop-from-window'
+import type { StopQuestions } from '@src/main/quit/stop-question'
+import { createTerminals } from '@src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
+import { sid } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
+vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
+/** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
+const askStop = vi.fn<StopQuestions['askStop']>()
+const stopFromWindow = createStopFromWindow({ askStop })
+/** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
+const closeTerminal = vi.fn<(sessionId: SessionId) => Promise<Failure | undefined>>()
+const hasTerminalWork = vi.fn<(sessionId: SessionId) => boolean>()
+
+const id = sid('test-session')
+/** Wie auf dem System, auf dem der Test läuft. */
+const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
+const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
+
+function dependencies() {
+  const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
+  return {
+    platform,
+    cli: claudeCli(platform),
+    listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
+    listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
+    continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
+    pushNow: vi.fn(async () => {}),
+    forgetLocation: vi.fn(),
+    schedulePush: vi.fn(),
+    // Für Meldungen ohne Fenster (`stopFromWindow`).
+    dialog: { message: vi.fn(async () => 0) },
+    scopeOf: scopes.scopeOf,
+    terminals: {
+      ...createTerminals({
+        attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
+        pty: fakePtyPort().port,
+        log: { info: vi.fn() },
+        scopeOf: scopes.scopeOf
+      }),
+      closeTerminal,
+      hasTerminalWork
+    }
+  } satisfies StopFromWindowDependencies
+}
+
+describe('Session stoppen', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('fragt ohne Terminal einmal frisch ab und blockiert ein neues Attach vor dem Stop', async () => {
+    const deps = dependencies()
+    const progress = vi.fn()
+    const running = await runningOf(deps, id, true)
+    expect(running).toBeDefined()
+    const stop = stopRunning(deps, id, progress, running)
+    expect(deps.terminals.isStopping(id)).toBe(true)
+    await expect(stop).resolves.toEqual({ ok: true, stopped: true })
+    expect(deps.listedAfresh).toHaveBeenCalledTimes(1)
+    expect(deps.listedNow).not.toHaveBeenCalled()
+    expect(closeTerminal).not.toHaveBeenCalled()
+    expect(progress.mock.calls).toEqual([['stopping']])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+  })
+
+  it('prüft nach dem Trennen erneut und lässt eine inzwischen externe Session laufen', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
+    await expect(stopRunning(deps, id, undefined, background)).resolves.toEqual({
+      ok: false,
+      failure: { kind: 'elsewhere', message: 'Die Session läuft nicht im Hintergrund.' }
+    })
+    expect(closeTerminal).toHaveBeenCalledWith(id)
+    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(
+      deps.listedAfresh.mock.invocationCallOrder[0]!
+    )
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  it('zeigt die Meldung von claude stop ohne Steuerfolgen (B11)', async () => {
+    const deps = dependencies()
+    deps.platform.runClaude.mockResolvedValue({
+      stdout: '',
+      stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n',
+      exitCode: 1
+    })
+    const result = await stopRunning(deps, id, undefined, background)
+    // Mit Art, damit die Oberfläche den Text aus dem Katalog zeigt (Feinschliff 17).
+    expect(result).toMatchObject({ ok: false, failure: { kind: 'cli-failed' } })
+    const message = result.ok ? '' : result.failure.message
+    expect(message).toContain('Error: no such session')
+    expect(message).not.toContain('\u001b')
+  })
+
+  it('endet das Terminal nicht rechtzeitig, ist das Ergebnis `busy` und claude stop bleibt aus', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    const busy: Failure = { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
+    vi.mocked(closeTerminal).mockResolvedValue(busy)
+    await expect(stopRunning(deps, id, undefined, background)).resolves.toEqual({ ok: false, failure: busy })
+    expect(deps.listedAfresh).not.toHaveBeenCalled()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+    // Das Beenden ist vorbei, ein neues Anhängen darf wieder.
+    expect(deps.terminals.isStopping(id)).toBe(false)
+  })
+
+  it('meldet auf Englisch, wenn die App Englisch spricht', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
+    useLanguage('en')
+    try {
+      await expect(stopRunning(deps, id, undefined, background)).resolves.toMatchObject({
+        failure: { message: 'The session is not running in the background.' }
+      })
+    } finally {
+      useLanguage('de')
+    }
+  })
+
+  describe.runIf(process.platform === 'win32')('Beenden aus einem Fenster mit offenem Terminal', () => {
+    const owner = { isDestroyed: () => false } as WebContents
+
+    beforeEach(() => {
+      vi.mocked(hasTerminalWork).mockImplementation((sessionId) => sessionId === id)
+    })
+
+    it('bestätigt vor dem Trennen und fragt den Status erst danach genau einmal frisch ab', async () => {
+      const deps = dependencies()
+      const progress = vi.fn()
+      vi.mocked(askStop).mockResolvedValue(true)
+      vi.mocked(closeTerminal).mockImplementation(async () => {
+        expect(deps.terminals.isStopping(id)).toBe(true)
+        return undefined
+      })
+      deps.listedAfresh.mockImplementation(async () => {
+        expect(closeTerminal).toHaveBeenCalledOnce()
+        return background
+      })
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toEqual({ ok: true, stopped: true })
+      expect(askStop).toHaveBeenCalledOnce()
+      expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
+      expect(deps.listedNow).not.toHaveBeenCalled()
+      expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    })
+
+    it('fragt in der Sprache der App', async () => {
+      vi.mocked(askStop).mockResolvedValue(false)
+
+      await stopFromWindow(dependencies(), id, 'Entwurf', owner, vi.fn())
+      useLanguage('en')
+      try {
+        await stopFromWindow(dependencies(), id, 'Entwurf', owner, vi.fn())
+      } finally {
+        useLanguage('de')
+      }
+
+      expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
+        {
+          message: '„Entwurf“ beenden?',
+          detail: 'Die Terminalverbindung wird getrennt. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+        },
+        {
+          message: 'End "Entwurf"?',
+          detail: 'The terminal will be disconnected. The conversation is kept and can be resumed.'
+        }
+      ])
+    })
+
+    it('lässt beim Abbrechen das Terminal offen und fragt die CLI nicht ab', async () => {
+      const deps = dependencies()
+      vi.mocked(askStop).mockResolvedValue(false)
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
+      expect(askStop).toHaveBeenCalledOnce()
+      expect(closeTerminal).not.toHaveBeenCalled()
+      expect(deps.listedAfresh).not.toHaveBeenCalled()
+      expect(deps.platform.runClaude).not.toHaveBeenCalled()
+    })
+
+    it('prüft eine neue Session-ID, wenn die bisherige nach dem Trennen fehlt', async () => {
+      const deps = dependencies()
+      vi.mocked(askStop).mockResolvedValue(true)
+      deps.listedAfresh.mockResolvedValueOnce(undefined)
+      deps.continuationOf.mockResolvedValueOnce(sid('continuation'))
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
+      expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    })
+  })
+})

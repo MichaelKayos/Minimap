@@ -27,7 +27,7 @@ Minimap is an open-source desktop app (MIT license). Version 1 began as a privat
 - **Watch live.** Sessions in the background run visibly inside their tile. One click opens the full screen.
 - **Work as usual.** The embedded terminal runs the normal `claude` program. Minimap does not rebuild Claude Code.
 - **Control sessions.** Start new sessions, read or take over outside sessions, stop, resume and rename sessions.
-- **Keep the project in view.** The file explorer sits next to the sessions: find files, view them, edit text files, open `.canvas` files, and drag files into a session's chat. The status bar shows the current Git branch.
+- **Keep the project in view.** The file explorer sits next to the sessions: find files, view them, edit text files, open `.canvas` files, and drag files into a session's chat. HTML files appear rendered with their scripts running, but without network access and without files next to them; a link to the outside only opens in the browser after you confirm it in a bar above the page. The status bar shows the current Git branch.
 
 ### Principles
 
@@ -48,28 +48,29 @@ The interface is available in German and English. Without a choice it follows th
 
 ## Status and details
 
-As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/` in seven areas, each with its own board; the plans written so far are kept as specs inside the area they belong to. (The plans and tickets are written in German.)
+As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/`, split into areas, each with its own board; the plans written so far are kept as specs inside the area they belong to. (The plans and tickets are written in German.)
 
 | Area | What it covers | Plans in it | Open |
 | --- | --- | --- | --- |
 | [Sessions](.scratch/sessions/spec.md) | Finding, starting, showing and operating sessions | [Session app (version 1)](.scratch/sessions/specs/session-app.md), [origin of a session](.scratch/sessions/specs/herkunft.md) | 5: start view on macOS and taskbar signal with real `claude` (both checks by a human), attaching as soon as the short ID arrives (research), a flaky end-to-end case on macOS (needs triage), the reworked session grid (`ready-for-agent`) |
 | [Terminal](.scratch/terminal/spec.md) | The embedded terminal: PTY, keys, clipboard, font, size, speed | [Terminal on Windows](.scratch/terminal/specs/windows-terminal.md) | 13: one measurement with ten sessions on a machine with enough memory, two decisions that follow from it, real 125 % and 150 % scaling, German keyboard, acceptance on both systems, an end-to-end case that misses the start steps (needs triage) |
-| [Files and preview](.scratch/dateien/spec.md) | Explorer, search, preview, editing | [HTML preview](.scratch/dateien/specs/html-vorschau.md), [full-width Markdown](.scratch/dateien/specs/markdown-breite.md) | 8: the HTML preview, approved and **not built yet**, and the reworked explorer (`ready-for-agent`), two flaky tests (needs triage) |
+| [Files and preview](.scratch/dateien/spec.md) | Explorer, search, preview, editing | [HTML preview](.scratch/dateien/specs/html-vorschau.md), [full-width Markdown](.scratch/dateien/specs/markdown-breite.md) | 8: the HTML preview, built and in review (WebRTC can still reach the network, a known limit with a follow-up ticket), and the reworked explorer (`ready-for-agent`), two flaky tests (needs triage) |
 | [Workflow board](.scratch/workflow-board/spec.md) | Features and a Kanban board for Markdown tickets; reference is the [click dummy](docs/clickdummy.html) | [Workflow board](.scratch/workflow-board/specs/ai-workflow.md) | 3: checks on Windows and macOS by a human, a flaky end-to-end case (needs triage), what needs you across the whole workflow (`ready-for-agent`) |
 | [App frame](.scratch/app-rahmen/spec.md) | Start page, windows, menus, keyboard, language, accessibility, status bar | [Internationalization](.scratch/app-rahmen/specs/i18n.md) | 4: language acceptance, Explorer drag, contrast mode, the reworked start page (`ready-for-agent`) |
-| [Integrations](.scratch/integrationen/spec.md) | What Minimap reads from or hands to tools outside the app, so far Git | [Git branch in the status bar](.scratch/integrationen/specs/git-branch.md) | 4: live branch and cloning a folder from Git (`ready-for-agent`), a flaky unit test and Git status in the file tree (needs triage) |
+| [Git](.scratch/git/spec.md) (epic Integrations) | What Minimap reads from Git and does with it | [Git branch in the status bar](.scratch/git/specs/git-branch.md) | 4: live branch and cloning a folder from Git (`ready-for-agent`), a flaky unit test and Git status in the file tree (needs triage) |
+| [GitHub](.scratch/github/spec.md) (epic Integrations) | Planned: pull requests, CI status and issues from GitHub | – | 1: settle the scope (grilling, needs triage) |
 | [Engineering](.scratch/technik/spec.md) | Architecture, tests, CI, package, robustness | [Architecture](.scratch/technik/specs/architektur.md) ([review plan](docs/review/spec.md)), [Polish](.scratch/technik/specs/feinschliff.md) ([review](.scratch/technik/specs/feinschliff-review.md), [closing report](.scratch/technik/specs/feinschliff-abschluss.md)), [Follow-up](.scratch/technik/specs/nachlauf.md) | 16: CI (see below), checks on a Mac, the package from Explorer, two failing tests (needs triage); the Windows and macOS sign-offs bundle every check by hand into one sitting each (`technik/35`, `technik/36`); Linux: support level, end-to-end tests and CI, package and sign-off (`technik/37` to `41`) |
 | [Canvas view](docs/superpowers/specs/2026-12-04-canvas-design.md) | Open, edit and save `.canvas` files ([ADR 0009](docs/adr/0009-vue-flow-fuer-canvas.md)) | – | built |
 
 Each ticket names its earlier number (`**Früher:**`, e.g. `feinschliff/24`), from before the backlog was grouped into areas. What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
 
-**Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check and unit tests on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
+**Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check, lint, unit tests and fallow on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
 
 The [glossary](GLOSSARY.md) explains the terms. The [user flows](docs/user-flows.md) describe what the app can do today, with a sitemap and a table of shortcuts. Decisions are in [docs/adr/](docs/adr/). How the project itself is developed with agents is described in [My AI workflow](docs/ai-workflow.md).
 
 ## Running locally
 
-You need Node.js 24 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)
+You need Node.js 24 or 26 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)
 
 ```sh
 npm ci
@@ -134,7 +135,7 @@ The screenshots show the fictional project Nordlicht in the Electron test build.
 
 ## Automated testing
 
-Run in the project folder with Node.js 24.
+Run in the project folder with Node.js 24 or 26.
 
 ```sh
 npm ci
@@ -143,7 +144,7 @@ npm run test:e2e
 npm run screenshots
 ```
 
-`npm run check` verifies dependencies, types, ESLint and the unit tests, and lists the skipped tests with reasons at the end. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
+`npm run check` verifies dependencies, formatting, types, oxlint and ESLint, the unit tests (four Vitest projects: `node`, `lint`, `dom`, `ssr`), a build with the entry budget (`npm run budget`) and fallow, and lists the skipped tests with reasons after the unit tests. fallow fails the run on dead code, import cycles and crossed architecture boundaries; duplication, complexity and CRAP are only reported. CI runs the same checks on macOS and Windows for every pull request. `npm run check:full` adds the PTY conformance suite (`test:pty`), the browser smoke test (`test:web`, needs `npx playwright install chromium webkit` once), E2E and then builds, checks and starts the package of the system it runs on: on Windows `build:win` with `scripts/package/check-win-package.mjs` and `scripts/package/smoke-win-package.mjs`, on Linux `build:linux` with `scripts/package/check-linux-package.mjs` and `scripts/package/smoke-linux-package.mjs` (needs a display or `xvfb-run`). On macOS the package step is skipped for now (`technik/45`). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the six images in `docs/screenshots/` after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
 
 ## License and notes
 

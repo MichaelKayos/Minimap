@@ -1,0 +1,359 @@
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/*
+ * Zustände einer Zeile der Seitenleiste, die man wählt und mit der Tastatur
+ * erreicht: Sessions (SessionTreeRow.vue) und Worktrees (WorktreeMainRow.vue,
+ * WorktreeItem.vue). Gewählt heißt `.current`.
+ */
+.side-row:hover {
+  background: var(--hover);
+}
+
+.side-row.current {
+  background: var(--selected);
+}
+
+.side-row:focus {
+  outline: none;
+}
+
+.side-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .side-row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .side-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Ohne Wort daneben ist der Punkt das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
+  .side-row .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/*
+ * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
+ * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.
+ */
+.combobox-results {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.combobox-results > ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}

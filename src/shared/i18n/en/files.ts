@@ -11,9 +11,12 @@ export const files: FilesMessages = {
     link: 'Link',
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
+    /** After the name of a file that already stands in a pane (app-rahmen/39). */
+    inField: 'in a pane',
+    deleting: 'deleting …',
+    inFieldHint: 'Already in a pane. A click activates that pane.',
     noMention: 'This name cannot be passed to the terminal.',
-    hidden: 'Hidden: the name or a folder above it starts with a dot.',
-    dragHint: 'Drag files into an open session or a ticket.'
+    hidden: 'Hidden: the name or a folder above it starts with a dot.'
   },
   fileSearch: {
     label: 'Find file',
@@ -48,15 +51,16 @@ export const files: FilesMessages = {
     wholeEnvironment: (name) => `${name} (whole folder)`
   },
   preview: {
-    backTitle: 'Back to the grid',
-    back: '◀ Grid',
+    backTitle: 'Back to sessions',
+    back: '◀ Sessions',
     view: 'View',
     rendered: 'Rendered',
     source: 'Source',
-    closeHalf: 'Close this half',
+    closePane: 'Close pane',
     more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
+    opening: 'Opening …',
     openFailed: (error) => `Could not open: ${error}`,
     content: 'File content',
     reading: 'Reading file …',
@@ -66,7 +70,12 @@ export const files: FilesMessages = {
     missing: 'This file does not exist or was removed.',
     outside: 'The link points to a target outside the folder.',
     unreadable: 'Could not read the file.',
-    imageBroken: 'Could not display the image.'
+    imageBroken: 'Could not display the image.',
+    frameTitle: (name) => `Rendered page ${name}`,
+    htmlTooLarge: (size) => `The file is larger than ${size}.`,
+    linkRequest: (address) => `The page wants to open ${address}.`,
+    openInBrowser: 'Open in browser',
+    dismissLink: 'Dismiss'
   },
   /** The canvas view (`components/canvas`). */
   canvas: {
@@ -141,7 +150,8 @@ export const files: FilesMessages = {
         `A change to "${what}"${more > 0 ? ` and ${more} more` : ''} was overwritten from outside.`,
       undoOverwritten: 'Undo',
       dismiss: 'Dismiss',
-      invalid: 'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
+      invalid:
+        'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
       deleted: 'The file was deleted or renamed. Your changes stay here.',
       restore: 'Restore',
       close: 'Close',
@@ -150,9 +160,34 @@ export const files: FilesMessages = {
       discard: 'The changes to the canvas could not be saved. Discard the changes?'
     }
   },
+  deleting: {
+    question: (name) => `Move “${name}” to the Trash?`,
+    questionMany: (count) => `Move ${count} items to the Trash?`,
+    more: (count) => `… and ${count} more`,
+    toTrash: 'You can restore everything from the Trash.',
+    open: (names) => `Open in Minimap, its view closes: ${names}`,
+    unsaved: (names) => `Unsaved changes will be lost: ${names}`,
+    warning: {
+      git: '“.git” holds the folder’s whole version history: commits, branches and everything not yet pushed. Without it the folder is no longer a Git repository.',
+      minimap: '“.minimap” holds what Minimap saved for this folder. It will be lost.'
+    },
+    delete: 'Delete',
+    deleteAnyway: 'Delete Anyway',
+    cancel: 'Cancel',
+    permanentQuestion: (count) =>
+      count === 1
+        ? 'No Trash available. Delete permanently?'
+        : `No Trash available for ${count} items. Delete permanently?`,
+    permanentDetail: 'Permanently deleted items cannot be restored.',
+    deletePermanently: 'Delete Permanently',
+    failed: (count) => (count === 1 ? 'An item could not be deleted.' : `${count} items could not be deleted.`),
+    failedEntry: (path, reason) => `${path}: ${reason}`,
+    refused: 'is outside the folder'
+  },
   editing: {
     textArea: 'Text of the file',
     unsavedMark: 'Unsaved changes',
+    unsavedWord: 'unsaved',
     notice: {
       changed: 'The file was changed outside the app.',
       missing: 'The file was deleted or renamed outside the app. Saving creates it again.',
@@ -178,11 +213,22 @@ export const files: FilesMessages = {
     diagramFailed: (error) => `Could not draw the diagram: ${error}`
   },
   reading: {
-    hostApp: (app) =>
-      `Running ${app === 'desktop' ? 'in the Claude desktop app' : 'in VS Code'}. "Take over" only works for sessions in a terminal, with`,
-    hostAppAfter: '. You can read along here and resume the session once it has ended.',
-    terminal: 'This session is running in a terminal. Type',
-    terminalAfter: ' there to take it over.',
+    place: {
+      terminal: 'In a terminal',
+      desktop: 'In the Claude desktop app',
+      vscode: 'In VS Code'
+    },
+    readOnly: 'You are reading along; you can only write there.',
+    howTakeOver: 'How to take over?',
+    takeOverBefore: 'Type',
+    takeOverAfter:
+      'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
+    copy: 'copy',
+    copied: 'Copied. Paste it in the terminal.',
+    answerThere: 'Answer where it is running.',
+    toEnd: 'To the end',
+    tools: (count) => (count === 1 ? '1 tool' : `${count} tools`),
+    toolsSubagents: (count) => (count === 1 ? 'including 1 subagent' : `including ${count} subagents`),
     resumeFailed: (error) => `Could not resume: ${error}`,
     history: 'History',
     loadFailed: (error) => `Could not load the history: ${error}`,

@@ -1,106 +1,23 @@
-/**
- * Port „ClaudeData“: was Claude Code auf die Platte schreibt. Agent SDK,
- * Transkripte, das Archiv der Desktop-App, die Prozess-Dateien
- * (`sessions/<PID>.json`), die Jobs von `claude --bg` und die Einstellungen
- * sind nur hierüber erreichbar. Umgesetzt in `adapters/claude-data/`.
- */
 import type { ClaudeDefaults, Model } from '../../shared/new-session'
-import type { HistoryEntry, HostApp, Origin } from '../../shared/session'
-import type { AttachId } from './claude-cli'
+import type { LocatedSession, SessionMetadata } from './agent-session-data'
 
-/** Eine Session aus dem Agent SDK, deren Arbeitsordner bekannt ist. */
-export interface LocatedSession {
-  sessionId: string
-  cwd: string
-  /** Titel oder Anfang der ersten Nachricht; leer, wenn nichts bekannt ist. */
-  summary: string
-  /** Millisekunden seit 1970. */
-  lastModified: number
-  createdAt?: number | undefined
-  archived?: boolean | undefined
-}
+export type {
+  DesktopArchive,
+  Ending,
+  LocatedSession,
+  StartedSession,
+  SubagentMeta,
+  TranscriptChange,
+  TranscriptIndex,
+  TranscriptSummary
+} from './agent-session-data'
 
-export interface TranscriptSummary {
-  model?: string | undefined
-  /** Aus dem `entrypoint` der jüngsten Zeile, die ihn nennt. */
-  origin?: Origin | undefined
-  lastMessage?: string | undefined
-  /** Die letzten Nachrichten, die älteste zuerst. */
-  recentMessages?: string[] | undefined
-  /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
-  continuedIn?: string | undefined
-}
-
-export interface SubagentMeta {
-  /** Eine Zeile. Der Text stammt vom Model und ist nicht vertrauenswürdig. */
-  name: string
-  /** Die Datei selbst sagt, dass er zu Ende ist. */
-  ended: boolean
-}
-
-/** Das Letzte, was ein Eltern-Transkript über einen Subagent sagt. */
-export interface Ending {
-  /** Zeitpunkt in Millisekunden seit 1970. */
-  at: number
-  ended: boolean
-}
-
-/** Ein Subagent, wie die Dateien ihn beschreiben. Ob er läuft, zeigt erst die Session. */
-export interface FoundSubagent {
-  id: string
-  meta: SubagentMeta
-  /** Die Gegenprobe aus dem Eltern-Transkript. Fehlt, wenn sie nicht nötig ist. */
-  ending?: Ending | undefined
-}
-
-export type TranscriptChange = 'append' | 'metadata' | 'subagents'
-
-export interface TranscriptIndex {
-  /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
-  summaryOf(sessionId: string): Promise<TranscriptSummary>
-  /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */
-  modifiedAt(sessionId: string): number | undefined
-  /**
-   * Die Subagents einer Session, die ältesten zuerst. `ids` sind ihre heutige und
-   * ihre früheren IDs: Nach `/bg` bleiben die Dateien unter der alten.
-   * `undefined`, wenn es zu keiner ein Transkript gibt.
-   */
-  subagentsOf(ids: string[]): Promise<FoundSubagent[] | undefined>
-  /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
-  neighboursOf(sessionIds: string[]): string[]
-  /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  historyOf(sessionId: string): Promise<HistoryEntry[]>
-}
-
-export interface DesktopArchive {
-  isArchived(sessionId: string): boolean
-}
-
-export interface ClaudeData {
-  /** Die Sessions aller Projekte, für die ein Arbeitsordner bekannt ist (Agent SDK). */
+export interface ClaudeData extends SessionMetadata, SessionPreferences {
   listSessions(): Promise<LocatedSession[]>
-  /** Schreibt den Titel einer Session (Agent SDK). `dir` ist ihr Arbeitsordner. */
-  renameSession(sessionId: string, title: string, dir: string): Promise<void>
-  /**
-   * Beobachtet die Transkripte. Das Promise ist erfüllt, sobald die vorhandenen
-   * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
-   */
-  watchTranscripts(changed: (change?: TranscriptChange) => void): Promise<TranscriptIndex>
-  /** Beobachtet, was die Desktop-App als archiviert führt. */
-  watchDesktopArchive(changed: () => void): Promise<DesktopArchive>
-  /**
-   * Aus welcher App ein laufender Prozess einer Session kommt. `null`: ein
-   * anderer Ursprung, etwa ein Terminal. `undefined`: Es ließ sich nicht lesen.
-   */
-  readHostApp(pid: number, sessionId: string): Promise<HostApp | null | undefined>
-  /**
-   * Die volle ID einer eben mit `claude --bg` gestarteten Session aus ihrem Job,
-   * wie ihn die Windows-CLI ablegt. Nur, wenn der Job zu `cwd` passt, nach
-   * `launchedAt` entstand und läuft. Sonst `undefined`: Dann gilt `claude agents`.
-   */
-  startedSessionId(attachId: AttachId, cwd: string, launchedAt: number): Promise<string | undefined>
-  /** Die kurze ID einer laufenden Session aus ihrem Job, solange `claude agents` sie noch nicht nennt. */
-  liveJobAttachId(sessionId: string): Promise<AttachId | undefined>
+}
+
+/** Einstellungen für den bestehenden interaktiven Startdialog. */
+export interface SessionPreferences {
   /** Die Umgebungsvariablen, nach denen sich die Einstellungen richten. */
   readonly settingsVariables: readonly string[]
   /** Ob der Nutzer den Hinweis zu `bypassPermissions` in Claude Code bestätigt hat. */
@@ -110,5 +27,9 @@ export interface ClaudeData {
    * Werte von `settingsVariables`, so wie Claude Code sie bekommt. `chosenModel`:
    * die Wahl im Dialog, denn der Effort kann je Model verschieden sein.
    */
-  claudeDefaults(startFolder: string, shell: Record<string, string | undefined>, chosenModel?: Model): ClaudeDefaults
+  claudeDefaults(
+    startFolder: string,
+    shell: Record<string, string | undefined>,
+    chosenModel?: Model
+  ): Promise<ClaudeDefaults>
 }

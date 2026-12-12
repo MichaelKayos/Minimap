@@ -1,19 +1,19 @@
 <script setup lang="ts">
 /**
  * Oben in „Workflow konfigurieren“ (workflow-board/41): wo die Konfiguration
- * liegt, im Repository (`.scratch/workflow.json`) oder nur auf diesem Rechner.
+ * liegt, im Repository (`.minimap/workflow.json`) oder nur auf diesem Rechner.
  * Lokal bietet ein Knopf „Im Repository speichern“ an, mit dem Ergebnis in der
  * Zeile darunter. Taugt die Datei im Repository nicht, sagt ein roter Hinweis,
  * dass die lokale gilt. Änderte sich die Konfiguration, während der Entwurf
  * geändert ist, fragt ein Hinweis: neu laden (verwirft) oder weiter bearbeiten.
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
-import { codeParts } from './config-form'
+import { useMessages } from '../../composables/use-i18n'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AppIcon from '../ui/AppIcon.vue'
+import ConfigCodeText from './ConfigCodeText.vue'
 
-defineProps<{
+const props = defineProps<{
   /** Der Entwurf ist geändert: „Im Repository speichern“ legt nur den gespeicherten Stand an. */
   dirty: boolean
   /** `save`: Speichern traf auf einen neuen Stand. `outside`: Er kam, während der Dialog offen war. */
@@ -22,20 +22,37 @@ defineProps<{
 }>()
 const emit = defineEmits<{ reload: []; keep: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 
-const repo = computed(() => workflow.configSource === 'repo')
-const offerStore = computed(() => !repo.value && !workflow.configProblem)
+const repo = computed(() => board.configSource === 'repo')
+const offerStore = computed(() => !repo.value && !board.configProblem)
+const sourceIcon = computed(() => (repo.value ? 'branch' : 'app'))
+const whereText = computed(() =>
+  repo.value ? t.value.workflow.configSource.repo : t.value.workflow.configSource.local
+)
+const hintText = computed(() =>
+  repo.value ? t.value.workflow.configSource.repoHint : t.value.workflow.configSource.localHint
+)
+const describedBy = computed(() => (props.dirty ? 'config-source-dirty' : undefined))
+const showDirty = computed(() => offerStore.value && props.dirty)
+const conflictText = computed(() =>
+  props.conflict === 'save' ? t.value.workflow.configSource.changed : t.value.workflow.configSource.changedWhileEditing
+)
 
 const storing = ref(false)
 const result = ref<{ ok: boolean; message: string }>()
+const resultRole = computed(() => (result.value?.ok ? 'status' : 'alert'))
+const storeDisabled = computed(() => storing.value || props.busy)
+const storeLabel = computed(() =>
+  storing.value ? t.value.workflow.configSource.storing : t.value.workflow.configSource.storeInRepo
+)
 async function store(): Promise<void> {
   if (storing.value) return
   storing.value = true
   result.value = undefined
   try {
-    result.value = await workflow.storeConfigInRepo()
+    result.value = await board.storeConfigInRepo()
   } finally {
     storing.value = false
   }
@@ -45,45 +62,57 @@ async function store(): Promise<void> {
 <template>
   <section class="config-source" :aria-label="t.workflow.configSource.label">
     <div class="source-row">
-      <AppIcon :name="repo ? 'branch' : 'app'" class="source-icon" />
+      <AppIcon :name="sourceIcon" class="source-icon" />
       <div class="source-text">
         <p class="where">
-          <template v-for="(part, index) in codeParts(repo ? t.workflow.configSource.repo : t.workflow.configSource.local)" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>
+          <ConfigCodeText v-slot="{ text }" :text="whereText"><code>{{ text }}</code></ConfigCodeText>
         </p>
-        <p class="source-hint">{{ repo ? t.workflow.configSource.repoHint : t.workflow.configSource.localHint }}</p>
+        <p class="source-hint">{{ hintText }}</p>
       </div>
       <button
         v-if="offerStore"
         type="button"
         class="button store"
-        :disabled="storing || busy"
-        :aria-describedby="dirty ? 'config-source-dirty' : undefined"
+        :disabled="storeDisabled"
+        :aria-describedby="describedBy"
         @click="store"
       >
-        {{ storing ? t.workflow.configSource.storing : t.workflow.configSource.storeInRepo }}
+        {{ storeLabel }}
       </button>
     </div>
-    <p v-if="result" class="source-result" :class="{ error: !result.ok }" :role="result.ok ? 'status' : 'alert'">
-      <AppIcon v-if="result.ok" name="check" />
-      <span><template v-for="(part, index) in codeParts(result.message)" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></span>
+    <p v-if="result" class="source-result" :class="{ error: !result.ok }" :role="resultRole">
+      <AppIcon v-if="result.ok" name="check" class="small" />
+      <span
+        ><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span
+      >
     </p>
-    <p v-else-if="offerStore && dirty" id="config-source-dirty" class="source-result">{{ t.workflow.configSource.storeDirty }}</p>
+    <p v-else-if="showDirty" id="config-source-dirty" class="source-result">{{ t.workflow.configSource.storeDirty }}</p>
 
     <!-- Die Datei taugt nicht: Es gilt die lokale. Rot, weil die Datei im Repository repariert werden muss. -->
     <!-- Ein `span` um den Satz: Sonst wäre jedes Stück ein eigenes Flex-Element, und der Dateiname stünde abgesetzt in eigener Zeile. -->
-    <p v-if="workflow.configProblem" class="config-notice error" role="alert">
-      <span><template v-for="(part, index) in codeParts(t.workflow.configSource.problem[workflow.configProblem])" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></span>
+    <p v-if="board.configProblem" class="config-notice error" role="alert">
+      <span
+        ><ConfigCodeText v-slot="{ text }" :text="t.workflow.configSource.problem[board.configProblem]"
+          ><code>{{ text }}</code></ConfigCodeText
+        ></span
+      >
     </p>
 
     <!-- Neuer Stand während des Bearbeitens: Die Änderungen im Entwurf bleiben, bis du wählst. -->
     <div v-if="conflict" class="config-notice" role="alert">
       <p>
-        <strong><template v-for="(part, index) in codeParts(conflict === 'save' ? t.workflow.configSource.changed : t.workflow.configSource.changedWhileEditing)" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></strong>
+        <strong
+          ><ConfigCodeText v-slot="{ text }" :text="conflictText"><code>{{ text }}</code></ConfigCodeText></strong
+        >
         {{ t.workflow.configSource.changedChoice }}
       </p>
       <div class="notice-actions">
-        <button type="button" class="button" :disabled="busy" @click="emit('reload')">{{ t.workflow.configSource.reload }}</button>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('keep')">{{ t.workflow.configSource.keepEditing }}</button>
+        <button type="button" class="button" :disabled="busy" @click="emit('reload')">
+          {{ t.workflow.configSource.reload }}
+        </button>
+        <button type="button" class="button quiet" :disabled="busy" @click="emit('keep')">
+          {{ t.workflow.configSource.keepEditing }}
+        </button>
       </div>
     </div>
   </section>
@@ -164,8 +193,6 @@ code {
 
 .source-result .ui-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--text);
 }
 

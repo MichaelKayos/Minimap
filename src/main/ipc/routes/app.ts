@@ -1,43 +1,118 @@
 /** Anfragen, die zum Fenster und zur App gehören. */
 import { app } from '../../../shared/contract/app'
-import type { ClaudeCheckResult } from '../../../shared/claude-check'
-import { checkClaude } from '../../claude-check'
-import { currentLanguage } from '../../language'
-import { answerLeave } from '../../leave'
-import { reportUiError } from '../../logger'
-import type { ClaudeCli } from '../../ports/claude-cli'
-import type { HostPlatform } from '../../ports/host-platform'
-import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
+import type { ClaudeStatusKeeper } from '../../claude-check'
+import type { AppLanguage } from '../../i18n'
+import {
+  LINKS_PER_WINDOW,
+  missingFiles,
+  missingPaths,
+  openOutside,
+  UI_ERRORS_PER_WINDOW,
+  type LayoutStore,
+  type LayoutWriter,
+  type WorkspaceLibraryStore,
+  type Leave
+} from '../../windows'
+import { uiErrorReporter, type FolderLog, type StartReporter } from '../../diagnostics'
+import type { Quit } from '../../quit'
+import type { Page } from '../../ports/page'
+import type { ShellHost } from '../../ports/host-shell'
+import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import { WindowPart, type WindowScopes } from '../../page/window-scope'
+import type { EnvironmentFiles } from '../../ports/environment-files'
 
-export function routeApp(
-  router: AppRouter,
-  platform: Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>,
-  cli: Pick<ClaudeCli, 'probeList' | 'probeAttach'>
-): Disposable {
-  let claudeCheck: Promise<ClaudeCheckResult> | undefined
+/**
+ * Was nur die Fenster von Electron können: die Startseite öffnen und das
+ * App-Menü zeigen. Kommt aus `app/compose.ts` (`windows.ts`); die Routen
+ * importieren `windows.ts` nicht (technik/118).
+ */
+export interface AppWindowShell {
+  showStartPage(): void
+  showMenu(page: Page, point: { x: number; y: number }): void
+}
 
-  /**
-   * Ein Erfolg gilt, bis die App beendet wird: Weitere Fenster prüfen nicht neu.
-   * Nach einem Fehler prüft der nächste Aufruf wieder.
-   */
-  function checkClaudeOnce(): Promise<ClaudeCheckResult> {
-    claudeCheck ??= checkClaude(platform, cli).then((result) => {
-      if (!result.ok) claudeCheck = undefined
-      return result
-    })
-    return claudeCheck
-  }
+/** Was die Routen der App brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+export interface AppRouteDependencies {
+  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
+  windows: AppWindowShell
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  /** Die Grenzen je Fenster (`page/window-scope.ts`). */
+  scopes: Pick<WindowScopes, 'rateLimitPerPage' | 'scopeOf'>
+  shell: Pick<ShellHost, 'openUrl'>
+  /** Die Rückfragen mit ihrem Zustand aus dem Zusammenbau (technik/170). */
+  leave: Pick<Leave, 'answerLeave'>
+  quit: Pick<Quit, 'quitAnswerReceived'>
+  language: Pick<AppLanguage, 'chosenLanguage'>
+  /** Die Anordnung je Umgebung (app-rahmen/43). */
+  layouts: LayoutStore
+  workspaceLibrary: WorkspaceLibraryStore
+  /** Ob die Dateien einer gemerkten Anordnung noch da sind. */
+  files: Pick<EnvironmentFiles, 'kind'>
+  /** Das Protokoll des Prozesses; dort landen auch die Fehler der Oberfläche (A15). */
+  log: Pick<FolderLog, 'error' | 'info' | 'uiError'>
+  /** Schreibt die Zeile `start` (technik/151). */
+  startReport: Pick<StartReporter, 'rendered'>
+}
 
-  return disposeAll([
-    router.handle(app.checkClaude, () => checkClaudeOnce()),
-    router.handle(app.environment, (_input, sender) => environmentOf(sender)),
-    router.handle(app.showStartPage, () => showStartWindow()),
-    router.handle(app.language, () => currentLanguage()),
-    router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
-    router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
-    router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender))
-  ])
+export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
+  const { claude, windows, registry, shell, language } = dependencies
+  // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
+  const linksOf = dependencies.scopes.rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+  const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
+  const reportUiError = uiErrorReporter(dependencies.log)
+  // Je Fenster ein Schreiber; schließt das Fenster, schreibt er, was noch wartet.
+  const layoutWriters = new WindowPart<LayoutWriter>()
+  const { layouts, files, workspaceLibrary } = dependencies
+
+  return router.area(app, {
+    claudeStatus: () => claude.status(),
+    recheckClaude: () => claude.recheck(),
+    environment: (_input, sender) => registry.environmentOf(sender),
+    showStartPage: () => windows.showStartPage(),
+    language: () => language.chosenLanguage(),
+    layout: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return 'unavailable'
+      const scope = dependencies.scopes.scopeOf(sender)
+      const layout = layouts.remembered(environment.path)
+      if (!layout || layout === 'unavailable') return layout
+      const references = await missingFiles(files, environment.path, layout)
+      if (!scope.alive || registry.environmentOf(sender)?.path !== environment.path) return 'unavailable'
+      return { layout, ...references }
+    },
+    workspaceLibrary: (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? workspaceLibrary.read(environment.path) : { ok: false, reason: 'no-environment' }
+    },
+    changeWorkspace: (change, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? workspaceLibrary.change(environment.path, change) : { ok: false, reason: 'no-environment' }
+    },
+    missingFiles: (paths, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? missingPaths(files, environment.path, paths) : [...paths]
+    },
+    setLayout: (input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return 'failed'
+      const writer = layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer())
+      return input && 'ifStored' in input
+        ? writer.set(environment.path, input.layout, input.ifStored)
+        : writer.set(environment.path, input)
+    },
+    reportError: (report, sender) => reportUiError(errorsOf(sender), report),
+    reportStart: (report, sender) => dependencies.startReport.rendered(sender.id, report),
+    answerLeave: ({ requestId, allowed }, sender) => dependencies.leave.answerLeave(requestId, allowed, sender),
+    openExternal: ({ url }, sender) =>
+      openOutside(
+        url,
+        (address) => void shell.openUrl(address),
+        () => linksOf(sender).take(Date.now()).allowed
+      ),
+    focusWindow: (_input, sender) => registry.focusPage(sender.id),
+    showMenu: (point, sender) => windows.showMenu(sender, point),
+    answerQuit: ({ requestId, choice }, sender) => dependencies.quit.quitAnswerReceived(requestId, choice, sender)
+  })
 }

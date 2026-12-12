@@ -1,0 +1,560 @@
+{
+  "$comment": "Fälle für jeden Adapter des Datei-Ports (technik/112), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
+  "trees": {
+    "basic": [
+      { "path": "env/a.md", "kind": "file", "text": "eins" },
+      { "path": "env/same.md", "kind": "file", "text": "eins" },
+      { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+      { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+      { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+      { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+      { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+      { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+      { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+    ],
+    "links": [
+      { "path": "env/a.md", "kind": "file", "text": "eins" },
+      { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+      { "path": "out/secret.txt", "kind": "file", "text": "geheim" },
+      { "path": "out/ordner/d.md", "kind": "file", "text": "d" },
+      { "path": "env/in-file", "kind": "link", "to": "env/a.md", "type": "file" },
+      { "path": "env/in-dir", "kind": "link", "to": "env/ordner", "type": "dir" },
+      { "path": "env/out-file", "kind": "link", "to": "out/secret.txt", "type": "file" },
+      { "path": "env/out-dir", "kind": "link", "to": "out/ordner", "type": "dir" },
+      { "path": "env/broken", "kind": "link", "to": "env/nothing", "type": "dir" }
+    ],
+    "rights": [
+      { "path": "env/run.sh", "kind": "file", "text": "echo\n", "mode": "755" },
+      { "path": "env/lesen.md", "kind": "file", "text": "nur lesen", "mode": "444" }
+    ]
+  },
+  "cases": [
+    {
+      "name": "readText liefert Text mit BOM und CRLF unverändert und eine version",
+      "tree": "basic",
+      "steps": [{ "call": "readText", "args": ["bom.md"], "result": { "text": "﻿alt\r\nneu\r\n", "version": "$v" } }]
+    },
+    {
+      "name": "readText: gleicher Inhalt, gleiche version, anderer Inhalt eine andere",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$a" } },
+        { "call": "readText", "args": ["same.md"], "result": { "text": "eins", "version": "$a" } },
+        { "call": "readText", "args": ["bom.md"], "result": { "text": "﻿alt\r\nneu\r\n", "version": "!$a" } }
+      ]
+    },
+    {
+      "name": "readText nennt den Grund: fehlt, Ordner, zu groß, kein Text, draußen",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["fehlt.md"], "result": { "reason": "missing" } },
+        { "call": "readText", "args": ["fehlt/a.md"], "result": { "reason": "missing" } },
+        { "call": "readText", "args": ["a.md/x"], "result": { "reason": "missing" } },
+        { "call": "readText", "args": ["ordner"], "result": { "reason": "not-a-file" } },
+        { "call": "readText", "args": ["gross.txt", { "maxBytes": 10 }], "result": { "reason": "too-large" } },
+        { "call": "readText", "args": ["gross.txt", { "maxBytes": 20 }], "result": { "text": "xxxxxxxxxxxxxxxxxxxx", "version": "$v" } },
+        { "call": "readText", "args": ["bin"], "result": { "reason": "not-text" } },
+        { "call": "readText", "args": ["kaputt"], "result": { "reason": "not-text" } },
+        { "call": "readText", "args": ["../out/secret.txt"], "result": { "reason": "outside" } },
+        { "call": "readText", "args": ["ordner/../../out/secret.txt"], "result": { "reason": "outside" } },
+        { "call": "readText", "args": [""], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "readBytes liest ganz, mit `start` nur den Anfang, und nennt die Größe",
+      "tree": "basic",
+      "steps": [
+        { "call": "readBytes", "args": ["bin", 100], "result": { "data": { "bytes": [65, 0, 66] }, "size": 3, "version": "$v" } },
+        { "call": "readBytes", "args": ["bin", 100, { "mode": "start" }], "result": { "data": { "bytes": [65, 0, 66] }, "size": 3, "version": "$v" } },
+        { "call": "readBytes", "args": ["bin", 2, { "mode": "start" }], "result": { "data": { "bytes": [65, 0] }, "size": 3 } },
+        { "call": "readBytes", "args": ["bin", 2], "result": { "reason": "too-large" } },
+        { "call": "readBytes", "args": ["fehlt", 2], "result": { "reason": "missing" } },
+        { "call": "readBytes", "args": ["ordner", 2], "result": { "reason": "not-a-file" } },
+        { "call": "readBytes", "args": ["../out/secret.txt", 100], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "readBytes und readText haben für denselben Stand dieselbe version",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$v" } },
+        { "call": "readBytes", "args": ["a.md", 100], "result": { "data": { "bytes": [101, 105, 110, 115] }, "size": 4, "version": "$v" } }
+      ]
+    },
+    {
+      "name": "writeText gegen die gelesene version ersetzt und nennt die neue",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$alt" } },
+        { "call": "writeText", "args": ["a.md", "zwei\r\n", { "version": "$alt" }], "result": { "version": "$neu" } },
+        { "call": "readText", "args": ["a.md"], "result": { "text": "zwei\r\n", "version": "$neu" } },
+        { "call": "writeText", "args": ["a.md", "drei", { "version": "$alt" }], "result": { "reason": "changed" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "zwei\r\n" },
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "writeText mit version: Eine fehlende Datei ist eine Änderung",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$v" } },
+        { "call": "writeText", "args": ["neu.md", "x", { "version": "$v" }], "result": { "reason": "changed" } }
+      ]
+    },
+    {
+      "name": "writeText mit `absent` legt an und lässt Vorhandenes stehen",
+      "tree": "basic",
+      "steps": [
+        { "call": "writeText", "args": ["neu.md", "neu\n", "absent"], "result": { "version": "$v" } },
+        { "call": "readText", "args": ["neu.md"], "result": { "text": "neu\n", "version": "$v" } },
+        { "call": "writeText", "args": ["a.md", "anders", "absent"], "result": { "reason": "exists" } },
+        { "call": "writeText", "args": ["ordner", "anders", "absent"], "result": { "reason": "exists" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "neu\n" },
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "writeText mit `any` ersetzt ohne Bedingung und legt an, was fehlt",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "writeText", "args": ["a.md", "zwei", "any"], "result": { "version": "$a" } },
+        { "call": "writeText", "args": ["b.md", "﻿drei\r\n", "any"], "result": { "version": "$b" } },
+        { "call": "readText", "args": ["b.md"], "result": { "text": "﻿drei\r\n", "version": "$b" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "zwei" },
+        { "path": "env/b.md", "kind": "file", "text": "﻿drei\r\n" }
+      ]
+    },
+    {
+      "name": "writeText nennt den Grund: Ordner fehlt, Ordner statt Datei, draußen",
+      "tree": "basic",
+      "steps": [
+        { "call": "writeText", "args": ["neu/a.md", "x", "any"], "result": { "reason": "missing" } },
+        { "call": "writeText", "args": ["ordner", "x", "any"], "result": { "reason": "not-a-file" } },
+        { "call": "writeText", "args": ["../a.md", "x", "any"], "result": { "reason": "outside" } },
+        { "call": "writeText", "args": ["", "x", "any"], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "writeText behält die Rechte der Datei",
+      "tree": "rights",
+      "skipOn": ["win32"],
+      "steps": [{ "call": "writeText", "args": ["run.sh", "echo 2\n", "any"], "result": { "version": "$v" } }],
+      "after": [
+        { "path": "env/run.sh", "kind": "file", "text": "echo 2\n", "mode": "755" },
+        { "path": "env/lesen.md", "kind": "file", "text": "nur lesen", "mode": "444" }
+      ]
+    },
+    {
+      "name": "writeText über einen Verweis in der Umgebung ersetzt sein Ziel, nicht den Verweis",
+      "tree": "links",
+      "steps": [{ "call": "writeText", "args": ["in-file", "neu", "any"], "result": { "version": "$v" } }],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "neu" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" },
+        { "path": "out/ordner/d.md", "kind": "file", "text": "d" },
+        { "path": "env/in-file", "kind": "link", "to": "env/a.md" },
+        { "path": "env/in-dir", "kind": "link", "to": "env/ordner" },
+        { "path": "env/out-file", "kind": "link", "to": "out/secret.txt" },
+        { "path": "env/out-dir", "kind": "link", "to": "out/ordner" },
+        { "path": "env/broken", "kind": "link", "to": "env/nothing" }
+      ]
+    },
+    {
+      "name": "Schreiben über einen Verweis nach draußen ändert nichts draußen",
+      "tree": "links",
+      "steps": [
+        { "call": "writeText", "args": ["out-file", "neu", "any"], "result": { "reason": "outside" } },
+        { "call": "writeText", "args": ["out-dir/neu.md", "neu", "any"], "result": { "reason": "outside" } },
+        { "call": "writeText", "args": ["out-dir/d.md", "neu", "any"], "result": { "reason": "outside" } },
+        { "call": "createExclusive", "args": ["out-dir/neu.md", "x"], "result": { "reason": "outside" } },
+        { "call": "makeFolder", "args": ["out-dir/neu"], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "Ein Weg hinaus und zurück gilt, wenn der aufgelöste Ordner in der Umgebung liegt; ein Verweis als letztes Glied in einem Ordner draußen nicht",
+      "tree": [
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/hinaus", "kind": "link", "to": "out", "type": "dir" },
+        { "path": "out/zurueck", "kind": "link", "to": "env/ordner", "type": "dir" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [
+        { "call": "readText", "args": ["hinaus/zurueck/b.md"], "result": { "text": "b", "version": "$v" } },
+        { "call": "readText", "args": ["ordner/b.md"], "result": { "text": "b", "version": "$v" } },
+        { "call": "kind", "args": ["hinaus/zurueck/b.md"], "result": "file" },
+        { "call": "kind", "args": ["hinaus/zurueck"], "result": { "reason": "outside" } },
+        { "call": "writeText", "args": ["hinaus/zurueck/b.md", "neu", { "version": "$v" }], "result": { "version": "$w" } },
+        { "call": "readText", "args": ["ordner/b.md"], "result": { "text": "neu", "version": "$w" } },
+        { "call": "readText", "args": ["hinaus/secret.txt"], "result": { "reason": "outside" } },
+        { "call": "readText", "args": ["hinaus/../ordner/b.md"], "result": { "text": "neu", "version": "$w" } },
+        { "call": "readText", "args": ["ordner/../../out/secret.txt"], "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/ordner/b.md", "kind": "file", "text": "neu" },
+        { "path": "env/hinaus", "kind": "link", "to": "out" },
+        { "path": "out/zurueck", "kind": "link", "to": "env/ordner" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update ändert unter der Sperre und nennt, ob geschrieben wurde",
+      "tree": "basic",
+      "steps": [
+        { "call": "update", "args": ["a.md"], "change": { "append": " zwei" }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": true } },
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins zwei", "version": "$neu" } },
+        { "call": "update", "args": ["a.md"], "change": { "none": true }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": false } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins zwei" },
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update ruft change nicht auf, wenn es nichts zu lesen gibt",
+      "tree": "basic",
+      "steps": [
+        { "call": "update", "args": ["fehlt.md"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["ordner"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "not-a-file" } },
+        { "call": "update", "args": ["bin"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "not-text" } },
+        { "call": "update", "args": ["../out/secret.txt"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "update lehnt eine schreibgeschützte Datei ab, ohne change aufzurufen",
+      "tree": [{ "path": "env/lesen.md", "kind": "file", "text": "nur lesen", "mode": "444" }],
+      "steps": [{ "call": "update", "args": ["lesen.md"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "read-only" } }]
+    },
+    {
+      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (technik/166)",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$alt" } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$alt" } }], "change": { "append": " zwei" }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": true } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$alt" } }], "change": { "append": "!" }, "changeCalls": 0, "result": { "reason": "changed" } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$neu" } }], "change": { "none": true }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": false } },
+        { "call": "update", "args": ["fehlt.md", null, { "expect": { "version": "$neu" } }], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "changed" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins zwei" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (technik/166)",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [
+        { "call": "update", "args": ["neu.md", null, { "create": true }], "change": { "append": "neu" }, "changeCalls": 1, "result": { "text": "neu", "version": "$n", "written": true } },
+        { "call": "readText", "args": ["neu.md"], "result": { "text": "neu", "version": "$n" } },
+        { "call": "update", "args": ["a.md", null, { "create": true }], "change": { "append": "!" }, "changeCalls": 1, "result": { "text": "eins!", "version": "$a", "written": true } },
+        { "call": "update", "args": ["leer.md", null, { "create": true }], "change": { "none": true }, "changeCalls": 1, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["wieder.md", null, { "create": true, "expect": { "version": "$n" } }], "change": { "append": "wieder" }, "changeCalls": 1, "result": { "text": "wieder", "version": "$w", "written": true } },
+        { "call": "update", "args": ["fehlt/neu.md", null, { "create": true }], "change": { "append": "x" }, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["../out/neu.md", null, { "create": true }], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins!" },
+        { "path": "env/neu.md", "kind": "file", "text": "neu" },
+        { "path": "env/wieder.md", "kind": "file", "text": "wieder" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (technik/166)",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "eins" }, "changeCalls": 1, "result": { "text": "eins", "version": "$v", "written": true } },
+        { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "zwei" }, "changeCalls": 0, "result": { "reason": "exists" } },
+        { "call": "update", "args": ["a.md", null, { "expect": "absent" }], "change": { "append": "zwei" }, "changeCalls": 0, "result": { "reason": "exists" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "eins" }
+      ]
+    },
+    {
+      "name": "createExclusive legt Text und Bytes an, nie über Vorhandenes",
+      "tree": "basic",
+      "steps": [
+        { "call": "createExclusive", "args": ["neu.md", "﻿eins\r\n"], "result": { "version": "$v" } },
+        { "call": "readText", "args": ["neu.md"], "result": { "text": "﻿eins\r\n", "version": "$v" } },
+        { "call": "createExclusive", "args": ["neu.md", "zwei"], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["ordner", "zwei"], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["bild.png", { "bytes": [1, 2, 3] }], "result": { "version": "$b" } },
+        { "call": "readBytes", "args": ["bild.png", 10], "result": { "data": { "bytes": [1, 2, 3] }, "size": 3, "version": "$b" } },
+        { "call": "createExclusive", "args": ["fehlt/neu.md", "x"], "result": { "reason": "missing" } },
+        { "call": "createExclusive", "args": ["../neu.md", "x"], "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "﻿eins\r\n" },
+        { "path": "env/bild.png", "kind": "file", "bytes": [1, 2, 3] },
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "createExclusive legt ganz oder gar nicht an (Temp-Datei und harter Verweis, dateien/28) und lässt nichts daneben liegen, auch nicht bei Vorhandenem",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "createExclusive", "args": ["neu.md", "zwei"], "result": { "version": "$v" } },
+        { "call": "createExclusive", "args": ["neu.md", "drei"], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["a.md", { "bytes": [1] }], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["fehlt/neu.md", "x"], "result": { "reason": "missing" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "zwei" }
+      ]
+    },
+    {
+      "name": "makeFolder legt die letzte Stufe an, meldet Vorhandenes, mit `parents` auch die Ordner darüber",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "makeFolder", "args": ["x"], "result": "created" },
+        { "call": "makeFolder", "args": ["x"], "result": "exists" },
+        { "call": "makeFolder", "args": ["a.md"], "result": "exists" },
+        { "call": "makeFolder", "args": ["y/z"], "result": { "reason": "missing" } },
+        { "call": "makeFolder", "args": ["y/z", { "parents": true }], "result": "created" },
+        { "call": "makeFolder", "args": ["y/z", { "parents": true }], "result": "exists" },
+        { "call": "makeFolder", "args": ["../w"], "result": { "reason": "outside" } },
+        { "call": "makeFolder", "args": ["../w/v", { "parents": true }], "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/x", "kind": "folder" },
+        { "path": "env/y", "kind": "folder" },
+        { "path": "env/y/z", "kind": "folder" }
+      ]
+    },
+    {
+      "name": "remove löscht eine Datei und meldet eine fehlende; ein Ordner mit `recursive`",
+      "tree": "basic",
+      "steps": [
+        { "call": "remove", "args": ["a.md"], "result": "removed" },
+        { "call": "remove", "args": ["a.md"], "result": { "reason": "missing" } },
+        { "call": "remove", "args": ["../out/secret.txt"], "result": { "reason": "outside" } },
+        { "call": "remove", "args": ["ordner", { "recursive": true }], "result": "removed" },
+        { "call": "remove", "args": ["ordner", { "recursive": true }], "result": { "reason": "missing" } }
+      ],
+      "after": [
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "remove mit version löscht nur, wenn die Datei noch den Stand hat, sonst changed",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$alt" } },
+        { "call": "writeText", "args": ["a.md", "zwei", "any"], "result": { "version": "$neu" } },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$alt" } }], "result": { "reason": "changed" } },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$neu" } }], "result": "removed" },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$neu" } }], "result": { "reason": "missing" } },
+        { "call": "remove", "args": ["same.md", { "expect": { "version": "$neu" } }], "result": { "reason": "changed" } }
+      ],
+      "after": [
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "remove löscht einen Verweis, nie sein Ziel, auch nicht rekursiv in einem Ordner",
+      "tree": "links",
+      "steps": [
+        { "call": "remove", "args": ["out-file"], "result": "removed" },
+        { "call": "remove", "args": ["out-dir"], "result": "removed" },
+        { "call": "remove", "args": ["in-dir", { "recursive": true }], "result": "removed" },
+        { "call": "remove", "args": ["broken"], "result": "removed" }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" },
+        { "path": "out/ordner/d.md", "kind": "file", "text": "d" },
+        { "path": "env/in-file", "kind": "link", "to": "env/a.md" }
+      ]
+    },
+    {
+      "name": "remove rekursiv folgt keinem Verweis im Ordner",
+      "tree": [
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/aussen", "kind": "link", "to": "out", "type": "dir" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [{ "call": "remove", "args": ["ordner", { "recursive": true }], "result": "removed" }],
+      "after": [{ "path": "out/secret.txt", "kind": "file", "text": "geheim" }]
+    },
+    {
+      "name": "probeMove benennt nichts dauerhaft um",
+      "tree": "basic",
+      "steps": [
+        { "call": "probeMove", "args": ["a.md"], "result": "movable" },
+        { "call": "probeMove", "args": ["ordner"], "result": "movable" },
+        { "call": "probeMove", "args": ["fehlt.md"], "result": { "reason": "missing" } },
+        { "call": "probeMove", "args": ["../out/secret.txt"], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "list nennt Name und Art, ohne Verweisen zu folgen",
+      "tree": "basic",
+      "steps": [
+        {
+          "call": "list",
+          "args": [""],
+          "result": [
+            { "name": "a.md", "kind": "file" },
+            { "name": "bin", "kind": "file" },
+            { "name": "bom.md", "kind": "file" },
+            { "name": "gross.txt", "kind": "file" },
+            { "name": "kaputt", "kind": "file" },
+            { "name": "ordner", "kind": "folder" },
+            { "name": "same.md", "kind": "file" }
+          ]
+        },
+        { "call": "list", "args": ["ordner"], "result": [{ "name": "b.md", "kind": "file" }, { "name": "tief", "kind": "folder" }] },
+        { "call": "list", "args": ["ordner/tief"], "result": [{ "name": "c.md", "kind": "file" }] },
+        { "call": "list", "args": ["fehlt"], "result": { "reason": "missing" } },
+        { "call": "list", "args": ["a.md"], "result": { "reason": "not-a-file" } },
+        { "call": "list", "args": [".."], "result": { "reason": "outside" } },
+        { "call": "list", "args": ["../out"], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "list nennt Verweise mit `links` samt Ziel, ohne sie als Ordner zu öffnen",
+      "tree": "links",
+      "steps": [
+        {
+          "call": "list",
+          "args": ["", { "links": true }],
+          "result": [
+            { "name": "a.md", "kind": "file" },
+            { "name": "broken", "kind": "link", "link": "broken" },
+            { "name": "in-dir", "kind": "link", "link": { "kind": "folder", "where": "inside" } },
+            { "name": "in-file", "kind": "link", "link": { "kind": "file", "where": "inside" } },
+            { "name": "ordner", "kind": "folder" },
+            { "name": "out-dir", "kind": "link", "link": { "kind": "folder", "where": "outside" } },
+            { "name": "out-file", "kind": "link", "link": { "kind": "file", "where": "outside" } }
+          ]
+        },
+        { "call": "list", "args": ["out-dir"], "result": { "reason": "outside" } },
+        { "call": "list", "args": ["in-dir"], "result": [{ "name": "b.md", "kind": "file" }] }
+      ]
+    },
+    {
+      "name": "kind unterscheidet Datei, Ordner und Verweis und folgt nur nach innen",
+      "tree": "links",
+      "steps": [
+        { "call": "kind", "args": [""], "result": "folder" },
+        { "call": "kind", "args": ["a.md"], "result": "file" },
+        { "call": "kind", "args": ["ordner"], "result": "folder" },
+        { "call": "kind", "args": ["fehlt"], "result": { "reason": "missing" } },
+        { "call": "kind", "args": ["in-file"], "result": "file" },
+        { "call": "kind", "args": ["in-dir"], "result": "folder" },
+        { "call": "kind", "args": ["in-file", { "follow": false }], "result": "link" },
+        { "call": "kind", "args": ["in-dir", { "follow": false }], "result": "link" },
+        { "call": "kind", "args": ["out-file", { "follow": false }], "result": "link" },
+        { "call": "kind", "args": ["broken", { "follow": false }], "result": "link" },
+        { "call": "kind", "args": ["out-file"], "result": { "reason": "outside" } },
+        { "call": "kind", "args": ["broken"], "result": { "reason": "missing" } },
+        { "call": "kind", "args": ["../out"], "result": { "reason": "outside" } }
+      ]
+    },
+    {
+      "name": "stat: Eintrag mit Art und Rechten; identity bleibt, stamp ändert sich mit dem Inhalt",
+      "tree": "basic",
+      "steps": [
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
+        { "call": "writeText", "args": ["a.md", "eins und mehr", "any"], "result": { "version": "$v" } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$j", "stamp": "!$s", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["ordner"], "result": { "kind": "folder", "identity": "!$i", "stamp": "$o", "executable": "$e", "writable": "$w" } },
+        { "call": "stat", "args": ["fehlt"], "result": { "reason": "missing" } },
+        { "call": "stat", "args": ["../out"], "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins und mehr" },
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "stat nennt das Ausführungsrecht und ob die Datei beschreibbar ist",
+      "tree": "rights",
+      "skipOn": ["win32"],
+      "steps": [
+        { "call": "stat", "args": ["run.sh"], "result": { "kind": "file", "identity": "$a", "stamp": "$b", "executable": true, "writable": true } },
+        { "call": "stat", "args": ["lesen.md"], "result": { "kind": "file", "identity": "$c", "stamp": "$d", "executable": false, "writable": false } }
+      ]
+    },
+    {
+      "name": "checkReference: ein Pfad, dessen tiefster vorhandener Teil innen liegt, auch wenn der Rest fehlt",
+      "tree": "links",
+      "steps": [
+        { "call": "checkReference", "args": ["a.md"], "result": "a.md" },
+        { "call": "checkReference", "args": ["ordner/neu/tief.md"], "result": "ordner/neu/tief.md" },
+        { "call": "checkReference", "args": ["in-dir/neu.md"], "result": "in-dir/neu.md" },
+        { "call": "checkReference", "args": ["out-dir/neu.md"], "result": null },
+        { "call": "checkReference", "args": ["out-file"], "result": null },
+        { "call": "checkReference", "args": ["broken"], "result": null },
+        { "call": "checkReference", "args": ["../out/secret.txt"], "result": null }
+      ]
+    }
+  ]
+}

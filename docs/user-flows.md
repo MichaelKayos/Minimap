@@ -8,10 +8,11 @@ Die Tastenkürzel sind für macOS angegeben. Unter Windows gilt Ctrl statt Cmd; 
 
 ```mermaid
 flowchart TD
-    launch(["App-Start"]) --> check["Prüfung: Claude Code wird geprüft …"]
-    check -- "claude fehlt oder ist zu alt" --> hint["Hinweis: Minimap kann noch nicht starten"]
+    launch(["App-Start"]) --> start["Startseite"]
+    launch -. "im Hintergrund" .-> check["Unten rechts: Claude Code wird geprüft …"]
+    check -- "claude fehlt oder ist zu alt" --> warning["Unten rechts: Claude Code nicht verfügbar"]
+    warning -. "Klick" .-> hint["Dialog: Claude Code ist nicht bereit"]
     hint -- "Erneut prüfen" --> check
-    check -- "ok" --> start["Startseite"]
 
     start -- "Karte, Ordner öffnen oder Ordner wechseln" --> env
     env -. "Logo in der Kopfzeile oder Datei › Startseite" .-> start
@@ -63,8 +64,8 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 | Ansicht | Wie du hinkommst | Wie du sie verlässt |
 | --- | --- | --- |
-| Prüfung | Jedes Fenster zeigt sie zuerst | Wechselt von selbst |
-| Hinweis „Minimap kann noch nicht starten“ | Die Prüfung von `claude` schlägt fehl | **Erneut prüfen** oder Fenster schließen |
+| Statusbereich unten rechts | Solange nach dem Start noch etwas geprüft oder geladen wird | Verschwindet von selbst |
+| Dialog „Claude Code ist nicht bereit“ | Warnung **Claude Code nicht verfügbar** unten rechts, oder eine Session starten oder fortsetzen, solange Claude Code fehlt | **Erneut prüfen** (bei Erfolg), **Schließen**, Esc |
 | Startseite | App-Start, Logo in der Kopfzeile (Tooltip „Startseite“), **Datei › Startseite**, Klick aufs Dock ohne offenes Fenster | Eine Umgebung öffnen |
 | Umgebungsfenster | Karte auf der Startseite, **Ordner öffnen**, **Ordner wechseln** | Fenster schließen oder Ordner wechseln |
 | Raster | Standard im Umgebungsfenster, **← Raster** | Etwas anderes öffnen |
@@ -83,13 +84,14 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 ## 1. App starten
 
-1. Die App öffnet die Startseite und prüft `claude`. Solange steht dort „Claude Code wird geprüft …“.
-2. Die Prüfung stellt in dieser Reihenfolge fest:
+1. Die App öffnet die Startseite, sobald sie weiß, welches Fenster was zeigt; bis dahin steht nur „Minimap wird geöffnet …“ da. Projekte, Explorer und Dateien gehen sofort.
+2. Im Hintergrund prüft der Hauptprozess `claude`. Solange steht unten rechts „Claude Code wird geprüft …“ (und auf der Startseite danach „Sessions werden geladen …“, bis die Karten ihre Zahlen haben). Die Prüfung stellt in dieser Reihenfolge fest:
    - ob es den Befehl `claude` gibt,
    - ob `claude agents --json` eine Liste liefert,
    - ob `claude attach` unterstützt wird.
-3. Schlägt ein Schritt fehl, zeigt das Fenster „Minimap kann noch nicht starten“ mit dem Problem und dem passenden Befehl zum Installieren oder Aktualisieren (`claude update`), mit **Kopieren** und **Hilfe zur Installation**. **Erneut prüfen** wiederholt die Prüfung.
-4. Ist die Prüfung einmal gelungen, prüfen spätere Fenster bis zum Beenden der App nicht noch einmal.
+3. Schlägt ein Schritt fehl, steht unten rechts die Warnung **Claude Code nicht verfügbar**. Ein Klick öffnet den Dialog „Claude Code ist nicht bereit“ mit dem Problem und dem passenden Befehl zum Installieren oder Aktualisieren (`claude update`), mit **Kopieren** und **Hilfe zur Installation**. **Erneut prüfen** wiederholt die Prüfung; gelingt sie, verschwinden Dialog und Warnung in allen Fenstern.
+4. Solange die Prüfung läuft oder gescheitert ist, ist jeder Einstieg in eine neue Session aus (Karte, Menü und Kürzel, Dialog, Vorlagen, Session-Baum, Explorer, Board, die Haken „Session starten“), ebenso **Fortsetzen**. Der Tooltip sagt warum, die Karte **Neue Session** sagt es als Wort. Alles andere geht weiter.
+5. Ist die Prüfung einmal gelungen, gilt sie bis zum Beenden der App.
 
 ## 2. Startseite und Umgebung öffnen
 
@@ -248,6 +250,17 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 - **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**)
 - **Pfad kopieren**: kopiert den Pfad relativ zur Umgebung.
 
+## 16a. Seitenleiste und Session-Baum
+
+1. Oben in der Seitenleiste schaltet **Explorer | Sessions** zwischen Datei-Baum und Session-Baum um, rechts daneben steht **Alle zuklappen** für den offenen Reiter. Den zuletzt gewählten Reiter merkt sich die Seitenleiste je Ordner, auch über einen Neustart. Cmd+Shift+E öffnet den Explorer, Cmd+Shift+S die Sessions, beide mit dem Fokus im Baum.
+2. Im Reiter **Sessions** stehen die Sessions des Ordners als Baum: Feature und Ticket als Überschriften (hat ein Feature nur ein Ticket, eine gemeinsame „Feature › Nummer Titel“), darunter die Sessions des Tickets; Sessions ohne Ticket unter **Ohne Ticket**. Eine Session, die eine andere mit `claude --bg` gestartet hat, trägt diese eingerückt unter sich. Archivierte Sessions fehlen; beendete der letzten sieben Tage ohne laufende Nachkommen stehen je Ebene in einer Zeile „n beendet“, die sich aufklappen lässt.
+3. Jede Session-Zeile zeigt den Titel und rechts den Status-Punkt; das Status-Wort steht im Tooltip (nach 500 ms, auch bei Tastaturfokus) mit Zahl der Subagents und letzter Nachricht. Überschriften tragen einen amber Punkt, wenn darunter eine Session dich braucht.
+4. Klick oder Enter auf eine Session öffnet sie im Vollbild, aus jeder Ansicht; die offene ist markiert. Im schmalen Fenster schließt sich danach die Schublade. Klick auf den Pfeil klappt, Klick auf einen Ticket-Titel öffnet das Ticket im Board. Lässt sich eine Session nicht öffnen, nennt die Zeile den Grund mit **Erneut versuchen**.
+5. Tastatur im Baum: ↑ ↓, ← → (zuklappen, zur Überschrift, aufklappen), Pos1/Ende, `*` klappt die Geschwister auf, Buchstaben springen, `/` springt ins Suchfeld.
+6. **Session suchen** filtert den Baum nach Titeln; passende Sessions stehen mit ihren Überschriften, alles aufgeklappt, Treffer markiert. Passt ein Ticket (Nummer, Titel) oder Feature, erscheinen alle seine Sessions. ↓ geht in den Baum, Enter öffnet den ersten Treffer, Esc leert das Feld. Cmd+F mit dem Fokus in der Seitenleiste springt ins Feld.
+7. Rechtsklick, Umschalt+F10 oder die Menütaste öffnen das Kontextmenü. Session: **Öffnen**, **Daneben öffnen**, **Umbenennen …**, **Archivieren**, **Ticket öffnen** (nur mit Ticket), **Beenden …** (fragt wie an der Kachel) bzw. **Fortsetzen**. Ticket: **Ticket öffnen**, **Neue Session zum Ticket …**, **Aufklappen**/**Zuklappen**. Feature und **Ohne Ticket**: **Aufklappen**/**Zuklappen**. Pfeiltasten, Pos1/Ende und Buchstaben gehen durchs Menü; Esc und Tab schließen es.
+8. Am rechten Rand der Seitenleiste ändert ein Griff die Breite: ziehen, ← → (mit Umschalt größer), Pos1/Ende für Minimum und Maximum, Enter oder Doppelklick für den Standard (252 px). Die Breite gilt für beide Reiter, alle Ordner und Fenster und bleibt über einen Neustart. Im schmalen Fenster gibt es keinen Griff; die Schublade nimmt die gemerkte Breite.
+
 ## 17. Datei suchen
 
 1. Lupe im Explorer oder Cmd+P öffnet die Suche über alle Dateinamen der Umgebung, auch in `.git` und `node_modules`. Über einem Dialog öffnet sie sich nicht.
@@ -257,23 +270,24 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 
 ## 18. Datei-Vorschau
 
-1. Die Kopfzeile zeigt **← Raster**, Dateiname (mit `*`, solange es ungespeicherte Änderungen gibt), Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
+1. Die Kopfzeile zeigt **← Raster**, Dateiname (mit `*`, solange es ungespeicherte Änderungen gibt), Pfad, bei Markdown und HTML **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
 2. Text und Code erscheinen mit Syntaxfarben, wo die Sprache bekannt ist, und mit Zeilennummern. Die Nummern bleiben beim waagerechten Scrollen stehen und kommen beim Kopieren nicht mit.
 3. Markdown erscheint gerendert, ohne Zeilennummern. Links ins Netz öffnen den Browser. Bilder aus dem Netz lädt die App nicht.
-4. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
-5. Sonderfälle:
+4. HTML-Dateien (`.html`, `.htm`) erscheinen gerendert wie im Browser, mit laufenden Skripten, in einem abgeschotteten Rahmen: ohne Netz, ohne Nachbardateien (`style.css` daneben lädt nicht), ohne Zugriff auf die App. Will die Seite einen Link nach außen öffnen, auch mit `target="_blank"`, erscheint darüber die Leiste „Die Seite möchte *Adresse* öffnen.“ mit **Im Browser öffnen** und **Schließen**; erst der Knopf öffnet den Browser. **Quelltext** zeigt den Code mit Farben. Über 20 MB: „Keine Vorschau“, der Quelltext zeigt den Anfang. Liegt der Fokus im Rahmen, holt ein Klick außerhalb Esc und die übrigen Tasten zurück.
+5. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
+6. Sonderfälle:
    - Text über 1 MB: nur der Anfang, mit Hinweis und **Im Standardprogramm öffnen**.
    - Binärdateien, PDFs, größere Bilder: „Keine Vorschau“ und **Im Standardprogramm öffnen**.
    - Datei fehlt, Verweis nach außen, nicht lesbar: „Keine Vorschau“ mit Grund, ohne Knopf.
-6. Ändert sich die Datei, lädt die Vorschau von selbst neu.
-7. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte. Bei ungespeicherten Änderungen kommt vorher die Rückfrage (Ablauf 18a).
+7. Ändert sich die Datei, lädt die Vorschau von selbst neu.
+8. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte. Bei ungespeicherten Änderungen kommt vorher die Rückfrage (Ablauf 18a).
 
 ## 18a. Datei bearbeiten
 
 1. Text und Code sind in der Vorschau sofort bearbeitbar: Klick setzt die Schreibmarke, Tippen ändert den Text. Syntaxfarben und Zeilennummern bleiben. Bei Markdown ist **Gerendert** nur zum Lesen, **Quelltext** bearbeitbar; beim Umschalten geht nichts verloren, **Gerendert** zeigt den ungespeicherten Stand.
 2. Nur lesbar sind gekürzte große Dateien (Hinweis im Banner), Dateien ohne Vorschau und Verweise nach außen.
 3. Ein `*` hinter dem Dateinamen zeigt ungespeicherte Änderungen. **Cmd+S** (oder **Datei › Speichern**) speichert die aktive Hälfte; danach verschwindet das `*`. Macht man die Änderung von Hand rückgängig, verschwindet es ebenfalls.
-4. Zeilenenden, BOM und der abschließende Zeilenumbruch bleiben erhalten. Scheitert das Speichern, nennt ein roter Hinweis den Grund; `*` und Text bleiben.
+4. Zeilenenden, BOM, der abschließende Zeilenumbruch und die Rechte der Datei bleiben erhalten. Scheitert das Speichern, nennt ein roter Hinweis den Grund; `*` und Text bleiben. Die Datei ist dabei zu jedem Zeitpunkt der alte oder der neue Stand: Die App schreibt in eine Temp-Datei daneben und ersetzt die Datei durch sie, wie Board, Canvas und Einrichtung. Ein harter Verweis auf die Datei zeigt danach auf den alten Stand (bewusst so gewählt, `dateien/25`).
 5. **Verlassen mit ungespeicherten Änderungen:** Bei Esc, **◀ Raster**, einer anderen Datei oder Session in derselben Hälfte, ✕, **Neue Session**, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragt die App: **Speichern**, **Verwerfen**, **Abbrechen** (Esc im Dialog = Abbrechen). Speichern geht erst weiter, wenn es gelang. Mehrere geänderte Dateien fragt die App nacheinander. Bei Cmd+Q kommt diese Rückfrage vor der zu den laufenden Sessions. Ohne ungespeicherte Änderungen fragt die App nie.
 6. **Datei ändert sich von außen:** Ohne `*` lädt die Vorschau still nach. Mit `*` bleibt der eigene Text, und ein Hinweis „Die Datei wurde außerhalb geändert.“ bietet **Neu laden** und **Meine Fassung behalten**. Speichern über eine geänderte Datei fragt mit **Überschreiben** nach. Wird die Datei gelöscht oder unbearbeitbar, bleibt der Text, und ein Hinweis sagt es; Speichern legt eine gelöschte Datei neu an.
 7. **Datei › Automatisch speichern** (aus, solange man es nicht einschaltet; gilt für die ganze App und bleibt über den Neustart): Eine Sekunde nach der letzten Eingabe speichert die App von selbst, beim Verlassen sofort und ohne Rückfrage. Scheitert es, kommt eine Meldung, und beim Verlassen fragt die App doch. Bei einer Änderung von außen pausiert es, bis man im Hinweis gewählt hat.
@@ -336,7 +350,7 @@ AltGr-Zeichen und Akzent-Tasten fasst die App nicht an. Unter macOS gelten Cmd+C
 
 ## Tastenkürzel
 
-Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen aus `src/shared/menu-keys.ts`.
+Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen aus dem Befehls-Register (`src/shared/app-menu-commands.ts`, `src/shared/commands.ts`).
 
 | macOS | Windows | Menü | Wo | Wirkung |
 | --- | --- | --- | --- | --- |
@@ -346,9 +360,14 @@ Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen au
 | Cmd+O | Ctrl+Shift+O | Datei | Jedes Fenster, auch aus dem Terminal | Ordner öffnen (wie **Ordner wechseln**) |
 | Cmd+S | Ctrl+S | Datei | Umgebungsfenster | Datei der aktiven Hälfte speichern |
 | Cmd+Shift+G | Ctrl+Shift+G | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Zurück zum Raster |
-| Cmd+Shift+S | Ctrl+Shift+S | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Session wechseln: Liste oben auf, Fokus darin; im Raster Fokus auf die erste Kachel |
-| Cmd+Shift+A | Ctrl+Shift+A | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nächste Session, die dich braucht, reihum in der Folge des Rasters |
+| Cmd+Shift+E | Ctrl+Shift+E | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Seitenleiste: Reiter **Explorer**, Fokus in den Baum; im schmalen Fenster öffnet die Schublade |
+| Cmd+Shift+S | Ctrl+Shift+S | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Seitenleiste: Reiter **Sessions**, Fokus in den Session-Baum; im schmalen Fenster öffnet die Schublade. Ersetzt „Session wechseln“ |
+| Cmd+Shift+A | Ctrl+Shift+A | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nächste Session, die dich braucht, reihum in der Folge des Rasters; ist der Reiter **Sessions** offen, klappt der Baum bis zu ihr auf |
 | Cmd+Shift+D | Ctrl+Shift+D | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Daneben öffnen: Popup „Session daneben öffnen“ |
+| Cmd+Shift+U | Ctrl+Shift+U | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Aktives Feld unten teilen (Cmd+Shift+D teilt rechts) |
+| Cmd+Shift+M | Ctrl+Shift+M | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Aktives Feld vorübergehend vergrößern und zurück |
+| Cmd+Shift+W | Ctrl+Shift+W | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Aktives Feld schließen, bei ungespeicherten Änderungen mit Rückfrage |
+| Cmd+Alt+Pfeil | Ctrl+Alt+Pfeil | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nachbarfeld in Pfeilrichtung aktiv machen; ein vergrößertes Feld stellt die Anordnung zuerst wieder her; die App sagt das neue Feld an („Feld 2 von 4: Titel, Status“) |
 | Cmd+W | Ctrl+W | Datei | Jedes Fenster; unter Windows nicht aus dem Terminal | Fenster schließen |
 | Cmd+Q | – | Minimap | App | App beenden, bei laufenden Sessions mit Rückfrage |
 | Alt-Klick auf **Neue Session** | Alt-Klick | – | Raster | Dialog „Neue Session“ |
@@ -357,7 +376,7 @@ Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen au
 | Umschalt+F10, Kontextmenü-Taste | dieselben | – | Explorer | Menü des Eintrags |
 | Pfeiltasten, Enter | dieselben | – | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |
 | Esc | Esc | – | Dateisuche, Dialoge, Popup | Schließen |
-| Esc | Esc | – | Leseansicht, Datei-Vorschau | Zurück ins Raster, in einer Hälfte: diese Hälfte schließen; bei ungespeicherten Änderungen mit Rückfrage |
+| Esc | Esc | – | Leseansicht, Datei-Vorschau | Ein vergrößertes Feld wiederherstellen, sonst zurück ins Raster, ohne Rückfrage; die Anordnung bleibt. Esc schließt nie ein Feld |
 | Esc | Esc | – | Rückfrage „Speichern, Verwerfen, Abbrechen“ | Abbrechen |
 
 Im Fenster der Startseite sind **Neue Session**, **Datei suchen**, **Speichern** und alles unter **Gehe zu** aus.

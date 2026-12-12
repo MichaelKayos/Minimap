@@ -1,34 +1,13 @@
 import { defineStore } from 'pinia'
-import { ref, shallowReactive, shallowRef } from 'vue'
+import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
-import { m } from '../i18n'
-import type { Half } from '../split-view'
+import { followOnce } from '../composables/use-followers'
+import { m } from '../composables/use-i18n'
+import type { EditGuard, HeldDraft, LeaveDecision } from '../explorer/edit-guard'
+import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
+import { useSettingsStore } from './settings'
 
-/** Was eine offene Datei dem Fenster für die Rückfragen verrät. */
-export interface EditGuard {
-  /** Die Datei, relativ zur Umgebung. */
-  path: string
-  /** Der Name der Datei für die Rückfrage. */
-  name: string
-  /** Es gibt ungespeicherte Änderungen. */
-  isDirty(): boolean
-  /** Das automatische Speichern darf es versuchen: Es steht keine Entscheidung zur Änderung von außen aus. */
-  canAutoSave(): boolean
-  /** `true`: Nichts ist mehr ungespeichert. Meldungen zeigt die Datei selbst. */
-  save(): Promise<boolean>
-  /** Wie `save`, doch ohne Rückfrage: Hat sich die Datei geändert, bleibt es beim Hinweis. */
-  autoSave(): Promise<boolean>
-  /** Die Änderungen, falls es welche gibt, so wie eine neue Ansicht der Datei sie übernimmt. */
-  snapshot(): HeldDraft | undefined
-}
-
-/** Die Änderungen einer Ansicht, die ohne Rückfrage weichen musste, bis die Datei wieder aufgeht. */
-export interface HeldDraft {
-  draft: string
-  base: { text: string | undefined; hash: string | null }
-}
-
-export interface AskChoice {
+interface AskChoice {
   id: string
   label: string
 }
@@ -37,30 +16,35 @@ export interface Ask {
   /** Jede Rückfrage hat eine neue Nummer, damit sich ihr Dialog neu aufbaut. */
   id: number
   message: string
+  /** Zeilen bleiben Zeilen. */
   detail?: string
+  /** Eine eigene, deutliche Warnung unter dem Text, etwa vor dem Löschen von `.git`. */
+  warning?: string
   choices: AskChoice[]
+  /** Der vorgewählte Knopf. Ohne Angabe der erste. */
+  defaultId?: string
   /** Esc und das Schließen des Dialogs wählen dies. */
   cancelId: string
   resolve(id: string): void
 }
 
 /** Rückfrage „Speichern, Verwerfen, Abbrechen“. */
-export type UnsavedChoice = 'save' | 'discard' | 'cancel'
+type UnsavedChoice = 'save' | 'discard' | 'cancel'
 
 /**
  * Die Dateien im Editor und was beim Verlassen mit ihren ungespeicherten
- * Änderungen geschieht. Jede offene Datei meldet sich je Hälfte an.
+ * Änderungen geschieht. Jede offene Datei meldet sich mit der ID ihres Feldes an.
  */
 export const useEditingStore = defineStore('editing', () => {
-  /** „Automatisch speichern“, für die ganze App. */
-  const autoSave = ref(false)
-  const guards = shallowReactive(new Map<Half, EditGuard>())
+  const settings = useSettingsStore()
+  /** „Automatisch speichern“, für die ganze App (Menü Datei). */
+  const autoSave = computed(() => settings.values.autoSave)
+  const guards = shallowReactive(new Map<PaneId, EditGuard>())
   /** Die Rückfrage, die gerade zu sehen ist. */
   const asking = shallowRef<Ask>()
   const held = new Map<string, HeldDraft>()
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
-  let following = false
   /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
   const leaveChecks = new Set<() => Promise<boolean>>()
 
@@ -76,24 +60,13 @@ export const useEditingStore = defineStore('editing', () => {
     return confirmLeave()
   }
 
-  function register(half: Half, guard: EditGuard): void {
-    guards.set(half, guard)
+  function register(pane: PaneId, guard: EditGuard): void {
+    guards.set(pane, guard)
   }
 
-  /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen in der Hälfte steht. */
-  function unregister(half: Half, guard: EditGuard): void {
-    if (guards.get(half) === guard) guards.delete(half)
-  }
-
-  /**
-   * Die Datei einer Hälfte zieht in die andere um, etwa weil die andere Hälfte
-   * schließt. Ihre Änderungen warten, bis die neue Ansicht sie übernimmt.
-   */
-  function carry(half: Half): void {
-    const guard = guards.get(half)
-    const snapshot = guard?.isDirty() ? guard.snapshot() : undefined
-    if (!guard || !snapshot) return
-    held.set(guard.path, snapshot)
+  /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen im Feld steht. */
+  function unregister(pane: PaneId, guard: EditGuard): void {
+    if (guards.get(pane) === guard) guards.delete(pane)
   }
 
   /** Die Änderungen, die für die Datei warten. */
@@ -156,21 +129,21 @@ export const useEditingStore = defineStore('editing', () => {
     )
   }
 
-  /** Ob in einer der Hälften ungespeicherte Änderungen stehen. */
-  function hasUnsaved(halves: readonly Half[] = ['primary', 'secondary']): boolean {
-    return halves.some((half) => guards.get(half)?.isDirty())
+  /** Ob in einem der Felder ungespeicherte Änderungen stehen. */
+  function hasUnsaved(panes: PaneScope = 'all'): boolean {
+    return inScope(guards.keys(), panes).some((pane) => guards.get(pane)?.isDirty())
   }
 
   /**
-   * Prüft vor einem Weg, der die Dateien der Hälften verlässt, ob das geht. Ist
+   * Prüft vor einem Weg, der die Dateien der Felder verlässt, ob das geht. Ist
    * „Automatisch speichern“ an, speichert die App sofort und fragt nicht. Gelingt
    * es nicht, oder ist es aus, fragt sie für jede Datei. Erst wenn alle
    * entschieden sind, wird gespeichert und verworfen: Mit „Abbrechen“ bleibt
    * alles, wie es war.
    */
-  async function confirmLeave(halves: readonly Half[] = ['primary', 'secondary']): Promise<boolean> {
-    const open = halves.flatMap((half) => {
-      const guard = guards.get(half)
+  async function confirmLeave(panes: PaneScope = 'all'): Promise<boolean> {
+    const open = inScope(guards.keys(), panes).flatMap((pane) => {
+      const guard = guards.get(pane)
       return guard?.isDirty() ? [guard] : []
     })
     const toSave: EditGuard[] = []
@@ -184,18 +157,40 @@ export const useEditingStore = defineStore('editing', () => {
     return true
   }
 
+  /** Sammelt Rückfragen, ohne sie auszuführen. Ein Schreibkonflikt bleibt im Editor lösbar. */
+  async function prepareLeave(panes: readonly PaneId[], current: () => boolean): Promise<LeaveDecision[] | undefined> {
+    const decisions: LeaveDecision[] = []
+    for (const pane of panes) {
+      if (!current()) return undefined
+      const guard = guards.get(pane)
+      if (!guard?.isDirty()) continue
+      const choice = autoSave.value && guard.canAutoSave() ? 'save' : await askUnsaved(guard.name)
+      if (choice === 'cancel' || guards.get(pane) !== guard) return undefined
+      // Ein Konflikt nach der Rückfrage bricht den Wechsel ab, ohne eine Datei zu überschreiben.
+      if (choice === 'save')
+        decisions.push({ save: () => (guards.get(pane) === guard ? guard.autoSave() : Promise.resolve(false)) })
+    }
+    return decisions
+  }
+
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
-    void api.preview.autoSave().then((on) => (autoSave.value = on))
-    api.preview.onAutoSaveChanged((on) => (autoSave.value = on))
+  const follow = followOnce(() => [
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
       void confirmWindowLeave()
         .catch(() => false)
         .then((allowed) => api.app.answerLeave({ requestId, allowed }))
     })
+  ])
+
+  /** Speichert eine Datei aus dem Editor; Argumente und Antwort gehen unverändert durch. */
+  function savePreview(request: Parameters<typeof api.preview.save>[0]): ReturnType<typeof api.preview.save> {
+    return api.preview.save(request)
+  }
+
+  /** Speichert eine Canvas; Argumente und Antwort gehen unverändert durch. */
+  function saveCanvas(request: Parameters<typeof api.canvas.save>[0]): ReturnType<typeof api.canvas.save> {
+    return api.canvas.save(request)
   }
 
   return {
@@ -204,11 +199,15 @@ export const useEditingStore = defineStore('editing', () => {
     asking,
     register,
     unregister,
-    carry,
     take,
+    ask,
+    askUnsaved,
     askOverwrite,
     hasUnsaved,
     confirmLeave,
+    prepareLeave,
+    savePreview,
+    saveCanvas,
     follow
   }
 })

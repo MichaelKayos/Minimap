@@ -33,7 +33,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 function mergeRecord<T extends Rec>(
   base: T | undefined,
   mine: T | undefined,
-  theirs: T | undefined,
+  theirs: T | undefined
 ): { value: T | undefined; fields: string[] } {
   if (sameValue(mine, base)) return { value: theirs, fields: [] }
   if (sameValue(theirs, base) || sameValue(mine, theirs)) return { value: mine, fields: [] }
@@ -45,26 +45,31 @@ function mergeRecord<T extends Rec>(
   const fields: string[] = []
   const keys = [...Object.keys(theirs), ...Object.keys(mine).filter((k) => !(k in theirs))]
   for (const key of keys) {
-    const b = base?.[key]
-    const m = mine[key]
-    const t = theirs[key]
-    const inBase = !!base && key in base
-    const inMine = key in mine
-    const inTheirs = key in theirs
-    // Ein fehlendes Feld zählt als Änderung des Felds.
-    const mineSame = inMine === inBase && sameValue(m, b)
-    const theirsSame = inTheirs === inBase && sameValue(t, b)
-    let take: 'mine' | 'theirs'
-    if (mineSame) take = 'theirs'
-    else if (theirsSame) take = 'mine'
-    else if (inMine === inTheirs && sameValue(m, t)) take = 'mine'
-    else {
-      take = 'theirs'
-      fields.push(key)
-    }
-    if (take === 'mine' ? inMine : inTheirs) out[key] = take === 'mine' ? m : t
+    const { take, conflict } = pickField(base, mine, theirs, key)
+    if (conflict) fields.push(key)
+    const from = take === 'mine' ? mine : theirs
+    if (key in from) out[key] = from[key]
   }
   return { value: out as T, fields }
+}
+
+/**
+ * Welche Seite ein Feld bekommt. Haben beide es verschieden geändert, gewinnt `theirs`
+ * und `conflict` ist gesetzt. Ein fehlendes Feld zählt als Änderung des Felds.
+ */
+function pickField(
+  base: Rec | undefined,
+  mine: Rec,
+  theirs: Rec,
+  key: string
+): { take: 'mine' | 'theirs'; conflict: boolean } {
+  const inBase = !!base && key in base
+  const inMine = key in mine
+  const inTheirs = key in theirs
+  if (inMine === inBase && sameValue(mine[key], base?.[key])) return { take: 'theirs', conflict: false }
+  if (inTheirs === inBase && sameValue(theirs[key], base?.[key])) return { take: 'mine', conflict: false }
+  if (inMine === inTheirs && sameValue(mine[key], theirs[key])) return { take: 'mine', conflict: false }
+  return { take: 'theirs', conflict: true }
 }
 
 function mergeList<T extends { id: string }>(
@@ -72,7 +77,7 @@ function mergeList<T extends { id: string }>(
   mine: T[],
   theirs: T[],
   kind: 'node' | 'edge',
-  conflicts: MergeConflict[],
+  conflicts: MergeConflict[]
 ): T[] {
   // Bei doppelten ids zählt nur das erste Vorkommen; weitere bleiben unverändert stehen.
   const first = (list: T[]) => {
@@ -104,7 +109,7 @@ function mergeList<T extends { id: string }>(
 export function mergeCanvas(
   base: CanvasDoc,
   mine: CanvasDoc,
-  theirs: CanvasDoc,
+  theirs: CanvasDoc
 ): { doc: CanvasDoc; conflicts: MergeConflict[] } {
   // Keine eigenen Änderungen: theirs gilt unverändert.
   if (sameValue(mine, base)) return { doc: theirs, conflicts: [] }
@@ -116,7 +121,7 @@ export function mergeCanvas(
   const nodes: CanvasNode[] = mergeList(base.nodes, mine.nodes, theirs.nodes, 'node', conflicts)
   const known = new Set(nodes.map((n) => n.id))
   const edges: CanvasEdge[] = mergeList(base.edges, mine.edges, theirs.edges, 'edge', conflicts).filter(
-    (e) => known.has(e.fromNode) && known.has(e.toNode),
+    (e) => known.has(e.fromNode) && known.has(e.toNode)
   )
 
   const doc: CanvasDoc = { ...merged, nodes, edges }

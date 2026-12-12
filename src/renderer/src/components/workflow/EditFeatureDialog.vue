@@ -6,48 +6,81 @@
  * Feature auch eingestellt und wiederbelebt.
  */
 import { computed, ref } from 'vue'
-import { api } from '../../app/api'
-import { useMessages } from '../../i18n'
-import { errorText } from '../../readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import { useMessages } from '../../composables/use-i18n'
+import { useMadeEpic } from '../../composables/use-made-epic'
+import { errorText } from '../../errors/readable-error'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { epicChanged, epicChoiceReady, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
+import EpicField from './EpicField.vue'
+import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from '../../workflow/feature-dialogs'
+import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
-const title = ref(workflow.feature?.title ?? '')
-const description = ref(workflow.feature?.description ?? '')
+const title = ref(board.feature?.title ?? '')
+const description = ref(board.feature?.description ?? '')
 /** Was gerade geschrieben wird; der Knopf sagt es, Esc wartet. */
 const working = ref<'save' | 'revive'>()
 const busy = computed(() => working.value !== undefined)
 const problem = ref<string>()
 const reviveProblem = ref<string>()
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
-const dirty = computed(() => {
-  const feature = workflow.feature
-  return !!feature && (title.value.trim() !== feature.title || description.value !== feature.description)
-})
+/** Das Epic (workflow-board/50): `epic:` in der `spec.md`; „Neues Epic …“ entsteht erst beim Speichern. */
+const epic = ref<EpicChoice>(noEpicChoice(board.feature?.epic ?? ''))
+const epicInvalid = ref(false)
+const madeEpic = useMadeEpic()
+
+/** Schließen ohne gespeichertes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
+function leave(): void {
+  madeEpic.discard()
+  emit('close')
+}
+const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
+const dirty = computed(() => editDirty(board.feature, title.value, description.value, epicDirty.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
-const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
+const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
 const restoreTickets = ref(true)
+
+// Für die Knöpfe: Einstellen nur für ein aktives Feature und ohne ungespeicherte Eingaben (`canSunset`).
+const sunsetOffered = computed(() => !!board.feature && !board.feature.sunset)
+const sunsetBlocked = computed(() => !canSunset(dirty.value, busy.value))
+const sunsetTitle = computed(() => (dirty.value ? t.value.workflow.editFeature.saveFirst : undefined))
+const saveBlocked = computed(() => !canSaveEdit(title.value, dirty.value, busy.value))
+const saveTitle = computed(() => (dirty.value ? undefined : t.value.workflow.editFeature.unchanged))
+const saveLabel = computed(() =>
+  working.value === 'save' ? t.value.workflow.editFeature.busy : t.value.workflow.editFeature.save
+)
+const reviveLabel = computed(() =>
+  working.value === 'revive' ? t.value.workflow.restore.busy : t.value.workflow.restore.confirm
+)
 
 /* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
 function sunset(): void {
-  if (dirty.value) return
+  if (!canSunset(dirty.value, false)) return
   emit('close')
-  workflow.sunsetOpen = true
+  workflowDialogs.show({ kind: 'sunset' })
 }
 
 async function revive(): Promise<void> {
-  const id = workflow.featureId
+  const id = board.featureId
   if (busy.value || !id) return
   working.value = 'revive'
   reviveProblem.value = undefined
   try {
-    const result = await workflow.revive(id, { restoreTickets: restorable.value > 0 && restoreTickets.value })
+    const result = await writes.revive(id, {
+      restoreTickets: restoresTickets(restorable.value, restoreTickets.value)
+    })
     if (result.ok) emit('close')
     else reviveProblem.value = result.message
   } finally {
@@ -56,20 +89,39 @@ async function revive(): Promise<void> {
 }
 
 async function save(): Promise<void> {
-  const feature = workflow.feature
-  if (busy.value || !feature || !title.value.trim() || !dirty.value) return
+  const feature = board.feature
+  if (!feature || !canSaveEdit(title.value, dirty.value, busy.value)) return
+  if (!epicChoiceReady(epic.value)) {
+    epicInvalid.value = true
+    return
+  }
   working.value = 'save'
   problem.value = undefined
   const text = t.value.workflow.editFeature
   try {
+    const chosen = await madeEpic.chosenId(epic)
+    if (!chosen.ok) {
+      problem.value = chosen.message
+      return
+    }
+    const epicId = chosen.id
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await api.workflow.editFeature({ feature: feature.id, hash: feature.specHash, title: title.value.trim(), description: description.value })
-    if (result.kind === 'saved') {
-      workflow.notifyBoard(text.saved)
+    const result = await writes.saveFeature({
+      feature: feature.id,
+      hash: feature.specHash,
+      title: title.value.trim(),
+      description: description.value,
+      ...(epicDirty.value ? { epic: epicId } : {})
+    })
+    const effect = editEffect(result)
+    if (effect.kind === 'saved') {
+      madeEpic.settle(epicId)
+      boardNotices.notifyBoard(text.saved)
       emit('close')
       return
     }
-    problem.value = result.kind === 'failed' ? t.value.workflow.ticket.writeFailed(result.message) : result.kind === 'changed' ? text.changed : text[result.reason]
+    problem.value =
+      effect.kind === 'writeFailed' ? t.value.workflow.ticket.writeFailed(effect.message) : text[effect.kind]
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -79,25 +131,30 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="t.workflow.editFeature.title" :busy="busy" @close="emit('close')" @submit="save">
+  <WorkflowDialog :title="t.workflow.editFeature.title" :busy="busy" @close="leave" @submit="save">
     <label class="field">
       <span class="caption">{{ t.workflow.editFeature.name }}</span>
       <input v-model="title" type="text" maxlength="80" required autofocus />
     </label>
     <label class="field">
-      <span class="caption">{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <span class="caption"
+        >{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span
+      >
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
+    <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
-      <p class="path">{{ workflow.feature?.path }}/</p>
+      <p class="path">{{ board.feature?.path }}/</p>
       <small>{{ t.workflow.editFeature.hint }}</small>
     </div>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
 
     <!-- Ein eingestelltes Feature: Zustand, Grund und der Weg zurück, mit den Tickets. -->
-    <section v-if="workflow.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
-      <p id="edit-feature-sunset" class="state">{{ t.workflow.editFeature.sunsetState(workflow.feature.sunsetReason) }}</p>
+    <section v-if="board.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
+      <p id="edit-feature-sunset" class="state">
+        {{ t.workflow.editFeature.sunsetState(board.feature.sunsetReason) }}
+      </p>
       <label v-if="restorable > 0" class="toggle">
         <input v-model="restoreTickets" type="checkbox" aria-describedby="edit-feature-restore-hint" />
         {{ t.workflow.restore.option(restorable) }}
@@ -106,34 +163,31 @@ async function save(): Promise<void> {
       <small v-else>{{ t.workflow.restore.none }}</small>
       <div class="revive-action">
         <button type="button" class="button" :disabled="busy" @click="revive">
-          <AppIcon name="history" /> {{ working === 'revive' ? t.workflow.restore.busy : t.workflow.restore.confirm }}
+          <AppIcon name="history" /> {{ reviveLabel }}
         </button>
       </div>
       <div v-if="reviveProblem" class="error-row">
         <p class="error" role="alert">{{ reviveProblem }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="revive">{{ t.workflow.sunset.retry }}</button>
+        <button type="button" class="button quiet" :disabled="busy" @click="revive">
+          {{ t.workflow.sunset.retry }}
+        </button>
       </div>
     </section>
 
     <template #actions="{ keys }">
       <button
-        v-if="workflow.feature && !workflow.feature.sunset"
+        v-if="sunsetOffered"
         type="button"
         class="button side-action"
-        :disabled="busy || dirty"
-        :title="dirty ? t.workflow.editFeature.saveFirst : undefined"
+        :disabled="sunsetBlocked"
+        :title="sunsetTitle"
         @click="sunset"
       >
         <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button
-        type="submit"
-        class="button primary"
-        :disabled="busy || !title.trim() || !dirty"
-        :title="dirty ? undefined : t.workflow.editFeature.unchanged"
-      >
-        <AppIcon name="check" /> {{ working === 'save' ? t.workflow.editFeature.busy : t.workflow.editFeature.save }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
+      <DialogCancelButton :shortcut="keys.cancel" :disabled="busy" @click="leave" />
+      <button type="submit" class="button primary" :disabled="saveBlocked" :title="saveTitle">
+        <AppIcon name="check" /> {{ saveLabel }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

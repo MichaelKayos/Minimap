@@ -1,0 +1,192 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { feature, snapshot } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { openBoard, standardTickets } from './workflow-fixture'
+
+const alpha = feature({ description: 'Erstes Feature.' })
+const beta = feature({ id: 'beta', title: 'Beta', path: '.scratch/beta', sunset: true })
+const mounted: VueWrapper[] = []
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
+
+async function mountList(options: Parameters<typeof openBoard>[0] = {}) {
+  const result = mountWithApp(FeatureList, { attach: true })
+  mounted.push(result.wrapper)
+  const workflow = openBoard({ features: [alpha, beta], ...options })
+  useWorkflowNavigationStore().showFeatures()
+  await flushPromises()
+  return { ...result, workflow }
+}
+
+const rows = (wrapper: VueWrapper) => wrapper.findAll('button.feature-row')
+
+describe('FeatureList: Rechtsklick-Menü', () => {
+  const entries = () => [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role="menuitem"]')]
+
+  it('öffnet das Board, startet eine Session im Feature und bearbeitet es, ohne die Ansicht zu wechseln', async () => {
+    const { wrapper, workflow } = await mountList()
+    const start = vi.spyOn(useWorkflowBoardStore(), 'startBoardSession').mockResolvedValue()
+    await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
+    expect(entries().map((entry) => entry.textContent?.trim())).toEqual([
+      'Board öffnen',
+      'Neue Session in diesem Feature',
+      'Feature bearbeiten …',
+      'Epic …'
+    ])
+    expect(rows(wrapper)[0]!.classes()).toContain('menu-open')
+    entries()[1]!.click()
+    expect(start).toHaveBeenCalledWith('alpha')
+
+    await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
+    entries()[2]!.click()
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(workflow.featureId).toBe('alpha')
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(true)
+  })
+
+  it('öffnet sich mit Umschalt+F10 an der Zeile; Esc gibt den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const row = rows(wrapper)[0]!
+    ;(row.element as HTMLElement).focus()
+    await row.trigger('keydown', { key: 'F10', shiftKey: true })
+    expect(entries()).toHaveLength(4)
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+    expect(document.activeElement).toBe(row.element)
+  })
+
+  it('öffnet dasselbe Menü über den ⋯-Knopf neben der Zeile; Esc gibt ihm den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const more = wrapper.findAll('button.row-more')[0]!
+    expect(more.attributes('aria-haspopup')).toBe('menu')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    expect(more.element.closest('.feature-row')).toBeNull()
+    ;(more.element as HTMLElement).focus()
+    await more.trigger('click')
+    expect(entries()).toHaveLength(4)
+    expect(more.attributes('aria-expanded')).toBe('true')
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+    expect(document.activeElement).toBe(more.element)
+  })
+})
+
+describe('FeatureList', () => {
+  it('zeigt je Feature Pfad, Beschreibung und Zähler; die Kopfzeile zählt', async () => {
+    const { wrapper } = await mountList()
+    expect(wrapper.get('.meta').text()).toContain('.scratch/')
+    expect(rows(wrapper)).toHaveLength(1)
+    const row = rows(wrapper)[0]!.text()
+    expect(row).toContain('.scratch/alpha/')
+    expect(row).toContain('Erstes Feature.')
+    expect(row).toContain('2 offen')
+    expect(row).toContain('1 blockiert')
+    expect(row).toContain('1 geschlossen')
+  })
+
+  it('blendet Eingestellte aus, bis „Eingestellte zeigen“', async () => {
+    const { wrapper } = await mountList()
+    const toggle = wrapper.get('label.toggle')
+    expect(toggle.text()).toContain('Eingestellte zeigen')
+    await toggle.get('input').setValue(true)
+    expect(rows(wrapper).map((row) => row.get('strong').text())).toEqual(['Alpha', 'Beta'])
+    expect(rows(wrapper)[1]!.classes()).toContain('sunset')
+    expect(rows(wrapper)[1]!.get('.badge').text()).toBe('Eingestellt')
+  })
+
+  it('ohne eingestellte Features kein Schalter; sind alle eingestellt, sagt die Liste es', async () => {
+    const none = await mountList({ features: [alpha] })
+    expect(none.wrapper.find('label.toggle').exists()).toBe(false)
+    const all = await mountList({ features: [beta] })
+    expect(all.wrapper.get('p.empty').text()).toContain('eingestellt')
+  })
+
+  it('sucht, Enter öffnet den ersten Treffer', async () => {
+    const { wrapper, workflow } = await mountList({
+      features: [alpha, feature({ id: 'gamma', title: 'Gamma', path: '.scratch/gamma' })]
+    })
+    const search = wrapper.get('input[type="search"]')
+    await search.setValue('gam')
+    expect(wrapper.get('#feature-list-heading').text()).toBe('1 von 2 Features')
+    expect(rows(wrapper).map((row) => row.get('strong').text())).toEqual(['Gamma'])
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(workflow.view).toBe('board')
+    expect(workflow.featureId).toBe('gamma')
+  })
+
+  it('ohne Treffer nennt sie die Suche', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('input[type="search"]').setValue('xyz')
+    expect(wrapper.get('p.empty').text()).toBe('Kein Feature passt zu „xyz“.')
+  })
+
+  it('ein Klick öffnet das Board', async () => {
+    const { wrapper, workflow } = await mountList()
+    await rows(wrapper)[0]!.trigger('click')
+    expect(workflow.view).toBe('board')
+    expect(workflow.featureId).toBe('alpha')
+  })
+
+  it('Strg+F setzt den Fokus in die Suche', async () => {
+    const { wrapper } = await mountList()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true }))
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
+  })
+
+  it('„Neues Epic“, „Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
+    const { wrapper } = await mountList()
+    const buttons = wrapper.findAll('.actions button')
+    expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
+    await buttons[0]!.trigger('click')
+    expect(useWorkflowDialogsStore().current?.kind === 'config').toBe(true)
+    // Ein Dialog sperrt den nächsten; im Test schließt ihn niemand.
+    useWorkflowDialogsStore().close()
+    await buttons[1]!.trigger('click')
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'new' })
+    useWorkflowDialogsStore().close()
+    await buttons[2]!.trigger('click')
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
+    expect(wrapper.find('button.back').exists()).toBe(false)
+  })
+
+  it('ohne Features: der Weg hinein, bei fehlendem Ordner mit Hinweis', async () => {
+    const { wrapper } = await mountList({ features: [], tickets: [] })
+    const workflow = useWorkflowStateStore()
+    workflow.snapshot = snapshot({ features: [], problem: 'missing' })
+    await flushPromises()
+    expect(wrapper.find('p.problem').exists()).toBe(false)
+    expect(wrapper.get('.empty .hint').text()).toBeTruthy()
+    await wrapper.get('.empty-action').trigger('click')
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
+  })
+
+  it('nennt unlesbare Dateien als Fehler, höchstens drei beim Namen', async () => {
+    const { wrapper, workflow } = await mountList()
+    workflow.snapshot = snapshot({
+      features: [alpha],
+      tickets: standardTickets(),
+      unreadable: ['a.md', 'b.md', 'c.md', 'd.md']
+    })
+    await flushPromises()
+    const problem = wrapper.get('.problem.error')
+    expect(problem.attributes('role')).toBe('alert')
+    expect(problem.findAll('code').map((code) => code.text())).toEqual(['a.md', 'b.md', 'c.md'])
+    expect(problem.text()).toContain('1')
+  })
+
+  it('wartet auf den ersten Stand', async () => {
+    const result = mountWithApp(FeatureList)
+    mounted.push(result.wrapper)
+    expect(result.wrapper.findComponent({ name: 'LoadingNotice' }).exists()).toBe(true)
+  })
+})

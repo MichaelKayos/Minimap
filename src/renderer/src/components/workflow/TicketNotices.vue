@@ -7,39 +7,50 @@
  */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import { noticeTone, showsNotices } from '../../workflow-notices'
-import AppIcon from '../AppIcon.vue'
+import { useMessages } from '../../composables/use-i18n'
+import { useNoticesStore } from '../../stores/notices'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
+import AppIcon from '../ui/AppIcon.vue'
+import { pendingText as pendingTextOf } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const writes = useWorkflowWritesStore()
+const workflowBoard = useWorkflowBoardStore()
+const notices = useNoticesStore()
 const t = useMessages()
 
 /** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
-const pending = computed(() => workflow.pending.get(props.ticket.path))
-const pendingText = computed(() => {
-  const waiting = pending.value
-  if (!waiting) return ''
-  const text = t.value.workflow.pending
-  return waiting.reason === 'changed'
-    ? text.conflict(waiting.description)
-    : text.failed(waiting.description, t.value.workflow.ticket.writeFailed(waiting.message ?? ''))
-})
+const pending = computed(() => board.pending.get(props.ticket.path))
+const pendingText = computed(() => pendingTextOf(pending.value, t.value.workflow))
 /** Die Meldung, außer sie sagt nur, was der Kasten zur Änderung ohnehin sagt. */
 const notice = computed(() => {
-  const current = workflow.ticketNotice
+  const current = boardNotices.ticketNotice
   return current && current.text !== pendingText.value ? current : undefined
 })
 const tone = computed(() => (notice.value ? noticeTone(notice.value) : 'success'))
-const failedLinks = computed(() => workflow.failedLinksOf(props.ticket.path))
-const visible = computed(() => showsNotices({
-  ticketPath: props.ticket.path,
-  notice: notice.value,
-  conflictPath: pending.value?.path,
-  failedLinks: failedLinks.value.length
-}))
+const failedLinks = computed(() => writes.failedLinksOf(props.ticket.path))
+const visible = computed(() =>
+  showsNotices({
+    ticketPath: props.ticket.path,
+    notice: notice.value,
+    conflictPath: pending.value?.path,
+    failedLinks: failedLinks.value.length
+  })
+)
+/** Der Knopf zur Änderung: neu anwenden nach einer Änderung von außen, sonst noch einmal versuchen. */
+const retryLabel = computed(() =>
+  pending.value?.reason === 'changed' ? t.value.workflow.pending.reapply : t.value.workflow.pending.retry
+)
+/** „Datei ansehen“ nur bei einer Änderung von außen. */
+const showViewFile = computed(() => pending.value?.reason === 'changed')
+const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
 </script>
 
 <template>
@@ -47,11 +58,13 @@ const visible = computed(() => showsNotices({
     <div v-if="pending" class="ticket-notice error" role="alert">
       <p>{{ pendingText }}</p>
       <div class="notice-actions">
-        <button type="button" class="button" :disabled="busy" @click="workflow.reapply(ticket.path)">
-          {{ pending.reason === 'changed' ? t.workflow.pending.reapply : t.workflow.pending.retry }}
+        <button type="button" class="button" :disabled="busy" @click="writes.reapply(ticket.path)">
+          {{ retryLabel }}
         </button>
-        <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">{{ t.workflow.pending.discard }}</button>
-        <button v-if="pending.reason === 'changed' && workflow.tab !== 'markdown'" type="button" class="text-button" @click="workflow.tab = 'markdown'">
+        <button type="button" class="button quiet" @click="writes.discardConflict(ticket.path)">
+          {{ t.workflow.pending.discard }}
+        </button>
+        <button v-if="showViewFile" type="button" class="text-button" @click="workflowBoard.openTicketFile(ticket)">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>
@@ -59,15 +72,36 @@ const visible = computed(() => showsNotices({
     <div v-for="link in failedLinks" :key="link.sessionId" class="ticket-notice error" role="alert">
       <p>{{ t.workflow.ticket.linkFailed }}</p>
       <div class="notice-actions">
-        <button type="button" class="button" @click="workflow.retryLink(link.sessionId)">{{ t.workflow.ticket.retryLink }}</button>
-        <button type="button" class="button quiet" @click="workflow.discardLink(link.sessionId)">{{ t.workflow.ticketDetails.discardLink }}</button>
+        <button type="button" class="button" @click="writes.retryLink(link.sessionId)">
+          {{ t.workflow.ticket.retryLink }}
+        </button>
+        <button type="button" class="button quiet" @click="writes.discardLink(link.sessionId)">
+          {{ t.workflow.ticketDetails.discardLink }}
+        </button>
       </div>
     </div>
     <!-- Eigener Bereich je Art: Ein Fehler wird sofort angesagt, ein Erfolg höflich. -->
-    <div v-if="notice" class="ticket-notice" :class="tone" :role="tone === 'error' ? 'alert' : 'status'">
+    <div
+      v-if="notice"
+      class="ticket-notice"
+      :class="tone"
+      :role="noticeRole"
+      @mouseenter="notices.hold('pointer', true)"
+      @mouseleave="notices.hold('pointer', false)"
+      @focusin="notices.hold('focus', true)"
+      @focusout="notices.hold('focus', false)"
+    >
       <p>{{ notice.text }}</p>
-      <button v-if="notice.action" type="button" class="text-button notice-action" @click="notice.action.run()">{{ notice.action.label }}</button>
-      <button type="button" class="icon-button dismiss" :aria-label="t.workflow.ticketDetails.dismiss" :title="t.workflow.ticketDetails.dismiss" @click="workflow.dismissNotice()">
+      <button v-if="notice.action" type="button" class="text-button notice-action" @click="notice.action.run()">
+        {{ notice.action.label }}
+      </button>
+      <button
+        type="button"
+        class="icon-button dismiss"
+        :aria-label="t.workflow.ticketDetails.dismiss"
+        :title="t.workflow.ticketDetails.dismiss"
+        @click="boardNotices.dismissNotice()"
+      >
         <AppIcon name="close" />
       </button>
     </div>

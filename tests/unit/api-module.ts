@@ -1,0 +1,26 @@
+/**
+ * Ersatz für `src/renderer/src/app/api.ts` im Projekt `dom` (Alias in
+ * `vitest.config.ts`). `api` reicht jeden Zugriff an die Fake-API des laufenden
+ * Tests weiter; so sehen auch Stores, die `api` beim Import festhalten, die
+ * frische Fake-API jedes Tests.
+ */
+import type { MinimapApi } from '../../src/shared/contract'
+import { createFakeApi, type FakeApi } from './fake-api'
+
+let current: FakeApi = createFakeApi()
+
+/** Die Fake-API des laufenden Tests. */
+export function fakeApi(): FakeApi {
+  return current
+}
+
+/** Setzt eine neue Fake-API; `setup-dom.ts` ruft das vor jedem Test. */
+export function useFakeApi(next: FakeApi): FakeApi {
+  current = next
+  return next
+}
+
+export const api: MinimapApi = new Proxy({} as MinimapApi, {
+  get: (_target, key) => Reflect.get(current, key),
+  has: (_target, key) => Reflect.has(current, key)
+})

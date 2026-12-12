@@ -4,19 +4,33 @@ directories:
   output: dist
 # Die Oberfläche bündelt Vite nach out/renderer. Zur Laufzeit braucht nur der
 # Hauptprozess Pakete aus node_modules (siehe dependencies in package.json).
-files:
-  - out/**
-  - package.json
-  # Das Agent SDK bringt ein eigenes claude mit (rund 370 MB). Minimap listet
-  # damit nur Sessions auf und startet das lokal installierte Claude Code.
-  - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-  # node-pty bringt fertige Binärdateien mit.
-  - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+fileOptions:
+  files:
+    - out/**
+    - package.json
+    # Das Agent SDK bringt ein eigenes claude mit (rund 370 MB). Minimap listet
+    # damit nur Sessions auf und startet das lokal installierte Claude Code.
+    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+    # node-pty bringt fertige Binärdateien mit.
+    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
 # Natives Modul samt spawn-helper: aus dem asar-Archiv heraus startet nichts.
-asarUnpack:
-  - node_modules/node-pty/**
+asar:
+  unpack:
+    - node_modules/node-pty/**
+# Fuses (technik/102): kein Start als Node (ELECTRON_RUN_AS_NODE), kein NODE_OPTIONS,
+# keine --inspect-Argumente; das Programm lädt die App nur aus dem asar-Archiv und
+# prüft es. Seit technik/181 lädt die Oberfläche über app://; file:// bekommt keine
+# Sonderrechte mehr. check-*-package.mjs liest die Werte aus dem gebauten Programm.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 # node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
-npmRebuild: false
+nativeModules:
+  npmRebuild: false
 # Eine Liste je Plattform ersetzt die allgemeine: Gemessen mit electron-builder
 # 26 unter Windows kam mit einer Liste nur aus Ausschlüssen das ganze Repository
 # ins Paket. Darum steht unter win die volle Liste. Die Liste für macOS ist
@@ -24,31 +38,38 @@ npmRebuild: false
 mac:
   # macOS-Raster: Logo auf 824 von 1024 Pixeln, Quelle docs/brand/minimap-logo.svg.
   icon: build/icon-mac.png
-  files:
-    - "!node_modules/node-pty/prebuilds/{win32-*,darwin-x64}/**"
+  fileOptions:
+    files:
+      - "!node_modules/node-pty/prebuilds/{win32-*,darwin-x64}/**"
   target:
     - target: dir
       arch: arm64
-  # "-" signiert ad-hoc (kein Apple-Entwicklerkonto, keine Notarisierung).
-  identity: "-"
-  hardenedRuntime: false
+  sign:
+    # "-" signiert ad-hoc (kein Apple-Entwicklerkonto, keine Notarisierung).
+    identity: "-"
+    hardenedRuntime: false
 win:
   icon: build/icon.png
-  files:
-    - out/**
-    - package.json
-    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
-    - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
-    # ConPTY nur einmal: Geladen wird es neben conpty.node in prebuilds/win32-x64.
-    - "!node_modules/node-pty/build/**"
-    # Symbole, Quell-Karten und Tests braucht das Paket nicht.
-    - "!node_modules/**/*.{pdb,map}"
-    - "!node_modules/node-pty/lib/**/*.test.js"
-  # Lizenz der mitgelieferten Schrift und der gebündelten Pakete (Q14).
-  extraResources:
-    - from: build/licenses
-      to: licenses
+  fileOptions:
+    files:
+      - out/**
+      - package.json
+      - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+      - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+      - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
+      # ConPTY nur einmal: Geladen wird es neben conpty.node in prebuilds/win32-x64.
+      - "!node_modules/node-pty/build/**"
+      # Symbole, Quell-Karten und Tests braucht das Paket nicht.
+      - "!node_modules/**/*.{pdb,map}"
+      - "!node_modules/node-pty/lib/**/*.test.js"
+    # Lizenz der mitgelieferten Schrift und der gebündelten Pakete (Q14).
+    extraResources:
+      - from: build/licenses
+        to: licenses
+      # Job-Objekt je Terminal (terminal/25, ADR 0018): der Prebuild, außerhalb des asar-Archivs.
+      # Der Helfer lädt ihn aus resources/job-object (`jobObjectAddon` in win32/pty.ts).
+      - from: native/job-object/prebuilds/win32-x64/job_object.node
+        to: job-object/job_object.node
 # Linux: ein Ordner zum Starten (dist/linux-unpacked/minimap) und ein AppImage.
 # Wie unter Windows die volle Liste, damit nicht das ganze Repository ins Paket kommt.
 linux:
@@ -57,15 +78,16 @@ linux:
   target:
     - target: dir
     - target: AppImage
-  files:
-    - out/**
-    - package.json
-    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
-    - "!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**"
-    - "!node_modules/node-pty/build/**"
-    - "!node_modules/**/*.{pdb,map}"
-    - "!node_modules/node-pty/lib/**/*.test.js"
-  extraResources:
-    - from: build/licenses
-      to: licenses
+  fileOptions:
+    files:
+      - out/**
+      - package.json
+      - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+      - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+      - "!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**"
+      - "!node_modules/node-pty/build/**"
+      - "!node_modules/**/*.{pdb,map}"
+      - "!node_modules/node-pty/lib/**/*.test.js"
+    extraResources:
+      - from: build/licenses
+        to: licenses

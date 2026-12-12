@@ -1,22 +1,25 @@
 /** Übersetzt das Dokument in Knoten und Kanten für Vue Flow; rein, ohne Oberfläche. */
-import type { Edge, Node } from '@vue-flow/core'
+import type { Edge, Node } from '@xyflow/vue'
 import type { CanvasDoc, CanvasEdge, CanvasNode, Side } from '../../../shared/canvas/model'
 import { groupContents, nearestSide } from '../../../shared/canvas/geometry'
 import { MAX_PATH } from '../../../shared/contract/values'
 
 /** So hoch ist eine eingeklappte Gruppe: nur die Kopfzeile. */
-export const COLLAPSED_HEIGHT = 40
+const COLLAPSED_HEIGHT = 40
 
 /** Was eine Kante zum Zeichnen braucht, außer den Anschlusspunkten. */
-export interface CanvasEdgeData {
+export type CanvasEdgeData = {
   edge: CanvasEdge
 }
 
-export interface CanvasNodeData {
+export type CanvasNodeData = {
   node: CanvasNode
 }
 
-export function toFlow(doc: CanvasDoc, opts: { collapsed: Set<string> }): { nodes: Node<CanvasNodeData>[]; edges: Edge<CanvasEdgeData>[] } {
+export function toFlow(
+  doc: CanvasDoc,
+  opts: { collapsed: Set<string> }
+): { nodes: Node<CanvasNodeData>[]; edges: Edge<CanvasEdgeData>[] } {
   const hidden = new Set<string>()
   for (const id of opts.collapsed) for (const inner of groupContents(doc, id)) hidden.add(inner)
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
@@ -97,7 +100,7 @@ export function fitPadding(barsBottom: number): Record<'top' | 'right' | 'bottom
 }
 
 /** Ein Rechteck in Canvas-Koordinaten. */
-export interface Rect {
+interface Rect {
   x: number
   y: number
   width: number
@@ -117,17 +120,54 @@ export function visiblePaths(nodes: Node<CanvasNodeData>[], view: Rect | undefin
     if (flowNode.hidden) continue
     const n = flowNode.data?.node
     if (!n) continue
-    const path = n.type === 'file' ? n.file : n.type === 'group' ? n.background : undefined
+    const path = pathOf(n)
     if (!path || path.length > MAX_PATH) continue
-    if (view) {
-      const outside =
-        n.x + n.width < view.x - view.width ||
-        n.x > view.x + 2 * view.width ||
-        n.y + n.height < view.y - view.height ||
-        n.y > view.y + 2 * view.height
-      if (outside) continue
-    }
+    if (view && outside(n, view)) continue
     paths.add(path)
   }
   return [...paths]
+}
+
+/** Die Gruppen, die eingeklappt sind. */
+export function collapsedGroups(doc: CanvasDoc | undefined): Set<string> {
+  return new Set((doc?.nodes ?? []).filter((n) => n.type === 'group' && n.collapsed).map((n) => n.id))
+}
+
+/**
+ * Vue Flow hält die Auswahl in den Knoten und Kanten selbst; was neu aus dem Dokument kommt, übernimmt sie.
+ * Ohne Auswahl gilt `next` unverändert.
+ */
+export function keepSelected<T extends { id: string; selected?: boolean }>(next: T[], current: T[]): T[] {
+  const selected = new Set(current.filter((item) => item.selected).map((item) => item.id))
+  return selected.size === 0 ? next : next.map((item) => (selected.has(item.id) ? { ...item, selected: true } : item))
+}
+
+/**
+ * Der sichtbare Ausschnitt in Canvas-Koordinaten aus Verschiebung, Zoom und Größe der Fläche;
+ * `undefined`, solange die Fläche nicht gemessen ist.
+ */
+export function viewRect(
+  viewport: { x: number; y: number; zoom: number },
+  size: { width: number; height: number }
+): Rect | undefined {
+  const { x, y, zoom } = viewport
+  const { width, height } = size
+  if (!(width > 0 && height > 0 && zoom > 0)) return undefined
+  return { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom }
+}
+
+/** Die Datei, die ein Knoten zeigt: bei Dateiknoten die Datei, bei Gruppen der Hintergrund. */
+function pathOf(n: CanvasNode): string | undefined {
+  if (n.type === 'file') return n.file
+  return n.type === 'group' ? n.background : undefined
+}
+
+/** Liegt der Knoten ganz außerhalb des Ausschnitts samt einer Ausschnittbreite und -höhe Rand ringsum? */
+function outside(n: CanvasNode, view: Rect): boolean {
+  return (
+    n.x + n.width < view.x - view.width ||
+    n.x > view.x + 2 * view.width ||
+    n.y + n.height < view.y - view.height ||
+    n.y > view.y + 2 * view.height
+  )
 }

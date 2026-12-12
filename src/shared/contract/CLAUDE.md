@@ -1,0 +1,24 @@
+# Vertrag zwischen Oberfläche und Hauptprozess: Regeln und Fallen
+
+Schritt für Schritt: [docs/howto/anfrage-oder-ereignis.md](../../../docs/howto/anfrage-oder-ereignis.md) (Anfrage, Nachricht, Ereignis, neuer Bereich, Tests). Gründe: [ADR 0002](../../../docs/adr/0002-valibot-fuer-den-ipc-vertrag.md), [ADR 0014](../../../docs/adr/0014-ausgaben-und-ereignisse-als-schemas.md), [ADR 0015](../../../docs/adr/0015-hauptprozess-als-duenne-schicht.md). Lage im Ganzen: [docs/architecture.md](../../../docs/architecture.md).
+
+## Anfrage, Nachricht oder Ereignis
+
+Die Regel steht im Kopf von `src/shared/contract/define.ts`; nicht abweichen, nicht hier wiederholen. Kurz zur Wahl: Zeigt die Oberfläche das Ergebnis oder wartet darauf, ist es eine Anfrage. Falle: `explorer.showMenu` war einmal Anfrage und zweimal Nachricht; seit dem Aufräumen gilt eine Art je Fall. Quelle: Commit `f19a88f2`, `.scratch/technik/issues/127-vertrag-aufraeumen.md`.
+
+## Regeln für Änderungen
+
+- `src/shared/contract/` importiert nur aus `src/shared`. Kein Node, kein Electron (siehe Tabelle in `docs/architecture.md`).
+- Jede Eingabe hat Grenzen (`v.maxLength`, `v.maxItems` …), jedes Ergebnis und Ereignis einen Aufbau. Eingaben prüft der Router immer, auch im ausgelieferten Build (ADR 0002). Steht der Typ in `src/shared`, bindet `schemaOf<T>()` das Schema daran, nie `v.GenericSchema<T>` (das ließe ein Feld still fallen).
+- `v.object`, nie `v.strictObject`: Der Router gibt dem Handler nur die Felder des Schemas; ein Feld zu viel darf nicht scheitern. Quelle: ADR 0014, Ticket `.scratch/technik/issues/125-ausgaben-und-ereignisse-als-schemas.md` (eine Stelle blieb zunächst `strictObject`, das Review holte sie zurück).
+- Kanalname `bereich.eintrag`, beide in kebab-case und einmalig; `tests/unit/shared/contract/channels.test.ts` prüft das.
+- Nichts je Eintrag außerhalb des Vertrags: `createApi` (`client.ts`), `MinimapApi` (`index.ts`), die Fake-API und das Manifest entstehen in einer Schleife über `contract` (technik/172). Keine Liste von Einträgen an zweiter Stelle; wer alle braucht, nimmt `contractEntries` aus `index.ts`.
+- Route je Bereich mit `router.area(bereich, { name: handler })`: Ein Eintrag ohne Handler scheitert beim Übersetzen (Probe in technik/172).
+- Ändert ein Eintrag nichts im Backend (liest, oder bedient nur das Fenster und seine Fläche), bekommt er `reads: true`. Nur diese darf eine Komponente rufen; `eslint.config.js` (`componentApi`) und `tests/lint/komponenten-ohne-schreiben.test.ts` lesen die Marke. Ohne Marke gilt er als ändernd.
+- Ereignis je Session: `event(kanal, schema, { key: 'sessionId' })`; der Client ordnet nach dem Feld zu (`by-key.ts`), je Wert gilt die letzte Anmeldung.
+- Was der Transport zusagt (sofortiges Anmelden, geordnete Leitung, Fehlerform): Kommentar an `Transport`, Quelle `.scratch/technik/issues/116-transport-zusagen-fehlerform-konformitaet.md`.
+
+## Bekannte Fallen
+
+- **Ein falsches Ergebnis oder Ereignis fällt im ausgelieferten Build nicht auf.** Geprüft wird es im Fake-Transport, in Vitest (`checkOutgoing` in `src/main/page/outgoing.ts` wirft), im Entwicklungs-Build (Protokoll, die Nachricht geht trotzdem hinaus) und im E2E-Build (Protokoll; `tests/e2e/run.mjs` lässt die Stufe scheitern). Route im Test über `tests/support/route-harness.ts`, Ereignis mit `api.emit(…)` in einem Test der Oberfläche. Quelle: ADR 0014, Ticket 125 (Commit `57c4cb33`), technik/171.
+- **Fehler als Daten, nicht als Text.** Ein Dateifehler geht als `{ reason, entry }` über den Vertrag (`fileProblemFields` in `values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems; die Oberfläche übersetzt ihn mit `fileProblemText` (`src/shared/file-problem.ts`). Ein neuer Eintrag mit Fehlerfall liefert einen Grund, keinen Satz. Muster in `docs/architecture.md`, Abschnitt „Fehler und Ergebnisse“. Quelle: `.scratch/technik/issues/164-fehler-von-anfragen.md`, Review `docs/review/foundation-review-2.md` 3.5.

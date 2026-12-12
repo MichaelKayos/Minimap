@@ -1,0 +1,91 @@
+/** Anfragen der Einrichtung eines Ordners (setup-onboarding/01). */
+import type { AbsolutePath } from '../../../shared/brands'
+import { setup } from '../../../shared/contract/setup'
+import type { Language } from '../../../shared/i18n'
+import { processLanguage } from '../../../shared/i18n/current'
+import type { SetupStatus } from '../../../shared/setup/model'
+import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
+import type { AppFiles } from '../../host'
+import type { Settings } from '../../settings'
+import type { Logger } from '../../ports/logger'
+import { sessionTemplateSeeder, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
+import type { WindowRegistry } from '../../ports/window-registry'
+import { publish } from '../../page/publish'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { AppRouter } from '../sender'
+import type { Disposable } from '../../ports/disposable'
+import { environmentPathIn } from './window'
+
+/**
+ * Die Ordner, für die der Hinweis ausgeblendet ist, und die, denen der Dialog
+ * schon einmal von selbst angeboten wurde (setup-onboarding/02), stehen in den
+ * Einstellungen der App, nie im Ordner selbst.
+ */
+type FolderKey = 'setupHintDismissed' | 'setupOffered'
+
+/** Was die Routen der Einrichtung brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+export interface SetupParts {
+  files: EnvironmentFiles
+  settings: Pick<Settings, 'get' | 'set'>
+  appFiles: Pick<AppFiles, 'file' | 'info'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
+  log: Pick<Logger, 'error'>
+}
+
+/** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
+function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, environmentPath: AbsolutePath): void {
+  const folders = settings.get(key)
+  if (!folders.includes(environmentPath)) settings.set(key, [...folders, environmentPath])
+}
+
+/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
+const context = ({ files, appFiles }: SetupParts, language: Language = processLanguage()): SetupContext => ({
+  userTemplatePath: (name) => appFiles.file(USER_SETUP_TEMPLATES_FOLDER, name),
+  appVersion: appFiles.info().version,
+  language,
+  sessionTemplates: sessionTemplateSeeder(files, language)
+})
+
+async function statusOf(parts: SetupParts, environmentPath: AbsolutePath): Promise<SetupStatus> {
+  const state = await setupState(parts.files, environmentPath)
+  return {
+    configured: state.configured,
+    hintDismissed: parts.settings.get('setupHintDismissed').includes(environmentPath),
+    // `setupAutoOffer` aus: Der Dialog geht nie von selbst auf.
+    offered: !parts.settings.get('setupAutoOffer') || parts.settings.get('setupOffered').includes(environmentPath)
+  }
+}
+
+/** Alle Fenster der Umgebung bekommen den neuen Stand. */
+async function publishStatus(parts: SetupParts, environmentPath: AbsolutePath): Promise<void> {
+  const status = await statusOf(parts, environmentPath)
+  for (const { environment, page: contents } of parts.registry.environmentPages()) {
+    if (environment.path === environmentPath) publish(contents, setup.statusChanged, status)
+  }
+}
+
+export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
+  const { files } = parts
+  const environmentPathOf = environmentPathIn(parts.registry)
+  return router.area(setup, {
+    status: (_input, sender) => statusOf(parts, environmentPathOf(sender)),
+    plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
+    run: async ({ root, language }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await runSetup(files, environmentPath, root, context(parts, language))
+      if (result.kind === 'failed')
+        parts.log.error(
+          'setup.run',
+          new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
+        )
+      await publishStatus(parts, environmentPath)
+      return result
+    },
+    dismissHint: (_input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      addFolder(parts, 'setupHintDismissed', environmentPath)
+      void publishStatus(parts, environmentPath)
+    },
+    markOffered: (_input, sender) => addFolder(parts, 'setupOffered', environmentPathOf(sender))
+  })
+}

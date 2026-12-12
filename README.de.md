@@ -45,7 +45,7 @@ Die Oberfläche gibt es auf Deutsch und Englisch. Ohne Wahl folgt sie der Sprach
 
 ## Stand und Details
 
-Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scratch/` in sieben Bereichen, jeder mit eigenem Board; die bisherigen Pläne stehen als Spezifikationen in dem Bereich, zu dem sie gehören.
+Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scratch/`, aufgeteilt in Bereiche, jeder mit eigenem Board; die bisherigen Pläne stehen als Spezifikationen in dem Bereich, zu dem sie gehören.
 
 | Bereich | Worum es geht | Pläne darin | Offen |
 | --- | --- | --- | --- |
@@ -54,7 +54,8 @@ Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scr
 | [Dateien und Vorschau](.scratch/dateien/spec.md) | Explorer, Suche, Vorschau, Bearbeiten | [HTML-Vorschau](.scratch/dateien/specs/html-vorschau.md), [Markdown in ganzer Breite](.scratch/dateien/specs/markdown-breite.md) | 8: die HTML-Vorschau, abgenommen und **noch nicht gebaut**, und der überarbeitete Explorer (`ready-for-agent`), zwei wacklige Tests (zu sichten) |
 | [Workflow-Board](.scratch/workflow-board/spec.md) | Features und Kanban-Board für Markdown-Tickets; Vorlage ist der [Clickdummy](docs/clickdummy.html) | [Workflow-Board](.scratch/workflow-board/specs/ai-workflow.md) | 3: Prüfungen unter Windows und macOS durch einen Menschen, ein wackliger E2E-Fall (zu sichten), was dich braucht, im ganzen Workflow (`ready-for-agent`) |
 | [App-Rahmen](.scratch/app-rahmen/spec.md) | Startseite, Fenster, Menüs, Tastatur, Sprache, Barrierefreiheit, Statusleiste | [Mehrsprachigkeit](.scratch/app-rahmen/specs/i18n.md) | 4: Abnahme der Sprache, Ziehen aus dem Explorer, Kontrastmodus, die überarbeitete Startseite (`ready-for-agent`) |
-| [Integrationen](.scratch/integrationen/spec.md) | Was Minimap von Werkzeugen außerhalb liest oder an sie gibt, bisher Git | [Git-Branch in der Statusleiste](.scratch/integrationen/specs/git-branch.md) | 4: Branch live und Ordner aus Git klonen (`ready-for-agent`), ein wackliger Unit-Test und der Git-Stand im Dateibaum (zu sichten) |
+| [Git](.scratch/git/spec.md) (Epic Integrations) | Was Minimap aus Git liest und mit Git tut | [Git-Branch in der Statusleiste](.scratch/git/specs/git-branch.md) | 4: Branch live und Ordner aus Git klonen (`ready-for-agent`), ein wackliger Unit-Test und der Git-Stand im Dateibaum (zu sichten) |
+| [GitHub](.scratch/github/spec.md) (Epic Integrations) | Geplant: Pull Requests, CI-Status und Issues von GitHub | – | 1: Umfang klären (Grilling, zu sichten) |
 | [Technik](.scratch/technik/spec.md) | Architektur, Tests, CI, Paket, Robustheit | [Architektur](.scratch/technik/specs/architektur.md) ([Review-Plan](docs/review/spec.md)), [Feinschliff](.scratch/technik/specs/feinschliff.md) ([Review](.scratch/technik/specs/feinschliff-review.md), [Abschluss](.scratch/technik/specs/feinschliff-abschluss.md)), [Nachlauf](.scratch/technik/specs/nachlauf.md) | 16: CI (siehe unten), Prüfungen auf einem Mac, das Paket aus dem Explorer, zwei scheiternde Tests (zu sichten); die Windows- und die macOS-Abnahme bündeln jede Prüfung von Hand in je einer Sitzung (`technik/35`, `technik/36`); Linux: Stufe der Unterstützung, E2E und CI, Paket und Abnahme (`technik/37` bis `41`) |
 
 Jedes Ticket nennt unter `**Früher:**` seine Nummer von vor der Einteilung in Bereiche, etwa `feinschliff/24`. Was in einem Ticket offen ist und warum, steht in seinen Kommentaren. `ready-for-human` heißt: Es fehlt nur noch, was ein Mensch, ein Mac oder der Besitzer des Repositorys tun muss; die Zeile mit dem Status sagt, wer was.
@@ -65,7 +66,7 @@ Die Begriffe erklärt das [Glossar](GLOSSARY.md). Was die App heute kann, beschr
 
 ## Lokal starten
 
-Du brauchst Node.js 24 und ein lokal installiertes Claude Code mit `claude agents` und `claude attach`. Unter Windows sucht Minimap im `PATH` und in `%USERPROFILE%\.local\bin` nach `claude.exe` oder `claude.cmd`. Eine `claude.cmd`, wie sie eine Installation über npm anlegt, startet Minimap nicht über `cmd.exe`, sondern liest daraus das Ziel und startet das direkt. Unter macOS fragt Minimap einmal die Login-Shell, wo `claude` liegt; änderst du dort etwas, wirkt es nach **Erneut prüfen** oder einem Neustart der App. Melde dich bei Claude Code im Terminal an, wenn du dort noch kein Konto verbunden hast. [Claude Code installieren](https://code.claude.com/docs/en/setup#install-claude-code)
+Du brauchst Node.js 24 oder 26 und ein lokal installiertes Claude Code mit `claude agents` und `claude attach`. Unter Windows sucht Minimap im `PATH` und in `%USERPROFILE%\.local\bin` nach `claude.exe` oder `claude.cmd`. Eine `claude.cmd`, wie sie eine Installation über npm anlegt, startet Minimap nicht über `cmd.exe`, sondern liest daraus das Ziel und startet das direkt. Unter macOS fragt Minimap einmal die Login-Shell, wo `claude` liegt; änderst du dort etwas, wirkt es nach **Erneut prüfen** oder einem Neustart der App. Melde dich bei Claude Code im Terminal an, wenn du dort noch kein Konto verbunden hast. [Claude Code installieren](https://code.claude.com/docs/en/setup#install-claude-code)
 
 ```sh
 npm ci
@@ -117,7 +118,7 @@ Die Screenshots zeigen das fiktive Projekt Nordlicht im Electron-Testbuild.
 
 ## Automatisiert testen
 
-Mit Node.js 24 im Projektordner ausführen.
+Mit Node.js 24 oder 26 im Projektordner ausführen.
 
 ```sh
 npm ci
@@ -126,8 +127,8 @@ npm run test:e2e
 npm run screenshots
 ```
 
-`npm run test:e2e` prüft die wichtigsten Abläufe in Electron mit synthetischen Daten. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Testlauf. Werkzeugvergleich, CI und weitere Testfälle stehen in der [Electron-Testdokumentation](docs/electron-testing.md).
-`npm run check` prüft Abhängigkeiten, Typen, ESLint und die Unit-Tests und nennt am Ende die übersprungenen Tests mit Grund. Weil CI nicht läuft, ist das der Ersatz. `npm run check:full` hängt E2E, `build:win` mit Paketprüfung und einen Start der paketierten App an (nur Windows). `npm run test:e2e` prüft die Abläufe in Electron in vier Stufen: mit nachgebauter Plattform, mit echter Plattform und nachgebautem `claude`, und zweimal für die Sprache. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Lauf der ersten Stufe. Stufen, Werkzeuge und CI beschreibt die [Electron-Testdokumentation](docs/electron-testing.md).
+`npm run test:e2e` prüft die wichtigsten Abläufe in Electron mit synthetischen Daten. `npm run screenshots` aktualisiert die sechs Bilder in `docs/screenshots/` nach einem erfolgreichen Testlauf. Werkzeugvergleich, CI und weitere Testfälle stehen in der [Electron-Testdokumentation](docs/electron-testing.md).
+`npm run check` prüft Abhängigkeiten, Formatierung, Typen, oxlint und ESLint, die Unit-Tests (vier Vitest-Projekte: `node`, `lint`, `dom`, `ssr`), einen Build mit dem Budget des Einstiegs (`npm run budget`) und fallow und nennt nach den Unit-Tests die übersprungenen Tests mit Grund. fallow bricht ab bei totem Code, Import-Zyklen und verletzten Grenzen der Architektur; Duplikate, Komplexität und CRAP berichtet es nur. CI führt dieselben Prüfungen bei jedem Pull Request unter macOS und Windows aus. `npm run check:full` hängt E2E an und baut, prüft und startet dann das Paket des Systems, auf dem es läuft: unter Windows `build:win` mit `scripts/package/check-win-package.mjs` und `scripts/package/smoke-win-package.mjs`, unter Linux `build:linux` mit `scripts/package/check-linux-package.mjs` und `scripts/package/smoke-linux-package.mjs` (braucht eine Anzeige oder `xvfb-run`). Unter macOS fällt der Paketschritt vorerst weg (`technik/45`). `npm run test:e2e` prüft die Abläufe in Electron in vier Stufen: mit nachgebauter Plattform, mit echter Plattform und nachgebautem `claude`, und zweimal für die Sprache. `npm run screenshots` aktualisiert die sechs Bilder in `docs/screenshots/` nach einem erfolgreichen Lauf der ersten Stufe. Stufen, Werkzeuge und CI beschreibt die [Electron-Testdokumentation](docs/electron-testing.md).
 
 ## Lizenz und Hinweise
 

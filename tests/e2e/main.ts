@@ -1,9 +1,0 @@
-// E2E-Einstieg: derselbe Zusammenbau wie in src/main/index.ts, mit Ersatz für
-// die Plattform. Das Profil muss vor app.whenReady() gesetzt sein.
-import './profile'
-import { claudeData } from '../../src/main/adapters/claude-data'
-import { compose } from '../../src/main/app/compose'
-import { logger } from '../../src/main/logger'
-import { platform } from '../fakes/platform'
-
-compose({ platform, claudeData: claudeData(platform, logger) })

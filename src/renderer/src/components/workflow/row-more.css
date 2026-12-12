@@ -1,0 +1,24 @@
+/*
+ * Der ⋯-Knopf neben einer Zeile des Boards (`EpicRow`, `FeatureRows`): neben
+ * der Zeile, nicht darin (kein Knopf im Knopf). Die Höhe setzt die Komponente.
+ */
+.row-more {
+  position: absolute;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.row-more:hover,
+.row-more.open {
+  color: var(--text);
+  background: var(--selected);
+}

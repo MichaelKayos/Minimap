@@ -1,173 +1,380 @@
 /**
  * Beobachtet je Fenster den Basisordner seiner Umgebung und meldet bei jeder
- * Änderung den neuen Stand aller Features und Tickets.
+ * Änderung den neuen Stand aller Features und Tickets. Dazu denselben
+ * Basisordner in jedem aktiven Worktree (worktree-management/12), die
+ * Workflow-Konfiguration im Repository und die Ordner der Session-Vorlagen.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { join } from 'node:path'
-import { watch, type FSWatcher } from 'chokidar'
-import type { WebContents } from 'electron'
+import type { EnvironmentFiles } from '../ports/environment-files'
+import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
+import type { Page } from '../ports/page'
+import { collect, type Collector } from '../../shared/util/collect'
+import { follow } from '../../shared/util/follow'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
-import { publish } from '../ipc/publish'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { logError } from '../logger'
-import { readWorkflow, resolveRoot } from './read'
+import { publish } from '../page/publish'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
+import type { Logger } from '../ports/logger'
+import { resolveRoot, type ReadWorkflow } from './read'
+import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
+import { sameWorkflow } from './same-workflow'
+import { readBoard, type BoardWorktreesOf } from './worktree-board'
+import { gitFolder } from '../../shared/git/worktrees'
 
 /** So lange sammelt die App Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 120
-/** Gibt es den Basisordner nicht, sieht die App so oft nach, ob er entstanden ist. */
-const RETRY_MS = 2_000
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
-/** Wer erfährt, dass sich `.scratch/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
-let repoConfigListener: ((environmentPath: string, contents: WebContents) => void) | undefined
+type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
 
-export function onRepoConfigChange(listener: (environmentPath: string, contents: WebContents) => void): void {
-  repoConfigListener = listener
+/**
+ * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (technik/170).
+ * `repoConfigListener`: Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat
+ * (workflow-board/41). `templateWatch`: Wer erfährt, dass sich die Vorlagen einer Umgebung geändert haben
+ * (session-templates/03), und wo die lokalen liegen; ohne Anmeldung beobachtet die App keine Vorlagen.
+ * `localTemplateWatches`: Der lokale Vorlagenordner ist für alle Fenster derselbe: ein Wächter, solange ihn ein
+ * Fenster braucht, je Ordner die Fenster, die von einer Änderung erfahren.
+ */
+interface SharedWatch {
+  repoConfigListener: ChangeListener | undefined
+  templateWatch: { localFolder: string; listener: ChangeListener } | undefined
+  readonly localTemplateWatches: Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>
 }
 
-class WorkflowOfWindow implements Disposable {
-  private watcher?: FSWatcher | undefined
-  /** Beobachtet `.scratch/workflow.json` der Umgebung, auch bevor es sie gibt. */
-  private configWatcher?: FSWatcher | undefined
-  private configEnvironment?: string | undefined
-  private configTimer?: NodeJS.Timeout | undefined
-  private timer?: NodeJS.Timeout | undefined
-  private retry?: NodeJS.Timeout | undefined
-  private reading = false
-  private stale = false
-  private closed = false
-  private sent?: string | undefined
-  private key = ''
-  /** Zählt Änderungen. Ein Lesen, das eine neuere überholt hat, meldet nichts: Sein Stand ist alt. */
-  private changes = 0
-  /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
-  private sentAt = 0
+function watchLocalTemplates(
+  shared: SharedWatch,
+  folder: string,
+  changed: () => void,
+  watcher: FileWatcher,
+  log: Pick<Logger, 'error'>
+): TemplateFolderWatch {
+  let local = shared.localTemplateWatches.get(folder)
+  if (!local) {
+    const listeners = new Set<() => void>()
+    const watch = watchTemplateFolder(
+      folder,
+      () => {
+        for (const listener of listeners) listener()
+      },
+      log,
+      watcher
+    )
+    local = { watch, listeners }
+    shared.localTemplateWatches.set(folder, local)
+  }
+  const { listeners, watch } = local
+  listeners.add(changed)
+  return {
+    close(): void {
+      if (!listeners.delete(changed) || listeners.size > 0) return
+      watch.close()
+      shared.localTemplateWatches.delete(folder)
+    }
+  }
+}
 
-  constructor(private readonly contents: WebContents) {}
+/** `touched` und `rescan` heißen: Es kann sich etwas geändert haben. Fehler stehen nur im Protokoll. */
+const changedOn =
+  (path: string, changed: () => void, log: Pick<Logger, 'error'>) =>
+  (event: WatchEvent): void => {
+    if (event.kind === 'error') log.error(`Beobachten von ${path}`, event.message)
+    else if (event.kind !== 'ready') changed()
+  }
+
+class WorkflowOfWindow implements Disposable {
+  private watcher?: FileWatch | undefined
+  /** Beobachtet `.minimap/workflow.json` der Umgebung, auch bevor es sie gibt. */
+  private configWatcher?: FileWatch | undefined
+  private configEnvironment?: string | undefined
+  private configCollector?: Collector | undefined
+  /** Beobachten `.minimap/templates/` der Umgebung und die lokalen Vorlagen. */
+  private templateWatchers: TemplateFolderWatch[] = []
+  private templatesEnvironment?: string | undefined
+  private closed = false
+  private key = ''
+  /** Je aktivem Worktree der Wächter seines Basisordners; `undefined`, solange er aufgelöst wird. */
+  private readonly worktreeWatchers = new Map<string, FileWatch | undefined>()
+  /** Was `key` nennt: die Umgebung und der Basisordner. */
+  private shown: { environmentPath: AbsolutePath; root: string } | undefined
+  /**
+   * Lesen, Sammeln und Melden (`follow`). Ein Lesen, das eine neuere Änderung
+   * überholt hat, meldet nichts: Sein Stand ist alt. Ändert sich ständig etwas,
+   * geht spätestens nach `HOLD_MS` doch einer. Der Zähler gilt je Fenster (technik/149).
+   */
+  private readonly snapshot = follow<WorkflowSnapshot>({
+    read: () => this.read(),
+    same: sameWorkflow,
+    publish: (snapshot, revision) => {
+      if (!this.contents.isDestroyed()) publish(this.contents, workflow.snapshot, { ...snapshot, revision })
+    },
+    collectMs: COLLECT_MS,
+    holdMs: HOLD_MS,
+    failed: (error) => this.log.error('Workflow melden', error)
+  })
+
+  private readonly contents: Page
+  private readonly files: EnvironmentFiles
+  private readonly fileWatcher: FileWatcher
+  private readonly log: Pick<Logger, 'error'>
+  private readonly shared: SharedWatch
+  private readonly readWorkflow: ReadWorkflow
+  private readonly worktreesOf: BoardWorktreesOf
+  private readonly disposed: () => void
+  constructor(
+    contents: Page,
+    { files, watcher, log, readWorkflow, worktreesOf }: BoardWatchParts,
+    shared: SharedWatch,
+    disposed: () => void
+  ) {
+    this.contents = contents
+    this.files = files
+    this.fileWatcher = watcher
+    this.log = log
+    this.shared = shared
+    this.readWorkflow = readWorkflow
+    this.worktreesOf = worktreesOf ?? (() => [])
+    this.disposed = disposed
+  }
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
-  show(environmentPath: string, root: string): void {
+  show(environmentPath: AbsolutePath, root: string): void {
     this.watchConfig(environmentPath)
+    this.watchTemplates(environmentPath)
     const key = `${environmentPath}\0${root}`
     if (key === this.key) {
       this.schedule()
       return
     }
     this.key = key
-    this.sent = undefined
+    this.shown = { environmentPath, root }
+    this.snapshot.forget()
     this.restart(environmentPath, root)
   }
 
   /** Die Datei bleibt beobachtet, solange das Fenster dieselbe Umgebung zeigt, auch wenn der Basisordner wechselt. */
-  private watchConfig(environmentPath: string): void {
+  private watchConfig(environmentPath: AbsolutePath): void {
     if (this.configEnvironment === environmentPath || this.closed) return
-    void this.configWatcher?.close()
+    this.configWatcher?.close()
+    this.configCollector?.cancel()
     this.configEnvironment = environmentPath
-    this.configWatcher = watch(join(environmentPath, ...REPO_CONFIG_PATH.split('/')), { ignoreInitial: true, followSymlinks: false, atomic: false })
-    this.configWatcher
-      .on('all', () => {
-        clearTimeout(this.configTimer)
-        this.configTimer = setTimeout(() => {
-          if (!this.closed && !this.contents.isDestroyed()) repoConfigListener?.(environmentPath, this.contents)
-        }, COLLECT_MS)
-      })
-      .on('error', (error) => logError(`Beobachten von ${REPO_CONFIG_PATH} in ${environmentPath}`, error))
+    const configCollector = collect(
+      COLLECT_MS,
+      () => {
+        if (!this.closed && !this.contents.isDestroyed())
+          this.shared.repoConfigListener?.(environmentPath, this.contents)
+      },
+      { restart: true }
+    )
+    this.configCollector = configCollector
+    this.configWatcher = this.fileWatcher.watch(
+      join(environmentPath, ...REPO_CONFIG_PATH.split('/')),
+      { depth: 0 },
+      changedOn(`${REPO_CONFIG_PATH} in ${environmentPath}`, () => configCollector.touch(), this.log)
+    )
+  }
+
+  /** Die Vorlagen bleiben beobachtet, solange das Fenster dieselbe Umgebung zeigt. */
+  private watchTemplates(environmentPath: AbsolutePath): void {
+    const { templateWatch } = this.shared
+    if (!templateWatch || this.templatesEnvironment === environmentPath || this.closed) return
+    for (const watcher of this.templateWatchers) watcher.close()
+    this.templatesEnvironment = environmentPath
+    const { localFolder, listener } = templateWatch
+    const changed = (): void => {
+      if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
+    }
+    this.templateWatchers = [
+      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, this.fileWatcher),
+      watchLocalTemplates(this.shared, localFolder, changed, this.fileWatcher, this.log)
+    ]
   }
 
   /** Neuer Wächter für denselben Ordner. Ein unveränderter Stand geht nicht noch einmal ans Fenster. */
-  private restart(environmentPath: string, root: string): void {
-    void this.watcher?.close()
+  private restart(environmentPath: AbsolutePath, root: string): void {
+    this.watcher?.close()
     this.watcher = undefined
-    clearTimeout(this.retry)
+    this.closeWorktreeWatchers()
     void this.start(environmentPath, root)
   }
 
-  private async start(environmentPath: string, root: string): Promise<void> {
+  /** Die aktiven Worktrees dieser Umgebung haben sich geändert: Wächter angleichen und neu lesen. */
+  worktreesChanged(environmentPath: string): void {
+    if (this.closed || !this.shown || this.shown.environmentPath !== environmentPath) return
+    this.watchWorktrees(this.shown.environmentPath, this.shown.root)
+    this.schedule()
+  }
+
+  /**
+   * Ein Wächter je aktivem Worktree für seinen Basisordner, wie beim Hauptordner (Tiefe 2). Fehlt der
+   * Basisordner dort oder führt er hinaus, beobachtet die App ihn nicht; gelesen wird er trotzdem.
+   */
+  private watchWorktrees(environmentPath: AbsolutePath, root: string): void {
     const key = this.key
-    const resolved = await resolveRoot(environmentPath, root)
-    if (this.closed || key !== this.key) return
-    if ('path' in resolved) {
-      // Feature-Ordner, `issues/` und die Dateien darin.
-      this.watcher = watch(resolved.path, { depth: 2, ignoreInitial: true, followSymlinks: false, atomic: false })
-      this.watcher
-        .on('all', () => this.schedule())
-        .on('error', (error) => logError(`Beobachten von ${resolved.path}`, error))
+    const active = new Set(this.worktreesOf(environmentPath).map(({ path }) => path))
+    for (const [path, watch] of this.worktreeWatchers) {
+      if (active.has(path)) continue
+      watch?.close()
+      this.worktreeWatchers.delete(path)
     }
-    await this.read()
+    for (const path of active) {
+      if (this.worktreeWatchers.has(path)) continue
+      this.worktreeWatchers.set(path, undefined)
+      void resolveRoot(this.files, gitFolder(path), root).then(
+        (resolved) => {
+          const wanted = !this.closed && key === this.key && this.worktreeWatchers.has(path)
+          if (!wanted || this.worktreeWatchers.get(path)) return
+          // Ohne Basisordner dort: beim nächsten Angleichen noch einmal versuchen.
+          if (!('path' in resolved)) {
+            this.worktreeWatchers.delete(path)
+            return
+          }
+          const target = resolved.path
+          this.worktreeWatchers.set(
+            path,
+            this.fileWatcher.watch(
+              target,
+              { depth: 2 },
+              changedOn(target, () => this.schedule(), this.log)
+            )
+          )
+        },
+        (error: unknown) => {
+          if (key === this.key && this.worktreeWatchers.get(path) === undefined) this.worktreeWatchers.delete(path)
+          this.log.error(`Beobachten des Worktrees ${path}`, error)
+        }
+      )
+    }
+  }
+
+  private closeWorktreeWatchers(): void {
+    for (const watch of this.worktreeWatchers.values()) watch?.close()
+    this.worktreeWatchers.clear()
+  }
+
+  private async start(environmentPath: AbsolutePath, root: string): Promise<void> {
+    const key = this.key
+    const resolved = await resolveRoot(this.files, environmentPath, root)
+    if (this.closed || key !== this.key) return
+    // Ohne Basisordner die Stelle, an der er liegen sollte: Entsteht er, meldet der Wächter das.
+    // Nicht, wenn sie aus der Umgebung hinausführt: Dort beobachtet die App nichts.
+    const watchable = 'path' in resolved || (resolved.problem !== 'invalid' && resolved.problem !== 'outside')
+    const target = 'path' in resolved ? resolved.path : watchable ? join(environmentPath, root) : undefined
+    if (target) {
+      // Feature-Ordner, `issues/` und die Dateien darin.
+      this.watcher = this.fileWatcher.watch(
+        target,
+        { depth: 2 },
+        changedOn(target, () => this.schedule(), this.log)
+      )
+    }
+    this.watchWorktrees(environmentPath, root)
+    await this.snapshot.refresh()
   }
 
   schedule(): void {
     if (this.closed) return
-    this.changes++
-    this.timer ??= setTimeout(() => {
-      this.timer = undefined
-      void this.read()
-    }, COLLECT_MS)
+    this.snapshot.touch()
   }
 
-  /** Immer nur einmal zur Zeit, damit kein alter Stand den neuen überholt. */
-  private async read(): Promise<void> {
-    if (this.reading) {
-      this.stale = true
-      return
-    }
-    this.reading = true
-    const key = this.key
-    const changes = this.changes
-    const [environmentPath = '', root = ''] = key.split('\0')
-    let snapshot: WorkflowSnapshot
+  /** Der Stand des gezeigten Basisordners; nicht lesbar ergibt `unreadable`. */
+  private async read(): Promise<WorkflowSnapshot> {
+    // Gelesen wird erst nach `show`.
+    if (!this.shown) return { root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] }
+    const { environmentPath, root } = this.shown
     try {
-      snapshot = await readWorkflow(environmentPath, root)
+      return await readBoard(
+        this.readWorkflow,
+        this.files,
+        environmentPath,
+        root,
+        this.worktreesOf(environmentPath),
+        this.log
+      )
     } catch (error) {
-      logError(`Workflow lesen in ${environmentPath}`, error)
-      snapshot = { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
-    }
-    this.reading = false
-    if (this.closed) return
-    // Inzwischen geändert, etwa durch ein eigenes Schreiben: Das nächste Lesen meldet den neuen Stand.
-    // Hört das Ändern nicht auf, geht nach `HOLD_MS` trotzdem dieser Stand, damit das Board nicht stehen bleibt.
-    const overtaken = changes !== this.changes && Date.now() - this.sentAt < HOLD_MS
-    if (key === this.key && !overtaken) {
-      const state = JSON.stringify(snapshot)
-      if (state !== this.sent && !this.contents.isDestroyed()) {
-        this.sent = state
-        this.sentAt = Date.now()
-        publish(this.contents, workflow.snapshot, snapshot)
-      }
-      // Ohne Basisordner meldet kein Wächter, wenn er entsteht.
-      clearTimeout(this.retry)
-      if (snapshot.problem) {
-        this.retry = setTimeout(() => {
-          // Neu anfangen: Vielleicht gibt es den Ordner jetzt, dann braucht er einen Wächter.
-          if (key === this.key && !this.closed) this.restart(environmentPath, root)
-        }, RETRY_MS)
-      }
-    }
-    if (this.stale) {
-      this.stale = false
-      this.schedule()
+      this.log.error(`Workflow lesen in ${environmentPath}`, error)
+      return { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
     }
   }
 
   dispose(): void {
     this.closed = true
-    clearTimeout(this.timer)
-    clearTimeout(this.retry)
-    clearTimeout(this.configTimer)
-    void this.watcher?.close()
-    void this.configWatcher?.close()
+    this.snapshot.close()
+    this.configCollector?.cancel()
+    this.watcher?.close()
+    this.configWatcher?.close()
+    this.closeWorktreeWatchers()
+    for (const watcher of this.templateWatchers) watcher.close()
+    this.disposed()
   }
 }
 
-const watchers = new WindowPart<WorkflowOfWindow>()
-
-/** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
-export function showWorkflow(environmentPath: string, root: string, contents: WebContents): void {
-  watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents)).show(environmentPath, root)
+/** Was die Wächter brauchen und woher sie lesen (`createBoardWatch`). */
+interface BoardWatchParts {
+  files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`). */
+  watcher: FileWatcher
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+  readWorkflow: ReadWorkflow
+  /** Die aktiven Worktrees einer Umgebung (worktree-management/12); ohne liest das Board nur den Hauptordner. */
+  worktreesOf?: BoardWorktreesOf | undefined
 }
 
-/** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
-export function refreshWorkflow(contents: WebContents): void {
-  watchers.find(scopeOf(contents))?.schedule()
+/**
+ * Die Wächter des Boards, einer je Fenster, und was sie teilen (Zuhörer, lokaler Vorlagenordner). Der Zusammenbau
+ * baut sie einmal; `onRepoConfigChange` und `onTemplatesChange` melden Zuhörer an diesem Objekt an, nicht am Modul.
+ */
+export function createBoardWatch(parts: BoardWatchParts) {
+  const { scopeOf } = parts
+  const shared: SharedWatch = {
+    repoConfigListener: undefined,
+    templateWatch: undefined,
+    localTemplateWatches: new Map()
+  }
+  const watchers = new WindowPart<WorkflowOfWindow>()
+  /** Alle Wächter, solange ihr Fenster lebt: Eine Änderung der Worktrees trifft die ihrer Umgebung. */
+  const open = new Set<WorkflowOfWindow>()
+  return {
+    /** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
+    showWorkflow(environmentPath: AbsolutePath, root: string, contents: Page): void {
+      watchers
+        .of(scopeOf(contents), () => {
+          const window: WorkflowOfWindow = new WorkflowOfWindow(contents, parts, shared, () => open.delete(window))
+          open.add(window)
+          return window
+        })
+        .show(environmentPath, root)
+    },
+    /** Die aktiven Worktrees der Umgebung haben sich geändert (worktree-management/12): Ihre Fenster lesen neu. */
+    worktreesChanged(environmentPath: string): void {
+      for (const window of open) window.worktreesChanged(environmentPath)
+    },
+    /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
+    refreshWorkflow(contents: Page): void {
+      watchers.find(scopeOf(contents))?.schedule()
+    },
+    /** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
+    onRepoConfigChange(listener: ChangeListener): Disposable {
+      shared.repoConfigListener = listener
+      return {
+        dispose() {
+          if (shared.repoConfigListener === listener) shared.repoConfigListener = undefined
+        }
+      }
+    },
+    onTemplatesChange(localFolder: string, listener: ChangeListener): Disposable {
+      const own = { localFolder, listener }
+      shared.templateWatch = own
+      return {
+        dispose() {
+          if (shared.templateWatch === own) shared.templateWatch = undefined
+        }
+      }
+    }
+  }
 }
+
+export type BoardWatch = ReturnType<typeof createBoardWatch>

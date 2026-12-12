@@ -2,14 +2,15 @@
 description: "Wie und bei welchen Statuswechseln gibt die App Bescheid, wenn eine Session auf den Nutzer wartet, und welche Farben gelten dafür?"
 ---
 
-# Benachrichtigungen, wenn eine Session wartet
+# 05: Benachrichtigungen, wenn eine Session wartet
 
 **Früher:** `session-app/09`
 
 Map: [Session-App](../specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by:
+
+**Type:** grilling
+
+**Status:** resolved
 
 ## Question
 

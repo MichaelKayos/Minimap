@@ -1,0 +1,87 @@
+{
+  "comment": "Aufzeichnungen von `git --no-optional-locks status --porcelain=v2 --branch -z` (git 2.48.1) und was sie bedeuten (ADR 0017). `expected: null`: keine lesbare Ausgabe, nie „sauber“. `paths`: die Pfade, die dieselbe Ausgabe im Worktree nennt (worktree-management/12), relativ zum Worktree mit `/`; ein ganz neuer Ordner als `name/`, bei Umbenennung der neue Name.",
+  "status": [
+    {
+      "name": "leeres Repo ohne Commit",
+      "output": "# branch.oid (initial)\u0000# branch.head main\u0000",
+      "expected": { "changes": 0, "conflicts": 0, "ahead": null, "behind": null }
+    },
+    {
+      "name": "sauber ohne Upstream",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000",
+      "expected": { "changes": 0, "conflicts": 0, "ahead": null, "behind": null }
+    },
+    {
+      "name": "sauber mit Upstream",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000# branch.upstream origin/main\u0000# branch.ab +0 -0\u0000",
+      "expected": { "changes": 0, "conflicts": 0, "ahead": 0, "behind": 0 }
+    },
+    {
+      "name": "vorgemerkt, umbenannt mit Leerzeichen und neu",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000# branch.upstream origin/main\u0000# branch.ab +0 -0\u00001 M. N... 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 93829c7b4af9dfbeea3b31395b042a614d7a190d a.txt\u00002 RM N... 100644 100644 100644 61780798228d17af2d34fce4cfbdf35556832472 61780798228d17af2d34fce4cfbdf35556832472 R100 c d.txt\u0000b.txt\u0000? neu.txt\u0000",
+      "expected": { "changes": 3, "conflicts": 0, "ahead": 0, "behind": 0 }
+    },
+    {
+      "name": "Umbenennung zählt einmal",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000# branch.upstream origin/main\u0000# branch.ab +0 -0\u00002 R. N... 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 78981922613b2afb6025042ff6bd878ac1994e85 R100 umbenannt.txt\u0000a.txt\u0000",
+      "expected": { "changes": 1, "conflicts": 0, "ahead": 0, "behind": 0 }
+    },
+    {
+      "name": "voraus und zurück",
+      "output": "# branch.oid fb9a85a63490d9b5093387ff3f1d52f50dd0122c\u0000# branch.head main\u0000# branch.upstream origin/main\u0000# branch.ab +1 -1\u0000",
+      "expected": { "changes": 0, "conflicts": 0, "ahead": 1, "behind": 1 }
+    },
+    {
+      "name": "ohne Branch (detached)",
+      "output": "# branch.oid fb9a85a63490d9b5093387ff3f1d52f50dd0122c\u0000# branch.head (detached)\u0000",
+      "expected": { "changes": 0, "conflicts": 0, "ahead": null, "behind": null }
+    },
+    {
+      "name": "Konflikt mitten im Rebase",
+      "output": "# branch.oid 33ec906a5cd5c9a5b0efada0cab17b1b73b4f54b\u0000# branch.head (detached)\u0000u UU N... 100644 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 f7d55cf9a84e9ea95e8db2b6264e5a5db85d22ad ae9304576a6ec3419b231b2b9c8e33a06f97f9fb a.txt\u0000",
+      "expected": { "changes": 0, "conflicts": 1, "ahead": null, "behind": null }
+    },
+    { "name": "leere Ausgabe", "output": "", "expected": null },
+    { "name": "Meldung statt Ausgabe", "output": "fatal: not a git repository (or any of the parent directories): .git\n", "expected": null },
+    { "name": "Format ohne -z oder v1", "output": "## main\n M a.txt\n", "expected": null }
+  ],
+  "paths": [
+    {
+      "name": "vorgemerkt, umbenannt mit Leerzeichen und neu",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u00001 M. N... 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 93829c7b4af9dfbeea3b31395b042a614d7a190d a.txt\u00002 RM N... 100644 100644 100644 61780798228d17af2d34fce4cfbdf35556832472 61780798228d17af2d34fce4cfbdf35556832472 R100 c d.txt\u0000b.txt\u0000? neu.txt\u0000",
+      "expected": ["a.txt", "c d.txt", "neu.txt"]
+    },
+    {
+      "name": "Ticket geändert, neuer Ordner eines Features",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head minimap/board/feature\u00001 .M N... 100644 100644 100644 7898192261 7898192261 .scratch/board/issues/04-liste.md\u0000? .scratch/neu/\u0000",
+      "expected": [".scratch/board/issues/04-liste.md", ".scratch/neu/"]
+    },
+    {
+      "name": "Konflikt und ignorierte Datei",
+      "output": "# branch.oid 33ec906a5cd5c9a5b0efada0cab17b1b73b4f54b\u0000# branch.head (detached)\u0000u UU N... 100644 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 f7d55cf9a84e9ea95e8db2b6264e5a5db85d22ad ae9304576a6ec3419b231b2b9c8e33a06f97f9fb a b.txt\u0000! .env\u0000",
+      "expected": ["a b.txt"]
+    },
+    { "name": "sauber", "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000", "expected": [] },
+    { "name": "keine lesbare Ausgabe", "output": "## main\n M a.txt\n", "expected": null }
+  ],
+  "operations": [
+    { "name": "keine", "present": [], "expected": null },
+    { "name": "Rebase mit Konflikt", "present": ["rebase-merge", "REBASE_HEAD", "AUTO_MERGE", "ORIG_HEAD"], "expected": "rebase" },
+    { "name": "Rebase über am", "present": ["rebase-apply"], "expected": "rebase" },
+    { "name": "Rebase vor Cherry-pick", "present": ["CHERRY_PICK_HEAD", "rebase-merge"], "expected": "rebase" },
+    { "name": "Merge", "present": ["MERGE_HEAD", "MERGE_MSG"], "expected": "merge" },
+    { "name": "Cherry-pick", "present": ["CHERRY_PICK_HEAD"], "expected": "cherry-pick" },
+    { "name": "Revert", "present": ["REVERT_HEAD"], "expected": "revert" },
+    { "name": "Bisect", "present": ["BISECT_LOG"], "expected": "bisect" }
+  ],
+  "versions": [
+    { "output": "git version 2.48.1.windows.1\n", "suffices": true },
+    { "output": "git version 2.39.5 (Apple Git-154)\n", "suffices": true },
+    { "output": "git version 2.17.0\n", "suffices": true },
+    { "output": "git version 2.16.4\n", "suffices": false },
+    { "output": "git version 1.9.1\n", "suffices": false },
+    { "output": "git version 3.0.0\n", "suffices": true },
+    { "output": "xcrun: error: invalid active developer path\n", "suffices": false },
+    { "output": "", "suffices": false }
+  ]
+}

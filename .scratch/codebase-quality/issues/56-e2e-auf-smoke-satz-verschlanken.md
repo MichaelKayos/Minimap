@@ -1,0 +1,54 @@
+# 56: E2E-Suite auf den Smoke-Satz verschlanken
+
+**What to build:** Die Playwright-Suite prüft je Nutzerreise einen Fall im echten Fenster (Smoke-Satz im Bericht) plus wenige Layout-, Plattform- und Lastfälle; alles andere prüfen Unit- und Komponententests.
+
+**Type:** task
+
+**Blocked by:** 41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53, 54, 55
+
+**Status:** needs-triage
+
+## Abnahmekriterien
+
+- [ ] Der Smoke-Satz aus `../research/tests/e2e-zu-unit-2026-12-08.md` („Was E2E bleibt“) ist mit dem Nutzer abgestimmt; Abweichungen stehen unter `## Comments`.
+- [ ] Gekürzt und zusammengelegt wie dort beschrieben, unter anderem: Terminalgröße (2279, 2309, 2616), viele Sessions (2475, 2761, 2798), Bearbeiten (4205, 4235, 4398, 4584), Split (5543, 5581, 5519), Beenden (2948, 3372, 3080, 3104), Neue Session starten (2225, 3128, 3178, 3210), Windows-Zwischenablage und Maus (5163, 5188, 5229), Ordner öffnen (6948, 6974), `real:41` mit `real:47`.
+- [ ] Entfernt, was die Bereichstickets nicht schon entfernt haben, darunter die reine Messung 2368 und die Duplikate mit Rest 4584, 4971 und 6720 (auf den Weg über die Kopfzeile gekürzt).
+- [ ] Jeder Dateiwächter und jede Fenstergrenze wird von mindestens einem verbleibenden Fall einmal echt durchlaufen (Liste unter `## Comments`).
+- [ ] `npm run screenshots` erzeugt weiter alle sechs README-Bilder (`copyScreenshots` in `tests/e2e/run.mjs`).
+- [ ] `docs/electron-testing.md` beschreibt die neue Aufteilung: was E2E prüft, was Vitest und Komponententests, und die Regel für neue Fälle (E2E nur für Fenster, OS, echte PTY, Layout und das Zusammenspiel über Prozesse).
+- [ ] Die wackeligen Fälle sind nachgezogen: `sessions/39` und `sessions/41` sagen, was aus ihren Fällen wurde und ob die Frage im Split-Smoke weiter geprüft wird; `dateien/22` ist nach einem grünen macOS-Lauf geschlossen (Fix `c3f579c`); `workflow-board/45` nennt den gekürzten Fall.
+- [ ] Laufzeit gemessen und hier notiert: Stufe `fake` vorher (Bericht: etwa 15,6 min ohne Last, 1451 s Fallzeit unter Last) und nachher, ebenso `npm test`. Erwartet: etwa 46 Fälle, 4,7 bis 5,4 min ohne Last (weniger, wenn Ticket 57 den festen Aufwand je Fall senkt).
+- [ ] `npm run test:e2e` grün unter Windows; CI unter Windows und macOS grün.
+
+## Comments
+
+Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Die Bereichstickets entfernen ihre Fälle selbst; dieses Ticket kürzt, legt zusammen und prüft das Ganze. Ob der Lasttest 2656 in eine eigene, seltener laufende Stufe zieht, entscheidet der Nutzer. Ticket 46 steht nicht unter „Blocked by“, weil es keinen E2E-Fall allein entfernt.
+
+### Übrig gebliebene E2E-Fälle (T2 und T3)
+
+Reste aus dem Entfernen der E2E-Fälle (Stand 2026-12-08). Fälle, die die Bereichstickets als entfernbar nennen, aber stehen blieben, damit der Smoke-Satz hier entscheidet. Zeilen im Ticket sind alt; die Titel stehen in `tests/e2e/minimap.e2e.mjs`.
+
+Zu entscheiden (T2: gedeckt bis auf einen Rest, Empfehlung in Klammern):
+
+- „behält beim stillen Nachladen Auswahl und Scrollstand“ (Ticket 43): `scrollTop` ist Layout (auf `scrollTop` kürzen, Auswahl ist gedeckt).
+- „schreibt nur in die aktive Hälfte“ (Ticket 43): echtes Ziehen an den Rand; „öffnet die Datei beim Loslassen, hält genau eine Hälfte aktiv und schreibt nur dorthin“ prüft es schon (entfernen, jenen Fall behalten).
+- „fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe“ (Ticket 44): Rest ist das Verdrahten des Menüeintrags mit `openEntry` (entfernen, Rest hinnehmen).
+- „öffnet sich nicht über einem Dialog“ (Ticket 44): echtes `dialog:modal` im Dokument ungedeckt (entfernen oder als eine Zeile in „öffnet mit der Lupe …“ einbauen).
+- „löscht einen aufgeklappten Ordner mit offener Datei, fragt ohne Papierkorb eigens und warnt vor .minimap (dateien/24)“ (Ticket 44): ungedeckt sind echtes Löschen im Hauptprozess und die Darstellung des Hinweises (kürzen auf die Zweitfrage ohne Papierkorb oder bewusst hinnehmen, nicht ersatzlos löschen).
+- „sagt in einem leeren Ordner den nächsten Schritt, auch im Explorer“ (Ticket 45): `.empty-raster` ist nur `not.toBe('')` getestet (zuerst `toBe(<Katalogtext>)` in `EnvironmentView.test.ts`); erzeugt `assetShot('ordner-leer')`.
+- „speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort“ (Ticket 48): Boardanzeige (Gamma in „Umsetzen“, Delta ohne Session) ungedeckt (entfernen oder eine Zeile in „liest alte Tickets …“).
+- „merkt sich „Danach gleich eine Session starten“ je Dialog und lässt das Board beim Start stehen (workflow-board/39)“ (Ticket 48): „Session startet …“ auf der Karte steht nicht ausdrücklich in `TicketState.test.ts` (prüfen, dann entfernen).
+- „zeigt ein gescheitertes Beenden als Hinweis im Fenster, ohne Dialog des Systems“ (Ticket 49): Darstellung des Hinweises und „Schließen“ ungedeckt (entfernen, Rest hinnehmen; Helfer `backgroundSession`/`stopOnTile` bleiben).
+- „verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt“ (Ticket 49): Pixelmaße des Vollbilds (entfernen, Layout deckt der Split-Smoke).
+- „teilt auch Datei + Datei“ (Ticket 49): Anordnung und ✕-Knöpfe als Logik (entfernen).
+- „zeigt die Kürzel in den Tooltips“ (Ticket 49): ungeprüft, dass die Vorlagen genau diese Aufrufe enthalten, und die Sprachwahl im echten Menü (entfernen oder eine Zeile in „schaltet ohne Neustart auf Englisch und zurück“).
+- „teilt Datei + Session und öffnet eine Session außerhalb des Hintergrunds als Leseansicht“ (Ticket 49): echtes Ziehen bleibt in den Split-Smokes; beim Entfernen `sessions/41` kommentieren und dem Nutzer die Entscheidung geben.
+- „graut die offene Session aus und lässt sie nicht ziehen“ (Ticket 51): offen, ob die App beim Ziehen einer ausgegrauten Karte keine Zone zeigt; `sessions/39` kommentieren, Entscheidung beim Nutzer (schließen oder eine Zeile im Split-Smoke).
+- „verschiebt den Teiler bis höchstens 15 % und beginnt jede Teilung bei 50/50“ (Ticket 51): echtes Ziehen mit Zeiger, Pixelbreiten, 50/50 und die Tastatur der Session beim Ziehen (Zeigerzug und 50/50 in einen Split-Smoke aufnehmen oder auf einen kurzen Fall kürzen; Tastatur und Grenzen deckt `SplitDivider.test.ts`).
+
+Nicht entfernt, weil das Ticket-Kriterium „entfernt“ sagt, die Notiz im selben Ticket aber „bleibt, bis Test X steht“ und X fehlt (T3):
+
+- „füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor (session-templates/07)“ und „öffnet über „Neue Session mit Datei…“ Vorlagen und den Dialog mit der Datei im Prompt (session-templates/08)“ (Ticket 48): `NewSessionDialog.test.ts` prüft keinen vorbefüllten Prompt aus einer Vorlage und keine Datei im Prompt.
+- „nimmt bei „Neue Session mit Datei…“ alle markierten Dateien in Baumreihenfolge mit (session-templates/10)“ (Ticket 45): Text im Vorlagen-Dialog („Mit 2 Dateien.“, `{datei}`) ist nicht getestet; gleiche Lücke wie oben, `TemplatePicker.test.ts` deckt die Datei im Prompt nur teilweise.
+- „öffnet über „Mit Optionen…“ den Dialog mit Ticket-Block und fragt vor einem Start bei laufender Session (session-templates/11)“ (Ticket 48): `NewSessionDialog.test.ts` (Ticket-Block) und `TicketState.test.ts` (Fokus zurück auf `button.main`) fehlen; wartet bis zu 120 s auf eine freie Session.
+- „nennt eine unbenannte Session überall gleich“ (Ticket 50): Liste im Wechsel-Panel und Karte im Popup sind ungeprüft (`SessionSwitcher.test.ts`/`SessionPicker.test.ts` prüfen den Namen nicht); genügt `session-names.test.ts`/`session-title.test.ts`, kann er fallen (Entscheidung des Nutzers).

@@ -1,0 +1,132 @@
+/**
+ * Der Aufbau des Textes eines Tickets (`markdown.ts`): welche Teile das Board
+ * liest und welche nur Text sind (Code-Blöcke, „Comments“), die Kriterien als
+ * Checklisten-Zeilen und die `##`-Abschnitte davor.
+ */
+import type { Criterion, TicketSection } from './model'
+
+/** Ein Abschnitt für Kommentare: Was darin steht, gehört nicht zu den Angaben des Tickets. */
+export const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
+
+/**
+ * Der Text ohne Code-Blöcke und ohne den Abschnitt „Comments“: Diese Teile
+ * werden zu Leerzeichen, Zeilen und Stellen bleiben gleich. Nur im Rest
+ * stehen Status, Abhängigkeiten und Kriterien; dieselben Zeilen in einem
+ * Kommentar oder Beispiel sind Text.
+ */
+export function ticketPart(body: string): string {
+  let masked = body
+  for (const [from, to] of skippedRanges(body)) {
+    masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
+  }
+  return masked
+}
+
+/** Wo ein offener Code-Block und ein offener Abschnitt „Comments“ beginnen, beim Lesen Zeile für Zeile. */
+interface SkipScan {
+  skipped: [number, number][]
+  fence?: number | undefined
+  comments?: number | undefined
+}
+
+/** Eine Zaun-Zeile öffnet einen Code-Block oder schließt den offenen samt dieser Zeile. */
+function onFence(scan: SkipScan, offset: number, end: number): void {
+  if (scan.fence === undefined) scan.fence = offset
+  else {
+    scan.skipped.push([scan.fence, end])
+    scan.fence = undefined
+  }
+}
+
+/** Eine Überschrift (`#` oder `##`) schließt einen offenen Abschnitt „Comments“ und öffnet vielleicht einen neuen. */
+function onHeading(scan: SkipScan, line: string, offset: number): void {
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, offset])
+  scan.comments = COMMENTS_HEADING.test(line) ? offset : undefined
+}
+
+/** Die Bereiche, die `ticketPart` ausblendet: Code-Blöcke und Abschnitte „Comments“, beide bis zum Ende, wenn nichts sie schließt. */
+function skippedRanges(body: string): [number, number][] {
+  const scan: SkipScan = { skipped: [] }
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) onFence(scan, offset, offset + line.length)
+    else if (scan.fence === undefined && /^#{1,2}[ \t]/.test(line)) onHeading(scan, line, offset)
+    offset += line.length + 1
+  }
+  if (scan.fence !== undefined) scan.skipped.push([scan.fence, body.length])
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, body.length])
+  return scan.skipped
+}
+
+/** Checklisten-Zeilen, in der Reihenfolge der Datei. */
+const CRITERION = /^([ \t]*[-*] \[)([ xX])(\] )(.*)$/gm
+/** Die Checklisten-Zeilen, die Kriterien sind (siehe `ticketPart`), mit ihrer Stelle im Text. */
+export function criterionMatches(body: string): RegExpMatchArray[] {
+  return [...ticketPart(body).matchAll(CRITERION)]
+}
+
+export function criteriaOf(body: string): Criterion[] {
+  return criterionMatches(body).map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
+}
+
+/** Ersetzt die Zeile des Kriteriums `index`; `line` bekommt die gefundene Zeile. */
+export function replaceCriterion(body: string, index: number, line: (match: RegExpMatchArray) => string): string {
+  const match = criterionMatches(body)[index]
+  if (match?.index === undefined) return body
+  return body.slice(0, match.index) + line(match) + body.slice(match.index + match[0].length)
+}
+
+/** Eine Überschrift `## …` außerhalb von Code-Blöcken, mit ihrer Zeile. */
+interface Heading {
+  level: number
+  text: string
+  /** Stelle des Zeilenanfangs und des Endes der Zeile im Text. */
+  start: number
+  end: number
+}
+
+function headingsOf(body: string): Heading[] {
+  const found: Heading[] = []
+  let fence = false
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence
+    else if (!fence) {
+      const match = /^(#{1,6})[ \t]+(.+?)[ \t#]*$/.exec(line)
+      if (match)
+        found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
+    }
+    offset += line.length + 1
+  }
+  return found
+}
+
+/**
+ * Die `##`-Abschnitte vor den Kriterien und der Text unter „Comments“. Ein
+ * Abschnitt endet an der nächsten Überschrift der Ebene 1 oder 2. Die Kriterien
+ * beginnen mit dem ersten Abschnitt, der eine Checkliste enthält; ohne ihn
+ * zählen alle Abschnitte vor „Comments“.
+ */
+export function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
+  const headings = headingsOf(body).filter(({ level }) => level <= 2)
+  const criteriaAt = criterionMatches(body)[0]?.index ?? Infinity
+  const sections: TicketSection[] = []
+  let comments = ''
+  let criteriaReached = false
+  headings.forEach((heading, index) => {
+    const next = headings[index + 1]?.start ?? body.length
+    const text = body.slice(heading.end, next).replace(/^\n+|\s+$/g, '')
+    if (COMMENTS_HEADING.test(body.slice(heading.start, heading.end))) {
+      if (!comments) comments = text
+      criteriaReached = true
+      return
+    }
+    if (heading.level !== 2 || criteriaReached) return
+    if (criteriaAt >= heading.start && criteriaAt < next) {
+      criteriaReached = true
+      return
+    }
+    sections.push({ heading: heading.text, body: text })
+  })
+  return { sections, comments }
+}

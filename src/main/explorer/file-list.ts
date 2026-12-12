@@ -2,53 +2,42 @@
  * Alle Dateien einer Umgebung für die Suche nach Dateinamen, ohne Ausnahmen,
  * also auch in `.git` und `node_modules`. Gelesen werden nur Namen.
  */
-import type { Dirent } from 'node:fs'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
-import { isFolder, PARALLEL_READS } from '../folders'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
+import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
+import { PARALLEL_READS } from '../environment'
+import { listWithLinks } from './entries'
 
-/** So viele Verweise eines Ordners prüft sie gleichzeitig. */
-const PARALLEL_LINKS = 32
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */
 const CHUNK_MS = 100
 const CHUNK_FILES = 20_000
 
-/** Inzwischen gelöscht oder ersetzt. Dann fehlt nichts. */
-const GONE = new Set(['ENOENT', 'ENOTDIR'])
+/** Inzwischen gelöscht oder ersetzt (auch durch einen Verweis). Dann fehlt nichts. */
+const GONE: readonly FileReason[] = ['missing', 'not-a-file', 'outside']
 
 interface Found {
-  files: string[]
-  folders: string[]
+  files: EntryPath[]
+  folders: EntryPath[]
   /** Der Ordner ließ sich nicht lesen, etwa ohne Berechtigung. */
   unreadable?: boolean
 }
 
-async function contentsOf(root: string, folder: string): Promise<Found> {
+async function contentsOf(files: EnvironmentFiles, environmentPath: AbsolutePath, folder: EntryPath): Promise<Found> {
   const found: Found = { files: [], folders: [] }
-  let entries: Dirent[]
-  try {
-    entries = await readdir(join(root, folder), { withFileTypes: true })
-  } catch (error) {
-    found.unreadable = !GONE.has((error as NodeJS.ErrnoException).code ?? '')
+  const entries = await listWithLinks(files, environmentPath, folder)
+  if (!Array.isArray(entries)) {
+    found.unreadable = !GONE.includes(entries.reason)
     return found
   }
-  const links: Dirent[] = []
-  for (const entry of entries) {
-    if (entry.isSymbolicLink()) links.push(entry)
+  for (const { name, kind, link } of entries) {
+    const entry = childEntry(folder, name)
+    if (entry === undefined) continue
     // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
     // Was in ihr liegt, findet sie an seiner eigenen Stelle.
-    else if (entry.isDirectory()) found.folders.push(childPath(folder, entry.name))
-    else found.files.push(childPath(folder, entry.name))
-  }
-  // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
-  // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
-  for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
-    const batch = links.slice(next, next + PARALLEL_LINKS)
-    const folders = await Promise.all(batch.map(({ name }) => isFolder(join(root, folder, name))))
-    batch.forEach(({ name }, index) => {
-      if (!folders[index]) found.files.push(childPath(folder, name))
-    })
+    if (kind === 'folder') found.folders.push(entry)
+    // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
+    // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
+    else if (typeof link !== 'object' || link.kind !== 'folder') found.files.push(entry)
   }
   return found
 }
@@ -59,41 +48,54 @@ async function contentsOf(root: string, folder: string): Promise<Found> {
  * Nach dem Abbrechen kommt keines mehr.
  */
 export async function listFiles(
-  environmentPath: string,
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
   report: (chunk: FileListChunk) => void,
   { limit = MAX_SEARCH_FILES, signal }: { limit?: number | undefined; signal?: AbortSignal | undefined } = {}
 ): Promise<void> {
-  const folders = ['']
-  let chunk: string[] = []
-  let count = 0
-  let truncated = false
-  let unreadable = 0
+  const folders = [ROOT_ENTRY]
+  const tally: Tally = { chunk: [], count: 0, truncated: false, unreadable: 0 }
   let reportedAt = performance.now()
+  const due = (): boolean => tally.chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS
 
-  for (let next = 0; next < folders.length && !truncated; ) {
+  for (let next = 0; next < folders.length && !tally.truncated;) {
     if (signal?.aborted) return
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
-    const results = await Promise.all(batch.map((folder) => contentsOf(environmentPath, folder)))
-    for (const found of results) {
-      if (found.unreadable) unreadable++
-      for (const subfolder of found.folders) folders.push(subfolder)
-      for (const file of found.files) {
-        if (count === limit) {
-          truncated = true
-          break
-        }
-        chunk.push(file)
-        count++
-      }
-    }
-    if (chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS) {
+    const results = await Promise.all(batch.map((folder) => contentsOf(files, environmentPath, folder)))
+    for (const found of results) take(tally, found, folders, limit)
+    if (due()) {
       if (signal?.aborted) return
-      report({ files: chunk, done: false, truncated: false, unreadable })
-      chunk = []
+      report({ files: tally.chunk, done: false, truncated: false, unreadable: tally.unreadable })
+      tally.chunk = []
       reportedAt = performance.now()
     }
   }
   if (signal?.aborted) return
-  report({ files: chunk, done: true, truncated, unreadable })
+  report({ files: tally.chunk, done: true, truncated: tally.truncated, unreadable: tally.unreadable })
+}
+
+/** Was `listFiles` bisher gefunden hat; `chunk` ist noch nicht gemeldet. */
+interface Tally {
+  chunk: string[]
+  count: number
+  truncated: boolean
+  unreadable: number
+}
+
+/**
+ * Nimmt den Inhalt eines Ordners auf: seine Ordner zum Lesen später, seine Dateien bis zur
+ * Obergrenze. Ist sie erreicht, zählen unlesbare Ordner und neue Ordner trotzdem noch.
+ */
+function take(tally: Tally, found: Found, folders: EntryPath[], limit: number): void {
+  if (found.unreadable) tally.unreadable++
+  for (const subfolder of found.folders) folders.push(subfolder)
+  for (const file of found.files) {
+    if (tally.count === limit) {
+      tally.truncated = true
+      return
+    }
+    tally.chunk.push(file)
+    tally.count++
+  }
 }

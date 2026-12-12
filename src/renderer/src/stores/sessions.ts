@@ -1,9 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
-import { rasterRank } from '../raster-tiles'
-import { readableError, type ReadableError } from '../readable-error'
+import { followValue } from '../../../shared/contract/follow-value'
+import { rasterRank } from '../sessions/raster-tiles'
+import { readableError, type ReadableError } from '../errors/readable-error'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
+import type { SessionId } from '../../../shared/brands'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -31,27 +34,30 @@ export const useSessionsStore = defineStore('sessions', () => {
     list.toSorted((a, b) => b.lastActivity - a.lastActivity)
   const ended = computed(() => sessions.value && newestFirst(sessions.value.filter((s) => !s.archived && isEnded(s))))
   const archived = computed(() => sessions.value && newestFirst(sessions.value.filter(({ archived }) => archived)))
-  let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
-  async function follow(): Promise<void> {
-    if (following) return
-    following = true
-    // Erst anmelden, dann fragen: So geht keine Änderung verloren.
-    let reported = false
-    api.sessions.onChanged((list) => {
-      reported = true
-      sessions.value = list
-      failure.value = undefined
-    })
-    try {
-      const list = await api.sessions.list()
-      // Eine inzwischen gemeldete Liste ist neuer.
-      if (!reported) sessions.value = list
-    } catch (error) {
-      if (!reported) failure.value = readableError(error)
-    }
+  const follow = followOnce(() => [
+    followValue(
+      api.sessions.onChanged,
+      api.sessions.list,
+      (list) => {
+        sessions.value = list.sessions
+        failure.value = undefined
+      },
+      // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
+      { revision: (list) => list.revision, onError: (error) => (failure.value = readableError(error)) }
+    )
+  ])
+
+  /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
+  function archive(sessionId: SessionId): ReturnType<typeof api.sessions.archive> {
+    return api.sessions.archive(sessionId)
   }
 
-  return { sessions, inRaster, ended, archived, failure, follow }
+  /** Benennt eine Session um; Fehler und Hinweis behandelt der Aufrufer. */
+  function rename(request: Parameters<typeof api.sessions.rename>[0]): ReturnType<typeof api.sessions.rename> {
+    return api.sessions.rename(request)
+  }
+
+  return { sessions, inRaster, ended, archived, failure, follow, archive, rename }
 })

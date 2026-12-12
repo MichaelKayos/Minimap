@@ -1,7 +1,8 @@
 import { highlightCode } from './highlight'
+import { languageOf } from './language'
 import { renderMarkdown } from './markdown'
 import type { RenderJob, RenderResult } from './render-job'
-import { reportError } from '../report-error'
+import { reportError } from '../errors/report-error'
 
 /** Was der Arbeits-Thread mit einem Auftrag tut. Scheitert ein Text, fehlt nur sein Ergebnis. */
 export async function runJob(job: RenderJob): Promise<RenderResult> {
@@ -9,8 +10,10 @@ export async function runJob(job: RenderJob): Promise<RenderResult> {
     switch (job.kind) {
       case 'markdown':
         return { html: await renderMarkdown(job.text, { frontmatter: true, language: job.uiLanguage }) }
-      case 'code':
-        return { html: await highlightCode(job.text, job.language) }
+      case 'code': {
+        const language = languageOf(job.fileName)
+        return language ? { html: await highlightCode(job.text, language) } : {}
+      }
       case 'markdowns': {
         const htmls: (string | undefined)[] = []
         for (const text of job.texts) {

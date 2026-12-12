@@ -1,13 +1,37 @@
+import type { SessionMenuCommandId } from './commands'
 import type { Failure } from './failure'
 import type { Messages } from './i18n'
+import type { SessionId } from './brands'
 
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
 
 export type SessionStatus = (typeof sessionStatuses)[number]
 
+/**
+ * Der Rang jedes Status, kleiner heißt dringender. Vollständig durch den Typ:
+ * Ein neuer Status ohne Rang besteht die Typprüfung nicht. Wer sortiert, liest
+ * diese Tabelle und für eine Session ohne Status `unknownRank`.
+ */
+export const sessionRank: Record<SessionStatus, number> = { 'needs-you': 0, free: 1, running: 2, ended: 4 }
+
+/**
+ * Der Rang für „Status unbekannt“ (kein Status, im Board `'none'`): hinter
+ * den laufenden, vor den beendeten. Die einzige Regel dafür; Raster, Store,
+ * Umschalter und Board lesen sie hier.
+ */
+export const unknownRank = 3
+
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
+
+/**
+ * Läuft sie außerhalb der App, in einem Terminal, der Desktop-App oder VS Code?
+ * Dann bedient man sie dort: Die Kachel zeigt weder ✎ noch ■.
+ */
+export function runsElsewhere(location: SessionLocation | undefined): boolean {
+  return location === 'terminal'
+}
 
 /** Läuft sie im Hintergrund? Beim Ort *App* ist die App dort angehängt. */
 export function runsInBackground(location: SessionLocation | undefined): boolean {
@@ -31,8 +55,10 @@ export type HostApp = 'desktop' | 'vscode'
 /**
  * Warum sich eine Session gerade nicht umbenennen lässt, sonst `undefined`.
  * Laufend benennt sie sich nur selbst um, über `/rename` im Terminal der App.
- * Das tippt die App nur bei *frei*: Sonst landete es etwa in einer
- * Erlaubnis-Abfrage. Von außen darf sie nur schreiben, wenn nichts läuft.
+ * Das tippt die App bei *frei*, *läuft* und *braucht dich*: `/rename` wirkt
+ * auch mitten im Turn sofort. Vor dem Tippen muss das Terminal die leere
+ * Eingabe zeigen; steht dort eine Erlaubnis-Abfrage, tippt die App nicht.
+ * Von außen darf sie nur schreiben, wenn nichts läuft.
  * Der Grund steht in der Sprache von `m`.
  */
 export function renameBlock(
@@ -42,7 +68,7 @@ export function renameBlock(
   const text = m.failures.renameBlock
   if (location === 'nowhere') return undefined
   if (location === 'app') {
-    return status === 'free' ? undefined : text.notFree
+    return status === 'free' || status === 'running' || status === 'needs-you' ? undefined : text.notFree
   }
   if (location === 'background') return text.notAttached
   if (location !== 'terminal') return text.unknownLocation
@@ -59,11 +85,27 @@ export interface SessionOverview {
 /** Nach dem Pfad der Umgebung. */
 export type SessionOverviews = Record<string, SessionOverview>
 
+/**
+ * Die Sessions einer Umgebung, wie sie ans Fenster gehen. `revision` zählt die
+ * Sessions-Daten des Hauptprozesses je Stand hoch; ein größerer Wert ist neuer (technik/149).
+ */
+export interface SessionList {
+  revision: number
+  sessions: Session[]
+}
+
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
-  id: string
+  id: SessionId
   /** Arbeitsordner. */
   cwd: string
+  /** Der Worktree, in dem sie arbeitet, mit dem Pfad, wie Git ihn nennt; fehlt im Hauptordner und ohne Git. */
+  worktree?: string | undefined
+  /**
+   * Ihr Worktree ist aufgeräumt oder als verwaister Eintrag entfernt
+   * (worktree-management/11): nur lesbar, unter „n beendet“ mit dem Ort „Worktree entfernt“.
+   */
+  worktreeRemoved?: true | undefined
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
   lastActivity: number
   /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */
@@ -75,8 +117,12 @@ export interface Session {
   origin?: Origin | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
   hostApp?: HostApp | undefined
+  /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
+  waitingFor?: string | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
-  replaces?: string[] | undefined
+  replaces?: SessionId[] | undefined
+  /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
+  startedFrom?: SessionId | undefined
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
@@ -106,20 +152,21 @@ export type HistoryEntry =
 /** Die Session mit dieser ID. Nach `/bg` kann es ihre frühere sein. */
 export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
   sessions: T[],
-  sessionId: string
+  sessionId: SessionId
 ): T | undefined {
-  return (
-    sessions.find(({ id }) => id === sessionId) ??
-    sessions.find(({ replaces }) => replaces?.includes(sessionId))
-  )
+  return sessions.find(({ id }) => id === sessionId) ?? sessions.find(({ replaces }) => replaces?.includes(sessionId))
 }
 
 /** Ergebnis von „Neue Session“. */
-export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
+export type StartSessionResult = { ok: true; sessionId: SessionId } | StartSessionFailure
 
-export interface StartSessionFailure {
+interface StartSessionFailure {
   ok: false
   failure: Failure
+  /** Der Worktree, den dieser Start schon angelegt hat: Ein neuer Versuch startet darin, statt noch einen anzulegen. */
+  worktree?: string | undefined
+  /** Die Befehle der Vorbereitung, nach denen der Start fragt (Fehler `setup-approval`, Q34). */
+  setup?: string[] | undefined
 }
 
 /**
@@ -132,7 +179,8 @@ export interface StopQuestion {
   detail: string
 }
 
-export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
+/** Die Kennung im Register (`sessionMenuCommands`). */
+type SessionMenuAction = SessionMenuCommandId
 
 /** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
 export interface SessionMenuEntry {
@@ -143,7 +191,7 @@ export interface SessionMenuEntry {
 
 /** Was im Rechtsklick-Menü einer Kachel gewählt wurde. */
 export interface SessionMenuChoice {
-  sessionId: string
+  sessionId: SessionId
   action: SessionMenuAction
 }
 
@@ -157,3 +205,12 @@ export type ResumeSessionResult =
 
 /** Ergebnis von „Umbenennen“. */
 export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }
+
+/**
+ * Ergebnis von „Beenden“. `stopped: false`: ohne Fehler nicht beendet, etwa
+ * nach „Abbrechen“ in der Rückfrage oder weil die geprüfte ID nicht mehr läuft.
+ */
+export type StopSessionResult = { ok: true; stopped: boolean } | { ok: false; failure: Failure }
+
+/** Ergebnis von „Archivieren“ im Session-Baum. */
+export type ArchiveSessionResult = RenameSessionResult

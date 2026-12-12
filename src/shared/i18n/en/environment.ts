@@ -15,39 +15,102 @@ export const environment: EnvironmentMessages = {
     newSession: 'New session',
     untitled: 'Untitled session'
   },
+  titleBar: {
+    menu: 'Menu',
+    menuTitle: 'Menu (Alt)',
+    /** The folder switcher (app-rahmen/29). */
+    folder: {
+      menu: 'Folders',
+      recent: 'Recently opened',
+      openFolder: 'Open folder …',
+      startPage: 'Home',
+      branch: (name: string) => `Branch: ${name}`
+    },
+    back: 'Back',
+    forward: 'Forward',
+    backTitle: (shortcut: string) => `Back (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Forward (${shortcut})`
+  },
   app: {
-    opening: 'Opening Minimap …',
-    checking: 'Checking Claude Code …'
+    opening: 'Opening Minimap …'
+  },
+  background: {
+    claude: 'Checking Claude Code …',
+    overviews: 'Loading sessions …',
+    claudeUnavailable: 'Claude Code not available',
+    claudeUnavailableTitle: 'What is missing and how to fix it',
+    claudeFailed: 'Claude Code is not available. Sessions can be started once it is ready.',
+    claudeReady: 'Claude Code is ready.',
+    claudePending: 'New sessions can start once Claude Code has been checked.'
   },
   view: {
+    sessionsLayout: {
+      label: 'Sessions layout',
+      cards: 'Cards',
+      table: 'Table',
+      allSessions: 'All sessions',
+      name: 'Name',
+      status: 'Status',
+      context: 'Context',
+      activity: 'Last activity',
+      actions: 'Actions',
+      noMatches: 'No sessions with this status.',
+      unknown: 'Unknown',
+      sessionActions: (name) => `Actions for ${name}`,
+      terminalAction: (action, name) => `${action}: ${name}`
+    },
     startPage: 'Home',
     explorer: 'Explorer',
     switchFolder: 'Change folder',
     noneNeedsYou: 'No session needs you right now.',
-    besideNeedsContent: 'Open a session or file first, then you can open another one beside it.',
-    workspace: 'Workspace',
-    backToGrid: 'Back to the grid',
-    grid: 'Grid',
+    besideNeedsContent: 'Open a session or file first, then you can split it.',
+    mainArea: 'Main area',
+    itemDetail: 'Item details',
+    pageLoading: 'Loading …',
+    backToGrid: 'Back to sessions',
+    grid: 'Sessions',
     backToBoard: (feature) => `Back to the ${feature} board`,
     board: (feature) => `${feature} board`,
-    backToFeatures: 'Back to features',
-    features: 'Features',
+    backToFeatures: 'Back to the Feature Backlog',
+    features: 'Feature Backlog',
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
+    openLayout: 'Open Workspace',
+    layoutPanes: (count) => `· ${count} ${count === 1 ? 'pane' : 'panes'}`,
+    openLayoutTitle: 'Open the Workspace with its remembered pane arrangement',
+    inLayout: 'in the layout',
     countsLabel: 'Sessions by status',
+    /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
+    showAll: 'Show all',
     filterHint: 'Show only these. Click again to show all.',
     filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,
-    newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
+    newSessionHint: (now, options) =>
+      `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
-    empty: 'No sessions in this folder yet. Start one here, or move a running one to the background with /bg.',
+    empty: 'No sessions yet',
+    emptyHint: 'Send a session in a terminal to the background with /bg and it shows up here on its own.',
     operations: 'Session operations',
     closeNotice: 'Close',
     stopped: 'Session ended',
     stopFailed: 'Could not end the session.',
-    branch: (name) => `Branch: ${name}`
+    branch: (name) => `Branch: ${name}`,
+    checkout: {
+      clean: 'clean',
+      changes: (count) => (count === 1 ? '1 change' : `${count} changes`),
+      conflicts: (count) => (count === 1 ? '1 conflict' : `${count} conflicts`),
+      ahead: (count) => `${count} ahead`,
+      behind: (count) => `${count} behind`,
+      operation: {
+        rebase: 'Rebase in progress',
+        merge: 'Merge in progress',
+        'cherry-pick': 'Cherry-pick in progress',
+        revert: 'Revert in progress',
+        bisect: 'Bisect in progress'
+      }
+    }
   },
   sessionHeader: {
     status: 'Status',
@@ -56,7 +119,46 @@ export const environment: EnvironmentMessages = {
     subagentCount: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
     takeOver: 'Take over',
     stop: 'End',
-    closeHalf: 'Close this half'
+    closePane: 'Close pane'
+  },
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'clean',
+      dirty: 'uncommitted changes',
+      ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
+      merged: 'merged',
+      missing: 'missing'
+    },
+    removed: 'Worktree removed',
+    view: {
+      ended: (count) => `${count} ended`
+    },
+    details: {
+      reading: 'Reading …',
+      failed: { unknown: 'Unknown worktree', git: 'Git unreadable' },
+      unreadable: 'unreadable',
+      commits: 'Commits',
+      files: 'Changed files',
+      uncommitted: 'Uncommitted changes',
+      noCommits: 'No commits',
+      noChanges: 'No changes',
+      more: (count) => `and ${count} more`,
+      changes: {
+        added: 'added',
+        modified: 'modified',
+        deleted: 'deleted',
+        renamed: 'renamed',
+        untracked: 'untracked',
+        conflict: 'conflict'
+      },
+      staging: { staged: 'staged', partly: 'partly staged' },
+      binary: 'binary',
+      lines: (added, deleted) => `${added} added, ${deleted} removed`,
+      behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),
+      locked: 'locked',
+      openFailed: 'The file could not be opened.'
+    }
   },
   tile: {
     open: 'Open session',
@@ -67,8 +169,8 @@ export const environment: EnvironmentMessages = {
     otherWindow: 'Open in another Minimap window.',
     connectFailed: 'Could not connect',
     runsInHostApp: (hostApp) => `Running ${hostApps[hostApp]}. You can only read along here.`,
-    typeBgBefore: 'Type',
-    typeBgAfter: 'in the terminal to see it here live.',
+    /** On the tile of a session in a terminal. The hint above the grid says once how it appears live. */
+    inTerminal: 'Runs in a terminal.',
     noHistory: 'No history.'
   },
   switcher: {
@@ -83,31 +185,133 @@ export const environment: EnvironmentMessages = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count) => `${count} active`,
     current: 'Current',
-    otherHalf: 'Open in the other half',
+    beside: 'Open in another field',
     empty: 'No active sessions in this folder.'
   },
   picker: {
-    title: 'Open a session beside',
-    hint: 'Drag a session to an edge or choose a side.',
+    title: 'Open beside',
+    cancel: 'Cancel',
+    close: 'Close',
+    noneAvailable: 'No session or terminal available to open.',
+    create: 'Create new',
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,
-    none: 'No session available.',
+    none: 'No sessions or terminals yet.',
     openLeft: 'Open on the left',
     openTop: 'Open at the top',
     openRight: 'Open on the right',
-    openBottom: 'Open at the bottom'
+    openBottom: 'Open at the bottom',
+    sides: 'Side',
+    left: 'Left',
+    right: 'Right',
+    top: 'Top',
+    bottom: 'Bottom',
+    intoTitle: 'Open in an empty pane',
+    openInto: 'Open in this pane'
   },
   split: {
     beside: 'Open beside',
-    openBeside: 'Open a session beside this one',
-    alreadySplit: 'Two halves are already open.',
-    divider: 'Divider between the halves',
-    openHere: 'Open here'
+    openBeside: 'Open a session or terminal beside this pane',
+    divider: 'Divider between the panes',
+    zone: {
+      left: 'Open on the left',
+      right: 'Open on the right',
+      top: 'Open at the top',
+      bottom: 'Open at the bottom'
+    },
+    outer: {
+      left: 'Open at the far left, full height',
+      right: 'Open at the far right, full height',
+      top: 'Open at the very top, full width',
+      bottom: 'Open at the very bottom, full width'
+    }
+  },
+  pane: {
+    balance: 'Distribute panes evenly',
+    move: {
+      action: 'Move pane …',
+      title: 'Move pane',
+      submit: 'Move',
+      target: 'Target',
+      position: 'Position',
+      outer: 'Workspace edge',
+      field: (number: number) => `Pane ${number}`,
+      edges: { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' }
+    },
+    empty: 'Empty pane',
+    emptyFacts: 'Choose a session or file',
+    emptyQuestion: 'What should go here?',
+    unavailableFile: (path: string) => path + ' · unavailable',
+    unavailableSession: 'Saved session unavailable',
+    unavailableTerminal: 'Saved terminal unavailable',
+    chooseSession: 'Choose session or terminal',
+    chooseOnlySession: 'Choose session',
+    chooseTerminal: 'Choose terminal',
+    fill: 'Fill slot',
+    clear: 'Clear slot',
+    free: 'Continue with a free layout',
+    newSession: 'New session',
+    chooseFile: 'Choose file',
+    starting: 'Starting a new session …',
+    startFailed: 'Could not start the new session.',
+    close: 'Close pane',
+    lock: 'Lock pane',
+    unlock: 'Unlock pane',
+    more: 'More actions',
+    menu: 'Pane actions',
+    rename: 'Rename …',
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    workspace: 'Workspace',
+    /** Announced when the active pane changes (app-rahmen/41); `status` is the word, empty when missing. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Pane ${number} of ${count}: ${title}${status ? `, ${status}` : ''}`,
+    maximize: 'Maximize',
+    restore: 'Restore layout',
+    handle: 'Move pane: drag the header onto the edge of another pane'
+  },
+  capacity: {
+    full: 'Workspace is full',
+    scarce: 'Not enough free panes',
+    occupied: (used: number, total: number) => `${used} of ${total} panes occupied`,
+    replace: 'Replace a pane',
+    keep: 'Keep fixed layout',
+    add: (count: number) => (count === 1 ? 'Add pane' : `Add ${count} panes`),
+    expand: 'Convert to a free layout',
+    field: 'Pane',
+    choose: 'Choose pane',
+    namedField: (index: number, title: string) => `Pane ${index} · ${title}`
+  },
+  /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'New terminal',
+    rename: 'Rename terminal',
+    name: 'Terminal name',
+    /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'open',
+    ended: 'exited',
+    connecting: 'Connecting terminal',
+    openNamed: (title: string) => `Open terminal: ${title}`,
+    endedCode: (code) => `exited (code ${code})`,
+    endedSignal: (signal) => `exited (signal ${signal})`,
+    stopped: 'ended by Minimap',
+    lost: 'connection lost',
+    startFailed: 'failed to start',
+    numbered: (title, number) => `${title} (${number})`
+  },
+  shellClose: {
+    close: 'Close terminal',
+    reopen: 'Reopen',
+    running: (command) => `"${command}" is still running. Close?`,
+    runningUnnamed: 'A program is still running. Close?',
+    cancel: 'Cancel'
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent status'
+    status: 'Subagent status',
+    more: (count) => `${count} more`
   },
   terminal: {
     attachEnded: (code) => `"claude attach" ended (code ${code}).`,
@@ -116,31 +320,16 @@ export const environment: EnvironmentMessages = {
     waitingForTurn: 'Waiting to connect …',
     reconnect: 'Reconnect',
     nothingToPaste: 'Nothing to paste: the clipboard holds no text, image or files.',
-    reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
+    reconnected:
+      'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
-  },
-  takeOver: {
-    title: 'Take over session',
-    close: 'Close dialog',
-    typeBefore: 'Type',
-    typeBetween: 'in the other terminal, or press',
-    typeAfter: 'there with an empty prompt.',
-    copy: 'Copy',
-    copied: 'Command copied.',
-    copyFailed: 'Could not copy the command. You can select and copy it.',
-    after: 'The session then appears here on its own.',
-    cancel: 'Cancel'
   },
   stop: {
     blockedByHostApp: (hostApp) => `Running ${hostApps[hostApp]}. End it there.`,
     takeOverFirst: 'Take it over first, then end it.'
   },
   sessionMenu: {
-    open: 'Open',
-    rename: 'Rename',
-    renameBlocked: (reason) => `Rename: ${reason}`,
-    resume: 'Resume',
-    stop: 'End'
+    renameBlocked: (reason) => `Rename: ${reason}`
   }
 }

@@ -1,5 +1,6 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'electron-vite'
+import { entryReportPlugin } from './scripts/quality/entry-report.mjs'
 
 export default defineConfig({
   main: {},
@@ -14,10 +15,11 @@ export default defineConfig({
     }
   },
   renderer: {
-    plugins: [vue()],
-    // Nur der E2E-Build gibt Tests Zugriff auf xterm.js (tests/e2e/electron.vite.config.ts).
+    // Der Bericht über den Einstieg (scripts/quality/entry-report.mjs) speist das Budget (scripts/quality/entry-budget.mjs); auch für die Arbeits-Threads, die Pakete wie shiki bündeln.
+    plugins: [vue(), entryReportPlugin()],
+    // Nur der E2E-Build gibt Tests Zugriff auf xterm.js (tests/e2e/build/electron.vite.config.ts).
     define: { __MINIMAP_E2E__: 'false' },
     // Der Arbeits-Thread der Vorschau lädt Sprachen erst bei Bedarf.
-    worker: { format: 'es' }
+    worker: { format: 'es', plugins: () => [entryReportPlugin()] }
   }
 })

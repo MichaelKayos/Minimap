@@ -1,134 +1,104 @@
 /** Anfragen des Bereichs Terminal. */
-import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
-import { Failed } from '../../../shared/failure'
-import type { TerminalSize } from '../../../shared/terminal'
-import type { AttachId } from '../../ports/claude-cli'
+import type { Failure } from '../../../shared/failure'
+import type { AttachSessionResult, TerminalSize } from '../../../shared/terminal'
 import type { ClaudeData } from '../../ports/claude-data'
-import type { HostPlatform } from '../../ports/host-platform'
-import { logError } from '../../logger'
+import type { Logger } from '../../ports/logger'
+import type { Page } from '../../ports/page'
 import { messages } from '../../../shared/i18n/current'
-import { mayAttach } from '../../new-session'
-import { timeOperation } from '../../../shared/timing'
-import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
-import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
-import { undisturbedByStop } from '../../stop'
-import {
-  attachStarting,
-  attachTerminal,
-  resizeTerminal,
-  terminalOwner,
-  terminalScreenReceived,
-  writeTerminal,
-  type TerminalSpawner
-} from '../../terminals'
-import { environmentOf, focusWindowOf } from '../../windows'
-import { publish } from '../publish'
+import { timeOperation } from '../../../shared/util/timing'
+import type { Sessions } from '../../sessions'
+import type { Terminals } from '../../terminal'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { WindowScopes } from '../../page/window-scope'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { SessionId } from '../../../shared/brands'
+import { terminalWindowFocus } from './terminal-focus'
+
+/** Die Session läuft nicht im Hintergrund dieser Umgebung: Dieses Fenster hängt sie nicht an. */
+const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages().failures.common.notInBackground })
 
 /**
- * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
- * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
+ * `attached: false`: Ein anderes Fenster hat die Session schon offen, reserviert oder
+ * fortgesetzt, oder die Seite lud beim Warten neu (terminal/23). Worauf das
+ * Anhängen wartet und in welcher Reihenfolge, entscheidet `nextAccess`
+ * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
  */
-export async function showTerminalElsewhere(sessionId: string, asking: WebContents): Promise<boolean> {
-  const owner = terminalOwner(sessionId)
-  if (!owner || owner === asking) return false
-  const environment = environmentOf(asking)
-  if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
-  // Das Fenster kann beim Warten zugegangen sein.
-  if (owner.isDestroyed() || terminalOwner(sessionId) !== owner) return false
-  focusWindowOf(owner)
-  publish(owner, terminal.show, sessionId)
-  return true
-}
-
-/** `false`: Ein anderes Fenster hat die Session schon offen. */
-async function attach(
-  sessionId: string,
-  size: TerminalSize,
-  asking: WebContents,
+function attach(
+  { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: string },
+  asking: Page,
   dependencies: TerminalDependencies
-): Promise<boolean> {
-  // Größen, die während des Wartens kommen, gelten beim Start der PTY.
-  const done = attachStarting(sessionId, asking)
-  try {
-    const started = await mayAttach(sessionId, asking)
-    if (!started) return false
-    const claim = await resumeClaimFor(sessionId, asking)
-    if (!claim) return false
-    try {
-      return await attachNow(sessionId, size, asking, claim, dependencies, started.attachId)
-    } finally {
-      releaseResume(sessionId, asking)
-    }
-  } finally {
-    done()
-  }
-}
-
-async function attachNow(
-  sessionId: string,
-  size: TerminalSize,
-  asking: WebContents,
-  claim: ResumeClaim,
-  dependencies: TerminalDependencies,
-  startedAttachId?: AttachId
-): Promise<boolean> {
-  // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
-  // Eine eben gestartete oft auch nicht: Dann gilt die ID aus dem Start.
-  // Bis zum Start darf kein Beenden dazwischenkommen: `attach` weckte sie wieder.
-  const attachId = await undisturbedByStop(
-    sessionId,
-    async () =>
-      claim.attachId ??
-      startedAttachId ??
-      (await listedNow(sessionId))?.attachId ??
+): Promise<AttachSessionResult> {
+  const { sessions, data, registry, terminals, log } = dependencies
+  if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
+  const environmentOfAsking = () => (asking.isDestroyed() ? undefined : registry.environmentOf(asking))
+  return terminals.attachSession(sessionId, size, asking, {
+    ...(connection !== undefined && { connection }),
+    environment: environmentOfAsking()?.path,
+    // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
+    lookUp: async () =>
+      (await sessions.listedNow(sessionId))?.attachId ??
       // Die gemeinsame Abfrage kann begonnen haben, bevor die Session lief.
-      (await listedAfresh(sessionId))?.attachId ??
-      (await dependencies.data.liveJobAttachId(sessionId))
-  )
-  // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-  const environment = asking.isDestroyed() ? null : environmentOf(asking)
-  // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
-  const owner = terminalOwner(sessionId)
-  if (owner && owner !== asking) return false
-  if (!environment || !attachId) {
-    // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
-    logError('Session anhängen', new Error(
-      `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
-        `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
-    ))
-    throw new Failed('elsewhere', messages().failures.common.notInBackground)
-  }
-  // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
-  // Umgebung stehen: sonst könnte ein Fenster in eine fremde Session schreiben (Nachlauf 01).
-  const ownStart = !!claim.attachId || !!startedAttachId
-  if (!ownStart && !(await sessionInEnvironment(environment.path, sessionId))) {
-    throw new Failed('elsewhere', messages().failures.common.notInBackground)
-  }
-  const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(dependencies.platform, session, size, asking, dependencies.spawnPty)
+      (await sessions.listedAfresh(sessionId))?.attachId ??
+      (await data.liveJobAttachId(sessionId)),
+    async check({ attachId, own }) {
+      if (await sessions.isInboxSession?.(sessionId)) return notInBackground()
+      // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
+      const environment = environmentOfAsking()
+      // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
+      const owner = terminals.terminalOwner(sessionId)
+      if (owner && owner.id !== asking.id) return false
+      if (!environment || !attachId) {
+        // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
+        const reason = new Error(
+          `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, aus eigenem Start oder Fortsetzen: ${own}).`
+        )
+        log.error('Session anhängen', reason)
+        return notInBackground()
+      }
+      // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
+      // Umgebung stehen: sonst könnte ein Fenster in eine fremde Session schreiben (Nachlauf 01).
+      if (!own && !(await sessions.sessionInEnvironment(environment.path, sessionId))) return notInBackground()
+      return { id: sessionId, attachId, cwd: environment.path }
+    }
+  })
 }
 
 export interface TerminalDependencies {
-  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>
   data: Pick<ClaudeData, 'liveJobAttachId'>
-  /** Ohne gilt node-pty im Hauptprozess. */
-  spawnPty: TerminalSpawner | undefined
+  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'> &
+    Partial<Pick<Sessions, 'isInboxSession'>>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pages'>
+  scopes: Pick<WindowScopes, 'scopeOf'>
+  /** Die Terminals und der Zugang zu den Sessions, einmal im Zusammenbau gebaut. */
+  terminals: Pick<
+    Terminals,
+    | 'attachSession'
+    | 'terminalOwner'
+    | 'resumingWindow'
+    | 'writeTerminal'
+    | 'resizeTerminal'
+    | 'detachTerminal'
+    | 'terminalScreenReceived'
+  >
+  log: Logger
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
-  return disposeAll([
-    router.handle(terminal.showElsewhere, (sessionId, sender) => showTerminalElsewhere(sessionId, sender)),
-    router.handle(terminal.attach, ({ sessionId, size }, sender) =>
-      timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
-    ),
-    router.on(terminal.write, ({ sessionId, data }, sender) => writeTerminal(sessionId, data, sender)),
-    router.on(terminal.resize, ({ sessionId, size }, sender) => resizeTerminal(sessionId, size, sender)),
-    router.on(terminal.sendScreen, ({ requestId, screen }, sender) =>
-      terminalScreenReceived(requestId, screen, sender)
-    )
-  ])
+  const { terminals } = dependencies
+  const windowFocus = terminalWindowFocus(dependencies)
+  return router.area(terminal, {
+    showElsewhere: (input, sender) =>
+      typeof input === 'string'
+        ? windowFocus.prepare(input, sender, false)
+        : windowFocus.prepare(input.sessionId, sender, input.includeResuming),
+    focusElsewhere: (permit, sender) => windowFocus.focus(permit, sender),
+    attach: (input, sender) => timeOperation('terminal:attach', () => attach(input, sender, dependencies)),
+    write: ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender),
+    resize: ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender),
+    detach: ({ sessionId, movedTo, connection }, sender) =>
+      terminals.detachTerminal(sessionId, sender, movedTo, connection),
+    sendScreen: ({ requestId, screen }, sender) => terminals.terminalScreenReceived(requestId, screen, sender)
+  })
 }

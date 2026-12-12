@@ -6,7 +6,8 @@
  */
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import { columnColors, type ColumnColor } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { placeWithoutAnchor } from '../../terminal/anchor-placement'
+import { useMessages } from '../../composables/use-i18n'
 
 const props = defineProps<{ color: ColumnColor; label: string; groupLabel: string }>()
 const emit = defineEmits<{ change: [color: ColumnColor] }>()
@@ -20,6 +21,7 @@ const anchor = computed(() => `--config-color-${id.replace(/[^a-zA-Z0-9_-]/g, ''
 
 async function opened(event: ToggleEvent): Promise<void> {
   if (event.newState !== 'open') return
+  placeWithoutAnchor(popover.value, button.value, { align: 'end' })
   await nextTick()
   popover.value?.querySelector<HTMLInputElement>('input:checked')?.focus()
 }
@@ -126,6 +128,7 @@ function pick(color: ColumnColor): void {
 /* Unter dem Knopf, rechtsbündig; ohne Platz unten darüber. */
 .color-popover {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: auto;
   top: anchor(bottom);
   right: anchor(right);

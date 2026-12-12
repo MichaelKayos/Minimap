@@ -11,11 +11,13 @@ export const files = {
     link: 'Verweis',
     linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
+    /** Hinter dem Namen einer Datei, die schon in einem Feld steht (app-rahmen/39). */
+    inField: 'im Feld',
+    deleting: 'wird gelöscht …',
+    inFieldHint: 'Steht schon in einem Feld. Klick macht dieses Feld aktiv.',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
-    hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.',
-    /** Unten im Explorer, bis zum ersten Ziehen. */
-    dragHint: 'Dateien in eine offene Session oder ein Ticket ziehen.'
+    hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
   },
   fileSearch: {
     label: 'Datei suchen',
@@ -51,16 +53,17 @@ export const files = {
     wholeEnvironment: (name: string) => `${name} (ganzer Ordner)`
   },
   preview: {
-    backTitle: 'Zurück zum Raster',
-    back: '◀ Raster',
+    backTitle: 'Zurück zu den Sessions',
+    back: '◀ Sessions',
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
-    closeHalf: 'Diese Hälfte schließen',
+    closePane: 'Feld schließen',
     more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
     openExternally: 'Im Standardprogramm öffnen',
+    opening: 'Wird geöffnet …',
     openFailed: (error: string) => `Ließ sich nicht öffnen: ${error}`,
     content: 'Inhalt der Datei',
     reading: 'Datei wird gelesen …',
@@ -70,7 +73,12 @@ export const files = {
     missing: 'Diese Datei gibt es nicht (mehr).',
     outside: 'Der Verweis führt zu einem Ziel außerhalb des Ordners.',
     unreadable: 'Die Datei ließ sich nicht lesen.',
-    imageBroken: 'Das Bild ließ sich nicht anzeigen.'
+    imageBroken: 'Das Bild ließ sich nicht anzeigen.',
+    frameTitle: (name: string) => `Gerenderte Seite ${name}`,
+    htmlTooLarge: (size: string) => `Die Datei ist größer als ${size}.`,
+    linkRequest: (address: string) => `Die Seite möchte ${address} öffnen.`,
+    openInBrowser: 'Im Browser öffnen',
+    dismissLink: 'Schließen'
   },
   /** Die Canvas-Ansicht (`components/canvas`). */
   canvas: {
@@ -128,7 +136,12 @@ export const files = {
       },
       borders: { solid: 'Durchgezogen', dashed: 'Gestrichelt', dotted: 'Gepunktet', invisible: 'Unsichtbar' },
       aligns: { left: 'Links', center: 'Mitte', right: 'Rechts' },
-      paths: { solid: 'Durchgezogen', 'long-dashed': 'Lang gestrichelt', 'short-dashed': 'Kurz gestrichelt', dotted: 'Gepunktet' },
+      paths: {
+        solid: 'Durchgezogen',
+        'long-dashed': 'Lang gestrichelt',
+        'short-dashed': 'Kurz gestrichelt',
+        dotted: 'Gepunktet'
+      },
       arrows: {
         triangle: 'Dreieck',
         'triangle-outline': 'Dreieck, hohl',
@@ -145,7 +158,8 @@ export const files = {
         `Änderung an „${what}“${more > 0 ? ` und ${more} weiteren` : ''} wurde von außen überschrieben.`,
       undoOverwritten: 'Rückgängig',
       dismiss: 'Schließen',
-      invalid: 'Die Datei ist von außen ungültig geworden. Die Ansicht bleibt stehen, gespeichert wird erst, wenn sie wieder gültig ist.',
+      invalid:
+        'Die Datei ist von außen ungültig geworden. Die Ansicht bleibt stehen, gespeichert wird erst, wenn sie wieder gültig ist.',
       deleted: 'Die Datei wurde gelöscht oder umbenannt. Deine Änderungen bleiben hier stehen.',
       restore: 'Wiederherstellen',
       close: 'Schließen',
@@ -155,9 +169,38 @@ export const files = {
     }
   },
   /** Bearbeiten in der Vorschau: Speichern, Änderungen von außen, Rückfragen. */
+  /** Löschen im Explorer (dateien/24). */
+  deleting: {
+    question: (name: string) => `„${name}“ in den Papierkorb verschieben?`,
+    questionMany: (count: number) => `${count} Einträge in den Papierkorb verschieben?`,
+    more: (count: number) => `… und ${count} weitere`,
+    toTrash: 'Aus dem Papierkorb lässt sich alles wiederherstellen.',
+    open: (names: string) => `Offen in Minimap, die Ansicht schließt sich: ${names}`,
+    unsaved: (names: string) => `Ungespeicherte Änderungen gehen verloren: ${names}`,
+    /** Eigene Warnung für heikle Ordner an der Wurzel, nach dem Namen ohne Punkt. */
+    warning: {
+      git: '„.git“ enthält die ganze Versionsgeschichte des Ordners: Commits, Branches und alles, was noch nicht gepusht ist. Ohne ihn ist der Ordner kein Git-Repository mehr.',
+      minimap: '„.minimap“ enthält, was Minimap für diesen Ordner gespeichert hat. Das geht verloren.'
+    },
+    delete: 'Löschen',
+    deleteAnyway: 'Trotzdem löschen',
+    cancel: 'Abbrechen',
+    permanentQuestion: (count: number) =>
+      count === 1
+        ? 'Kein Papierkorb verfügbar. Endgültig löschen?'
+        : `Kein Papierkorb verfügbar für ${count} Einträge. Endgültig löschen?`,
+    permanentDetail: 'Endgültig Gelöschtes lässt sich nicht wiederherstellen.',
+    deletePermanently: 'Endgültig löschen',
+    failed: (count: number) =>
+      count === 1 ? 'Ein Eintrag ließ sich nicht löschen.' : `${count} Einträge ließen sich nicht löschen.`,
+    failedEntry: (path: string, reason: string) => `${path}: ${reason}`,
+    refused: 'liegt außerhalb des Ordners'
+  },
   editing: {
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',
+    /** In der Kopfzeile des Feldes vor dem Pfad (app-rahmen/38). */
+    unsavedWord: 'ungespeichert',
     notice: {
       changed: 'Die Datei wurde außerhalb geändert.',
       missing: 'Die Datei wurde außerhalb gelöscht oder umbenannt. Speichern legt sie neu an.',
@@ -185,13 +228,28 @@ export const files = {
     diagramFailed: (error: string) => `Diagramm nicht darstellbar: ${error}`
   },
   reading: {
-    /** Vor `/bg`. */
-    hostApp: (app: 'desktop' | 'vscode') =>
-      `Läuft ${app === 'desktop' ? 'in der Claude-Desktop-App' : 'in VS Code'}. Kein „Übernehmen“: Das geht nur aus einem Terminal mit`,
-    /** Nach `/bg`. */
-    hostAppAfter: '. Du kannst hier mitlesen und die Session fortsetzen, sobald sie beendet ist.',
-    terminal: 'Diese Session läuft in einem Terminal. Tippe dort',
-    terminalAfter: ', um sie zu übernehmen.',
+    /** Der Ort, am Anfang des Bereichs über dem Verlauf. Kein Statuswort: „läuft“ ist ein Status. */
+    place: {
+      terminal: 'Im Terminal',
+      desktop: 'In der Claude-Desktop-App',
+      vscode: 'In VS Code'
+    },
+    /** Was die App hier kann, solange die Session woanders läuft. */
+    readOnly: 'Du liest mit, schreiben geht nur dort.',
+    howTakeOver: 'Wie übernehmen?',
+    /** Um `<code>/bg</code>` herum. */
+    takeOverBefore: 'Tippe im Terminal',
+    takeOverAfter:
+      'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
+    /** Nach `<code>/bg</code>` im Knopf. */
+    copy: 'kopieren',
+    copied: 'Kopiert. Füge es im Terminal ein.',
+    /** Am Ende des Verlaufs, nach dem Wort für *braucht dich*. */
+    answerThere: 'Antworte dort, wo sie läuft.',
+    toEnd: 'Zum Ende',
+    /** Eine Zeile eingeklappter Werkzeug-Aufrufe. */
+    tools: (count: number) => (count === 1 ? '1 Werkzeug' : `${count} Werkzeuge`),
+    toolsSubagents: (count: number) => (count === 1 ? 'davon 1 Subagent' : `davon ${count} Subagents`),
     resumeFailed: (error: string) => `Fortsetzen nicht möglich: ${error}`,
     history: 'Verlauf',
     loadFailed: (error: string) => `Der Verlauf ließ sich nicht laden: ${error}`,

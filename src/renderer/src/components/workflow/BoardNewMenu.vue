@@ -4,66 +4,55 @@
  * öffnet ein kleines Menü mit „Neuer Bug“. Mit `light` ist er der eine helle
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { useMessages } from '../../i18n'
-import AppIcon from '../AppIcon.vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import {
+  boardNewMenuCommands,
+  commandKeys,
+  execute,
+  menuEntries,
+  type BoardNewMenuCommandId,
+  type Handlers
+} from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { usePopupMenu } from '../../composables/use-popup-menu'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()
 const t = useMessages()
 const menuId = useId()
+const newTicketKey = commandKeys(api.host.id, 'board-new-ticket')
+/** Die Einträge hinter dem Pfeil, aus dem Register. */
+const entries = computed(() => menuEntries(boardNewMenuCommands, t.value, undefined, api.host.id))
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const items = ref<HTMLButtonElement[]>([])
+// Ein Eintrag: Buchstaben springen nicht.
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
+  items: () => items.value,
+  show: () => void show(true),
+  letters: false
+})
 
 async function show(focusFirst: boolean): Promise<void> {
   open.value = true
   await nextTick()
-  if (focusFirst) root.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  if (focusFirst) items.value[0]?.focus()
 }
 
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
-}
-
-function choose(): void {
-  hide(true)
-  emit('bug')
-}
-
-function onToggleKey(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    void show(true)
-  }
-}
-
-function onMenuKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
+const runs: Handlers<BoardNewMenuCommandId, void> = {
+  'board-new-bug': () => {
     hide(true)
-  } else if (event.key === 'Tab') {
-    hide(false)
-  } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    // Ein Eintrag: Er behält den Fokus.
-    event.preventDefault()
+    emit('bug')
   }
 }
 
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
-watch(() => props.disabled, (now) => now && hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
+watch(
+  () => props.disabled,
+  (now) => now && hide(false)
+)
 </script>
 
 <template>
@@ -73,8 +62,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       class="button main"
       :class="{ primary: light }"
       :disabled="disabled"
-      :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
-      aria-keyshortcuts="N"
+      :title="t.workflow.board.shortcut(t.workflow.board.newTicket, newTicketKey)"
+      :aria-keyshortcuts="newTicketKey"
+      data-command="board-new-ticket"
       @click="emit('ticket')"
     >
       <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
@@ -93,11 +83,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       @click="open ? hide(false) : show(false)"
       @keydown="onToggleKey"
     >
-      <AppIcon name="right" class="chevron" />
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
-      <button type="button" role="menuitem" class="menu-item" @click="choose">
-        <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
+      <button
+        v-for="entry in entries"
+        :key="entry.id"
+        ref="items"
+        type="button"
+        role="menuitem"
+        class="menu-item"
+        :data-command="entry.id"
+        @click="execute(runs, entry.id, undefined)"
+      >
+        <AppIcon name="bug" class="small" /> {{ entry.label }}
       </button>
     </div>
   </div>
@@ -135,8 +134,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 
@@ -155,34 +152,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   border-radius: var(--radius-m);
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in styles/buttons.css (`.menu-item`). */
 .menu-item {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px;
-  font: inherit;
-  color: var(--text);
   white-space: nowrap;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item .ui-icon {
-  width: 14px;
-  height: 14px;
   color: var(--red);
 }
 </style>

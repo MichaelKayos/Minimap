@@ -1,0 +1,83 @@
+[
+  {
+    "name": "liest state und waitingFor",
+    "files": [
+      "agents-states.json"
+    ],
+    "call": "parseAgents",
+    "expected": [
+      {
+        "sessionId": "de6d777f-d63a-44e1-942d-625f35446eb6",
+        "attachId": "de6d777f",
+        "cwd": "D:\\Projects\\test",
+        "name": "Probe",
+        "startedAt": 1796698417930,
+        "kind": "background",
+        "state": "working"
+      },
+      {
+        "sessionId": "de6d777f-d63a-44e1-942d-625f35446eb6",
+        "attachId": "de6d777f",
+        "cwd": "D:\\Projects\\test",
+        "name": "Probe",
+        "startedAt": 1796698428562,
+        "pid": 24320,
+        "kind": "background",
+        "status": "busy",
+        "state": "working"
+      },
+      {
+        "sessionId": "de6d777f-d63a-44e1-942d-625f35446eb6",
+        "attachId": "de6d777f",
+        "cwd": "D:\\Projects\\test",
+        "name": "Probe",
+        "startedAt": 1796698428562,
+        "pid": 24320,
+        "kind": "background",
+        "status": "waiting",
+        "state": "blocked",
+        "waitingFor": "permission prompt"
+      },
+      {
+        "sessionId": "4851fd4c-eaa6-4748-8c38-23f5bd82e841",
+        "attachId": "4851fd4c",
+        "cwd": "D:\\Projects\\test",
+        "name": "Fertig",
+        "startedAt": 1796698502721,
+        "pid": 47796,
+        "kind": "background",
+        "status": "idle",
+        "state": "done"
+      }
+    ]
+  },
+  {
+    "name": "liest eine mit `claude stop` gestoppte Session",
+    "files": [
+      "agents-all-stopped.json"
+    ],
+    "call": "parseAgents",
+    "expected": [
+      {
+        "sessionId": "de6d777f-d63a-44e1-942d-625f35446eb6",
+        "attachId": "de6d777f",
+        "cwd": "D:\\Projects\\test",
+        "name": "Probe",
+        "startedAt": 1796698417930,
+        "kind": "background",
+        "state": "stopped"
+      },
+      {
+        "sessionId": "4851fd4c-eaa6-4748-8c38-23f5bd82e841",
+        "attachId": "4851fd4c",
+        "cwd": "D:\\Projects\\test",
+        "name": "Fertig",
+        "startedAt": 1796698502721,
+        "pid": 47796,
+        "kind": "background",
+        "status": "idle",
+        "state": "done"
+      }
+    ]
+  }
+]

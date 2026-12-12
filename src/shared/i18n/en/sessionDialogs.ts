@@ -6,25 +6,58 @@ export const sessionDialogs: SessionDialogsMessages = {
   newSession: {
     title: 'New session',
     folder: 'Start folder',
+    worktree: {
+      label: 'Worktree',
+      none: 'None',
+      new: 'New worktree',
+      existing: 'Existing',
+      base: 'Base',
+      branch: 'Branch',
+      dirty: 'Uncommitted changes stay in the main folder',
+      unavailable: {
+        'no-git': 'No Git',
+        'git-too-old': 'Git too old',
+        'no-repo': 'No repo',
+        'no-commits': 'No commits',
+        'not-main': 'Not the main folder'
+      },
+      switchNamed: (name) => `Worktree ${name}`,
+      newFailed: (reason) => `No new worktree: ${reason}`,
+      noName: 'no free name or location',
+      busy: {
+        title: (name) => `A session is already running in ${name}`,
+        session: 'Session',
+        open: 'Switch to session',
+        here: 'Start here anyway',
+        newWorktree: 'New worktree'
+      }
+    },
     model: 'Model',
     effort: 'Effort',
     permissionMode: 'Permission mode',
-    standard: (current) => (current ? `Default – currently ${current}` : 'Default'),
-    bypassWarning: '– without any prompts',
+    standard: (current) => (current ? `Default (currently ${current})` : 'Default'),
+    bypassWarning: 'without any prompts',
     permissionModes: {
       manual: { name: 'Ask', explanation: 'Asks before every file change and every command.' },
       acceptEdits: { name: 'Accept edits', explanation: 'Edits files without asking, asks before commands.' },
       plan: { name: 'Plan only', explanation: 'Reads and proposes, changes nothing.' },
       auto: { name: 'Automatic', explanation: 'Decides what is safe without asking and asks about risky steps.' },
       dontAsk: { name: "Don't ask", explanation: 'Never asks. Skips whatever is not allowed beforehand.' },
-      bypassPermissions: { name: 'Allow everything', explanation: 'Does everything without any prompt, risky steps too.' }
+      bypassPermissions: {
+        name: 'Allow everything',
+        explanation: 'Does everything without any prompt, risky steps too.'
+      }
     },
     reset: 'Reset',
     resetHint: 'Forget the remembered choice for quick start',
     name: 'Name',
     prompt: 'First message',
     optional: '(optional)',
-    options: 'Model · effort · permissions',
+    link: 'Link to',
+    noLink: 'Nothing',
+    linkHits: 'Tickets and features',
+    clearLink: 'Remove link',
+    summaryLabels: { model: 'Model', effort: 'Effort', permissionMode: 'Permissions' },
     standardShort: 'Default',
     change: 'change',
     collapse: 'collapse',
@@ -50,7 +83,10 @@ export const sessionDialogs: SessionDialogsMessages = {
     failed: (reason) => `Could not resume: ${reason}`
   },
   startupHint: {
-    title: 'Minimap cannot start yet',
+    title: 'Claude Code is not ready',
+    intro:
+      'Starting and resuming sessions works once Claude Code is ready. Projects, the explorer and files keep working.',
+    close: 'Close',
     install: (shell) => `Install it with this command ${shell}:`,
     update: (shell) => `Update it with this command ${shell}:`,
     shell: { darwin: 'in the terminal', win32: 'in PowerShell', linux: 'in the terminal' },
@@ -62,13 +98,14 @@ export const sessionDialogs: SessionDialogsMessages = {
     retry: 'Check again'
   },
   lists: {
-    backToGrid: 'Back to the grid',
-    grid: 'Grid',
+    backToGrid: 'Back to sessions',
+    grid: 'Sessions',
     archive: 'Archive',
     ended: 'Ended',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
     noArchived: 'No archived sessions.',
+    openReading: 'Open in the reading view',
     noEnded: 'No ended sessions.'
   }
 }

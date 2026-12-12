@@ -1,9 +1,13 @@
 name: Prüfungen
 
-# Typprüfung, ESLint und Unit-Tests auf beiden Systemen, für jeden Push und jeden Pull
-# Request. E2E läuft getrennt in electron-e2e.yml.
+# Typprüfung, ESLint, Unit-Tests, PTY-Konformität, Rauchtest im Browser und fallow auf beiden Systemen, für jeden Pull Request und
+# jeden Push auf main. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf
+# unter macOS prüft Node 26, die zweite Version aus `engines` in package.json.
+# Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt (push und pull_request),
+# und die gleichzeitigen macOS-Jobs warteten ohne Runner bis zum Timeout.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -17,7 +21,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typprüfung, ESLint und Unit-Tests (${{ matrix.platform }})
+    name: Typprüfung, ESLint, Unit-Tests und fallow (${{ matrix.platform }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +30,9 @@ jobs:
             runner: macos-15
           - platform: windows
             runner: windows-2025
+          - platform: macos
+            runner: macos-15
+            node: 26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
@@ -36,9 +43,25 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
+          # Ohne `node` in der Matrix ist der Wert leer, dann gilt .nvmrc.
+          node-version: ${{ matrix.node }}
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint
+      # Schreibt auch coverage/coverage-final.json, die der nächste Schritt an fallow gibt (CRAP mit
+      # gemessener Abdeckung, codebase-quality/13). Kein zweiter Testlauf.
       - run: npm test
+      # Budget des Einstiegs am gebauten Paket (codebase-quality/74).
+      - run: npm run build
+      - run: npm run budget
+      # Blockierend (scripts/quality/quality.mjs): toter Code, Kreise, Grenzen, Duplikate und jede Funktion über
+      # einer Schwelle für Komplexität oder CRAP lassen den Schritt fehlschlagen. Lange Dateien prüft ESLint.
+      - run: npm run quality
+      # Echtes node-pty (technik/103); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
+      - run: npm run test:pty
+      # Rauchtest im Browser: Chromium und WebKit kommen nicht mit npm ci, siehe docs/electron-testing.md.
+      - run: npx playwright install chromium webkit
+      - run: npm run test:web

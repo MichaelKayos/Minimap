@@ -1,4 +1,6 @@
 /** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
+import type { Staging, UncommittedChange, WorktreeDetailsReason } from '../../git/worktree-details'
+import type { CheckoutOperation } from '../../git/checkout-status'
 import type { HostApp } from '../../session'
 
 const hostApps: Record<HostApp, string> = {
@@ -17,28 +19,82 @@ export const environment = {
     newSession: 'Neue Session',
     untitled: 'Unbenannte Session'
   },
+  /** Die Titelzeile jedes Fensters (app-rahmen/28). */
+  titleBar: {
+    /** ☰ öffnet das App-Menü; Alt allein ebenso. */
+    menu: 'Menü',
+    menuTitle: 'Menü (Alt)',
+    /** Der Umschalter des Ordners (app-rahmen/29). */
+    folder: {
+      menu: 'Ordner',
+      recent: 'Zuletzt geöffnet',
+      openFolder: 'Ordner öffnen …',
+      startPage: 'Startseite',
+      branch: (name: string) => `Branch: ${name}`
+    },
+    /** Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). */
+    back: 'Zurück',
+    forward: 'Vor',
+    backTitle: (shortcut: string) => `Zurück (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Vor (${shortcut})`
+  },
   app: {
-    opening: 'Minimap wird geöffnet …',
-    checking: 'Claude Code wird geprüft …'
+    opening: 'Minimap wird geöffnet …'
+  },
+  /** Der Statusbereich unten rechts: was nach dem Start noch läuft (app-rahmen/32). */
+  background: {
+    claude: 'Claude Code wird geprüft …',
+    overviews: 'Sessions werden geladen …',
+    claudeUnavailable: 'Claude Code nicht verfügbar',
+    claudeUnavailableTitle: 'Was fehlt und wie es sich beheben lässt',
+    claudeFailed: 'Claude Code ist nicht verfügbar. Sessions lassen sich erst starten, wenn es bereit ist.',
+    claudeReady: 'Claude Code ist bereit.',
+    /** Ein Start, während Claude Code noch geprüft wird: Er wartet nicht, er geht nicht. */
+    claudePending: 'Neue Sessions gehen, sobald Claude Code geprüft ist.'
   },
   view: {
+    sessionsLayout: {
+      label: 'Darstellung der Sessions',
+      cards: 'Karten',
+      table: 'Tabelle',
+      allSessions: 'Alle Sessions',
+      name: 'Name',
+      status: 'Status',
+      context: 'Kontext',
+      activity: 'Letzte Aktivität',
+      actions: 'Aktionen',
+      noMatches: 'Keine Sessions mit diesem Status.',
+      unknown: 'Unbekannt',
+      sessionActions: (name: string) => `Aktionen für ${name}`,
+      terminalAction: (action: string, name: string) => `${action}: ${name}`
+    },
     startPage: 'Startseite',
     explorer: 'Explorer',
     switchFolder: 'Ordner wechseln',
     noneNeedsYou: 'Keine Session braucht dich gerade.',
-    besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
-    workspace: 'Arbeitsbereich',
-    backToGrid: 'Zurück zum Raster',
-    grid: 'Raster',
+    besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
+    mainArea: 'Hauptbereich',
+    itemDetail: 'Detailansicht',
+    /** Eine Seite des Hauptbereichs, deren Code noch lädt (MainPages.vue, workflow-board/56). */
+    pageLoading: 'Wird geladen …',
+    backToGrid: 'Zurück zu den Sessions',
+    grid: 'Sessions',
     /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */
     backToBoard: (feature: string) => `Zurück zum Board ${feature}`,
     board: (feature: string) => `Board ${feature}`,
-    backToFeatures: 'Zurück zu den Features',
-    features: 'Features',
+    backToFeatures: 'Zurück zum Feature Backlog',
+    features: 'Feature Backlog',
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
+    /** Der Knopf vor „Beendet“, solange es eine gemerkte Anordnung gibt (app-rahmen/43). */
+    openLayout: 'Workspace öffnen',
+    layoutPanes: (count: number) => `· ${count} ${count === 1 ? 'Feld' : 'Felder'}`,
+    openLayoutTitle: 'Den Workspace mit der gemerkten Anordnung öffnen',
+    /** Auf der Kachel einer Session, die in der Anordnung steht. */
+    inLayout: 'in der Anordnung',
     countsLabel: 'Sessions je Status',
+    showAll: 'Alle zeigen',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
     /** Am Zähler „braucht dich“: dazu das Kürzel, das reihum zur nächsten führt. */
@@ -50,13 +106,30 @@ export const environment = {
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     /** Das Raster ohne Sessions: der nächste Schritt. */
-    empty: 'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.',
+    /** Leeres Raster: Überschrift und Satz unter „Neue Session“; „/bg“ steht im Satz als Code. */
+    empty: 'Noch keine Sessions',
+    emptyHint: 'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.',
     operations: 'Session-Vorgänge',
     closeNotice: 'Schließen',
     stopped: 'Session beendet',
     stopFailed: 'Die Session ließ sich nicht beenden.',
     /** Tooltip am Git-Branch in der Statusleiste. */
-    branch: (name: string) => `Branch: ${name}`
+    branch: (name: string) => `Branch: ${name}`,
+    /** Zustand des Checkouts neben dem Branch (app-rahmen/48, ADR 0017). */
+    checkout: {
+      clean: 'sauber',
+      changes: (count: number) => (count === 1 ? '1 Änderung' : `${count} Änderungen`),
+      conflicts: (count: number) => (count === 1 ? '1 Konflikt' : `${count} Konflikte`),
+      ahead: (count: number) => `${count} voraus`,
+      behind: (count: number) => `${count} zurück`,
+      operation: {
+        rebase: 'Rebase läuft',
+        merge: 'Merge läuft',
+        'cherry-pick': 'Cherry-pick läuft',
+        revert: 'Revert läuft',
+        bisect: 'Bisect läuft'
+      } satisfies Record<CheckoutOperation, string>
+    }
   },
   sessionHeader: {
     status: 'Status',
@@ -65,7 +138,57 @@ export const environment = {
     subagentCount: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
     takeOver: 'Übernehmen',
     stop: 'Beenden',
-    closeHalf: 'Diese Hälfte schließen'
+    closePane: 'Feld schließen'
+  },
+  /** Der Worktree einer Session auf Kachel und Kopfzeile (worktree-management/08), der Zustand als Wort (Q11). */
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'sauber',
+      dirty: 'ungespeicherte Änderungen',
+      ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
+      merged: 'zusammengeführt',
+      missing: 'fehlt'
+    },
+    /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
+    removed: 'Worktree entfernt',
+    /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
+    view: {
+      ended: (count: number) => `${count} beendet`
+    },
+    /** Was im Worktree passiert ist, im Kopf und unter dem Raster seiner Ansicht (worktree-management/16). */
+    details: {
+      reading: 'Wird gelesen …',
+      failed: { unknown: 'Worktree unbekannt', git: 'Git nicht lesbar' } satisfies Record<
+        WorktreeDetailsReason,
+        string
+      >,
+      unreadable: 'nicht lesbar',
+      commits: 'Commits',
+      files: 'Geänderte Dateien',
+      uncommitted: 'Offene Änderungen',
+      noCommits: 'Keine Commits',
+      noChanges: 'Keine Änderungen',
+      more: (count: number) => `und ${count} weitere`,
+      changes: {
+        added: 'neu',
+        modified: 'geändert',
+        deleted: 'gelöscht',
+        renamed: 'umbenannt',
+        untracked: 'nicht verfolgt',
+        conflict: 'Konflikt'
+      } satisfies Record<UncommittedChange, string>,
+      /** Nur was vorgemerkt ist, bekommt ein Wort. */
+      staging: { staged: 'vorgemerkt', partly: 'teils vorgemerkt' } satisfies Record<
+        Exclude<Staging, 'unstaged'>,
+        string
+      >,
+      binary: 'binär',
+      lines: (added: number, deleted: number) => `${added} hinzugefügt, ${deleted} entfernt`,
+      behind: (count: number) => (count === 1 ? '1 Commit zurück' : `${count} Commits zurück`),
+      locked: 'gesperrt',
+      openFailed: 'Die Datei ließ sich nicht öffnen.'
+    }
   },
   tile: {
     open: 'Session öffnen',
@@ -77,9 +200,8 @@ export const environment = {
     /** Auf der Terminal-Fläche, wenn das Anhängen vor dem ersten Bild scheitert. */
     connectFailed: 'Verbinden gescheitert',
     runsInHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}. Hier nur zum Lesen.`,
-    /** Um `<code>/bg</code>` herum. */
-    typeBgBefore: 'Im Terminal',
-    typeBgAfter: 'tippen, dann erscheint sie hier live.',
+    /** Auf der Kachel einer Session im Terminal. Wie sie live erscheint, sagt der Hinweis über dem Raster einmal. */
+    inTerminal: 'Läuft in einem Terminal.',
     noHistory: 'Kein Verlauf vorhanden.'
   },
   switcher: {
@@ -94,31 +216,137 @@ export const environment = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count: number) => `${count} aktiv`,
     current: 'Aktuell',
-    otherHalf: 'Nebenan geöffnet',
+    beside: 'Nebenan geöffnet',
     empty: 'Keine aktiven Sessions in diesem Ordner.'
   },
   picker: {
-    title: 'Session daneben öffnen',
-    hint: 'Ziehe eine Session an den Rand oder wähle eine Seite.',
+    title: 'Daneben öffnen',
+    cancel: 'Abbrechen',
+    close: 'Schließen',
+    noneAvailable: 'Keine Session und kein Terminal zum Öffnen verfügbar.',
+    create: 'Neu erstellen',
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,
-    none: 'Keine Session verfügbar.',
+    none: 'Keine Sessions oder Terminals vorhanden.',
     openLeft: 'Links öffnen',
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
-    openBottom: 'Unten öffnen'
+    openBottom: 'Unten öffnen',
+    /** Die Seiten kurz auf den Knöpfen; die langen Formen oben sind ihr zugänglicher Name. */
+    sides: 'Seite',
+    left: 'Links',
+    right: 'Rechts',
+    top: 'Oben',
+    bottom: 'Unten',
+    intoTitle: 'In leerem Feld öffnen',
+    openInto: 'In diesem Feld öffnen'
   },
   split: {
     beside: 'Daneben',
-    openBeside: 'Eine Session daneben öffnen',
-    alreadySplit: 'Es sind bereits zwei Hälften geöffnet.',
-    divider: 'Teiler zwischen den Hälften',
-    openHere: 'Hier öffnen'
+    openBeside: 'Session oder Terminal daneben öffnen',
+    divider: 'Teiler zwischen den Feldern',
+    /** Über der Randzone eines Feldes: wo das neue Feld entsteht. */
+    zone: { left: 'Links öffnen', right: 'Rechts öffnen', top: 'Oben öffnen', bottom: 'Unten öffnen' },
+    /** Über dem äußeren Rand des Hauptbereichs. */
+    outer: {
+      left: 'Ganz links öffnen, über die ganze Höhe',
+      right: 'Ganz rechts öffnen, über die ganze Höhe',
+      top: 'Ganz oben öffnen, über die ganze Breite',
+      bottom: 'Ganz unten öffnen, über die ganze Breite'
+    }
+  },
+  /** Ein Feld im Hauptbereich (app-rahmen/38, Begriff **Feld** in GLOSSARY.md). */
+  pane: {
+    balance: 'Felder gleichmäßig verteilen',
+    move: {
+      action: 'Feld verschieben …',
+      title: 'Feld verschieben',
+      submit: 'Verschieben',
+      target: 'Ziel',
+      position: 'Position',
+      outer: 'Workspace-Rand',
+      field: (number: number) => `Feld ${number}`,
+      edges: { left: 'Links', right: 'Rechts', top: 'Oben', bottom: 'Unten' }
+    },
+    empty: 'Leeres Feld',
+    emptyFacts: 'Session oder Datei wählen',
+    emptyQuestion: 'Was soll hier stehen?',
+    unavailableFile: (path: string) => path + ' · nicht verfügbar',
+    unavailableSession: 'Gespeicherte Session nicht verfügbar',
+    unavailableTerminal: 'Gespeichertes Terminal nicht verfügbar',
+    chooseSession: 'Session oder Terminal wählen',
+    chooseOnlySession: 'Session wählen',
+    chooseTerminal: 'Terminal wählen',
+    fill: 'Platz füllen',
+    clear: 'Platz leeren',
+    free: 'Als freie Anordnung weiterarbeiten',
+    newSession: 'Neue Session',
+    chooseFile: 'Datei wählen',
+    starting: 'Neue Session startet …',
+    startFailed: 'Die neue Session ließ sich nicht starten.',
+    close: 'Feld schließen',
+    lock: 'Feld sperren',
+    unlock: 'Feld entsperren',
+    more: 'Weitere Aktionen',
+    menu: 'Aktionen des Feldes',
+    rename: 'Umbenennen …',
+    splitRight: 'Rechts teilen',
+    splitDown: 'Unten teilen',
+    workspace: 'Workspace',
+    /** Ansage beim Wechsel des aktiven Feldes (app-rahmen/41); `status` ist das Wort, leer wenn es fehlt. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`,
+    maximize: 'Vergrößern',
+    restore: 'Anordnung wiederherstellen',
+    handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
+  },
+  capacity: {
+    full: 'Workspace ist voll',
+    scarce: 'Zu wenig freie Felder',
+    occupied: (used: number, total: number) => `${used} von ${total} Feldern belegt`,
+    replace: 'Ein Feld ersetzen',
+    keep: 'Feste Aufteilung beibehalten',
+    add: (count: number) => (count === 1 ? 'Feld hinzufügen' : `${count} Felder hinzufügen`),
+    expand: 'Feste Aufteilung aufheben',
+    field: 'Feld',
+    choose: 'Feld wählen',
+    namedField: (index: number, title: string) => `Feld ${index} · ${title}`
+  },
+  /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'Neues Terminal',
+    rename: 'Terminal umbenennen',
+    name: 'Terminalname',
+    /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'offen',
+    ended: 'beendet',
+    connecting: 'Terminal wird verbunden',
+    openNamed: (title: string) => `Terminal öffnen: ${title}`,
+    /** Wie die Shell endete (terminal/43, Entscheidung 8): Code und Signal nur, wenn sie selbst endete. */
+    endedCode: (code: number) => `beendet (Code ${code})`,
+    endedSignal: (signal: number) => `beendet (Signal ${signal})`,
+    stopped: 'von Minimap beendet',
+    lost: 'Verbindung verloren',
+    startFailed: 'Start gescheitert',
+    /** Gleiche Titel von Shells: ab der zweiten mit Nummer, „Terminal · src (2)“ (terminal/47, Entscheidung 19). */
+    numbered: (title: string, number: number) => `${title} (${number})`
+  },
+  /** Schließen und „Neu öffnen“ einer Shell (terminal/43). */
+  shellClose: {
+    close: 'Terminal schließen',
+    reopen: 'Neu öffnen',
+    /** Die Rückfrage, solange in der Shell ein Programm läuft (terminal/49); nur der Titel, kein Erklärsatz. */
+    running: (command: string) => `„${command}“ läuft noch. Schließen?`,
+    runningUnnamed: 'Ein Programm läuft noch. Schließen?',
+    cancel: 'Abbrechen'
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent-Status'
+    status: 'Subagent-Status',
+    /** Die eingeklappten übrigen, wenn nicht alle fertig sind. */
+    more: (count: number) => `${count} weitere`
   },
   terminal: {
     attachEnded: (code: number) => `„claude attach“ wurde beendet (Code ${code}).`,
@@ -133,30 +361,16 @@ export const environment = {
     endedHere: (title: string) =>
       `„${title}“: Das Terminal wurde getrennt oder die Session beendet. Darum zeigt Minimap wieder das Raster.`
   },
-  takeOver: {
-    title: 'Session übernehmen',
-    close: 'Dialog schließen',
-    /** Um `<code>/bg</code>` und `<kbd>←</kbd>` herum. */
-    typeBefore: 'Tippe im anderen Terminal',
-    typeBetween: 'ein oder drücke dort',
-    typeAfter: 'bei leerer Eingabe.',
-    copy: 'Kopieren',
-    copied: 'Befehl kopiert.',
-    copyFailed: 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.',
-    after: 'Danach erscheint die Session hier von selbst.',
-    cancel: 'Abbrechen'
-  },
   stop: {
     blockedByHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}, dort beenden`,
     takeOverFirst: 'Erst übernehmen, dann beenden'
   },
-  /** Rechtsklick auf eine Kachel. */
+  /**
+   * Rechtsklick auf eine Kachel: Die Einträge heißen wie im Session-Baum
+   * (`sidebar.menu`); das native Menü hat keinen Tooltip, darum steht der Grund im Eintrag.
+   */
   sessionMenu: {
-    open: 'Öffnen',
-    rename: 'Umbenennen',
-    renameBlocked: (reason: string) => `Umbenennen: ${reason}`,
-    resume: 'Fortsetzen',
-    stop: 'Beenden'
+    renameBlocked: (reason: string) => `Umbenennen: ${reason}`
   }
 }
 

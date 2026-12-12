@@ -3,10 +3,11 @@
  * Unbekannte Felder bleiben überall erhalten, damit Schreiben nichts verliert.
  */
 
-import type { PreviewSlot } from '../explorer'
+import type { PaneId } from '../pane'
+import type { FileProblem } from '../file-problem'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
-export type End = 'none' | 'arrow'
+type End = 'none' | 'arrow'
 
 export interface CanvasNode {
   id: string
@@ -82,11 +83,20 @@ export const DEFAULT_LAYOUT: TextLayout = {
   newline: '\n',
   finalNewline: false,
   hadNodes: true,
-  hadEdges: true,
+  hadEdges: true
 }
 
 // Bekannte Werte aus Advanced Canvas, Standard jeweils zuerst. Fremde Werte bleiben als Text erhalten.
-export const SHAPES = ['rectangle', 'pill', 'diamond', 'parallelogram', 'circle', 'predefined-process', 'document', 'database'] as const
+export const SHAPES = [
+  'rectangle',
+  'pill',
+  'diamond',
+  'parallelogram',
+  'circle',
+  'predefined-process',
+  'document',
+  'database'
+] as const
 export const BORDERS = ['solid', 'dashed', 'dotted', 'invisible'] as const
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
 export const PATHS = ['solid', 'long-dashed', 'short-dashed', 'dotted'] as const
@@ -99,7 +109,7 @@ export const ARROWS = [
   'diamond-outline',
   'circle',
   'circle-outline',
-  'blunt',
+  'blunt'
 ] as const
 export const PATHFINDING = ['bezier', 'direct', 'square', 'a-star'] as const
 
@@ -113,13 +123,14 @@ export type CanvasState =
   | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
 
 export interface CanvasUpdate {
-  slot: PreviewSlot
+  slot: PaneId
   path: string
   state: CanvasState
 }
 
-export type SaveResult =
+export type CanvasSaveResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
   | { kind: 'changed'; state: CanvasState }
-  | { kind: 'failed'; reason: 'missing' | 'outside' | 'unreadable' | 'locked'; message: string }
+  /** Warum nicht, als Daten (technik/164); `missing`: Die Datei ist fort. */
+  | ({ kind: 'failed' } & FileProblem)

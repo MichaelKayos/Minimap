@@ -1,3 +1,5 @@
+import * as v from 'valibot'
+
 /**
  * Ein Fehler als Ergebnis: eine Art, nach der die Oberfläche entscheidet, und
  * eine Meldung, die sie nur zeigt.
@@ -7,32 +9,47 @@ export interface Failure {
   message: string
 }
 
-export type FailureKind =
+/** Jede Art eines Fehlers, einmal; `FailureKind` und `failureSchema` (auch im Vertrag, `contract/values.ts`) kommen daraus. */
+const FAILURE_KINDS = [
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  | 'workspace-trust'
+  'workspace-trust',
   /**
    * Claude Code startet mit `bypassPermissions` erst im Hintergrund, wenn der
    * Hinweis dazu einmal interaktiv bestätigt ist.
    */
-  | 'bypass-disclaimer'
+  'bypass-disclaimer',
   /** `claude --bg` im Terminal der App hat ohne neue Session aufgehört, etwa nach einem Nein. */
-  | 'ended-in-terminal'
+  'ended-in-terminal',
   /** `claude` ist gescheitert oder hat etwas anderes getan als erwartet. */
-  | 'cli-failed'
+  'cli-failed',
   /** Die Eingabe passt nicht, etwa ein leerer Name. */
-  | 'invalid-input'
+  'invalid-input',
   /** Gerade nicht: Die Session wird geändert oder ist beschäftigt. */
-  | 'busy'
+  'busy',
   /** Die Session läuft woanders, etwa in einem Terminal oder unter neuer ID. */
-  | 'elsewhere'
+  'elsewhere',
   /** Das Terminal der Session läuft nicht mehr. */
-  | 'not-running'
+  'not-running',
   /** Die Session oder ihr Ordner ist nicht mehr da. */
-  | 'gone'
+  'gone',
   /** Das Terminal zeigt nicht, was die App erwartet. */
-  | 'not-ready'
+  'not-ready',
+  /**
+   * Die Vorbereitung eines neuen Worktrees scheiterte (worktree-management/06):
+   * Der Worktree steht; „Trotzdem starten“ startet darin ohne Vorbereitung.
+   */
+  'preparation-failed',
+  /**
+   * Die Vorbereitung wartet auf Zustimmung zu ihren Befehlen (Spec Q34): Der
+   * Worktree steht, die Meldung nennt die Befehle; „Ausführen“ oder „Ohne
+   * Vorbereitung starten“.
+   */
+  'setup-approval',
   /** Alles andere. */
-  | 'unexpected'
+  'unexpected'
+] as const
+
+export type FailureKind = (typeof FAILURE_KINDS)[number]
 
 /** Für einen Fehler ohne bekannte Art, auch eine abgelehnte Anfrage. */
 export function unexpected(error: unknown): Failure {
@@ -44,9 +61,17 @@ export function unexpected(error: unknown): Failure {
  * Bestätigung, die über Pipes fehlt.
  */
 export function confirmsInTerminal(failure: Failure): boolean {
-  return failure.kind === 'workspace-trust' ||
-    failure.kind === 'bypass-disclaimer' ||
-    failure.kind === 'ended-in-terminal'
+  return (
+    failure.kind === 'workspace-trust' || failure.kind === 'bypass-disclaimer' || failure.kind === 'ended-in-terminal'
+  )
+}
+
+/**
+ * Lässt sich trotzdem starten? Nur nach einer gescheiterten Vorbereitung oder
+ * vor nicht zugelassenen Befehlen (Q34); der Worktree steht.
+ */
+export function startsAnyway(failure: Failure): boolean {
+  return failure.kind === 'preparation-failed' || failure.kind === 'setup-approval'
 }
 
 /** Ein Fehler, dessen Art feststeht. `failureOf` macht daraus ein Ergebnis. */
@@ -54,32 +79,43 @@ export class Failed extends Error {
   readonly failure: Failure
 
   constructor(kindOrFailure: FailureKind | Failure, message?: string) {
-    const failure = typeof kindOrFailure === 'string'
-      ? { kind: kindOrFailure, message: message ?? '' }
-      : kindOrFailure
+    const failure = typeof kindOrFailure === 'string' ? { kind: kindOrFailure, message: message ?? '' } : kindOrFailure
     super(failure.message)
     this.failure = failure
   }
 }
 
 /**
- * Über IPC kommt von einem Fehler nur die Meldung an. Ein Fehler mit Art reist
- * deshalb als markierte Meldung; `readFailure` liest sie im Renderer (U3).
+ * Über IPC kommt von einem Fehler nur die Meldung an. Jeder Fehler einer
+ * Anfrage reist deshalb als markierte Meldung, einer ohne Art als `unexpected`;
+ * `remoteFailure` liest sie in der Oberfläche (U3). Eine Fehlerklasse ginge
+ * nicht: `contextBridge` kopiert Fehler und verwirft Klasse und eigene Felder.
  */
 const FAILURE_MARK = 'minimap-failure:'
 
-export function ipcError(error: unknown): unknown {
-  return error instanceof Failed ? new Error(FAILURE_MARK + JSON.stringify(error.failure)) : error
+/**
+ * Ein Fehler als Daten, nur mit einer bekannten Art: für die markierte Meldung
+ * aus dem Hauptprozess und als Schema `failure` des Vertrags (`contract/values.ts`).
+ */
+export const failureSchema = v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() })
+
+/** Der Fehler, mit dem eine Anfrage über IPC ablehnt: immer markiert, ohne Art als `unexpected`. */
+export function ipcError(error: unknown): Error {
+  return new Error(FAILURE_MARK + JSON.stringify(failureOf(error)))
 }
 
-export function readFailure(message: string): Failure | undefined {
-  if (!message.startsWith(FAILURE_MARK)) return undefined
+/**
+ * Der markierte Fehler aus dem Hauptprozess, wie ihn ein `Transport` liefert:
+ * die Markierung am Anfang der Meldung, ohne Vorsatz (Zusage am Typ
+ * `Transport` in `contract/client.ts`). Ohne Markierung oder mit unbekannter
+ * Art `undefined`: ein fremder Fehler oder keiner.
+ */
+export function remoteFailure(error: unknown): Failure | undefined {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
+  if (message === undefined || !message.startsWith(FAILURE_MARK)) return undefined
   try {
-    const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
-    if (typeof failure === 'object' && failure !== null && 'kind' in failure && 'message' in failure &&
-      typeof failure.kind === 'string' && typeof failure.message === 'string') {
-      return { kind: failure.kind as FailureKind, message: failure.message }
-    }
+    const parsed = v.safeParse(failureSchema, JSON.parse(message.slice(FAILURE_MARK.length)))
+    if (parsed.success) return { kind: parsed.output.kind, message: parsed.output.message }
   } catch {
     // Dann ist es ein gewöhnlicher Text.
   }
@@ -88,4 +124,19 @@ export function readFailure(message: string): Failure | undefined {
 
 export function failureOf(error: unknown): Failure {
   return error instanceof Failed ? error.failure : unexpected(error)
+}
+
+/**
+ * Der Fehler als Ergebnis, mit seiner Art (technik/164): eine markierte
+ * Ablehnung aus dem Hauptprozess (`remoteFailure`) oder ein `Failed` behält
+ * sie, alles andere ist `unexpected`. Ist eine Ablehnung ohne Art,
+ * ersetzt `unexpectedText` ihren rohen Text, etwa durch einen allgemeinen
+ * Satz: Den rohen Text hat der Router protokolliert.
+ */
+export function failureFrom(error: unknown, unexpectedText?: string): Failure {
+  const remote = remoteFailure(error)
+  if (!remote) return failureOf(error)
+  return remote.kind === 'unexpected' && unexpectedText !== undefined
+    ? { kind: 'unexpected', message: unexpectedText }
+    : remote
 }

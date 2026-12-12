@@ -13,7 +13,7 @@ import {
   TEXT_ALIGNS,
   type CanvasDoc,
   type CanvasEdge,
-  type CanvasNode,
+  type CanvasNode
 } from './model'
 
 type Rec = Record<string, unknown>
@@ -37,7 +37,15 @@ export function ensureAdvanced(doc: CanvasDoc): CanvasDoc {
   return { ...doc, metadata: { version: ADVANCED_VERSION } }
 }
 
-const ADVANCED_FIELDS = ['styleAttributes', 'zIndex', 'collapsed', 'dynamicHeight', 'ratio', 'fromFloating', 'toFloating']
+const ADVANCED_FIELDS = [
+  'styleAttributes',
+  'zIndex',
+  'collapsed',
+  'dynamicHeight',
+  'ratio',
+  'fromFloating',
+  'toFloating'
+]
 
 /** Setzt `fields` ein Advanced-Feld auf einen Wert (nicht undefined, nicht false)? */
 function setsAdvanced(fields: Rec): boolean {
@@ -107,7 +115,11 @@ export function moveNodes(doc: CanvasDoc, ids: string[], dx: number, dy: number)
  * Setzt das Rechteck eines Knotens (gerundet). Mit `ratio` gilt Breite/Höhe = ratio:
  * die Höhe wird aus der Breite abgeleitet, die übergebene Höhe entfällt.
  */
-export function resizeNode(doc: CanvasDoc, id: string, box: { x: number; y: number; width: number; height: number }): CanvasDoc {
+export function resizeNode(
+  doc: CanvasDoc,
+  id: string,
+  box: { x: number; y: number; width: number; height: number }
+): CanvasDoc {
   return mapNodes(doc, [id], (n) => {
     const width = Math.round(box.width)
     const height = typeof n.ratio === 'number' && n.ratio > 0 ? Math.round(width / n.ratio) : Math.round(box.height)
@@ -122,7 +134,7 @@ export function removeItems(doc: CanvasDoc, nodeIds: string[], edgeIds: string[]
   return {
     ...doc,
     nodes: doc.nodes.filter((n) => !gone.has(n.id)),
-    edges: doc.edges.filter((e) => !goneEdges.has(e.id) && !gone.has(e.fromNode) && !gone.has(e.toNode)),
+    edges: doc.edges.filter((e) => !goneEdges.has(e.id) && !gone.has(e.fromNode) && !gone.has(e.toNode))
   }
 }
 
@@ -134,20 +146,24 @@ export function setNodeFields(doc: CanvasDoc, ids: string[], fields: Patch<Canva
 
 /** Standardwerte je Stilschlüssel: der erste der Liste, den Advanced Canvas nicht speichert. */
 const NODE_STYLE_DEFAULTS: Record<string, string> = { shape: SHAPES[0], border: BORDERS[0], textAlign: TEXT_ALIGNS[0] }
-const EDGE_STYLE_DEFAULTS: Record<string, string> = { path: PATHS[0], arrow: ARROWS[0], pathfindingMethod: PATHFINDING[0] }
+const EDGE_STYLE_DEFAULTS: Record<string, string> = {
+  path: PATHS[0],
+  arrow: ARROWS[0],
+  pathfindingMethod: PATHFINDING[0]
+}
 
 function withStyle<T extends { styleAttributes?: Record<string, unknown> }>(
   rec: T,
   key: string,
   value: string | undefined,
-  defaults: Record<string, string>,
+  defaults: Record<string, string>
 ): T {
   const style = { ...rec.styleAttributes }
   if (value === undefined || value === defaults[key]) delete style[key]
   else style[key] = value
   const out: Rec = { ...rec }
-  if (Object.keys(style).length === 0) delete out.styleAttributes
-  else out.styleAttributes = style
+  if (Object.keys(style).length === 0) delete out['styleAttributes']
+  else out['styleAttributes'] = style
   return out as T
 }
 
@@ -181,7 +197,7 @@ export function setEdgeStyle(doc: CanvasDoc, ids: string[], key: string, value: 
 const FLIP_PAIRS: [string, string][] = [
   ['fromNode', 'toNode'],
   ['fromSide', 'toSide'],
-  ['fromFloating', 'toFloating'],
+  ['fromFloating', 'toFloating']
 ]
 
 /**

@@ -1,8 +1,50 @@
 /** Vertrag für den Bereich Explorer. */
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
-import { event, message, request, type } from './define'
-import { MAX_SHOWN_FOLDERS, path } from './values'
+import type { DeleteOutcome } from '../explorer-delete'
+import { FILE_REASONS } from '../file-problem'
+import { event, message, request, schemaOf } from './define'
+import { MAX_SHOWN_FOLDERS, entry, filledEntry, revision } from './values'
+
+/** So viele Einträge löscht ein Aufruf höchstens. */
+const MAX_DELETED = 10_000
+/** So viele Einträge prüft `existingFiles` höchstens, die Kandidaten einer Zeile im Terminal. */
+export const MAX_CHECKED_FILES = 64
+/** Der Name der Session in „In … einfügen“; die Oberfläche kürzt ihn vorher. */
+const MAX_INSERT_TITLE = 200
+
+const listing = schemaOf<ExplorerListing>()(
+  v.object({
+    folder: v.string(),
+    revision,
+    entries: v.exactOptional(
+      v.array(
+        v.object({
+          name: v.string(),
+          kind: v.picklist(['folder', 'file']),
+          link: v.exactOptional(v.picklist(['inside', 'outside', 'broken']))
+        })
+      )
+    )
+  })
+)
+
+const deleteOutcomes = schemaOf<DeleteOutcome[]>()(
+  v.array(
+    v.variant('result', [
+      v.object({ path: v.string(), result: v.literal('deleted') }),
+      v.object({ path: v.string(), result: v.literal('gone') }),
+      v.object({ path: v.string(), result: v.literal('refused') }),
+      v.object({ path: v.string(), result: v.literal('no-trash') }),
+      v.object({
+        path: v.string(),
+        result: v.literal('failed'),
+        reason: v.picklist(FILE_REASONS),
+        leftAs: v.optional(v.string())
+      })
+    ])
+  )
+)
 
 export const explorer = {
   /**
@@ -10,19 +52,70 @@ export const explorer = {
    * neuen kommt sein Inhalt über `listing`, danach bei jeder Änderung. Dort
    * vorher anmelden.
    */
-  showFolders: message('explorer.show-folders', { in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)) }),
-  listing: event('explorer.listing', type<ExplorerListing>()),
+  showFolders: message('explorer.show-folders', {
+    in: v.pipe(v.array(entry), v.maxLength(MAX_SHOWN_FOLDERS)),
+    reads: true
+  }),
+  listing: event('explorer.listing', listing),
   /**
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
    * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
-   * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
-   * `besideChosen`.
+   * Eintrag noch gibt. `insertTitle`: der Name der Session, in die eingefügt
+   * wird; der Eintrag nennt ihn. `canOpenBeside`: ebenso „Rechts daneben öffnen“ und
+   * „Darunter öffnen“ über `besideChosen`, mit der Seite des neuen Feldes. `newSession`: „Neue Session mit Datei…“ steht im Menü
+   * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
+   * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
+   * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
+   * Eintrag ihre Zahl. `inPane`: Die Datei steht schon in einem Feld (app-rahmen/39): „Feld aktivieren“ erscheint
+   * und kommt über `activateChosen` zurück, die beiden „daneben“-Einträge sind aus.
    */
-  showMenu: request('explorer.show-menu', {
-    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean() }),
-    out: type<void>()
+  showMenu: message('explorer.show-menu', {
+    in: v.object({
+      path: entry,
+      canInsert: v.boolean(),
+      insertTitle: v.optional(v.pipe(v.string(), v.maxLength(MAX_INSERT_TITLE))),
+      canOpenBeside: v.boolean(),
+      paneLocked: v.optional(v.boolean()),
+      paneLayout: v.optional(v.picklist(['fixed', 'free'])),
+      inPane: v.optional(v.boolean()),
+      newSession: v.boolean(),
+      newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
+    }),
+    reads: true
   }),
-  insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<string>())
+  insertChosen: event('explorer.insert-chosen', v.string()),
+  /** „Feld aktivieren“: Die Datei steht schon in einem Feld (`inPane`). */
+  activateChosen: event('explorer.activate-chosen', v.string()),
+  paneLockChosen: event('explorer.pane-lock-chosen', v.string()),
+  paneLayoutChosen: event(
+    'explorer.pane-layout-chosen',
+    v.object({ path: v.string(), action: v.picklist(['move', 'balance']) })
+  ),
+  besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
+  newSessionChosen: event('explorer.new-session-chosen', v.string()),
+  /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */
+  terminalChosen: event('explorer.terminal-chosen', v.string()),
+  /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
+  deleteChosen: event('explorer.delete-chosen', v.string()),
+  /**
+   * Welche Einträge Dateien der Umgebung sind (terminal/59: Dateipfade im
+   * Terminal). Je Eintrag in derselben Reihenfolge der Eintrag der
+   * vorhandenen Datei, so geschrieben wie auf der Platte (unter Windows etwa
+   * `src/foo.ts` für `Src/Foo.ts`); ein Ordner, ein fehlender Eintrag und
+   * einer außerhalb der Umgebung sind `null`.
+   */
+  existingFiles: request('explorer.existing-files', {
+    in: v.pipe(v.array(filledEntry), v.maxLength(MAX_CHECKED_FILES)),
+    out: v.array(v.nullable(filledEntry)),
+    reads: true
+  }),
+  /**
+   * Löscht die Einträge, ohne zu fragen: Gefragt hat die Oberfläche. Ohne
+   * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
+   */
+  delete: request('explorer.delete', {
+    in: v.object({ paths: v.pipe(v.array(filledEntry), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
+    out: deleteOutcomes
+  })
 }

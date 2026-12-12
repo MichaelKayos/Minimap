@@ -1,33 +1,30 @@
 import { defineStore } from 'pinia'
-import { computed, nextTick, ref, shallowReactive, shallowRef, watch } from 'vue'
-import { attachLimitFor, attachQueue, type AttachRank } from '../attach-queue'
+import { nextTick, shallowReactive, shallowRef, watch } from 'vue'
+import { attachLimitFor, attachTurns, turnKey } from '../sessions/attach-queue'
 import type { NewSessionRequest } from '../../../shared/new-session'
-import type { SessionProgress, StopPhase } from '../../../shared/session-progress'
-import type { TerminalSize } from '../../../shared/terminal'
-import {
-  renameBlock,
-  runsInBackground,
-  type Session,
-  type SessionMenuChoice,
-  type SessionMenuEntry,
-  type StopQuestion
-} from '../../../shared/session'
+import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
-import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
-import { m } from '../i18n'
-import { insertTarget } from '../insert-target'
-import { errorText } from '../readable-error'
-import { reconnects } from '../reconnect'
-import { titleOf } from '../status'
-import { useEditingStore } from './editing'
-import * as split from '../split-view'
-import type { Half, Side } from '../split-view'
-import * as steps from '../start-steps'
-
-/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Session): boolean {
-  return session.location !== undefined
-}
+import { followOnce } from '../composables/use-followers'
+import { useTerminalBuilds } from '../composables/use-terminal-builds'
+import type { Failure } from '../../../shared/failure'
+import { m } from '../composables/use-i18n'
+import { useSessionWindowFocus } from './session-window-focus'
+import { readingOf, type NavigationStep } from '../frame/main-view'
+import { resolveWith } from '../frame/layout-memory'
+import { readableFailure } from '../errors/readable-error'
+import { terminalConnections } from '../terminal/terminal-connections'
+import { canOpen } from '../sessions/session-facts'
+import { titleOf } from '../sessions/status'
+import type { SessionLink } from '../sessions/dialog-preset'
+import { useDialogsStore } from './dialogs'
+import { useNoticesStore } from './notices'
+import { useShellsStore } from './shells'
+import { useStartupStore } from './startup'
+import { useViewStore, type DropTarget } from './view'
+import type { PaneId } from '../../../shared/pane'
+import type { Content, Pane } from '../frame/layout'
+import * as steps from '../sessions/start-steps'
+import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {
@@ -47,7 +44,8 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
   return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
 }
 
-interface NewSessionState {
+/** Die neue Session ohne ID: ihr Start, ihr Aufbau und ihr Fehler (`stores/new-session.ts`). */
+export interface NewSessionState {
   requestId: number
   request?: NewSessionRequest | undefined
   failure?: Failure
@@ -55,65 +53,35 @@ interface NewSessionState {
   inTerminal?: boolean
   /** Die Schritte bis hierher. Mit der ID gehen sie an `builds`. */
   build: steps.Build
-  /** Aus einem Ticket gestartet: Erst nach dem Start wird es verknüpft. */
-  ticket?: TicketLink | undefined
+  /** Aus einem Ticket oder Feature gestartet: Erst nach dem Start wird die Session verknüpft. */
+  ticket?: SessionLink | undefined
+  /** Ziel außerhalb des Hauptbereichs nach der Bestätigung im Terminal. */
+  onStarted?: ((id: SessionId) => void) | undefined
+  /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
+  setup?: string[] | undefined
+  /** Der bestätigte Platz im Workspace, auch während Vorbereitung und Wiederholung. */
+  placement?: SessionPlacement | undefined
 }
 
-/** Ergebnis von `startInBackground`. */
-export type BackgroundStart =
-  | { kind: 'started'; sessionId: string }
-  | { kind: 'failed'; message: string }
-  /** Claude Code will eine Bestätigung: Der Start ist im Vollbild, dort fragt es. */
-  | { kind: 'confirm' }
-  /** Ein Dialog ist offen oder ein anderer Start läuft im Vollbild: Nichts gestartet. */
-  | { kind: 'busy' }
-
-/** Welches Ticket eine neue Session bekommt und in welche Spalte es dabei wechselt. */
-export interface TicketLink {
-  path: string
-  stage?: string | undefined
-}
-
-/** Womit der Dialog „Neue Session“ für ein Ticket beginnt. */
-export interface DialogPreset {
-  name: string
-  prompt: string
-  ticket: {
-    path: string
-    /** „#03“ */
-    label: string
-    /** Die Zielspalte aus der Konfiguration, falls das Ticket dorthin kann. */
-    moveTo?: { id: string; title: string } | undefined
-    defaultMove: boolean
-    alreadyLinked: boolean
-    /** Was die Session tut (`sessionPhase`): Name des Starts („Triagieren“) und ein Satz dazu. */
-    phase?: { action: string; explain: string } | undefined
-  }
-}
-
-interface PendingStop {
-  requestId: number
-  title: string
-  phase: StopPhase
+export interface SessionPlacement {
+  pane: PaneId
+  owner: number
 }
 
 /**
- * Die Terminals dieses Fensters: wo ihre Kacheln sie zeigen und welches davon
- * im Vollbild ist. Auch was sonst den Hauptbereich statt des Rasters füllt.
+ * Die Terminals dieses Fensters: welche Sessions eines haben, in welcher
+ * Reihenfolge sie anhängen und ihr Aufbau, auch der der neuen Session. Was der
+ * Hauptbereich zeigt, hält `stores/view.ts` (technik/136); die Wege dorthin,
+ * die ein Terminal betreffen, gehen hier durch.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
-  const editing = useEditingStore()
+  /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
+  const startup = useStartupStore()
+  const view = useViewStore()
+  const notices = useNoticesStore()
+  const dialogs = useDialogsStore()
   /** Sessions mit einem Terminal in diesem Fenster. */
-  const openIds = shallowRef<string[]>([])
-  /** Die Session im Vollbild. `undefined` heißt: Das Raster ist zu sehen. */
-  const activeId = ref<string>()
-  /** Die Session in der Leseansicht. Dann sind `activeId` und das Raster leer. */
-  const readingId = ref<string>()
-  /**
-   * Die Datei in der Vorschau, relativ zur Umgebung. Dann sind `activeId` und
-   * das Raster leer.
-   */
-  const previewPath = ref<string>()
+  const openIds = shallowRef<SessionId[]>([])
   /**
    * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
    * noch keine ID und darum weder Kachel noch Terminal einer Session. Die
@@ -121,240 +89,28 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * fehlt sie.
    */
   const newSession = shallowRef<NewSessionState>()
-  /**
-   * Nach der ID der Session ihr Aufbau bis zum ersten ruhigen Bild. Das
-   * Terminal trägt ihn ein, solange es lebt (`start-steps.ts`).
-   */
-  const builds = shallowReactive(new Map<string, steps.Build>())
-  /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
-  const attempts = shallowReactive(new Map<string, number>())
-  /** Sessions, deren Terminal nach einem Absturz schon von selbst neu anhängt. */
-  /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
-  const reconnectedAt = new Map<string, number>()
-  let reconnectNoticeShown = false
-  /**
-   * Ein Hinweis im Fenster, etwa warum die Ansicht wechselte, oder eine Meldung
-   * des Hauptprozesses (U8) mit dem, was das System sagte, als `detail`.
-   */
-  const notice = shallowRef<{ text: string; detail?: string | undefined }>()
-  /** Liegt die Maus auf den Hinweisen, bleiben sie stehen. */
-  let noticesHeld = false
-  const noticeTimer = expiring(() => (notice.value = undefined), 10_000)
+  /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
+  const movedTo = new Map<SessionId, SessionId>()
 
-  function showNotice(text: string, detail?: string): void {
-    notice.value = { text, detail }
-    noticeTimer.restart()
-  }
-
-  function closeNotice(): void {
-    noticeTimer.cancel()
-    notice.value = undefined
-    releaseIfEmpty()
-  }
-
-  /**
-   * Verschwindet der letzte Hinweis per Klick, verschwindet die Leiste mit der
-   * Maus darauf, ohne `mouseleave`: Spätere Hinweise liefen sonst nie ab (Nachlauf 02).
-   */
-  function releaseIfEmpty(): void {
-    if (!notice.value && !stopNotice.value && !pendingStops.size) noticesHeld = false
-  }
-  const pendingStops = shallowReactive(new Map<string, PendingStop>())
-  /** Nach dem Beenden: mit `sessionId`, damit „Fortsetzen“ im Hinweis weiß, welche. */
-  const stopNotice = shallowRef<{ sessionId: string; title: string; success: boolean }>()
-  let requestId = 0
-  const stopNoticeTimer = expiring(() => (stopNotice.value = undefined), 5_000)
-
-  /**
-   * Ein Hinweis, der nach `ms` verschwindet, außer die Maus liegt darauf: Dann
-   * läuft die Zeit erst ab, wenn sie geht.
-   */
-  function expiring(clear: () => void, ms: number) {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const cancel = (): void => clearTimeout(timer)
-    const restart = (): void => {
-      cancel()
-      if (!noticesHeld) timer = setTimeout(clear, ms)
-    }
-    return { restart, cancel }
-  }
-
-  /** Die Maus liegt auf den Hinweisen (`true`) oder ging wieder (`false`). */
-  function holdNotices(held: boolean): void {
-    noticesHeld = held
-    for (const [shown, timer] of [[notice.value, noticeTimer], [stopNotice.value, stopNoticeTimer]] as const) {
-      if (!shown) continue
-      if (held) timer.cancel()
-      else timer.restart()
-    }
-  }
-
-  /** „Fortsetzen“ im Hinweis „Session beendet“. */
-  function undoStop(): void {
-    const shown = stopNotice.value
-    if (!shown?.success) return
-    stopNoticeTimer.cancel()
-    stopNotice.value = undefined
-    releaseIfEmpty()
-    void resume(shown.sessionId)
-  }
-  /** Rückfragen vor dem Beenden, die erste ist zu sehen. */
-  const stopQuestions = shallowRef<StopQuestion[]>([])
-  const stopQuestion = computed(() => stopQuestions.value[0])
-  /** Der Dialog „Neue Session“ ist offen. */
-  const dialogOpen = ref(false)
-  /** Vorbelegung des Dialogs, solange er für ein Ticket offen ist. */
-  const dialogPreset = shallowRef<DialogPreset>()
-  /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
-  let linkTicket: ((link: TicketLink, sessionId: string) => void) | undefined
-  function onTicketSessionStarted(link: (link: TicketLink, sessionId: string) => void): void {
-    linkTicket = link
-  }
-  /** Die Session im Dialog „Umbenennen“. */
-  const renameId = ref<string>()
-  /**
-   * Die erste Hälfte ist die Session oder Datei von `activeId`, `readingId`
-   * und `previewPath`. Die zweite liegt in `splitView.second`.
-   */
-  const splitView = ref<split.SplitView>(split.whole)
-  /** Was gerade zum Rand gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
-  const dragging = ref<'file' | 'session'>()
-  /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
-  const picker = ref<'closed' | 'open' | 'dragging'>('closed')
-  let dragTimer: ReturnType<typeof setTimeout> | undefined
-  /** Die Suche nach Dateinamen ist offen. Sie liegt über allem, was zu sehen ist. */
-  const searchOpen = ref(false)
-  /** Randzonen gibt es nur, wenn genau eine Session oder Datei den Hauptbereich füllt. */
-  const zonesShown = computed(
-    () =>
-      !!dragging.value &&
-      (!!activeId.value || !!readingId.value || !!previewPath.value) &&
-      !splitView.value.second
-  )
-  /** Wo die Hälften liegen und ob die freie erst das Ziel ist. */
-  const layout = computed(() => split.placement(splitView.value))
-  /** Wie breit die linke und die rechte Hälfte sind, in Prozent. */
-  const shares = computed(() => split.shares(splitView.value))
-  /**
-   * Der Teiler wird gerade gezogen. Solange passen die Terminals ihre Größe nur
-   * gedrosselt an, damit die PTY nicht bei jedem Pixel eine neue bekommt.
-   */
-  const dividerMoving = ref(false)
-  /** Das Terminal der ersten Hälfte bekommt die Tastatur. */
-  const primaryHasKeys = computed(() => splitView.value.active === 'primary')
-  /** Die Datei in der zweiten Hälfte. */
-  const secondPath = computed(() => {
-    const content = splitView.value.second?.content
-    return content?.kind === 'file' ? content.path : undefined
-  })
-  /** Die Session in der zweiten Hälfte, als Terminal oder als Leseansicht. */
-  const secondSession = computed(() => {
-    const content = splitView.value.second?.content
-    return content?.kind === 'session' ? content : undefined
-  })
-  /** Das Terminal der zweiten Hälfte. */
-  const secondTerminalId = computed(() =>
-    secondSession.value?.reading ? undefined : secondSession.value?.id
-  )
-  const pickerOpen = computed(() => picker.value !== 'closed')
-
-  /**
-   * Führt `run` aus, sobald die Dateien in den Hälften es zulassen: gleich, wenn
-   * nichts ungespeichert ist, sonst nach der Rückfrage. Mit „Abbrechen“ geschieht
-   * nichts. Nur Wege, die der Nutzer geht, fragen; was sich von selbst ergibt, nicht.
-   */
-  function leaving(halves: Half[], run: () => void): void {
-    if (!editing.hasUnsaved(halves)) return run()
-    void editing.confirmLeave(halves).then((allowed) => {
-      if (allowed) run()
-    })
-  }
-  const allHalves: Half[] = ['primary', 'secondary']
-  /** Die Hälfte, die ein neu geöffneter Inhalt ersetzt. */
-  const activeHalf = (): Half => (splitView.value.second ? splitView.value.active : 'primary')
-
-  /** Ob das Terminal der Session die Tastatur bekommt: ungeteilt immer, sonst die aktive Hälfte. */
-  function hasKeys(sessionId: string): boolean {
-    if (!splitView.value.second) return true
-    return splitView.value.active === (secondTerminalId.value === sessionId ? 'secondary' : 'primary')
-  }
-  /**
-   * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
-   * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
-   */
-  const insertables = shallowReactive(new Map<string, (text: string) => void>())
-  /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
-  const insertTargetId = computed(() =>
-    insertTarget(
-      splitView.value,
-      { primary: activeId.value, secondary: secondTerminalId.value },
-      new Set(insertables.keys())
-    )
-  )
-  /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
-  function insertText(text: string): boolean {
-    const id = insertTargetId.value
-    const insert = id === undefined ? undefined : insertables.get(id)
-    if (!insert) return false
-    insert(text)
-    return true
-  }
-  /** Das Terminal der Session nimmt Eingaben an. */
-  function setInsertable(sessionId: string, insert: (text: string) => void): void {
-    insertables.set(sessionId, insert)
-  }
-  /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
-  function clearInsertable(sessionId: string, insert: (text: string) => void): void {
-    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
-  }
-  /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
-  const newSessionShown = ref(false)
-  /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
-  const tileSlots = shallowReactive(new Map<string, HTMLElement>())
   /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
-  const tileOrder = shallowRef<string[]>([])
+  const tileOrder = shallowRef<SessionId[]>([])
   /** Kacheln, die gerade im sichtbaren Teil des Rasters liegen. */
-  const visibleTiles = shallowReactive(new Set<string>())
-  /**
-   * Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`).
-   * Nach `turnKey`: Ein neu verbundenes Terminal ist ein anderes als das alte.
-   */
+  const visibleTiles = shallowReactive(new Set<SessionId>())
+  /** Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`), nach `turnKey`. */
   const waitingTurns = shallowReactive(new Set<string>())
+  const turns = attachTurns(
+    attachLimitFor(api.host),
+    () => ({ fields: view.terminalIds, tileOrder: tileOrder.value, visibleTiles }),
+    waitingTurns
+  )
+  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => turns.update())
 
-  /** Vollbild und Hälften zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
-  function attachRank(key: string): AttachRank {
-    const sessionId = key.slice(0, key.lastIndexOf('#'))
-    if (sessionId === activeId.value || sessionId === secondTerminalId.value) return [0]
-    const index = tileOrder.value.indexOf(sessionId)
-    const place = index < 0 ? tileOrder.value.length : index
-    return visibleTiles.has(sessionId) ? [1, place] : [2, place]
-  }
-  const attachTurns = attachQueue(attachLimitFor(api.host), attachRank, (key, waiting) => {
-    if (waiting) waitingTurns.add(key)
-    else waitingTurns.delete(key)
-  })
-  watch([activeId, secondTerminalId, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
-
-  /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
-  function turnKey(sessionId: string, attempt: number): string {
-    return `${sessionId}#${attempt}`
-  }
-  /** Das Terminal darf anhängen, sobald es dran ist. */
-  function attachTurn(key: string): Promise<void> {
-    return new Promise((start) => attachTurns.request(key, start))
-  }
-  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
-  function attachDone(key: string): void {
-    attachTurns.release(key)
-  }
   /** Wartet die Session mit ihrem Terminal noch aufs Anhängen? */
-  function waitsForTurn(sessionId: string): boolean {
-    return waitingTurns.has(turnKey(sessionId, attempts.get(sessionId) ?? 0))
-  }
-  function setTileOrder(sessionIds: string[]): void {
+  const waitsForTurn = (sessionId: SessionId): boolean => turns.waitsForTurn(sessionId, attempts.get(sessionId) ?? 0)
+  function setTileOrder(sessionIds: SessionId[]): void {
     tileOrder.value = sessionIds
   }
-  function setTileVisible(sessionId: string, visible: boolean): void {
+  function setTileVisible(sessionId: SessionId, visible: boolean): void {
     if (visible) visibleTiles.add(sessionId)
     else visibleTiles.delete(sessionId)
   }
@@ -362,96 +118,134 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * Terminals ohne Prozess. Sie zeigen ihre Meldung, bis man ihr Vollbild
    * verlässt oder die Session nicht mehr hier läuft.
    */
-  const failed = new Set<string>()
+  const failed = new Set<SessionId>()
+  /** Aufbau, vorab Getipptes und Versuche je Terminal; „Erneut versuchen“ verwirft die Meldung. */
+  const { builds, attempts, typeAhead, typeEarly, buildStarted, buildProgress, takeTyped, buildEnded, retryAttach } =
+    useTerminalBuilds(newSession, (sessionId) => failed.delete(sessionId))
   /** Sessions, die gerade fortgesetzt werden. */
-  const resuming = shallowReactive(new Set<string>())
-  /** Nach der ID der Session, warum das Fortsetzen scheiterte. */
-  const resumeFailures = shallowReactive(new Map<string, string>())
+  const resuming = shallowReactive(new Set<SessionId>())
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (technik/164). */
+  const resumeFailures = shallowReactive(new Map<SessionId, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
-  let following = false
-  let switchRequest = 0
+  const connections = terminalConnections()
+  const { newFocusIntent, guardFocusOrder, showElsewhere, leaveToOtherWindow } = useSessionWindowFocus(remove)
+  function replaced(sessionId: SessionId): boolean {
+    if (openIds.value.includes(sessionId)) return false
+    const location = known(sessionId)?.location
+    if (location === 'app' || location === 'background') return false
+    return lastSessions.some(({ id, replaces }) => id !== sessionId && replaces?.includes(sessionId))
+  }
 
-  function remove(sessionId: string): void {
+  /** Die Session, wie `syncWithSessions` sie zuletzt bekommen hat. */
+  function known(sessionId: SessionId): Session | undefined {
+    return lastSessions.find(({ id }) => id === sessionId)
+  }
+
+  /** Das Terminal der Session steht in einem Feld. */
+  const shownInPane = (sessionId: SessionId): boolean => view.paneOfTerminal(sessionId) !== undefined
+
+  function remove(sessionId: SessionId): void {
     failed.delete(sessionId)
     openIds.value = openIds.value.filter((id) => id !== sessionId)
-    // Endet die Session der zweiten Hälfte, bleibt die erste als Vollbild.
-    if (secondTerminalId.value === sessionId) {
-      splitView.value = split.whole
-      return
-    }
-    if (activeId.value !== sessionId) return
-    activeId.value = undefined
-    // Endet die Session der ersten Hälfte, bleibt die andere als Vollbild.
-    const second = splitView.value.second
-    splitView.value = split.whole
-    if (second) promoteContent(second.content)
+    // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
+    const pane = view.paneOfTerminal(sessionId)
+    if (pane === undefined || view.keepMissing([pane])) return
+    void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' }, { ask: false })
   }
 
-  /** Die zweite Hälfte wird zur einzigen Ansicht. Ohne Teilung, die erste ist schon frei. */
-  function promoteContent(content: split.Content): void {
-    if (content.kind === 'file') {
-      // Die Datei bekommt eine neue Ansicht und behält ihre Änderungen.
-      editing.carry('secondary')
-      previewPath.value = content.path
-    } else if (content.reading) readingId.value = content.id
-    else activeId.value = content.id
-  }
-
-  /** Eine Session, die eine Hälfte verlassen hat, verwirft ihre Fehlermeldung. */
-  function dropFailed(sessionId: string | undefined): void {
-    if (sessionId && failed.has(sessionId) && activeId.value !== sessionId) remove(sessionId)
+  /** Eine Session, die ein Feld verlassen hat, verwirft ihre Fehlermeldung. */
+  function dropFailed(sessionId: SessionId | undefined): void {
+    if (sessionId && failed.has(sessionId) && !shownInPane(sessionId)) remove(sessionId)
   }
 
   /**
-   * Wechselt ins Vollbild einer Session oder mit `undefined` ins Raster. Das
-   * hebt eine Teilung auf, außer `keepSplit`: Dann ersetzt es die erste Hälfte.
+   * Was ein Feld verlassen hat, verwirft seine Meldung: die Leseansicht die
+   * des Fortsetzens, ein gescheitertes Terminal sich selbst.
    */
-  function activate(sessionId: string | undefined, keepSplit = false): void {
-    const left = activeId.value
-    const leftSecond = keepSplit ? undefined : split.secondSessionId(splitView.value)
-    if (!keepSplit) splitView.value = split.whole
-    // Wer die Leseansicht verlässt, verwirft ihre Meldung.
-    if (readingId.value) resumeFailures.delete(readingId.value)
-    activeId.value = sessionId
-    readingId.value = undefined
-    previewPath.value = undefined
-    newSessionShown.value = false
+  function forgetLeft(left: Content | undefined): void {
+    if (left?.kind !== 'session') return
+    if (left.reading) {
+      if (view.paneOfSession(left.id) === undefined) resumeFailures.delete(left.id)
+    } else dropFailed(left.id)
+  }
+
+  /**
+   * Das aktive Feld zeigt `content`, oder mit `undefined` geht das Vollbild
+   * (`leave` in `main-view.ts`). Die anderen Felder schließen.
+   */
+  function showInActive(content: Content | undefined): void {
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
-    if (left && left !== sessionId && failed.has(left)) remove(left)
-    if (leftSecond !== sessionId) dropFailed(leftSecond)
+    void view.navigate(content ? { type: 'show', content } : { type: 'leave' })
   }
 
-  function add(sessionId: string): void {
+  /**
+   * Was in keinem Feld steht, bekommt ein neues neben dem aktiven, ein leeres
+   * aktives Feld zeigt es (terminal/35). Nichts verlässt dabei ein Feld, also
+   * fragt nichts; nur ein Feld, das dieselbe Session jetzt anders zeigt, lässt
+   * seine Meldung los.
+   */
+  function showBeside(content: Content): void {
+    if (newSession.value?.failure !== undefined) newSession.value = undefined
+    void view.open(content)
+  }
+
+  /** Das Terminal der Session im Vollbild, als einziges Feld. */
+  function activate(sessionId: SessionId): void {
+    showInActive({ kind: 'session', id: sessionId, reading: false })
+  }
+
+  function back(): void {
+    showInActive(undefined)
+  }
+
+  /** Das Feld zeigt `content`; was es vorher zeigte, verwirft seine Meldung (`onNavigated`). Ein Weg von selbst: Er fragt nicht. */
+  function replaceIn(pane: PaneId, content: Content, then: NavigationStep[] = []): void {
+    void view.navigate([{ type: 'replace', pane, content }, ...then], { ask: false })
+  }
+
+  function add(sessionId: SessionId): void {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
   }
+  /**
+   * Eintritt und Austritt (technik/178): Zeigt ein Feld ein Terminal, gibt es das
+   * Terminal, auch wenn Zurück oder Vor die Ansicht setzten; was die Anordnung
+   * verlassen hat, verwirft seine Meldung; wer den Start der neuen Session
+   * verlässt, auch deren Fehler.
+   */
+  view.onNavigated(({ before, after, left }) => {
+    for (const id of view.terminalIds) add(id)
+    if (before.kind === 'starting' && after.kind !== 'starting' && newSession.value?.failure !== undefined)
+      newSession.value = undefined
+    left.forEach(forgetLeft)
+  })
 
-  function show(sessionId: string): void {
-    const view = splitView.value
-    // Jede Session ist höchstens einmal offen: Ist sie schon in einer Hälfte, wird diese aktiv.
-    if (view.second && secondSession.value?.id === sessionId) {
+  /** Das Feld mit der Session in der Anordnung des Fensters, gezeigt oder behalten. */
+  function paneIn(sessionId: SessionId): Pane | undefined {
+    return view.arrangementPanes.find(({ content }) => content?.kind === 'session' && content.id === sessionId)
+  }
+
+  /** Das Feld wird aktiv; aus dem Raster kommt seine behaltene Anordnung zurück (app-rahmen/43). */
+  function activateIn(pane: PaneId): void {
+    void view.navigate([{ type: 'unpark' }, { type: 'activate', pane }])
+  }
+
+  function show(sessionId: SessionId): void {
+    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv, auch in der behaltenen Anordnung (app-rahmen/43).
+    const pane = paneIn(sessionId)
+    if (pane !== undefined) {
       add(sessionId)
-      return activateHalf('secondary')
+      const asTerminal: NavigationStep[] =
+        pane.content?.kind === 'session' && pane.content.reading
+          ? [{ type: 'replace', pane: pane.id, content: { kind: 'session', id: sessionId, reading: false } }]
+          : []
+      void view.navigate([{ type: 'unpark' }, ...asTerminal, { type: 'activate', pane: pane.id }])
+      return
     }
-    if (view.second && activeId.value === sessionId) {
-      add(sessionId)
-      return activateHalf('primary')
-    }
-    // Nur die aktive Hälfte wechselt.
-    leaving([activeHalf()], () => {
-      add(sessionId)
-      if (!view.second) activate(sessionId)
-      else if (view.active === 'secondary') {
-        const previous = split.secondSessionId(view)
-        splitView.value = split.replaceSecond(view, {
-          kind: 'session',
-          id: sessionId,
-          reading: false
-        })
-        dropFailed(previous)
-      } else activate(sessionId, true)
-    })
+    // Sonst bekommt sie ein neues Feld; das aktive bleibt (terminal/35).
+    if (!view.arrangement?.fixed) add(sessionId)
+    showBeside({ kind: 'session', id: sessionId, reading: false })
   }
 
   /**
@@ -459,57 +253,83 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * wechseln. Archivierte haben keine Kachel und werden nicht angehängt.
    */
   function syncWithSessions(sessions: Session[]): void {
+    followRenamed(sessions)
+    // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt, die Shells des Fensters auch.
+    const durable = view.parked?.fixed || view.parked?.durable
+    view.refreshParked(
+      resolveWith(sessions, (session) => isReadOnly(session) || (!!durable && !openIds.value.includes(session.id)), {
+        keepUnknown: true,
+        shells: useShellsStore().ids
+      })
+    )
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
       // nicht mehr. Wechselt sie wieder in den Hintergrund, hängt sich die App
       // neu an.
       const gone = location === 'nowhere' || location === 'terminal'
-      if (gone && failed.has(id) && activeId.value !== id) remove(id)
+      if (gone && failed.has(id) && !shownInPane(id)) remove(id)
     }
-    followReading(sessions, lastSessions)
-    followSecondReading(sessions)
+    followReadings(sessions)
     lastSessions = sessions
   }
 
-  /**
-   * Hält die Leseansicht bei ihrer Session. Läuft diese jetzt im Hintergrund,
-   * etwa nach `/bg`, kommt ihr Terminal ins Vollbild. `/bg` gibt ihr dabei eine
-   * neue ID.
-   */
-  function followReading(sessions: Session[], previous: Session[]): void {
-    const reading = readingId.value
-    if (!reading) return
-    const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
-    const session = renamed ?? sessions.find(({ id }) => id === reading)
-    if (!session) return leaveGone(reading, sessions, previous)
-    // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
-    if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
-    // *App* heißt hier: Sie war angehängt, bevor ihre alte ID wegfiel, oder ein
-    // anderes Fenster war schneller. Dann führt `show` dorthin.
-    if (runsInBackground(session.location)) {
-      add(session.id)
-      activate(session.id, !!splitView.value.second)
-    } else if (renamed) read(session.id, !!splitView.value.second)
+  /** Lesende Felder folgen ihrer Session auf die neue ID, etwa nach `/clear`. */
+  function followReadings(sessions: Session[]): void {
+    for (const pane of view.panes) {
+      const reading = readingOf(pane.content)
+      if (reading) followReading(pane.id, reading, sessions, lastSessions)
+    }
   }
 
-  /** Wie `followReading`, für die Leseansicht in der zweiten Hälfte. */
-  function followSecondReading(sessions: Session[]): void {
-    const second = secondSession.value
-    if (!second?.reading) return
-    const renamed = sessions.find(({ replaces }) => replaces?.includes(second.id))
-    const session = renamed ?? sessions.find(({ id }) => id === second.id)
-    if (!session) return
-    if (!renamed && (resuming.has(second.id) || resumeFailures.has(second.id))) return
-    const running = session.location === 'background' || session.location === 'app'
-    if (running) add(session.id)
-    if (running || renamed) {
-      splitView.value = split.replaceSecond(splitView.value, {
-        kind: 'session',
-        id: session.id,
-        reading: !running
-      })
+  /**
+   * Hält offene Terminals bei ihrer Session, wenn diese eine neue ID bekommt,
+   * etwa nach `/clear`. Kachel und Feld gehen an die neue ID über.
+   * Claude Code beendet das alte `attach` nicht (terminal/28): Das alte Terminal
+   * meldet beim Abbau die neue ID, und deren `attach` wartet auf sein Ende.
+   */
+  function followRenamed(sessions: Session[]): void {
+    for (const old of openIds.value) {
+      const renamed = sessions.find(({ id, replaces }) => id !== old && replaces?.includes(old))
+      if (renamed) moveTerminal(old, renamed.id)
     }
+  }
+
+  function moveTerminal(old: SessionId, next: SessionId): void {
+    const ids = openIds.value
+    connections.close({ sessionId: old })
+    movedTo.set(old, next)
+    openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
+    failed.delete(old)
+    void view.navigate({ type: 'follow', from: old, to: next }, { ask: false })
+  }
+
+  /**
+   * Hält die Leseansicht eines Feldes bei ihrer Session. Läuft diese jetzt im
+   * Hintergrund, etwa nach `/bg`, kommt ihr Terminal ins Feld. `/bg` gibt
+   * ihr dabei eine neue ID.
+   */
+  function followReading(pane: PaneId, reading: SessionId, sessions: Session[], previous: Session[]): void {
+    const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
+    const session = renamed ?? sessions.find(({ id }) => id === reading)
+    if (!session) return leaveGone(pane, reading, sessions, previous)
+    if (session.archived && view.keepMissing([pane])) return
+    // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
+    if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
+    moveReading(pane, session, !!renamed)
+  }
+
+  /**
+   * Die Leseansicht des Feldes zeigt jetzt `session`: als Terminal, wenn sie
+   * läuft, sonst unter ihrer neuen ID. *App* heißt hier: Sie war angehängt,
+   * bevor ihre alte ID wegfiel, oder ein anderes Fenster war schneller. Dann
+   * führt `show` dorthin.
+   */
+  function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
+    const running = runsInBackground(session.location)
+    if (!running && !renamed) return
+    if (running) add(session.id)
+    replaceIn(pane, { kind: 'session', id: session.id, reading: !running })
   }
 
   /**
@@ -517,829 +337,256 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
    * ohne Nachricht hinterlässt nichts.
    */
-  function leaveGone(sessionId: string, sessions: Session[], previous: Session[]): void {
+  function leaveGone(pane: PaneId, sessionId: SessionId, sessions: Session[], previous: Session[]): void {
     const gone = previous.find(({ id }) => id === sessionId)
     // Ohne Eintrag davor ist sie nur noch nicht angekommen.
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
-    if (earlier) read(earlier.id, !!splitView.value.second)
-    else if (splitView.value.second) closeHalf('primary')
-    else back()
-  }
-
-  /** Ein anderes Fenster hat die Session zuerst geöffnet. */
-  async function leaveToOtherWindow(sessionId: string): Promise<void> {
-    const wanted = activeId.value === sessionId || secondTerminalId.value === sessionId
-    remove(sessionId)
-    if (wanted) await api.terminal.showElsewhere(sessionId)
-  }
-
-  function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
-    if (slot) tileSlots.set(sessionId, slot)
-    else tileSlots.delete(sessionId)
+    if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
+    else if (!view.keepMissing([pane])) {
+      if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
+      else back()
+    }
   }
 
   /** Jede Session ist in der App höchstens einmal offen. */
-  async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
+  async function open(sessionId: SessionId, stillWanted = newFocusIntent()): Promise<void> {
+    if (!stillWanted() || replaced(sessionId)) return
     const here = openIds.value.includes(sessionId)
-    if (!here && (await api.terminal.showElsewhere(sessionId))) return
-    if (stillWanted()) show(sessionId)
-  }
-
-  function back(): void {
-    activate(undefined)
-  }
-
-  /** Zurück ins Raster: Beide Hälften gehen. */
-  function backToGrid(): void {
-    leaving(allHalves, back)
-  }
-
-  /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
-  function read(sessionId: string, keepSplit = false): void {
-    activate(undefined, keepSplit)
-    readingId.value = sessionId
-  }
-
-  /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
-  function showFile(path: string): void {
-    const half = activeHalf()
-    const shown = half === 'primary' ? previewPath.value : secondPath.value
-    // Dieselbe Datei in der Hälfte bleibt, wie sie ist.
-    if (shown === path) return showFileNow(path)
-    leaving([half], () => showFileNow(path))
-  }
-
-  function showFileNow(path: string): void {
-    const opened = split.openInActive(splitView.value, path)
-    if (!opened.primary) {
-      const previous = split.secondSessionId(splitView.value)
-      splitView.value = opened.view
-      dropFailed(previous)
-      return
-    }
-    // Die erste Hälfte wechselt zur Datei, die zweite bleibt.
-    activate(undefined, !!opened.view.second)
-    previewPath.value = path
+    if (!here && (await showElsewhere(sessionId, stillWanted)) !== 'unavailable') return
+    if (stillWanted() && !replaced(sessionId)) show(sessionId)
   }
 
   /**
-   * „Daneben öffnen“: die Datei in der zweiten Hälfte, ohne zu ziehen (U20).
-   * Zeigt der Hauptbereich nichts, öffnet sie sich dort.
+   * Zurück ins Raster (app-rahmen/43): Die Anordnung bleibt mit allem darin
+   * erhalten und fragt darum nichts, auch keine Canvas. Ohne Anordnung, etwa
+   * beim Start einer neuen Session, geht das Vollbild.
    */
-  function showFileBeside(path: string): void {
-    if (!(activeId.value || readingId.value || previewPath.value)) return showFile(path)
-    if (!splitView.value.second) {
-      splitView.value = split.drop(splitView.value, 'right', { kind: 'file', path })
-      return
-    }
-    const previous = split.secondSessionId(splitView.value)
-    splitView.value = split.activate(split.replaceSecond(splitView.value, { kind: 'file', path }), 'secondary')
-    dropFailed(previous)
+  async function backToGrid(): Promise<void> {
+    newFocusIntent(false)
+    await view.park()
   }
 
-  /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
-  let entryMenu: { path: string; mention: string | undefined } | undefined
-
-  /**
-   * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
-   * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
-   * der Eintrag aus.
-   */
-  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
-    entryMenu = { path, mention }
-    void api.explorer.showMenu({
-      path,
-      canInsert: mention !== undefined && insertTargetId.value !== undefined,
-      canOpenBeside
-    })
+  /** Die Session, wenn sie in ein Feld kann: bekannt, mit Ort oder schon angehängt. */
+  function openable(sessionId: SessionId): Session | undefined {
+    const session = known(sessionId)
+    return session && (canOpen(session) || openIds.value.includes(sessionId)) ? session : undefined
   }
 
-  /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
-  function entryInsertChosen(path: string): void {
-    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
-    const { mention } = entryMenu
-    entryMenu = undefined
-    insertText(`${mention} `)
+  /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
+  function sessionContent(session: Session): Extract<Content, { kind: 'session' }> {
+    return { kind: 'session', id: session.id, reading: isReadOnly(session) }
   }
 
-  function entryBesideChosen(path: string): void {
-    if (entryMenu?.path !== path) return
-    entryMenu = undefined
-    showFileBeside(path)
-  }
-
-  /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
-  function fileDragStarted(): void {
-    // Im selben Zug Zonen einzublenden, bricht das Ziehen im Browser ab.
-    dragTimer = setTimeout(() => (dragging.value = 'file'), 0)
+  /** Die Seitenleiste hängt ein Terminal selbst an; im Workspace folgt es der bestätigten Navigation. */
+  function contentFor(session: Session): Extract<Content, { kind: 'session' }> {
+    const content = sessionContent(session)
+    if (!content.reading) add(content.id)
+    return content
   }
 
   /**
-   * Eine Session aus dem Popup wird gezogen. Das Popup verschwindet erst danach
-   * und bleibt im Dokument: Verschwände die Quelle, käme ihr Ende nicht an.
+   * Eine Session im neuen Feld an einer Randzone oder am äußeren Rand. Steht
+   * sie schon in einem Feld, wird nur dieses aktiv (bis app-rahmen/40 sie verschiebt).
    */
-  function sessionDragStarted(): void {
-    dragTimer = setTimeout(() => {
-      dragging.value = 'session'
-      picker.value = 'dragging'
-    }, 0)
-  }
-
-  function fileDragEnded(): void {
-    clearTimeout(dragTimer)
-    dragging.value = undefined
-    if (picker.value === 'dragging') picker.value = 'closed'
-    splitView.value = split.hover(splitView.value, undefined)
-  }
-
-  /** Das Popup mit dem Raster öffnet sich, solange nichts geteilt ist. */
-  function openPicker(): void {
-    if (splitView.value.second || dialogOpen.value || renameId.value || searchOpen.value) return
-    if (activeId.value || readingId.value || previewPath.value) picker.value = 'open'
-  }
-
-  function closePicker(): void {
-    if (picker.value === 'open') picker.value = 'closed'
-  }
-
-  /** Eine Datei schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
-  function hoverEdge(side: Side | undefined): void {
-    if (zonesShown.value) splitView.value = split.hover(splitView.value, side)
-  }
-
-  /** Loslassen in einer Randzone: Die Datei öffnet sich in der freien Hälfte. */
-  function dropAtEdge(side: Side, dropped: { path: string } | { sessionId: string }): void {
-    if (zonesShown.value) {
-      if ('path' in dropped) {
-        splitView.value = split.drop(splitView.value, side, { kind: 'file', path: dropped.path })
-      } else openSessionAtEdge(side, dropped.sessionId)
-    }
-    fileDragEnded()
-  }
-
-  /** Eine Session aus dem Popup: wie beim Klick auf die Kachel, Leseansicht oder Terminal. */
-  function openSessionAtEdge(side: Side, sessionId: string): void {
-    const session = lastSessions.find(({ id }) => id === sessionId)
-    if (
-      !session ||
-      sessionId === (activeId.value ?? readingId.value) ||
-      !(canOpen(session) || openIds.value.includes(sessionId))
-    ) {
+  function openSessionAt(target: DropTarget, sessionId: SessionId): void {
+    const session = openable(sessionId)
+    if (!session || !view.layout) return
+    if (view.arrangement?.fixed) {
+      void view.placeFixed({ content: sessionContent(session), label: titleOf(session), target })
       return
     }
-    const reading = isReadOnly(session)
-    if (!reading) add(sessionId)
-    splitView.value = split.drop(splitView.value, side, { kind: 'session', id: sessionId, reading })
+    const existing = view.paneOfSession(sessionId)
+    if (existing !== undefined) return view.activate(existing)
+    view.splitAt(target, sessionContent(session))
   }
 
-  /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
-  function chooseSessionAtEdge(side: Side, sessionId: string): void {
-    if (picker.value !== 'open' || splitView.value.second) return
-    closePicker()
-    openSessionAtEdge(side, sessionId)
+  /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
+  function replaceWithSession(pane: PaneId, sessionId: SessionId): void {
+    add(sessionId)
+    replaceIn(pane, { kind: 'session', id: sessionId, reading: false }, [{ type: 'activate', pane }])
   }
 
-  function activateHalf(half: Half): void {
-    splitView.value = split.activate(splitView.value, half)
+  /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
+  function openSessionInto(pane: PaneId, sessionId: SessionId): void {
+    const session = openable(sessionId)
+    if (session) void view.fillPane(pane, sessionContent(session))
   }
 
-  /** Der Teiler steht jetzt bei `left` Prozent der Breite, von links gemessen. */
-  function moveDivider(left: number): void {
-    splitView.value = split.resize(splitView.value, left)
+  /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
+  function openSessionBeside(sessionId: SessionId): void {
+    const pane = view.activePane
+    if (pane !== undefined) openSessionAt({ pane, edge: 'right' }, sessionId)
   }
 
-  function setDividerMoving(moving: boolean): void {
-    dividerMoving.value = moving
+  /**
+   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Ein einzelnes Shell-Feld
+   * führt zurück zur vorherigen Ansicht. Eine Datei oder Canvas mit
+   * Änderungen fragt vorher (`navigate`). Das Versprechen erfüllt sich, wenn das
+   * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
+   */
+  async function closePane(pane: PaneId | undefined): Promise<void> {
+    if (pane !== undefined) await view.navigate({ type: 'close-pane', pane })
   }
 
-  /** ✕ einer Hälfte: Die andere wird wieder Vollbild. */
-  function closeHalf(half: Half): void {
-    leaving([half], () => closeHalfNow(half))
+  /**
+   * Öffnet die Session je nach Ort als Leseansicht oder als Terminal: in ihrem
+   * Feld oder in einem neuen (terminal/35). Nichts verlässt ein Feld, also fragt
+   * keine Canvas.
+   */
+  function openSession(session: Session): Promise<void> {
+    const stillWanted = newFocusIntent()
+    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
+    const pane = paneIn(session.id)
+    // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es.
+    const asTerminal = pane?.content?.kind === 'session' && !pane.content.reading
+    if (pane !== undefined && asTerminal !== isReadOnly(session)) activateIn(pane.id)
+    else if (!isReadOnly(session)) void open(session.id, stillWanted)
+    else showBeside({ kind: 'session', id: session.id, reading: true })
+    return Promise.resolve()
   }
 
-  function closeHalfNow(half: Half): void {
-    const closed = split.close(splitView.value, half)
-    if (closed.promote?.kind === 'file') editing.carry('secondary')
-    // Rückt die zweite Hälfte nach, behält sie ihre Meldung.
-    const previous = half === 'secondary' ? split.secondSessionId(splitView.value) : undefined
-    splitView.value = closed.view
-    dropFailed(previous)
-    if (closed.promote?.kind === 'file') showFileNow(closed.promote.path)
-    else if (closed.promote) {
-      if (closed.promote.reading) {
-        const failure = resumeFailures.get(closed.promote.id)
-        read(closed.promote.id)
-        if (failure) resumeFailures.set(closed.promote.id, failure)
-      } else activate(closed.promote.id)
-    }
-  }
-
-  /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
-  function openSession(session: Session): void {
-    // Die Leseansicht löst eine Teilung auf, das Terminal ersetzt die aktive Hälfte.
-    if (isReadOnly(session)) leaving(allHalves, () => read(session.id))
-    else void open(session.id)
-  }
-
-  /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
+  /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
-    const request = ++switchRequest
-    const view = splitView.value
-    if (session.id === (activeId.value ?? readingId.value)) return activateHalf('primary')
-    if (session.id === secondSession.value?.id) return activateHalf('secondary')
-    if (!isReadOnly(session)) {
-      const currentSession = activeId.value ?? readingId.value
-      const currentFile = previewPath.value
-      await open(session.id, () =>
-        request === switchRequest &&
-        splitView.value === view &&
-        (activeId.value ?? readingId.value) === currentSession &&
-        previewPath.value === currentFile
-      )
-    } else if (view.active === 'secondary' && view.second) {
-      leaving(['secondary'], () => {
-        const previous = split.secondSessionId(view)
-        splitView.value = split.replaceSecond(view, {
-          kind: 'session',
-          id: session.id,
-          reading: true
-        })
-        if (previous) resumeFailures.delete(previous)
-        dropFailed(previous)
-      })
-    } else leaving(['primary'], () => read(session.id, !!view.second))
+    const stillWanted = newFocusIntent()
+    const pane = paneIn(session.id)
+    if (pane !== undefined) return activateIn(pane.id)
+    if (!isReadOnly(session)) return open(session.id, stillWanted)
+    showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
   /**
    * Setzt eine beendete Session fort und zeigt sie im Vollbild. Scheitert das,
    * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
    */
-  async function resume(sessionId: string): Promise<void> {
-    if (resuming.has(sessionId)) return
+  async function resume(sessionId: SessionId): Promise<void> {
+    if (resuming.has(sessionId) || !startup.requireClaude()) return
+    const stillWanted = newFocusIntent()
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
     const result = await api.sessions
       .resume(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: readableFailure(error) }))
     resuming.delete(sessionId)
-    if (result.outcome === 'elsewhere') return
-    if (result.outcome === 'failed') {
-      // Das Vollbild hat für die Meldung keinen Platz.
-      if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
-      resumeFailures.set(sessionId, result.failure.message)
+    if (result.outcome === 'elsewhere') {
+      await showElsewhere(sessionId, stillWanted, true)
       return
     }
-    const secondReading = secondSession.value?.reading && secondSession.value.id === sessionId
-    const wanted = readingId.value === sessionId || activeId.value === sessionId
-    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
+    if (result.outcome === 'failed') {
+      // Das Terminal hat für die Meldung keinen Platz: Sein Feld zeigt die Leseansicht.
+      readIn(view.paneOfTerminal(sessionId), sessionId)
+      resumeFailures.set(sessionId, result.failure)
+      return
+    }
+    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu; sein Feld bleibt.
     if (failed.has(sessionId)) {
+      readIn(view.paneOfTerminal(sessionId), sessionId)
       remove(sessionId)
       await nextTick()
     }
     add(sessionId)
-    if (secondReading) {
-      splitView.value = split.replaceSecond(splitView.value, {
-        kind: 'session',
-        id: sessionId,
-        reading: false
-      })
-    }
-    if (wanted) activate(sessionId, !!splitView.value.second)
+    const pane = view.paneOfSession(sessionId)
+    if (pane !== undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
+  }
+
+  /** Das Feld zeigt die Session als Leseansicht statt als Terminal. */
+  function readIn(pane: PaneId | undefined, sessionId: SessionId): void {
+    if (pane !== undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: true })
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
-  function showStopped(sessionId: string): void {
-    if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
-    else if (secondTerminalId.value === sessionId) {
-      splitView.value = split.replaceSecond(splitView.value, { kind: 'session', id: sessionId, reading: true })
-    }
+  function showStopped(sessionId: SessionId): void {
+    readIn(view.paneOfTerminal(sessionId), sessionId)
     remove(sessionId)
   }
 
-  /** Rückfrage und Meldungen kommen vom Hauptprozess. */
-  async function stop(session: Session): Promise<void> {
-    const { id } = session
-    if (pendingStops.has(id)) return
-    const pending: PendingStop = { requestId: ++requestId, title: titleOf(session), phase: 'checking' }
-    pendingStops.set(id, pending)
-    let success: boolean
-    try {
-      if (!(await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
-      // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
-      if (openIds.value.includes(id)) showStopped(id)
-      success = true
-    } catch {
-      success = false
-    } finally {
-      pendingStops.delete(id)
-    }
-    stopNotice.value = { sessionId: id, title: pending.title, success }
-    stopNoticeTimer.restart()
-  }
-
-  /** Beantwortet die sichtbare Rückfrage. Danach kommt die nächste. */
-  function answerStop(confirmed: boolean): void {
-    const [question, ...rest] = stopQuestions.value
-    if (!question) return
-    stopQuestions.value = rest
-    api.sessions.answerStop({ requestId: question.requestId, confirmed })
-  }
-
-  /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
-  function openRename(session: Session): void {
-    if (!dialogOpen.value && !stopQuestion.value && !renameBlock(session, m())) renameId.value = session.id
-  }
-
-  function closeRename(): void {
-    renameId.value = undefined
-  }
-
-  /** Zeigt das Rechtsklick-Menü der Kachel, nur mit dem, was gerade geht. */
-  function showMenu(session: Session): void {
-    const entries: SessionMenuEntry[] = []
-    const add = (action: SessionMenuEntry['action'], label: string, enabled = true): void => {
-      entries.push({ action, label, enabled })
-    }
-    const words = m().environment.sessionMenu
-    if (canOpen(session) || openIds.value.includes(session.id)) add('open', words.open)
-    // Wie ✎: gesperrt steht der Grund dabei.
-    const blocked = renameBlock(session, m())
-    add('rename', blocked ? words.renameBlocked(blocked) : words.rename, !blocked)
-    if (session.location === 'nowhere') add('resume', words.resume, !resuming.has(session.id))
-    const stoppable = stopOption(session)
-    if (stoppable) add('stop', stoppable.blocked ?? words.stop, !stoppable.blocked && !pendingStops.has(session.id))
-    api.sessions.showMenu({ sessionId: session.id, entries })
-  }
-
-  /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
-  function choose({ sessionId, action }: SessionMenuChoice): void {
-    const session = lastSessions.find(({ id }) => id === sessionId)
-    if (!session) return
-    if (action === 'stop') void stop(session)
-    else if (action === 'rename') openRename(session)
-    else if (action === 'resume') {
-      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
-      read(sessionId)
-      void resume(sessionId)
-    } else openSession(session)
-  }
-
-  function showNewSession(state: NewSessionState): void {
-    activate(undefined)
-    newSession.value = state
-    newSessionShown.value = true
-  }
-
-  function isStarting(): boolean {
-    return !!newSession.value && newSession.value.failure === undefined
-  }
-
   /**
-   * Startet eine neue Session und zeigt sie im Vollbild, mit `request` aus dem
-   * Dialog, ohne als Schnellstart. Läuft schon ein Start, kommt nur er wieder
-   * nach vorn.
+   * Das Terminal der Session ist abgebaut: Sein `claude attach` endet, die Session
+   * läuft weiter. Zog es zu einer neuen ID (nach `/clear`), nennt die Meldung diese;
+   * deren Anhängen wartet auf das Ende (terminal/28).
    */
-  function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
-    return new Promise((resolve) => {
-      leaving(allHalves, () => resolve(startNewSessionNow(request, ticket)))
-    })
+  function detach(sessionId: SessionId, connection: string): void {
+    const next = movedTo.get(sessionId)
+    movedTo.delete(sessionId)
+    api.terminal.detach({ sessionId, connection, ...(next !== undefined && { movedTo: next }) })
   }
 
-  async function startNewSessionNow(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
-    // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
-    // offen ist, wechselt nichts darunter.
-    if (dialogOpen.value || renameId.value) return
-    closeSearch()
-    if (isStarting()) return showNewSession(newSession.value!)
-    const state: NewSessionState = {
-      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
-    }
-    showNewSession(state)
-    await launch(state)
-  }
-
-  /** Startet und zeigt danach die Session oder den Fehler. */
-  async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
-    const result = await api.newSession
-      .start({ request: state.request, requestId: state.requestId, terminal })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
-    const current = newSession.value?.requestId === state.requestId ? newSession.value : state
-    // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
-    // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
-    // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
-    // Schritt „Session gestartet“ läuft dabei weiter.
-    if (!result.ok && confirmsInTerminal(result.failure) && !terminal && newSession.value?.requestId === state.requestId) {
-      return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
-    }
-    // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) {
-      const build = steps.fail(current.build, result.failure.message, performance.now())
-      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build })
-    }
-    const wanted = newSessionShown.value
-    // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
-    // die Session schon im Hintergrund angehängt hat.
-    builds.set(result.sessionId, steps.continueWith(current.build, builds.get(result.sessionId), performance.now()))
-    newSession.value = undefined
-    // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
-    add(result.sessionId)
-    if (wanted) activate(result.sessionId)
-    // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
-    if (current.ticket) linkTicket?.(current.ticket, result.sessionId)
-  }
-
-  /**
-   * Startet eine Session, ohne die Ansicht zu wechseln (workflow-board/39): Das
-   * Board bleibt, die Session kommt ins Raster und nach dem Start ans Ticket.
-   * Verlangt Claude Code eine Bestätigung, kommt der Start doch ins Vollbild,
-   * weil es dort selbst fragt (`confirm`). Läuft gerade ein Start im Vollbild
-   * oder ist ein Dialog offen, bleibt es bei dem: `busy`.
-   */
-  async function startInBackground(request: NewSessionRequest, ticket?: TicketLink): Promise<BackgroundStart> {
-    const state: NewSessionState = {
-      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
-    }
-    const result = await api.newSession
-      .start({ request, requestId: state.requestId })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
-    if (!result.ok) {
-      if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
-      if (dialogOpen.value || renameId.value || isStarting()) return { kind: 'busy' }
-      const now = performance.now()
-      const build = steps.reach(steps.startBuild(now, request), 'started', now)
-      showNewSession({ requestId: ++requestId, request, ticket, inTerminal: true, build })
-      return { kind: 'confirm' }
-    }
-    builds.set(result.sessionId, steps.continueWith(state.build, builds.get(result.sessionId), performance.now()))
-    add(result.sessionId)
-    if (ticket) linkTicket?.(ticket, result.sessionId)
-    return { kind: 'started', sessionId: result.sessionId }
-  }
-
-  /**
-   * „In Minimap bestätigen“: derselbe Start noch einmal, diesmal in einem
-   * Terminal im Vollbild. Claude Code fragt dort selbst, der Nutzer antwortet.
-   * Los geht es, sobald das Terminal seine Größe kennt (`startInTerminal`).
-   */
-  function confirmNewSession(): void {
-    const failed = newSession.value
-    if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
-    const now = performance.now()
-    const build = steps.reach(steps.startBuild(now, failed.request), 'started', now)
-    showNewSession({ requestId: ++requestId, request: failed.request, ticket: failed.ticket, inTerminal: true, build })
-  }
-
-  function startInTerminal(size: TerminalSize): void {
-    const state = newSession.value
-    if (state?.inTerminal && !state.failure) void launch(state, size)
-  }
-
-  /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
-  function showStarting(): void {
-    if (newSession.value) showNewSession(newSession.value)
-  }
-
-  const typeAheadKeys = steps.typeAheadKeysFor(api.host)
-
-  /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
-  function changeTyped(sessionId: string | undefined, change: (typed: string) => string): void {
-    if (sessionId === undefined) {
-      const state = newSession.value
-      if (!state || state.failure) return
-      const typed = change(state.build.typed)
-      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
-      return
-    }
-    const build = builds.get(sessionId)
-    if (!build || build.failure !== undefined) return
-    const typed = change(build.typed)
-    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
-  }
-
-  /**
-   * Eine Taste auf den Schritten vor dem ersten Bild: ohne `sessionId` für die
-   * neue Session ohne ID. Strg+V (macOS: Cmd+V) fügt die Zwischenablage ein.
-   */
-  function typeAhead(key: KeyboardEvent, sessionId?: string): void {
-    if (steps.isPasteKey(key, typeAheadKeys)) {
-      key.preventDefault()
-      void api.clipboard.readText().then((text) => {
-        if (text) changeTyped(sessionId, (typed) => steps.addTyped(typed, text))
-      })
-      return
-    }
-    changeTyped(sessionId, (typed) => steps.typeAhead(typed, key, typeAheadKeys))
-  }
-
-  /**
-   * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten
-   * des Terminals gibt es zurück, sie gehen gleich an die Session.
-   */
-  function typeEarly(sessionId: string, data: string, shown: boolean): string | undefined {
-    const build = builds.get(sessionId)
-    if (!build) return data
-    const { typed, send } = steps.routeInput(shown, build.typed, data)
-    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
-    return send
-  }
-
-  /** Das Terminal beginnt: ohne Aufbau vom Start sind es nur seine beiden Schritte. */
-  function buildStarted(sessionId: string): void {
-    if (!builds.has(sessionId)) builds.set(sessionId, steps.attachBuild(performance.now()))
-  }
-
-  /**
-   * Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht,
-   * gescheitert. Nur das Terminal des laufenden Versuchs: Das eines älteren
-   * endet womöglich erst nach `retryAttach` und träfe sonst den neuen Aufbau.
-   */
-  function buildProgress(
-    sessionId: string,
-    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string },
-    attempt: number
-  ): void {
-    const build = builds.get(sessionId)
-    if (!build || (attempts.get(sessionId) ?? 0) !== attempt) return
-    const now = performance.now()
-    if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
-    // Weckt `claude` die Session, ist der Dienst schon da.
-    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true, service: false })
-    else if (event === 'service') builds.set(sessionId, { ...build, service: true })
-    // Die Session ist an der Reihe: Erst jetzt läuft die Uhr von „Terminal wird verbunden“ (T15).
-    else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
-    else if (event === 'settled') {
-      builds.set(sessionId, steps.finish(build, now))
-    }
-    else builds.set(sessionId, steps.fail(build, event.failure, now))
-  }
-
-  /** Was vor dem ersten Bild getippt wurde, einmal. */
-  function takeTyped(sessionId: string): string {
-    const build = builds.get(sessionId)
-    if (!build?.typed) return ''
-    builds.set(sessionId, { ...build, typed: '' })
-    return build.typed
-  }
-
-  /** Das Terminal ist weg: Sein Aufbau gilt nicht mehr. */
-  function buildEnded(sessionId: string, attempt: number): void {
-    // Das Terminal eines älteren Versuchs geht erst, wenn der neue schon da ist (T2).
-    if ((attempts.get(sessionId) ?? 0) === attempt) builds.delete(sessionId)
-  }
-
-  /** „Erneut versuchen“ am Terminal: Es entsteht neu und verbindet sich noch einmal. */
-  function retryAttach(sessionId: string): void {
-    failed.delete(sessionId)
-    builds.set(sessionId, steps.attachBuild(performance.now()))
-    attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
-  }
-
-  /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
-  function retryNewSession(): Promise<void> {
-    return startNewSessionNow(newSession.value?.request, newSession.value?.ticket)
-  }
-
-  /**
-   * Öffnet den Dialog über dem Raster. Während eines Starts zeigt die App nur
-   * diesen: Eine Eingabe ließe sich dann nicht abschicken.
-   */
-  function openDialog(preset?: DialogPreset): void {
-    if (dialogOpen.value || renameId.value || stopQuestion.value) return
-    leaving(allHalves, () => openDialogNow(preset))
-  }
-
-  function openDialogNow(preset?: DialogPreset): void {
-    if (dialogOpen.value || renameId.value || stopQuestion.value) return
-    closeSearch()
-    if (isStarting()) return showNewSession(newSession.value!)
-    back()
-    dialogPreset.value = preset
-    dialogOpen.value = true
-  }
-
-  /**
-   * Über einem Dialog öffnet sich die Suche nicht. Nicht jeden kennt dieser
-   * Stand, etwa den Hinweis zum Übernehmen. Darum zählt, was im Dokument steht.
-   */
-  function openSearch(): void {
-    if (dialogOpen.value || renameId.value || document.querySelector('dialog:modal')) return
-    searchOpen.value = true
-  }
-
-  function closeSearch(): void {
-    searchOpen.value = false
-  }
-
-  function closeDialog(): void {
-    dialogOpen.value = false
-    dialogPreset.value = undefined
-  }
-
-  /** Startet mit der Eingabe aus dem Dialog, für ein Ticket mit `ticket`. */
-  function submitDialog(request: NewSessionRequest, ticket?: TicketLink): void {
-    closeDialog()
-    void startNewSession(request, ticket)
-  }
-
-  function fail(sessionId: string): void {
+  function fail(sessionId: SessionId): void {
     failed.add(sessionId)
   }
 
-  function showProgress(progress: SessionProgress): void {
-    if (progress.kind === 'start') {
-      const state = newSession.value
-      if (state?.requestId === progress.requestId && !state.failure) {
-        const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
-        newSession.value = { ...state, build }
-      }
-    } else {
-      const state = pendingStops.get(progress.sessionId)
-      if (state?.requestId === progress.requestId) {
-        pendingStops.set(progress.sessionId, { ...state, phase: progress.phase })
-      }
-    }
-  }
-
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => [
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
     api.terminal.onShow((sessionId) => {
-      closeSearch()
+      if (replaced(sessionId)) return
+      dialogs.close('search')
       show(sessionId)
-    })
-    api.search.onRequested(openSearch)
-    api.newSession.onRequested(() => void startNewSession())
-    api.newSession.onDialogRequested(() => openDialog())
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
-    api.sessions.onMenuChosen(choose)
-    api.sessions.onProgress(showProgress)
-    api.sessions.onStopQuestion((question) => {
-      closeSearch()
-      stopQuestions.value = [...stopQuestions.value, question]
-    })
-    api.terminal.onExit(({ sessionId, exitCode, stopping }) => {
-      if (stopping) showStopped(sessionId)
+    }),
+    api.terminal.onExit((event) => {
+      const { sessionId } = event
+      if (replaced(sessionId)) return
+      const end = connections.end(event, Date.now())
+      if (end === 'stopped') showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
-      else if (exitCode === 0) {
-        const shown = activeId.value === sessionId || secondTerminalId.value === sessionId
+      else if (end === 'exited') {
+        const shown = shownInPane(sessionId)
         remove(sessionId)
-        if (shown) {
-          const title = titleOf(lastSessions.find(({ id }) => id === sessionId))
-          showNotice(m().environment.terminal.endedHere(title))
-        }
-      } else if (reconnects(exitCode, reconnectedAt.get(sessionId), Date.now())) {
-        // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
-        reconnectedAt.set(sessionId, Date.now())
-        if (!reconnectNoticeShown) {
-          reconnectNoticeShown = true
-          showNotice(m().environment.terminal.reconnected)
-        }
+        if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
+      } else if (typeof end === 'object') {
+        if (end.notify) notices.showNotice(m().environment.terminal.reconnected)
         retryAttach(sessionId)
-      } else fail(sessionId)
+      } else if (end === 'failed') fail(sessionId)
     })
-  }
-
-  /**
-   * Eine Canvas-Hälfte mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
-   * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (unten in `return`).
-   */
-  const leaveGuards = new Map<Half, () => Promise<boolean>>()
-  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
-    leaveGuards.set(half, guard)
-  }
-  function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
-    if (leaveGuards.get(half) === guard) leaveGuards.delete(half)
-  }
-  async function mayLeave(halves: Half[]): Promise<boolean> {
-    for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
-    return true
-  }
-  // Auch Fenster schließen und App beenden fragen die Canvas, nicht nur die Wege im Hauptbereich.
-  editing.addLeaveCheck(() => mayLeave(['primary', 'secondary']))
-  /**
-   * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
-   * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
-   */
-  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = ['primary', 'secondary']): (...args: A) => Promise<void> {
-    return (...args) => {
-      if (!halves.some((half) => leaveGuards.has(half))) {
-        fn(...args)
-        return Promise.resolve()
-      }
-      return mayLeave(halves).then((ok) => {
-        if (ok) fn(...args)
-      })
-    }
-  }
-  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
-    return async (...args) => {
-      if (leaveGuards.size > 0 && !(await mayLeave(['primary', 'secondary']))) return
-      await fn(...args)
-    }
-  }
+  ])
 
   return {
     openIds,
-    activeId,
-    secondPath,
-    secondSession,
-    secondTerminalId,
-    hasKeys,
-    insertTargetId,
-    insertText,
-    setInsertable,
-    clearInsertable,
-    dragging,
-    picker,
-    pickerOpen,
-    openPicker,
-    closePicker,
-    chooseSessionAtEdge,
-    sessionDragStarted,
-    readingId,
-    previewPath,
-    showFile: guarded(showFile),
-    showFileBeside: guarded(showFileBeside, ['secondary']),
-    registerLeaveGuard,
-    unregisterLeaveGuard,
-    showEntryMenu,
-    splitView,
-    layout,
-    shares,
-    dividerMoving,
-    moveDivider,
-    setDividerMoving,
-    zonesShown,
-    primaryHasKeys,
-    fileDragStarted,
-    fileDragEnded,
-    hoverEdge,
-    dropAtEdge,
-    activateHalf,
-    closeHalf: guarded(closeHalf),
-    openSession: guarded(openSession),
-    switchSession: guardedAsync(switchSession),
-    stop,
-    pendingStops,
-    stopQuestion,
-    answerStop,
-    stopNotice,
-    holdNotices,
-    undoStop,
-    showMenu,
+    known,
+    /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
+    openSessionAt,
+    contentFor,
+    openSessionInto,
+    replaceWithSession,
+    /** „Daneben öffnen“ im Session-Baum (sessions/42). */
+    openSessionBeside,
+    activate,
+    leave: back,
+    add,
+    closePane,
+    openSession,
+    switchSession,
+    showStopped,
     resume,
     resuming,
     resumeFailures,
     newSession,
-    newSessionShown,
-    startNewSession,
-    startInBackground,
-    retryNewSession,
-    confirmNewSession,
-    startInTerminal,
-    showStarting,
     typeAhead,
     builds,
     attempts,
+    connections,
     buildStarted,
     buildProgress,
     takeTyped,
     typeEarly,
     buildEnded,
     retryAttach,
-    dialogOpen,
-    dialogPreset,
-    onTicketSessionStarted,
-    openDialog,
-    closeDialog,
-    submitDialog,
-    searchOpen,
-    openSearch,
-    closeSearch,
-    renameId,
-    openRename,
-    closeRename,
-    tileSlots,
-    open: guardedAsync(open),
-    back: guarded(backToGrid),
+    detach,
+    open,
+    back: backToGrid,
     fail,
     follow,
     syncWithSessions,
     leaveToOtherWindow,
+    newFocusIntent,
+    guardFocusOrder,
+    showElsewhere,
     show,
-    notice,
-    showNotice,
-    closeNotice,
-    setTileSlot,
     turnKey,
     waitsForTurn,
-    attachTurn,
-    attachDone,
+    attachTurn: turns.attachTurn,
+    attachDone: turns.attachDone,
     setTileOrder,
     setTileVisible
   }

@@ -3,20 +3,18 @@
  * sonst die Oberfläche und die Terminals.
  */
 import type { RenderJob, RenderResult } from './render-job'
-import { reportError } from '../report-error'
+import { reportError } from '../errors/report-error'
 
 /** Danach gibt die App auf und zeigt den reinen Text. */
 const TIMEOUT_MS = 20_000
 
-export interface PreviewRenderer {
+interface PreviewRenderer {
   /** Von den wartenden Aufträgen zählt nur der letzte. */
   render(job: RenderJob): void
   close(): void
 }
 
-export function createRenderer(
-  done: (job: RenderJob, result: RenderResult) => void
-): PreviewRenderer {
+export function createRenderer(done: (job: RenderJob, result: RenderResult) => void): PreviewRenderer {
   let worker: Worker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: RenderJob | undefined

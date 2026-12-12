@@ -1,0 +1,151 @@
+/** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
+export const sidebar = {
+  label: 'Seitenleiste',
+  rightLabel: 'Rechte Seitenleiste',
+  toRightSidebar: 'In rechte Seitenleiste verschieben',
+  inRightSidebar: 'In rechter Seitenleiste',
+  toWorkspace: 'In den Workspace verschieben',
+  dragToWorkspace: 'In den Workspace ziehen',
+  dropWorkspace: 'Im Workspace öffnen',
+  clearRightSidebar: 'Rechte Seitenleiste leeren',
+  dropRightSidebar: 'In rechter Seitenleiste öffnen',
+  emptyActions: {
+    label: 'In rechter Seitenleiste öffnen',
+    runningSession: 'Laufende Session öffnen',
+    existingTerminal: 'Vorhandenes Terminal öffnen',
+    noSessions: 'Keine laufenden Sessions verfügbar.',
+    noTerminals: 'Keine Terminals verfügbar.'
+  },
+  tabs: { sessions: 'Work', explorer: 'Dateien', worktrees: 'Worktrees' },
+  sessions: 'Sessions',
+  /** Der Reiter „Worktrees“ (worktree-management/09, Spec „Anzeige und Verwaltung“). */
+  worktreeList: {
+    label: 'Worktrees',
+    search: 'Worktrees suchen',
+    noMatch: (query: string) => `Kein Worktree passt zu „${query}“.`,
+    count: (count: number) => (count === 1 ? '1 Worktree' : `${count} Worktrees`),
+    mainFolder: 'Hauptordner',
+    mainLabel: (branch: string, sessions: number) =>
+      `Hauptordner${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 Session' : `${sessions} Sessions`}`,
+    noGit: 'Kein Git',
+    none: 'Keine Worktrees',
+    merged: (count: number) => `Zusammengeführt (${count})`,
+    noOwner: 'ohne Besitzer',
+    more: (count: number) => `+${count}`,
+    moreLabel: (count: number) => (count === 1 ? '1 weitere Session' : `${count} weitere Sessions`),
+    actions: (name: string) => `Aktionen für ${name}`,
+    cleanUp: 'Aufräumen',
+    menu: {
+      openFolder: { darwin: 'Im Finder öffnen', win32: 'Im Explorer öffnen', linux: 'Im Dateimanager öffnen' },
+      openTerminal: 'Im Terminal öffnen',
+      copyPath: 'Pfad kopieren',
+      merge: 'Zusammenführen …',
+      cleanUp: 'Aufräumen',
+      removeEntry: 'Eintrag entfernen …'
+    },
+    openFailed: 'Der Ordner ließ sich nicht öffnen.',
+    /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
+    cleanUpDialog: {
+      title: (name: string) => `${name} aufräumen?`,
+      folder: 'Ordner',
+      branch: 'Branch',
+      sessions: 'Nicht mehr fortsetzbar',
+      ignored: 'Geht verloren',
+      moreIgnored: (count: number) => `und ${count} weitere`,
+      reading: 'Wird gelesen …',
+      running: 'Wird aufgeräumt …',
+      confirm: 'Aufräumen',
+      failed: {
+        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
+        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
+        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
+        'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+      }
+    },
+    /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */
+    removeEntryDialog: {
+      title: (count: number) => (count === 1 ? 'Eintrag entfernen?' : `${count} Einträge entfernen?`),
+      missing: 'Ordner fehlen',
+      kept: 'Bleibt',
+      none: 'Kein Eintrag zu entfernen.',
+      reading: 'Wird gelesen …',
+      running: 'Wird entfernt …',
+      confirm: 'Entfernen',
+      failed: {
+        unknown: 'Dieser Ordner ist nicht der Hauptordner eines Repos.',
+        changed: 'Die Einträge haben sich geändert. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        kept: 'Git hat nicht alle Einträge entfernt; gesperrte bleiben.',
+        unconfirmed: 'Git hat danach nicht geantwortet. Ob die Einträge entfernt sind, ist offen.'
+      }
+    }
+  },
+  nav: {
+    label: 'Ansichten',
+    allSessions: 'Alle Sessions',
+    features: 'Feature Backlog',
+    newSessionWithOptions: 'Neue Session mit Optionen …',
+    newFeature: 'Neues Feature …'
+  },
+  /** Für Explorer und Session-Baum: dasselbe Wort wie bisher im Explorer. */
+  collapseAll: 'Alle zuklappen',
+  search: 'Session suchen',
+  noMatch: (query: string) => `Keine Session passt zu „${query}“.`,
+  clearSearch: 'Suche leeren',
+  empty: 'In diesem Ordner laufen keine Sessions.',
+  newSession: 'Neue Session',
+  loose: 'Ohne Ticket',
+  /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
+  hosted: 'In anderer App',
+  /** Die Gruppe der Shells (terminal/45); `kind` steht im Namen ihrer Zeilen für Vorleser. */
+  shells: { group: 'Terminals', kind: 'Terminal' },
+  /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
+  ended: (count: number) => `${count} beendet`,
+  endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
+  /** Vor dem, was unter einer Session geschieht: „darunter 1 braucht dich“. */
+  beneath: 'darunter',
+  needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
+  ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
+  subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+  /** Hinter dem Titel einer Session, die schon in einem Feld der Anordnung steht (app-rahmen/39). */
+  inField: 'im Feld',
+  /** Hinter Session oder „n beendet“, solange sie archiviert bzw. fortgesetzt wird. */
+  archiving: 'wird archiviert …',
+  resuming: 'wird fortgesetzt …',
+  cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
+  retry: 'Erneut versuchen',
+  retryHint: 'Enter versucht es erneut.',
+  menuLabel: (title: string) => `Aktionen für „${title}“`,
+  menu: {
+    open: 'Öffnen',
+    beside: 'Daneben öffnen',
+    rename: 'Umbenennen …',
+    archive: 'Archivieren',
+    archiveAll: (count: number) => (count === 1 ? '1 Session archivieren' : `Alle ${count} archivieren`),
+    openTicket: 'Ticket öffnen',
+    link: 'Verknüpfen …',
+    changeLink: 'Verknüpfung ändern …',
+    stop: 'Beenden …',
+    endSession: 'Session beenden',
+    resume: 'Fortsetzen',
+    startSessionHere: 'Neue Session hier starten',
+    expand: 'Aufklappen',
+    collapse: 'Zuklappen'
+  },
+  archiveFailed: (reason: string) => `Archivieren ging nicht: ${reason}`,
+  archiveSomeFailed: (failed: number, total: number, reason: string) =>
+    `${failed} von ${total} Sessions ließen sich nicht archivieren: ${reason}`,
+  resizer: {
+    label: 'Breite der Seitenleiste',
+    rightLabel: 'Breite der rechten Seitenleiste',
+    title: 'Ziehen ändert die Breite, Doppelklick setzt zurück',
+    value: (pixels: number) => `${pixels} Pixel`
+  }
+}
+
+export type SidebarMessages = typeof sidebar

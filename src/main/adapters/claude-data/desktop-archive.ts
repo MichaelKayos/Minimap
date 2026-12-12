@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import type { DesktopArchive } from '../../ports/claude-data'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import { watchFolder } from './watch-folder'
 
@@ -44,25 +45,32 @@ function archivedSessionOf(file: string): string | undefined {
 export async function watchDesktopArchive(
   roots: string[],
   changed: () => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher
 ): Promise<DesktopArchive> {
-  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger)))
-  return { isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)) }
+  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger, watcher)))
+  return {
+    isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)),
+    close: () => {
+      for (const archive of archives) archive.close()
+    }
+  }
 }
 
 async function watchArchiveFolder(
   root: string,
   changed: () => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher
 ): Promise<DesktopArchive> {
   /** Je archivierendem Datensatz die ID seiner Session. */
   const archived = new Map<string, string>()
 
-  await watchFolder(
+  const watching = await watchFolder(
     root,
     {
-      depth: 2,
-      ignored: (parts, stats) => stats.isFile() && !isRecordFile(parts),
+      // <Organisation>/<Konto>/local_<ID>.json
+      rule: { depth: 2, keep: [{ depth: 2, suffix: '.json' }] },
       update(parts, file, removed) {
         if (!isRecordFile(parts)) return false
         const before = archived.get(file)
@@ -75,8 +83,9 @@ async function watchArchiveFolder(
       }
     },
     changed,
-    logger
+    logger,
+    watcher
   )
 
-  return { isArchived: (sessionId) => [...archived.values()].includes(sessionId) }
+  return { isArchived: (sessionId) => [...archived.values()].includes(sessionId), close: () => watching.close() }
 }

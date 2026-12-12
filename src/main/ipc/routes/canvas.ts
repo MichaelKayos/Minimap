@@ -1,25 +1,33 @@
 /** Anfragen des Bereichs Canvas. */
 import { canvas } from '../../../shared/contract/canvas'
-import { saveCanvas } from '../../explorer/canvas-file'
-import { showCanvas, watchFilesOf } from '../../explorer/canvas-watch'
-import { environmentOf } from '../../windows'
+import { saveCanvas, type CanvasWatch } from '../../explorer'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
-import { environmentPathOf } from './window'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
+import { environmentPathIn } from './window'
 
-export function routeCanvas(router: AppRouter): Disposable {
-  return disposeAll([
-    router.on(canvas.show, ({ slot, path }, sender) => {
-      const environment = environmentOf(sender)
-      if (environment) showCanvas(environment.path, slot, path, sender)
-    }),
-    router.on(canvas.watchFiles, ({ slot, canvasPath, files }, sender) => {
-      const environment = environmentOf(sender)
-      if (environment) watchFilesOf(environment.path, slot, canvasPath, files, sender)
-    }),
-    router.handle(canvas.save, ({ path, baseHash, text, create }, sender) =>
-      saveCanvas(environmentPathOf(sender), path, baseHash, text, create ?? false)
-    )
-  ])
+export function routeCanvas(
+  router: AppRouter,
+  files: EnvironmentFiles,
+  registry: Pick<WindowRegistry, 'environmentOf'>,
+  scopeOf: ScopeOf,
+  log: Pick<Logger, 'error'>,
+  canvases: CanvasWatch
+): Disposable {
+  const environmentPathOf = environmentPathIn(registry)
+  return router.area(canvas, {
+    show: ({ slot, path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) canvases.showCanvas(environment.path, slot, path, sender)
+    },
+    watchFiles: ({ slot, canvasPath, files: paths }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) canvases.watchFilesOf(environment.path, slot, canvasPath, paths, sender)
+    },
+    save: ({ path, baseHash, text, create }, sender) =>
+      saveCanvas(files, environmentPathOf(sender), path, baseHash, text, create ?? false)
+  })
 }

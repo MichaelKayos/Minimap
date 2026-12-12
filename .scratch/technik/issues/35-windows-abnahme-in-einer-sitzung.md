@@ -40,7 +40,7 @@ Die Prüfungen standen verteilt in zwölf Tickets. Jede braucht einen Menschen a
 - [ ] [app-rahmen/14](../../app-rahmen/issues/14-waechter-und-abnahme.md): Abnahme unter Windows dokumentiert unter „Comments“
 - [ ] [workflow-board/09](../../workflow-board/issues/09-integrierte-abloeufe-pruefen.md): Auf Windows sind Explorer-Drop, Tastaturbedienung, schmale Fenster und das bestehende Session-Raster manuell geprüft
 - [ ] [terminal/12](../../terminal/issues/12-abnahme-auf-beiden-systemen.md): Windows: alle sieben Punkte geprüft, Auffälligkeiten als neue Tickets angelegt
-- [ ] [integrationen/02](../../integrationen/issues/02-branch-live.md): Unter Windows geprüft (mindestens der E2E-Fall „zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel“; das kann auch ein Agent)
+- [ ] [git/02](../../git/issues/02-branch-live.md): Unter Windows geprüft (mindestens der E2E-Fall „zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel“; das kann auch ein Agent)
 
 - [ ] Jedes Ergebnis steht unter „Comments“ des Tickets, aus dem das Kriterium kommt, und ist dort abgehakt; Auffälligkeiten sind neue Tickets im passenden Bereich
 

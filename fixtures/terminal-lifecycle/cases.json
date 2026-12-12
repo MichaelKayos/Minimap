@@ -1,0 +1,5061 @@
+{
+  "about": "Fälle für next() aus src/shared/terminal/terminal-lifecycle.ts (technik/129). Jeder Fall beginnt ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ein Zeitgeber ist eine Wirkung (set-timer, clear-timer), sein Ablauf ein Ereignis (timeout). Fenster sind Zahlen (owner), PTYs die Nummern aus spawn. Start-Terminals (claude --bg im Fenster, terminal/29) haben eigene PTY-Nummern; ihr Fenster und ihre Nummer des Starts heißen owner und requestId. Shells (Terminals ohne Claude, terminal/42) haben eigene PTY-Nummern; ihr Fenster und ihre Nummer heißen owner und shellId, sie lösen nie changed aus.",
+  "invariant": "Nie zwei Prozesse, die in eine Session schreiben: Nach jedem Schritt jedes Falls hat jede Session höchstens eine PTY, angehängt oder endend.",
+  "cases": [
+    {
+      "note": "Trennen: erst hangup, nach 3 s force, nach 1 s wartet niemand mehr; erst das Ende gibt die Session frei",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "give-up"
+            },
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "lost"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "zählt die 3 s erst ab dem Start der PTY",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "give-up"
+            },
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "lost"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "endet ein getrennter Prozess vor dem Start, läuft keine Frist mehr",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "endet ein getrennter Prozess vor force, fällt die Frist weg",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "nach der letzten Grenze verloren, als Schreiber bis zum bestätigten Ende gehalten",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "lost"
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "der Bereich eines Fensters endet: nur seine Terminals, eine Meldung",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "t",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-t"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "t",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "die App endet: alle trennen, ohne Meldung",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "t",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-t"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "t",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-all"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "clear-timer",
+              "pty": 2,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 2
+            },
+            {
+              "kind": "kill",
+              "pty": 2,
+              "mode": "hangup"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "startet die PTY mit der Größe, die während des Anhängens kam (T10); ohne laufendes Anhängen bleibt keine hängen",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-starting",
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 120,
+              "rows": 40
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 10,
+              "rows": 5
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 120,
+                "rows": 40
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-done",
+            "sessionId": "s",
+            "token": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 2,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 2
+            },
+            {
+              "kind": "kill",
+              "pty": 2,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 2,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 99,
+              "rows": 33
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "die Größe aus dem Anhängen gilt nur für das Fenster, das anhängt",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-starting",
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 120,
+              "rows": 40
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "endet ein früheres Anhängen derselben Session, bleibt das spätere mit seiner Größe",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-starting",
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-starting",
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 120,
+              "rows": 40
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-done",
+            "sessionId": "s",
+            "token": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 3,
+              "size": {
+                "cols": 120,
+                "rows": 40
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "jede Session höchstens einmal: dasselbe Fenster ohne zweiten Prozess, ein anderes abgewiesen",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "elsewhere"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Tippen und Größe aus einem fremden Fenster gehen ins Leere",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "write",
+            "sessionId": "s",
+            "owner": 2,
+            "data": "fremd"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 10,
+              "rows": 5
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "write",
+            "sessionId": "s",
+            "owner": 1,
+            "data": "eigen"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 1,
+              "data": "eigen"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resize",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "resize",
+              "pty": 1,
+              "size": {
+                "cols": 100,
+                "rows": 30
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "write",
+            "sessionId": "gibt-es-nicht",
+            "owner": 1,
+            "data": "x"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Ausgabe geht an das Fenster; endet attach von selbst, zeigt es das Zurückgehaltene, meldet das Ende und gibt die Session frei",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "Hallo"
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "Hallo"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 3,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 1
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 3,
+                "beforeOutput": false,
+                "killed": false
+              }
+            },
+            {
+              "kind": "changed",
+              "exitedId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "eine verlorene Verbindung meldet ihr Ende als PtyExit",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "host-lost"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 1
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "host-lost"
+              }
+            },
+            {
+              "kind": "changed",
+              "exitedId": "s"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "ein Prozess, den die App schon getrennt hat, meldet weder Ausgabe noch Ende",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "spät"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 1,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "kommt die Startmarke nicht, zeigt das offene Terminal nach 10 s alles",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "show-all"
+          },
+          "effects": [
+            {
+              "kind": "show-held",
+              "pty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "nach dem Trennen zeigt es keine zurückgehaltene Ausgabe mehr",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "Startdateien der Shell"
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "Startdateien der Shell"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "show-all"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "ohne offenes Terminal trennt close nichts",
+      "steps": [
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Schließen, der Prozess endet sofort auf hangup: Das Fenster erfährt das Beenden vor dem Kill, denn ein sofortiges Ende räumt die PTY schon im Kill weg",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "nach /clear (neue ID, dasselbe claude attach): Die Kachel meldet ihr Ende mit der neuen ID; das neue Anhängen wartet, bis das alte zu Ende ist (terminal/28). Ein fremdes Fenster trennt nichts.",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "alt",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 2
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1,
+            "movedTo": "neu"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [
+          "neu"
+        ],
+        "ending": []
+      }
+    },
+    {
+      "note": "nach /clear wartet das neue Terminal auch, wenn das alte schon vor dem ID-Wechsel getrennt wurde (terminal/28)",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "alt",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "cleared",
+            "sessionId": "alt",
+            "movedTo": "neu"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [
+          "neu"
+        ],
+        "ending": []
+      }
+    },
+    {
+      "note": "nach /clear, die neue ID ist schon offen (ihr Anhängen läuft): Der Hauptprozess meldet den Wechsel (cleared, aus clearedFrom); das alte attach endet, bevor das neue startet. Die Meldung der Kachel danach ändert nichts (terminal/32).",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "alt",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-starting",
+            "sessionId": "neu",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "cleared",
+            "sessionId": "alt",
+            "movedTo": "neu"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1,
+            "movedTo": "neu"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "cleared",
+            "sessionId": "alt",
+            "movedTo": "neu"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "timer": "force",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [
+          "neu"
+        ],
+        "ending": []
+      }
+    },
+    {
+      "note": "Start-Terminal: Überlebt der Prozess das harte Beenden, endet der Start trotzdem, ohne erfundenes Ende (terminal/29)",
+      "steps": [
+        {
+          "event": {
+            "type": "start",
+            "owner": 1,
+            "requestId": 7,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-close",
+            "owner": 1,
+            "requestId": 7
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "terminate",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "timer": "give-up",
+              "ms": 1000,
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "lost",
+              "ms": 5000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "force",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "lost"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 1
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "start-ended",
+              "pty": 1
+            },
+            {
+              "kind": "lost",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": []
+      }
+    },
+    {
+      "note": "Start-Terminal: Nur das eigene Fenster tippt; ein neuer Start mit derselben Nummer beendet den alten, der dann nichts mehr annimmt",
+      "steps": [
+        {
+          "event": {
+            "type": "start",
+            "owner": 1,
+            "requestId": 7,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-write",
+            "owner": 2,
+            "requestId": 7,
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-write",
+            "owner": 1,
+            "requestId": 7,
+            "data": "\r"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 1,
+              "data": "\r"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start",
+            "owner": 1,
+            "requestId": 7,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "kill",
+              "mode": "terminate",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-resize",
+            "owner": 1,
+            "requestId": 7,
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "resize",
+              "pty": 2,
+              "size": {
+                "cols": 100,
+                "rows": 30
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "alt"
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "alt"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 143,
+              "signal": 15,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 1
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "start-ended",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 143,
+                "signal": 15,
+                "beforeOutput": false,
+                "killed": true
+              }
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 2,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 2,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 2
+            },
+            {
+              "kind": "end-output",
+              "pty": 2
+            },
+            {
+              "kind": "start-ended",
+              "pty": 2,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": []
+      }
+    },
+    {
+      "note": "Start-Terminal: Endet der Bereich des Fensters, endet sein Start; vor dem Start der PTY läuft keine Frist",
+      "steps": [
+        {
+          "event": {
+            "type": "start",
+            "owner": 1,
+            "requestId": 3,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "kill",
+              "mode": "terminate",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-close",
+            "owner": 1,
+            "requestId": 3
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 1,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "show-held",
+              "pty": 1
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "start-ended",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 1,
+                "beforeOutput": false,
+                "killed": true
+              }
+            },
+            {
+              "kind": "clear-timer",
+              "timer": "force",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": []
+      }
+    },
+    {
+      "note": "Shell (terminal/42): öffnen ohne Startmarke und ohne changed; nur ihr Fenster tippt, ändert die Größe und bestätigt Ausgabe; ihr Ende geht ans Fenster",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "PS> "
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "PS> "
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "ls\r"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 1,
+              "data": "ls\r"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-ack",
+            "owner": 1,
+            "shellId": "a",
+            "chars": 5000
+          },
+          "effects": [
+            {
+              "kind": "shell-acked",
+              "pty": 1,
+              "chars": 5000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-ack",
+            "owner": 2,
+            "shellId": "a",
+            "chars": 5000
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-resize",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "resize",
+              "pty": 1,
+              "size": {
+                "cols": 100,
+                "rows": 30
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-resize",
+            "owner": 2,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "spät"
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell: dieselbe Nummer im selben Fenster öffnet nur einmal; ein anderes Fenster hat eigene Nummern; öffnet das Fenster sie erneut (sein Terminal wurde neu aufgebaut), vergisst die Flusskontrolle das Unbestätigte des alten",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "shell-reopened",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 2,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "x"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell endet mit dem Bereich ihres Fensters: hangup, nach 3 s force; Ausgabe und Eingabe gehen nicht mehr; ihr Ende meldet niemandem etwas",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 2,
+            "shellId": "b",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "logout"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 129,
+              "signal": 1,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "b",
+            "data": "y"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell: Nach dem Neuladen öffnet dieselbe Nummer neu, während die alte noch endet",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "x"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 2,
+            "data": "PS> "
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 2,
+              "data": "PS> "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell, die das harte Beenden überlebt: erst ab dem Start die Frist, dann force, nach 1 s wartet niemand mehr, nach 5 s verloren",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-all"
+          },
+          "effects": [
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "lost"
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell übersteht das Neuladen (terminal/48): Sie bleibt ohne Fenster mit einer Frist von 60 s, ihre Ausgabe wird gehalten; öffnet das neue Fenster dieselbe Nummer, kommen Größe und Puffer, Ein- und Ausgabe gehen wieder; ein zweites Öffnen durch dasselbe Fenster beginnt nur die Flusskontrolle neu (terminal/42)",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "PS> "
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "PS> "
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "dev läuft"
+          },
+          "effects": [
+            {
+              "kind": "shell-hold",
+              "pty": 1,
+              "data": "dev läuft"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-ack",
+            "owner": 1,
+            "shellId": "a",
+            "chars": 5
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "shell-replay",
+              "pty": 1,
+              "rows": 30
+            },
+            {
+              "kind": "resize",
+              "pty": 1,
+              "size": {
+                "cols": 100,
+                "rows": 30
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "shell-reopened",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 1,
+              "data": "x"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "y"
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "y"
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": [
+          "1"
+        ]
+      }
+    },
+    {
+      "note": "Shell nach dem Neuladen: Kommt binnen 60 s kein Fenster zurück, endet sie wie beim Schließen des Fensters",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "reconnect"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "logout"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 129,
+              "signal": 1,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell nach dem Neuladen: Schließt das Fenster, bevor es zurück ist, endet sie sofort, ohne auf die Frist zu warten",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell: Ein zweites Neuladen, bevor das Fenster zurück ist, ändert nichts; die Frist läuft weiter",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Shell nach dem Neuladen: Beendet sich die App, endet auch die Shell ohne Fenster",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-all"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell endet ohne Fenster von selbst mit Code ungleich 0: Das neue Fenster bekommt erst den Puffer, dann das Ende; sie bleibt stehen, bis das Fenster sie vergisst",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 1,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "shell-replay",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 1,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-forget",
+            "owner": 2,
+            "shellId": "a"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-forget",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell endet ohne Fenster mit Code 0: Sie fällt weg wie ihre Kachel (Entscheidung 10); dieselbe Nummer öffnet eine neue",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": [
+          "2"
+        ]
+      }
+    },
+    {
+      "note": "Shell, die mit Code ungleich 0 endete, steht nach dem Neuladen noch da, mit Puffer und Ende; mit dem Schließen des Fensters fällt sie weg",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 1,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 1,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "shell-replay",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 1,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Neuladen beendet weiter die Terminals der Sessions und die Starts; nur die Shells bleiben",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            },
+            "attachId": "kurz-s"
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 2
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 2
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [
+          "1"
+        ],
+        "shells": [
+          "2"
+        ]
+      }
+    },
+    {
+      "note": "Shell schließen (terminal/43): Eine offene endet wie beim Schließen des Fensters, hangup, nach 3 s force; nur ihr Fenster schließt sie; Ein- und Ausgabe gehen nicht mehr, ein zweites Schließen ändert nichts; ihr Ende meldet niemandem etwas",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 2,
+            "shellId": "a"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "logout"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 129,
+              "signal": 1,
+              "beforeOutput": false,
+              "killed": true
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell schließen, die das Beenden überlebt: nach 3 s force, nach 1 s wartet niemand mehr, nach 5 s fällt sie heraus",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "lost"
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell schließen, die schon mit Code ungleich 0 endete: Sie fällt heraus wie mit shell-forget, ohne Kill; dieselbe Nummer öffnet danach eine neue",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 1,
+              "beforeOutput": false,
+              "killed": false
+            },
+            "processEnded": true
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 1,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "shells": [
+          "2"
+        ]
+      }
+    },
+    {
+      "note": "Shell schließen während des Neuladens: Die Frist nach dem Neuladen endet mit, die Shell endet wie beim Schließen",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-close",
+            "owner": 1,
+            "shellId": "a"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

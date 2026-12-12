@@ -6,6 +6,13 @@ export const status = {
     running: 'läuft',
     ended: 'beendet'
   },
+  /** Hinter einer Zahl in den Zählern über dem Raster: „1 braucht dich“, „2 brauchen dich“ (app-rahmen/21, F15). */
+  sessionCount: {
+    'needs-you': (count: number): string => (count === 1 ? 'braucht dich' : 'brauchen dich'),
+    free: (_count: number): string => 'frei',
+    running: (count: number): string => (count === 1 ? 'läuft' : 'laufen'),
+    ended: (_count: number): string => 'beendet'
+  },
   subagent: {
     running: 'läuft',
     finished: 'fertig',
@@ -27,6 +34,13 @@ export const status = {
     free: 'frei: fertig, wartet auf deine nächste Nachricht',
     running: 'läuft: arbeitet, du musst nichts tun',
     ended: 'beendet: die Unterhaltung bleibt und lässt sich fortsetzen'
+  },
+  /** Worauf eine Session wartet, die dich braucht (`waitingFor` aus `claude agents --json`). */
+  waitingFor: {
+    'permission prompt': 'wartet auf deine Erlaubnis',
+    'input needed': 'wartet auf deine Eingabe',
+    /** Ein Grund, den Minimap nicht kennt, in den Worten der CLI. */
+    other: (reason: string): string => `wartet auf: ${reason}`
   },
   /** Tooltip an der Herkunft. */
   originHint: {

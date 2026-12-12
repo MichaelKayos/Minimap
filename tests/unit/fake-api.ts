@@ -1,0 +1,183 @@
+/**
+ * Eine typisierte Fake-API für Tests der Oberfläche, abgeleitet aus dem Vertrag
+ * wie `apiOf` in `src/shared/contract/client.ts`: Anfragen geben ein `Promise` zurück
+ * (ohne Vorgabe mit `undefined`), Nachrichten nichts; beides sind `vi.fn()`.
+ * Ereignisse löst `emit('<bereich>.<ereignis>', wert)` aus, eines mit Schlüssel
+ * (`event(…, { key })`) `emitFor('terminal.data', sessionId, wert)`. Antworten gibt ein Test mit
+ * `answer(eintrag, fn)`: Sie laufen durch den Fake-Transport und werden gegen
+ * das Schema des Eintrags geprüft; ein Ergebnis, das nicht passt, lehnt die
+ * Anfrage ab (technik/171). `mockResolvedValue` an einer Funktion umgeht das.
+ *
+ * Im Projekt `dom` ersetzt `tests/unit/api-module.ts` das Modul `app/api`; je
+ * Test gilt eine frische Fake-API (`tests/unit/setup-dom.ts`), die der Test mit
+ * `fakeApi()` bekommt.
+ */
+import { vi, type Mock } from 'vitest'
+import { contract, type MinimapApi } from '../../src/shared/contract'
+import { createApi } from '../../src/shared/contract/client'
+import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
+import { nameOf, type Entry, type EventEntry } from '../../src/shared/contract/define'
+import type { HostInfo } from '../../src/shared/host'
+import type { Language } from '../../src/shared/i18n'
+import { settingDefaults } from '../../src/shared/settings'
+
+type Section = keyof typeof contract
+type Contract = typeof contract
+
+/** Die Ereignisse eines Bereichs, ohne `on`: `'sessions.changed'`; `Keyed` wählt die mit oder ohne Schlüssel. */
+type EventName<Keyed extends boolean = boolean> = {
+  [S in Section]: {
+    [K in keyof Contract[S] & string]: Contract[S][K] extends EventEntry<unknown>
+      ? (Contract[S][K]['key'] extends string ? true : false) extends Keyed
+        ? `${S}.${K}`
+        : never
+      : never
+  }[keyof Contract[S] & string]
+}[Section]
+
+type EventValue<N extends EventName> = N extends `${infer S extends Section}.${infer K}`
+  ? K extends keyof Contract[S]
+    ? Contract[S][K] extends EventEntry<infer T>
+      ? T
+      : never
+    : never
+  : never
+
+/** Jede Funktion der API als `Mock` mit ihrer Signatur. */
+type Mocked<T> = {
+  -readonly [K in keyof T]: T[K] extends (...args: infer A) => infer R ? Mock<(...args: A) => R> : Mocked<T[K]>
+}
+
+export type FakeApi = Mocked<Omit<MinimapApi, 'host' | 'language'>> & {
+  host: HostInfo
+  language: Language
+  /** Meldet ein Ereignis des Hauptprozesses an alle Anmeldungen. */
+  emit<N extends EventName<false>>(name: N, value: EventValue<N>): void
+  /** Meldet ein Ereignis mit Schlüssel (`terminal.onData` und Verwandte); das Feld des Schlüssels setzt es selbst. */
+  emitFor<N extends EventName<true>>(name: N, key: string, value: EventValue<N>): void
+  /** Wie viele Anmeldungen ein Ereignis gerade hat; bei einem mit Schlüssel zählt je Schlüssel eine. */
+  listeners(name: EventName): number
+  /**
+   * Beantwortet eine Anfrage oder nimmt eine Nachricht an, wie der Hauptprozess:
+   * Eingabe und Ergebnis prüft der Fake-Transport gegen den Vertrag. Die Funktion
+   * der API bleibt ein `vi.fn()`, Aufrufe lassen sich weiter zählen.
+   */
+  answer: FakeTransport['answer']
+}
+
+/** Teile der API, die ein Test vorgibt: je Bereich einzelne Funktionen. */
+export type FakeApiOverrides = {
+  host?: HostInfo
+  language?: Language
+} & {
+  [S in Section]?: Partial<MinimapApi[S]>
+} & { pathOfFile?: MinimapApi['pathOfFile'] }
+
+export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
+  const fake = createFakeTransport()
+  // Die Einstellungen liest fast jedes Fenster; ohne Vorgabe des Tests gelten die Vorgaben der Liste.
+  fake.answer(contract.settings.all, settingDefaults)
+  const real = createApi(fake.transport)
+
+  // Anmeldungen zählt die Hülle: `createApi` meldet sich je Kanal nur einmal beim Transport an.
+  const counts = new Map<string, number>()
+  // Wie im Preload-Skript gilt je Schlüssel nur die letzte Anmeldung.
+  const keyed = new Map<string, Map<string, object>>()
+
+  const api: Record<string, unknown> = {
+    host: real.host,
+    language: real.language,
+    onListenerError: vi.fn(real.onListenerError),
+    pathOfFile: vi.fn(() => '')
+  }
+  for (const [section, entries] of Object.entries(contract)) {
+    const part = real[section as Section] as Record<string, (...args: never[]) => unknown>
+    api[section] = mockSection(section, entries, part, counts, keyed)
+  }
+  applyOverrides(api, overrides)
+
+  api['emit'] = (name: string, value: unknown) => fake.emitChannel(entryOf(name).channel, value)
+  api['emitFor'] = (name: string, key: string, value: object) => {
+    const entry = entryOf(name)
+    fake.emitChannel(entry.channel, { ...value, [entry.key ?? '']: key })
+  }
+  api['listeners'] = (name: string) => (counts.get(name) ?? 0) + (keyed.get(name)?.size ?? 0)
+  api['answer'] = fake.answer
+
+  return api as unknown as FakeApi
+}
+
+/** Der Eintrag eines Ereignisses zu `'<bereich>.<ereignis>'`. */
+function entryOf(name: string): EventEntry<unknown> {
+  const [section, key] = name.split('.')
+  const entry = (contract as Record<string, Record<string, Entry> | undefined>)[section ?? '']?.[key ?? '']
+  if (entry?.kind !== 'event') throw new Error(`Unbekanntes Ereignis ${name}`)
+  return entry
+}
+
+/**
+ * Jede Funktion eines Bereichs wird zu `vi.fn` um die echte, über die Einträge
+ * des Vertrags; Anmeldungen an Ereignisse zählen dazu, je Schlüssel nur die letzte.
+ */
+function mockSection(
+  section: string,
+  entries: Record<string, Entry>,
+  real: Record<string, (...args: never[]) => unknown>,
+  counts: Map<string, number>,
+  keyed: Map<string, Map<string, object>>
+): Record<string, unknown> {
+  const part: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(entries)) {
+    const name = nameOf(key, entry)
+    const original = real[name] as (...args: unknown[]) => unknown
+    const eventName = `${section}.${key}`
+    if (entry.kind !== 'event') part[name] = vi.fn(original)
+    else if (entry.key === undefined) part[name] = vi.fn(counted(eventName, original, counts))
+    else {
+      const all = counted(eventName, original, counts)
+      part[name] = vi.fn((value: string | ((event: unknown) => void), listener?: unknown) => {
+        if (typeof value === 'function') return all(value)
+        const off = original(value, listener) as () => void
+        const map = keyed.get(eventName) ?? new Map<string, object>()
+        keyed.set(eventName, map)
+        const token = {}
+        map.set(value, token)
+        return () => {
+          if (map.get(value) === token) map.delete(value)
+          off()
+        }
+      })
+    }
+  }
+  return part
+}
+
+/** Eine Anmeldung für alle Ereignisse eines Kanals, gezählt bis zum Abmelden. */
+function counted(
+  eventName: string,
+  original: (...args: unknown[]) => unknown,
+  counts: Map<string, number>
+): (listener: unknown) => () => void {
+  return (listener) => {
+    const off = original(listener) as () => void
+    counts.set(eventName, (counts.get(eventName) ?? 0) + 1)
+    let active = true
+    return () => {
+      if (active) counts.set(eventName, (counts.get(eventName) ?? 1) - 1)
+      active = false
+      off()
+    }
+  }
+}
+
+/** Vorgaben des Tests: Funktionen werden zu `vi.fn` mit dieser Umsetzung. */
+function applyOverrides(api: Record<string, unknown>, overrides: FakeApiOverrides): void {
+  for (const [key, value] of Object.entries(overrides)) {
+    if (typeof value === 'function') api[key] = vi.fn(value)
+    else if (value === null || typeof value !== 'object' || key === 'host') api[key] = value
+    else {
+      const part = api[key] as Record<string, unknown>
+      for (const [name, fn] of Object.entries(value)) part[name] = typeof fn === 'function' ? vi.fn(fn) : fn
+    }
+  }
+}

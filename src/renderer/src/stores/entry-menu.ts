@@ -1,0 +1,208 @@
+import { defineStore } from 'pinia'
+import { computed, ref, shallowReactive, watch } from 'vue'
+import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
+import { paneById } from '../frame/layout'
+import { terminalOf } from '../frame/main-view'
+import { titleOf } from '../sessions/status'
+import { insertTarget } from '../terminal/insert-target'
+import { useDialogsStore } from './dialogs'
+import { useSessionsStore } from './sessions'
+import { useViewStore } from './view'
+import type { SessionId } from '../../../shared/brands'
+import type { PaneId } from '../../../shared/pane'
+import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
+
+/**
+ * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
+ * Terminals-Store gezogen (technik/136).
+ */
+/** So lang darf der Name der Session im Menü werden. */
+const MAX_MENU_TITLE = 40
+
+export const useEntryMenuStore = defineStore('entryMenu', () => {
+  const view = useViewStore()
+  const dialogs = useDialogsStore()
+  const sessions = useSessionsStore()
+  /**
+   * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
+   * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
+   */
+  const insertables = shallowReactive(new Map<string, (text: string) => void>())
+  /** Die Session, deren Feld zuletzt aktiv war: das Ziel, solange ein Feld mit Datei aktiv ist. */
+  const recentSession = ref<string>()
+  watch(
+    () => view.layout && terminalOf(paneById(view.layout, view.layout.active)?.content),
+    (id) => {
+      if (id !== undefined) recentSession.value = id
+    },
+    // Sofort: Wechselt das aktive Feld im selben Zug weiter auf eine Datei, zählt die Session davor.
+    { immediate: true, flush: 'sync' }
+  )
+  /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
+  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys()), recentSession.value))
+  /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
+  function insertText(text: string): boolean {
+    const id = insertTargetId.value
+    const insert = id === undefined ? undefined : insertables.get(id)
+    if (!insert) return false
+    insert(text)
+    return true
+  }
+  /** Das Terminal der Session nimmt Eingaben an. */
+  function setInsertable(sessionId: SessionId, insert: (text: string) => void): void {
+    insertables.set(sessionId, insert)
+  }
+  /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
+  function clearInsertable(sessionId: SessionId, insert: (text: string) => void): void {
+    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
+  }
+
+  /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
+  let entryMenu:
+    | {
+        path: string
+        mention: string | undefined
+        targets: string[]
+        sessionFiles: { path: string; mention: string }[]
+        pane?: PaneId | undefined
+        movePane?: (() => void) | undefined
+        restoreCount: number
+      }
+    | undefined
+
+  /**
+   * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
+   * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
+   * der Eintrag aus. `targets`: was „Löschen …“ löscht, ohne Angabe nur der
+   * Eintrag (dateien/24). `sessionFiles`: was „Neue Session mit Datei…“
+   * erwähnt (`sessionFiles` in `mention.ts`); ohne Angabe oder leer fehlt
+   * der Eintrag (session-templates/08 und 10).
+   */
+  function showEntryMenu(
+    path: string,
+    mention: string | undefined,
+    canOpenBeside: boolean,
+    {
+      targets = [path],
+      sessionFiles = [],
+      inPane = false,
+      pane,
+      movePane
+    }: {
+      targets?: string[]
+      sessionFiles?: { path: string; mention: string }[]
+      inPane?: boolean
+      pane?: PaneId | undefined
+      movePane?: () => void
+    } = {}
+  ): void {
+    entryMenu = { path, mention, targets, sessionFiles, pane, movePane, restoreCount: view.restorations }
+    const target = insertTargetId.value
+    const canInsert = mention !== undefined && target !== undefined
+    const paneLayout = movePane && filePaneLayout(path, pane)
+    api.explorer.showMenu({
+      path,
+      canInsert,
+      ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
+      canOpenBeside,
+      ...(inPane ? { inPane } : {}),
+      ...(paneLayout && { paneLayout }),
+      ...(pane !== undefined && view.paneOfFile(path) === pane ? { paneLocked: view.isPaneLocked(pane) } : {}),
+      newSession: sessionFiles.length > 0,
+      ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
+    })
+  }
+
+  /** Der Name der Session im Eintrag „In … einfügen“, gekürzt wie im Menü üblich. */
+  function insertTitle(id: string): string {
+    const title = titleOf(sessions.sessions?.find((session) => session.id === id))
+    return title.length > MAX_MENU_TITLE ? `${title.slice(0, MAX_MENU_TITLE - 1)}…` : title
+  }
+
+  /**
+   * Liest die Dateien selbst aus dem Menü, nicht über `entryMenuTargets`: Die
+   * Ziele von „Löschen …“ enthalten auch Ordner (session-templates/10).
+   */
+  function entryNewSessionChosen(path: string): void {
+    if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
+    const files = entryMenu.sessionFiles
+    entryMenu = undefined
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
+  }
+
+  /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
+  function entryInsertChosen(path: string): void {
+    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
+    const { mention } = entryMenu
+    entryMenu = undefined
+    insertText(`${mention} `)
+  }
+
+  /** Was „Löschen …“ im zuletzt gezeigten Menü löscht, falls es das Menü zu `path` war. */
+  function entryMenuTargets(path: string): string[] | undefined {
+    if (entryMenu?.path !== path) return undefined
+    const { targets } = entryMenu
+    entryMenu = undefined
+    return targets
+  }
+
+  /** „Rechts daneben öffnen“ oder „Darunter öffnen“: die Datei im neuen Feld neben dem aktiven. */
+  function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    view.showFileBeside(path, edge)
+  }
+
+  /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
+  function entryActivateChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    void view.showFile(path)
+  }
+
+  function entryPaneLockChosen(path: string): void {
+    const pane = entryMenu?.path === path ? entryMenu.pane : undefined
+    entryMenu = undefined
+    if (pane !== undefined && view.paneOfFile(path) === pane) view.setPaneLocked(pane, !view.isPaneLocked(pane))
+  }
+
+  function filePaneLayout(path: string, pane: PaneId | undefined): 'fixed' | 'free' | undefined {
+    if (pane === undefined || !view.isSplit || view.view.kind !== 'open' || view.paneOfFile(path) !== pane) return
+    return view.layout?.fixed ? 'fixed' : 'free'
+  }
+
+  function entryPaneLayoutChosen({ path, action }: { path: string; action: EntryPaneAction }): void {
+    const menu = entryMenu
+    if (menu?.path !== path) return
+    entryMenu = undefined
+    if (!menu.movePane || menu.restoreCount !== view.restorations) return
+    const layout = filePaneLayout(path, menu.pane)
+    if (action === 'balance' && layout) view.balancePanes()
+    if (action === 'move' && layout === 'free') menu.movePane()
+  }
+
+  /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
+    api.explorer.onPaneLockChosen(entryPaneLockChosen),
+    api.explorer.onPaneLayoutChosen(entryPaneLayoutChosen),
+    api.explorer.onNewSessionChosen(entryNewSessionChosen)
+  ])
+
+  return {
+    insertText,
+    setInsertable,
+    clearInsertable,
+    showEntryMenu,
+    entryNewSessionChosen,
+    entryMenuTargets,
+    follow
+  }
+})

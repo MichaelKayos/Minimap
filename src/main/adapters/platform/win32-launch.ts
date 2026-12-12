@@ -9,7 +9,7 @@
  * weglassen kann: Die Mess-Skripte unter `scripts/` laden diese Datei direkt.
  */
 import { readFileSync, statSync } from 'node:fs'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { delimiter, sep } from 'node:path'
 
 export interface ClaudeLaunch {
   /** Was im PATH gefunden wurde, für die Prüfung beim Start. */
@@ -20,59 +20,107 @@ export interface ClaudeLaunch {
   prefixArgs: string[]
 }
 
-function isFile(file: string): boolean {
-  try {
-    return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false
-  } catch {
-    // Ein nicht zugänglicher Eintrag soll die weitere Suche nicht blockieren.
-    return false
-  }
+/** Was die Auswahl vom Dateisystem braucht; in der Tabelle `win32-launch.json` aus Daten beantwortet. */
+interface LaunchLookup {
+  isFile(path: string): boolean
+  /** Inhalt einer Batch-Datei; `undefined`, wenn sie sich nicht lesen lässt. */
+  readText(path: string): string | undefined
+}
+
+/**
+ * Die reinen Regeln unten kennen keine Pfadfunktionen des laufenden Systems:
+ * Windows-Pfade sind Text mit `\` und `;`. Nur `findClaudeLaunch` reicht die des
+ * Systems durch, damit die Dateisystem-Tests auch unter Linux und macOS laufen.
+ */
+const WINDOWS_SEPARATOR = '\\'
+const WINDOWS_DELIMITER = ';'
+
+/** Absolut wie unter Windows: mit Laufwerk oder UNC-Präfix, oder mit `\` oder `/` am Anfang (`C:x` ist es nicht). */
+const ABSOLUTE = /^([A-Za-z]:)?[\\/]/
+
+function joinPath(folder: string, name: string, separator: string): string {
+  return folder.replace(/[\\/]+$/, '') + separator + name
+}
+
+/** Das Ziel, das eine `claude.cmd` mit `%*` aufruft, relativ zu ihrem Ordner und mit `\`; der letzte Aufruf gilt. */
+export function shimTargetOf(text: string): string | undefined {
+  return [...text.matchAll(/"%~?dp0%?\\([^"%]+)"\s*%\*/g)].map((match) => match[1]!).at(-1)
 }
 
 /** Die Ordner aus dem PATH, ohne relative: Der Arbeitsordner kann zu einem fremden Projekt gehören. */
-function searchFolders(pathValue: string, home: string): string[] {
-  return [...pathValue.split(delimiter), join(home, '.local', 'bin')]
+export function searchFoldersOf(
+  pathValue: string,
+  home: string,
+  delimiter = WINDOWS_DELIMITER,
+  separator = WINDOWS_SEPARATOR
+): string[] {
+  // Ohne Benutzerordner ergäbe der Rest einen Pfad von der Wurzel aus statt eines relativen.
+  const local = home ? [joinPath(joinPath(home, '.local', separator), 'bin', separator)] : []
+  return [...pathValue.split(delimiter), ...local]
     .map((entry) => entry.trim().replace(/^"(.*)"$/, '$1'))
-    .filter((entry) => entry && isAbsolute(entry))
+    .filter((entry) => entry && ABSOLUTE.test(entry))
 }
 
-/** Das Ziel, das eine `claude.cmd` mit `%*` aufruft, relativ zu ihrem Ordner. */
-function shimTarget(cmdFile: string): string | undefined {
-  let text: string
-  try {
-    text = readFileSync(cmdFile, 'utf8')
-  } catch {
-    return undefined
-  }
-  const targets = [...text.matchAll(/"%~?dp0%?\\([^"%]+)"\s*%\*/g)].map((match) => match[1]!)
-  const target = targets.at(-1)
-  // Die Batch-Datei trennt mit `\`. Einzeln zusammengesetzt stimmt der Pfad auch dort,
-  // wo `\` kein Trenner ist: Die Unit-Tests laufen in CI auch unter macOS.
-  return target ? join(dirname(cmdFile), ...target.split('\\')) : undefined
-}
-
-function launchOfShim(cmdFile: string, folders: string[]): ClaudeLaunch | undefined {
-  const target = shimTarget(cmdFile)
-  if (!target || !isFile(target)) return undefined
+function launchOfShim(
+  folder: string,
+  folders: string[],
+  lookup: LaunchLookup,
+  separator: string
+): ClaudeLaunch | undefined {
+  const cmdFile = joinPath(folder, 'claude.cmd', separator)
+  const text = lookup.readText(cmdFile)
+  const relative = text === undefined ? undefined : shimTargetOf(text)
+  if (!relative) return undefined
+  // Die Batch-Datei trennt mit `\`; mit dem Trenner des Systems zusammengesetzt stimmt der Pfad auch dort,
+  // wo `\` keiner ist.
+  const target = relative.split('\\').reduce((path, part) => joinPath(path, part, separator), folder)
+  if (!lookup.isFile(target)) return undefined
   if (/\.exe$/i.test(target)) return { found: cmdFile, file: target, prefixArgs: [] }
   if (!/\.[cm]?js$/i.test(target)) return undefined
   // Wie die Batch-Datei selbst: erst das node.exe daneben, sonst das aus dem PATH.
-  const node = [dirname(cmdFile), ...folders].map((folder) => join(folder, 'node.exe')).find(isFile)
+  const node = [folder, ...folders]
+    .map((dir) => joinPath(dir, 'node.exe', separator))
+    .find((file) => lookup.isFile(file))
   return node ? { found: cmdFile, file: node, prefixArgs: [target] } : undefined
 }
 
-export function findClaudeLaunch(pathValue: string, home: string): ClaudeLaunch | undefined {
-  const folders = searchFolders(pathValue, home)
+/** Die erste Möglichkeit je Ordner in der Reihenfolge des PATH: `claude.exe` vor `claude.cmd`, ein kaputter Shim wird übersprungen. */
+export function chooseLaunch(
+  folders: string[],
+  lookup: LaunchLookup,
+  separator = WINDOWS_SEPARATOR
+): ClaudeLaunch | undefined {
   for (const folder of folders) {
-    const exe = join(folder, 'claude.exe')
-    if (isFile(exe)) return { found: exe, file: exe, prefixArgs: [] }
-    const cmd = join(folder, 'claude.cmd')
-    if (isFile(cmd)) {
-      const launch = launchOfShim(cmd, folders)
+    const exe = joinPath(folder, 'claude.exe', separator)
+    if (lookup.isFile(exe)) return { found: exe, file: exe, prefixArgs: [] }
+    if (lookup.isFile(joinPath(folder, 'claude.cmd', separator))) {
+      const launch = launchOfShim(folder, folders, lookup, separator)
       if (launch) return launch
     }
   }
   return undefined
+}
+
+const fileSystem: LaunchLookup = {
+  isFile(file) {
+    try {
+      return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false
+    } catch {
+      // Ein nicht zugänglicher Eintrag soll die weitere Suche nicht blockieren.
+      return false
+    }
+  },
+  readText(file) {
+    try {
+      return readFileSync(file, 'utf8')
+    } catch {
+      return undefined
+    }
+  }
+}
+
+export function findClaudeLaunch(pathValue: string, home: string): ClaudeLaunch | undefined {
+  return chooseLaunch(searchFoldersOf(pathValue, home, delimiter, sep), fileSystem, sep)
 }
 
 /**
@@ -96,23 +144,48 @@ export function findClaudeLaunch(pathValue: string, home: string): ClaudeLaunch 
  * xterm.js kann OSC 8, die Oberfläche öffnet Links selbst.
  */
 export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+  const env = withoutForeignTerminal(base, (upper) => ONLY_FOR_CLAUDE.has(upper))
+  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
+}
+
+/**
+ * Die Umgebung ohne die Kennung eines fremden Terminals, ohne `VSCODE_*`, ohne
+ * das `GIT_ASKPASS` von VS Code und ohne alles, worauf `drop` (mit dem Namen in
+ * Großbuchstaben) zutrifft. Für `claude` wie für die Shell (terminal/42).
+ */
+export function withoutForeignTerminal(
+  base: NodeJS.ProcessEnv,
+  drop: (upper: string) => boolean
+): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {}
   // Das `GIT_ASKPASS` von VS Code fragt über dessen Fenster nach Zugangsdaten
   // und scheitert ohne es (B11). Ein eigenes bleibt.
   const fromVsCodeGit = Object.keys(base).some((name) => name.toUpperCase().startsWith('VSCODE_GIT_'))
   for (const [name, value] of Object.entries(base)) {
     const upper = name.toUpperCase()
-    if (REPLACED_FOR_CLAUDE.has(upper) || upper.startsWith('VSCODE_')) continue
+    if (FOREIGN_TERMINAL.has(upper) || upper.startsWith('VSCODE_') || drop(upper)) continue
     if (upper === 'GIT_ASKPASS' && fromVsCodeGit) continue
     env[name] = value
   }
-  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
+  return env
 }
 
-const REPLACED_FOR_CLAUDE = new Set([
-  'NO_COLOR', 'FORCE_COLOR', 'TERM', 'COLORTERM', 'FORCE_HYPERLINK',
-  'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'WT_SESSION', 'WT_PROFILE_ID', 'MSYSTEM', 'CONEMUANSI', 'ANSICON',
-  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT',
+/** Was Minimap als Terminal selbst setzt oder was ein fremdes Terminal und Claude Code beschreibt. */
+const FOREIGN_TERMINAL = new Set([
+  'TERM',
+  'COLORTERM',
+  'TERM_PROGRAM',
+  'TERM_PROGRAM_VERSION',
+  'WT_SESSION',
+  'WT_PROFILE_ID',
+  'MSYSTEM',
+  'CONEMUANSI',
+  'ANSICON',
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
   // Kennung der Terminals von JetBrains.
   'TERMINAL_EMULATOR'
 ])
+
+/** Nur für `claude`: Farben erzwingt bzw. verbietet niemand, Links setzt die App selbst. */
+const ONLY_FOR_CLAUDE = new Set(['NO_COLOR', 'FORCE_COLOR', 'FORCE_HYPERLINK'])

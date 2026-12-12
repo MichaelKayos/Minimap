@@ -1,0 +1,27 @@
+/**
+ * Das Beenden als ein Objekt: Rückfragen, Beenden aus einem Fenster und die Rückfrage beim Beenden der App.
+ * Was sie sich merken (offene Fragen, Sessions im Beenden), gehört zu diesem Objekt; der Zusammenbau baut es einmal
+ * und reicht es weiter (technik/170).
+ */
+import type { Leave } from '../windows'
+import { mayQuit, type QuitDependencies } from './quit'
+import { createQuitQuestion } from './quit-question'
+import { createStopFromWindow } from './stop-from-window'
+import { createStopQuestion } from './stop-question'
+
+export function createQuit(leave: Pick<Leave, 'askToLeave'>) {
+  const quitQuestion = createQuitQuestion()
+  const stopQuestion = createStopQuestion()
+  return {
+    /** `true`: Die App darf sich beenden. */
+    mayQuit: (deps: Omit<QuitDependencies, 'leave' | 'quitQuestion'>): Promise<boolean> =>
+      mayQuit({ ...deps, leave, quitQuestion }),
+    /** Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft (terminal/44). */
+    askCloseWindow: quitQuestion.askCloseWindow,
+    stopFromWindow: createStopFromWindow(stopQuestion),
+    quitAnswerReceived: quitQuestion.quitAnswerReceived,
+    stopAnswerReceived: stopQuestion.stopAnswerReceived
+  }
+}
+
+export type Quit = ReturnType<typeof createQuit>

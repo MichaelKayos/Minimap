@@ -1,16 +1,84 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import { showGitBranch } from '../../git/branch-watch'
-import { environmentOf } from '../../windows'
+import type { BranchWatch, GitCheckoutWatch, Worktrees } from '../../git'
+import type { GitCli } from '../../ports/git-cli'
+import type { GitFiles } from '../../ports/git-files'
+import type { ShellHost } from '../../ports/host-shell'
+import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
+import type { Sessions } from '../../sessions'
+import type { Terminals } from '../../terminal'
 
-export function routeGit(router: AppRouter): Disposable {
-  return disposeAll([
-    router.on(git.watchBranch, (_input, sender) => {
-      const environment = environmentOf(sender)
-      if (environment) showGitBranch(environment.path, sender)
-    })
-  ])
+/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11). */
+interface WorktreeRouteParts {
+  worktrees: Pick<
+    Worktrees,
+    'show' | 'rootsOf' | 'details' | 'fileIn' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
+  >
+  shell: Pick<ShellHost, 'openPath'>
+  sessions: Pick<Sessions, 'environmentSessions'>
+  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
+}
+
+export function routeGit(
+  router: AppRouter,
+  gitFiles: GitFiles,
+  gitCli: GitCli,
+  registry: Pick<WindowRegistry, 'environmentOf'>,
+  scopeOf: ScopeOf,
+  branches: BranchWatch,
+  checkouts: GitCheckoutWatch,
+  { worktrees, shell, sessions, terminals }: WorktreeRouteParts
+): Disposable {
+  return router.area(git, {
+    watchBranch: (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) branches.showGitBranch(environment.path, sender, scopeOf, gitFiles)
+    },
+    watchCheckout: (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) checkouts.showGitCheckout(environment.path, sender, scopeOf, { cli: gitCli, files: gitFiles })
+    },
+    watchWorktrees: (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) worktrees.show(environment.path, sender, scopeOf)
+    },
+    // Nur der Hauptordner und die Worktrees, die das Fenster kennt: kein beliebiger Pfad aus der Seite.
+    openFolder: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment || (path !== environment.path && !worktrees.rootsOf(environment.path).includes(path)))
+        return { ok: false, reason: 'unknown' }
+      return (await shell.openPath(path)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+    },
+    worktreeDetails: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
+    },
+    // Nur eine Datei in einem Worktree, den das Fenster kennt, die kein Programm startet; welcher Pfad, bestimmt der Hauptprozess.
+    openWorktreeFile: async ({ path, file }, sender) => {
+      const environment = registry.environmentOf(sender)
+      const target = environment && (await worktrees.fileIn(environment.path, path, file))
+      if (!target) return { ok: false, reason: 'unknown' }
+      return (await shell.openPath(target)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+    },
+    cleanUpPreview: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.cleanUpPreview(environment.path, path) : { ok: false, reason: 'unknown' }
+    },
+    cleanUp: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return { ok: false, reason: 'unknown' }
+      return worktrees.cleanUp(environment.path, path, { sessions, terminals })
+    },
+    removeEntriesPreview: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.removeEntriesPreview(environment.path) : { ok: false, reason: 'unknown' }
+    },
+    removeEntries: async ({ paths }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.removeEntries(environment.path, paths) : { ok: false, reason: 'unknown' }
+    }
+  })
 }

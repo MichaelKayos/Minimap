@@ -1,9 +1,11 @@
-node_modules/
+node_modules
 out/
 out-e2e/
 out-e2e-real/
 dist/
-artifacts/e2e/
+artifacts/
+# Von npm test erzeugt (Vitest-Coverage für fallow)
+coverage/
 .DS_Store
 *.tsbuildinfo
 
@@ -15,5 +17,15 @@ artifacts/e2e/
 # Protokolle
 *.log
 
-# Von scripts/licenses.mjs erzeugt
+# Von scripts/package/licenses.mjs erzeugt
 build/licenses/
+.claude/worktrees/
+
+# Von npm run test:mutation erzeugt (Stryker)
+reports/
+.stryker-tmp/
+
+docs/research
+
+# Beispielberichte des Skills continuous-product-intelligence gehören zum Skill
+!.claude/skills/continuous-product-intelligence/examples/example-knowledge-base/runs/*/reports/

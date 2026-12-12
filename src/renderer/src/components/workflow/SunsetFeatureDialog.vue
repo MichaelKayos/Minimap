@@ -5,37 +5,39 @@
  * Geöffnet wird er aus „Feature bearbeiten“; Abbrechen führt dorthin zurück.
  */
 import { computed, ref } from 'vue'
-import { isOpenWork } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import { useMessages } from '../../composables/use-i18n'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { affectedTickets } from '../../workflow/feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
-
-/** So viele Tickets stehen in der Liste, der Rest als „+N weitere“. */
-const SHOWN = 5
 
 const reason = ref('')
 const busy = ref(false)
 const problem = ref<string>()
-const affected = computed(() => workflow.featureTickets.filter(isOpenWork))
-const shown = computed(() => affected.value.slice(0, SHOWN))
-const more = computed(() => affected.value.length - shown.value.length)
+const summary = computed(() => affectedTickets(board.featureTickets))
+const affected = computed(() => summary.value.affected)
+const shown = computed(() => summary.value.shown)
+const more = computed(() => summary.value.more)
 /** Nach dem Einstellen führt das Schließen nicht zurück in „Bearbeiten“. */
 let finished = false
 
 async function confirm(): Promise<void> {
-  const id = workflow.featureId
+  const id = board.featureId
   if (busy.value || !id) return
   busy.value = true
   problem.value = undefined
   try {
     // Schreiben ist wiederholbar: Ein zweiter Versuch macht weiter, wo der erste stehen blieb.
-    const result = await workflow.setSunset(id, reason.value)
+    const result = await writes.setSunset(id, reason.value)
     if (result.ok) {
       finished = true
       emit('close')
@@ -50,7 +52,7 @@ function back(): void {
   if (finished) return
   finished = true
   emit('close')
-  workflow.editFeatureOpen = true
+  workflowDialogs.show({ kind: 'edit-feature' })
 }
 </script>
 
@@ -58,13 +60,13 @@ function back(): void {
   <WorkflowDialog :title="t.workflow.sunset.title" :busy="busy" @close="back" @submit="confirm">
     <div class="field">
       <span class="caption">{{ t.workflow.sunset.folder }}</span>
-      <p class="path">{{ workflow.feature?.path }}/</p>
+      <p class="path">{{ board.feature?.path }}/</p>
     </div>
     <div id="sunset-consequence" class="consequence">
       <p>{{ t.workflow.sunset.openTickets(affected.length) }}</p>
-      <ul v-if="affected.length" class="affected">
+      <ul v-if="affected.length" class="affected compact-list">
         <li v-for="ticket in shown" :key="ticket.path">
-          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title">{{ ticket.title }}</span>
+          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title truncate">{{ ticket.title }}</span>
         </li>
         <li v-if="more > 0" class="more">{{ t.workflow.sunset.more(more) }}</li>
       </ul>
@@ -77,10 +79,14 @@ function back(): void {
     <p class="hint">{{ t.workflow.sunset.hint(affected.length) }}</p>
     <div v-if="problem" class="error-row">
       <p class="error" role="alert">{{ problem }}</p>
-      <button type="button" class="button quiet" :disabled="busy" @click="confirm">{{ t.workflow.sunset.retry }}</button>
+      <button type="button" class="button quiet" :disabled="busy" @click="confirm">
+        {{ t.workflow.sunset.retry }}
+      </button>
     </div>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="back">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="back">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <!-- Ohne offene Tickets ist Einstellen ganz umkehrbar: dann kein roter Knopf. -->
       <button
         type="submit"
@@ -89,7 +95,8 @@ function back(): void {
         :disabled="busy"
         aria-describedby="sunset-consequence"
       >
-        <AppIcon name="archive" /> {{ busy ? t.workflow.sunset.busy : t.workflow.sunset.confirm }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        <AppIcon name="archive" /> {{ busy ? t.workflow.sunset.busy : t.workflow.sunset.confirm }}
+        <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>
@@ -108,15 +115,6 @@ function back(): void {
   font-weight: 600;
 }
 
-.affected {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .affected li {
   display: flex;
   gap: 8px;
@@ -128,12 +126,6 @@ function back(): void {
   color: var(--muted);
   font: var(--text-s) / 1.6 var(--mono);
   font-variant-numeric: tabular-nums;
-}
-
-.ticket-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .more {

@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Klick-Dummy: Fensterrahmen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Wegwerf-Prototyp: eigener Fensterrahmen statt OS-Rahmen. Farben aus src/renderer/src/App.vue. */
+:root {
+  color-scheme: dark;
+  --base: #111419; --sidebar: #15191f; --surface: #1a1f27; --inset: #13171d; --hover: #242c36;
+  --line: #2b333e; --text: #ebeff5; --muted: #a4afbf; --hidden: #7e899a; --accent: #b7ceff;
+  --selected: #23344e; --amber: #f0bf78; --green: #83d6af; --blue: #a2bfff; --red: #ffa9ac;
+  --line-strong: #45536b; --field-line: #414c5f; --line-hover: #53647d; --line-accent: #7896ca;
+  --accent-bg: #1a2331; --amber-bg: #251f18; --amber-line: #685437; --amber-line-strong: #9c764c;
+  --frame-blue: #5876ad; --frame-green: #5a8872; --logo-ground: #1e2530; --logo-line: #5a6578;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --radius-s: 4px; --radius-m: 7px; --radius-l: 12px; --radius-round: 999px;
+  --title-h: 40px;
+  --desk: #2c323c;
+  scrollbar-color: #3c4656 transparent;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: var(--desk); color: var(--text); font: 14px/1.45 var(--sans); overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { color: white; background: #355484; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+kbd { font: 12px/1 var(--sans); color: var(--hidden); }
+
+/* ---------- Leiste des Prototyps ---------- */
+.proto-bar { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 16px; background: var(--amber-bg); border-bottom: 1px solid var(--amber-line); font-size: 13px; color: var(--amber); }
+.proto-bar b { color: var(--text); font-weight: 650; }
+.proto-bar .sp { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--amber-line); border-radius: var(--radius-m); overflow: hidden; }
+.seg button { padding: 3px 10px; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--amber-line); }
+.seg button[aria-pressed="true"] { background: var(--amber-bg-strong, #362b1e); color: var(--text); font-weight: 600; }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--text); }
+.proto-link { background: none; border: 0; color: var(--amber); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 2px 4px; }
+
+/* ---------- Schreibtisch ---------- */
+.desk { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mac-menubar { display: none; flex: none; height: 26px; align-items: center; gap: 18px; padding: 0 16px; background: #22272f; border-bottom: 1px solid #1a1e25; font-size: 13px; color: #d9dee6; }
+.mac-menubar b { font-weight: 700; }
+.mac-menubar span { cursor: default; }
+body.mac .mac-menubar { display: flex; }
+.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 22px; }
+body.maximized .stage { padding: 0; }
+.taskbar { flex: none; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #1b1f26; border-top: 1px solid #343b46; }
+body.mac .taskbar { height: auto; padding: 6px; background: transparent; border: 0; }
+body.mac .taskbar .dock { display: flex; gap: 6px; padding: 5px 8px; background: #1f242c; border: 1px solid #3a414c; border-radius: 14px; }
+.taskbar .dock { display: contents; }
+.task { position: relative; width: 40px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; border-radius: var(--radius-m); cursor: pointer; }
+.task:hover { background: #2a313b; }
+.task svg { width: 24px; height: 24px; }
+.task::after { content: ""; position: absolute; bottom: 2px; width: 6px; height: 3px; border-radius: 2px; background: var(--hidden); opacity: 0; }
+.task.open::after { opacity: 1; }
+.task.open.front::after { width: 16px; background: var(--accent); }
+body.mac .task::after { bottom: -3px; width: 4px; height: 4px; border-radius: 50%; }
+body.mac .task.open.front::after { width: 4px; background: var(--muted); }
+
+.closed-note { position: absolute; inset: 0; display: none; place-content: center; gap: 12px; text-align: center; color: var(--muted); }
+.closed-note p { margin: 0; max-width: 40ch; }
+body.closed .closed-note { display: grid; }
+
+/* ---------- Fenster ---------- */
+.win {
+  --sw: 252px;
+  position: relative;
+  width: min(1280px, 100%);
+  height: min(800px, 100%);
+  display: grid;
+  grid-template-columns: var(--sw) minmax(0, 1fr);
+  grid-template-rows: var(--title-h) minmax(0, 1fr) 28px;
+  grid-template-areas: 'title title' 'side main' 'status status';
+  background: var(--base);
+  border: 1px solid #3a4250;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: grid-template-columns .22s cubic-bezier(.2, .8, .2, 1), transform .26s cubic-bezier(.2, .8, .2, 1), opacity .2s;
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+body.mac .win { border-radius: 10px; border-color: #4a5260; }
+body.maximized .win { width: 100%; height: 100%; border: 0; border-radius: 0; --dx: 0px !important; --dy: 0px !important; }
+body.narrow .win { width: min(720px, 100%); }
+body.side-closed .win { --sw: 0px; }
+body.minimized .win { opacity: 0; transform: translate(0, 60%) scale(.3); pointer-events: none; }
+body.closed .win { display: none; }
+.win.dragging { transition: none; }
+
+/* ---------- Titelzeile (neu) ---------- */
+.titlebar {
+  grid-area: title;
+  display: grid;
+  grid-template-columns: var(--sw) minmax(0, 1fr);
+  min-width: 0;
+  background: var(--sidebar);
+  user-select: none;
+  transition: grid-template-columns .22s cubic-bezier(.2, .8, .2, 1);
+}
+body.side-closed .titlebar { grid-template-columns: auto minmax(0, 1fr); }
+.tb-side { display: flex; align-items: center; gap: 2px; padding-left: 6px; min-width: 0; }
+body.mac .tb-side { padding-left: 80px; }
+.tb-main { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 8px; border-bottom: 1px solid var(--line); }
+body:not(.side-closed) .tb-main { border-left: 1px solid transparent; }
+.drag { flex: 1; align-self: stretch; min-width: 24px; }
+
+.tbtn { display: inline-grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-m); background: transparent; color: var(--muted); cursor: pointer; }
+.tbtn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.tbtn:disabled { opacity: .38; cursor: default; }
+.tbtn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.tbtn.menu-btn { margin-right: 2px; }
+body.mac .tbtn.menu-btn { display: none; }
+
+.env-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 8px 0 6px; border: 0; border-radius: var(--radius-m); background: transparent; cursor: pointer; }
+.env-switch:hover, .env-switch[aria-expanded="true"] { background: var(--hover); }
+.env-switch svg.logo { width: 18px; height: 18px; flex: none; }
+.env-switch .name { flex: 0 0 auto; max-width: 28ch; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-switch .branch { flex: 0 100 auto; min-width: 0; color: var(--hidden); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-switch .ic { width: 14px; height: 14px; color: var(--hidden); }
+
+.search-btn { display: inline-flex; align-items: center; gap: 8px; height: 28px; min-width: 0; padding: 0 8px 0 9px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--inset); color: var(--hidden); cursor: pointer; font-size: 13px; }
+.search-btn:hover { border-color: var(--line-hover); color: var(--muted); }
+.search-btn .label { white-space: nowrap; min-width: 9ch; text-align: left; }
+.quiet-btn { height: 28px; padding: 0 9px; border: 0; border-radius: var(--radius-m); background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.quiet-btn:hover { background: var(--hover); color: var(--text); }
+
+.winctl { display: flex; align-self: stretch; margin-left: 4px; }
+body.mac .winctl { display: none; }
+.winctl button { width: 46px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: default; }
+.winctl button:hover { background: var(--hover); color: var(--text); }
+.winctl button.close:hover { background: #c42b1c; color: #fff; }
+.winctl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.winctl .close svg { shape-rendering: geometricPrecision; }
+
+.lights { position: absolute; top: 14px; left: 14px; display: none; gap: 8px; z-index: 3; }
+body.mac .lights { display: flex; }
+body.mac.legacy .lights { top: 8px; }
+.lights button { width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 0; cursor: default; }
+.lights .l-close { background: #ff5f57; } .lights .l-min { background: #febc2e; } .lights .l-max { background: #28c840; }
+
+/* Inaktives Fenster: Titelzeile tritt zurück. */
+body.inactive .titlebar .tbtn, body.inactive .titlebar .env-switch, body.inactive .titlebar .quiet-btn, body.inactive .winctl button { color: var(--hidden); }
+body.inactive .env-switch .name { color: var(--muted); }
+body.inactive .lights button { background: #4a505a; }
+
+/* ---------- Rahmen von heute (zum Vergleich) ---------- */
+.legacy-top { display: none; grid-area: title; flex-direction: column; }
+body.legacy .titlebar { display: none; }
+body.legacy .legacy-top { display: flex; }
+body.legacy .win { grid-template-rows: auto minmax(0, 1fr) 28px; }
+.os-title { height: 32px; display: flex; align-items: center; gap: 8px; padding-left: 10px; background: #202020; font: 12px var(--sans); color: #e6e6e6; }
+.os-title svg.logo { width: 16px; height: 16px; }
+.os-title .t { flex: 1; }
+.os-title .ctl { display: flex; align-self: stretch; }
+.os-title .ctl span { width: 46px; display: grid; place-items: center; }
+.os-title .ctl svg { width: 10px; height: 10px; fill: none; stroke: #e6e6e6; stroke-width: 1; }
+body.mac .os-title { height: 28px; justify-content: center; padding: 0; background: #2a2d33; }
+body.mac .os-title .t { flex: none; font-weight: 600; }
+body.mac .os-title svg.logo, body.mac .os-title .ctl { display: none; }
+.os-menu { height: 26px; display: flex; align-items: center; padding-left: 4px; background: #2b2b2b; font-size: 12px; color: #e6e6e6; border-bottom: 1px solid #3a3a3a; }
+.os-menu span { padding: 3px 8px; }
+body.mac .os-menu { display: none; }
+.old-header { height: 53px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.old-header .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 720; letter-spacing: -.025em; }
+.old-header .brand svg { width: 24px; height: 24px; }
+
+/* ---------- Seitenleiste ---------- */
+.side { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); overflow: hidden; }
+body.side-closed .side { visibility: hidden; }
+body.legacy .side { border-right: 1px solid var(--line); }
+.side-tabs { display: flex; gap: 2px; margin: 6px 10px 8px; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.side-tabs button { flex: 1; height: 26px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+.side-tabs button[aria-selected="true"] { background: var(--hover); color: var(--text); font-weight: 600; }
+.tree { flex: 1; overflow: auto; padding: 0 6px 10px; }
+.group { margin: 10px 8px 4px; color: var(--hidden); font-size: 12px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-s); background: transparent; text-align: left; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.row:hover { background: var(--hover); }
+.row[aria-current="true"] { background: var(--selected); }
+.row .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.row .w { font-size: 12px; color: var(--hidden); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.s-needs { --c: var(--amber); } .s-run { --c: var(--blue); } .s-ready { --c: var(--green); } .s-ended { --c: var(--hidden); }
+.dot { background: var(--c); }
+.row .w.word { color: var(--c); }
+
+/* ---------- Arbeitsbereich ---------- */
+.main { grid-area: main; min-width: 0; min-height: 0; overflow: auto; background: var(--base); }
+body:not(.side-closed):not(.legacy) .main { border-top-left-radius: 0; }
+.view { padding: 18px clamp(14px, 3vw, 32px) 32px; }
+.view[hidden] { display: none; }
+.top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 16px; }
+.top h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.015em; }
+.counts { display: flex; gap: 14px; color: var(--muted); font-size: 13px; }
+.counts span { display: inline-flex; align-items: center; gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.tile { display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 13px 14px; text-align: left; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.tile:hover { border-color: var(--line-hover); }
+.tile.s-needs { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.tile.s-run { --frame: var(--frame-blue); } .tile.s-ready { --frame: var(--frame-green); }
+.tile .head { display: flex; align-items: center; gap: 8px; }
+.tile .name { flex: 1; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c); font-weight: 600; }
+.tile .last { margin: 0; color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tile .meta { margin-top: auto; color: var(--hidden); font-size: 12px; }
+.new-tile { display: grid; place-content: center; gap: 4px; min-height: 150px; text-align: center; color: var(--muted); background: transparent; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); cursor: pointer; }
+.new-tile:hover { color: var(--text); border-color: var(--line-hover); }
+.new-tile b { color: var(--text); font-weight: 650; }
+
+.term { margin-top: 4px; padding: 14px 16px; min-height: 360px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font: 13px/1.6 var(--mono); color: var(--muted); white-space: pre-wrap; }
+.term b { color: var(--text); font-weight: 400; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 12px; overflow-x: auto; }
+.col { padding: 10px; background: var(--sidebar); border: 1px solid var(--line); border-radius: var(--radius-m); min-height: 260px; }
+.col h2 { margin: 0 0 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.card { padding: 8px 10px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: 13px; }
+
+/* ---------- Statusleiste ---------- */
+.statusbar { grid-area: status; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 12px; background: var(--sidebar); border-top: 1px solid var(--line); color: var(--hidden); font-size: 12px; }
+.statusbar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.statusbar .ic { width: 14px; height: 14px; }
+.statusbar .sp { flex: 1; }
+
+/* ---------- Menüs ---------- */
+.menu { position: absolute; z-index: 20; min-width: 236px; padding: 5px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); font-size: 13px; }
+.menu[hidden] { display: none; }
+.menu .mi { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 8px 0 10px; border: 0; border-radius: var(--radius-s); background: transparent; text-align: left; cursor: default; white-space: nowrap; }
+.menu .mi .t { flex: 1; }
+.menu .mi:hover, .menu .mi:focus-visible, .menu .mi.open { background: var(--hover); outline: none; }
+.menu .mi:focus-visible { box-shadow: inset 0 0 0 1px var(--line-accent); }
+.menu .mi[aria-disabled="true"] { color: var(--hidden); }
+.menu .mi .ic { width: 14px; height: 14px; color: var(--hidden); }
+.menu .mi .check { width: 14px; color: var(--accent); }
+.menu hr { margin: 5px 6px; border: 0; border-top: 1px solid var(--line); }
+.menu .sub-label { padding: 6px 10px 4px; color: var(--hidden); font-size: 12px; font-weight: 600; }
+.env-menu { min-width: 300px; }
+.env-menu .mi { height: auto; min-height: 30px; padding-block: 5px; align-items: flex-start; }
+.env-menu .mi .t { display: grid; }
+.env-menu .mi .path { color: var(--hidden); font-size: 12px; }
+.env-menu .mi .needs { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--amber); }
+
+.toast { position: absolute; left: 50%; bottom: 44px; z-index: 30; transform: translate(-50%, 8px); padding: 7px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s cubic-bezier(.2, .8, .2, 1); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.notes { position: absolute; top: 12px; right: 12px; z-index: 40; width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); font-size: 13px; }
+.notes[hidden] { display: none; }
+.notes h2 { margin: 0 0 8px; font-size: 16px; }
+.notes h3 { margin: 14px 0 4px; font-size: 13px; color: var(--muted); }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin: 3px 0; }
+.notes code { font: 12px var(--mono); color: var(--accent); }
+.notes .x { float: right; }
+
+/* ---------- Schmales Fenster ---------- */
+body.narrow .search-btn .label, body.narrow .search-btn kbd, body.narrow .env-switch .branch, body.narrow .quiet-btn.setup { display: none; }
+body.narrow .search-btn { width: 30px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
+body.narrow .win { --sw: 0px; }
+body.narrow .titlebar { grid-template-columns: auto minmax(0, 1fr); }
+body.narrow .side { position: absolute; z-index: 10; top: var(--title-h); bottom: 28px; left: 0; width: 264px; border-right: 1px solid var(--line-strong); visibility: hidden; }
+body.narrow.drawer .side { visibility: visible; }
+
+@media (prefers-reduced-motion: reduce) { .win, .titlebar, .toast { transition: none; } }
+</style>
+</head>
+<body class="win32">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.5 2.5v11"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.5 3.5 5 8l4.5 4.5"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 16 16"><path d="M6.5 3.5 11 8l-4.5 4.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><path d="m6.5 4.5 3.5 3.5-3.5 3.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.5c0-.8.7-1.5 1.5-1.5h2.8l1.4 1.5h4.8c.8 0 1.5.7 1.5 1.5v5.5c0 .8-.7 1.5-1.5 1.5h-9c-.8 0-1.5-.7-1.5-1.5z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5v6M11 7c0 2.5-6 2-6 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5"/></symbol>
+  <symbol id="logo" viewBox="0 0 512 512"><rect fill="var(--logo-ground)" width="512" height="512" rx="120"/><g fill="none" stroke-linecap="round" stroke-width="46"><path stroke="var(--logo-line)" d="M110 104h196"/><path d="M160 218h170" stroke="var(--blue)"/><path d="M160 294h214" stroke="var(--amber)"/><path stroke="var(--logo-line)" d="M110 408h236"/></g><rect x="84" y="164" width="344" height="184" rx="44" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)" stroke-width="24"/></symbol>
+  <symbol id="w-min" viewBox="0 0 10 10"><path d="M0 5.5h10"/></symbol>
+  <symbol id="w-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></symbol>
+  <symbol id="w-restore" viewBox="0 0 10 10"><rect x=".5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V.5h7v7h-2"/></symbol>
+  <symbol id="w-close" viewBox="0 0 10 10"><path d="m.5.5 9 9m0-9-9 9"/></symbol>
+</svg>
+
+<div class="proto-bar">
+  <span><b>Klick-Dummy</b> Fensterrahmen</span>
+  <span class="seg" role="group" aria-label="Rahmen">
+    <button type="button" data-set="frame:new" aria-pressed="true">Neu</button>
+    <button type="button" data-set="frame:legacy" aria-pressed="false">Heute</button>
+  </span>
+  <span class="seg" role="group" aria-label="System">
+    <button type="button" data-set="os:win32" aria-pressed="true">Windows</button>
+    <button type="button" data-set="os:mac" aria-pressed="false">macOS</button>
+  </span>
+  <span class="seg" role="group" aria-label="Fensterbreite">
+    <button type="button" data-set="width:normal" aria-pressed="true">Breit</button>
+    <button type="button" data-set="width:narrow" aria-pressed="false">Schmal</button>
+  </span>
+  <span class="sp"></span>
+  <span>Klick neben das Fenster: inaktiv · Doppelklick auf die Titelzeile: maximieren · Alt: Menü</span>
+  <button type="button" class="proto-link" id="notes-open">Hinweise</button>
+</div>
+
+<div class="desk">
+  <div class="mac-menubar" aria-hidden="true"><b>Minimap</b><span>Datei</span><span>Bearbeiten</span><span>Gehe zu</span><span>Darstellung</span><span>Fenster</span><span>Hilfe</span></div>
+  <div class="stage" id="stage">
+    <div class="closed-note">
+      <p>Fenster geschlossen. Die Sessions laufen im Hintergrund weiter.</p>
+      <div><button type="button" class="quiet-btn" id="reopen" style="border:1px solid var(--line-strong)">Fenster wieder öffnen</button></div>
+    </div>
+
+    <div class="win" id="win">
+      <!-- Neue Titelzeile -->
+      <header class="titlebar" id="titlebar">
+        <div class="tb-side">
+          <button type="button" class="tbtn menu-btn" id="menu-btn" aria-label="Menü" aria-haspopup="menu" aria-expanded="false" title="Menü (Alt)"><svg class="ic"><use href="#i-menu"/></svg></button>
+          <button type="button" class="tbtn" id="side-btn" aria-label="Seitenleiste ausblenden" aria-pressed="true" title="Seitenleiste"><svg class="ic"><use href="#i-panel"/></svg></button>
+          <button type="button" class="tbtn" id="back-btn" aria-label="Zurück" title="Zurück" disabled><svg class="ic"><use href="#i-back"/></svg></button>
+          <button type="button" class="tbtn" id="fwd-btn" aria-label="Vor" title="Vor" disabled><svg class="ic"><use href="#i-fwd"/></svg></button>
+          <div class="drag" data-drag></div>
+        </div>
+        <div class="tb-main">
+          <button type="button" class="env-switch" id="env-btn" aria-haspopup="menu" aria-expanded="false" title="C:\Projects\Minimap">
+            <svg class="logo"><use href="#logo"/></svg>
+            <span class="name" id="env-name">Minimap</span>
+            <span class="branch">feature/fensterrahmen</span>
+            <svg class="ic"><use href="#i-down"/></svg>
+          </button>
+          <div class="drag" data-drag></div>
+          <button type="button" class="quiet-btn setup" data-cmd="Projekt einrichten …">Projekt einrichten …</button>
+          <button type="button" class="search-btn" data-cmd="Datei suchen …" title="Datei suchen (Ctrl+P)"><svg class="ic"><use href="#i-search"/></svg><span class="label">Datei suchen</span><kbd class="k" data-k="Ctrl+P">Ctrl+P</kbd></button>
+          <div class="winctl">
+            <button type="button" id="w-min" aria-label="Minimieren" tabindex="-1"><svg><use href="#w-min"/></svg></button>
+            <button type="button" id="w-max" aria-label="Maximieren" tabindex="-1"><svg><use href="#w-max" id="w-max-use"/></svg></button>
+            <button type="button" id="w-close" class="close" aria-label="Schließen" tabindex="-1"><svg><use href="#w-close"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Rahmen von heute -->
+      <div class="legacy-top" aria-hidden="true">
+        <div class="os-title"><svg class="logo"><use href="#logo"/></svg><span class="t">Minimap</span>
+          <span class="ctl"><span><svg><use href="#w-min"/></svg></span><span><svg><use href="#w-max"/></svg></span><span><svg><use href="#w-close"/></svg></span></span>
+        </div>
+        <div class="os-menu"><span>Datei</span><span>Gehe zu</span><span>Bearbeiten</span><span>Ansicht</span><span>Hilfe</span></div>
+        <div class="old-header"><span class="brand"><svg><use href="#logo"/></svg> Minimap</span><span style="flex:1"></span><span class="quiet-btn" style="display:inline-flex;align-items:center">Projekt einrichten …</span></div>
+      </div>
+
+      <div class="lights" id="lights">
+        <button type="button" class="l-close" aria-label="Schließen" tabindex="-1"></button>
+        <button type="button" class="l-min" aria-label="Minimieren" tabindex="-1"></button>
+        <button type="button" class="l-max" aria-label="Vollbild" tabindex="-1"></button>
+      </div>
+
+      <aside class="side" id="side" aria-label="Seitenleiste">
+        <div class="side-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true">Sessions</button>
+          <button type="button" role="tab" aria-selected="false">Explorer</button>
+        </div>
+        <div class="tree" id="tree"></div>
+      </aside>
+
+      <main class="main" id="main" aria-label="Arbeitsbereich">
+        <section class="view" id="v-grid">
+          <div class="top">
+            <h1>Sessions</h1>
+            <div class="counts">
+              <span class="s-needs"><i class="dot"></i>1 braucht dich</span>
+              <span class="s-run"><i class="dot"></i>2 laufen</span>
+              <span class="s-ready"><i class="dot"></i>1 bereit</span>
+            </div>
+          </div>
+          <div class="grid" id="grid"></div>
+        </section>
+        <section class="view" id="v-session" hidden>
+          <div class="top"><h1 id="session-title">Session</h1><div class="counts" id="session-status"></div></div>
+          <div class="term" id="term"></div>
+        </section>
+        <section class="view" id="v-board" hidden>
+          <div class="top"><h1>Features</h1></div>
+          <div class="board">
+            <div class="col"><h2>Offen</h2><div class="card">app-rahmen/28 Eigener Fensterrahmen</div><div class="card">kosten/03 Verbrauch je Session</div></div>
+            <div class="col"><h2>In Arbeit</h2><div class="card">session-templates/04 Vorlage aus Session</div></div>
+            <div class="col"><h2>Prüfspalte</h2><div class="card">sessions/42 Reiter der Seitenleiste</div></div>
+            <div class="col"><h2>Erledigt</h2><div class="card">app-rahmen/27 Rückfrage beim Beenden</div></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="statusbar">
+        <svg class="ic"><use href="#i-folder"/></svg><span>C:\Projects\Minimap</span>
+        <svg class="ic" style="margin-left:10px"><use href="#i-branch"/></svg><span>feature/fensterrahmen</span>
+      </footer>
+
+      <div class="menu" id="main-menu" role="menu" hidden></div>
+      <div class="menu" id="sub-menu" role="menu" hidden></div>
+      <div class="menu env-menu" id="env-menu" role="menu" hidden></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+  </div>
+  <div class="taskbar"><div class="dock">
+    <button type="button" class="task open front" id="task" aria-label="Minimap"><svg><use href="#logo"/></svg></button>
+  </div></div>
+
+  <aside class="notes" id="notes" hidden>
+    <button type="button" class="quiet-btn x" id="notes-close">Schließen</button>
+    <h2>Was der Dummy zeigt</h2>
+    <ul>
+      <li>Eine Zeile statt drei: OS-Titelleiste, Menüleiste und Kopfzeile werden zur Titelzeile (40 px).</li>
+      <li>Die Seitenleiste reicht bis oben, wie in Obsidian und Claude; nur über dem Arbeitsbereich trennt eine Linie.</li>
+      <li>Links: Menü (☰, nur Windows/Linux), Seitenleiste, Zurück/Vor. Der Umschalter der Umgebung beginnt bündig mit dem Arbeitsbereich.</li>
+      <li>Rechts: „Projekt einrichten …“, Datei suchen, Fensterknöpfe. Alles Freie ist Ziehfläche.</li>
+      <li>macOS: Ampel links, Menü bleibt in der Menüleiste des Systems.</li>
+      <li>Schmal: Seitenleiste wird Schublade, Suche nur als Symbol.</li>
+    </ul>
+    <h3>Umsetzung in Electron</h3>
+    <ul>
+      <li><code>titleBarStyle: 'hidden'</code>; unter macOS <code>trafficLightPosition</code>.</li>
+      <li>Ziehfläche per <code>-webkit-app-region: drag</code>, Knöpfe <code>no-drag</code>.</li>
+      <li>Windows-Knöpfe: entweder <code>titleBarOverlay</code> (native Knöpfe samt Snap-Layouts, Farbe über <code>color</code>/<code>symbolColor</code>) oder selbst gezeichnet (wie hier, ohne Snap-Layout-Flyout).</li>
+      <li>Das App-Menü bleibt als Electron-Menü bestehen; der ☰-Knopf öffnet es per <code>menu.popup()</code>, die Kürzel gelten weiter.</li>
+      <li>Fenster-Titel für Taskleiste und Bildschirmleser bleibt gesetzt (U5).</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const body = document.body
+const state = { os: 'win32', legacy: false, narrow: false, maximized: false, minimized: false, closed: false, side: true, drawer: false, history: [{ v: 'grid' }], at: 0 }
+
+const sessions = [
+  { id: 'a', name: 'Fensterrahmen Klick-Dummy', s: 'needs', word: 'braucht dich', last: 'Soll die Titelzeile auch den Umschalter der Umgebung tragen? Ich brauche deine Entscheidung, bevor ich weiterbaue.', meta: 'vor 2 Min. · app-rahmen/28' },
+  { id: 'b', name: 'Kosten je Session erfassen', s: 'run', word: 'läuft', last: 'Lese die Transkripte unter ~/.claude/projects und summiere die Tokens je Modell …', meta: 'seit 14 Min. · kosten/03' },
+  { id: 'c', name: 'Vorlagen im Split-Button', s: 'run', word: 'läuft', last: 'npm run check · 412 Tests, 3 laufen noch', meta: 'seit 6 Min. · session-templates/04' },
+  { id: 'd', name: 'Reiter der Seitenleiste', s: 'ready', word: 'bereit', last: 'Fertig. Ticket liegt in der Prüfspalte, alle Kriterien abgehakt.', meta: 'vor 1 Std. · sessions/42' },
+  { id: 'e', name: 'Node 26 in der CI', s: 'ended', word: 'beendet', last: 'Session beendet.', meta: 'gestern' }
+]
+const environments = [
+  { name: 'Minimap', path: 'C:\\Projects\\Minimap', current: true },
+  { name: 'yet-another-game', path: 'C:\\Projects\\yet-another-game', needs: 1 },
+  { name: 'coforge', path: 'C:\\Projects\\coforge' },
+  { name: 'weg-manager', path: 'D:\\Work\\weg-manager' }
+]
+const key = (k) => state.os === 'mac' ? k.replace('Ctrl+Shift+O', 'Cmd+O').replace('Ctrl', 'Cmd') : k
+const menus = [
+  { label: 'Datei', items: [['Neue Session', 'Ctrl+N'], ['Neue Session mit Optionen …', 'Ctrl+Shift+N'], ['Datei suchen …', 'Ctrl+P'], ['Ordner öffnen …', 'Ctrl+Shift+O'], ['Projekt einrichten …'], '-', ['Speichern', 'Ctrl+S'], ['Automatisch speichern', '', true], '-', ['Startseite'], '-', ['Fenster schließen', 'Ctrl+W'], ['Minimap beenden', 'Ctrl+Q']] },
+  { label: 'Bearbeiten', items: [['Rückgängig', 'Ctrl+Z'], ['Wiederholen', 'Ctrl+Y'], '-', ['Ausschneiden', 'Ctrl+X'], ['Kopieren', 'Ctrl+C'], ['Einfügen', 'Ctrl+V'], ['Alles auswählen', 'Ctrl+A']] },
+  { label: 'Gehe zu', items: [['Zurück zu den Sessions', 'Ctrl+Shift+G', false, 'grid'], ['Features', 'Ctrl+Shift+F', false, 'board'], ['Explorer', 'Ctrl+Shift+E'], ['Sessions', 'Ctrl+Shift+S'], '-', ['Nächste Session, die dich braucht', 'Ctrl+Shift+A', false, 'session:a'], ['Daneben öffnen …', 'Ctrl+Shift+D']] },
+  { label: 'Ansicht', items: [['Seitenleiste', '', 'side'], '-', ['Originalgröße', 'Ctrl+0'], ['Vergrößern', 'Ctrl++'], ['Verkleinern', 'Ctrl+-'], '-', ['Vollbild', 'F11'], '-', ['Sprache', '▸']] },
+  { label: 'Hilfe', items: [['Über Minimap'], ['Protokoll-Ordner öffnen'], '-', ['Performance-Aufzeichnung starten'], ['Diagnoseordner öffnen']] }
+]
+
+/* ---------- Darstellung ---------- */
+function render() {
+  body.className = [state.os === 'mac' ? 'mac' : 'win32', state.legacy && 'legacy', state.narrow && 'narrow', state.maximized && 'maximized',
+    state.minimized && 'minimized', state.closed && 'closed', !state.side && 'side-closed', state.drawer && 'drawer', state.inactive && 'inactive'].filter(Boolean).join(' ')
+  for (const b of document.querySelectorAll('[data-set]')) {
+    const [k, v] = b.dataset.set.split(':')
+    b.setAttribute('aria-pressed', String(k === 'frame' ? (v === 'legacy') === state.legacy : k === 'os' ? v === state.os : (v === 'narrow') === state.narrow))
+  }
+  const sideOpen = state.narrow ? state.drawer : state.side
+  $('#side-btn').setAttribute('aria-pressed', String(sideOpen))
+  $('#side-btn').setAttribute('aria-label', sideOpen ? 'Seitenleiste ausblenden' : 'Seitenleiste einblenden')
+  $('#w-max-use').setAttribute('href', state.maximized ? '#w-restore' : '#w-max')
+  $('#w-max').setAttribute('aria-label', state.maximized ? 'Wiederherstellen' : 'Maximieren')
+  for (const k of document.querySelectorAll('.k')) k.textContent = key(k.dataset.k)
+  const task = $('#task')
+  task.classList.toggle('open', !state.closed)
+  task.classList.toggle('front', !state.closed && !state.minimized && !state.inactive)
+  renderView()
+}
+
+function renderView() {
+  const cur = state.history[state.at]
+  $('#back-btn').disabled = state.at === 0
+  $('#fwd-btn').disabled = state.at >= state.history.length - 1
+  const [v, id] = cur.v.split(':')
+  $('#v-grid').hidden = v !== 'grid'
+  $('#v-board').hidden = v !== 'board'
+  $('#v-session').hidden = v !== 'session'
+  if (v === 'session') {
+    const s = sessions.find((x) => x.id === id)
+    $('#session-title').textContent = s.name
+    $('#session-status').innerHTML = `<span class="s-${s.s}"><i class="dot"></i>${s.word}</span>`
+    $('#term').innerHTML = `<b>&gt; ${s.name}</b>\n\n${s.last}\n\n<span style="color:var(--hidden)">── Terminal der Session (Platzhalter) ──</span>`
+  }
+  for (const r of document.querySelectorAll('#tree .row')) r.setAttribute('aria-current', String(r.dataset.go === cur.v))
+}
+
+function go(v) {
+  if (state.history[state.at].v === v) return
+  state.history = state.history.slice(0, state.at + 1)
+  state.history.push({ v })
+  state.at++
+  if (state.narrow) state.drawer = false
+  render()
+}
+
+function buildContent() {
+  $('#grid').innerHTML = `<button type="button" class="new-tile" data-cmd="Neue Session"><b>Neue Session</b><kbd class="k" data-k="Ctrl+N">Ctrl+N</kbd></button>` +
+    sessions.filter((s) => s.s !== 'ended').map((s) => `<button type="button" class="tile s-${s.s}" data-go="session:${s.id}">
+      <span class="head"><span class="name">${s.name}</span><span class="status"><i class="dot"></i>${s.word}</span></span>
+      <p class="last">${s.last}</p><span class="meta">${s.meta}</span></button>`).join('')
+  $('#tree').innerHTML = `<button type="button" class="row" data-go="grid"><span class="t">Alle Sessions</span><span class="w">4</span></button>
+    <button type="button" class="row" data-go="board"><span class="t">Features</span><span class="w">7</span></button>
+    <div class="group">Aktiv</div>` +
+    sessions.map((s) => (s.s === 'ended' ? '<div class="group">Beendet</div>' : '') + `<button type="button" class="row s-${s.s}" data-go="session:${s.id}"><i class="dot"></i><span class="t">${s.name}</span><span class="w word">${s.word}</span></button>`).join('')
+}
+
+/* ---------- Hinweis ---------- */
+let toastTimer
+function toast(text) {
+  const t = $('#toast')
+  t.textContent = text
+  t.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800)
+}
+
+/* ---------- Menüs ---------- */
+const mainMenu = $('#main-menu'), subMenu = $('#sub-menu'), envMenu = $('#env-menu')
+let menuOwner = null
+
+function place(menu, anchor) {
+  const w = $('#win').getBoundingClientRect(), a = anchor.getBoundingClientRect()
+  menu.hidden = false
+  const left = Math.min(a.left - w.left, w.width - menu.offsetWidth - 6)
+  menu.style.left = Math.max(6, left) + 'px'
+  menu.style.top = (a.bottom - w.top + 4) + 'px'
+}
+
+function item(label, shortcut, extra = '') {
+  return `<button type="button" class="mi" role="menuitem" tabindex="-1" ${extra}><span class="t">${label}</span>${shortcut ? `<kbd>${shortcut}</kbd>` : ''}</button>`
+}
+
+function openMainMenu(focusFirst) {
+  closeMenus()
+  mainMenu.innerHTML = menus.map((m, i) => `<button type="button" class="mi" role="menuitem" tabindex="-1" aria-haspopup="menu" data-sub="${i}"><span class="t">${m.label}</span><svg class="ic"><use href="#i-right"/></svg></button>`).join('')
+  place(mainMenu, $('#menu-btn'))
+  $('#menu-btn').setAttribute('aria-expanded', 'true')
+  menuOwner = 'main'
+  if (focusFirst) mainMenu.querySelector('.mi').focus()
+}
+
+function openSub(btn, focusFirst) {
+  for (const b of mainMenu.querySelectorAll('.mi')) b.classList.toggle('open', b === btn)
+  const m = menus[btn.dataset.sub]
+  subMenu.innerHTML = m.items.map((it) => {
+    if (it === '-') return '<hr>'
+    const [label, sc, flag, target] = it
+    const checked = flag === true || (flag === 'side' && (state.narrow ? state.drawer : state.side))
+    return `<button type="button" class="mi" role="menuitemcheckbox" tabindex="-1" data-cmd="${label}" ${target ? `data-go="${target}"` : ''} ${flag === 'side' ? 'data-toggle-side' : ''}>
+      <svg class="ic check" style="visibility:${checked ? 'visible' : 'hidden'}"><use href="#i-check"/></svg><span class="t">${label}</span>${sc ? `<kbd>${sc === '▸' ? '' : key(sc)}</kbd>` : ''}${sc === '▸' ? '<svg class="ic"><use href="#i-right"/></svg>' : ''}</button>`
+  }).join('')
+  const w = $('#win').getBoundingClientRect(), mm = mainMenu.getBoundingClientRect(), b = btn.getBoundingClientRect()
+  subMenu.hidden = false
+  subMenu.style.left = (mm.right - w.left - 2) + 'px'
+  subMenu.style.top = Math.min(b.top - w.top - 6, w.height - subMenu.offsetHeight - 34) + 'px'
+  if (focusFirst) subMenu.querySelector('.mi').focus()
+}
+
+function openEnvMenu() {
+  closeMenus()
+  envMenu.innerHTML = '<div class="sub-label">Zuletzt geöffnet</div>' + environments.map((e) =>
+    `<button type="button" class="mi" role="menuitemradio" tabindex="-1" aria-checked="${!!e.current}" data-env="${e.name}"><svg class="ic check" style="visibility:${e.current ? 'visible' : 'hidden'}"><use href="#i-check"/></svg>
+      <span class="t"><span>${e.name}</span><span class="path">${e.path}</span></span>${e.needs ? `<span class="needs"><i class="dot s-needs"></i>${e.needs} braucht dich</span>` : ''}</button>`).join('') +
+    '<hr>' + item('<span style="display:inline-flex;gap:10px;align-items:center"><svg class="ic"><use href="#i-folder"/></svg>Ordner öffnen …</span>', key('Ctrl+Shift+O'), 'data-cmd="Ordner öffnen …"') +
+    item('<span style="display:inline-flex;gap:10px;align-items:center"><svg class="ic"><use href="#i-home"/></svg>Startseite</span>', '', 'data-cmd="Startseite"')
+  place(envMenu, $('#env-btn'))
+  $('#env-btn').setAttribute('aria-expanded', 'true')
+  menuOwner = 'env'
+  envMenu.querySelector('.mi').focus()
+}
+
+function closeMenus(returnFocus) {
+  const owner = menuOwner
+  for (const m of [mainMenu, subMenu, envMenu]) m.hidden = true
+  $('#menu-btn').setAttribute('aria-expanded', 'false')
+  $('#env-btn').setAttribute('aria-expanded', 'false')
+  menuOwner = null
+  if (returnFocus && owner) $(owner === 'env' ? '#env-btn' : '#menu-btn').focus()
+}
+
+mainMenu.addEventListener('pointerover', (e) => { const b = e.target.closest('.mi'); if (b && !b.classList.contains('open')) openSub(b) })
+mainMenu.addEventListener('click', (e) => { const b = e.target.closest('.mi'); if (b) openSub(b, true) })
+
+function runItem(b) {
+  if (!b) return
+  closeMenus()
+  if (b.hasAttribute('data-toggle-side')) return toggleSide()
+  if (b.dataset.go) return go(b.dataset.go)
+  if (b.dataset.env) {
+    for (const e of environments) e.current = e.name === b.dataset.env
+    $('#env-name').textContent = b.dataset.env
+    return toast(b.dataset.env === 'Minimap' ? 'Minimap ist schon offen' : `„${b.dataset.env}“ öffnet sich in einem eigenen Fenster`)
+  }
+  if (b.dataset.cmd === 'Fenster schließen') return closeWin()
+  toast(`Menü: ${b.dataset.cmd}`)
+}
+subMenu.addEventListener('click', (e) => runItem(e.target.closest('.mi')))
+envMenu.addEventListener('click', (e) => runItem(e.target.closest('.mi')))
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menuOwner) {
+    if (document.activeElement?.closest('#sub-menu')) { subMenu.hidden = true; mainMenu.querySelector('.mi.open')?.focus(); return }
+    return closeMenus(true)
+  }
+  const inMenu = document.activeElement?.closest('.menu')
+  if (inMenu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault()
+    const items = [...inMenu.querySelectorAll('.mi')], i = items.indexOf(document.activeElement)
+    const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[n].focus()
+    if (inMenu === mainMenu) openSub(items[n])
+  }
+  if (inMenu === mainMenu && (e.key === 'ArrowRight' || e.key === 'Enter')) { e.preventDefault(); openSub(document.activeElement, true) }
+  if (inMenu === subMenu && e.key === 'ArrowLeft') { subMenu.hidden = true; mainMenu.querySelector('.mi.open')?.focus() }
+  if (inMenu && inMenu !== mainMenu && e.key === 'Enter') { e.preventDefault(); runItem(document.activeElement) }
+})
+// Alt allein, gedrückt und losgelassen, öffnet das Menü (wie die Menüleiste unter Windows).
+let altAlone = false
+document.addEventListener('keydown', (e) => { altAlone = e.key === 'Alt' && !e.repeat ? true : (e.key === 'Alt' && altAlone) })
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'Alt' && altAlone && state.os !== 'mac' && !state.legacy) { e.preventDefault(); menuOwner === 'main' ? closeMenus(true) : openMainMenu(true) }
+  altAlone = false
+})
+document.addEventListener('pointerdown', (e) => {
+  if (menuOwner && !e.target.closest('.menu, #menu-btn, #env-btn')) closeMenus()
+  if (state.closed || e.target.closest('.proto-bar, .notes')) return
+  const inWin = !!e.target.closest('#win, #task')
+  if (state.inactive === inWin) { state.inactive = !inWin; render() }
+})
+
+/* ---------- Knöpfe der Titelzeile ---------- */
+$('#menu-btn').addEventListener('click', () => (menuOwner === 'main' ? closeMenus() : openMainMenu(false)))
+$('#env-btn').addEventListener('click', () => (menuOwner === 'env' ? closeMenus() : openEnvMenu()))
+function toggleSide() {
+  if (state.narrow) state.drawer = !state.drawer
+  else state.side = !state.side
+  render()
+}
+$('#side-btn').addEventListener('click', toggleSide)
+$('#back-btn').addEventListener('click', () => { state.at--; render() })
+$('#fwd-btn').addEventListener('click', () => { state.at++; render() })
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go]:not(.mi), [data-cmd]:not(.mi)')
+  if (!t) return
+  if (t.dataset.go) go(t.dataset.go)
+  else toast(`${t.dataset.cmd}`)
+})
+
+/* ---------- Fenster ---------- */
+function toggleMax() { state.maximized = !state.maximized; render() }
+function minimize() { state.minimized = true; render() }
+function closeWin() { state.closed = true; closeMenus(); render() }
+$('#w-min').addEventListener('click', minimize)
+$('#w-max').addEventListener('click', toggleMax)
+$('#w-close').addEventListener('click', closeWin)
+$('#lights .l-close').addEventListener('click', closeWin)
+$('#lights .l-min').addEventListener('click', minimize)
+$('#lights .l-max').addEventListener('click', toggleMax)
+$('#reopen').addEventListener('click', () => { state.closed = false; state.inactive = false; render() })
+$('#task').addEventListener('click', () => {
+  if (state.closed) state.closed = false
+  else if (state.minimized) state.minimized = false
+  else if (!state.inactive) state.minimized = true
+  state.inactive = false
+  render()
+})
+
+// Ziehfläche: Doppelklick maximiert, Ziehen verschiebt das Fenster.
+const win = $('#win')
+let drag = null, offset = { x: 0, y: 0 }
+for (const d of document.querySelectorAll('[data-drag]')) {
+  d.addEventListener('dblclick', toggleMax)
+  d.addEventListener('pointerdown', (e) => {
+    if (state.maximized || e.button !== 0) return
+    drag = { x: e.clientX - offset.x, y: e.clientY - offset.y }
+    win.classList.add('dragging')
+    d.setPointerCapture(e.pointerId)
+  })
+  d.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    offset = { x: e.clientX - drag.x, y: e.clientY - drag.y }
+    win.style.setProperty('--dx', offset.x + 'px')
+    win.style.setProperty('--dy', offset.y + 'px')
+  })
+  d.addEventListener('pointerup', () => { drag = null; win.classList.remove('dragging') })
+}
+
+/* ---------- Leiste des Prototyps ---------- */
+for (const b of document.querySelectorAll('[data-set]')) b.addEventListener('click', () => {
+  const [k, v] = b.dataset.set.split(':')
+  if (k === 'frame') state.legacy = v === 'legacy'
+  if (k === 'os') state.os = v
+  if (k === 'width') { state.narrow = v === 'narrow'; state.drawer = false }
+  closeMenus()
+  render()
+})
+$('#notes-open').addEventListener('click', () => { $('#notes').hidden = false })
+$('#notes-close').addEventListener('click', () => { $('#notes').hidden = true })
+
+buildContent()
+render()
+</script>
+</body>
+</html>

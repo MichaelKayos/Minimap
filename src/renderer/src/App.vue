@@ -1,254 +1,82 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import type { ClaudeCheckResult } from '../../shared/claude-check'
-import type { Environment } from '../../shared/environment'
-import EnvironmentView from './components/EnvironmentView.vue'
-import LoadingNotice from './components/LoadingNotice.vue'
-import StartPage from './components/StartPage.vue'
-import StartupHint from './components/StartupHint.vue'
-import { liveText } from './announcer'
-import { useMessages } from './i18n'
+import { computed, defineAsyncComponent, onMounted, shallowRef } from 'vue'
+import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
+import BackgroundStatus from './components/sessions/BackgroundStatus.vue'
+import ClaudeTroubleshootDialog from './components/dialogs/ClaudeTroubleshootDialog.vue'
+import LoadingNotice from './components/ui/LoadingNotice.vue'
+import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
+import StartPage from './components/start/StartPage.vue'
+import TitleBar from './components/frame/TitleBar.vue'
+import { liveText } from './composables/use-announcer'
+import { followOnce, useFollowers } from './composables/use-followers'
+import { appView } from './frame/app-view'
+import { useMessages } from './composables/use-i18n'
 import { api } from './app/api'
-import { receiveNotice } from './window-notices'
+import { measureStartup } from './util/performance'
+import { useEnvironmentStore } from './stores/environment'
+import { useStartReportStore } from './stores/start-report'
+import { useSettingsStore } from './stores/settings'
+import { useStartupStore } from './stores/startup'
+import { receiveNotice } from './frame/window-notices'
 
-// Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
-const result = ref<ClaudeCheckResult>()
-const checking = ref(false)
+// Nur die Umgebung lädt nach (technik/180): Sie bringt xterm.js mit, rund 1 MB. Die Startseite bleibt im Einstieg,
+// ein eigener Teil kostete beim Start rund 70 ms (technik/180, Nachmessung, Paket 6.18).
+const EnvironmentView = defineAsyncComponent(() => import('./components/frame/EnvironmentView.vue'))
+
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
-const environment = ref<Environment | null>()
+const environments = useEnvironmentStore()
+const environment = computed(() => environments.environment)
 const t = useMessages()
-
-async function check(): Promise<void> {
-  checking.value = true
-  try {
-    result.value = await api.app.checkClaude()
-  } finally {
-    checking.value = false
+const view = computed(() => appView(environment.value))
+// Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
+const startup = useStartupStore()
+// Die Rückfrage beim Beenden kann jedes Fenster treffen, auch die Startseite (app-rahmen/27).
+const quitQuestion = shallowRef<QuitQuestion>()
+// Die Stores und Zuhörer, die dem Hauptprozess für das ganze Fenster folgen (technik/179).
+// Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
+useFollowers([
+  startup,
+  useSettingsStore(),
+  {
+    follow: followOnce(() => [
+      api.app.onNotice(receiveNotice),
+      api.app.onQuitQuestion((question) => (quitQuestion.value = question))
+    ])
   }
+])
+function answerQuit(requestId: number, choice: QuitChoice): void {
+  if (quitQuestion.value?.requestId === requestId) quitQuestion.value = undefined
+  api.app.answerQuit({ requestId, choice })
 }
 
-// Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
-api.app.onNotice(receiveNotice)
-
+// Das erste Bild nach dem Einhängen: User Timing für Traces und der Zeitpunkt für die Zeile `start` (technik/151).
+const startReport = useStartReportStore()
 onMounted(async () => {
-  environment.value = await api.app.environment()
-  await check()
+  measureStartup('minimap.start.first-paint', () => startReport.markFirstPaint())
+  await environments.load()
 })
 </script>
 
 <template>
-  <LoadingNotice v-if="!result || environment === undefined" class="checking"
-    :label="environment === undefined ? t.environment.app.opening : t.environment.app.checking" />
-  <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
-  <EnvironmentView v-else-if="environment" :environment="environment" />
-  <StartPage v-else />
+  <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
+  <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
+  <div class="app-frame" :data-claude="startup.claude?.state">
+    <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
+    <div class="app-view" :class="view === 'environment' ? 'fixed' : 'lined'">
+      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app.opening" />
+      <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
+      <StartPage v-else />
+    </div>
+  </div>
+  <BackgroundStatus />
+  <ClaudeTroubleshootDialog
+    v-if="startup.troubleshooting && startup.problem"
+    :problem="startup.problem"
+    :checking="startup.checking"
+    @retry="startup.recheck()"
+    @close="startup.closeTroubleshooting()"
+  />
+  <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
 </template>
-
-<style>
-:root {
-  color-scheme: dark;
-  --base: #111419;
-  --sidebar: #15191f;
-  --surface: #1a1f27;
-  --inset: #13171d;
-  --hover: #242c36;
-  --line: #2b333e;
-  --text: #ebeff5;
-  --muted: #a4afbf;
-  --hidden: #7e899a;
-  --accent: #b7ceff;
-  --selected: #23344e;
-  --amber: #f0bf78;
-  --green: #83d6af;
-  --blue: #a2bfff;
-  --red: #ffa9ac;
-  /*
-   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
-   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
-   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
-   */
-  --stage-slate: #a4afbf;
-  --stage-violet: #c6b0ec;
-  --stage-teal: #76cdc6;
-  --stage-orchid: #e3a8d5;
-  --stage-moss: #b4cb8e;
-  --stage-stone: #c0b5aa;
-  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
-  --violet: var(--stage-violet);
-  --teal: var(--stage-teal);
-  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
-  --line-strong: #45536b;
-  --field-line: #414c5f;
-  --line-hover: #53647d;
-  --line-accent: #7896ca;
-  /* Flächen für Hinweise und Hervorhebungen. */
-  --backdrop: #0a0d13b8;
-  --accent-bg: #1a2331;
-  --amber-bg: #251f18;
-  --amber-bg-strong: #362b1e;
-  --amber-line: #685437;
-  --amber-line-strong: #9c764c;
-  --red-bg: #2b2023;
-  --red-line: #704849;
-  --frame-blue: #5876ad;
-  --frame-green: #5a8872;
-  --checker-light: #3a3a3a;
-  --checker-dark: #2a2a2a;
-  --logo-ground: #1e2530;
-  --logo-line: #5a6578;
-  /* Dateisymbole in Explorer, Suche und Vorschau. */
-  --file-blue: #93bcff;
-  --file-yellow: #e2c28e;
-  --file-green: #8ad1b3;
-  --file-orange: #e5b295;
-  --file-purple: #d8b8ec;
-  --file-red: #e8a7ae;
-  --file-indigo: #bac6ed;
-  --file-folder: #b5c7e4;
-  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
-  /* Schriftgrößen: nichts unter 12 px (U25). */
-  --text-s: 12px;
-  --text-m: 13px;
-  --text-base: 14px;
-  --text-l: 16px;
-  --text-display: 29px;
-  --radius-s: 4px;
-  --radius-m: 7px;
-  --radius-l: 12px;
-  --radius-round: 999px;
-  scrollbar-color: #3c4656 transparent;
-}
-
-body {
-  margin: 0;
-  background: var(--base);
-  color: var(--text);
-  font: var(--text-base)/1.5 var(--sans);
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-.button,
-button,
-input,
-select,
-textarea,
-[tabindex] {
-  outline-offset: 3px;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
-::selection {
-  color: white;
-  background: #355484;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  box-sizing: border-box;
-  min-height: 34px;
-  padding: 6px 11px;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.button:hover:not(:disabled) {
-  border-color: #46546a;
-  background: var(--hover);
-}
-
-.button:disabled {
-  color: var(--muted);
-  opacity: .48;
-  cursor: default;
-}
-
-.button.primary {
-  border-color: #c3d6ff;
-  background: #c3d6ff;
-  color: #17233a;
-  font-weight: 650;
-}
-
-.button.primary:hover:not(:disabled) {
-  border-color: #d7e4ff;
-  background: #d7e4ff;
-}
-
-/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
-.button.danger {
-  border-color: var(--red);
-  background: var(--red);
-  color: #3a1214;
-  font-weight: 650;
-}
-
-.button.danger:hover:not(:disabled) {
-  border-color: #ffc4c6;
-  background: #ffc4c6;
-}
-
-/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
-.button kbd {
-  padding: 1px 5px;
-  font: var(--text-s)/1.5 var(--sans);
-  white-space: nowrap;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-s);
-}
-
-.button.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-}
-
-.button.quiet:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.ui-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.checking {
-  justify-content: center;
-  padding: 64px 24px;
-  text-align: center;
-  color: var(--muted);
-}
-</style>

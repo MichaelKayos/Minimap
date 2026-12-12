@@ -1,0 +1,12 @@
+/* Leere Zustände des Reiters „Worktrees“: kein Git, keine Treffer, keine Worktrees. */
+.empty {
+  margin: 0;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}

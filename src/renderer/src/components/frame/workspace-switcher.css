@@ -1,0 +1,54 @@
+.workspace-picker {
+  position: fixed;
+  z-index: 55;
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--sidebar);
+  color: var(--text);
+  -webkit-app-region: no-drag;
+}
+
+.workspace-picker-search {
+  flex: none;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace-picker-search input {
+  width: 100%;
+}
+
+.workspace-picker-actions {
+  flex: none;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.workspace-picker-action {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  min-height: 32px;
+  gap: 8px;
+  padding: 4px 7px;
+}
+
+.workspace-picker-action:hover:enabled {
+  background: var(--hover);
+}
+
+.workspace-picker-action:disabled {
+  color: var(--muted);
+}

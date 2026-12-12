@@ -1,0 +1,158 @@
+{
+  "quoting": [
+    {
+      "name": "jedes Argument steht in einfachen Anführungszeichen",
+      "args": ["agents", "--json"],
+      "command": "claude 'agents' '--json'"
+    },
+    {
+      "name": "ein leeres Argument bleibt ein Argument",
+      "args": ["--name", ""],
+      "command": "claude '--name' \"\""
+    },
+    {
+      "name": "ein Anführungszeichen steht außerhalb der Anführungszeichen",
+      "args": ["it's"],
+      "command": "claude 'it'\\''s'"
+    },
+    {
+      "name": "nur ein Anführungszeichen",
+      "args": ["'"],
+      "command": "claude \\'"
+    },
+    {
+      "name": "Shell-Zeichen und Zeilenumbruch ersetzt die Shell nicht",
+      "args": ["a b", "$HOME `x` ; \"y\"", "eins\nzwei"],
+      "command": "claude 'a b' '$HOME `x` ; \"y\"' 'eins\nzwei'"
+    }
+  ],
+  "terminal": [
+    {
+      "name": "aufgelöstes Programm: direkt, ohne Shell, Farben und Ersatz-Locale",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "command", "file": "/home/alice/.local/bin/claude", "env": { "PATH": "/usr/bin" } },
+      "args": ["attach", "abc"],
+      "expected": {
+        "file": "/home/alice/.local/bin/claude",
+        "args": ["attach", "abc"],
+        "env": { "PATH": "/usr/bin", "COLORTERM": "truecolor", "LC_CTYPE": "C.UTF-8" }
+      }
+    },
+    {
+      "name": "macOS: die Ersatz-Locale ist UTF-8",
+      "shell": "zsh",
+      "fallbackLocale": "UTF-8",
+      "resolved": { "kind": "command", "file": "/Users/alice/.local/bin/claude", "env": { "PATH": "/usr/bin" } },
+      "args": ["attach", "abc"],
+      "expected": {
+        "file": "/Users/alice/.local/bin/claude",
+        "args": ["attach", "abc"],
+        "env": { "PATH": "/usr/bin", "COLORTERM": "truecolor", "LC_CTYPE": "UTF-8" }
+      }
+    },
+    {
+      "name": "mit LANG keine Ersatz-Locale",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "command", "file": "/home/alice/.local/bin/claude", "env": { "PATH": "/usr/bin", "LANG": "de_DE.UTF-8" } },
+      "args": [],
+      "expected": {
+        "file": "/home/alice/.local/bin/claude",
+        "args": [],
+        "env": { "PATH": "/usr/bin", "LANG": "de_DE.UTF-8", "COLORTERM": "truecolor" },
+        "absent": ["LC_CTYPE"]
+      }
+    },
+    {
+      "name": "mit LC_ALL keine Ersatz-Locale",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "command", "file": "/home/alice/.local/bin/claude", "env": { "LC_ALL": "de_DE.UTF-8" } },
+      "args": [],
+      "expected": {
+        "file": "/home/alice/.local/bin/claude",
+        "args": [],
+        "env": { "LC_ALL": "de_DE.UTF-8", "COLORTERM": "truecolor" },
+        "absent": ["LC_CTYPE"]
+      }
+    },
+    {
+      "name": "mit gesetztem LC_CTYPE bleibt es",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "command", "file": "/home/alice/.local/bin/claude", "env": { "LC_CTYPE": "en_US.UTF-8" } },
+      "args": [],
+      "expected": {
+        "file": "/home/alice/.local/bin/claude",
+        "args": [],
+        "env": { "LC_CTYPE": "en_US.UTF-8", "COLORTERM": "truecolor" }
+      }
+    },
+    {
+      "name": "leeres LANG gilt als nicht gesetzt",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "command", "file": "/home/alice/.local/bin/claude", "env": { "LANG": "" } },
+      "args": [],
+      "expected": {
+        "file": "/home/alice/.local/bin/claude",
+        "args": [],
+        "env": { "LC_CTYPE": "C.UTF-8", "COLORTERM": "truecolor" }
+      }
+    },
+    {
+      "name": "noch nicht aufgelöst: über die Login-Shell, mit Marke vor dem Befehl; claude ersetzt die Shell mit exec, außer bei Alias oder Funktion (terminal/52)",
+      "shell": "/usr/bin/zsh",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": null,
+      "processEnv": {},
+      "args": ["attach", "abc"],
+      "expected": {
+        "file": "/usr/bin/zsh",
+        "args": ["-l", "-i", "-c", "printf %s <Marke>\nalias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec claude 'attach' 'abc' || exit\nclaude 'attach' 'abc'"],
+        "env": { "COLORTERM": "truecolor", "LC_CTYPE": "C.UTF-8" }
+      }
+    },
+    {
+      "name": "über die Login-Shell mit gesetzter Locale des Prozesses: keine Ersatz-Locale",
+      "shell": "zsh",
+      "fallbackLocale": "UTF-8",
+      "resolved": null,
+      "processEnv": { "LANG": "de_DE.UTF-8" },
+      "args": ["attach", "abc12345"],
+      "expected": {
+        "file": "zsh",
+        "args": ["-l", "-i", "-c", "printf %s <Marke>\nalias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec claude 'attach' 'abc12345' || exit\nclaude 'attach' 'abc12345'"],
+        "env": { "LANG": "de_DE.UTF-8", "COLORTERM": "truecolor" },
+        "absent": ["LC_CTYPE"]
+      }
+    },
+    {
+      "name": "ein Alias bleibt auf dem Weg über die Login-Shell",
+      "shell": "zsh",
+      "fallbackLocale": "UTF-8",
+      "resolved": { "kind": "alias", "file": "/Users/alice/.local/bin/claude", "env": { "PATH": "/usr/bin" } },
+      "processEnv": {},
+      "args": ["attach", "abc12345"],
+      "expected": {
+        "file": "zsh",
+        "args": ["-l", "-i", "-c", "printf %s <Marke>\nalias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec claude 'attach' 'abc12345' || exit\nclaude 'attach' 'abc12345'"],
+        "env": { "COLORTERM": "truecolor", "LC_CTYPE": "UTF-8" }
+      }
+    },
+    {
+      "name": "eine Funktion bleibt auf dem Weg über die Login-Shell, Argumente mit Anführungszeichen",
+      "shell": "/bin/bash",
+      "fallbackLocale": "C.UTF-8",
+      "resolved": { "kind": "function", "file": "", "env": {} },
+      "processEnv": {},
+      "args": ["--name", "it's"],
+      "expected": {
+        "file": "/bin/bash",
+        "args": ["-l", "-i", "-c", "printf %s <Marke>\nalias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec claude '--name' 'it'\\''s' || exit\nclaude '--name' 'it'\\''s'"],
+        "env": { "COLORTERM": "truecolor", "LC_CTYPE": "C.UTF-8" }
+      }
+    }
+  ]
+}

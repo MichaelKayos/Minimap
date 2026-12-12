@@ -2,6 +2,8 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
+import { childEntry, ROOT_ENTRY, sessionIdFrom, type EntryPath, type SessionId } from '../brands'
+import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
 export const triageStatuses = [
@@ -25,21 +27,6 @@ export const manualStatuses = ['needs-triage', 'needs-info', 'ready-for-agent', 
 export type ManualStatus = (typeof manualStatuses)[number]
 
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
-/** Wie der Nutzer Boards sieht. Gilt für alle Boards und Fenster. */
-export interface BoardPreferences {
-  /** „Nur offene“: geschlossene Tickets ausblenden. */
-  openOnly: boolean
-  /** Spalten oder eine Liste. */
-  layout: 'board' | 'list'
-  /**
-   * Die letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“
-   * und „Neuer Bug“ (workflow-board/39). `undefined`: noch keine Wahl, es gilt
-   * `WorkflowConfig.ticketSession`.
-   */
-  ticketSession?: boolean | undefined
-  bugSession?: boolean | undefined
-}
-
 export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
 /**
@@ -60,6 +47,19 @@ export interface WorkflowColumn {
   id: string
   title: string
   color: ColumnColor
+}
+
+/**
+ * Ein Epic: eine Gruppe von Features, nur als Ansicht (workflow-board/48).
+ * Die Zuordnung steht als `epic: "<id>"` in der `spec.md` eines Features,
+ * hier nur Titel, Beschreibung und Reihenfolge.
+ */
+export interface WorkflowEpic {
+  /** Entsteht beim Anlegen aus dem Titel und bleibt danach fest, wie die `id` einer Spalte. */
+  id: string
+  title: string
+  /** Ein Satz ohne Markdown, leer ohne Beschreibung. */
+  description: string
 }
 
 /** Was die App je Umgebung speichert. */
@@ -86,20 +86,40 @@ export interface WorkflowConfig {
   featurePrompt: string
   /** Vorlage für die erste Nachricht von „Neue Session“ im Board eines Features. */
   boardPrompt: string
+  /** Die Epics in der Reihenfolge der Übersicht. */
+  epics: WorkflowEpic[]
+  /**
+   * Voreinstellung (worktree-management/05): Neue Sessions starten in einem
+   * neuen Worktree, wenn Ticket und Feature keinen haben. Ab Werk aus.
+   */
+  worktreeDefault: boolean
+  /**
+   * Der Ort der Worktrees (Q20), absolut oder relativ zum Ordner; leer: ab Werk
+   * neben dem Ordner unter `<Ordnername>.worktrees`.
+   */
+  worktreeLocation: string
 }
 
 /**
  * Woher die Workflow-Konfiguration kommt (workflow-board/41): `repo` aus
- * `.scratch/workflow.json` im Ordner, für alle im Team; `local` aus den
+ * `.minimap/workflow.json` im Ordner, für alle im Team; `local` aus den
  * Einstellungen der App auf diesem Rechner.
  */
 export type ConfigSource = 'repo' | 'local'
 
 /** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
-export const REPO_CONFIG_PATH = '.scratch/workflow.json'
+export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.json')
 
-/** Die Fassung des Formats von `.scratch/workflow.json`. */
+/** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
+
+/**
+ * Die Session-IDs aus `sessions:` im Frontmatter (technik/186): ohne Doppelte,
+ * als Marke über das Schema; was keine ID ist, fällt weg.
+ */
+export function sessionIdsIn(values: readonly string[]): SessionId[] {
+  return [...new Set(values.flatMap((value) => sessionIdFrom(value) ?? []))]
+}
 
 /** Die Konfiguration einer Umgebung und woher sie kommt. */
 export interface WorkflowConfigState {
@@ -108,7 +128,7 @@ export interface WorkflowConfigState {
   /** Bei `repo`: Kennzeichen des gelesenen Stands der Datei, für Speichern ohne Überschreiben. */
   hash?: string | undefined
   /**
-   * Es gibt `.scratch/workflow.json`, aber sie taugt nicht: kein gültiges JSON
+   * Es gibt `.minimap/workflow.json`, aber sie taugt nicht: kein gültiges JSON
    * (`invalid`) oder eine unbekannte Fassung (`version`). Dann gilt die lokale.
    */
   problem?: 'invalid' | 'version' | undefined
@@ -127,8 +147,8 @@ export interface Criterion {
 }
 
 export interface Ticket {
-  /** Relativ zur Umgebung, identifiziert die Karte. */
-  path: string
+  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (technik/187). */
+  path: EntryPath
   /** Ordnername des Features. */
   feature: string
   /** Die Nummer aus dem Dateinamen, mindestens zweistellig. */
@@ -146,7 +166,8 @@ export interface Ticket {
   blockedBy: string[]
   criteria: Criterion[]
   references: string[]
-  sessions: string[]
+  /** Die IDs aus `sessions:`, als Marke gelesen (`sessionIdsIn`). */
+  sessions: SessionId[]
   /** Die Statuszeile vor dem Archivieren (Frontmatter `archived_from`), sonst leer. */
   archivedFrom: string
   /** Die Statuszeile vor dem Schließen (Frontmatter `resolved_from`), für „Wieder öffnen“, sonst leer. */
@@ -160,13 +181,18 @@ export interface Ticket {
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
+  /**
+   * Der Ordner des Worktrees, aus dem diese Fassung stammt (worktree-management/12); fehlt sie, gilt
+   * die im Hauptordner. Dorthin geht auch jedes Schreiben der App an diesem Ticket.
+   */
+  worktree?: string | undefined
 }
 
 export interface Feature {
   /** Ordnername. */
   id: string
-  /** Ordner relativ zur Umgebung. */
-  path: string
+  /** Ordner relativ zur Umgebung; markiert beim Lesen (technik/187). */
+  path: EntryPath
   title: string
   description: string
   hasSpec: boolean
@@ -176,6 +202,17 @@ export interface Feature {
   sunset: boolean
   /** Der Grund dazu (`Sunset reason`), sonst leer. */
   sunsetReason: string
+  /**
+   * Die Epic-ID aus `epic:` im Frontmatter von `spec.md`, wie sie dort steht;
+   * leer ohne die Zeile oder ohne `spec.md`. Ob es dazu einen Eintrag in
+   * `WorkflowConfig.epics` gibt, sagt `featureEpic` (`epics.ts`).
+   */
+  epic: string
+  /**
+   * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
+   * `spec.md`, sessions/54), ohne Doppelte; leer ohne die Zeile.
+   */
+  sessions: SessionId[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }
@@ -191,6 +228,9 @@ export interface WorkflowSnapshot {
   /** Dateien, die sich nicht lesen ließen. Die übrigen Karten erscheinen trotzdem. */
   unreadable: string[]
 }
+
+/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (technik/149). */
+export type PublishedWorkflowSnapshot = WorkflowSnapshot & { revision: number }
 
 /** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */
 export type TicketChange =
@@ -209,7 +249,12 @@ export type TicketChange =
   /** Referenzen als Änderung, nicht als ganze Liste: Was andere ergänzt haben, bleibt. */
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
-  | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+  | { kind: 'linkSession'; sessionId: SessionId; stage?: string | undefined }
+  /**
+   * Löst eine Session vom Ticket (sessions/55), unter allen ihren IDs (heutige
+   * und frühere). Die Spalte bleibt; wird die Liste leer, fällt das Feld weg.
+   */
+  | { kind: 'unlinkSession'; sessionIds: SessionId[] }
   /**
    * Setzt den Status von Hand (workflow-board/43). Ein Kommentar hinter dem
    * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.
@@ -222,8 +267,21 @@ export type TicketWriteResult =
   | { kind: 'changed'; ticket?: Ticket | undefined }
   /** `triage`: Ein Ticket in der Triage darf nicht über die Klärungs-Spalten hinaus (`moveRefusal`). */
   /** `sunset`: Das Feature ist eingestellt; der Status bleibt (workflow-board/43). */
-  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'triage' | 'outside' | 'unsupported' | 'gone' | 'limit' | 'sunset' }
-  | { kind: 'failed'; message: string }
+  | {
+      kind: 'refused'
+      reason:
+        | 'blocked'
+        | 'criteria'
+        | 'closed'
+        | 'column'
+        | 'triage'
+        | 'outside'
+        | 'unsupported'
+        | 'gone'
+        | 'limit'
+        | 'sunset'
+    }
+  | ({ kind: 'failed' } & FileProblem)
 
 /**
  * Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: beim
@@ -238,7 +296,7 @@ export type SunsetResult =
    * unverändert. Wiederbeleben: `spec.md` ist wieder aktiv, `tickets` sind
    * schon zurückgesetzt.
    */
-  | { kind: 'failed'; message: string; tickets: number }
+  | ({ kind: 'failed'; tickets: number } & FileProblem)
 
 /** Ergebnis von „Feature bearbeiten“. */
 export type FeatureEditResult =
@@ -246,7 +304,13 @@ export type FeatureEditResult =
   /** `spec.md` hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed' }
   | { kind: 'refused'; reason: 'outside' | 'gone' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
+
+/** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
+export interface EpicAssignment {
+  feature: string
+  result: FeatureEditResult
+}
 
 export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
@@ -255,7 +319,7 @@ export type CreateResult =
   /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (workflow-board/42). */
   | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' | 'image' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
-  | { kind: 'failed'; message: string; created: string[] }
+  | ({ kind: 'failed'; created: string[] } & FileProblem)
 
 /**
  * Ein Bild für ein neues Bug-Ticket, etwa ein Screenshot aus der
@@ -272,7 +336,10 @@ export type TicketImageType = (typeof ticketImageTypes)[number]
 
 /** Die Endung der Datei je Typ. */
 export const ticketImageExtensions: Record<TicketImageType, string> = {
-  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
 }
 
 /** Höchstens so groß ist ein Bild, und so viele hat ein neues Ticket höchstens. */

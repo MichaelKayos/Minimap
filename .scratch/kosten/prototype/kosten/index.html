@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Klick-Dummy: Kosten</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Wegwerf-Prototyp für den Bereich kosten. Token und Bausteine aus src/renderer/src/App.vue und DESIGN.md. */
+:root {
+  color-scheme: dark;
+  --base: #111419; --sidebar: #15191f; --surface: #1a1f27; --inset: #13171d; --hover: #242c36; --selected: #23344e;
+  --line: #2b333e; --line-strong: #45536b; --field-line: #414c5f; --line-hover: #53647d; --line-accent: #7896ca;
+  --text: #ebeff5; --muted: #a4afbf; --hidden: #7e899a; --accent: #b7ceff;
+  --amber: #f0bf78; --amber-bg: #251f18; --amber-line-strong: #9c764c; --green: #83d6af; --blue: #a2bfff;
+  --red: #ffa9ac; --red-bg: #2b2023; --red-line: #704849;
+  --frame-blue: #5876ad; --frame-green: #5a8872; --backdrop: #0a0d13b8;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px; --text-m: 13px; --text-base: 14px; --text-l: 16px; --text-display: 29px;
+  --radius-s: 4px; --radius-m: 7px; --radius-l: 12px; --radius-round: 999px;
+  --page: clamp(14px, 3.2vw, 48px);
+  scrollbar-color: #3c4656 transparent;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: var(--text-s); }
+.muted { color: var(--muted); }
+
+/* Bausteine der App */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; transition: background-color 120ms ease, border-color 120ms ease; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.button.small { min-height: 28px; padding: 3px 9px; font-size: var(--text-m); }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); border: 1px solid currentColor; border-radius: var(--radius-s); }
+.link { padding: 0; color: var(--accent); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-accent); }
+.link:hover { text-decoration-color: currentColor; }
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.segmented button { min-height: 32px; padding: 5px 12px; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button:hover { color: var(--text); background: var(--hover); }
+.segmented button[aria-pressed="true"] { color: var(--text); background: var(--selected); }
+.segmented button:focus-visible { outline-offset: -2px; }
+.back { display: inline-flex; align-items: center; gap: 8px; margin-left: -10px; min-height: 32px; padding: 4px 10px; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.back:hover { color: var(--text); background: var(--hover); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-s); font-weight: 600; white-space: nowrap; }
+.st-run { color: var(--blue); } .st-run .dot { background: var(--blue); }
+.st-wait { color: var(--amber); } .st-wait .dot { background: var(--amber); }
+.st-free { color: var(--green); } .st-free .dot { background: var(--green); }
+.st-ended { color: var(--muted); } .st-ended .dot { background: var(--hidden); }
+
+/* Prototyp-Leiste: außerhalb der App, bewusst ohne Statusfarbe */
+.proto { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 16px; background: #0c0f13; border-bottom: 1px dashed var(--line-strong); font-size: var(--text-s); color: var(--muted); }
+.proto b { color: var(--text); font-weight: 600; }
+.proto .segmented button { min-height: 28px; padding: 3px 10px; font-size: var(--text-s); }
+.sp { flex: 1; }
+
+/* Fensterrahmen */
+.titlebar { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--base); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-l); }
+.logo { width: 24px; height: 24px; border-radius: var(--radius-m); background: #1e2530; border: 1px solid #5a6578; display: grid; place-items: center; }
+.logo i { width: 12px; height: 8px; border: 1.5px solid var(--muted); border-radius: var(--radius-s); }
+.crumb { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--muted); font-size: var(--text-m); }
+.frame { flex: 1; min-height: 0; display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+.side { display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--line); min-height: 0; }
+.side-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 10px 16px; font-weight: 700; font-size: var(--text-m); }
+.search { margin: 0 12px 12px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); color: var(--muted); }
+.search kbd, .feature-search kbd { margin-left: auto; padding: 0 5px; font: var(--text-s)/1.5 var(--sans); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
+.tree { flex: 1; overflow: auto; font-size: var(--text-m); }
+.tree div { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; }
+.tree div.dim { color: var(--hidden); }
+.tree .chev { width: 12px; color: var(--hidden); }
+.side-foot { border-top: 1px solid var(--line); padding: 12px 16px; font-size: var(--text-s); color: var(--muted); display: grid; gap: 10px; }
+.side-foot span { display: flex; gap: 8px; align-items: flex-start; }
+.statusbar { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 16px; border-top: 1px solid var(--line); background: var(--sidebar); font-size: var(--text-s); color: var(--muted); }
+
+/* Seiten */
+.main { overflow: auto; min-width: 0; scrollbar-gutter: stable; }
+.page { padding: 24px var(--page) 48px; max-width: 1180px; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.head-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+h1 { margin: 0; font-size: var(--text-display); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; overflow-wrap: anywhere; }
+h1:focus { outline: none; }
+h1 .num { font-family: var(--mono); font-weight: 400; color: var(--muted); letter-spacing: 0; margin-right: .3em; }
+h2 { margin: 0 0 10px; font-size: var(--text-l); font-weight: 700; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--muted); font-size: var(--text-s); }
+.meta > * + *::before { content: "·"; margin: 0 8px; color: var(--hidden); }
+.notes-line { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -8px 0 20px; color: var(--muted); font-size: var(--text-s); }
+.head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rule { border: 0; border-top: 1px solid var(--line); margin: 0 0 18px; }
+
+/* Summe: Betrag und Tokens gleich laut, die Einordnung direkt darunter und sichtbar */
+.totals { padding: 14px 0 16px; border-top: 1px solid var(--line); margin-bottom: 20px; }
+.totals .figs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; }
+.totals .fig { display: inline-flex; align-items: baseline; gap: 6px; color: var(--muted); font-size: var(--text-m); }
+.totals .fig strong { color: var(--text); font-size: var(--text-l); font-weight: 700; }
+.totals .basis { margin: 6px 0 0; color: var(--muted); font-size: var(--text-s); max-width: 80ch; }
+.totals .basis + .basis { margin-top: 2px; }
+
+/* Kosten-Zeilen wie FeatureRow */
+.rows { display: grid; gap: 8px; }
+.cost-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 34%, 340px) 16px; align-items: center; gap: 12px 16px; width: 100%; padding: 12px 16px; text-align: left; background: transparent; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.cost-row:hover { background: var(--hover); border-color: var(--line-hover); }
+.cost-row .label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cost-row strong { font-weight: 600; }
+.cost-row .desc { color: var(--muted); font-size: var(--text-m); }
+.cost-row .path { color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.cost-row:hover .path { color: var(--muted); }
+.cost-row .fig { display: flex; flex-direction: column; gap: 7px; }
+.cost-row .line1 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cost-row .amt { font-weight: 600; }
+.cost-row .sub { color: var(--muted); font-size: var(--text-s); text-align: right; }
+.cost-row .go { color: var(--hidden); }
+.cost-row:hover .go { color: var(--text); }
+.rows .apart { margin-top: 10px; }
+.bar { display: flex; height: 4px; overflow: hidden; background: var(--line); border-radius: var(--radius-round); }
+.bar > span { height: 100%; background: var(--muted); }
+
+/* Tabellen wie BoardTicketList, ohne klebende Köpfe: alle Tabellen hier sind kurz */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-m); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.table th { padding: 8px 12px; color: var(--muted); font-size: var(--text-s); font-weight: 600; text-align: left; white-space: nowrap; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.table thead th:first-child { border-top-left-radius: var(--radius-l); } .table thead th:last-child { border-top-right-radius: var(--radius-l); }
+.table tbody th { background: none; color: var(--text); font-size: var(--text-m); }
+.table th .sort { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.table th .sort:hover, .table th[aria-sort] .sort { color: var(--text); }
+.table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: 0; }
+.table tbody tr.go-row { cursor: pointer; }
+.table tbody tr.go-row:hover td { background: var(--hover); }
+.table .r { text-align: right; white-space: nowrap; }
+.table .w1 { width: 1%; white-space: nowrap; }
+.table .title-btn { padding: 0; background: none; border: 0; color: var(--text); font-weight: 600; text-align: left; cursor: pointer; }
+.table .title-btn:hover { color: var(--accent); }
+.table .note { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: var(--text-s); font-weight: 400; margin-top: 3px; }
+.table .share { width: 120px; }
+.table tfoot td { border-top: 1px solid var(--line-strong); border-bottom: 0; font-weight: 600; background: var(--sidebar); }
+.table tfoot td:first-child { border-bottom-left-radius: var(--radius-l); } .table tfoot td:last-child { border-bottom-right-radius: var(--radius-l); }
+.hint { display: inline-flex; align-items: center; gap: 5px; }
+.hint .ui-icon { width: 14px; height: 14px; }
+.unknown { color: var(--muted); }
+
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; margin-bottom: 28px; }
+.section { margin-bottom: 28px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.section-head .muted { font-size: var(--text-s); }
+.footnote { margin: 12px 0 0; color: var(--muted); font-size: var(--text-s); max-width: 80ch; }
+
+/* Verlauf je Tag: neutral, mit Tastatur und Ansage */
+.chart { background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 12px 16px 10px; }
+.chart:focus-visible { outline-offset: 2px; }
+.chart-read { min-height: 20px; font-size: var(--text-s); color: var(--muted); margin-bottom: 6px; }
+.chart-read strong { color: var(--text); font-weight: 600; }
+.chart svg { display: block; width: 100%; }
+.chart .axis { position: relative; height: 18px; color: var(--hidden); font-size: var(--text-s); margin-top: 4px; }
+.chart .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+/* Leerer Zeitraum */
+.empty { padding: 22px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--inset); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.empty p { margin: 0; color: var(--muted); }
+.empty strong { color: var(--text); font-weight: 600; display: block; margin-bottom: 2px; }
+
+/* Session-Raster und Features (Einstiege) */
+.counts { display: flex; gap: 16px; font-size: var(--text-s); color: var(--muted); margin-bottom: 17px; }
+.counts span { display: inline-flex; align-items: center; gap: 6px; }
+.counts b { color: var(--text); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.tile { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); min-height: 210px; display: flex; flex-direction: column; gap: 8px; }
+.tile.run { border-color: var(--frame-blue); }
+.tile.wait { border-color: var(--amber-line-strong); background: var(--amber-bg); }
+.tile.free { border-color: var(--frame-green); }
+.tile h2 { margin: 0; font-size: var(--text-l); font-weight: 700; }
+.tile .line { display: flex; justify-content: space-between; font-size: var(--text-s); color: var(--muted); }
+.tile .msg { font-size: var(--text-m); }
+.tile .well { flex: 1; background: var(--inset); border-radius: var(--radius-m); padding: 10px 12px; font-size: var(--text-s); color: var(--muted); }
+.tile.new { border-style: dashed; background: transparent; align-items: center; justify-content: center; text-align: center; color: var(--muted); }
+.feature-search { display: flex; align-items: center; height: 34px; width: min(360px, 100%); padding: 0 8px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); color: var(--muted); margin-bottom: 14px; }
+
+/* Dialog */
+dialog { padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(680px, 94vw); }
+dialog::backdrop { background: var(--backdrop); }
+dialog header { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+dialog header h2 { margin: 0 0 4px; }
+dialog header p { margin: 0; color: var(--muted); font-size: var(--text-m); }
+dialog .body { padding: 16px 20px; }
+dialog footer { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--line); }
+dialog footer .left { margin-right: auto; }
+dialog input { width: 76px; min-height: 32px; padding: 3px 8px; text-align: right; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+dialog input.changed { border-color: var(--line-accent); }
+dialog input[aria-invalid="true"] { border-color: var(--red); background: var(--red-bg); }
+dialog .table td, dialog .table tbody th { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+dialog tr.focus-row td, dialog tr.focus-row th { background: var(--selected); }
+dialog .row-note { display: block; font-weight: 400; color: var(--muted); font-size: var(--text-s); }
+.error { margin: 10px 0 0; color: var(--red); font-size: var(--text-s); min-height: 18px; }
+.legend-note { margin: 10px 0 0; color: var(--muted); font-size: var(--text-s); }
+.legend-note i { display: inline-block; width: 14px; height: 10px; border: 1px solid var(--line-accent); border-radius: var(--radius-s); vertical-align: -1px; margin-right: 6px; }
+.toast { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); padding: 8px 14px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); font-size: var(--text-m); opacity: 0; transition: opacity 180ms ease; pointer-events: none; }
+.toast.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 1000px) { .frame { grid-template-columns: 1fr; } .side { display: none; } }
+@media (max-width: 720px) { .cost-row { grid-template-columns: minmax(0, 1fr) 16px; } .cost-row .fig { grid-column: 1; } .table .share { display: none; } }
+</style>
+</head>
+<body>
+<div class="proto" role="note">
+  <span>Klick-Dummy <b>kosten</b> · Variante A · Beispieldaten und Beispielpreise, nichts wird gespeichert</span>
+  <span class="sp"></span>
+  <span>Daten</span>
+  <span class="segmented" role="group" aria-label="Daten">
+    <button type="button" data-team="0" aria-pressed="true">Nur ich</button>
+    <button type="button" data-team="1" aria-pressed="false" title="Mit Momentaufnahmen anderer (Ticket 09)">Team</button>
+  </span>
+</div>
+
+<div class="titlebar">
+  <span class="brand"><span class="logo"><i></i></span>Minimap</span>
+  <span class="crumb"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></svg>Minimap</span>
+</div>
+
+<div class="frame">
+  <aside class="side" aria-label="Explorer">
+    <div class="side-head">Explorer <svg class="ui-icon muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M6 6h9v9H6zM4 13V4h9"/></svg></div>
+    <div class="search"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg>Datei suchen<kbd>Strg+P</kbd></div>
+    <div class="tree" id="tree"></div>
+    <div class="side-foot">
+      <span><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="M3.5 5.5h9m-9 4h6m-6 4h4m6-3v6m-2.5-2.5 2.5 2.5 2.5-2.5"/></svg>Dateien in eine offene Session oder ein Ticket ziehen.</span>
+      <span><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></svg>Ordner wechseln</span>
+    </div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="statusbar"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></svg>C:\Projects\Minimap<span style="margin-left:14px" class="mono">feature/new-areas-codebase-quality-session-templates</span></div>
+
+<dialog id="prices" aria-labelledby="pricesTitle" aria-describedby="pricesDesc">
+  <header><h2 id="pricesTitle">Preise je Modell</h2><p id="pricesDesc">USD je Million Tokens. Eigene Werte gelten nur auf diesem Rechner. Die Werte hier sind Beispiele, keine echten Preise.</p></header>
+  <div class="body"><table class="table" id="priceTable"></table>
+    <p class="legend-note"><i></i>eigener Wert, abweichend von der eingebauten Tabelle (Stand 1. Dez. 2026, Preisseite von Anthropic)</p>
+    <p class="error" id="priceError" role="alert"></p></div>
+  <footer><button type="button" class="button quiet left" data-builtin>Eingebaute Preise</button>
+    <button type="button" class="button quiet" data-close>Abbrechen <kbd>Esc</kbd></button><button type="button" class="button primary" data-apply>Übernehmen</button></footer>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const ICON = {
+  back: 'M16 10H4m5 5-5-5 5-5', arrow: 'M4 10h11m-5-5 5 5-5 5', board: 'M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14',
+  history: 'M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5', archive: 'M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3',
+  settings: 'M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4', plus: 'M10 4v12M4 10h12',
+  costs: 'M3.5 16.5h13M6 13.5V10m4 3.5V5.5m4 8V8', download: 'M10 3.5v9m-4-4 4 4 4-4M4 16.5h12',
+  tag: 'M3.5 3.5h6l7 7-6 6-7-7zM7 7h.01', link: 'M8.5 7H6a3 3 0 1 0 0 6h2.5m3-6H14a3 3 0 1 1 0 6h-2.5M7 10h6',
+  trash: 'M4 5.5h12M8 5.5V4h4v1.5m-6 0 .7 10.5h6.6L14 5.5', layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4', right: 'm8 5 5 5-5 5',
+  terminal: 'M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3', file: 'M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4M7.5 10h5m-5 3h5', out: 'M8 4H4.5v11.5H16V12M11 3.5h5.5V9M16 4l-7 7',
+  folder: 'M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z'
+};
+const icon = (n, cls = '') => `<svg class="ui-icon ${cls}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- Beispieldaten ----------
+const MODELS = {
+  'claude-opus-5-5': { name: 'Opus 5.5', p: { in: 15, out: 75, w5: 18.75, w1: 30, rd: 1.5 } },
+  'claude-sonnet-5-5': { name: 'Sonnet 5.5', p: { in: 3, out: 15, w5: 3.75, w1: 6, rd: 0.3 } },
+  'claude-haiku-5-5': { name: 'Haiku 5.5', p: { in: 1, out: 5, w5: 1.25, w1: 2, rd: 0.1 } },
+  'claude-fable-5-2': { name: 'Fable 5.2', p: null }
+};
+const KINDS = [['in', 'Eingabe'], ['out', 'Ausgabe'], ['w5', 'Cache schreiben (5 min)'], ['w1', 'Cache schreiben (1 h)'], ['rd', 'Cache lesen']];
+const DAYS = 30;
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function usage(model, scale, days, start) {
+  return Array.from({ length: days }, (_, d) => { const k = scale * (0.4 + rnd());
+    return { day: start + d, model, in: Math.round(k * 2e3), out: Math.round(k * 9e3), w5: Math.round(k * 4e4 * rnd()), w1: Math.round(k * 9e4), rd: Math.round(k * 9e5) }; });
+}
+const FEATURES = {
+  'session-templates': 'Session Templates', 'sessions': 'Sessions', 'codebase-quality': 'Codebase & Quality',
+  'kosten': 'Kosten und Analytics', 'technik': 'Technik'
+};
+const TICKETS = {
+  'session-templates/05': 'Auswahl an allen Einstiegen', 'session-templates/06': 'Reiter „Vorlagen“',
+  'session-templates/11': 'Optionen und laufende Session beim Start', 'sessions/42': 'Session-Baum in der Seitenleiste',
+  'sessions/43': 'Status aus state und waitingFor', 'codebase-quality/16': 'Komplexität übrige',
+  'codebase-quality/56': 'E2E auf Smoke-Satz verschlanken', 'kosten/01': 'Quellen für Verbrauch klären', 'technik/07': 'Node 26'
+};
+const S = [];
+function sess(id, title, tickets, o = {}) {
+  const model = o.model || 'claude-sonnet-5-5';
+  const s = { id, title, tickets, status: o.status || 'ended', parent: o.parent || null, who: o.who || 'ich', gone: !!o.gone, reported: !!o.reported,
+    foreign: !!o.foreign, subagents: o.sub || 0, model, usage: usage(model, o.scale || 1, o.days || 3, o.start ?? Math.floor(rnd() * (DAYS - 4))) };
+  if (o.extra) s.usage.push(...usage(o.extra, (o.scale || 1) * 0.5, 2, s.usage[0].day).map(u => ({ ...u, sub: true })));
+  S.push(s); return s;
+}
+sess('a1f3c2e0', 'Vorlagenauswahl bauen', ['session-templates/05'], { model: 'claude-opus-5-5', scale: 1.4, sub: 3, extra: 'claude-haiku-5-5' });
+sess('b7c24d11', 'Reiter Vorlagen', ['session-templates/06'], { scale: 1.1 });
+sess('c91277ab', 'Optionen beim Start und Session-Raster', ['session-templates/11', 'session-templates/05'], { model: 'claude-opus-5-5', scale: 0.9 });
+sess('c9a01b3e', 'Worktree vorbereiten', [], { parent: 'c91277ab', scale: 0.3, model: 'claude-haiku-5-5' });
+sess('d0047e91', 'Session-Baum', ['sessions/42'], { model: 'claude-opus-5-5', scale: 2.2, days: 5, sub: 6 });
+sess('d0aa5f20', 'Status-Mapping', ['sessions/43'], { scale: 0.8, gone: true, start: 0 });
+sess('e5503a77', 'Zerlegung SessionSwitcher', ['codebase-quality/16'], { scale: 1.6, days: 4, sub: 2 });
+sess('e5512c08', 'E2E verschlanken', ['codebase-quality/56'], { model: 'claude-fable-5-2', scale: 1.2 });
+sess('f1009d42', 'Ticket-Review PR 20', [], { scale: 0.7, sub: 4, start: DAYS - 2, days: 2, status: 'free' });
+sess('f1016e3a', 'Kosten: Ideen und Tickets', ['kosten/01'], { model: 'claude-opus-5-5', scale: 0.8, status: 'run', start: DAYS - 1, days: 1 });
+sess('f1027b55', 'Node 26 in CI', ['technik/07'], { scale: 0.5, status: 'wait', reported: true, start: DAYS - 3 });
+sess('x9004410', 'Session im Terminal', [], { scale: 0.4, start: DAYS - 6, foreign: true });
+sess('m2017c3d', 'Board-Kacheln', ['session-templates/06'], { who: 'Maria', scale: 1.2, model: 'claude-opus-5-5' });
+sess('m2023a91', 'Tests für den Session-Baum', ['sessions/42'], { who: 'Maria', scale: 0.9 });
+
+// ---------- Zustand und Rechnen ----------
+const st = { team: false, range: 30, stack: [['sessions']], sort: { key: 'usd', dir: -1 }, chartIndex: null, focusAfter: null };
+const BUILTIN = Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.p && { ...m.p }]));
+const prices = JSON.parse(JSON.stringify(BUILTIN));
+const route = () => st.stack[st.stack.length - 1];
+const visible = s => st.team || s.who === 'ich';
+const inRange = u => u.day >= DAYS - st.range;
+const toks = u => KINDS.reduce((a, [k]) => a + u[k], 0);
+const cost = u => { const p = prices[u.model]; return p ? KINDS.reduce((a, [k]) => a + u[k] * p[k] / 1e6, 0) : null; };
+const ticketsOf = s => s.tickets.length ? s.tickets : s.parent ? S.find(p => p.id === s.parent).tickets : [];
+const featureOf = t => t.split('/')[0];
+const custom = () => Object.keys(prices).some(k => JSON.stringify(prices[k]) !== JSON.stringify(BUILTIN[k]));
+function sum(list) {
+  const r = { usd: 0, tok: 0, unknownTok: 0, unknownModels: new Set(), n: 0, reported: 0, last: -1 };
+  for (const s of list) { let any = false;
+    for (const u of s.usage) { r.last = Math.max(r.last, u.day); if (!inRange(u)) continue; any = true; r.tok += toks(u);
+      const c = cost(u); if (c === null) { r.unknownTok += toks(u); r.unknownModels.add(u.model); } else r.usd += c; }
+    if (any) { r.n++; if (s.reported) r.reported++; } }
+  r.unknown = r.unknownTok > 0; r.allUnknown = r.unknown && r.unknownTok === r.tok;
+  return r;
+}
+const sessions = () => S.filter(visible).filter(s => sum([s]).n);
+const usd = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+const tok = v => v >= 1e6 ? (v / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' Mio.' : v >= 1e3 ? Math.round(v / 1e3).toLocaleString('de-DE') + ' Tsd.' : String(v);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+/** Betrag einer Zeile; Teile ohne Preis werden in Worten genannt, nie als 0,00 $. */
+const amount = x => x.allUnknown ? '<span class="unknown">Preis unbekannt</span>' : usd(x.usd) + (x.unknown ? ' <span class="unknown">+ unbekannt</span>' : '') + '<span class="visually-hidden"> geschätzt</span>';
+const RANGE = { 7: 'letzte 7 Tage', 30: 'letzte 30 Tage', 999: 'gesamter Zeitraum' };
+const STATUS = { run: ['st-run', 'läuft'], wait: ['st-wait', 'braucht dich'], free: ['st-free', 'frei'], ended: ['st-ended', 'beendet'] };
+const status = s => `<span class="st ${STATUS[s][0]}"><span class="dot" aria-hidden="true"></span>${STATUS[s][1]}</span>`;
+function dateOf(d, opts = { day: 'numeric', month: 'short' }) { const x = new Date(2026, 11, 8); x.setDate(x.getDate() - (DAYS - 1 - d)); return x.toLocaleDateString('de-DE', opts); }
+function groups() {
+  const f = {}, none = [];
+  for (const s of sessions()) { const ts = ticketsOf(s); if (!ts.length) { none.push(s); continue; }
+    for (const t of ts) { const g = f[featureOf(t)] ||= { tickets: {} }; (g.tickets[t] ||= new Set()).add(s); } }
+  return { features: Object.entries(f).map(([k, g]) => ({ key: k, sessions: [...new Set(Object.values(g.tickets).flatMap(v => [...v]))], tickets: Object.entries(g.tickets).map(([t, v]) => ({ key: t, sessions: [...v] })) })), none };
+}
+const ticketLabel = t => `#${t.split('/')[1]} ${TICKETS[t]}`;
+const num = t => '#' + t.split('/')[1];
+
+// ---------- Titel und übergeordnete Seite je Route (für den Zurück-Link) ----------
+function titleOf(r) {
+  const [n, a] = r;
+  return { sessions: 'Sessions', features: 'Features', costs: 'Kosten', none: 'Ohne Ticket', feature: FEATURES[a], ticket: a && TICKETS[a] && ticketLabel(a), session: a && S.find(s => s.id === a)?.title }[n] || 'Zurück';
+}
+function parentOf(r) {
+  const [n, a] = r;
+  if (n === 'costs' || n === 'features') return ['sessions'];
+  if (n === 'feature' || n === 'none') return ['costs'];
+  if (n === 'ticket') return TICKETS[a] ? ['feature', featureOf(a)] : ['costs'];
+  if (n === 'session') { const s = S.find(x => x.id === a); if (!s) return ['costs']; const t = ticketsOf(s); return s.parent ? ['session', s.parent] : t[0] ? ['ticket', t[0]] : ['none']; }
+  return null;
+}
+function backLink() {
+  const prev = st.stack.length > 1 ? st.stack[st.stack.length - 2] : parentOf(route());
+  return prev ? `<button type="button" class="back" data-back>${icon('back')}${esc(titleOf(prev))}</button>` : '';
+}
+
+// ---------- Bausteine ----------
+function pageHead({ title, meta, actions = '' }) {
+  return `${backLink()}<div class="head"><div class="head-text"><h1 tabindex="-1">${title}</h1><div class="meta">${meta.filter(Boolean).map(m => `<span>${m}</span>`).join('')}</div></div><div class="head-actions">${actions}</div></div>`;
+}
+const rangeSwitch = () => `<span class="segmented" role="group" aria-label="Zeitraum">${[7, 30, 999].map(r => `<button type="button" data-range="${r}" aria-pressed="${st.range === r}">${r === 999 ? 'Alles' : r + ' Tage'}</button>`).join('')}</span>`;
+const csvButton = scope => `<button type="button" class="button" data-csv>${icon('download')}CSV ${scope}</button>`;
+/** Summe mit sichtbarer Einordnung: Grundlage des Betrags, Abo-Hinweis, fehlende Preise, laufende Session. */
+function totals(x, { session = null } = {}) {
+  const figs = [];
+  figs.push(`<span class="fig"><strong>${x.allUnknown ? 'Preis unbekannt' : usd(x.usd)}</strong>${x.allUnknown ? '' : session?.reported ? 'gemeldet' : 'geschätzt'}</span>`);
+  figs.push(`<span class="fig"><strong>${tok(x.tok)}</strong>Tokens</span>`);
+  if (!session) figs.push(`<span class="fig"><strong>${x.n}</strong>${x.n === 1 ? 'Session' : 'Sessions'}</span>`);
+  if (session?.subagents) figs.push(`<span class="fig"><strong>${session.subagents}</strong>Subagenten, enthalten</span>`);
+  const basis = [];
+  if (session?.reported) basis.push('Betrag von Claude Code gemeldet, nicht aus der Preistabelle berechnet.');
+  else if (!x.allUnknown) basis.push(`Geschätzt nach ${custom() ? 'eigenen Preisen' : 'API-Preisen'} (Stand 1. Dez. 2026). Mit einem Abo (Pro, Max, Team) zahlst du diesen Betrag nicht; er zeigt, was dieselbe Arbeit über die API kosten würde.`);
+  if (!session && x.reported) basis.push(`${plural(x.reported, 'Session meldet', 'Sessions melden')} ihren Betrag selbst; er ist so übernommen.`);
+  if (x.unknown) basis.push(`${x.allUnknown ? '' : 'Ohne '}${tok(x.unknownTok)} Tokens von ${[...x.unknownModels].map(m => MODELS[m].name).join(', ')}${x.allUnknown ? ' haben keinen Preis.' : ': Preis unbekannt.'} <button type="button" class="link" data-prices="${[...x.unknownModels][0]}">Preis eintragen</button>`);
+  const running = session ? (session.status === 'run' ? session : null) : sessions().find(s => s.status === 'run' && x.ids?.has(s.id));
+  if (running) basis.push(session ? 'Die Session läuft noch; die Summe wächst, solange sie arbeitet.' : `„${esc(running.title)}“ läuft noch; die Summe wächst, solange sie arbeitet.`);
+  return `<div class="totals"><div class="figs">${figs.join('')}</div>${basis.map(b => `<p class="basis">${b}</p>`).join('')}</div>`;
+}
+const withIds = (x, list) => Object.assign(x, { ids: new Set(list.map(s => s.id)) });
+function emptyState(x) {
+  const when = x.last >= 0 ? ` Zuletzt aktiv am ${dateOf(x.last, { day: 'numeric', month: 'long' })}.` : '';
+  const span = { 7: 'in den letzten 7 Tagen', 30: 'in den letzten 30 Tagen', 999: 'bisher' }[st.range];
+  return `<div class="empty"><p><strong>Keine Tokens ${span}.</strong>${when}</p>${st.range !== 999 ? '<button type="button" class="button" data-range="999" data-empty>Alles anzeigen</button>' : ''}</div>`;
+}
+function costRow({ go, title, desc, path, x, total }) {
+  const p = pct(x.usd, total);
+  return `<button type="button" class="cost-row" data-go='${JSON.stringify(go)}'>
+    <span class="label"><strong>${esc(title)}</strong>${desc ? `<span class="desc">${desc}</span>` : ''}${path ? `<span class="path">${path}</span>` : ''}</span>
+    <span class="fig"><span class="line1"><span class="amt">${amount(x)}</span><span class="sub">${tok(x.tok)} Tokens · ${p} % des Ordners</span></span>
+    <span class="bar" aria-hidden="true"><span style="width:${Math.max(1, p)}%"></span></span></span>
+    ${icon('arrow', 'go')}</button>`;
+}
+function sortRows(rows) { const { key, dir } = st.sort; return rows.sort((a, b) => { const A = a[key], B = b[key]; return (typeof A === 'string' ? A.localeCompare(B, 'de') : A - B) * dir; }); }
+function th(key, label, cls = '') {
+  if (!key) return `<th scope="col" class="${cls}">${label}</th>`;
+  const on = st.sort.key === key;
+  return `<th scope="col" class="${cls}" ${on ? `aria-sort="${st.sort.dir < 0 ? 'descending' : 'ascending'}"` : ''}><button type="button" class="sort" data-sort="${key}">${label}${on ? (st.sort.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
+}
+function sessionNotes(s, fromTicket) {
+  const n = [];
+  if (s.tickets.length > 1) { const others = s.tickets.filter(t => t !== fromTicket);
+    n.push(`${icon('link')}${fromTicket ? `auch an ${others.map(num).join(', ')}, zählt dort ebenfalls voll` : `an ${s.tickets.map(num).join(' und ')}`}`); }
+  if (s.parent) n.push(`${icon('right')}gestartet aus „${esc(S.find(p => p.id === s.parent).title)}“`);
+  if (s.subagents) n.push(`${icon('layers')}${s.subagents} Subagenten, enthalten`);
+  if (s.gone) n.push(`${icon('trash')}Transkript gelöscht, Summen aus dem Kostenbuch`);
+  if (s.reported) n.push('Betrag von Claude Code gemeldet');
+  if (s.foreign) n.push(`${icon('terminal')}außerhalb der App gestartet`);
+  if (s.who !== 'ich') n.push(`von ${esc(s.who)}`);
+  return n.map(h => `<span class="hint">${h}</span>`).join('');
+}
+function sessionTable(list, { withStatus = false, fromTicket = null, link = false, foot = 'Summe' } = {}) {
+  const rows = sortRows(list.map(s => { const x = sum([s]); return { s, x, usd: x.allUnknown ? -1 : x.usd, tok: x.tok, title: s.title }; }));
+  const tot = sum(list);
+  return `<table class="table"><thead><tr>${th('title', 'Session')}${withStatus ? th(null, 'Status', 'w1') : ''}${th('tok', 'Tokens', 'r')}${th('usd', 'Betrag (geschätzt)', 'r')}${th(null, 'Anteil', 'share')}${link ? th(null, '<span class="visually-hidden">Aktion</span>', 'w1') : ''}</tr></thead><tbody>
+    ${rows.map(({ s, x }) => { const notes = sessionNotes(s, fromTicket);
+      return `<tr class="go-row" data-go='${JSON.stringify(['session', s.id])}'><td><button type="button" class="title-btn">${esc(s.title)}</button> <span class="mono muted">${s.id}</span>${notes ? `<span class="note">${notes}</span>` : ''}</td>
+      ${withStatus ? `<td class="w1">${status(s.status)}</td>` : ''}<td class="r">${tok(x.tok)}</td><td class="r">${amount(x)}</td><td class="share"><span class="bar" title="${pct(x.usd, tot.usd)} %"><span style="width:${pct(x.usd, tot.usd)}%"></span></span></td>
+      ${link ? `<td class="w1"><button type="button" class="button small" data-link>${icon('link')}Mit Ticket verknüpfen</button></td>` : ''}</tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>${foot}</td>${withStatus ? '<td></td>' : ''}<td class="r">${tok(tot.tok)}</td><td class="r">${amount(tot)}</td><td></td>${link ? '<td></td>' : ''}</tr></tfoot></table>`;
+}
+
+// ---------- Verlauf je Tag ----------
+function chart(list, { fit = false, height = 110 } = {}) {
+  let days = Math.min(st.range, DAYS), start = DAYS - days;
+  if (fit) { const ds = list.flatMap(s => s.usage.filter(inRange).map(u => u.day)); if (ds.length) { start = Math.min(...ds); days = Math.max(...ds) - start + 1; } }
+  const v = Array(days).fill(0), tk = Array(days).fill(0), unk = Array(days).fill(0);
+  for (const s of list) for (const u of s.usage) if (u.day >= start && u.day < start + days) { const c = cost(u); if (c === null) unk[u.day - start] += toks(u); else v[u.day - start] += c; tk[u.day - start] += toks(u); }
+  const max = Math.max(...v), W = 600, H = height, slot = W / days, bw = Math.min(slot - 3, 36);
+  st.chart = { v, tk, unk, start, days, max };
+  const bars = v.map((y, i) => { const h = max ? Math.max(y ? 2 : 0, (y / max) * (H - 4)) : 0, x = i * slot + (slot - bw) / 2;
+    return `<rect x="${i * slot}" y="0" width="${slot}" height="${H}" fill="transparent" data-i="${i}"/><rect class="b" data-b="${i}" x="${x}" y="${H - h}" width="${bw}" height="${h}" rx="2" fill="#a4afbf" pointer-events="none"/>`; }).join('');
+  const idx = days === 1 ? [0] : [0, ...(days > 4 ? [Math.floor((days - 1) / 2)] : []), days - 1];
+  const labels = idx.map(i => `<span style="left:${(i + .5) / days * 100}%">${dateOf(start + i)}</span>`).join('');
+  return `<div class="chart" tabindex="0" role="group" aria-label="Geschätzte Kosten je Tag, ${RANGE[st.range]}. Pfeiltasten wählen einen Tag." data-chart>
+    <div class="chart-read" aria-live="polite">${chartReadDefault()}</div>
+    <svg viewBox="0 0 ${W} ${H}" height="${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H - .5}" y2="${H - .5}" stroke="#2b333e"/>${bars}</svg>
+    <div class="axis" aria-hidden="true">${labels}</div></div>`;
+}
+function chartReadDefault() {
+  const c = st.chart;
+  if (!c.max) return c.unk.some(Boolean) ? 'Für diese Tage ist kein Preis bekannt; die Tokens stehen in den Tabellen.' : 'Keine Kosten in diesem Zeitraum.';
+  const i = c.v.indexOf(c.max);
+  return `Höchster Tag: <strong>${dateOf(c.start + i)}</strong>, ${usd(c.max)}. Fahre über einen Tag oder nutze die Pfeiltasten.`;
+}
+function chartShow(el, i) {
+  const c = st.chart, read = el.querySelector('.chart-read');
+  el.querySelectorAll('.b').forEach(b => b.setAttribute('fill', +b.dataset.b === i ? '#b7ceff' : '#a4afbf'));
+  if (i === null) { read.innerHTML = chartReadDefault(); return; }
+  read.innerHTML = `<strong>${dateOf(c.start + i, { weekday: 'short', day: 'numeric', month: 'short' })}</strong>: ${c.tk[i] ? `${usd(c.v[i])} geschätzt · ${tok(c.tk[i])} Tokens${c.unk[i] ? ` · davon ${tok(c.unk[i])} ohne Preis` : ''}` : 'keine Tokens'}`;
+}
+
+// ---------- Seiten ----------
+const PAGES = {
+  sessions() {
+    const mine = S.filter(s => s.who === 'ich' && s.status !== 'ended');
+    return `<div class="head" style="align-items:center"><h1 tabindex="-1">Sessions</h1><div class="head-actions">
+      <button type="button" class="button" data-go='["features"]'>${icon('board')}Features</button>
+      <button type="button" class="button" data-go='["costs"]'>${icon('costs')}Kosten</button>
+      <button type="button" class="button">${icon('history')}Beendet (9)</button><button type="button" class="button">${icon('archive')}Archiv (2)</button></div></div>
+      <div class="counts"><span><span class="dot" style="background:var(--amber)"></span><b>1</b> braucht dich</span><span><span class="dot" style="background:var(--green)"></span><b>1</b> frei</span><span><span class="dot" style="background:var(--blue)"></span><b>1</b> läuft</span></div>
+      <hr class="rule"><div class="grid"><div class="tile new"><div style="font-weight:700;color:var(--text);font-size:var(--text-l)">Neue Session</div>Mit Optionen</div>
+      ${mine.map(s => `<div class="tile ${s.status}"><h2>${esc(s.title)}</h2><div class="line">${status(s.status)}<span>${MODELS[s.model].name.toLowerCase().replace(' ', '-')} · 8. Dez.</span></div>
+        <div class="msg">${s.status === 'wait' ? 'CI läuft unter Node 26 grün. Soll ich engines anpassen?' : s.status === 'run' ? 'Ich schreibe die Tickets für den Bereich Kosten.' : 'Fertig. Fünf Tickets nachgeführt.'}</div><div class="well">Läuft in einem Terminal.</div></div>`).join('')}</div>
+      <p class="footnote">Kacheln, Session-Baum und Board zeigen keine Kosten. Der Knopf „Kosten“ führt in die eigene Ansicht.</p>`;
+  },
+  features() {
+    return `${backLink()}<div class="head"><div class="head-text"><h1 tabindex="-1">Features</h1><div class="meta"><span class="mono">.scratch/</span><span>${Object.keys(FEATURES).length} Features</span><span>34 offene Tickets</span></div></div>
+      <div class="head-actions"><button type="button" class="button quiet" data-go='["costs"]'>${icon('costs')}Kosten</button><button type="button" class="button quiet">${icon('settings')}Workflow konfigurieren</button><button type="button" class="button">${icon('plus')}Neues Feature</button></div></div>
+      <div class="feature-search">Features suchen<kbd>Strg+F</kbd></div><div class="rows">
+      ${Object.entries(FEATURES).map(([k, t], i) => `<div class="cost-row" style="cursor:default"><span class="label"><strong>${t}</strong><span class="path">.scratch/${k}/</span></span><span class="fig"><span class="bar"><span style="width:${[62, 48, 30, 10, 74][i]}%"></span></span><span class="sub" style="text-align:left">offene und geschlossene Tickets wie heute</span></span>${icon('arrow', 'go')}</div>`).join('')}</div>`;
+  },
+  costs() {
+    const g = groups(), list = sessions(), all = withIds(sum(list), list);
+    const rows = g.features.map(f => ({ f, x: sum(f.sessions) })).sort((a, b) => b.x.usd - a.x.usd), nx = sum(g.none);
+    const top = list.map(s => ({ s, x: sum([s]) })).sort((a, b) => b.x.usd - a.x.usd).slice(0, 5);
+    const head = pageHead({ title: 'Kosten', meta: ['<span class="mono">.scratch/</span>', RANGE[st.range], st.team ? 'alle Rechner mit Momentaufnahme' : 'Sessions dieses Rechners', custom() ? 'eigene Preise' : ''],
+      actions: `${rangeSwitch()}<button type="button" class="button quiet" data-prices>${icon('settings')}Preise konfigurieren</button>${csvButton('exportieren')}` });
+    if (!all.n) return head + emptyState(sum(S.filter(visible)));
+    return head + totals(all)
+      + `<div class="section">${chart(list)}</div>`
+      + `<div class="section"><div class="section-head"><h2>Features</h2><span class="muted">jede Session zählt im Ordner einmal</span></div><div class="rows">
+        ${rows.map(({ f, x }) => costRow({ go: ['feature', f.key], title: FEATURES[f.key], desc: `${plural(f.tickets.length, 'Ticket', 'Tickets')} mit Sessions`, path: `.scratch/${f.key}/`, x, total: all.usd })).join('')}
+        ${nx.n ? `<div class="apart">${costRow({ go: ['none'], title: 'Ohne Ticket', desc: `${plural(nx.n, 'Session', 'Sessions')} ohne verknüpftes Ticket, auch außerhalb der App gestartete`, x: nx, total: all.usd })}</div>` : ''}</div></div>`
+      + `<div class="section"><div class="section-head"><h2>Teuerste Sessions</h2><span class="muted">${RANGE[st.range]}</span></div>
+        <table class="table"><thead><tr><th scope="col">Session</th><th scope="col">Ticket</th><th scope="col" class="w1">Status</th><th scope="col" class="r">Tokens</th><th scope="col" class="r">Betrag (geschätzt)</th></tr></thead><tbody>
+        ${top.map(({ s, x }) => `<tr class="go-row" data-go='${JSON.stringify(['session', s.id])}'><td><button type="button" class="title-btn">${esc(s.title)}</button></td><td class="muted">${ticketsOf(s).length ? ticketsOf(s).map(num).join(', ') + ' · ' + esc(FEATURES[featureOf(ticketsOf(s)[0])]) : 'ohne Ticket'}</td><td class="w1">${status(s.status)}</td><td class="r">${tok(x.tok)}</td><td class="r">${amount(x)}</td></tr>`).join('')}</tbody></table></div>`;
+  },
+  feature(key) {
+    if (!FEATURES[key]) return pageHead({ title: 'Feature nicht gefunden', meta: [esc(key)] });
+    const g = groups().features.find(f => f.key === key) || { tickets: [], sessions: [] };
+    const x = withIds(sum(g.sessions), g.sessions);
+    const rows = sortRows(g.tickets.map(t => { const y = sum(t.sessions); return { t, y, usd: y.usd, tok: y.tok, title: TICKETS[t.key] }; }));
+    const head = pageHead({ title: esc(FEATURES[key]), meta: [`<span class="mono">.scratch/${key}/</span>`, RANGE[st.range], plural(g.tickets.length, 'Ticket mit Sessions', 'Tickets mit Sessions')],
+      actions: `${rangeSwitch()}${csvButton('des Features')}` });
+    if (!x.n) return head + emptyState(sum(S.filter(s => visible(s) && ticketsOf(s).some(t => featureOf(t) === key))));
+    const shared = rows.some(({ t }) => t.sessions.some(s => s.tickets.length > 1));
+    return head + totals(x) + `<table class="table"><thead><tr>${th('title', 'Ticket')}${th(null, 'Sessions', 'r')}${th('tok', 'Tokens', 'r')}${th('usd', 'Betrag (geschätzt)', 'r')}${th(null, 'Anteil am Feature', 'share')}</tr></thead><tbody>
+      ${rows.map(({ t, y }) => { const sh = t.sessions.filter(s => s.tickets.length > 1);
+        return `<tr class="go-row" data-go='${JSON.stringify(['ticket', t.key])}'><td><span class="mono muted">${num(t.key)}</span> <button type="button" class="title-btn">${esc(TICKETS[t.key])}</button>${sh.length ? `<span class="note">${sh.map(s => `<span class="hint">${icon('link')}teilt „${esc(s.title)}“ mit ${s.tickets.filter(o => o !== t.key).map(num).join(', ')}</span>`).join('')}</span>` : ''}</td>
+        <td class="r">${y.n}</td><td class="r">${tok(y.tok)}</td><td class="r">${amount(y)}</td><td class="share"><span class="bar" title="${pct(y.usd, x.usd)} %"><span style="width:${pct(y.usd, x.usd)}%"></span></span></td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Feature, jede Session einmal</td><td class="r">${x.n}</td><td class="r">${tok(x.tok)}</td><td class="r">${amount(x)}</td><td></td></tr></tfoot></table>
+      ${shared ? '<p class="footnote">Eine Session an zwei Tickets zählt bei jedem Ticket voll. Das Feature zählt sie einmal, deshalb ergeben die Zeilen mehr als die Summe.</p>' : ''}`;
+  },
+  ticket(key) {
+    if (!TICKETS[key]) return pageHead({ title: 'Ticket nicht gefunden', meta: [esc(key || '')] });
+    const list = sessions().filter(s => ticketsOf(s).includes(key)), x = withIds(sum(list), list), f = featureOf(key);
+    const head = pageHead({ title: `<span class="num">${num(key)}</span>${esc(TICKETS[key])}`, meta: [esc(FEATURES[f]), `<span class="mono">.scratch/${key.replace('/', '/issues/')}-….md</span>`, RANGE[st.range]],
+      actions: `${rangeSwitch()}<button type="button" class="button quiet" data-open="ticket">${icon('file')}Ticket öffnen</button>${csvButton('des Tickets')}` });
+    if (!x.n) return head + emptyState(sum(S.filter(s => visible(s) && ticketsOf(s).includes(key))));
+    return head + totals(x) + sessionTable(list, { withStatus: true, fromTicket: key });
+  },
+  session(id) {
+    const s = S.find(x => x.id === id);
+    if (!s) return pageHead({ title: 'Session nicht gefunden', meta: [esc(id || '')] });
+    const x = sum([s]), t = ticketsOf(s);
+    const head = pageHead({ title: esc(s.title), meta: [`<span class="mono">${s.id}</span>`, status(s.status), t.length ? t.map(k => `<button type="button" class="link" data-go='${JSON.stringify(['ticket', k])}'>${num(k)}</button>`).join(', ') : 'ohne Ticket', RANGE[st.range]],
+      actions: `${rangeSwitch()}<button type="button" class="button quiet" data-open="session">${icon('out')}Session öffnen</button>${csvButton('der Session')}` });
+    if (!x.n) return head + emptyState(x);
+    const byM = {}, byK = Object.fromEntries(KINDS.map(([k]) => [k, { tok: 0, usd: 0, unk: 0 }]));
+    for (const u of s.usage) if (inRange(u)) { const m = byM[u.model] ||= { tok: 0, usd: 0, sub: !!u.sub }; m.tok += toks(u); m.usd += cost(u) ?? 0;
+      const p = prices[u.model]; for (const [k] of KINDS) { byK[k].tok += u[k]; if (p) byK[k].usd += u[k] * p[k] / 1e6; else byK[k].unk += u[k]; } }
+    const kids = S.filter(c => c.parent === s.id && visible(c) && sum([c]).n);
+    const notes = sessionNotes({ ...s, subagents: 0, reported: false });
+    return head + totals(x, { session: s })
+      + (notes ? `<p class="notes-line">${notes}</p>` : '')
+      + `<div class="cols2"><div><h2>Nach Modell</h2><table class="table"><thead><tr><th scope="col">Modell</th><th scope="col" class="r">Tokens</th><th scope="col" class="r">Betrag (geschätzt)</th></tr></thead><tbody>
+        ${Object.entries(byM).map(([m, y]) => `<tr><td>${MODELS[m].name} <span class="mono muted">${m}</span>${y.sub ? '<span class="note">Subagenten</span>' : ''}</td><td class="r">${tok(y.tok)}</td><td class="r">${prices[m] ? usd(y.usd) : `<button type="button" class="link" data-prices="${m}">Preis eintragen</button>`}</td></tr>`).join('')}</tbody></table></div>
+        <div><h2>Nach Art der Tokens</h2><table class="table"><thead><tr><th scope="col">Art</th><th scope="col" class="r">Tokens</th><th scope="col" class="r">Betrag (geschätzt)</th><th scope="col" class="share">Anteil am Betrag</th></tr></thead><tbody>
+        ${KINDS.map(([k, l]) => { const known = byK[k].tok - byK[k].unk; return `<tr><td>${l}</td><td class="r">${tok(byK[k].tok)}</td><td class="r">${known ? usd(byK[k].usd) + (byK[k].unk ? ' <span class="unknown">+ unbekannt</span>' : '') : '<span class="unknown">–</span>'}</td><td class="share">${x.usd ? `<span class="bar" title="${pct(byK[k].usd, x.usd)} %"><span style="width:${pct(byK[k].usd, x.usd)}%"></span></span>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>
+        <div class="section"><h2>Verlauf je Tag</h2>${chart([s], { fit: true, height: 90 })}</div>
+        ${kids.length ? `<div class="section"><div class="section-head"><h2>Gestartete Sessions</h2><span class="muted">eigene Summen, oben nicht enthalten</span></div>${sessionTable(kids, { foot: 'Summe der gestarteten Sessions' })}</div>` : ''}`;
+  },
+  none() {
+    const list = groups().none, x = withIds(sum(list), list);
+    const head = pageHead({ title: 'Ohne Ticket', meta: ['Sessions ohne verknüpftes Ticket', RANGE[st.range]], actions: `${rangeSwitch()}${csvButton('dieser Liste')}` });
+    if (!x.n) return head + emptyState(sum(S.filter(s => visible(s) && !ticketsOf(s).length)));
+    return head + totals(x) + sessionTable(list, { withStatus: true, link: true });
+  }
+};
+
+// ---------- Explorer (unverändert, ohne Kosten) ----------
+document.getElementById('tree').innerHTML = [['o', 'Minimap', 0, true], ['c', '.claude', 1, false, 1], ['c', '.minimap', 1], ['c', '.scratch', 1, false, 1], ['c', 'docs', 1], ['c', 'scripts', 1], ['c', 'src', 1], ['c', 'tests', 1], ['f', 'CLAUDE.md', 1], ['f', 'DESIGN.md', 1], ['f', 'GLOSSARY.md', 1], ['f', 'package.json', 1], ['f', 'README.md', 1]]
+  .map(([k, n, d, b, dim]) => `<div class="${dim ? 'dim' : ''}" style="padding-left:${16 + d * 4}px">${k === 'c' ? '<span class="chev">›</span>' : k === 'f' ? '<span class="chev"></span>' : ''}${icon(k === 'f' ? 'file' : 'folder', 'muted')}${b ? `<strong>${n}</strong>` : n}</div>`).join('');
+
+// ---------- Rendern und Navigation (mit Adresse und Verlauf des Browsers) ----------
+const main = document.getElementById('main');
+const hashOf = r => '#' + r.filter(Boolean).join('/');
+function routeFromHash() {
+  let parts = decodeURIComponent(location.hash.slice(1)).split('/').filter(Boolean);
+  if (parts[0] === 'a' || parts[0] === 'b') parts = parts.slice(1);
+  const [n, ...rest] = parts;
+  return n && PAGES[n] ? [n, rest.join('/') || undefined] : ['sessions'];
+}
+function render({ focusHeading = false } = {}) {
+  const [name, arg] = route();
+  main.innerHTML = `<div class="page">${PAGES[name](arg)}</div>`;
+  if (focusHeading) main.querySelector('h1')?.focus({ preventScroll: true });
+  else if (st.focusAfter) (main.querySelector(st.focusAfter) || main.querySelector('h1'))?.focus({ preventScroll: true });
+  st.focusAfter = null;
+  const ch = main.querySelector('[data-chart]');
+  if (ch) {
+    st.chartIndex = null;
+    ch.querySelectorAll('rect[data-i]').forEach(r => r.addEventListener('mouseenter', () => chartShow(ch, +r.dataset.i)));
+    ch.addEventListener('mouseleave', () => { if (document.activeElement !== ch) chartShow(ch, null); });
+    ch.addEventListener('blur', () => { st.chartIndex = null; chartShow(ch, null); });
+    ch.addEventListener('keydown', e => {
+      const n = st.chart.days; let i = st.chartIndex;
+      if (e.key === 'ArrowRight') i = i === null ? 0 : Math.min(n - 1, i + 1);
+      else if (e.key === 'ArrowLeft') i = i === null ? n - 1 : Math.max(0, i - 1);
+      else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = n - 1;
+      else if (e.key === 'Escape') i = null; else return;
+      e.preventDefault(); st.chartIndex = i; chartShow(ch, i);
+    });
+  }
+}
+function go(r, { replace = false } = {}) {
+  if (replace) st.stack[st.stack.length - 1] = r; else st.stack.push(r);
+  st.sort = { key: 'usd', dir: -1 };
+  history[replace ? 'replaceState' : 'pushState']({ depth: st.stack.length }, '', hashOf(r));
+  main.scrollTop = 0; render({ focusHeading: true });
+}
+function goBack() {
+  if (st.stack.length > 1) { history.back(); return; }
+  const p = parentOf(route()); if (p) go(p, { replace: true });
+}
+addEventListener('popstate', () => {
+  const r = routeFromHash();
+  if (st.stack.length > 1 && JSON.stringify(st.stack[st.stack.length - 2]) === JSON.stringify(r)) st.stack.pop(); else st.stack = [r];
+  main.scrollTop = 0; render({ focusHeading: true });
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go],[data-back],[data-range],[data-sort],[data-team],[data-prices],[data-csv],[data-open],[data-link],[data-close],[data-apply],[data-builtin]');
+  if (!t) return;
+  if ('link' in t.dataset) { e.stopPropagation(); return toast('Öffnet „Mit Ticket verknüpfen“ wie im Session-Raster.'); }
+  if ('back' in t.dataset) return goBack();
+  if (t.dataset.go) { e.stopPropagation(); return go(JSON.parse(t.dataset.go)); }
+  if (t.dataset.range) { st.range = +t.dataset.range; st.focusAfter = `.segmented [data-range="${t.dataset.range}"]`; return render(); }
+  if (t.dataset.sort) { const k = t.dataset.sort; st.sort = st.sort.key === k ? { key: k, dir: -st.sort.dir } : { key: k, dir: k === 'title' ? 1 : -1 }; st.focusAfter = `[data-sort="${k}"]`; return render(); }
+  if (t.dataset.team) { st.team = t.dataset.team === '1'; document.querySelectorAll('[data-team]').forEach(b => b.setAttribute('aria-pressed', b === t)); return render(); }
+  if ('prices' in t.dataset) { e.stopPropagation(); return openPrices(t.dataset.prices); }
+  if ('csv' in t.dataset) return toast('Öffnet den Speichern-Dialog: eine Zeile je Session, Modell und Tag, mit Ticket und Feature.');
+  if ('open' in t.dataset) return toast(t.dataset.open === 'session' ? 'Öffnet die Session im Vollbild, wie ein Klick auf ihre Kachel.' : 'Öffnet das Ticket in den Details des Boards.');
+  if ('close' in t.dataset) return document.getElementById('prices').close();
+  if ('builtin' in t.dataset) { document.querySelectorAll('#priceTable input').forEach(i => { const [m, k] = i.dataset.p.split(':'); i.value = BUILTIN[m] ? fmtPrice(BUILTIN[m][k]) : ''; }); return validatePrices(); }
+  if ('apply' in t.dataset) return applyPrices();
+});
+document.addEventListener('keydown', e => {
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
+});
+document.getElementById('prices').addEventListener('close', () => { if (!st.focusAfter) main.querySelector('[data-prices]')?.focus(); });
+
+// ---------- Preise ----------
+const fmtPrice = v => String(v).replace('.', ',');
+const KIND_SHORT = { in: 'Eingabe', out: 'Ausgabe', w5: 'Schreiben 5 min', w1: 'Schreiben 1 h', rd: 'Lesen' };
+function openPrices(focusModel) {
+  document.getElementById('priceTable').innerHTML = `<thead><tr><th scope="col">Modell</th>${KINDS.map(([k]) => `<th scope="col" class="r">${KIND_SHORT[k]}</th>`).join('')}</tr></thead><tbody>` +
+    Object.entries(MODELS).map(([id, m]) => `<tr class="${id === focusModel ? 'focus-row' : ''}"><th scope="row">${m.name}${!BUILTIN[id] ? '<span class="row-note">kein eingebauter Preis</span>' : ''}</th>
+      ${KINDS.map(([k, l]) => `<td class="r"><input inputmode="decimal" autocomplete="off" data-p="${id}:${k}" value="${prices[id] ? fmtPrice(prices[id][k]) : ''}" placeholder="–" aria-label="${m.name}, ${l}, USD je Million Tokens"></td>`).join('')}</tr>`).join('') + '</tbody>';
+  document.querySelectorAll('#priceTable input').forEach(i => i.addEventListener('input', validatePrices));
+  validatePrices();
+  const d = document.getElementById('prices'); d.showModal();
+  (focusModel ? d.querySelector(`input[data-p^="${focusModel}:"]`) : d.querySelector('input'))?.focus();
+}
+function validatePrices() {
+  let bad = 0; const rows = {};
+  document.querySelectorAll('#priceTable input').forEach(i => {
+    const [m, k] = i.dataset.p.split(':'), raw = i.value.trim(), ok = raw === '' || /^\d+([.,]\d+)?$/.test(raw);
+    i.setAttribute('aria-invalid', String(!ok)); if (!ok) bad++;
+    const base = BUILTIN[m] ? fmtPrice(BUILTIN[m][k]) : '';
+    i.classList.toggle('changed', ok && raw !== base); i.title = base ? `Eingebaut: ${base}` : 'Kein eingebauter Preis';
+    (rows[m] ||= []).push(raw);
+  });
+  const partial = Object.entries(rows).filter(([, v]) => v.some(Boolean) && v.some(x => !x)).map(([m]) => MODELS[m].name);
+  const msg = bad ? `${plural(bad, 'Feld enthält', 'Felder enthalten')} keine gültige Zahl. Erlaubt sind Zahlen ab 0, etwa 3 oder 0,30.`
+    : partial.length ? `Für ${partial.join(', ')} fehlen Werte. Trage alle fünf ein oder lass die Zeile leer.` : '';
+  document.getElementById('priceError').textContent = msg;
+  document.querySelector('[data-apply]').disabled = !!msg;
+}
+function applyPrices() {
+  validatePrices(); if (document.querySelector('[data-apply]').disabled) return;
+  const rows = {}; document.querySelectorAll('#priceTable input').forEach(i => { const [m, k] = i.dataset.p.split(':'); (rows[m] ||= {})[k] = i.value.trim(); });
+  for (const [m, v] of Object.entries(rows)) prices[m] = Object.values(v).every(x => x === '') ? null : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, parseFloat(x.replace(',', '.'))]));
+  st.focusAfter = '[data-prices]'; document.getElementById('prices').close(); render();
+  toast(custom() ? 'Eigene Preise übernommen. Sie gelten nur auf diesem Rechner.' : 'Eingebaute Preise gelten wieder.');
+}
+let tt; function toast(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2800); }
+
+// Die laufende Session zählt weiter. Neu gezeichnet wird nur, wenn niemand gerade in der Seite arbeitet.
+setInterval(() => {
+  const s = S.find(x => x.status === 'run'), u = s.usage[s.usage.length - 1]; u.out += 900; u.rd += 60000; u.in += 40; u.w1 += 2500;
+  if (!['sessions', 'features'].includes(route()[0]) && !document.getElementById('prices').open && !main.contains(document.activeElement) && !main.matches(':hover')) { const y = main.scrollTop; render(); main.scrollTop = y; }
+}, 4000);
+
+st.stack = [routeFromHash()];
+history.replaceState({ depth: 1 }, '', hashOf(route()));
+render();
+</script>
+</body>
+</html>
