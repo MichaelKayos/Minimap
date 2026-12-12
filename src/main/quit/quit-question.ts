@@ -37,9 +37,21 @@ export function questionPage(
  * Mit laufender Session hängt der Titel die Shells an; ohne Session nennt er
  * nur sie, und es gibt nur „Minimap beenden“ und „Abbrechen“ (Entscheidung 20: kein Erklärsatz).
  */
-export function questionText(count: number, shells = 0, turns = 0): Omit<QuitQuestion, 'requestId'> {
+export function questionText(count: number, shells = 0, turns = 0, native = 0): Omit<QuitQuestion, 'requestId'> {
   const text = messages().dialogs.quit
   const shellText = messages().dialogs.shells
+  if (native) {
+    const base =
+      count || shells || turns
+        ? questionText(count, shells, turns)
+        : { message: shellText.quitButton + '?', keep: shellText.quitButton, cancel: text.cancel }
+    return {
+      ...base,
+      message: base.message + ' ' + text.nativeClosing(native),
+      focusCancel: true,
+      ...(count ? { detail: text.nativeDetail, keep: text.keepTerminals } : {})
+    }
+  }
   if (!count) {
     const message = turns
       ? [shells ? shellText.closing(shells) : '', text.inboxQuit(turns)].filter(Boolean).join(' ')
@@ -60,10 +72,15 @@ export function questionText(count: number, shells = 0, turns = 0): Omit<QuitQue
 }
 
 /** Die Texte der Rückfrage beim Schließen eines Fensters mit Shells, in denen ein Programm läuft. */
-export function closeWindowText(shells: number): Omit<QuitQuestion, 'requestId'> {
+export function closeWindowText(shells: number, native = 0): Omit<QuitQuestion, 'requestId'> {
   const text = messages().dialogs.shells
   return {
-    message: text.closeWindow(shells),
+    message: native
+      ? [
+          shells ? text.closeWindow(shells) : text.closeButton + '?',
+          messages().dialogs.quit.nativeClosing(native)
+        ].join(' ')
+      : text.closeWindow(shells),
     keep: text.closeButton,
     cancel: messages().dialogs.quit.cancel,
     focusCancel: true
@@ -109,9 +126,10 @@ export function createQuitQuestion() {
     count: number,
     { dialog, windows, scopeOf }: QuitQuestionHost,
     shells = 0,
-    turns = 0
+    turns = 0,
+    native = 0
   ): Promise<QuitChoice> {
-    const question = questionText(count, shells, turns)
+    const question = questionText(count, shells, turns, native)
     const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
     if (!page) return askNatively(question, dialog)
     windows.focusPage(page.id)
@@ -139,9 +157,10 @@ export function createQuitQuestion() {
       scopeOf
     }: Pick<QuitQuestionHost, 'dialog' | 'scopeOf'> & {
       windows: Pick<WindowRegistry, 'focusPage'>
-    }
+    },
+    native = 0
   ): Promise<boolean> {
-    const question = closeWindowText(shells)
+    const question = closeWindowText(shells, native)
     if (!ready(page)) return (await askNatively(question, dialog, page.isDestroyed() ? null : page)) === 'keep'
     windows.focusPage(page.id)
     const choice = await questions.ask(

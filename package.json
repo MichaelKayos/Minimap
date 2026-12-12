@@ -52,6 +52,8 @@
     "@playwright/test": "1.65.2",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
+    "@tanstack/ai": "1.13.1",
+    "@tanstack/ai-vue": "1.4.0",
     "@types/node": "24.19.4",
     "@valibot/to-json-schema": "1.8.1",
     "@vitejs/plugin-vue": "6.1.1",

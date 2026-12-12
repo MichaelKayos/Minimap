@@ -58,6 +58,12 @@ const t = useMessages()
 const inLayout = computed(() => !!props.session.id && view.sessionsInArrangement.has(props.session.id))
 const sidebar = useRightSidebarStore()
 const sidebarDrag = useSidebarDragSource()
+const dragSource = computed(() => (props.session.id ? { sessionId: props.session.id } : undefined))
+const actionSession = computed(() => {
+  const session = props.session
+  if (!isSettled(session, props.provisional) || runsElsewhere(session.location)) return undefined
+  return session
+})
 const inSidebar = computed(() => sidebar.sessionId === props.session.id)
 const now = useNow()
 
@@ -139,7 +145,11 @@ const placedText = computed(() =>
   inSidebar.value ? t.value.sidebar.inRightSidebar : t.value.environment.view.inLayout
 )
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
-const origin = computed(() => tileOrigin(props.session, !!props.provisional))
+const origin = computed(() =>
+  props.session.kind === 'native'
+    ? t.value.sessionDialogs.newSession.native.native
+    : tileOrigin(props.session, !!props.provisional)
+)
 /** Nur der Name des Worktrees, direkt nach dem Status (Q27), oder „Worktree entfernt“; leer im Hauptordner und ohne Git. */
 const worktree = computed(() => (props.withoutWorktree ? '' : tileWorktree(props.session)))
 
@@ -181,7 +191,7 @@ function retry(): void {
           type="button"
           class="open-session"
           :aria-label="openLabel"
-          v-bind="sidebarDrag.bind(session.id ? { sessionId: session.id } : undefined)"
+          v-bind="sidebarDrag.bind(dragSource)"
           @click.stop="open"
         >
           <span>{{ titleText }}</span>
@@ -189,9 +199,9 @@ function retry(): void {
         <span v-else>{{ titleText }}</span>
       </h2>
       <!-- Läuft sie außerhalb der App, bedient man sie dort: kein ✎, kein ■. -->
-      <div v-if="isSettled(session, provisional) && !runsElsewhere(session.location)" class="heading-actions">
-        <RenameButton :session="session" />
-        <StopButton :session="session" />
+      <div v-if="actionSession" class="heading-actions">
+        <RenameButton :session="actionSession" />
+        <StopButton v-if="actionSession.kind !== 'native'" :session="actionSession" />
       </div>
     </div>
     <TileFacts

@@ -16,6 +16,8 @@ import { createStartFollowUps } from './new-session-follow-ups'
 import { useDialogsStore } from './dialogs'
 import { useDrawerStore } from './drawer'
 import { useNoticesStore } from './notices'
+import type { Session } from '../../../shared/session'
+import { useSettingsStore } from './settings'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState, type SessionPlacement } from './terminals'
 import { sameContent, type Pane } from '../frame/layout'
@@ -37,6 +39,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const dialogs = useDialogsStore()
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
   const startup = useStartupStore()
+  const settings = useSettingsStore()
   const notices = useNoticesStore()
   let requestId = 0
   /** Erst die Antwort entscheidet, ob trotz Helferverlust eine Session entstand. */
@@ -78,6 +81,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * Vollbild, kommt nur er wieder nach vorn.
    */
   function startNewSession(request?: NewSessionRequest, ticket?: SessionLink): Promise<void> {
+    if (!request && !ticket && settings.values.preferredSessionKind === 'native') {
+      openDialog()
+      return Promise.resolve()
+    }
     if (!startup.requireClaude()) return Promise.resolve()
     // Eine offene Anordnung bleibt: Die neue Session bekommt ein neues Feld neben dem aktiven (terminal/35).
     // Ein neuer Worktree zeigt seine Vorbereitung im Vollbild, mit Ausgabe und „Trotzdem
@@ -450,10 +457,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(preset?: DialogPreset): void {
-    if (dialogs.busy() || dialogs.question || !startup.requireClaude()) return
     // Mit offener Anordnung bleibt sie stehen; erst der Start bekommt ein Feld daneben (terminal/35).
     // Ohne gezeigte verlässt nichts ein Feld; eine behaltene bleibt (app-rahmen/43).
     openDialogNow(preset)
+  }
+
+  function showAgent(session: Session, ticket?: SessionLink) {
+    dialogs.close('new-session')
+    if (ticket) linkTicket?.(ticket, session.id)
+    void terminals.openSession(session)
   }
 
   function openDialogNow(preset?: DialogPreset): void {
@@ -517,6 +529,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     onTicketSessionStarted,
     onQuickStart,
     openDialog,
+    showAgent,
     submitDialog,
     resetChoices,
     follow

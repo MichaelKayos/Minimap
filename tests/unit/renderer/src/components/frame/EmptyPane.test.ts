@@ -26,7 +26,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.get('.question').text()).toBe('Was soll hier stehen?')
     expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual([
       'Session oder Terminal wählen',
-      'Neue Session',
+      'Neue Terminal-Session',
       'Neues Terminal',
       'Datei wählen'
     ])

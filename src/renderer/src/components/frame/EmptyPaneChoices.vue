@@ -40,7 +40,7 @@ function chooseFile(): void {
     </button>
     <div v-if="fixed" class="choice-break" aria-hidden="true"></div>
     <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
-      <AppIcon v-if="fixed" class="add-icon" name="plus" />{{ t.environment.pane.newSession }}
+      <AppIcon v-if="fixed" class="add-icon" name="plus" />{{ t.sessionDialogs.newSession.native.newTerminalSession }}
     </button>
     <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
       <AppIcon v-if="fixed" class="add-icon" name="plus" />{{ t.environment.shell.newTerminal }}

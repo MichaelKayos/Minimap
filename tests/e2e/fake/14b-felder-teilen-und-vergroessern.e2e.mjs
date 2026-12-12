@@ -134,7 +134,7 @@ nordlicht(({ openProject }) => {
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
       await expect(findAll('.choices button', empty())).toHaveText([
         'Session oder Terminal wählen',
-        'Neue Session',
+        'Neue Terminal-Session',
         'Neues Terminal',
         'Datei wählen'
       ])

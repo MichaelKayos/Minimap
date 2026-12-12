@@ -34,11 +34,13 @@ import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
-import { createSessions, sessionActions } from '../sessions'
+import type { NativeAgentProvider } from '../ports/native-agent-provider'
+import { createNativeSessions, createSessions, sessionActions } from '../sessions'
 import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
+import { allowClose, nativeFoldersFor } from './native-lifecycle'
 import { pathPlatformFor } from '../../shared/path-containment'
 import { gitFolder } from '../../shared/git/worktrees'
 import { createLayoutStore, createLeave, createWorkspaceLibrary, type AppWindows, type WindowParts } from '../windows'
@@ -46,7 +48,7 @@ import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
 import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
-import { quitFlow } from './quit-flow'
+import { quitFlow, quitTimeouts } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
 import { folderLog, logUncaught, createStartReport, processStartClock, type StartClock } from '../diagnostics'
@@ -97,6 +99,7 @@ export interface AppParts {
   pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
+  nativeProvider(appFiles: AppFiles): NativeAgentProvider & Disposable
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
   windows(parts: WindowParts): AppWindows
   /** Das native Menü und die Kontextmenüs (Port `MenuHost`, technik/169). */
@@ -122,11 +125,6 @@ interface LoggedParts extends SystemHost {
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
-
-/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
-const QUIT_STEP_LIMIT_MS = 10_000
-/** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
-const QUIT_ALLOWED_LIMIT_MS = 10_000
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
@@ -234,7 +232,9 @@ function build(
   // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
   const mayCloseShells = async (page: Page): Promise<boolean> => {
     const count = await runningShells(terminals, page)
-    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+    return allowClose(page, registry, nativeSessions, count, (native) =>
+      quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry }, native)
+    )
   }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
@@ -317,6 +317,8 @@ function build(
     log
   })
   own(sessions)
+  const nativeFolders = nativeFoldersFor(pathPlatformFor(platform.id), worktrees, gitFiles, sessions, terminals)
+  const nativeSessions = own(createNativeSessions(appData, own(parts.nativeProvider(appFiles)), nativeFolders, files))
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
   const actions = sessionActions(sessions, {
     platform,
@@ -356,6 +358,7 @@ function build(
         pty,
         terminals,
         sessions: actions,
+        nativeSessions,
         windows: {
           showStartPage: windows.showStartWindow,
           showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
@@ -424,6 +427,7 @@ function build(
           ...actions.stop,
           openSessions: sessions.openWindowSessions,
           runningShells: () => runningShells(terminals),
+          runningNative: nativeSessions.runningCount,
           runningInboxTurns: inboxDelivery.runningCount,
           dialog,
           windows: registry,
@@ -431,11 +435,13 @@ function build(
         }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () =>
-        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
+        registry.environmentPages().length === 0 &&
+        !terminals.anyStopping() &&
+        !inboxDelivery.runningCount() &&
+        !nativeSessions.runningCount(),
       steps: lifecycle.quitSteps,
       log,
-      stepLimitMs: QUIT_STEP_LIMIT_MS,
-      allowedLimitMs: QUIT_ALLOWED_LIMIT_MS
+      ...quitTimeouts
     }
   )
 

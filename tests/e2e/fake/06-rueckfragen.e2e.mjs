@@ -44,11 +44,12 @@ nordlicht(({ openProject }) => {
         }
         await modeSelect.selectOption({ value: '' })
         // Modelle beim Namen.
-        expect(
-          (await findAll('option', findAll('select', form).nth(0)).allInnerTexts()).map((text) => text.trim())
-        ).toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
+        const modelSelect = form.getByRole('combobox', { name: 'Modell', exact: true })
+        expect((await findAll('option', modelSelect).allInnerTexts()).map((text) => text.trim())).toEqual(
+          expect.arrayContaining(['Opus', 'Sonnet'])
+        )
         await assetShot('16-neue-session-de')
-        await findAll('select', form).nth(0).selectOption({ value: 'opus' })
+        await modelSelect.selectOption({ value: 'opus' })
         await modeSelect.selectOption({ value: 'plan' })
         // Mit diesem Auftrag gelingt der Start im Test (tests/fakes/platform.ts).
         await find('textarea', form).fill('langsamer Start')

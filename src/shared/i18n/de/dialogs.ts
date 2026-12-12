@@ -24,6 +24,11 @@ export const dialogs = {
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
   },
   quit: {
+    nativeClosing: (count: number) =>
+      count === 1 ? '1 Agenten-Auftrag wird unterbrochen.' : count + ' Agenten-Aufträge werden unterbrochen.',
+    keepTerminals: 'Terminal-Sessions weiterlaufen lassen',
+    nativeDetail:
+      'Nur Terminal-Sessions können im Hintergrund weiterlaufen. Die Verläufe der Agenten-Sessions bleiben gespeichert.',
     inboxClosing: (count: number) =>
       count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
     inboxQuit: (count: number) =>

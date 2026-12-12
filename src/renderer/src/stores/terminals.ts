@@ -28,21 +28,10 @@ import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {
-  return session.location === 'terminal' || session.location === 'nowhere'
+  return session.kind === 'native' || session.location === 'terminal' || session.location === 'nowhere'
 }
 
-/**
- * Ob „Beenden“ geht. `blocked` sagt, warum nicht, obwohl die Session läuft.
- * `undefined`: Sie ist beendet oder ihr Ort unbekannt.
- */
-export function stopOption(session: Session): { blocked?: string } | undefined {
-  if (runsInBackground(session.location)) return {}
-  if (session.location !== 'terminal') return undefined
-  // Aus diesen Programmen lässt sich nichts übernehmen.
-  const { hostApp } = session
-  const words = m().environment.stop
-  return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
-}
+export { stopOption } from '../sessions/session-actions'
 
 /** Die neue Session ohne ID: ihr Start, ihr Aufbau und ihr Fehler (`stores/new-session.ts`). */
 export interface NewSessionState {
@@ -330,6 +319,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * führt `show` dorthin.
    */
   function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
+    if (session.kind === 'native') return
     const running = runsInBackground(session.location)
     if (!running && !renamed) return
     if (running) add(session.id)
@@ -459,11 +449,19 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
+  async function resumeNative(session: Session) {
+    const result = await api.native.resume(session.id).catch(() => undefined)
+    if (!result || 'reason' in result) notices.showNotice(m().sessionDialogs.newSession.native.resumeFailed)
+    await openSession(session)
+  }
+
   /**
    * Setzt eine beendete Session fort und zeigt sie im Vollbild. Scheitert das,
    * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
    */
   async function resume(sessionId: SessionId): Promise<void> {
+    const selected = known(sessionId)
+    if (selected?.kind === 'native') return resumeNative(selected)
     if (resuming.has(sessionId) || !startup.requireClaude()) return
     const stillWanted = newFocusIntent()
     resuming.add(sessionId)

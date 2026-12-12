@@ -48,6 +48,7 @@ export const SETTINGS = {
   sidebarCollapsed: v.optional(v.boolean(), false),
   /** Der zuletzt gewählte Reiter der Seitenleiste je Ordner (technik/144). */
   sidebarTabs: v.optional(perFolder(v.picklist(SIDEBAR_TABS)), () => ({})),
+  preferredSessionKind: v.optional(v.picklist(['terminal', 'native']), 'terminal'),
   /** Die Darstellung der Übersicht „Alle Sessions“. */
   sessionsLayout: v.optional(v.picklist(['cards', 'table']), 'cards'),
   /** Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49). */

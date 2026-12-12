@@ -106,10 +106,11 @@ export function tileOrigin(session: Pick<Session, 'origin' | 'location'>, provis
  * über dem Raster einmal für alle (Q4). `undefined`: nichts zu sagen.
  */
 export function tileSummary(
-  session: Pick<Session, 'location' | 'hostApp' | 'recentMessages'>
+  session: Pick<Session, 'kind' | 'location' | 'hostApp' | 'recentMessages'>
 ): { kind: 'elsewhere' | 'transcript'; note?: string; text: string } | undefined {
   const words = m().environment.tile
   const messages = session.recentMessages?.join('\n') ?? ''
+  if (session.kind === 'native') return { kind: 'transcript', text: messages }
   if (session.location === 'app') return { kind: 'elsewhere', note: words.otherWindow, text: messages }
   if (session.hostApp) return { kind: 'elsewhere', note: words.runsInHostApp(session.hostApp), text: messages }
   if (session.location === 'terminal') return { kind: 'elsewhere', note: words.inTerminal, text: messages }

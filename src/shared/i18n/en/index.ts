@@ -1,5 +1,8 @@
 /** Der englische Katalog. Fehlt ein Eintrag aus `de`, scheitert die Typprüfung. */
 import type { Messages } from '../de'
+import { nativeReferences } from './native-references'
+import { nativeOptions } from './native-options'
+import { nativeChat } from './native-chat'
 import { dialogs } from './dialogs'
 import { environment } from './environment'
 import { failures } from './failures'
@@ -17,6 +20,9 @@ import { workflow } from './workflow'
 import { workspace } from './workspace'
 
 export const en: Messages = {
+  nativeReferences,
+  nativeOptions,
+  nativeChat,
   language,
   status,
   start,
@@ -31,5 +37,15 @@ export const en: Messages = {
   setup,
   inbox,
   inboxProfile,
-  sidebar
+  sidebar,
+  nativeDecision: {
+    command: 'Run command?',
+    file: 'Allow file change?',
+    question: 'Question',
+    approve: 'Allow once',
+    deny: 'Decline',
+    reply: 'Reply',
+    waiting: 'Waiting for confirmation…',
+    failed: 'Response unconfirmed. Check the run.'
+  }
 }

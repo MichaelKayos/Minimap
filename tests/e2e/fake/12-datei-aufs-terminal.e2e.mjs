@@ -286,7 +286,7 @@ nordlicht(({ openProject }) => {
         await expect(form).toBeVisible()
         await expect(find('textarea', form)).toHaveValue(/^\/research @README\.md\n\n/)
         await expect(find('.caption=Startordner', form)).toBeVisible()
-        await expect(findAll('select', form).nth(0)).toBeVisible()
+        await expect(form.getByRole('combobox', { name: 'Modell', exact: true })).toBeVisible()
         await keys(Key.Escape)
         await expect(form).not.toBeAttached()
 

@@ -271,6 +271,8 @@ it('öffnet den Workspace-Umschalter aus einem Feld vor dessen Tastaturbehandlun
   expect(switcher.anchor).toEqual({ origin: opener, element: heading, align: 'start' })
   expect(keyboard.defaultPrevented).toBe(true)
   expect(fieldHandler).not.toHaveBeenCalled()
+  // Der Umschalter lädt erst mit dem ersten Öffnen im Workspace.
+  await vi.dynamicImportSettled()
   const search = await vi.waitFor(() => {
     const field = document.querySelector<HTMLInputElement>('.workspace-picker input[type="search"]')
     expect(field).not.toBeNull()

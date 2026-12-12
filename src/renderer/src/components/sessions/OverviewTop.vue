@@ -5,7 +5,7 @@
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
-import { computed, useTemplateRef } from 'vue'
+import { ref, computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { miniature, MINIATURE } from '../../frame/layout-memory'
@@ -14,6 +14,7 @@ import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
 import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
 import AppIcon from '../ui/AppIcon.vue'
+import SessionPreferences from '../dialogs/SessionPreferences.vue'
 import StatusCounts from './StatusCounts.vue'
 import type { SimplePage } from '../../frame/pages'
 
@@ -35,6 +36,7 @@ const settings = useSettingsStore()
 const view = useViewStore()
 const switcher = useWorkspaceSwitcherStore()
 const t = useMessages()
+const preferences = ref(false)
 const heading = useTemplateRef('heading')
 
 const ended = computed(() => store.ended?.length ?? 0)
@@ -112,6 +114,16 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         @toggle="(status) => emit('toggle', status)"
         @show-all="emit('showAll')"
       />
+      <button
+        type="button"
+        class="button quiet preferences"
+        :aria-label="t.sessionDialogs.newSession.native.settings"
+        :title="t.sessionDialogs.newSession.native.preference"
+        @click="preferences = true"
+      >
+        <AppIcon name="settings" />
+      </button>
+      <SessionPreferences v-if="preferences" @close="preferences = false" />
       <div class="view-switch segmented" role="group" :aria-label="t.environment.view.sessionsLayout.label">
         <button type="button" :aria-pressed="!tableMode" @click="settings.set('sessionsLayout', 'cards')">
           <AppIcon name="cards" class="small" /> {{ t.environment.view.sessionsLayout.cards }}

@@ -123,11 +123,11 @@ describe('SessionPicker', () => {
     const cards = wrapper.findAll('article.card')
     expect(cards).toHaveLength(6)
     expect(cards.slice(0, 2).map((card) => [card.attributes('data-new'), card.text()])).toEqual([
-      ['session', 'Neue Session'],
+      ['session', 'Neue Terminal-Session'],
       ['shell', 'Neues Terminal']
     ])
     expect(cards.slice(0, 2).every((card) => card.find('svg').exists() && !card.find('.facts').exists())).toBe(true)
-    expect(newCard(wrapper, 'session').attributes('title')).toBe('Neue Session')
+    expect(newCard(wrapper, 'session').attributes('title')).toBe('Neue Terminal-Session')
     expect(newCard(wrapper, 'shell').attributes('draggable')).toBe('true')
     wrapper.unmount()
   })
@@ -189,7 +189,7 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('ohne Claude Code ist „Neue Session“ gesperrt wie im Raster, „Neues Terminal“ bleibt an', async () => {
+  it('ohne Claude Code ist „Neue Session“ gesperrt, „Neues Terminal“ bleibt an', async () => {
     const { wrapper, api } = mountPicker(sessions, { claude: failed })
     useStartupStore().follow()
     await flushPromises()

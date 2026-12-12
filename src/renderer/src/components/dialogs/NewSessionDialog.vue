@@ -31,6 +31,9 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
+import { useSettingsStore } from '../../stores/settings'
+import NewAgentOptions from './NewAgentOptions.vue'
+import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
@@ -43,6 +46,9 @@ import { useNewSessionWorktree } from '../../composables/use-new-session-worktre
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
+const kind = ref(useSettingsStore().values.preferredSessionKind)
+const agent = useTemplateRef('agent')
+const native = computed(() => kind.value === 'native')
 const folderSearch = useTemplateRef('folderSearch')
 const linkSearch = useTemplateRef('linkSearch')
 
@@ -81,7 +87,11 @@ const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 // Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
-const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(props.preset, input)
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(
+  props.preset,
+  input,
+  native
+)
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -119,15 +129,11 @@ onMounted(() => {
 
 /** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
 const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
-const summaryLabels = computed(() => t.value.sessionDialogs.newSession.summaryLabels)
-const summaryToggle = computed(() =>
-  optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
-)
 /** Die gewählte Berechtigung mit ihrer Erklärung für die Zeile unter der Auswahl. */
 const pickedMode = computed(() => options.value.permissionModes.find((option) => option.value === input.permissionMode))
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
 /** Starten erst, wenn die Vorgaben gelesen sind und Claude Code bereitsteht. */
-const startBlocked = computed(() => !ready.value || !!startup.sessionBlock)
+const startBlocked = computed(() => (native.value ? !agent.value?.canStart : !ready.value || !!startup.sessionBlock))
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
@@ -151,7 +157,17 @@ async function reset(): Promise<void> {
     .catch((error: unknown) => (failure.value = readableError(error)))
 }
 
+async function startAgent() {
+  if (!agent.value || !agent.value.canStart || linkSearch.value?.settle() === false) return
+  const started = await agent.value.start(input.name, input.prompt)
+  if (started && agent.value)
+    useNewSessionStore().showAgent(started, ticketLinkFor(props.preset, moveTicket.value, link.value))
+}
 function submit(): void {
+  if (native.value) {
+    void startAgent()
+    return
+  }
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
     return
   }
@@ -162,6 +178,15 @@ function submit(): void {
     ticketLinkFor(props.preset, moveTicket.value, link.value)
   )
 }
+
+const terminalFailure = computed(() => (native.value ? undefined : failure.value))
+const showReset = computed(() => !native.value && changed.value)
+const locked = computed(() => agent.value?.locked ?? false)
+const startLabel = computed(() => {
+  const labels = t.value.sessionDialogs.newSession
+  return agent.value?.accepted ? labels.native.openSession : labels.start
+})
+const startHint = computed(() => (native.value ? undefined : startup.sessionBlockText))
 
 function keydown(event: KeyboardEvent): void {
   const { matches, start } = isStartShortcut(event, shortcut.modifier)
@@ -180,6 +205,7 @@ function keydown(event: KeyboardEvent): void {
   <ModalDialog
     class="modal-dialog form-dialog new-session-dialog"
     aria-labelledby="new-session-title"
+    return-focus
     @close="$emit('cancel')"
     @keydown="keydown"
   >
@@ -202,9 +228,9 @@ function keydown(event: KeyboardEvent): void {
     </header>
     <div class="fields">
       <TicketPreset v-if="preset?.ticket" :ticket="preset.ticket" />
-      <div v-if="failure" class="failure" role="alert">
-        {{ failure.text }}
-        <ErrorDetails :error="failure" />
+      <div v-if="terminalFailure" class="failure" role="alert">
+        {{ terminalFailure.text }}
+        <ErrorDetails :error="terminalFailure" />
       </div>
 
       <!-- Immer: erst Name und Auftrag, dann ein Trenner, dann Modell, Rechte und zuletzt der Startordner. -->
@@ -212,14 +238,14 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption"
           >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <input v-model="input.name" type="text" autocomplete="off" />
+        <input v-model="input.name" :readonly="locked" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
         <span class="caption"
           >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
+        <textarea v-model="input.prompt" :readonly="locked" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
 
       <div v-if="linkField" class="field">
@@ -237,48 +263,47 @@ function keydown(event: KeyboardEvent): void {
 
       <hr class="divider" />
 
-      <button
-        v-if="preset?.ticket"
-        type="button"
-        class="options-summary"
-        aria-controls="new-session-options"
-        :aria-expanded="optionsOpen"
-        @click="optionsOpen = !optionsOpen"
-      >
-        <span
-          v-for="item in optionSummary"
-          :key="item.key"
-          class="summary-item"
-          :class="{ danger: item.key === 'permissionMode' && bypass }"
-        >
-          <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
-          <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{ item.value }}</span
-          >{{ ' ' }}</span
-        >
-        <span class="summary-toggle">{{ summaryToggle }}</span>
-      </button>
+      <h2>{{ t.sessionDialogs.newSession.native.options }}</h2>
+      <label class="field">
+        <span class="caption">{{ t.sessionDialogs.newSession.native.kind }}</span>
+        <select v-model="kind" class="session-kind" :disabled="locked">
+          <option value="native">{{ t.sessionDialogs.newSession.native.native }}</option>
+          <option value="terminal">{{ t.sessionDialogs.newSession.native.terminal }}</option>
+        </select>
+      </label>
+      <NewAgentOptions v-if="native" ref="agent" :initial-folder="worktreeChoice" />
+      <template v-else>
+        <p v-if="startHint" class="hint" role="status">
+          {{ startHint }} · {{ t.sessionDialogs.newSession.native.alternative }}
+        </p>
+        <NewSessionSummary
+          v-if="preset?.ticket"
+          v-model="optionsOpen"
+          :option-summary="optionSummary"
+          :bypass="bypass"
+        />
+        <NewSessionSettings
+          v-show="optionsOpen"
+          v-model:model="input.model"
+          v-model:effort="input.effort"
+          v-model:permission-mode="input.permissionMode"
+          :options="options"
+          :picked-mode="pickedMode"
+          :bypass="bypass"
+        />
 
-      <NewSessionSettings
-        v-show="optionsOpen"
-        v-model:model="input.model"
-        v-model:effort="input.effort"
-        v-model:permission-mode="input.permissionMode"
-        :options="options"
-        :picked-mode="pickedMode"
-        :bypass="bypass"
-      />
+        <div class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
+          <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
+        </div>
 
-      <div class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
-        <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
-      </div>
-
-      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
-      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
+        <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+        <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
+      </template>
     </div>
 
     <div class="actions">
-      <template v-if="changed">
+      <template v-if="showReset">
         <button
           type="button"
           class="button quiet reset"
@@ -293,14 +318,9 @@ function keydown(event: KeyboardEvent): void {
       <button type="button" class="button quiet" @click="$emit('cancel')">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button
-        type="button"
-        class="button primary start"
-        :disabled="startBlocked"
-        :title="startup.sessionBlockText"
-        @click="submit"
-      >
-        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
+      <button type="button" class="button primary start" :disabled="startBlocked" :title="startHint" @click="submit">
+        {{ startLabel }}
+        <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>
   </ModalDialog>
@@ -310,7 +330,7 @@ function keydown(event: KeyboardEvent): void {
 /* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
-  overflow: auto;
+  overflow: hidden;
 }
 
 .new-session-dialog[open] {
@@ -321,8 +341,9 @@ function keydown(event: KeyboardEvent): void {
 .fields {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  gap: 11px;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
   padding: 14px 16px;
 }
 
@@ -334,52 +355,6 @@ function keydown(event: KeyboardEvent): void {
 .subtitle {
   margin: 2px 0 0;
   font-weight: 600;
-}
-
-/* Die eingeklappte Wahl: eine Zeile, die sich wie ein Feld liest und aufklappt. */
-.options-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 18px;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.options-summary:hover {
-  border-color: var(--line-hover);
-}
-
-.options-summary:focus-visible {
-  outline-offset: 1px;
-}
-
-/* Je Einstellung Name und Wahl nebeneinander: „Modell Standard“. */
-.summary-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.summary-item.danger .summary-value {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.summary-toggle {
-  margin-left: auto;
-  color: var(--accent);
-  font-size: var(--text-s);
 }
 
 .move-ticket {

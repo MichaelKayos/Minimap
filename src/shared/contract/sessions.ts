@@ -34,40 +34,45 @@ const menuEntries = schemaOf<SessionMenuEntry[]>()(
   )
 )
 
+const uuid = v.pipe(v.string(), v.uuid())
 const status = v.picklist(sessionStatuses)
 
 const session = schemaOf<Session>()(
-  v.object({
-    id: sessionId,
-    cwd: v.string(),
-    worktree: v.optional(v.string()),
-    worktreeRemoved: v.optional(v.literal(true)),
-    lastActivity: v.number(),
-    archived: v.boolean(),
-    status: v.optional(status),
-    location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
-    origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
-    hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
-    waitingFor: v.optional(v.string()),
-    replaces: v.optional(v.array(sessionId)),
-    startedFrom: v.optional(sessionId),
-    title: v.optional(v.string()),
-    model: v.optional(v.string()),
-    lastMessage: v.optional(v.string()),
-    recentMessages: v.optional(v.array(v.string())),
-    subagents: v.optional(
-      v.array(
-        v.object({
-          id: v.string(),
-          name: v.string(),
-          status: v.picklist(['running', 'finished', 'unknown'])
-        })
+  v.pipe(
+    v.object({
+      kind: v.optional(v.picklist(['terminal', 'native'])),
+      id: sessionId,
+      cwd: v.string(),
+      worktree: v.optional(v.string()),
+      worktreeRemoved: v.optional(v.literal(true)),
+      lastActivity: v.number(),
+      archived: v.boolean(),
+      status: v.optional(status),
+      location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
+      origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
+      hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
+      waitingFor: v.optional(v.string()),
+      replaces: v.optional(v.array(sessionId)),
+      startedFrom: v.optional(sessionId),
+      title: v.optional(v.string()),
+      model: v.optional(v.string()),
+      lastMessage: v.optional(v.string()),
+      recentMessages: v.optional(v.array(v.string())),
+      subagents: v.optional(
+        v.array(
+          v.object({
+            id: v.string(),
+            name: v.string(),
+            status: v.picklist(['running', 'finished', 'unknown'])
+          })
+        )
       )
-    )
-  })
+    }),
+    v.check((item) => item.kind !== 'native' || v.is(uuid, item.id))
+  )
 )
 
-const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
+export const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
 
 export const sessionHistorySchema = schemaOf<HistoryEntry[]>()(
   v.array(

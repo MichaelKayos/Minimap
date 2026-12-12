@@ -9,6 +9,7 @@ import { environments } from './environments'
 import { explorer } from './explorer'
 import { git } from './git'
 import { inbox } from './inbox'
+import { native } from './native'
 import { newSession } from './new-session'
 import { preview } from './preview'
 import { search } from './search'
@@ -23,6 +24,7 @@ export const contract = {
   app,
   environments,
   sessions,
+  native,
   newSession,
   terminal,
   shell,
