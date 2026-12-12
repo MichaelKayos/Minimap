@@ -20,6 +20,16 @@ const failed = ref(false)
 const locked = computed(() => sent.value || expired.value)
 const question = computed(() => request.value?.kind === 'question')
 const choices = computed(() => (question.value ? request.value?.choices : undefined))
+const primary = computed(() => {
+  if (question.value) return { decision: 'reply' as const, disabled: locked.value || !text.value.trim() }
+  if (active.value?.config.profile === 'approval') return { decision: 'approve' as const, disabled: locked.value }
+  return undefined
+})
+const details = computed(() => {
+  const config = active.value?.config
+  const labels = t.value.nativeOptions
+  return config ? [config.model, config.effort ?? labels.unknown, labels.profiles[config.profile]].join(' · ') : ''
+})
 const status = computed(() => {
   if (expired.value) return t.value.nativeOptions.expired
   if (!sent.value) return ''
@@ -76,10 +86,7 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
   >
     <strong>{{ t.nativeDecision[request.kind] }}</strong>
     <div class="folder">{{ active.config.cwd }}</div>
-    <div>
-      {{ active.config.model }} · {{ active.config.effort ?? t.nativeOptions.unknown }} ·
-      {{ t.nativeOptions.profiles[active.config.profile] }}
-    </div>
+    <div>{{ details }}</div>
     <pre>{{ request.subject }}</pre>
     <span v-if="!question">{{ t.nativeOptions.single }}</span>
     <select v-if="choices" v-model="text" :aria-label="t.nativeDecision.reply" :disabled="locked">
@@ -99,22 +106,13 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
         {{ t.nativeDecision.deny }}
       </button>
       <button
-        v-if="question"
+        v-if="primary"
         type="button"
         class="button primary"
-        :disabled="locked || !text.trim()"
-        @click="decide('reply')"
+        :disabled="primary.disabled"
+        @click="decide(primary.decision)"
       >
-        {{ t.nativeDecision.reply }}
-      </button>
-      <button
-        v-else-if="active.config.profile === 'approval'"
-        type="button"
-        class="button primary"
-        :disabled="locked"
-        @click="decide('approve')"
-      >
-        {{ t.nativeDecision.approve }}
+        {{ t.nativeDecision[primary.decision] }}
       </button>
     </div>
   </section>
