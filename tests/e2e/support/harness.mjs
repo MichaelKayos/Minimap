@@ -22,7 +22,7 @@ const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 const real = stage === 'real' || stage === 'latenz'
 
 /** Wie bisher `waitforTimeout`: so lange warten Selektoren und `waitUntil`. */
-export const defaultTimeout = 10_000
+const defaultTimeout = 10_000
 
 // ---------------------------------------------------------------------------
 // App und Fenster

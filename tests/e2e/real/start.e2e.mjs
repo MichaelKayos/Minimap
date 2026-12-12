@@ -90,8 +90,9 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
     })
     expect(await terminalText()).toContain('Nachgebaut')
 
-    // Das erste Bild kann vor dem Fokuswechsel aus den Startschritten eintreffen.
-    await expect(find('.fullscreen:not(.hidden) .host .xterm-helper-textarea')).toBeFocused()
+    // Vor der Freigabe übergibt die App vorgetippte Zeichen als Bracketed Paste.
+    // Erst danach kommt „hallo“ als zusammenhängende normale Eingabe an.
+    await expect(find('.fullscreen:not(.hidden) .host:not(.waiting) .xterm-helper-textarea')).toBeFocused()
     await keys('hallo')
     const input = join(claudeDir, `fake-input-${attachId}`)
     await waitUntil(async () => (await readFile(input, 'utf8').catch(() => '')).includes('hallo'), {
