@@ -1,0 +1,197 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import type { SessionId } from '../../../../shared/brands'
+import type { NativeReview } from '../../../../shared/sessions/native-review'
+import type { NativeDraft } from '../../../../shared/contract/native'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { useDomEvent } from '../../composables/use-dom-event'
+import { lineTop, placementOf } from '../../preview/line-target'
+import { useNativeReviews } from '../../stores/native-reviews'
+import FilePreviewCode from '../preview/FilePreviewCode.vue'
+
+const props = defineProps<{ sessionId: SessionId; sequence: number }>()
+const emit = defineEmits<{
+  close: []
+  reference: [input: Extract<NativeDraft['references'][number], { kind: 'review-line' }>]
+}>()
+const messages = useMessages()
+const t = computed(() => messages.value.nativeChat.review)
+const review = shallowRef<NativeReview>()
+const side = ref<'source' | 'diff' | 'patch'>('source')
+const line = ref(1)
+const loading = ref(false)
+const failed = ref(false)
+const store = useNativeReviews()
+const text = computed(() => review.value?.[side.value])
+const key = computed(() => JSON.stringify([props.sessionId, review.value?.entry, side.value]))
+const revision = computed(() =>
+  JSON.stringify([review.value?.version, side.value === 'diff' ? review.value?.base : null])
+)
+const check = computed(() => store.checked.get(key.value))
+const scroll = useTemplateRef('scroll')
+const back = useTemplateRef('back')
+const selected = computed(() => {
+  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return
+  const value = text.value.split('\n')[line.value - 1]
+  if (value !== undefined && value.length <= 4096) return value
+  return undefined
+})
+async function refresh() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const result = await api.native.review({ sessionId: props.sessionId, sequence: props.sequence })
+    failed.value = 'reason' in result
+    if ('value' in result) {
+      review.value = result.value
+      if (result.value[side.value] === null) side.value = 'source'
+    }
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
+function select() {
+  if (!scroll.value || selected.value === undefined) return
+  const spot = placementOf(text.value ?? '', { line: line.value })
+  scroll.value.scrollTop = Math.max(0, lineTop(spot.line) - scroll.value.clientHeight / 4)
+}
+function reference() {
+  const data = review.value
+  if (!data?.version || side.value === 'patch' || selected.value === undefined) return
+  emit('reference', {
+    kind: 'review-line',
+    entry: data.entry,
+    version: data.version,
+    line: line.value,
+    side: side.value,
+    text: selected.value,
+    sequence: props.sequence
+  })
+}
+watch(side, async () => {
+  line.value = 1
+  await nextTick()
+  scroll.value?.scrollTo(0, 0)
+})
+onMounted(() => {
+  back.value?.focus()
+  void refresh()
+})
+useDomEvent('window', 'focus', () => void refresh())
+</script>
+
+<template>
+  <aside class="review" :aria-label="t.title" @keydown.esc.stop="emit('close')">
+    <div class="bar">
+      <button ref="back" class="button" type="button" @click="emit('close')">{{ t.back }}</button>
+      <strong>{{ review?.entry }}</strong>
+      <button class="button refresh" type="button" :disabled="loading" @click="refresh">{{ t.refresh }}</button>
+    </div>
+    <p v-if="failed" role="alert">{{ t.unavailable }}</p>
+    <template v-else-if="review">
+      <p>{{ review.cwd }}</p>
+      <div class="bar">
+        <button
+          v-for="mode in ['source', 'diff', 'patch'] as const"
+          :key="mode"
+          type="button"
+          :class="['button', mode]"
+          :aria-pressed="side === mode"
+          :disabled="mode !== 'source' && review[mode] === null"
+          @click="side = mode"
+        >
+          {{ t[mode] }}
+        </button>
+      </div>
+      <p v-if="side === 'patch'">{{ review.partial ? t.partial : t.patchBasis }}</p>
+      <p v-else-if="side === 'diff'">{{ t.base }} {{ review.base }} · {{ t.scope }}</p>
+      <p v-else>{{ t[review.state] }} {{ review.version }}</p>
+      <p v-if="!review.base && side !== 'patch'">{{ t.noBase }}</p>
+      <div v-if="text != null" ref="scroll" class="scroll" tabindex="0">
+        <FilePreviewCode :text="text" :html="undefined" :editable="false" />
+      </div>
+      <div v-if="text && side !== 'patch' && review.version" class="bar">
+        <label
+          >{{ t.line }}
+          <input
+            v-model.number="line"
+            type="number"
+            min="1"
+            :max="text.split('\n').length"
+            @change="select"
+            @keydown.enter.prevent="select"
+        /></label>
+        <button class="button reference" type="button" :disabled="selected === undefined" @click="reference">
+          {{ t.reference }}
+        </button>
+        <button
+          class="button mark"
+          type="button"
+          :aria-pressed="check === revision"
+          @click="store.checked.set(key, revision)"
+        >
+          {{ check === revision ? t.checked : t.mark }}
+        </button>
+        <span v-if="check && check !== revision" role="status">{{ t.stale }}</span>
+      </div>
+    </template>
+  </aside>
+</template>
+
+<style scoped>
+.review {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  font-size: var(--text-m);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 8ch;
+}
+p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: var(--line-accent);
+}
+.scroll {
+  flex: 1;
+  min-height: 6rem;
+  overflow: auto;
+  background: var(--base);
+  user-select: text;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.scroll :deep(.numbered) {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+input {
+  width: 7ch;
+}
+</style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { SessionId } from '../../../../shared/brands'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
@@ -13,18 +13,52 @@ import { useTerminalsStore } from '../../stores/terminals'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import NativeDecision from './NativeDecision.vue'
+import NativeContext from './NativeContext.vue'
+import NativeOptions from './NativeOptions.vue'
 import NativeActivity from './NativeActivity.vue'
+import NativeReview from './NativeReview.vue'
+import type { NativeDraft } from '../../../../shared/contract/native'
 
-const props = defineProps<{ sessionId: SessionId; title: string; pane?: PaneId }>()
+const props = defineProps<{ sessionId: SessionId; title: string; cwd?: string; pane?: PaneId }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
 const view = useViewStore()
 const terminals = useTerminalsStore()
 const handle = usePaneHandle(() => props.pane)
-const { snapshot, draft, status, rows, texts, disconnected, refused, canSend, busy, submit, resume, interrupt, retry } =
-  useNativeChat(props.sessionId)
+const {
+  snapshot,
+  draft,
+  capabilities,
+  profileRefused,
+  status,
+  rows,
+  texts,
+  disconnected,
+  refused,
+  canSend,
+  busy,
+  submit,
+  interrupt,
+  resume,
+  retry
+} = useNativeChat(props.sessionId)
+const pointerFocus = ref(false)
 const field = useTemplateRef('field')
 const history = useTemplateRef('history')
+const reviewing = ref<number>()
+let returnTo: HTMLElement | undefined
+function inspect(sequence: number, trigger: HTMLElement) {
+  returnTo = trigger
+  reviewing.value = sequence
+}
+async function leaveReview(line?: NativeDraft['references'][number]) {
+  if (line && draft.references.length < 49) draft.references.push(line)
+  reviewing.value = undefined
+  await nextTick()
+  if (line) field.value?.focus()
+  else if (returnTo?.isConnected) returnTo.focus()
+  else history.value?.focus()
+}
 const atEnd = ref(true)
 const copied = ref<string>()
 const copyFailed = ref(false)
@@ -62,13 +96,14 @@ async function copy(id: string, text: string) {
 }
 </script>
 <template>
-  <section class="native-chat">
+  <section class="native-chat" :class="{ inspecting: reviewing !== undefined }">
     <header v-bind="handle">
       <h1 class="truncate" :title="title">{{ title }}</h1>
       <span class="truncate">{{ messages.sessionDialogs.newSession.native.native }}</span>
       <span class="state" role="status" :class="statusClass(status)">{{
         status ? messages.status.session[status] : t.loading
       }}</span>
+      <NativeContext v-if="snapshot" :snapshot="snapshot" :draft="draft" :cwd="cwd" />
       <MaximizeButton :pane="pane" />
       <PaneCloseButton :pane="pane" :show-close="view.isSplit" @close="terminals.closePane(pane)" />
     </header>
@@ -76,7 +111,7 @@ async function copy(id: string, text: string) {
       <div class="column transcript">
         <p v-if="!rows.length && status === 'free'" class="empty">{{ t.empty }}</p>
         <template v-for="row in rows" :key="row.id">
-          <NativeActivity v-if="row.kind === 'event'" :event="row.event" />
+          <NativeActivity v-if="row.kind === 'event'" :event="row.event" @review="inspect" />
           <article
             v-else-if="texts.has(row.id)"
             :class="row.kind"
@@ -97,14 +132,14 @@ async function copy(id: string, text: string) {
       <div class="column">
         <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
         <div v-if="disconnected || refused" class="notice" role="alert">
-          {{ disconnected ? t.error : t.refused }}
+          {{ disconnected ? t.error : profileRefused ? messages.nativeOptions.denied : t.refused }}
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
         <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
           {{ messages.sessionDialogs.resume.resume }}
         </button>
-        <NativeDecision v-if="snapshot?.phase === 'active' && snapshot.pending.length" :snapshot="snapshot" />
+        <NativeDecision v-if="snapshot?.phase === 'active'" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">
             <span class="truncate">{{ draft.quote }}</span>
@@ -117,10 +152,18 @@ async function copy(id: string, text: string) {
             :placeholder="t.placeholder"
             rows="2"
             maxlength="100000"
+            :class="{ pointer: pointerFocus }"
+            @pointerdown="pointerFocus = true"
+            @blur="pointerFocus = false"
             @keydown.enter="enter"
           />
           <div class="actions">
-            <span class="truncate">{{ draft.options?.model }}</span>
+            <NativeOptions
+              v-if="snapshot && draft.options && capabilities"
+              v-model="draft.options"
+              :capabilities="capabilities"
+              :snapshot="snapshot"
+            />
             <button
               v-if="snapshot?.phase === 'active'"
               type="button"
@@ -137,6 +180,14 @@ async function copy(id: string, text: string) {
         </form>
       </div>
     </footer>
+    <NativeReview
+      v-if="reviewing !== undefined"
+      :key="reviewing"
+      :session-id="sessionId"
+      :sequence="reviewing"
+      @close="leaveReview()"
+      @reference="leaveReview"
+    />
   </section>
 </template>
 <style scoped>
@@ -145,6 +196,39 @@ async function copy(id: string, text: string) {
   flex-direction: column;
   min-width: 0;
   container-type: inline-size;
+  position: relative;
+}
+.native-chat.inspecting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.inspecting header,
+.inspecting .history,
+.inspecting footer {
+  grid-column: 1;
+}
+.inspecting footer {
+  max-height: 45vh;
+}
+.inspecting .review {
+  grid-column: 2;
+  grid-row: 1/4;
+}
+@container (max-width:750px) {
+  .inspecting .review {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .inspecting header,
+  .inspecting .history,
+  .inspecting footer {
+    grid-column: 1/3;
+    visibility: hidden;
+  }
 }
 header,
 .actions,
@@ -219,8 +303,14 @@ p {
   justify-content: flex-end;
 }
 .tools {
+  transition: opacity 140ms ease;
   gap: 2px;
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tools {
+    transition: none;
+  }
 }
 article:is(:hover, :focus-within) .tools {
   opacity: 1;
@@ -253,8 +343,8 @@ form {
   border-radius: var(--radius-l);
   background: var(--inset);
 }
-form:focus-within {
-  border-color: var(--line-accent);
+textarea.pointer:focus {
+  outline: none;
 }
 textarea {
   display: block;
@@ -269,21 +359,19 @@ textarea {
   font: inherit;
 }
 textarea::placeholder,
-.actions span,
 .quote {
   color: var(--muted);
 }
 .actions {
   margin-top: 4px;
 }
-.actions span,
 .quote span {
   flex: 1;
   font-size: var(--text-m);
 }
 @container (max-width:340px) {
-  .actions span {
-    display: none;
+  .actions :deep(.native-options) {
+    flex-basis: 100%;
   }
   .actions,
   .quote,

@@ -6,6 +6,7 @@ import {
   nativeInterrupt,
   message as nativeMessage
 } from '../sessions/native-provider'
+import { nativeReview } from '../sessions/native-review'
 import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
 import { identifier, nativeReason, options, providerId, sequence, sessionId } from '../sessions/native-values'
 import { sessionList } from './sessions'
@@ -68,6 +69,11 @@ export const native = {
   interrupt: request('native.interrupt', { in: nativeInterrupt, out: accepted }),
   answer: request('native.answer', { in: nativeAnswer, out: accepted }),
   close: request('native.close', { in: sessionId, out: accepted }),
+  review: request('native.review', {
+    in: v.strictObject({ sessionId, sequence }),
+    out: reply(nativeReview),
+    reads: true
+  }),
   snapshot: request('native.snapshot', { in: sessionId, out: current, reads: true }),
   replay: request('native.replay', {
     in: v.strictObject({ sessionId, after: sequence }),
