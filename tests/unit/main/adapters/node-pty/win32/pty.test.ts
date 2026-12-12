@@ -208,7 +208,7 @@ describe('Höchstens fünf Neustarts in fünf Minuten (terminal/39)', () => {
     expect(forks).toHaveLength(before + 5)
   }
 
-  it('stoppt bis zum bewussten Verbinden, auch bei neuen Terminals, und zählt dann von vorn', async () => {
+  it('bleibt auch für spätere Terminals aus und belegt nur für sie den ausgebliebenen Start', async () => {
     restartFive()
     const lost = vi.fn()
     spawn().onExit(lost)
@@ -225,6 +225,11 @@ describe('Höchstens fünf Neustarts in fünf Minuten (terminal/39)', () => {
     await expect(refused.started).resolves.toBe(false)
     expect(end).toHaveBeenCalledExactlyOnceWith(blocked, 'never-started')
     expect(forks).toHaveLength(6)
+  })
+
+  it('zählt nach „Neu verbinden“ sofort von vorn, auch bei Doppelklick', () => {
+    restartFive()
+    crash()
     port.reconnect?.()
     port.reconnect?.()
     expect(forks).toHaveLength(7)
