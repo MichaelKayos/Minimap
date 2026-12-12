@@ -120,3 +120,14 @@ it('verweigert den gleichnamigen Dateipfad im anderen Worktree', async () => {
   expect(wrapper.find('.remove-reference').exists()).toBe(false)
   expect(wrapper.get('[role=alert]').text()).toContain('anderen Arbeitsordner')
 })
+
+it('lädt den Skill-Katalog nach einem Fehler beim nächsten Öffnen erneut', async () => {
+  const { wrapper, api } = await setup()
+  api.native.skills.mockResolvedValueOnce({ reason: 'connection-lost' })
+  await wrapper.get('.skills').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toContain('nicht verfügbar')
+  await wrapper.get('.skills').trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('[role=option]')).toHaveLength(2)
+})

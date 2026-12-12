@@ -21,6 +21,12 @@ const origin = computed(() => {
   }
   return sources[tool.value?.provenance ?? 'unknown']
 })
+const summary = computed(() => {
+  const item = tool.value
+  if (!item) return ''
+  const label = item.action === 'file' ? origin.value : undefined
+  return [t.value.tool[item.action], item.target, label, t.value.activity[item.status]].filter(Boolean).join(' · ')
+})
 const facts = computed(() => {
   const item = tool.value
   if (!item) return []
@@ -46,7 +52,7 @@ const notice = computed(() => {
 </script>
 <template>
   <details v-if="tool">
-    <summary>{{ t.tool[tool.action] }} · {{ tool.target }} · {{ t.activity[tool.status] }}</summary>
+    <summary>{{ summary }}</summary>
     <p v-for="(fact, index) in facts" :key="index">{{ fact }}</p>
     <button v-if="tool.action === 'file' && tool.target" class="button" type="button" @click="open">
       {{ t.review.title }}
@@ -54,7 +60,7 @@ const notice = computed(() => {
     <pre v-if="tool.output">{{ tool.output.text }}</pre>
 
     <template v-if="tool.diff">
-      <p>{{ origin }}</p>
+      <p v-if="tool.action !== 'file'">{{ origin }}</p>
       <pre>{{ tool.diff.text }}</pre>
     </template>
   </details>

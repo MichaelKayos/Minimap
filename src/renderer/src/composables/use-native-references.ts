@@ -29,7 +29,7 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     const items = value.tab === 'files' ? files.value : skills.value
     return items?.filter((item) => item.toLowerCase().includes(value.filter.toLowerCase())).slice(0, 50) ?? []
   })
-  const loading = computed(() => (query.value?.tab === 'files' ? !files.value : !skills.value))
+  const loading = computed(() => !problem.value && (query.value?.tab === 'files' ? !files.value : !skills.value))
   const pending = new Set<Tab>()
   async function load(tab: Tab) {
     const list = tab === 'files' ? files : skills
@@ -37,10 +37,10 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     pending.add(tab)
     try {
       const result = await (tab === 'files' ? api.native.files(props.sessionId) : api.native.skills(props.sessionId))
-      list.value = 'value' in result ? result.value : []
+      list.value = 'value' in result ? result.value : undefined
       if ('reason' in result) problem.value = 'unsupported'
     } catch {
-      list.value = []
+      list.value = undefined
       problem.value = 'unsupported'
     } finally {
       pending.delete(tab)
@@ -121,21 +121,25 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     }
     attachments.push(item)
   }
+  function explorerFile(data: DataTransfer) {
+    if (!props.cwd || props.cwd !== environment.environment?.path) {
+      problem.value = 'worktree'
+      return
+    }
+    const path = droppedPath(data)
+    if (!path || props.capabilities?.features.references !== 'confirmed') problem.value = 'unsupported'
+    else if (!file(path)) problem.value ??= 'limit'
+  }
   function drop(event: DragEvent) {
     const data = event.dataTransfer
     if (!data || !props.activePane) return
     show()
-    if (isFileDrag(data)) {
-      if (!props.cwd || props.cwd !== environment.environment?.path) {
-        problem.value = 'worktree'
-        return
-      }
-      const path = droppedPath(data)
-      if (!path || props.capabilities?.features.references !== 'confirmed') problem.value = 'unsupported'
-      else if (!file(path)) problem.value ??= 'limit'
-    } else if (props.capabilities?.features.attachments === 'confirmed') {
-      for (const item of Array.from(data.files)) attach(item)
-    } else problem.value = 'unsupported'
+    if (isFileDrag(data)) return explorerFile(data)
+    if (props.capabilities?.features.attachments !== 'confirmed') {
+      problem.value = 'unsupported'
+      return
+    }
+    for (const item of Array.from(data.files)) attach(item)
   }
   return { query, active, matches, loading, problem, open, update, choose, key, remove, drop, show }
 }

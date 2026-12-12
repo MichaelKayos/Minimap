@@ -159,3 +159,43 @@ it('zeigt den Kontowechsel beim Fortsetzen und bewahrt den Verlauf', async () =>
   expect(wrapper.text()).toContain('ursprünglichen Konto')
   expect(api.native.start).not.toHaveBeenCalled()
 })
+
+it('lädt beim Start in einem zweiten Fenster während der ersten Abfrage die Eingabe nach', async () => {
+  const snapshot = vi.fn().mockResolvedValueOnce({ value: initial }).mockResolvedValue({ value: running })
+  const { wrapper, api } = mountWithApp(NativeChat, {
+    props: { sessionId: initial.snapshot.sessionId, title: 'Test' },
+    api: {
+      native: {
+        snapshot,
+        capabilities: vi.fn().mockResolvedValue({
+          value: {
+            version: '1',
+            profiles: ['read-only'],
+            models: [{ id: 'm', efforts: [], defaultEffort: null }],
+            features: {}
+          }
+        })
+      }
+    }
+  })
+  mounts.push(wrapper)
+  api.emitFor('native.updated', sessionId, v.parse(nativeEvent, started))
+  api.emitFor('native.updated', sessionId, v.parse(nativeEvent, delta))
+  await flushPromises()
+  expect(snapshot).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).toContain('Hallo')
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
+it('kennzeichnet auch einen gespeicherten Dateivorschlag ohne Patch im eingeklappten Verlauf', async () => {
+  const { wrapper, api } = await open(running)
+  api.emitFor(
+    'native.updated',
+    sessionId,
+    v.parse(nativeEvent, {
+      ...tool,
+      tool: { action: 'file', actionId: 'proposal', provenance: 'proposal', target: 'a.ts', status: 'completed' }
+    })
+  )
+  await flushPromises()
+  expect(wrapper.get('summary').text()).toContain('Vorschlag')
+})

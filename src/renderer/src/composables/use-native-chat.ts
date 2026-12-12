@@ -51,21 +51,35 @@ function useConversation(sessionId: SessionId) {
     if (disposed || 'reason' in result) return false
     if ('snapshot' in result.value) reset(result.value)
     else if (!result.value.events.every(apply)) return false
-    return (snapshot.value?.sequence ?? 0) > after
+    return revision() > after
+  }
+  async function reload() {
+    const result = await api.native.snapshot(sessionId)
+    if ('reason' in result || disposed) return false
+    reset(result.value)
+    return true
+  }
+  const revision = () => snapshot.value?.sequence ?? 0
+  async function drain() {
+    // Ein Start zwischen Anmeldung und Snapshot braucht die Eingabe aus dem neueren Stand.
+    while (!disposed && backlog.length) {
+      const index = backlog.findIndex((event) => !apply(event))
+      if (index < 0) {
+        backlog.length = 0
+        return true
+      }
+      backlog.splice(0, index)
+      const before = revision()
+      if (!(await reload()) || revision() <= before) return false
+    }
+    return true
   }
   async function sync(after?: number) {
     if (loading || disposed) return
     loading = true
     try {
-      if (after === undefined || !(await replay(after))) {
-        const result = await api.native.snapshot(sessionId)
-        if ('reason' in result) {
-          disconnected.value = true
-          return
-        }
-        reset(result.value)
-      }
-      if (!disposed && !backlog.splice(0).every(apply)) disconnected.value = true
+      const loaded = (after !== undefined && (await replay(after))) || (await reload())
+      disconnected.value = !loaded || !(await drain())
     } catch {
       disconnected.value = true
     } finally {
@@ -78,7 +92,7 @@ function useConversation(sessionId: SessionId) {
     void sync(snapshot.value?.sequence)
   })
   const stopStatus = api.native.onResynced(sessionId, (state) => {
-    if (!disposed && state.sequence >= (snapshot.value?.sequence ?? 0)) snapshot.value = state
+    if (!disposed && state.sequence >= revision()) snapshot.value = state
   })
   onScopeDispose(() => {
     stopStatus()
@@ -168,8 +182,8 @@ export function useNativeChat(sessionId: SessionId) {
           ...(quote ? [{ kind: 'quote' as const, text: quote }] : [])
         ]
       })
-      reason.value = 'reason' in result ? result.reason : undefined
       if ('reason' in result) return rejected(result.reason, options)
+      reason.value = undefined
       refused.value = false
       draft.attachments = draft.attachments.filter((file) => !files.includes(file))
       draft.references = draft.references.filter((item) => !references.includes(item))

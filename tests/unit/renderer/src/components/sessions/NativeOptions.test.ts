@@ -44,7 +44,7 @@ const catalog = {
 }
 
 async function setup() {
-  const start = vi.fn().mockResolvedValue({ reason: 'busy' })
+  const start = vi.fn().mockResolvedValue({ reason: 'permission-required' })
   const result = mountWithApp(NativeChat, {
     attach: true,
     props: { sessionId: waiting.snapshot.sessionId, title: 'Test' },
