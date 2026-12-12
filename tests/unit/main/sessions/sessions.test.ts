@@ -15,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {
+it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Abgleich', async () => {
   vi.useFakeTimers()
   const { sessions, transcripts, archive, listAgents, changed } = sessionsWithFakes()
   // Startet die Abfrage des Status und die Wächter.
@@ -23,7 +23,7 @@ it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Ti
   await sessions.sessionOverviews()
   changed({ kind: 'append', sessionId: sid('s1') })
   await vi.advanceTimersByTimeAsync(0)
-  // Abfrage, Melden und Titel: drei Zeitgeber.
+  // Abfrage, Melden und Abgleich: drei Zeitgeber.
   expect(vi.getTimerCount()).toBe(3)
 
   sessions.dispose()
@@ -146,6 +146,29 @@ it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meld
     expect(sessionCwdsChanged).toHaveBeenCalledWith(environment.path)
     await sessions.pushNow()
     expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
+  } finally {
+    sessions.dispose()
+  }
+})
+
+it('liest nach dem ersten Durchgang des Wächters neu und verbindet die Fortsetzung in einem Unterordner', async () => {
+  const path = absolutePath(resolve('demo'))
+  const cwd = absolutePath(resolve(path, 'src'))
+  const old = sid('vorher')
+  const next = sid('nachher')
+  const first = { sessionId: old, cwd, summary: 'Titel', lastModified: 1 }
+  const more = { sessionId: next, cwd, summary: 'Weiter', lastModified: 2 }
+  const list = vi.fn(async () => [first]).mockResolvedValueOnce([])
+  const { sessions, changed, data, transcripts } = sessionsWithFakes(undefined, list)
+  try {
+    expect(await sessions.cwdInEnvironment(path, old)).toBeUndefined()
+    expect((await sessions.environmentSessions(path)).map(({ id }) => id)).toEqual([old])
+    transcripts.summaryOf = async (id) => (id === old ? { continuedIn: next } : {})
+    data.getSessionInfo = async (id) => (id === next ? more : first)
+    changed({ kind: 'append', sessionId: old })
+    changed({ kind: 'metadata', sessionId: next })
+    expect(await sessions.environmentSessions(path)).toMatchObject([{ id: next, replaces: [old] }])
+    expect(list).toHaveBeenCalledTimes(2)
   } finally {
     sessions.dispose()
   }
