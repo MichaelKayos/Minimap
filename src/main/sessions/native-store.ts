@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { name } from '../../shared/contract/values'
 import { conversation } from '../../shared/contract/native'
 import { cwd } from '../../shared/sessions/native-values'
 import { APP_FILES, type AppData } from '../ports/app-data'
@@ -7,6 +8,8 @@ import type { NativeReply } from '../ports/native-agent-provider'
 const entry = v.strictObject({
   kind: v.literal('native'),
   environment: cwd,
+  title: v.optional(name),
+  lastActivity: v.optional(v.number()),
   cwd,
   conversation
 })

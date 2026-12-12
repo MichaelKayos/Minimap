@@ -5,6 +5,7 @@ import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/nat
 import { sessionId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { AppData } from '../ports/app-data'
+import { nativeOverview } from './native-overview'
 import { NativeConversation } from './native-conversation'
 import { nativeStore, saveNative, type NativeEntry } from './native-store'
 
@@ -50,10 +51,18 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     if ('reason' in read) return read
     const value: Registry = new Map()
     for (const entry of read.value)
-      value.set(entry.conversation.snapshot.sessionId, new NativeConversation(restored(entry), provider, save))
+      value.set(
+        entry.conversation.snapshot.sessionId,
+        new NativeConversation(restored(entry), provider, save, overview.changed)
+      )
     loaded = { value }
     return loaded
   }
+
+  const overview = nativeOverview(() => {
+    const all = registry()
+    return 'reason' in all ? [] : Array.from(all.value.values(), (item) => item.entry)
+  }, save)
 
   function list(root: AbsolutePath): NativeReply<NativeSnapshot[]> {
     const all = registry()
@@ -91,7 +100,12 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
       return { reason: 'wrong-session' }
     }
     const conversation: Current = { snapshot, history: [] }
-    const item = new NativeConversation({ kind: 'native', environment: root, cwd: root, conversation }, provider, save)
+    const item = new NativeConversation(
+      { kind: 'native', environment: root, cwd: root, conversation, lastActivity: Date.now() },
+      provider,
+      save,
+      overview.changed
+    )
     item.attach(snapshot)
     all.value.set(id, item)
     const saved = save()
@@ -100,6 +114,7 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
       await provider.close(id)
       return saved
     }
+    overview.changed(root)
     return { value: conversation }
   }
 
@@ -108,6 +123,6 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     disposed = true
     if (loaded && 'value' in loaded) for (const item of loaded.value.values()) item.dispose()
   }
-  return { provider, list, find, open, dispose }
+  return { overview, provider, list, find, open, dispose }
 }
 export type NativeSessions = ReturnType<typeof createNativeSessions>

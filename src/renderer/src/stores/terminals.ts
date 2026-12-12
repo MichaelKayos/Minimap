@@ -28,7 +28,7 @@ import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {
-  return session.location === 'terminal' || session.location === 'nowhere'
+  return session.kind === 'native' || session.location === 'terminal' || session.location === 'nowhere'
 }
 
 /**
@@ -36,6 +36,7 @@ export function isReadOnly(session: Session): boolean {
  * `undefined`: Sie ist beendet oder ihr Ort unbekannt.
  */
 export function stopOption(session: Session): { blocked?: string } | undefined {
+  if (session.kind === 'native') return undefined
   if (runsInBackground(session.location)) return {}
   if (session.location !== 'terminal') return undefined
   // Aus diesen Programmen lässt sich nichts übernehmen.
@@ -326,6 +327,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * führt `show` dorthin.
    */
   function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
+    if (session.kind === 'native') return
     const running = runsInBackground(session.location)
     if (!running && !renamed) return
     if (running) add(session.id)
@@ -460,6 +462,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
    */
   async function resume(sessionId: SessionId): Promise<void> {
+    const selected = known(sessionId)
+    if (selected?.kind === 'native') {
+      await openSession(selected)
+      return
+    }
     if (resuming.has(sessionId) || !startup.requireClaude()) return
     const stillWanted = newFocusIntent()
     resuming.add(sessionId)

@@ -36,6 +36,7 @@ export function routeNative(
   registry: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf
 ) {
+  const overviews = new WindowPart<Disposable>()
   const follows = new WindowPart<ReturnType<typeof subscriptions>>()
   const rootOf = (page: Page) => (page.isDestroyed() ? undefined : registry.environmentOf(page)?.path)
   const allowed = (page: Page, id: ProviderId) => rootOf(page) && sessions.provider.id === id
@@ -87,6 +88,18 @@ export function routeNative(
     signOut: (id, page) => access(page, id, 'signOut'),
     cancelSignIn: (id, page) => access(page, id, 'cancelSignIn'),
     capabilities: (id, page) => (allowed(page, id) ? sessions.provider.capabilities() : missing),
+    overview: (_, page) => {
+      const root = rootOf(page)
+      if (!root) return { revision: 0, sessions: [] }
+      const scope = scopeOf(page)
+      overviews.of(scope, () =>
+        sessions.overview.follow(root, (list) => {
+          if (scope.alive && rootOf(page) === root) publish(page, native.overviewChanged, list)
+        })
+      )
+      return sessions.overview.list(root)
+    },
+    rename: ({ sessionId, name }, page) => within(page, (root) => sessions.overview.rename(root, sessionId, name)),
     list: (_, page) => within(page, sessions.list),
     open: (id, page) =>
       within(page, (root) => (sessions.provider.id === id ? sessions.open(root) : { reason: 'unsupported' })),

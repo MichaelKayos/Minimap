@@ -34,7 +34,14 @@ export class NativeConversation {
   private readonly provider: NativeAgentProvider
   private readonly save: Save
 
-  constructor(entry: NativeEntry, provider: NativeAgentProvider, save: Save) {
+  private readonly changed: (root: NativeEntry['environment']) => void
+  constructor(
+    entry: NativeEntry,
+    provider: NativeAgentProvider,
+    save: Save,
+    changed: (root: NativeEntry['environment']) => void
+  ) {
+    this.changed = changed
     this.entry = entry
     this.provider = provider
     this.save = save
@@ -62,7 +69,9 @@ export class NativeConversation {
     if (this.buffer.length > bufferSize) this.buffer.shift()
     if (next.phase === 'ended') this.attached = false
     if (next.phase !== 'active') this.expected = undefined
+    if (event.kind !== 'text-delta') this.entry.lastActivity = Date.now()
     this.save(event.kind === 'text-delta')
+    if (event.kind !== 'text-delta') this.changed(this.entry.environment)
     for (const listener of this.listeners) listener(event)
   }
 
@@ -113,6 +122,7 @@ export class NativeConversation {
       )
         return { reason: 'wrong-session' }
       this.attach(state)
+      this.changed(this.entry.environment)
       return this.saved()
     } finally {
       this.binding = false
