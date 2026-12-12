@@ -48,7 +48,7 @@ import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
 import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
-import { quitFlow } from './quit-flow'
+import { quitFlow, quitTimeouts } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
 import { folderLog, logUncaught, createStartReport, processStartClock, type StartClock } from '../diagnostics'
@@ -125,11 +125,6 @@ interface LoggedParts extends SystemHost {
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
-
-/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
-const QUIT_STEP_LIMIT_MS = 10_000
-/** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
-const QUIT_ALLOWED_LIMIT_MS = 10_000
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
@@ -446,8 +441,7 @@ function build(
         !nativeSessions.runningCount(),
       steps: lifecycle.quitSteps,
       log,
-      stepLimitMs: QUIT_STEP_LIMIT_MS,
-      allowedLimitMs: QUIT_ALLOWED_LIMIT_MS
+      ...quitTimeouts
     }
   )
 

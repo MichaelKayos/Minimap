@@ -40,6 +40,13 @@ interface QuitApp {
   quit(): void
 }
 
+export const quitTimeouts = {
+  /** Höchstdauer eines einzelnen Schritts beim Beenden. */
+  stepLimitMs: 10_000,
+  /** Wartezeit auf `will-quit`, bevor das Beenden als abgebrochen gilt (app-rahmen/37). */
+  allowedLimitMs: 10_000
+} as const
+
 interface QuitFlowOptions {
   /** Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. */
   ask(): Promise<boolean>

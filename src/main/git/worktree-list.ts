@@ -5,6 +5,7 @@
  * `git status` darin und `git rev-list --count`, für beide derselbe.
  */
 import { parseCheckoutStatus, statusPaths } from '../../shared/git/checkout-status'
+import { gitAvailability } from '../../shared/git/git-availability'
 import {
   commitCountOf,
   committedPathsOf,
@@ -20,6 +21,16 @@ import type { WorktreeMemory } from './worktree-memory'
 
 /** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
 export const NOT_MAIN = 'not-main'
+
+/** Taugt `git` für Worktrees in diesem Ordner? Fehlt der Ordner, startet kein `git`. */
+export async function worktreesAvailable(
+  environmentPath: string,
+  { cli, files }: { cli: Pick<GitCli, 'version' | 'head'>; files: Pick<WorktreeFiles, 'kind'> }
+) {
+  if ((await files.kind(environmentPath)) !== 'directory') return false
+  const [version, head] = await Promise.all([cli.version(), cli.head(environmentPath)])
+  return gitAvailability(version, head) === 'present'
+}
 
 /**
  * Ein Blick: der Hauptordner und seine verknüpften Worktrees. `undefined`: Git

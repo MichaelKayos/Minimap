@@ -9,7 +9,6 @@
  * Ordner eines Worktrees gibt, sagt ein Blick aufs Dateisystem, nicht Git. Die Ordner der Worktrees hält das Objekt für die
  * Zuordnung der Sessions (`rootsOf`) bereit, sofort und ohne `git`.
  */
-import { gitAvailability } from '../../shared/git/git-availability'
 import type { WorktreeEntry } from '../../shared/git/worktree-output'
 import { ownerOfBranch, type WorktreeOwner, type WorktreeSupport, type WorktreeView } from '../../shared/git/worktrees'
 import type { ViewWithChanges } from '../../shared/workflow/worktree-tickets'
@@ -30,6 +29,7 @@ import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
 import {
   committedIn,
   linkedFolders,
+  worktreesAvailable,
   listOf,
   NOT_MAIN,
   behindOf,
@@ -213,13 +213,6 @@ async function featureCommits(
 
 const sameLooks = (a: WorktreeLook, b: WorktreeLook): boolean => JSON.stringify(a) === JSON.stringify(b)
 
-/** Taugt `git` für Worktrees in diesem Ordner? Fehlt der Ordner, startet kein `git`. */
-async function usable(environmentPath: string, { cli, files }: Pick<WorktreeSources, 'cli' | 'files'>) {
-  if ((await files.kind(environmentPath)) !== 'directory') return false
-  const [version, head] = await Promise.all([cli.version(), cli.head(environmentPath)])
-  return gitAvailability(version, head) === 'present'
-}
-
 interface WorktreeWatch {
   /** Gleich nachsehen, nicht erst im nächsten Abstand. */
   now(): void
@@ -296,7 +289,7 @@ export function watchWorktrees(
   }
   function check(): void {
     retry = undefined
-    void usable(environmentPath, sources)
+    void worktreesAvailable(environmentPath, sources)
       .catch((error: unknown) => {
         sources.log.error('worktrees.usable', error)
         return false
