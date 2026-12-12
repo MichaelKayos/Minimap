@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
-import { accountId, actionId, requestId, threadId } from '@src/shared/sessions/native-values'
+import { accountId, actionId, nativeRequestId as requestId, threadId } from '@src/shared/sessions/native-values'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
