@@ -18,6 +18,7 @@ import {
   panes,
   replace,
   sameShape,
+  setPaneLocked,
   setShare,
   setShares,
   single,
@@ -431,6 +432,16 @@ describe('move: ein Feld verschieben (app-rahmen/40)', () => {
     expect(move(two, 'p2', 'p1', 'right')).toBe(two)
     expect(move(two, 'p2', 'root', 'right')).toBe(two)
     expect(move(two, 'p1', 'root', 'left')).toBe(two)
+  })
+
+  it('ein gesperrtes Feld bleibt an seinem Platz, taugt aber weiter als Ziel', () => {
+    const locked = setPaneLocked(grid(), 'p1', true)
+    expect(move(locked, 'p1', 'p4', 'right')).toBe(locked)
+    expect(move(locked, 'p1', 'root', 'bottom')).toBe(locked)
+    const beside = move(locked, 'p4', 'p1', 'left')
+    expect(ids(beside)).toEqual(['p4', 'p1', 'p3', 'p2'])
+    expect(paneById(beside, 'p1')).toMatchObject({ locked: true })
+    expect(ids(split(locked, 'p1', 'top', 'p5'))).toEqual(['p5', 'p1', 'p3', 'p2', 'p4'])
   })
 })
 

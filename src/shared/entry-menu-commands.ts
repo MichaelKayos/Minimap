@@ -65,7 +65,8 @@ export const entryMenuCommands = {
   },
   'entry-move-pane': {
     title: (m) => m.environment.pane.move.action,
-    visible: (s) => s.paneLayout === 'free'
+    visible: (s) => s.paneLayout === 'free',
+    enabled: (s) => !s.paneLocked
   },
   'entry-balance-panes': {
     title: (m) => m.environment.pane.balance,
