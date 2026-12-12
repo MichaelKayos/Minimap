@@ -286,7 +286,7 @@ type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {
-  lost?: boolean
+  restartBlocked?: boolean
   canMoveToSidebar?: boolean
   locked?: boolean
   /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
@@ -296,7 +296,7 @@ interface ShellMenuState {
 /** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
 export const shellMenuCommands = {
   'shell-reopen': {
-    title: (m, s) => (s.lost ? m.environment.terminal.reconnect : m.environment.shellClose.reopen),
+    title: (m, s) => (s.restartBlocked ? m.environment.terminal.reconnect : m.environment.shellClose.reopen),
     visible: (s) => s.ended
   },
   'shell-rename': { title: (m) => m.environment.shell.rename },

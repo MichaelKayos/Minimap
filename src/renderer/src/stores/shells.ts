@@ -293,7 +293,7 @@ export const useShellsStore = defineStore('shells', () => {
   function reopen(id: string): void {
     const old = byId(id)
     if (old?.state !== 'ended') return
-    if (old.end?.kind === 'lost') api.terminal.reconnect()
+    if (old.end?.kind === 'restart-blocked') api.terminal.reconnect()
     api.shell.forget({ shellId: id })
     sentNumbers.delete(id)
     const entry = { ...fresh(old.startIn), ...(old.name ? { name: old.name } : {}) }

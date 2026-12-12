@@ -51,6 +51,17 @@ describe('ShellTile (terminal/42)', () => {
 })
 
 describe('ShellPane (terminal/42)', () => {
+  it('behält vor der Neustartsperre „Neu öffnen“ und fordert keinen Neustart an', async () => {
+    const { wrapper, api } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p1', current: true } })
+    const shells = useShellsStore()
+    shells.openNew()
+    shells.exited('1', { kind: 'host-lost' })
+    await nextTick()
+    expect(wrapper.get('.reopen').text()).toBe('Neu öffnen')
+    await wrapper.get('.reopen').trigger('click')
+    expect(api.terminal.reconnect).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['de', 'Verbindung verloren', 'Neu verbinden'],
     ['en', 'connection lost', 'Reconnect']
