@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 11: Dateien, Zeilen und Skills als Auftragskontext übergeben
 
 **What to build:** Datei- und Skill-Auswahl sowie Drag-and-drop im Composer mit strukturierter Übergabe beim Senden ergänzen. Der Hauptprozess prüft den Arbeitsbereich, den Anhang und die Fähigkeiten des Providers vor jeder Übergabe.
@@ -20,3 +24,4 @@ Der [Explorer-Vertrag](../../../src/shared/contract/explorer.ts) und der vorhand
 - [ ] Ein ausgewählter Skill erweitert weder das effektive Berechtigungsprofil noch beantwortet er eine offene Aktionsfreigabe. Ein Test mit zwei Sessions zeigt, dass Entwurf und Bezüge bei Sessionwechsel getrennt bleiben. Ein Test mit fehlgeschlagenem Senden zeigt, dass editierbare Eingabe und Bezüge erneut verfügbar sind.
 
 ## Comments
+- 49b59c0d, c06dc524, bd7639eb, 7c581d8e, b24fb32b: gebaut in Welle 6, Prüfung am Ende.

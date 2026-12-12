@@ -10,7 +10,7 @@ const props = defineProps<{
   busy: boolean
   disconnected: boolean
   refused: boolean
-  profileRefused: boolean
+  fallback: string
 }>()
 const emit = defineEmits<{ resume: []; retry: [] }>()
 const messages = useMessages()
@@ -23,7 +23,7 @@ const problem = computed(() => {
   if (props.reason === 'missing-folder') return text.folderMissing
   if (props.reason === 'session-not-found' || props.reason === 'wrong-session') return text.threadMissing
   if (props.reason === 'busy') return text.occupied
-  return props.profileRefused ? messages.value.nativeOptions.denied : text.refused
+  return props.fallback
 })
 </script>
 <template>

@@ -6,6 +6,7 @@ import type { NativeSnapshot } from '../../../shared/sessions/native-session'
 import { api } from '../app/api'
 
 export interface Draft {
+  attachments: File[]
   references: NativeDraft['references']
   text: string
   quote: string
@@ -15,7 +16,7 @@ export interface Draft {
 export const useNativeChatStore = defineStore('native-chat', () => {
   const drafts = reactive(new Map<SessionId, Draft>())
   function draftFor(id: SessionId): Draft {
-    if (!drafts.has(id)) drafts.set(id, { text: '', quote: '', references: [] })
+    if (!drafts.has(id)) drafts.set(id, { text: '', quote: '', attachments: [], references: [] })
     return drafts.get(id)!
   }
   function start(input: NativeDraft) {
