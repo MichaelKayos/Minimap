@@ -31,16 +31,14 @@ async function setup() {
     api: {
       native: {
         snapshot: vi.fn().mockResolvedValue({ value: initial }),
-        capabilities: vi
-          .fn()
-          .mockResolvedValue({
-            value: {
-              version: '1',
-              profiles: ['read-only'],
-              models: [{ id: 'm', efforts: [], defaultEffort: null }],
-              features: { references: 'confirmed', attachments: 'confirmed', skills: 'confirmed' }
-            }
-          }),
+        capabilities: vi.fn().mockResolvedValue({
+          value: {
+            version: '1',
+            profiles: ['read-only'],
+            models: [{ id: 'm', efforts: [], defaultEffort: null }],
+            features: { references: 'confirmed', attachments: 'confirmed', skills: 'confirmed' }
+          }
+        }),
         files: vi.fn().mockResolvedValue({ value: ['src/main.ts', 'src/index.ts', 'README.md'] }),
         skills: vi.fn().mockResolvedValue({ value: ['test', 'test-data'] }),
         start: vi.fn().mockResolvedValue({ reason: 'missing' })
