@@ -1,3 +1,4 @@
+import tools from '../../../../fixtures/native-agent-sessions/tools.json'
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import {
@@ -98,4 +99,24 @@ describe('Native Agenten-Session', () => {
     expect(v.safeParse(nativeSnapshot, { ...waiting, pending: [request, request] }).success).toBe(false)
     expect(v.safeParse(nativeEvent, { sessionId, sequence: 1, kind: 'unknown' }).success).toBe(false)
   })
+})
+
+it.each(tools)('bewahrt Herkunft und fehlende Fakten bei $actionId', (tool) => {
+  const event = { sessionId, ...run, sequence: 3, kind: 'tool', tool }
+  expect(v.parse(nativeEvent, event)).toStrictEqual(event)
+  expect(step(waiting, event)).toEqual({ ...waiting, sequence: 3 })
+})
+
+it('begrenzt die Ausgabe und übernimmt keine fremden Protokolldaten', () => {
+  const event = {
+    sessionId,
+    ...run,
+    sequence: 3,
+    kind: 'tool',
+    tool: { ...tools[1], output: { text: 'x'.repeat(65537), truncated: false } }
+  }
+  expect(v.is(nativeEvent, event)).toBe(false)
+  const unknown = { ...run, kind: 'unknown-message', interactive: true }
+  expect(step(waiting, unknown)).toEqual({ ...waiting, sequence: 3 })
+  expect(v.is(nativeEvent, { sessionId, ...unknown, sequence: 3, payload: {} })).toBe(false)
 })

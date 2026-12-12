@@ -111,6 +111,11 @@ export function applyNativeEvent(state: NativeSnapshot, update: NativeEvent): Ch
     return { ...next, phase: 'active', runId: update.runId, config: update.config, pending: [] }
   }
   if (state.phase !== 'active' || state.runId !== update.runId) return { reason: 'wrong-run' }
+  return applyRunEvent(state, update, next)
+}
+
+type RunEvent = Exclude<NativeEvent, { kind: 'closed' | 'connection-lost' | 'started' }>
+function applyRunEvent(state: Active, update: RunEvent, next: Omit<NativeSnapshot, 'phase'>): Change {
   if (update.kind === 'tool' || update.kind === 'text-delta' || update.kind === 'unknown-message')
     return { ...state, sequence: update.sequence }
   if (update.kind === 'resolved') return resolveRequest(state, update)

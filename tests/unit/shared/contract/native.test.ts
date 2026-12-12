@@ -38,3 +38,13 @@ it('verlangt bestätigte Abo-Nutzung und verwirft Zugangsdaten', () => {
   expect(v.is(native.connection.output, { ...connection, subscription: false })).toBe(false)
   expect(v.is(native.connection.output, { ...connection, token: 'secret' })).toBe(false)
 })
+it('verwirft Lücken, Duplikate und unbekannte Fehlergründe beim Nachladen', () => {
+  const first = { sessionId, runId: 'run', sequence: 2, kind: 'text-delta', text: 'hello' }
+  const accepted = (sequence: number) =>
+    v.is(native.replay.output, { value: { events: [first, { ...first, sequence }] } })
+  expect(accepted(3)).toBe(true)
+  expect(accepted(2)).toBe(false)
+  expect(accepted(4)).toBe(false)
+  expect(v.is(native.replay.output, { reason: 'storage' })).toBe(true)
+  expect(v.is(native.replay.output, { reason: 'unbekannt' })).toBe(false)
+})
