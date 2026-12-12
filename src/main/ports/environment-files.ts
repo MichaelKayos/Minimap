@@ -273,7 +273,8 @@ export interface EnvironmentFiles {
   createExclusive(
     environment: AbsolutePath,
     entry: EntryPath,
-    data: string | Uint8Array
+    data: string | Uint8Array,
+    canPublish?: () => Promise<boolean>
   ): Promise<{ version: string } | Refused>
   /**
    * Legt einen Ordner an, nur die letzte Stufe; `exists`, wenn dort schon

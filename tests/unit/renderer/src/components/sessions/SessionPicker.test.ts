@@ -85,7 +85,7 @@ describe('SessionPicker', () => {
 
   it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/56)', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
-    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
+    expect(wrapper.find('.selection').exists()).toBe(false)
     expect(sideButtons(wrapper)).toHaveLength(4)
     wrapper.unmount()
   })
@@ -264,13 +264,13 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('nennt die Wahl im Fuß des Dialogs und gibt die Seiten frei', async () => {
+  it('zeigt die Wahl an der Karte, ohne Zeile im Fuß, und gibt die Seiten frei', async () => {
     const { wrapper } = mountPicker()
-    expect(wrapper.get('.selection').text()).toBe('Session oder Terminal auswählen.')
+    expect(wrapper.find('.selection').exists()).toBe(false)
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
     await card(wrapper, 'other').trigger('click')
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('.selection').text()).toBe('Ausgewählt: Andere')
+    expect(wrapper.find('.selection').exists()).toBe(false)
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
     wrapper.unmount()
   })
@@ -287,7 +287,7 @@ describe('SessionPicker', () => {
     const row = wrapper.get(`[data-shell="${id}"]`)
     expect(row.text()).toContain('Build')
     await row.trigger('click')
-    expect(wrapper.get('.selection').text()).toBe('Ausgewählt: Build')
+    expect(row.attributes('aria-pressed')).toBe('true')
     await wrapper.get('button[data-edge="right"]').trigger('click')
     expect(view.active?.content).toEqual({ kind: 'shell', shell: id })
     expect(shells.shells).toHaveLength(1)

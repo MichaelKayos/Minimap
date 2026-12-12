@@ -53,6 +53,8 @@ interface InboxSubscription extends Disposable {
 class Baseline {
   private pending = true
   private history = new Set<string>()
+  private readonly archivedHistory = new Set<string>()
+  private archivedThreads = new Set<string>()
   private readonly fingerprints = new Map<string, string>()
   private epoch = 0
 
@@ -66,8 +68,11 @@ class Baseline {
       this.epoch++
       this.history = scan.seenMessageIds
       this.fingerprints.clear()
+      this.archivedHistory.clear()
+      this.archivedThreads.clear()
     }
     const canDeliver = !this.pending && scan.complete && watchReady
+    if (canDeliver) this.rememberArchive(scan.threads)
     const diagnostics = [...scan.diagnostics]
     const threads = scan.threads.map((thread) => ({
       ...thread,
@@ -83,11 +88,28 @@ class Baseline {
         } else if (canDeliver) {
           this.fingerprints.set(message.id, message.fingerprint)
         }
-        return { ...message, isNew: canDeliver && !changed && !this.history.has(message.id) }
+        const archived = thread.lifecycle === 'archived' || this.archivedHistory.has(message.id)
+        return {
+          ...message,
+          isNew: canDeliver && !changed && !this.history.has(message.id),
+          ...(archived ? { archivedHistory: true } : {})
+        }
       })
     }))
     sortDiagnostics(diagnostics)
     return { baseline: this.epoch, threads, profiles: scan.profiles, diagnostics }
+  }
+
+  private rememberArchive(threads: InboxScan['threads']): void {
+    const archived = new Set<string>()
+    for (const thread of threads) {
+      if (thread.lifecycle === 'archived') archived.add(thread.id)
+      // Auch Dateien, die erst beim ersten Scan der wieder geöffneten Unterhaltung sichtbar sind, bleiben Historie.
+      if (archived.has(thread.id) || this.archivedThreads.has(thread.id)) {
+        for (const { id } of thread.messages) this.archivedHistory.add(id)
+      }
+    }
+    this.archivedThreads = archived
   }
 }
 
@@ -279,7 +301,7 @@ export { createInboxThreadWriter, type InboxThreadWriter } from './thread-writer
 export { writeInboxAnswer } from './write-answer'
 export { answerInboxQuestion } from './question-actions'
 export { watchInboxAttention } from './attention'
-export { emptyDeliverySnapshot } from './delivery-engine'
+export { emptyDeliverySnapshot } from './delivery-service'
 
 export {
   createAutopilotQuestions,

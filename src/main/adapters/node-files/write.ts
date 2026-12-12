@@ -148,16 +148,29 @@ const NO_HARD_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDE
 const encodingOf = (data: string | Uint8Array): { encoding?: 'utf8' } =>
   typeof data === 'string' ? { encoding: 'utf8' } : {}
 
-/** `'absent'`: Anlegen und Prüfen in einem Schritt; `link` scheitert an allem, was dort liegt, mit `EEXIST`. */
-async function createFrom(temp: string, target: string, data: string | Uint8Array): Promise<'saved' | 'exists'> {
+/** `'absent'`: `link` prüft und veröffentlicht in einem Schritt. */
+async function linkNewFile(temp: string, target: string): Promise<'saved' | 'exists' | 'fallback'> {
   try {
     await link(temp, target)
     return 'saved'
   } catch (error) {
     const code = codeOf(error)
     if (code === 'EEXIST') return 'exists'
-    if (!NO_HARD_LINKS.has(code ?? '')) throw error
+    if (NO_HARD_LINKS.has(code ?? '')) return 'fallback'
+    throw error
   }
+}
+
+async function createFrom(
+  temp: string,
+  target: string,
+  data: string | Uint8Array,
+  canPublish?: () => Promise<boolean>
+): Promise<'saved' | 'exists' | 'changed'> {
+  if (canPublish && !(await canPublish())) return 'changed'
+  const result = await linkNewFile(temp, target)
+  if (result !== 'fallback') return result
+  if (canPublish && !(await canPublish())) return 'changed'
   try {
     await writeFile(target, data, { ...encodingOf(data), flag: 'wx', flush: true })
     return 'saved'
@@ -261,13 +274,18 @@ export const writeTextAt = (
  * Die Bytes liegen erst in einer Temp-Datei (`fsync`), dann legt `link` sie
  * unter dem Namen des Ziels an (wie `writeTextAt` mit `'absent'`). Text als UTF-8.
  */
-export function createExclusiveAt(target: string, data: string | Uint8Array): Promise<'created' | 'exists'> {
+export function createExclusiveAt(
+  target: string,
+  data: string | Uint8Array,
+  canPublish?: () => Promise<boolean>
+): Promise<'created' | 'exists' | 'changed'> {
   return marked(target, async () => {
     await sweep(target)
     const temp = newTemp(target)
     try {
       await writeFile(temp, data, { ...encodingOf(data), flag: 'wx', flush: true })
-      return (await createFrom(temp, target, data)) === 'saved' ? 'created' : 'exists'
+      const result = await createFrom(temp, target, data, canPublish)
+      return result === 'saved' ? 'created' : result
     } finally {
       await rm(temp, { force: true }).catch(() => undefined)
     }

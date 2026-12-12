@@ -111,7 +111,12 @@ const diagnostic = v.object({
   kind: v.picklist(['folder', 'thread', 'message', 'profile']),
   reason
 })
-const inboxMessage = v.object({ ...messageSchema.entries, fingerprint: v.string(), isNew: v.boolean() })
+const inboxMessage = v.object({
+  ...messageSchema.entries,
+  fingerprint: v.string(),
+  isNew: v.boolean(),
+  archivedHistory: v.optional(v.literal(true))
+})
 const inboxThread = v.object({ ...threadSchema.entries, messages: v.array(inboxMessage) })
 const counter = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 

@@ -40,19 +40,6 @@ export function cardTitle(
   return reason ? words.withReason(title, words[reason]) : title
 }
 
-/**
- * Die Zeile über den Knöpfen: das Gewählte, sonst „nichts verfügbar“ oder „wähle“;
- * ohne Einträge nichts, dort sagt es schon der leere Zustand.
- */
-export function selectionLine(
-  state: { selectedTitle: string | undefined; cannotChoose: boolean; nothingToChoose: boolean; noItems: boolean },
-  words: { selected: (title: string) => string; noneAvailable: string; chooseItem: string }
-): string {
-  if (!state.cannotChoose && state.selectedTitle) return words.selected(state.selectedTitle)
-  if (state.noItems) return ''
-  return state.nothingToChoose ? words.noneAvailable : words.chooseItem
-}
-
 /** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */
 export type NewKind = 'session' | 'shell'
 

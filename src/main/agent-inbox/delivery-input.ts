@@ -11,14 +11,15 @@ type DeliveryPlan = {
   rooted: ReadonlySet<string>
   prior: DeliveryJournal['deliveries']
   historicalDelegations: ReadonlyMap<string, DeliveryRecord>
+  archivedResponses: ReadonlySet<string>
   id: () => string
   now: number
 }
-type JournalRows = Pick<DeliveryJournal, 'deliveries' | 'seeds'>
+type JournalRows = Pick<DeliveryJournal, 'deliveries' | 'seeds' | 'archivedResponses'>
 const pending: readonly DeliveryRecord['status'][] = ['queued', 'blocked', 'awaiting_approval']
 
 function opensChain(message: InboxMessage): boolean {
-  if (!message.isNew || message.from !== 'human:owner') return false
+  if (!message.isNew || message.archivedHistory || message.from !== 'human:owner') return false
   if (message.id === message.correlationId) return true
   const activates = message.questionAction === 'answer' || message.questionAction === 'forward'
   return message.expectsResponse && Boolean(message.replyTo) && activates
@@ -38,10 +39,9 @@ function isDelegation({ kind }: InboxMessage): boolean {
   return kind === 'assignment' || kind === 'handoff'
 }
 
-function isHistoricalDelegation(response: InboxMessage | undefined): boolean {
+function isHistoricalDelegation(response: InboxMessage): boolean {
   return (
-    response !== undefined &&
-    !response.isNew &&
+    (!response.isNew || response.archivedHistory === true) &&
     response.expectsResponse &&
     response.to.length === 1 &&
     isDelegation(response)
@@ -51,6 +51,7 @@ function isHistoricalDelegation(response: InboxMessage | undefined): boolean {
 export class DeliveryInput {
   readonly messages = new Map<string, DeliverySource>()
   readonly threads = new Set<string>()
+  private readonly archivedThreads = new Set<string>()
   readonly profiles: InboxSnapshot['profiles']
   readonly checkout: InboxSnapshot['checkout']
 
@@ -59,6 +60,7 @@ export class DeliveryInput {
     this.profiles = snapshot.profiles
     for (const thread of snapshot.threads) {
       this.threads.add(thread.id)
+      if (thread.lifecycle === 'archived') this.archivedThreads.add(thread.id)
       for (const message of thread.messages) this.messages.set(message.id, { thread, message })
     }
   }
@@ -69,9 +71,13 @@ export class DeliveryInput {
       this.checkout === row.checkout &&
       source?.message.fingerprint === row.fingerprint &&
       source.thread.id === row.threadId &&
-      source.thread.lifecycle === 'open'
+      !this.archived(row.threadId, row.messageId)
       ? source
       : undefined
+  }
+
+  private archived(threadId: string, messageId: string): boolean {
+    return this.archivedThreads.has(threadId) || this.messages.get(messageId)?.message.archivedHistory === true
   }
 
   private publishedResponse(row: DeliveryRecord): InboxMessage | undefined {
@@ -117,10 +123,20 @@ export class DeliveryInput {
     const recovered = this.recoverRows(journal, resetThreads, now)
     const prior = recovered.length ? new Map(journal.deliveries) : journal.deliveries
     for (const row of recovered) prior.set(row.id, row)
-    const historicalDelegations = this.historicalDelegations({ deliveries: prior, seeds: journal.seeds })
-    const planned = this.planDeliveries({ checkout, rooted, prior, historicalDelegations, id, now })
+    const { historicalDelegations, archivedResponses } = this.recoverDelegations(prior, journal)
+    const planned = this.planDeliveries({
+      checkout,
+      rooted,
+      prior,
+      historicalDelegations,
+      archivedResponses: journal.archivedResponses,
+      id,
+      now
+    })
     const deliveries = [...recovered, ...planned]
-    if (seeds.length || deliveries.length) await journal.append({ seeds, deliveries })
+    if (seeds.length || deliveries.length || archivedResponses.length) {
+      await journal.append({ seeds, deliveries, ...(archivedResponses.length ? { archivedResponses } : {}) })
+    }
   }
 
   private newSeeds(known: DeliveryJournal['seeds'], checkout: Checkout) {
@@ -135,24 +151,35 @@ export class DeliveryInput {
     return { seeds: [...roots].map((id) => ({ id, checkout })), resetThreads }
   }
 
-  /** Beim Neustart bleibt nur eine bereits journalgebundene Weitergabe aktivierbar. */
-  private historicalDelegations(journal: JournalRows): ReadonlyMap<string, DeliveryRecord> {
-    const owned = new Map<string, DeliveryRecord>()
-    for (const parent of journal.deliveries.values()) {
-      if (parent.status !== 'completed' || parent.attempt === 0) continue
-      if (isHistoricalDelegation(this.publishedResponse(parent)) && this.canDeliver(parent, journal))
-        owned.set(parent.responseId, parent)
+  /** Nur journalgebundene Weitergaben können nach einem Neustart noch aktiviert werden. */
+  private recoverDelegations(prior: DeliveryJournal['deliveries'], journal: DeliveryJournal) {
+    const historicalDelegations = new Map<string, DeliveryRecord>()
+    const archivedResponses = []
+    for (const parent of prior.values()) {
+      if (parent.status !== 'completed' || parent.attempt === 0 || journal.archivedResponses.has(parent.responseId))
+        continue
+      const response = this.publishedResponse(parent)
+      if (!response || !isHistoricalDelegation(response)) continue
+      if (this.archived(parent.threadId, response.id)) archivedResponses.push(response.id)
+      else if (this.canDeliver(parent, journal)) historicalDelegations.set(response.id, parent)
     }
-    return owned
+    return { historicalDelegations, archivedResponses }
+  }
+
+  private *deliverySources(plan: DeliveryPlan) {
+    for (const source of this.messages.values()) {
+      const { message } = source
+      if (message.archivedHistory || plan.archivedResponses.has(message.id)) continue
+      const parent = plan.historicalDelegations.get(message.id)
+      if (message.isNew || parent) yield { source, parent }
+    }
   }
 
   private planDeliveries(plan: DeliveryPlan): DeliveryRecord[] {
     const seen = new Set([...plan.prior.values()].map(({ messageId, recipient }) => messageId + ':' + recipient))
     const deliveries: DeliveryRecord[] = []
-    for (const source of this.messages.values()) {
+    for (const { source, parent } of this.deliverySources(plan)) {
       const { message, thread } = source
-      const parent = plan.historicalDelegations.get(message.id)
-      if (!message.isNew && !parent) continue
       for (const recipient of routeRecipients(message, thread)) {
         const key = message.id + ':' + recipient
         if (seen.has(key)) continue
@@ -209,7 +236,7 @@ export class DeliveryInput {
 
   private recoverRow(row: DeliveryRecord, resetThreads: ReadonlySet<string>, now: number) {
     if (row.status === 'uncertain' && this.publishedResponse(row)) return transition(row, 'completed', now)
-    if (pending.includes(row.status) && row.checkout !== this.checkout)
+    if (pending.includes(row.status) && (row.checkout !== this.checkout || this.archived(row.threadId, row.messageId)))
       return transition(row, 'canceled', now, 'source-changed')
     if (row.status === 'blocked' && isChainLimit(row.reason) && resetThreads.has(row.threadId))
       return transition(row, 'canceled', now)

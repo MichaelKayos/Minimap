@@ -78,12 +78,7 @@ export function deliveryChains(records: Iterable<DeliveryRecord>, now: number): 
   return [...chains.values()]
 }
 
-export function chainLimit(
-  row: DeliveryRecord,
-  records: Iterable<DeliveryRecord>,
-  settings: DeliverySettings,
-  now: number
-): DeliveryReason | undefined {
+function chainUsage(row: DeliveryRecord, records: Iterable<DeliveryRecord>, now: number) {
   let starts = 0
   let delegations = 0
   let first = now
@@ -93,6 +88,34 @@ export function chainLimit(
     if (other.delegated) delegations += other.attempt
     first = Math.min(first, other.firstStartedAt ?? now)
   }
+  return { starts, delegations, first }
+}
+
+export function chainDeadline(
+  row: DeliveryRecord,
+  records: Iterable<DeliveryRecord>,
+  settings: DeliverySettings,
+  now: number
+): number {
+  return chainUsage(row, records, now).first + settings.chainMinutes * 60_000
+}
+
+export function turnDeadline(row: DeliveryRecord, journal: DeliveryJournal, now: number) {
+  const { deliveries, settings } = journal
+  const chainEnd = chainDeadline(row, deliveries.values(), settings, now)
+  const turnEnd = now + settings.turnMinutes * 60_000
+  return turnEnd < chainEnd
+    ? ({ at: turnEnd, reason: 'timeout' } as const)
+    : ({ at: chainEnd, reason: 'chain-timeout' } as const)
+}
+
+export function chainLimit(
+  row: DeliveryRecord,
+  records: Iterable<DeliveryRecord>,
+  settings: DeliverySettings,
+  now: number
+): DeliveryReason | undefined {
+  const { starts, delegations, first } = chainUsage(row, records, now)
   if (now >= first + settings.chainMinutes * 60_000) return 'chain-timeout'
   if (starts >= settings.activations) return 'activation-limit'
   if (row.delegated && delegations >= settings.delegations) return 'delegation-limit'

@@ -113,6 +113,17 @@ describe('Zustellungen in der Inbox', () => {
     expect(wrapper.get('.chain-stop').text()).toContain('8 von 8')
   })
 
+  it('zeigt die erreichte Zeitgrenze auch bei unklarem Ausgang ohne wartende Zustellung', async () => {
+    const { wrapper, pinia } = mountWithApp(InboxLiveDelivery, { props: { thread } })
+    mounted = wrapper
+    useInboxDelivery(pinia).snapshot = {
+      ...snapshot,
+      deliveries: [{ ...row, status: 'uncertain', reason: 'chain-timeout' }]
+    }
+    await flushPromises()
+    expect(wrapper.get('.chain-stop').text()).toContain('angehalten')
+  })
+
   it('prüft den Provider beim Öffnen und speichert Pause und Grenzen erst mit Übernehmen', async () => {
     const { wrapper, api } = mountWithApp(InboxDeliverySettings, {
       api: {

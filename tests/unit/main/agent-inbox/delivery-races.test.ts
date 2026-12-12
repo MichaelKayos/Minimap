@@ -7,6 +7,7 @@ import { DeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
 import type { TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
+import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
 import { fixtureRuntime, message, noReply, snapshot } from './delivery-fixture'
 
 function pause() {
@@ -137,4 +138,110 @@ describe('Aktualität von Quelle und Profil während eines Inbox-Turns', () => {
       expect(writeAnswer).not.toHaveBeenCalled()
     }
   )
+})
+
+describe('Archiv und Zeitgrenze für Inbox-Turns', () => {
+  it('begrenzt Folgeturns auf die verbleibende Zeit ihrer Kausalkette', async () => {
+    let now = 10_000
+    const calls: TurnInput[] = []
+    let followupSignal: AbortSignal | undefined
+    const runtime = {
+      ...fixtureRuntime({
+        async *startTurn(input, signal) {
+          calls.push(input)
+          if (input.agentId === 'architekt') {
+            yield noReply
+            return
+          }
+          followupSignal = signal
+          await new Promise<void>((done) => signal.addEventListener('abort', () => done(), { once: true }))
+          yield { kind: 'failure', reason: 'canceled' }
+        }
+      }),
+      now: () => now
+    }
+    const engine = engineOf(runtime)
+    const first = message(1)
+    await engine.observe(snapshot([first]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    expect(calls[0]?.deadline).toBe(now + defaultDeliverySettings.turnMinutes * 60_000)
+
+    const chainDeadline = now + defaultDeliverySettings.chainMinutes * 60_000
+    now = chainDeadline - 60_000
+    const followup = message(2, {
+      kind: 'assignment',
+      from: 'agent:architekt',
+      to: ['agent:tester'],
+      correlationId: first.correlationId
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await engine.observe(snapshot([first, followup]))
+      expect(calls[1]?.deadline).toBe(chainDeadline)
+      await vi.advanceTimersByTimeAsync(59_999)
+      expect(followupSignal?.aborted).toBe(false)
+      now = chainDeadline
+      await vi.advanceTimersByTimeAsync(1)
+      expect(followupSignal?.aborted).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+    await vi.waitFor(() =>
+      expect(engine.snapshot().deliveries[1]).toMatchObject({ status: 'uncertain', reason: 'chain-timeout' })
+    )
+  })
+
+  it('veröffentlicht keine Antwort, wenn die Kausalkette während der Schreibprüfung ausläuft', async () => {
+    let now = 10_000
+    let deadline = 0
+    const saved = vi.fn()
+    const writeAnswer = vi.fn<NonNullable<DeliveryRuntime['writeAnswer']>>(async (_root, _answer, live) => {
+      now = deadline
+      if (!(await live())) return { reason: 'failed' }
+      saved()
+      return { ok: true }
+    })
+    const engine = engineOf({
+      ...fixtureRuntime({
+        async *startTurn(input) {
+          deadline = input.deadline
+          yield { kind: 'result', decision: { kind: 'reply', body: 'Antwort' } }
+        }
+      }),
+      now: () => now,
+      writeAnswer
+    })
+    await engine.configure({ ...defaultDeliverySettings, chainMinutes: 1 })
+    await engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() =>
+      expect(engine.snapshot().deliveries[0]).toMatchObject({ status: 'uncertain', reason: 'chain-timeout' })
+    )
+    expect(writeAnswer).toHaveBeenCalledOnce()
+    expect(saved).not.toHaveBeenCalled()
+  })
+
+  it('verwirft vorgemerkte Zustellungen einer archivierten Runde auch während der Pause', async () => {
+    const runtime = fixtureRuntime()
+    const engine = engineOf(runtime)
+    await engine.configure({ ...defaultDeliverySettings, paused: true })
+    const open = snapshot([message(1)])
+    await engine.observe(open)
+    expect(engine.snapshot().deliveries[0]?.status).toBe('queued')
+
+    const archived = engine.observe({
+      ...open,
+      threads: open.threads.map((thread) => ({ ...thread, lifecycle: 'archived' }))
+    })
+    const reopened = engine.observe({
+      ...open,
+      threads: open.threads.map((thread) => ({
+        ...thread,
+        messages: thread.messages.map((entry) => ({ ...entry, archivedHistory: true }))
+      }))
+    })
+    await Promise.all([archived, reopened])
+    expect(engine.snapshot().deliveries[0]).toMatchObject({ status: 'canceled', reason: 'source-changed' })
+    await engine.configure(defaultDeliverySettings)
+    expect(runtime.provider.authStatus).not.toHaveBeenCalled()
+  })
 })

@@ -242,8 +242,6 @@ export const environment = {
     close: 'Schließen',
     noneAvailable: 'Keine Session und kein Terminal zum Öffnen verfügbar.',
     create: 'Neu erstellen',
-    chooseItem: 'Session oder Terminal auswählen.',
-    selected: (title: string) => `Ausgewählt: ${title}`,
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,

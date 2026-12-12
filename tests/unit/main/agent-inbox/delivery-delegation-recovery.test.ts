@@ -6,8 +6,17 @@ import { sid } from '@tests/fakes/session-id'
 import { fixtureRuntime, message, snapshot, uid } from './delivery-fixture'
 
 async function publishedDelegation(status: 'uncertain' | 'completed') {
-  const append = vi.fn(async () => ({ ok: true }) as const)
-  const journal = new DeliveryJournal({ lines: [], append, close: async () => {} }, () => {})
+  const lines: string[] = []
+  const append = vi.fn(async (line: string) => {
+    lines.push(line)
+    return { ok: true } as const
+  })
+  const load = () => {
+    const journal = new DeliveryJournal({ lines, append, close: async () => {} }, () => {})
+    expect(journal.recover()).toBe(true)
+    return journal
+  }
+  const journal = load()
   const { uuid, now } = fixtureRuntime()
   const original = message(1)
   await new DeliveryInput(snapshot([original])).reconcile(journal, uuid, now())
@@ -27,10 +36,10 @@ async function publishedDelegation(status: 'uncertain' | 'completed') {
     kind: 'assignment',
     isNew: false
   })
-  const restart = async (entries: InboxMessage[]) => {
-    await new DeliveryInput(snapshot([{ ...original, isNew: false }, ...entries])).reconcile(journal, uuid, now())
+  const restart = async (entries: InboxMessage[], activeJournal = journal) => {
+    await new DeliveryInput(snapshot([{ ...original, isNew: false }, ...entries])).reconcile(activeJournal, uuid, now())
   }
-  return { journal, append, delegation, restart }
+  return { journal, append, delegation, restart, load }
 }
 
 describe('Wiederanlauf mit einer bereits veröffentlichten Weitergabe', () => {
@@ -49,6 +58,16 @@ describe('Wiederanlauf mit einer bereits veröffentlichten Weitergabe', () => {
       expect(append).toHaveBeenCalledOnce()
     }
   )
+
+  it.each([false, true])('merkt eine archivierte Weitergabe nach Neustart nicht vor (isNew: %s)', async (isNew) => {
+    const { delegation, restart, load } = await publishedDelegation('completed')
+    await restart([{ ...delegation, archivedHistory: true }])
+    const reopened = load()
+    await restart([{ ...delegation, isNew }], reopened)
+    expect([...reopened.deliveries.values()]).toEqual([
+      expect.objectContaining({ status: 'completed', recipient: 'architekt' })
+    ])
+  })
 
   it('ignoriert eine historische Weitergabe mit einer anderen Session-ID', async () => {
     const { journal, append, delegation, restart } = await publishedDelegation('uncertain')

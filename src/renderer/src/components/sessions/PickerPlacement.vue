@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
- * Die Leiste unten im Popup: was gewählt ist, Abbrechen und „Hinein“ oder die
- * vier Seiten. Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23).
+ * Die Leiste unten im Popup: Abbrechen und „Hinein“ oder die
+ * vier Seiten, darüber nur, wenn nichts zu öffnen ist, ein Hinweis. Von Anfang an da, damit das
+ * Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). Die Wahl zeigt die gedrückte Karte.
  */
 import { computed } from 'vue'
 import type { Edge } from '../../frame/layout'
 import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{
-  selection: string
-  selectedTitle: string | undefined
+  notice: string
   nothingToChoose: boolean
   cannotChoose: boolean
   into: boolean
@@ -23,7 +23,7 @@ const words = computed(() => t.value.environment.picker)
 
 <template>
   <div class="placement">
-    <p class="selection truncate" aria-live="polite" :title="selectedTitle">{{ selection }}</p>
+    <p v-if="notice" class="selection">{{ notice }}</p>
     <button type="button" class="button quiet cancel" @click="emit('dismiss')">
       {{ nothingToChoose ? words.close : words.cancel }} <kbd>Esc</kbd>
     </button>
