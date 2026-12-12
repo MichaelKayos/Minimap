@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 10: Code-Nachweise, Diff und Zeilenreview anzeigen
 
 **What to build:** Aus verifizierten Laufzeitereignissen ein nachvollziehbares Prüfprotokoll, Quelltext und Änderungen zeigen. Eine geprüfte Fassung markieren und einen konkreten Zeilenbezug in den Composer übernehmen können.
@@ -19,3 +23,4 @@ Den vorhandenen Dateivorschau-Rahmen und das [Zeilenziel der Vorschau](../../../
 - [ ] Eine Zeilenaktion fügt einen einzeln entfernbaren Zeilenbezug für angewandten Quelltext oder beobachteten Diff im Composer hinzu. Review-Markierung und Zeilenbezug sind an Pfad, Seite und Dateifassung gebunden. Bei einer Dateirevision wird die frühere Prüfung als veraltet erkannt und eine Zeile lässt sich bewusst neu wählen.
 
 ## Comments
+- 89377503, 6d084e7a, ca875412, b3a27e23, f2be7001, cb971b7e, b623cb81, 55245686, c108261d, fdda9c50, ec4840bf: gebaut in Welle 5, Prüfung am Ende.

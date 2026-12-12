@@ -1,6 +1,8 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import * as v from 'valibot'
+import repair from '../../fixtures/native-review/repair.json'
+import { nativeReview, comparedLines } from '../../src/shared/sessions/native-review'
 import { native, conversation } from '../../src/shared/contract/native'
 import { clipboard } from '../../src/shared/contract/clipboard'
 import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
@@ -25,7 +27,9 @@ export function showNativeChat(fake: FakeTransport) {
     },
     history: []
   })
+  const reviewMode = new URLSearchParams(location.search).has('review')
   function add(prompt: string, answer: string) {
+    const run = reviewMode ? repair.runs[value.history.length] : undefined
     const runId = String(value.history.length + 1)
     const event = () => ({ sessionId, runId, sequence: ++value.snapshot.sequence })
     const turn = v.parse(conversation.entries.history.item, {
@@ -34,16 +38,33 @@ export function showNativeChat(fake: FakeTransport) {
       events: [
         { ...event(), kind: 'started', config },
         { ...event(), kind: 'text-delta', text: answer },
+        ...(run?.exitCode === 0
+          ? [
+              {
+                ...event(),
+                kind: 'tool',
+                tool: {
+                  actionId: 'edit',
+                  action: 'file',
+                  status: 'completed',
+                  provenance: 'provider',
+                  target: repair.entry,
+                  diff: { text: repair.patch, coverage: 'unknown', base: null }
+                }
+              }
+            ]
+          : []),
         {
           ...event(),
           kind: 'tool',
           tool: {
             actionId: 'test',
             action: 'command',
-            status: 'completed',
+            status: run?.status ?? 'completed',
             provenance: 'observed',
             target: 'npm test',
-            exitCode: 0
+            output: run ? { text: run.output, truncated: false } : undefined,
+            exitCode: run?.exitCode ?? 0
           }
         },
         { ...event(), kind: 'completed' }
@@ -51,14 +72,32 @@ export function showNativeChat(fake: FakeTransport) {
     })
     value.history.push(turn)
   }
-  add(
-    'Wie funktioniert die Anmeldung?',
-    'Der Browser bestätigt die Anmeldung. Die App prüft anschließend das Konto und öffnet die Session im Projektordner.'
-  )
-  add(
-    'Was passiert, wenn ich das Fenster schließe?',
-    'Der Auftrag läuft weiter. Beim nächsten Öffnen lädt die App den aktuellen Stand und ergänzt die fehlenden Nachrichten.'
-  )
+  if (reviewMode) {
+    add('Teste die Anmeldung.', 'Ein Test schlägt fehl.')
+    add('Korrigiere den Rückgabewert und prüfe die Änderung.', 'Die Änderung ist im Arbeitsordner.')
+    fake.answer(native.review, () => ({
+      value: v.parse(nativeReview, {
+        entry: repair.entry,
+        cwd: config.cwd,
+        source: repair.after,
+        state: 'text',
+        base: repair.base,
+        version: repair.version,
+        diff: comparedLines(repair.before, repair.after),
+        patch: repair.patch,
+        partial: false
+      })
+    }))
+  } else {
+    add(
+      'Wie funktioniert die Anmeldung?',
+      'Der Browser bestätigt die Anmeldung. Die App prüft anschließend das Konto und öffnet die Session im Projektordner.'
+    )
+    add(
+      'Was passiert, wenn ich das Fenster schließe?',
+      'Der Auftrag läuft weiter. Beim nächsten Öffnen lädt die App den aktuellen Stand und ergänzt die fehlenden Nachrichten.'
+    )
+  }
   fake.answer(native.snapshot, () => ({ value }))
   fake.answer(native.capabilities, () => ({
     value: {

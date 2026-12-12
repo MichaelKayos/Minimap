@@ -17,6 +17,27 @@ const overlays = useOverlaysStore()
 const expired = ref(false)
 const sent = ref(false)
 const failed = ref(false)
+const locked = computed(() => sent.value || expired.value)
+const question = computed(() => request.value?.kind === 'question')
+const choices = computed(() => (question.value ? request.value?.choices : undefined))
+const primary = computed(() => {
+  if (question.value) return { decision: 'reply' as const, disabled: locked.value || !text.value.trim() }
+  if (active.value?.config.profile === 'approval') return { decision: 'approve' as const, disabled: locked.value }
+  return undefined
+})
+const details = computed(() => {
+  const config = active.value?.config
+  const labels = t.value.nativeOptions
+  return config ? [config.model, config.effort ?? labels.unknown, labels.profiles[config.profile]].join(' · ') : ''
+})
+const status = computed(() => {
+  if (expired.value) return t.value.nativeOptions.expired
+  if (!sent.value) return ''
+  return failed.value ? t.value.nativeDecision.failed : t.value.nativeDecision.waiting
+})
+function ignoreRepeat(event: KeyboardEvent) {
+  if (event.repeat) event.preventDefault()
+}
 watch(
   binding,
   (_now, before, onCleanup) => {
@@ -65,51 +86,33 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
   >
     <strong>{{ t.nativeDecision[request.kind] }}</strong>
     <div class="folder">{{ active.config.cwd }}</div>
-    <div>
-      {{ active.config.model }} · {{ active.config.effort ?? t.nativeOptions.unknown }} ·
-      {{ t.nativeOptions.profiles[active.config.profile] }}
-    </div>
+    <div>{{ details }}</div>
     <pre>{{ request.subject }}</pre>
-    <span v-if="request.kind !== 'question'">{{ t.nativeOptions.single }}</span>
-    <select
-      v-if="request.kind === 'question' && request.choices"
-      v-model="text"
-      :aria-label="t.nativeDecision.reply"
-      :disabled="sent || expired"
-    >
+    <span v-if="!question">{{ t.nativeOptions.single }}</span>
+    <select v-if="choices" v-model="text" :aria-label="t.nativeDecision.reply" :disabled="locked">
       <option disabled value="">{{ t.nativeOptions.choose }}</option>
-      <option v-for="choice in request.choices" :key="choice" :value="choice">{{ choice }}</option>
+      <option v-for="choice in choices" :key="choice" :value="choice">{{ choice }}</option>
     </select>
     <textarea
-      v-else-if="request.kind === 'question'"
+      v-else-if="question"
       v-model="text"
       :aria-label="t.nativeDecision.reply"
-      :disabled="sent || expired"
+      :disabled="locked"
       maxlength="4096"
     />
-    <div class="actions" @keydown.enter.capture="$event.repeat && $event.preventDefault()">
-      <span v-if="expired" role="status">{{ t.nativeOptions.expired }}</span
-      ><span v-else-if="sent" role="status">{{ failed ? t.nativeDecision.failed : t.nativeDecision.waiting }}</span>
-      <button class="button" type="button" :disabled="sent || expired" @click="decide('deny')">
+    <div class="actions" @keydown.enter.capture="ignoreRepeat">
+      <span v-if="status" role="status">{{ status }}</span>
+      <button class="button" type="button" :disabled="locked" @click="decide('deny')">
         {{ t.nativeDecision.deny }}
       </button>
       <button
-        v-if="request.kind === 'question'"
+        v-if="primary"
         type="button"
         class="button primary"
-        :disabled="sent || expired || !text.trim()"
-        @click="decide('reply')"
+        :disabled="primary.disabled"
+        @click="decide(primary.decision)"
       >
-        {{ t.nativeDecision.reply }}
-      </button>
-      <button
-        v-else-if="active.config.profile === 'approval'"
-        type="button"
-        class="button primary"
-        :disabled="sent || expired"
-        @click="decide('approve')"
-      >
-        {{ t.nativeDecision.approve }}
+        {{ t.nativeDecision[primary.decision] }}
       </button>
     </div>
   </section>

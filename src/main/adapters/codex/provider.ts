@@ -5,6 +5,7 @@ import type { SessionId } from '../../../shared/brands'
 import { nativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
 import type { NativeOpen, NativeResume, NativeStart } from '../../../shared/sessions/native-provider'
 import { providerId } from '../../../shared/sessions/native-values'
+import { listSkills } from './context'
 import { createTurn } from './turn'
 import { runtime, bind, status, available, type Backend } from './runtime'
 
@@ -17,6 +18,8 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
   let sequence = 'sequence' in input ? input.sequence : 0
   let threadId = 'threadId' in input ? input.threadId : undefined
   let active: ReturnType<typeof createTurn> | undefined
+  let known = new Map<string, string>()
+  let current: Awaited<ReturnType<typeof server.start>> | undefined
   let busy = false
   let closed = false
   const server = runtime(backend, accountId, (message) => {
@@ -34,6 +37,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
 
   async function connect() {
     const next = await server.start()
+    current = next
     if ('reason' in next || next.reused) return next
     const bound = await bind(next.rpc, cwd, threadId)
     if ('reason' in bound) {
@@ -73,6 +77,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
       input,
       next.rpc,
       threadId,
+      known,
       (body) => {
         if (closed || turn !== active) return
         const event = v.safeParse(nativeEvent, { ...body, sessionId, sequence: sequence + 1, runId: input.runId })
@@ -96,8 +101,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
   async function start(request: NativeStart): Promise<NativeReply<true>> {
     if (active || busy) return { reason: 'busy' }
     if (request.config.cwd !== cwd) return { reason: 'missing-folder' }
-    if (request.references.some((reference) => reference.kind !== 'quote' && reference.kind !== 'review-line'))
-      return { reason: 'unsupported' }
+
     busy = true
     try {
       return await send(request)
@@ -105,7 +109,15 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
       busy = false
     }
   }
-  return { start, open, close, turn: (runId: string) => (active?.runId === runId ? active : undefined) }
+  async function skills(): Promise<NativeReply<string[]>> {
+    if (!current || 'reason' in current || current.capabilities.features.skills !== 'confirmed')
+      return { reason: 'unsupported' }
+    const result = await listSkills(current.rpc, cwd)
+    if ('reason' in result) return result
+    known = result.value
+    return { value: Array.from(known.keys()).sort() }
+  }
+  return { start, open, close, skills, turn: (runId: string) => (active?.runId === runId ? active : undefined) }
 }
 
 export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
@@ -144,6 +156,9 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
       }
     },
     capabilities: () => available(backend),
+    async skills(key) {
+      return conversations.get(key)?.skills() ?? { reason: 'wrong-session' }
+    },
     async start(input) {
       return conversations.get(input.sessionId)?.start(input) ?? { reason: 'wrong-session' }
     },

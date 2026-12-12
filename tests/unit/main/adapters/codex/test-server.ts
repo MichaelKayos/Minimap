@@ -37,6 +37,18 @@ function fixture() {
             }
           ]
         }
+      if (data['method'] === 'skills/list')
+        result = {
+          data: [
+            {
+              cwd: open.cwd,
+              skills: [
+                { name: 'example', enabled: true, path: 'C:/code/.agents/skills/example/SKILL.md' },
+                { name: 'other', enabled: false, path: 'C:/code/.agents/skills/other/SKILL.md' }
+              ]
+            }
+          ]
+        }
       if (data['method'] === 'thread/start' || data['method'] === 'thread/resume')
         result = { thread: { id: 'thread', modelProvider: 'openai_chatgpt_plan' } }
       if (data['method'] === 'turn/start') result = { turn: { id: 'turn' } }

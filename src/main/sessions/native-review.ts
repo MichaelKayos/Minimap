@@ -29,9 +29,19 @@ function stateOf(file: ReadTextResult): NativeReview['state'] {
       return 'binary'
     case 'too-large':
       return 'large'
-    default:
+    case 'outside':
+    case 'failed':
+    case 'not-a-file':
       return 'unavailable'
   }
+}
+
+function localVersion(file: ReadTextResult, base: TextVersion | undefined) {
+  const state = stateOf(file)
+  const version = base?.version ?? null
+  if ('reason' in file) return { state, base: version, source: null, version: null, diff: null }
+  const diff = base ? comparedLines(base.text, file.text) : null
+  return { state, base: version, source: file.text, version: file.version, diff }
 }
 
 function keep<T>(items: Map<number, T>, number: number, item: T) {
@@ -76,17 +86,12 @@ export function createReview(cwd: AbsolutePath, files: Files | undefined) {
     const file = await readFile(entry)
     if (!file) return { reason: 'unavailable' }
     const base = previous(item)
-    const current = 'reason' in file ? undefined : file
     const patch = actions.get(event.sequence)?.event.tool.diff ?? item.event.tool.diff
     return {
       value: {
         entry,
         cwd,
-        state: stateOf(file),
-        source: current?.text ?? null,
-        version: current?.version ?? null,
-        base: base?.version ?? null,
-        diff: base && current ? comparedLines(base.text, current.text) : null,
+        ...localVersion(file, base),
         patch: patch?.text ?? null,
         partial: patch?.coverage === 'partial'
       }

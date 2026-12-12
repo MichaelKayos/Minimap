@@ -47,6 +47,8 @@
       "detection": { "type": "fileExists", "pattern": "package.json" },
       "toolingDependencies": [
         "vue",
+        "@tanstack/ai",
+        "@tanstack/ai-vue",
         "pinia",
         "@xterm/xterm",
         "@xterm/addon-fit",

@@ -28,6 +28,7 @@ import { createWorktreeUse } from './worktree-use'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
 import {
   committedIn,
+  linkedFolders,
   listOf,
   NOT_MAIN,
   stateOf,
@@ -511,10 +512,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   return {
     rootsOf,
     reserveShellFolder: use.reserveShellFolder,
-    async linkedFolders(root: string) {
-      const list = await listOf(root, sources)
-      return typeof list === 'object' ? list.linked.map((item) => item.path) : []
-    },
+    linkedFolders: (root: string) => linkedFolders(root, sources),
     show,
     sessionsChanged,
     create,

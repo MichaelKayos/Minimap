@@ -3,11 +3,12 @@ import type { NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReason } from '../../../shared/sessions/native-values'
 import { identifier } from '../../../shared/sessions/native-values'
 import { asObject } from '../../../shared/util/as-object'
+import { codexInputs } from './context'
 import { toolEvents } from './tool-event'
 import { approvals } from './approvals'
 import { classify, type Message, type Rpc } from './rpc'
 
-export function policy(approval: boolean) {
+function policy(approval: boolean) {
   return {
     approvalPolicy: approval ? 'on-request' : 'never',
     sandboxPolicy: { type: 'readOnly', networkAccess: false }
@@ -18,6 +19,7 @@ export function createTurn(
   input: NativeStart,
   rpc: Rpc,
   threadId: string,
+  known: Map<string, string>,
   emit: (body: object) => void,
   finish: () => void
 ) {
@@ -54,6 +56,9 @@ export function createTurn(
       decisions.request(message)
       return
     }
+    observe(method, params)
+  }
+  function observe(method: string, params: Record<string, unknown>) {
     switch (method) {
       case 'item/agentMessage/delta':
         emit({ kind: 'text-delta', text: params['delta'] })
@@ -82,20 +87,15 @@ export function createTurn(
   }
   async function start() {
     const { model, profile, effort, cwd } = input.config
+    const context = await codexInputs(input, rpc, known)
+    if ('reason' in context) return context
     const response = await rpc.call('turn/start', {
       threadId,
       model,
       cwd,
       ...(effort ? { effort } : {}),
       ...policy(profile === 'approval'),
-      input: [
-        ...input.references.flatMap((reference) =>
-          reference.kind === 'quote' || reference.kind === 'review-line'
-            ? [{ type: 'text', text: JSON.stringify(reference) + '\n' }]
-            : []
-        ),
-        { type: 'text', text: input.prompt }
-      ]
+      input: context.value
     })
     if ('reason' in response) return response
     const turn = v.safeParse(v.object({ turn: v.object({ id: identifier }) }), response.value)

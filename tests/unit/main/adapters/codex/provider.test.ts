@@ -223,3 +223,32 @@ it('verweigert Befehle im Leseprofil und akzeptiert keine zusätzlichen Rechte',
   expect(latest().sent.at(-1)).toEqual({ id: 22, result: { decision: 'decline' } })
   expect(events.map((e) => e.kind)).toEqual(['started'])
 })
+
+it('aktiviert nur den geprüften Skill im expliziten Auftrag und belässt das Leseprofil', async () => {
+  const { provider, emit, latest } = setup()
+  await provider.open(open, emit)
+  expect(await provider.skills?.(open.sessionId)).toEqual({ value: ['example'] })
+  expect(latest().sent.some((item) => item['method'] === 'turn/start')).toBe(false)
+  const start = (id: string) =>
+    provider.start(
+      v.parse(nativeStart, {
+        ...input,
+        references: [
+          { kind: 'skill', id },
+          { kind: 'file', entry: 'code.ts' }
+        ],
+        contents: [{ index: 1, text: 'hello' }]
+      })
+    )
+  expect(await start('other')).toEqual({ reason: 'unsupported' })
+  expect(await start('example')).toEqual({ value: true })
+  expect(latest().sent.find((item) => item['method'] === 'turn/start')?.['params']).toMatchObject({
+    approvalPolicy: 'never',
+    sandboxPolicy: { type: 'readOnly' },
+    input: [
+      { type: 'text', text: expect.stringContaining('hello') },
+      { type: 'text', text: '$example Test' },
+      { type: 'skill', name: 'example', path: 'C:/code/.agents/skills/example/SKILL.md' }
+    ]
+  })
+})
