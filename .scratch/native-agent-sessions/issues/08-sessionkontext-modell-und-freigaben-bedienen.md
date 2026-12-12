@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 08: Sessionkontext, Modell und Freigaben bedienen
 
 **What to build:** Modell und Aufwand für den nächsten Auftrag wählen, wirksame Einstellungen im Sessionkontext einsehen und Profile, Rückfragen und einmalige Freigaben direkt im Chat bedienen.
@@ -20,3 +24,4 @@ Aufbau nach der [geführten Demo](../prototype/agent-sessions/clickdummy.html#de
 - [ ] Der Wechsel zwischen zwei Sessions und zwischen breitem und schmalem Split hält Entwurf und ausstehende Entscheidung beim richtigen Auftrag. Tastatur und Bedienhilfen machen Kontext, Profilstatus und verfügbare Antwortaktionen nachvollziehbar.
 
 ## Comments
+- 0898b37c, c0d14049, d5cf94b4: gebaut in Welle 5, Prüfung am Ende.
