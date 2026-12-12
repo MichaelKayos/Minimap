@@ -98,5 +98,25 @@ nordlicht(({ openProject }) => {
       await expect(find('.card-title', card('02'))).toHaveText('Zwei', innerText)
       await expect(card('05')).not.toBeAttached()
     })
+
+    // worktree-management/23: Die Details nennen den Worktree, und „Datei öffnen“ zeigt die Kopie in der Vorschau.
+    test('Ticket-Details nennen den Worktree; „Datei öffnen“ zeigt die Kopie nur lesend in der Vorschau', async () => {
+      await writeFile(answersFile, JSON.stringify(answers(true)))
+      await openProject()
+      await showFeatures()
+      await find('button.feature-row*=Alpha').click()
+      await expect(find('.in-worktree', card('02'))).toBeVisible()
+
+      await find('.card-title', card('02')).evaluate((element) => element.focus())
+      await keys(Key.Enter)
+      await expect(find('.head .in-worktree', details())).toHaveText(/im Worktree\s+alpha-02/, innerText)
+      await find('button.open-file', details()).click()
+
+      const copy = () => find('.ticket-copy')
+      await expect(find('h1.name', copy())).toHaveText('02-zwei.md', innerText)
+      await expect(find('.bar .in-worktree', copy())).toHaveText(/im Worktree\s+alpha-02/, innerText)
+      await expect(find('.markdown', copy())).toHaveText(/Zwei im Worktree/, innerText)
+      await expect(find('textarea', copy())).not.toBeAttached()
+    })
   })
 })

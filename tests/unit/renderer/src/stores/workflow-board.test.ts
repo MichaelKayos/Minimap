@@ -34,6 +34,7 @@ let started: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
+  fakeApi().newSession.choices.mockResolvedValue({ model: 'opus' } as never)
   setActivePinia(createPinia())
   started = vi.spyOn(useNewSessionStore(), 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
   workflow = useWorkflowStateStore()

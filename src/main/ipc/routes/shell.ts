@@ -1,6 +1,7 @@
 /** Anfragen des Bereichs Shell: „Neues Terminal“ (terminal/42) und „Terminal hier öffnen“ (terminal/46). */
 import { shell } from '../../../shared/contract/shell'
 import { ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../../shared/brands'
+import { sameFolder, type PathPlatform } from '../../../shared/path-containment'
 import type { ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -27,10 +28,13 @@ interface ShellDependencies {
     | 'numberShell'
     | 'renameShell'
   >
-  worktrees: Pick<Worktrees, 'reserveShellFolder'>
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
+  /** Die Worktrees der Umgebung, wie Git sie nennt („Im Terminal öffnen“, worktree-management/22). */
+  worktrees: Pick<Worktrees, 'rootsOf' | 'noteUsed' | 'reserveShellFolder' | 'reserveWorktreeShell'>
+  /** Wie das System Pfade vergleicht: Derselbe Worktree in anderer Schreibweise ist derselbe. */
+  pathPlatform: PathPlatform
 }
 
 const NO_ENVIRONMENT = { ok: false, reason: 'no-environment' } as const
@@ -116,20 +120,37 @@ async function startFolder(
   return found.kind === 'entry' ? found.target : undefined
 }
 
+/**
+ * Der Ordner eines Worktrees der Umgebung, in der Schreibweise von Git, wenn
+ * `worktree` einer ist (auch in anderer Schreibweise); sonst `undefined`. Ein
+ * Ordner darin oder der Hauptordner sind keiner.
+ */
+function worktreeFolder(
+  { worktrees, pathPlatform }: Pick<ShellDependencies, 'worktrees' | 'pathPlatform'>,
+  environment: AbsolutePath,
+  worktree: string
+): string | undefined {
+  return worktrees.rootsOf(environment).find((known) => sameFolder(known, worktree, pathPlatform))
+}
+
 export function routeShell(
   router: AppRouter,
-  { platform, terminals, registry, files, scopeOf, worktrees }: ShellDependencies
+  { platform, terminals, registry, files, scopeOf, ...worktreeParts }: ShellDependencies
 ): Disposable {
+  const { worktrees } = worktreeParts
   const pending = new WindowPart<ReturnType<typeof shellOpenings>>()
   return router.area(shell, {
-    /** Im Wurzelordner der Umgebung des Fensters oder in einem ihrer Ordner; ohne Umgebung keine Shell. */
-    open: async ({ shellId, size, folder, connection, retained }, sender): Promise<ShellOpened> => {
+    /**
+     * Im Wurzelordner der Umgebung des Fensters, in einem ihrer Ordner oder im
+     * Ordner eines ihrer Worktrees (`worktree`, absolut); ohne Umgebung keine Shell.
+     */
+    open: async ({ shellId, size, folder, worktree, connection, retained }, sender): Promise<ShellOpened> => {
       const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
       if (!environment) return NO_ENVIRONMENT
       const scope = scopeOf(sender)
       if (!scope.alive) return NO_ENVIRONMENT
 
-      const spawn = (cwd: AbsolutePath, takeFolderUse?: PendingOpening['takeFolderUse']): ShellOpened => {
+      const spawn = (cwd: string, takeFolderUse?: PendingOpening['takeFolderUse']): ShellOpened => {
         const running = terminals.openShell(sender, shellId, size, {
           command: platform.shellTerminal(),
           cwd,
@@ -145,6 +166,18 @@ export function routeShell(
 
       return pending.of(scope, shellOpenings).open(shellId, connection, async (isCurrent, attempt) => {
         const current = (): boolean => isCurrent() && scope.alive && !sender.isDestroyed()
+        if (worktree !== undefined) {
+          // Im Worktree (worktree-management/22): in der Schreibweise von Git, reserviert am kanonischen Ordner.
+          const cwd = worktreeFolder(worktreeParts, environment.path, worktree)
+          if (!cwd) return NO_FOLDER
+          const folderUse = await worktrees.reserveWorktreeShell(cwd)
+          if (!folderUse) return NO_FOLDER
+          attempt.holdFolderUse(folderUse)
+          if (!current()) return NO_ENVIRONMENT
+          // Er ist nicht mehr der halbe aus diesem Lauf, `--force` nähme ihre Arbeit mit (Q42).
+          worktrees.noteUsed(environment.path, cwd)
+          return spawn(cwd, attempt.takeFolderUse)
+        }
         const entry = folder ?? ROOT_ENTRY
         const cwd = entry ? await startFolder(files, environment.path, entry) : environment.path
         if (!current()) return NO_ENVIRONMENT

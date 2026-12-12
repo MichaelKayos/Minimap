@@ -222,7 +222,7 @@
       "expected": null
     },
     {
-      "name": "ungespeicherte Änderungen vor Commits voraus",
+      "name": "offene Änderungen vor Commits voraus",
       "facts": {
         "folder": true,
         "changes": 3,
@@ -271,7 +271,7 @@
       }
     },
     {
-      "name": "ohne Branch oder Basis nur sauber oder ungespeichert",
+      "name": "ohne Branch oder Basis nur sauber oder offene Änderungen",
       "facts": {
         "folder": true,
         "changes": 0,
@@ -293,7 +293,7 @@
       "expected": null
     },
     {
-      "name": "`rev-list` scheiterte bei ungespeicherten Änderungen: die Änderungen zählen",
+      "name": "`rev-list` scheiterte bei offenen Änderungen: die Änderungen zählen",
       "facts": {
         "folder": true,
         "changes": 2,
@@ -302,6 +302,60 @@
       },
       "expected": {
         "kind": "dirty"
+      }
+    },
+    {
+      "name": "Commits voraus, deren Inhalt in der Basis steckt: zusammengeführt (Squash)",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": true
+      },
+      "expected": {
+        "kind": "merged",
+        "squash": true
+      }
+    },
+    {
+      "name": "Commits voraus, Inhalt nicht in der Basis: bleibt voraus",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": false
+      },
+      "expected": {
+        "kind": "ahead",
+        "commits": 3
+      }
+    },
+    {
+      "name": "Squash zählt nicht vor offenen Änderungen",
+      "facts": {
+        "folder": true,
+        "changes": 1,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": true
+      },
+      "expected": {
+        "kind": "dirty"
+      }
+    },
+    {
+      "name": "Squash zählt nicht ohne Commits voraus",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 0,
+        "hadCommits": false,
+        "squash": true
+      },
+      "expected": {
+        "kind": "clean"
       }
     }
   ]

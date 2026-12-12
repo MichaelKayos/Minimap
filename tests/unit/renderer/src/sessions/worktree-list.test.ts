@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   shellsIn,
-  cleanable,
   ownerParts,
   sessionPreview,
   sessionsIn,
@@ -120,21 +119,6 @@ describe('Besitzer im Reiter', () => {
   })
 })
 
-describe('Aufräumen anbieten (Q17)', () => {
-  it('zusammengeführt und ohne laufende Session', () => {
-    expect(cleanable({ state: { kind: 'merged' } }, [])).toBe(true)
-  })
-
-  it('nicht, solange eine Session darin läuft', () => {
-    expect(cleanable({ state: { kind: 'merged' } }, [session({ status: 'running' })])).toBe(false)
-  })
-
-  it('nicht, solange er nicht zusammengeführt ist', () => {
-    expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
-    expect(cleanable({ state: null }, [])).toBe(false)
-  })
-})
-
 describe('Terminals in der Ansicht eines Worktrees', () => {
   const roots = ['C:\\p\\app.worktrees\\a', 'C:\\p\\app\\.claude\\worktrees\\b']
   const shells = [
@@ -153,6 +137,12 @@ describe('Terminals in der Ansicht eines Worktrees', () => {
 
   it('zeigt im Hauptordner die übrigen, auch ohne bekannten Ordner, aber keins aus einem Worktree darin', () => {
     expect(ids(null)).toEqual(['haupt', 'unterordner', 'unbekannt'])
+  })
+
+  it('ein Terminal aus „Im Terminal öffnen“ steht schon vor seinem Ordner in seinem Worktree (worktree-management/22)', () => {
+    const opening = [{ id: 'neu', worktree: roots[0]! }, ...shells]
+    expect(shellsIn(opening, roots[0]!, roots, 'win32').map((one) => one.id)).toEqual(['neu', 'a'])
+    expect(shellsIn(opening, null, roots, 'win32').map((one) => one.id)).not.toContain('neu')
   })
 })
 

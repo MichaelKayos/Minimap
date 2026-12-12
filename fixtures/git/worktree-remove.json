@@ -1,0 +1,30 @@
+{
+  "comment": "„Worktree entfernen …“ (worktree-management/17, Q36; worktree-management/18, Q38, Q39). `offer`: wie es dasteht: `offered` als Eintrag, `blocked` gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals; freie Sessions beendet die Rückfrage), `none` gar nicht. `baseCheckedOut`: ob die Basis im Hauptordner ausgecheckt ist; ist sie es nicht, gibt es für „zusammengeführt“ statt „Aufräumen“ dies. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `expected: null` heißt: darf. `detached`: ohne Branch (detached HEAD); dann nie, denn „der Branch bleibt“ hielte seine Commits nicht.",
+  "offer": [
+    { "name": "sauber, nichts hält", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
+    { "name": "Commits voraus, nichts hält", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
+    { "name": "eine Session arbeitet: gesperrt mit Wort", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 1, "terminals": 0, "detached": false, "expected": "blocked" },
+    { "name": "ein Terminal offen: gesperrt mit Wort", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 1, "detached": false, "expected": "blocked" },
+    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
+    { "name": "zusammengeführt, Basis im Hauptordner: dafür gibt es „Aufräumen“", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
+    { "name": "per Squash zusammengeführt, Basis im Hauptordner: dafür gibt es „Aufräumen“", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch (Q39)", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
+    { "name": "per Squash zusammengeführt, Hauptordner auf anderem Branch", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch, eine Session arbeitet", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 1, "terminals": 0, "detached": false, "expected": "blocked" },
+    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
+    { "name": "Zustand unbekannt", "state": null, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
+    { "name": "ohne Branch, sauber: nie, seine Commits hielte kein Branch", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": true, "expected": "none" },
+    { "name": "ohne Branch, zusammengeführt neben der Basis: nie", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "detached": true, "expected": "none" }
+  ],
+  "refusal": [
+    { "name": "sauber und eigen gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true, "detached": false }, "expected": null },
+    { "name": "voraus, fremd angelegt und ungesperrt: wie Git selbst", "facts": { "state": { "kind": "ahead", "commits": 1 }, "running": false, "locked": false, "own": false, "baseCheckedOut": true, "detached": false }, "expected": null },
+    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true, "detached": false }, "expected": "changed" },
+    { "name": "Git sagte nichts Lesbares", "facts": { "state": null, "running": false, "locked": true, "own": true, "baseCheckedOut": true, "detached": false }, "expected": "changed" },
+    { "name": "eine Session läuft", "facts": { "state": { "kind": "clean" }, "running": true, "locked": true, "own": true, "baseCheckedOut": true, "detached": false }, "expected": "running" },
+    { "name": "fremd gesperrt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": false, "baseCheckedOut": true, "detached": false }, "expected": "locked" },
+    { "name": "zusammengeführt, Hauptordner auf anderem Branch (Q39)", "facts": { "state": { "kind": "merged" }, "running": false, "locked": true, "own": true, "baseCheckedOut": false, "detached": false }, "expected": null },
+    { "name": "zusammengeführt, Basis inzwischen im Hauptordner: dafür gibt es „Aufräumen“", "facts": { "state": { "kind": "merged" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true, "detached": false }, "expected": "changed" },
+    { "name": "ohne Branch, sauber: nichts entfernt", "facts": { "state": { "kind": "clean" }, "running": false, "locked": true, "own": true, "baseCheckedOut": true, "detached": true }, "expected": "detached" }
+  ]
+}

@@ -4,6 +4,7 @@
  * liefert (oben links nach unten rechts). Reine Entscheidung ohne Vue; Titel
  * und Status holt der Aufrufer.
  */
+import { entryName } from '../../../shared/explorer'
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from './layout'
 import type { SessionId } from '../../../shared/brands'
@@ -16,15 +17,22 @@ export interface PaneFacts {
 
 /**
  * Titel und Status des Feldes, wie seine Kopfzeile sie zeigt: bei einer Datei
- * der Name ohne Pfad, bei einer Session oder Shell ihr Titel und ihr Statuswort,
- * bei einem leeren Feld sein Name `empty`.
+ * der Name ohne Pfad, bei der Worktree-Kopie eines Tickets dazu ihr Worktree
+ * (`worktree`, worktree-management/23), bei einer Session oder Shell ihr Titel
+ * und ihr Statuswort, bei einem leeren Feld sein Name `empty`.
  */
 export function paneFacts(
   content: Content | undefined,
-  { session, shell }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts },
+  {
+    session,
+    shell,
+    worktree
+  }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts; worktree: (path: string) => string },
   empty: string
 ): PaneFacts {
-  if (content?.kind === 'file') return { title: content.path.split('/').pop() || content.path, status: '' }
+  if (content?.kind === 'file') return { title: entryName(content.path), status: '' }
+  if (content?.kind === 'ticketCopy' || content?.kind === 'worktreeFile')
+    return { title: entryName(content.path), status: worktree(content.worktree) }
   if (content?.kind === 'session') return session(content.id)
   if (content?.kind === 'shell') return shell(content.shell)
   return { title: empty, status: '' }

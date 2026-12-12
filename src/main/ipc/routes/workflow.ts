@@ -10,6 +10,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { ShellHost } from '../../ports/host-shell'
+import type { PreviewWatch } from '../../explorer'
 import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
 import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
@@ -62,6 +63,8 @@ export interface WorkflowParts {
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   /** „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12). */
   shell: Pick<ShellHost, 'openPath'>
+  /** Die Vorschau der Worktree-Kopie eines Tickets (worktree-management/23). */
+  previews: Pick<PreviewWatch, 'showPreview' | 'begin'>
   scopeOf: ScopeOf
   log: Logger
 }
@@ -204,6 +207,16 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       if (copy === undefined) return { kind: 'main' as const }
       const opened = await parts.shell.openPath(join(copy, ...path.split('/')))
       return { kind: opened === null ? ('opened' as const) : ('failed' as const) }
+    },
+    // Die Kopie im Worktree in der Vorschau: Der Worktree ist die Wurzel des Lesens, der Datei-Port hält die Datei darin.
+    // Meldet das Feld während des Suchens anderes, startet kein Wächter mehr (`begin`).
+    showTicketCopy: async ({ slot, path }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const current = parts.previews.begin(sender, slot)
+      const copy = await copyOfTicket(parts.board.state, files, environmentPath, path)
+      if (!current()) return { kind: 'stale' as const }
+      parts.previews.showPreview(copy ?? environmentPath, slot, copy === undefined ? undefined : path, sender)
+      return copy === undefined ? { kind: 'main' as const } : { kind: 'shown' as const, worktree: copy }
     },
     // Ein Bild der Fassung im Worktree: Welche Datei, bestimmt der Hauptprozess, nie die Seite.
     openTicketImage: async ({ ticket, src }, sender) => {

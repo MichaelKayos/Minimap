@@ -25,12 +25,15 @@ export type WorktreeOwner =
 /**
  * Der Zustand als Wort (Q11). `missing`: Der Ordner fehlt, auch wenn Git den
  * Eintrag noch führt (ein gesperrter Worktree ohne Ordner ist nicht `prunable`).
+ * `merged` mit `squash`: Der Branch hat noch Commits voraus, sein Inhalt steckt
+ * aber in der Basis (Squash-Merge, Q37); Aufräumen löscht ihn dann auch
+ * ohne `branch -d`, nur auf dem geprüften Commit.
  */
 export type WorktreeState =
   | { kind: 'clean' }
   | { kind: 'dirty' }
   | { kind: 'ahead'; commits: number }
-  | { kind: 'merged' }
+  | { kind: 'merged'; squash?: true }
   | { kind: 'missing' }
 
 /** Was über einen Worktree feststeht, aus Ordner, `git status` und `git rev-list --count`. */
@@ -46,6 +49,11 @@ export interface WorktreeFacts {
   ahead: number | 'no-base' | null
   /** War der Branch schon einmal voraus? Gemerkt im Benutzerdatenordner, Git weiß es nicht. */
   hadCommits: boolean
+  /**
+   * Steht jede Datei, die der Branch geändert hat, in der Basis genauso (Q37)?
+   * Gefragt nur bei Commits voraus; ohne Antwort nicht.
+   */
+  squash?: boolean | undefined
 }
 
 const PREFIX = 'minimap/'
@@ -105,7 +113,7 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
 }
 
 /**
- * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), ungespeicherte
+ * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), offene
  * Änderungen, n Commits voraus, zusammengeführt, sauber. `null`, wenn Git
  * nichts Lesbares sagte: Ein Fehler ist nie „sauber“.
  *
@@ -113,16 +121,17 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
  * frischer Branch hat auch keine voraus, und `merge-base --is-ancestor` ist
  * für ihn wahr; Git allein unterscheidet ihn nicht von einem zusammengeführten.
  * Darum zählt, ob Minimap ihn schon einmal voraus sah (`hadCommits`). Im
- * Zweifel „sauber“: „zusammengeführt“ gibt später das Aufräumen frei. Squash-
- * Merges bleiben „n Commits voraus“.
+ * Zweifel „sauber“: „zusammengeführt“ gibt später das Aufräumen frei. Ein
+ * Branch mit Commits voraus, dessen Inhalt in der Basis steckt (`squash`), heißt
+ * „zusammengeführt (Squash)“ (Q37).
  */
-export function worktreeState({ folder, changes, ahead, hadCommits }: WorktreeFacts): WorktreeState | null {
+export function worktreeState({ folder, changes, ahead, hadCommits, squash }: WorktreeFacts): WorktreeState | null {
   if (!folder) return { kind: 'missing' }
   if (changes === null) return null
   if (changes > 0) return { kind: 'dirty' }
   if (ahead === null) return null
   if (ahead === 'no-base') return { kind: 'clean' }
-  if (ahead > 0) return { kind: 'ahead', commits: ahead }
+  if (ahead > 0) return squash ? { kind: 'merged', squash: true } : { kind: 'ahead', commits: ahead }
   return hadCommits ? { kind: 'merged' } : { kind: 'clean' }
 }
 
@@ -171,6 +180,24 @@ export interface WorktreeView {
    * Minimap ist: „Eintrag entfernen …“ entfernt ihn nicht (`isPruneCandidate`).
    */
   lockedByOther?: true
+  /**
+   * Commits der Basis, die dem Branch fehlen, nur wenn es welche gibt: Die Basis
+   * ist seit der Abzweigung weitergelaufen (worktree-management/24, Notiz G08).
+   * Nur bei „sauber“, „offene Änderungen“ und „n Commits voraus“ gezählt.
+   */
+  behind?: number
   /** Der Commit von `HEAD`, wenn Git ihn nennt: So bringt jeder neue Commit eine neue Meldung (worktree-management/16). */
   head?: string
+  /**
+   * Der Hauptordner steht nicht auf der Basis (`baseCheckedOut`, Q39), mit seinem
+   * Branch (`null` ohne Branch): Dann gibt es statt „Aufräumen“ „Worktree
+   * entfernen …“ (worktree-management/18). Fehlt es, steht er auf der Basis.
+   */
+  offBase?: { mainBranch: string | null }
+  /**
+   * Nicht vorbereitet (worktree-management/20): Die Vorbereitung des letzten
+   * Starts lief nicht bis zum Ende (abgebrochen, gescheitert, übergangen; Ticket
+   * 19 merkt es). Nur mit Ordner; „Vorbereiten“ holt sie nach. Fehlt es, lief sie.
+   */
+  unprepared?: true
 }

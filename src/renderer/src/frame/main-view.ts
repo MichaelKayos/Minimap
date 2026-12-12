@@ -10,6 +10,7 @@
 import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
+import { paneShowing } from './pane-showing'
 import type { SimplePage } from './pages'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
@@ -126,10 +127,7 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
  * leeres neues Feld) keines.
  */
 function paneWith(layout: Layout, content: Content | undefined): Pane | undefined {
-  if (!content) return undefined
-  if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
-  if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
-  return layouts.paneOfSession(layout, content.id)
+  return content && paneShowing(layout, content)
 }
 
 /** Das Feld der offenen Ansicht, in dem `content` schon steht. */
@@ -500,6 +498,16 @@ export function readingOf(content: Content | undefined): SessionId | undefined {
 /** Die Shell eines Feldes (terminal/42). */
 export function shellOf(content: Content | undefined): string | undefined {
   return content?.kind === 'shell' ? content.shell : undefined
+}
+
+/** Die Worktree-Kopie eines Tickets in einem Feld (worktree-management/23). */
+export function ticketCopyOf(content: Content | undefined): Extract<Content, { kind: 'ticketCopy' }> | undefined {
+  return content?.kind === 'ticketCopy' ? content : undefined
+}
+
+/** Die Datei eines Worktrees neben dem Ordner in einem Feld, nur zum Lesen (worktree-management/16). */
+export function worktreeFileOf(content: Content | undefined): Extract<Content, { kind: 'worktreeFile' }> | undefined {
+  return content?.kind === 'worktreeFile' ? content : undefined
 }
 
 /** Die Datei eines Feldes. */

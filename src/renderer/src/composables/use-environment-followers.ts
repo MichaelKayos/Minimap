@@ -19,6 +19,7 @@ import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorktreesStore } from '../stores/worktrees'
+import { useWorktreePreparationStore } from '../stores/worktree-preparation'
 import { followOnce, useFollowers } from './use-followers'
 
 /**
@@ -59,6 +60,8 @@ function laterFollowers() {
     useWorkflowBoardStore(),
     // Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08).
     useWorktreesStore(),
+    // Die Schritte von „Vorbereiten“ (worktree-management/20).
+    useWorktreePreparationStore(),
     useSessionsStore(),
     useExplorerStore(),
     useWorkspaceLibraryStore(),

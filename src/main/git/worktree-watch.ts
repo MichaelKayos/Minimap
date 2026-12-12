@@ -20,6 +20,7 @@ import { publish } from '../page/publish'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
+import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -30,6 +31,7 @@ import {
   committedIn,
   listOf,
   NOT_MAIN,
+  behindOf,
   stateOf,
   type AheadCache,
   type CommittedCache,
@@ -38,17 +40,12 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
-import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
+import { withExtras } from './worktree-view-extras'
 import { agentWorktree } from './agent-worktree'
-import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
-import {
-  cleanUpPreview,
-  cleanUpWorktree,
-  removeEntries,
-  removeEntriesPreview,
-  sessionRunningIn,
-  type SessionActivity
-} from './worktree-cleanup'
+import { worktreeDetails, worktreeFileInside, worktreeFileToOpen } from './worktree-details'
+import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
+import { createWorktreeRemoval } from './worktree-removal'
+import { followReflog } from './worktree-triggers'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -77,6 +74,8 @@ interface WorktreeSources {
    * sucht der Beobachter, was im Worktree eines Features committet ist. Ohne Angabe nichts.
    */
   rootOf?: (environmentPath: string) => Promise<string>
+  /** Der Wächter über das Reflog (worktree-management/21): Bewegt sich ein `HEAD`, sieht er gleich nach. Ohne Angabe nur im Takt. */
+  watcher?: FileWatcher
 }
 
 /** `each` für alle Einträge, höchstens `limit` zugleich; die Ergebnisse in der Reihenfolge der Einträge. */
@@ -176,25 +175,17 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
-    return markLockedByOther(withHead(view, entry.head), {
+    return withExtras(view, {
+      behind: await behindOf(entry, base, state, inputs),
+      main: list.main,
+      head: entry.head,
       folder,
       locked: entry.locked,
-      own: memory.isOwn(environmentPath, entry.path)
+      own: memory.isOwn(environmentPath, entry.path),
+      prepared: memory.isPrepared(environmentPath, entry.path)
     })
   })
   return { views, changed, committed }
-}
-
-/** Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu (worktree-management/16). */
-function withHead(view: WorktreeView, head: string | null): WorktreeView {
-  if (head) view.head = head
-  return view
-}
-
-/** Fehlt der Ordner und sperrt ein anderer den Eintrag, lässt „Eintrag entfernen …“ ihn stehen: Die Sicht sagt es. */
-function markLockedByOther(view: WorktreeView, entry: Parameters<typeof isPruneCandidate>[0]): WorktreeView {
-  if (!entry.folder && !isPruneCandidate(entry)) view.lockedByOther = true
-  return view
 }
 
 /**
@@ -258,6 +249,7 @@ export function watchWorktrees(
   let poller: ReturnType<typeof poll<WorktreeLook>> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let empty = false
+  let reflog: { close(): void } | undefined
   const cache: AheadCache = new Map()
   const committedCache: CommittedCache = new Map()
   /** Die Pfade aus `git status` je Worktree beim letzten Blick. */
@@ -298,6 +290,8 @@ export function watchWorktrees(
       // Bis zum nächsten Blick gilt der letzte Stand.
       failed: (error) => sources.log.error('worktrees.look', error)
     })
+    // Bewegt sich ein `HEAD`, gleich nachsehen (worktree-management/21).
+    reflog = followReflog(environmentPath, sources, () => poller?.now())
   }
   function check(): void {
     retry = undefined
@@ -320,6 +314,7 @@ export function watchWorktrees(
       closed = true
       clearTimeout(retry)
       poller?.close()
+      reflog?.close()
     }
   }
 }
@@ -363,7 +358,9 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     }
   }
   const memory = createWorktreeMemory(appData, sources.log, sources.platform)
-  const use = createWorktreeUse(sources.platform)
+  const use = createWorktreeUse(sources.platform, sources.files.realPath)
+  const removalSources = { ...sources, reserveCleanup: use.reserveCleanup }
+  const { noteCreated, discardCancelled, ...removal } = createWorktreeRemoval(removalSources, memory, changed)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
@@ -465,13 +462,17 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   /**
    * Legt einen Worktree für eine neue Session an (worktree-management/04) und
    * lässt die Beobachter der Umgebung gleich nachsehen: Erst mit seinem Ordner
-   * gehört die Session dort zur Umgebung.
+   * gehört die Session dort zur Umgebung. `signal` bricht ab (worktree-management/19).
    */
   async function create(
     environmentPath: string,
-    request: Extract<WorktreeRequest, { kind: 'new' }>
+    request: Extract<WorktreeRequest, { kind: 'new' }>,
+    signal?: AbortSignal
   ): Promise<NewWorktreeResult> {
-    const created = await createWorktree(environmentPath, request, sources, memory)
+    const added = await createWorktree(environmentPath, request, sources, memory, signal)
+    noteCreated(environmentPath, added)
+    // Abgebrochen (worktree-management/19): Ein halber Worktree geht gleich wieder.
+    const created = signal?.aborted ? await discardCancelled(environmentPath, added) : added
     if ('path' in created) {
       fresh.set(environmentPath, [...(fresh.get(environmentPath) ?? []), created.path])
       rootsChanged()
@@ -487,18 +488,6 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   }
 
   /**
-   * Räumt einen Worktree auf (worktree-management/11); `activity` sagt, ob
-   * gerade eine Session darin läuft. Auch ein halber Erfolg ändert die Ordner.
-   */
-  async function cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
-    const running = sessionRunningIn(environmentPath, activity, sources.platform)
-    const cleanupSources = { ...sources, reserveCleanup: use.reserveCleanup }
-    const result = await cleanUpWorktree(environmentPath, path, cleanupSources, memory, running)
-    if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
-    return result
-  }
-
-  /**
    * Entfernt die verwaisten Einträge, genau die bestätigten (worktree-management/11, Q30).
    * Lief `prune`, auch nur halb (`kept`, `unconfirmed`), ändern sich die Ordner.
    */
@@ -511,6 +500,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   return {
     rootsOf,
     reserveShellFolder: use.reserveShellFolder,
+    reserveWorktreeShell: use.reserveWorktreeShell,
     show,
     sessionsChanged,
     create,
@@ -537,14 +527,27 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
      */
     fileIn: async (environmentPath: string, path: string, file: string): Promise<string | undefined> =>
       rootsOf(environmentPath).includes(path) ? worktreeFileToOpen(path, file, sources) : undefined,
+    /** Dieselbe Datei für die Vorschau, nur lesend, auch Programmcode (`worktreeFileInside`). */
+    fileForPreview: async (environmentPath: string, path: string, file: string): Promise<string | undefined> =>
+      rootsOf(environmentPath).includes(path) ? worktreeFileInside(path, file, sources) : undefined,
     /** Was die Rückfrage beim Aufräumen nennt. */
     cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
-    cleanUp,
+    // Aufräumen, „Worktree entfernen …“, halben Worktree verwerfen (worktree-removal.ts).
+    ...removal,
     /** Was die Rückfrage bei „Eintrag entfernen …“ nennt. */
     removeEntriesPreview: (environmentPath: string) => removeEntriesPreview(environmentPath, sources, memory),
     removeEntries: removeMissing,
     /** Die entfernten Worktrees der Umgebung: Ihre Sessions gehören weiter zu ihr, als „Worktree entfernt“. */
-    removedOf: (environmentPath: string) => memory.removedOf(environmentPath)
+    removedOf: (environmentPath: string) => memory.removedOf(environmentPath),
+    /**
+     * Ob die Vorbereitung bis zum Ende lief (worktree-management/19); danach sehen
+     * die Beobachter gleich nach, so kommt und geht „nicht vorbereitet“ sofort (Ticket 20).
+     */
+    markPrepared(environmentPath: string, worktreePath: string, prepared: boolean): void {
+      memory.markPrepared(environmentPath, worktreePath, prepared)
+      sessionsChanged(environmentPath)
+    },
+    isPrepared: memory.isPrepared
   }
 }
 

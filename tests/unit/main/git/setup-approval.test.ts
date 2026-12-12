@@ -45,3 +45,26 @@ describe('Zustimmung zu den Befehlen der Vorbereitung je Ordner (Q34)', () => {
     expect(log.error).toHaveBeenCalled()
   })
 })
+
+describe('Erteilte Zustimmungen sehen und entziehen (worktree-management/19)', () => {
+  it('nennt die zugelassene Liste des Ordners, sonst keine', () => {
+    const { approvals } = approvalsOf(() => ({ 'c:/repo': { commands: ['npm ci'] } }), 'win32')
+    expect(approvals.commandsOf('C:\\Repo')).toEqual(['npm ci'])
+    expect(approvals.commandsOf('C:\\Anders')).toBeUndefined()
+  })
+
+  it('„Zustimmung entziehen“ entfernt den Eintrag des Ordners; danach fragt Minimap wieder', () => {
+    const { approvals, setKey } = approvalsOf(() => undefined, 'win32')
+    expect(approvals.revoke('C:\\Repo')).toBe(true)
+    expect(setKey).toHaveBeenCalledWith('worktree-setup.json', 'c:/repo', undefined)
+  })
+
+  it('scheitert das Schreiben, sagt es nein und protokolliert', () => {
+    const { approvals, setKey, log } = approvalsOf(() => undefined)
+    setKey.mockImplementation(() => {
+      throw new Error('voll')
+    })
+    expect(approvals.revoke('/repo')).toBe(false)
+    expect(log.error).toHaveBeenCalledWith('worktree-setup.write', expect.any(Error))
+  })
+})

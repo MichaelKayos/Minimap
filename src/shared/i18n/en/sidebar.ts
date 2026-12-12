@@ -1,4 +1,21 @@
 import type { SidebarMessages } from '../de/sidebar'
+import { branchKept, removalFailed } from './worktree-removal'
+
+const removalLabels = {
+  folder: 'Folder',
+  sessions: 'Can no longer be resumed',
+  ending: 'Will be ended',
+  ignored: 'Will be lost',
+  moreIgnored: (count: number) => `and ${count} more`,
+  reading: 'Reading …',
+  retry: 'Try again'
+}
+
+const heldFailed = {
+  running: 'A session or terminal is running in it. Nothing was removed.',
+  'stop-failed': 'A session could not be stopped. The worktree stays.',
+  locked: 'Someone else locked this worktree. Nothing was removed.'
+}
 
 /** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
 export const sidebar: SidebarMessages = {
@@ -36,35 +53,62 @@ export const sidebar: SidebarMessages = {
     moreLabel: (count) => (count === 1 ? '1 more session' : `${count} more sessions`),
     actions: (name) => `Actions for ${name}`,
     cleanUp: 'Clean up',
+    held: {
+      sessions: (count) => (count === 1 ? '1 session running' : `${count} sessions running`),
+      terminals: (count) => (count === 1 ? '1 terminal open' : `${count} terminals open`)
+    },
     menu: {
       openFolder: { darwin: 'Open in Finder', win32: 'Open in Explorer', linux: 'Open in file manager' },
       openTerminal: 'Open in terminal',
       copyPath: 'Copy path',
       merge: 'Merge …',
       cleanUp: 'Clean up',
-      removeEntry: 'Remove entry …'
+      removeEntry: 'Remove entry …',
+      removeWorktree: 'Remove worktree …',
+      prepare: 'Prepare'
     },
     openFailed: 'The folder could not be opened.',
+    mergeFailed: 'Could not start the merge.',
     cleanUpDialog: {
+      ...removalLabels,
       title: (name) => `Clean up ${name}?`,
-      folder: 'Folder',
       branch: 'Branch',
-      sessions: 'Can no longer be resumed',
-      ignored: 'Will be lost',
-      moreIgnored: (count) => `and ${count} more`,
-      reading: 'Reading …',
       running: 'Cleaning up …',
       confirm: 'Clean up',
+      deleteBranch: 'Delete branch …',
+      done: (name) => `${name} cleaned up`,
       failed: {
-        unknown: 'Git no longer knows this worktree.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'No longer merged and clean. Nothing was removed.',
-        running: 'A session is running in it. Nothing was removed.',
-        locked: 'Someone else locked this worktree. Nothing was removed.',
+        'base-elsewhere': "The main folder isn't on the base branch. Nothing was removed.",
         unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
-        git: "Git didn't answer. Nothing was removed.",
-        'remove-refused': 'Git refused to remove it. The worktree stays.',
-        timeout: 'Removing took too long and was stopped. The folder may be partly deleted.',
-        'branch-kept': 'The worktree is removed, the branch stayed.'
+        'branch-kept': branchKept
+      }
+    },
+    removeWorktreeDialog: {
+      ...removalLabels,
+      title: (name) => `Remove ${name}?`,
+      branch: 'Kept',
+      running: 'Removing …',
+      confirm: 'Remove',
+      done: (name) => `${name} removed`,
+      failed: {
+        ...removalFailed,
+        ...heldFailed,
+        changed: 'No longer clean or ahead. Nothing was removed.',
+        detached: 'No branch. Nothing was removed.'
+      }
+    },
+    deleteBranchDialog: {
+      title: (branch) => `Delete branch ${branch}?`,
+      branch: 'Branch',
+      running: 'Deleting …',
+      confirm: 'Delete branch',
+      failed: {
+        unknown: 'Minimap no longer knows this branch.',
+        refused: 'Git refused to delete it. The branch stays.',
+        git: "Git didn't answer. The branch stays."
       }
     },
     removeEntryDialog: {
@@ -81,6 +125,21 @@ export const sidebar: SidebarMessages = {
         git: "Git didn't answer. Nothing was removed.",
         kept: "Git didn't remove every entry; locked ones stay.",
         unconfirmed: "Git didn't answer afterwards. It's unclear which entries were removed."
+      }
+    },
+    prepareDialog: {
+      title: (name) => `Prepare ${name}`,
+      starting: 'Preparing …',
+      cancelling: 'Cancelling …',
+      done: (name) => `${name} prepared`,
+      close: 'Close',
+      failed: {
+        unknown: removalFailed.unknown,
+        missing: 'The worktree folder is missing.',
+        prepared: 'The worktree is already prepared.',
+        held: 'A session or terminal is running in it.',
+        busy: 'Preparation is already running.',
+        git: 'Preparation could not be started.'
       }
     }
   },

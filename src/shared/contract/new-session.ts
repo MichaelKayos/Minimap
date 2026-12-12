@@ -81,7 +81,10 @@ const startResult = schemaOf<StartSessionResult>()(
       ok: v.literal(false),
       failure,
       worktree: v.optional(v.string()),
-      setup: v.optional(v.array(v.string()))
+      setup: v.optional(v.array(v.string())),
+      setupOrigins: v.optional(v.array(v.object({ file: v.string(), command: v.optional(v.string()) }))),
+      incomplete: v.optional(v.string()),
+      gitMessage: v.optional(v.string())
     })
   ])
 )
@@ -155,6 +158,12 @@ export const newSession = {
     reads: true
   }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }), reads: true }),
+  /**
+   * „Abbrechen“ am laufenden Schritt „Worktree anlegen“, „Dateien kopieren“
+   * oder „Vorbereiten“ (worktree-management/19): bricht den Start mit dieser
+   * `requestId` ab; sein Ergebnis kommt wie sonst als Antwort auf `start`.
+   */
+  cancel: request('new-session.cancel', { in: v.object({ requestId }), out: nothing }),
   /** Das Fenster zeigt das Terminal nicht mehr: Der Start darin endet. */
   closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true })
 }

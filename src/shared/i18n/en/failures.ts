@@ -58,8 +58,12 @@ export const failures: FailuresMessages = {
       missing: 'Git is missing',
       timeout: 'timed out',
       failed: 'Git did not finish',
-      refused: 'name refused'
+      refused: 'name refused',
+      cancelled: 'cancelled'
     },
+    worktreeCancelled: 'Worktree creation cancelled. The worktree was removed.',
+    preparationCancelled: 'Preparation cancelled. The worktree stays, not prepared.',
+    worktreeIncomplete: 'Git did not finish creating the worktree.',
     notAWorktree: 'This worktree does not belong to the open folder.',
     ignoredUnknown: 'Git did not list the ignored files. Nothing from .worktreeinclude was copied.',
     copyFailed: (files) => `Not copied: ${files}.`,

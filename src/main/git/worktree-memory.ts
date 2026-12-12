@@ -4,7 +4,9 @@
  * Schlüssel je Umgebung, darin je Worktree der Besitzer (gemerkt beim Anlegen,
  * worktree-management/04; er gilt vor dem Branch-Namen), die Basis, auf
  * welchem Branch er schon einmal Commits voraus hatte, wann Minimap ihn
- * zuerst sah und sein Port-Block (worktree-management/07). Ungültige Teile
+ * zuerst sah, sein Port-Block (worktree-management/07) und ob seine
+ * Vorbereitung nicht bis zum Ende lief (`prepared: false`,
+ * worktree-management/19, für „nicht vorbereitet“ in Ticket 20). Ungültige Teile
  * fallen weg, nie die Datei. Pfade gelten
  * als Schlüssel in einer Schreibweise (`folderKey` in shared/path-containment.ts): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.
@@ -25,7 +27,8 @@ const remembered = v.object({
   commitsOn: orUndefined(v.string()),
   seen: orUndefined(v.pipe(v.number(), v.minValue(0))),
   portBase: orUndefined(v.pipe(v.number(), v.check(isPortBase))),
-  removed: orUndefined(v.literal(true))
+  removed: orUndefined(v.literal(true)),
+  prepared: orUndefined(v.literal(false))
 })
 
 /** Was zu einem Worktree gemerkt ist; jede Angabe kann fehlen. */
@@ -45,6 +48,15 @@ interface Remembered {
    * „Worktree entfernt“. Bleibt, auch wenn Git ihn nicht mehr nennt.
    */
   removed?: true | undefined
+  /**
+   * Nicht vorbereitet (worktree-management/19, gelesen von Ticket 20): Die
+   * Vorbereitung beim Start lief nicht bis zum Ende, abgebrochen, gescheitert
+   * oder ohne Zustimmung (Q34, auch „Ohne Vorbereitung starten“). Fehlt die
+   * Angabe, lief sie oder gab es keine (so auch Einträge aus älteren Läufen); ein
+   * neuer Worktree (`remember`) beginnt mit `false`, bis seine erste Vorbereitung
+   * gelingt: Endet Minimap mittendrin, bleibt er „nicht vorbereitet“.
+   */
+  prepared?: false | undefined
 }
 
 /** Was zu einem Worktree und seinem Branch gilt. */
@@ -110,9 +122,10 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
   }
 
   /**
-   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04);
-   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr,
-   * wann Minimap ihn zuerst sah, schon.
+   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04),
+   * noch nicht vorbereitet (`prepared: false`, bis `markPrepared`); was er
+   * schon über Commits wusste, gilt für einen neuen Worktree nicht mehr, wann
+   * Minimap ihn zuerst sah, schon.
    */
   function remember(
     environmentPath: string,
@@ -121,7 +134,12 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
   ): void {
     const environment = { ...all()[key(environmentPath)] }
     const seen = environment[key(worktreePath)]?.seen
-    environment[key(worktreePath)] = { owner: known.owner, base: known.base, ...(seen === undefined ? {} : { seen }) }
+    environment[key(worktreePath)] = {
+      owner: known.owner,
+      base: known.base,
+      ...(seen === undefined ? {} : { seen }),
+      prepared: false
+    }
     write(environmentPath, environment)
   }
 
@@ -189,12 +207,42 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     write(environmentPath, environment)
   }
 
+  /**
+   * Merkt, ob die Vorbereitung des Worktrees bis zum Ende lief
+   * (worktree-management/19): `false` als `prepared: false`, `true` vergisst
+   * es. Geschrieben wird nur, was sich ändert.
+   */
+  function markPrepared(environmentPath: string, worktreePath: string, prepared: boolean): void {
+    if (isPrepared(environmentPath, worktreePath) === prepared) return
+    const environment = { ...all()[key(environmentPath)] }
+    const { prepared: _before, ...known } = environment[key(worktreePath)] ?? {}
+    environment[key(worktreePath)] = prepared ? known : { ...known, prepared: false }
+    write(environmentPath, environment)
+  }
+
+  /** Lief die Vorbereitung bis zum Ende, oder gab es keine? Nur `prepared: false` sagt nein (Ticket 20). */
+  function isPrepared(environmentPath: string, worktreePath: string): boolean {
+    return all()[key(environmentPath)]?.[key(worktreePath)]?.prepared !== false
+  }
+
   /** Die entfernten Worktrees der Umgebung, als Schlüssel (unter Windows klein und mit `/`). */
   function removedOf(environmentPath: string): string[] {
     return Object.entries(all()[key(environmentPath)] ?? {}).flatMap(([path, known]) => (known.removed ? [path] : []))
   }
 
-  return { recall, remember, rememberCommits, seenSince, keepOnly, portBaseOf, isOwn, markRemoved, removedOf }
+  return {
+    recall,
+    remember,
+    rememberCommits,
+    seenSince,
+    keepOnly,
+    portBaseOf,
+    isOwn,
+    markRemoved,
+    removedOf,
+    markPrepared,
+    isPrepared
+  }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

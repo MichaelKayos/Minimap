@@ -15,6 +15,7 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     merged: false,
     cleanable: false,
     removable: true,
+    folderRemovable: false,
     offers: all,
     ...fields
   })
@@ -22,13 +23,14 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     menuEntries(worktreeMenuCommands, de, state, state.host).flatMap(({ id, enabled }) => (enabled ? [id] : []))
 
   it('Folge wie im Clickdummy, „Aufräumen“ zuletzt und gefährlich', () => {
-    const entries = menuEntries(worktreeMenuCommands, de, worktree(), 'win32')
+    const entries = menuEntries(worktreeMenuCommands, de, worktree({ folderRemovable: true }), 'win32')
     expect(entries.map(({ label }) => label)).toEqual([
       'Im Explorer öffnen',
       'Im Terminal öffnen',
       'Pfad kopieren',
       'Zusammenführen …',
-      'Aufräumen'
+      'Aufräumen',
+      'Worktree entfernen …'
     ])
     expect(entries.filter(({ separated }) => separated).map(({ id }) => id)).toEqual([
       'worktree-copy-path',
@@ -80,5 +82,41 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
       'worktree-copy-path'
     ])
     expect(enabled(worktree({ offers: none, missing: true }))).toEqual(['worktree-copy-path'])
+  })
+
+  it('„Worktree entfernen …“ (worktree-management/17): nur, wenn es geht oder ein Wort sagt, was es hält; nie stumm gesperrt', () => {
+    const shown = (state: WorktreeMenuState) => ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))
+    // Offene Änderungen, ohne Branch, zusammengeführt auf der Basis: gar nicht.
+    expect(shown(worktree())).not.toContain('worktree-remove')
+    expect(shown(worktree({ merged: true }))).not.toContain('worktree-remove')
+    expect(shown(worktree({ missing: true, folderRemovable: true }))).not.toContain('worktree-remove')
+    expect(enabled(worktree({ folderRemovable: true }))).toContain('worktree-remove')
+    expect(shown(worktree({ removeHeld: true }))).toContain('worktree-remove')
+    expect(enabled(worktree({ removeHeld: true }))).not.toContain('worktree-remove')
+    const entry = menuEntries(worktreeMenuCommands, en, worktree({ folderRemovable: true }), 'win32').find(
+      ({ id }) => id === 'worktree-remove'
+    )
+    expect(entry).toMatchObject({ label: 'Remove worktree …', danger: true })
+  })
+
+  it('zusammengeführt neben der Basis: statt „Aufräumen“ „Worktree entfernen …“ (Q39)', () => {
+    const state = worktree({ merged: true, mergedElsewhere: true, folderRemovable: true })
+    const entries = ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))
+    expect(entries).not.toContain('worktree-clean-up')
+    expect(enabled(state)).toContain('worktree-remove')
+  })
+
+  it('„Vorbereiten“ nur bei „nicht vorbereitet“ mit Ordner, gesperrt, solange etwas ihn hält (worktree-management/20)', () => {
+    expect(ids(menuEntries(worktreeMenuCommands, de, worktree(), 'win32'))).not.toContain('worktree-prepare')
+    expect(
+      ids(menuEntries(worktreeMenuCommands, de, worktree({ missing: true, unprepared: true }), 'win32'))
+    ).not.toContain('worktree-prepare')
+    const entries = menuEntries(worktreeMenuCommands, de, worktree({ unprepared: true, preparable: true }), 'win32')
+    expect(entries.map(({ label }) => label)).toContain('Vorbereiten')
+    expect(enabled(worktree({ unprepared: true, preparable: true }))).toContain('worktree-prepare')
+    expect(enabled(worktree({ unprepared: true, preparable: false }))).not.toContain('worktree-prepare')
+    expect(
+      menuEntries(worktreeMenuCommands, en, worktree({ unprepared: true }), 'win32').map(({ label }) => label)
+    ).toContain('Prepare')
   })
 })

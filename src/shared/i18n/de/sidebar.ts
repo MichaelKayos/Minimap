@@ -1,3 +1,24 @@
+import { branchKept, removalFailed } from './worktree-removal'
+
+/** Was die Rückfragen „Aufräumen“ und „Worktree entfernen …“ gleich nennen. */
+const removalLabels = {
+  folder: 'Ordner',
+  sessions: 'Nicht mehr fortsetzbar',
+  /** Freie Sessions, die Minimap vor dem Entfernen beendet (worktree-management/18, Q38). */
+  ending: 'Wird beendet',
+  ignored: 'Geht verloren',
+  moreIgnored: (count: number) => `und ${count} weitere`,
+  reading: 'Wird gelesen …',
+  retry: 'Erneut versuchen'
+}
+
+/** Was Aufräumen und „Worktree entfernen …“ gleich sperrt. */
+const heldFailed = {
+  running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
+  'stop-failed': 'Eine Session ließ sich nicht beenden. Der Worktree bleibt.',
+  locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.'
+}
+
 /** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
 export const sidebar = {
   label: 'Seitenleiste',
@@ -35,36 +56,69 @@ export const sidebar = {
     moreLabel: (count: number) => (count === 1 ? '1 weitere Session' : `${count} weitere Sessions`),
     actions: (name: string) => `Aktionen für ${name}`,
     cleanUp: 'Aufräumen',
+    /** Was Aufräumen oder Entfernen sperrt, hinter dem gesperrten Eintrag: „Aufräumen · 1 Session läuft“ (worktree-management/18, Q38). */
+    held: {
+      sessions: (count: number) => (count === 1 ? '1 Session läuft' : `${count} Sessions laufen`),
+      terminals: (count: number) => (count === 1 ? '1 Terminal offen' : `${count} Terminals offen`)
+    },
     menu: {
       openFolder: { darwin: 'Im Finder öffnen', win32: 'Im Explorer öffnen', linux: 'Im Dateimanager öffnen' },
       openTerminal: 'Im Terminal öffnen',
       copyPath: 'Pfad kopieren',
       merge: 'Zusammenführen …',
       cleanUp: 'Aufräumen',
-      removeEntry: 'Eintrag entfernen …'
+      removeEntry: 'Eintrag entfernen …',
+      /** Ordner weg, Branch bleibt (worktree-management/17, Q36). */
+      removeWorktree: 'Worktree entfernen …',
+      /** Die Vorbereitung nachholen (worktree-management/20). */
+      prepare: 'Vorbereiten'
     },
     openFailed: 'Der Ordner ließ sich nicht öffnen.',
+    mergeFailed: 'Zusammenführen ließ sich nicht starten.',
     /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
     cleanUpDialog: {
+      ...removalLabels,
       title: (name: string) => `${name} aufräumen?`,
-      folder: 'Ordner',
       branch: 'Branch',
-      sessions: 'Nicht mehr fortsetzbar',
-      ignored: 'Geht verloren',
-      moreIgnored: (count: number) => `und ${count} weitere`,
-      reading: 'Wird gelesen …',
       running: 'Wird aufgeräumt …',
       confirm: 'Aufräumen',
+      /** Nach `branch-kept`: der nächste Schritt (worktree-management/18). */
+      deleteBranch: 'Branch löschen …',
+      done: (name: string) => `${name} aufgeräumt`,
       failed: {
-        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
-        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
-        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        'base-elsewhere': 'Der Hauptordner steht nicht auf der Basis. Nichts wurde entfernt.',
         unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
-        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
-        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
-        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
-        'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+        'branch-kept': branchKept
+      }
+    },
+    /** Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36): der Branch bleibt. */
+    removeWorktreeDialog: {
+      ...removalLabels,
+      title: (name: string) => `${name} entfernen?`,
+      branch: 'Bleibt',
+      running: 'Wird entfernt …',
+      confirm: 'Entfernen',
+      done: (name: string) => `${name} entfernt`,
+      failed: {
+        ...removalFailed,
+        ...heldFailed,
+        changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
+        detached: 'Ohne Branch. Nichts wurde entfernt.'
+      }
+    },
+    /** Rückfrage „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur `branch -d`. */
+    deleteBranchDialog: {
+      title: (branch: string) => `Branch ${branch} löschen?`,
+      branch: 'Branch',
+      running: 'Wird gelöscht …',
+      confirm: 'Branch löschen',
+      failed: {
+        unknown: 'Minimap kennt diesen Branch nicht mehr.',
+        refused: 'Git hat das Löschen verweigert. Der Branch bleibt.',
+        git: 'Git hat nicht geantwortet. Der Branch bleibt.'
       }
     },
     /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */
@@ -82,6 +136,22 @@ export const sidebar = {
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         kept: 'Git hat nicht alle Einträge entfernt; gesperrte bleiben.',
         unconfirmed: 'Git hat danach nicht geantwortet. Ob die Einträge entfernt sind, ist offen.'
+      }
+    },
+    /** „Vorbereiten“ (worktree-management/20): der Schritt, die Rückfrage zu den Befehlen (Q34), Abbrechen. */
+    prepareDialog: {
+      title: (name: string) => `${name} vorbereiten`,
+      starting: 'Wird vorbereitet …',
+      cancelling: 'Wird abgebrochen …',
+      done: (name: string) => `${name} vorbereitet`,
+      close: 'Schließen',
+      failed: {
+        unknown: removalFailed.unknown,
+        missing: 'Der Ordner des Worktrees fehlt.',
+        prepared: 'Der Worktree ist schon vorbereitet.',
+        held: 'Eine Session oder ein Terminal läuft darin.',
+        busy: 'Die Vorbereitung läuft schon.',
+        git: 'Die Vorbereitung ließ sich nicht starten.'
       }
     }
   },

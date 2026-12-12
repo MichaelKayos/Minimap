@@ -47,6 +47,31 @@ describe('spawnGit', () => {
     const run = await spawnGit(process.execPath, ['-e', 'setTimeout(() => {}, 10_000)'], { env, timeoutMs: 100 })
     expect(run).toEqual({ reason: 'timeout' })
   })
+
+  it('Abbrechen beendet den Prozess vor dem Zeitlimit (worktree-management/19)', async () => {
+    const stop = new AbortController()
+    const started = Date.now()
+    const run = spawnGit(process.execPath, ['-e', 'setTimeout(() => {}, 10_000)'], {
+      env,
+      timeoutMs: 10_000,
+      signal: stop.signal
+    })
+    setTimeout(() => stop.abort(), 50)
+    expect(await run).toEqual({ reason: 'failed' })
+    expect(Date.now() - started).toBeLessThan(5_000)
+  })
+
+  it('ein schon abgebrochener Aufruf startet nichts', async () => {
+    const stop = new AbortController()
+    stop.abort()
+    expect(
+      await spawnGit(process.execPath, ['-e', 'setTimeout(() => {}, 10_000)'], {
+        env,
+        timeoutMs: 10_000,
+        signal: stop.signal
+      })
+    ).toEqual({ reason: 'failed' })
+  })
 })
 
 describe('findPosixGit', () => {
