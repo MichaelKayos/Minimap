@@ -207,7 +207,7 @@ function retry(): void {
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
     <div v-if="hasSurface" ref="slot" class="live">
-      <SessionReconnect v-if="session.id && build?.restartBlocked" :session-id="session.id" />
+      <SessionReconnect v-if="build?.restartBlocked" @retry="retry" />
       <TileSurface v-else-if="surface" :text="surface.text" :retry="surface.retry" @retry="retry" />
     </div>
     <TileSummary v-else :summary="summary" />

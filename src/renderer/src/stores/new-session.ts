@@ -40,10 +40,12 @@ type StartDestination = Pick<NewSessionState, 'placement' | 'onStarted'>
 function failedStart(
   current: NewSessionState,
   result: { failure: Failure; setup?: string[] | undefined },
+  restartBlocked: boolean,
   now: number
 ): NewSessionState {
   const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
   const build = asks ? steps.ask(current.build, asks, now) : steps.fail(current.build, result.failure.message, now)
+  if (restartBlocked) build.restartBlocked = true
   return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
 }
 
@@ -60,6 +62,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const startup = useStartupStore()
   const notices = useNoticesStore()
   let requestId = 0
+  /** Erst die Antwort entscheidet, ob trotz Helferverlust eine Session entstand. */
+  let blockedRequest: number | undefined
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
@@ -153,7 +157,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession(failedStart(current, result, performance.now()))
+    if (!result.ok)
+      return showNewSession(failedStart(current, result, blockedRequest === state.requestId, performance.now()))
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
     terminals.builds.set(
@@ -403,6 +408,11 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function retryNewSession(): Promise<void> {
     const state = terminals.newSession
     const failed = state?.failure
+    if (state?.failure && state.build.restartBlocked) {
+      if (dialogs.busy()) return Promise.resolve()
+      api.terminal.reconnect()
+      return Promise.resolve(showConfirmInTerminal(state.request, state.ticket, state))
+    }
     if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
     return startNewSessionNow(state?.request, state?.ticket, {
       placement: state?.placement,
@@ -494,7 +504,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
       },
       'new-session-dialog': () => openDialog()
     }),
-    api.sessions.onProgress(showProgress)
+    api.sessions.onProgress(showProgress),
+    api.newSession.onTerminalExit(({ requestId: id, exit }) => {
+      const current = terminals.newSession
+      if (current?.inTerminal && current.requestId === id && exit.kind === 'host-lost' && exit.restartBlocked)
+        blockedRequest = id
+    })
   ])
 
   /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */

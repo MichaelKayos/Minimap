@@ -14,6 +14,7 @@ import type { PaneId } from '../../../../shared/pane'
 import type { Build } from '../../sessions/start-steps'
 import SessionHeader from '../sessions/SessionHeader.vue'
 import StartSteps from '../sessions/StartSteps.vue'
+import SessionReconnect from '../sessions/SessionReconnect.vue'
 import StartTerminal from './StartTerminal.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -63,8 +64,9 @@ defineExpose({ stage })
         @ready="(size) => emit('ready', size)"
       />
       <Transition :name="fade">
+        <SessionReconnect v-if="build?.restartBlocked" @retry="emit('retry')" />
         <StartSteps
-          v-if="build"
+          v-else-if="build"
           :build="build"
           :failure="failure"
           :takes-keys="takesKeys"

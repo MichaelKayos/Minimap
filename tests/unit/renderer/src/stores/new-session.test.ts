@@ -74,6 +74,47 @@ describe('„In Minimap bestätigen“', () => {
     expect(mainView.view.kind).toBe('starting')
   })
 
+  it.each([false, true])(
+    'nur das eigene gescheiterte Start-Terminal wartet auf „Neu verbinden“ (fremd: %s)',
+    async (foreign) => {
+      newSessions.follow()
+      failed(trust)
+      newSessions.confirmNewSession()
+      const requestId = terminals.newSession!.requestId
+      api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'Fehler' } })
+      newSessions.startInTerminal({ cols: 80, rows: 24 })
+      api.emit('newSession.terminalExit', {
+        requestId: requestId + Number(foreign),
+        exit: { kind: 'host-lost', restartBlocked: true }
+      })
+      await vi.waitFor(() => expect(terminals.newSession?.failure).toBeDefined())
+      expect(api.terminal.reconnect).not.toHaveBeenCalled()
+      expect(terminals.newSession?.build.restartBlocked).toBe(foreign ? undefined : true)
+      if (foreign) return
+      await newSessions.retryNewSession()
+      expect(api.terminal.reconnect).toHaveBeenCalledOnce()
+      expect(terminals.newSession?.inTerminal).toBe(true)
+      expect(terminals.newSession?.requestId).not.toBe(requestId)
+      expect(terminals.newSession?.build.restartBlocked).toBeUndefined()
+      expect(api.newSession.start).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('bei gelungener Bestätigung startet der Verlust des Helfers keine zweite Session', async () => {
+    newSessions.follow()
+    failed(trust)
+    newSessions.confirmNewSession()
+    const requestId = terminals.newSession!.requestId
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
+    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    api.emit('newSession.terminalExit', { requestId, exit: { kind: 'host-lost', restartBlocked: true } })
+    await vi.waitFor(() => expect(terminals.newSession).toBeUndefined())
+    expect(terminals.openIds).toEqual(['neu'])
+    expect(terminals.builds.get(sid('neu'))?.restartBlocked).toBeUndefined()
+    expect(api.terminal.reconnect).not.toHaveBeenCalled()
+    expect(api.newSession.start).toHaveBeenCalledOnce()
+  })
+
   it('tut nichts bei einem anderen Fehler oder offenem Dialog', () => {
     failed({ kind: 'cli-failed', message: 'geht nicht' })
     newSessions.confirmNewSession()

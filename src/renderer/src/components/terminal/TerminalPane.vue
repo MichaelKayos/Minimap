@@ -146,6 +146,7 @@ const shown = computed(() => {
   return !build || isComplete(build)
 })
 store.buildStarted(props.sessionId)
+const restartBlocked = computed(() => store.builds.get(props.sessionId)?.restartBlocked)
 /** Der Prozess, der die Terminals hält, ist abgestürzt: „Neu verbinden“. */
 const connectionLost = ref(false)
 /** `claude attach` endete mit einem Fehler, nachdem das Bild stand: „Neu verbinden“. */
@@ -485,7 +486,7 @@ onUnmounted(() => {
     >
       <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
       <TerminalPasteNotice v-if="pasteNotice" />
-      <SessionReconnect v-if="fullscreen && store.builds.get(sessionId)?.restartBlocked" :session-id="sessionId" />
+      <SessionReconnect v-if="fullscreen && restartBlocked" @retry="store.retryAttach(sessionId)" />
       <TerminalLostBanner
         v-else-if="(connectionLost || endedWith) && shown"
         :message="connectionLost ? m().environment.terminal.connectionLost : endedWith!"
