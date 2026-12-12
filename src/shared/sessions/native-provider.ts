@@ -68,6 +68,7 @@ const reference = v.variant('kind', [
   v.strictObject({ kind: v.literal('quote'), text: subject }),
   v.strictObject({
     kind: v.literal('review-line'),
+    sequence,
     entry: filledEntry,
     side: v.picklist(['source', 'diff']),
     version: identifier,

@@ -7,6 +7,8 @@ import { runId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { NativeFolders } from '../ports/native-folders'
+import type { EnvironmentFiles } from '../ports/environment-files'
+import { createReview } from './native-review'
 import type { NativeEntry } from './native-store'
 
 type Conversation = NativeEntry['conversation']
@@ -38,7 +40,16 @@ export class NativeConversation {
 
   private readonly folders: NativeFolders
   private lease: Disposable | undefined
-  constructor(entry: NativeEntry, provider: NativeAgentProvider, save: Save, folders: NativeFolders) {
+  private readonly inspection: ReturnType<typeof createReview>
+  constructor(
+    entry: NativeEntry,
+    provider: NativeAgentProvider,
+    save: Save,
+    folders: NativeFolders,
+    files?: Pick<EnvironmentFiles, 'readText'>
+  ) {
+    this.inspection = createReview(entry.cwd, files)
+    for (const turn of entry.conversation.history) for (const event of turn.events) this.inspection.note(event)
     this.folders = folders
     this.entry = entry
     this.provider = provider
@@ -63,6 +74,7 @@ export class NativeConversation {
     this.entry.conversation.snapshot = next
     const turn = this.entry.conversation.history.at(-1)
     turn?.events.push(display(event))
+    this.inspection.note(event)
     this.buffer.push(event)
     if (this.buffer.length > bufferSize) this.buffer.shift()
     if (next.phase === 'ended') this.attached = false
@@ -107,6 +119,20 @@ export class NativeConversation {
     claim.value.dispose()
     return { reason: 'missing-folder' }
   }
+  async review(sequence: number) {
+    const event = this.entry.conversation.history
+      .flatMap((turn) => turn.events)
+      .find((item) => item.sequence === sequence)
+    if (!event) return { reason: 'missing' } as const
+    const lease = await this.claim(false)
+    if ('reason' in lease) return lease
+    try {
+      return await this.inspection.read(event)
+    } finally {
+      lease.value.dispose()
+    }
+  }
+
   async resume(): Promise<NativeReply<Conversation>> {
     if (this.binding) return { reason: 'busy' }
     this.binding = true
@@ -152,7 +178,8 @@ export class NativeConversation {
     if (history.some((turn) => turn.commandId === commandId)) return { value: this.entry.conversation }
     if (this.starting || this.expected || this.binding || this.snapshot.phase === 'active') return { reason: 'busy' }
     if (!this.attached || this.snapshot.phase !== 'free') return { reason: 'connection-lost' }
-    if (references.some((reference) => reference.kind !== 'quote')) return { reason: 'unsupported' }
+    if (references.some((reference) => reference.kind !== 'quote' && reference.kind !== 'review-line'))
+      return { reason: 'unsupported' }
     // Vor Anbieteraufruf und erstem await gehört der Platz bereits diesem Auftrag.
     this.starting = true
     try {
@@ -171,6 +198,12 @@ export class NativeConversation {
       const lease = await this.claim(options.profile === 'approval')
       if ('reason' in lease) return lease
       this.lease = lease.value
+      for (const reference of references) {
+        if (reference.kind === 'review-line' && !(await this.inspection.valid(reference))) {
+          this.release()
+          return { reason: 'invalid-input' }
+        }
+      }
       if (!this.attached) {
         this.release()
         return { reason: 'connection-lost' }
@@ -227,7 +260,11 @@ export class NativeConversation {
         this.answering.delete(input.requestId)
         return claim
       }
-      claim.value.dispose()
+      try {
+        if (pending.kind === 'file') await this.inspection.before(input.runId, input.actionId)
+      } finally {
+        claim.value.dispose()
+      }
       const latest = this.snapshot
       if (latest.phase !== 'active' || latest.runId !== input.runId || !latest.pending.includes(pending)) {
         this.answering.delete(input.requestId)

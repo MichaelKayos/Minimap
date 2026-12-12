@@ -4,6 +4,7 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { sessionId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AppData } from '../ports/app-data'
 import { NativeConversation } from './native-conversation'
@@ -28,7 +29,8 @@ function restored(entry: NativeEntry) {
 export function createNativeSessions(
   data: Pick<AppData, 'readChecked' | 'update'>,
   provider: NativeAgentProvider,
-  folders: NativeFolders
+  folders: NativeFolders,
+  files?: Pick<EnvironmentFiles, 'readText'>
 ) {
   let loaded: NativeReply<Registry> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -55,7 +57,10 @@ export function createNativeSessions(
     if ('reason' in read) return read
     const value: Registry = new Map()
     for (const entry of read.value)
-      value.set(entry.conversation.snapshot.sessionId, new NativeConversation(restored(entry), provider, save, folders))
+      value.set(
+        entry.conversation.snapshot.sessionId,
+        new NativeConversation(restored(entry), provider, save, folders, files)
+      )
     loaded = { value }
     return loaded
   }
@@ -110,7 +115,8 @@ export function createNativeSessions(
       { kind: 'native', environment: root, cwd, folder, conversation },
       provider,
       save,
-      folders
+      folders,
+      files
     )
     item.attach(snapshot)
     all.value.set(id, item)

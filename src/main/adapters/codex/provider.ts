@@ -96,7 +96,8 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
   async function start(request: NativeStart): Promise<NativeReply<true>> {
     if (active || busy) return { reason: 'busy' }
     if (request.config.cwd !== cwd) return { reason: 'missing-folder' }
-    if (request.references.some((reference) => reference.kind !== 'quote')) return { reason: 'unsupported' }
+    if (request.references.some((reference) => reference.kind !== 'quote' && reference.kind !== 'review-line'))
+      return { reason: 'unsupported' }
     busy = true
     try {
       return await send(request)

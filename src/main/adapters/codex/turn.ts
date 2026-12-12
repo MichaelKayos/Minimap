@@ -60,6 +60,9 @@ export function createTurn(
         break
       case 'item/started':
         decisions.proposal(params['item'])
+        for (const tool of toolEvents(params['item']))
+          if (tool.action === 'file')
+            emit({ kind: 'tool', tool: { ...tool, status: 'running', provenance: 'proposal' } })
         break
       case 'error':
         failure = classify(params['error'])
@@ -87,7 +90,9 @@ export function createTurn(
       ...policy(profile === 'approval'),
       input: [
         ...input.references.flatMap((reference) =>
-          reference.kind === 'quote' ? [{ type: 'text', text: JSON.stringify(reference) + '\n' }] : []
+          reference.kind === 'quote' || reference.kind === 'review-line'
+            ? [{ type: 'text', text: JSON.stringify(reference) + '\n' }]
+            : []
         ),
         { type: 'text', text: input.prompt }
       ]
