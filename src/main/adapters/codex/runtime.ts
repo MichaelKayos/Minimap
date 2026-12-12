@@ -17,25 +17,12 @@ export interface Backend {
 }
 
 function disconnected(reason: NativeReason): NativeConnection {
-  switch (reason) {
-    case 'not-installed':
-      return { subscription: false, reason, state: 'missing' }
-    case 'incompatible':
-      return { subscription: false, reason, state: 'incompatible' }
-    case 'busy':
-      return { subscription: false, reason, state: 'signing-in' }
-    case 'expired':
-    case 'revoked':
-    case 'signed-out':
-    case 'canceled':
-    case 'not-entitled':
-    case 'wrong-account':
-      return { subscription: false, reason, state: 'sign-in-required' }
-    default:
-      return { subscription: false, reason, state: 'unavailable' }
-  }
+  if (reason === 'not-installed') return { subscription: false, reason, state: 'missing' }
+  if (reason === 'incompatible') return { subscription: false, reason, state: 'incompatible' }
+  if (reason === 'busy') return { subscription: false, reason, state: 'signing-in' }
+  const login = ['expired', 'revoked', 'signed-out', 'canceled', 'not-entitled', 'wrong-account'].includes(reason)
+  return { subscription: false, reason, state: login ? 'sign-in-required' : 'unavailable' }
 }
-
 async function check(backend: Backend, login = false): Promise<State | Refusal> {
   const server = await backend.server()
   if ('reason' in server) return server

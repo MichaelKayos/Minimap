@@ -1,4 +1,6 @@
 export const nativeChat = {
+  interrupting: 'Auftrag wird unterbrochen …',
+  reconnecting: 'Verbindung wird geprüft …',
   history: 'Gespräch',
   review: {
     title: 'Datei prüfen',

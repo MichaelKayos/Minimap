@@ -29,10 +29,26 @@ const revision = computed(() =>
   JSON.stringify([review.value?.version, side.value === 'diff' ? review.value?.base : null])
 )
 const check = computed(() => store.checked.get(key.value))
+const stale = computed(() => !!check.value && check.value !== revision.value)
+const canReview = computed(() => !!text.value && side.value !== 'patch' && !!review.value?.version)
+const basis = computed(() => {
+  const data = review.value
+  if (!data) return ''
+  const labels = t.value
+  if (side.value === 'patch') return data.partial ? labels.partial : labels.patchBasis
+  if (side.value === 'diff') return [labels.base, data.base, '·', labels.scope].join(' ')
+  return [labels[data.state], data.version ?? '', data.base ? '' : labels.noBase].join(' ').trim()
+})
+const modes = computed(() =>
+  (['source', 'diff', 'patch'] as const).map((mode) => ({
+    mode,
+    disabled: mode !== 'source' && review.value?.[mode] === null
+  }))
+)
 const scroll = useTemplateRef('scroll')
 const back = useTemplateRef('back')
 const selected = computed(() => {
-  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return
+  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return undefined
   const value = text.value.split('\n')[line.value - 1]
   if (value !== undefined && value.length <= 4096) return value
   return undefined
@@ -95,32 +111,29 @@ useDomEvent('window', 'focus', () => void refresh())
       <p>{{ review.cwd }}</p>
       <div class="bar">
         <button
-          v-for="mode in ['source', 'diff', 'patch'] as const"
+          v-for="{ mode, disabled } in modes"
           :key="mode"
           type="button"
           :class="['button', mode]"
           :aria-pressed="side === mode"
-          :disabled="mode !== 'source' && review[mode] === null"
+          :disabled="disabled"
           @click="side = mode"
         >
           {{ t[mode] }}
         </button>
       </div>
-      <p v-if="side === 'patch'">{{ review.partial ? t.partial : t.patchBasis }}</p>
-      <p v-else-if="side === 'diff'">{{ t.base }} {{ review.base }} · {{ t.scope }}</p>
-      <p v-else>{{ t[review.state] }} {{ review.version }}</p>
-      <p v-if="!review.base && side !== 'patch'">{{ t.noBase }}</p>
+      <p>{{ basis }}</p>
       <div v-if="text != null" ref="scroll" class="scroll" tabindex="0">
         <FilePreviewCode :text="text" :html="undefined" :editable="false" />
       </div>
-      <div v-if="text && side !== 'patch' && review.version" class="bar">
+      <div v-if="canReview" class="bar">
         <label
           >{{ t.line }}
           <input
             v-model.number="line"
             type="number"
             min="1"
-            :max="text.split('\n').length"
+            :max="text?.split('\n').length"
             @change="select"
             @keydown.enter.prevent="select"
         /></label>
@@ -135,7 +148,7 @@ useDomEvent('window', 'focus', () => void refresh())
         >
           {{ check === revision ? t.checked : t.mark }}
         </button>
-        <span v-if="check && check !== revision" role="status">{{ t.stale }}</span>
+        <span v-if="stale" role="status">{{ t.stale }}</span>
       </div>
     </template>
   </aside>

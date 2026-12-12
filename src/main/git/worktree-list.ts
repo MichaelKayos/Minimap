@@ -146,3 +146,8 @@ export async function stateOf(
     changed: status?.paths ?? null
   }
 }
+
+export async function linkedFolders(root: string, sources: Parameters<typeof listOf>[1]) {
+  const list = await listOf(root, sources)
+  return typeof list === 'object' ? list.linked.map((item) => item.path) : []
+}

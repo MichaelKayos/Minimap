@@ -76,7 +76,11 @@ function useConversation(sessionId: SessionId) {
     backlog.push(event)
     void sync(snapshot.value?.sequence)
   })
+  const stopStatus = api.native.onResynced(sessionId, (state) => {
+    if (!disposed && state.sequence >= (snapshot.value?.sequence ?? 0)) snapshot.value = state
+  })
   onScopeDispose(() => {
+    stopStatus()
     disposed = true
     off()
     store.unsubscribe(sessionId)

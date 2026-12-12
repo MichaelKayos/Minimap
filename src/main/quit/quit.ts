@@ -25,6 +25,7 @@ export type QuitDependencies = StopDependencies &
     openSessions(): Promise<Session[]>
     /** Wie viele Shells aller Fenster gerade ein Programm laufen lassen (terminal/44); sie enden mit der App. */
     runningShells(): Promise<number>
+    runningNative?(): number
     runningInboxTurns?(): number
     windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
     log: Pick<Logger, 'error'>
@@ -117,10 +118,13 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
     })
   ])
   const turns = deps.runningInboxTurns?.() ?? 0
-  if (!running.length && !shells && !turns) return true
-  const choice = await (turns
-    ? deps.quitQuestion.askQuit(running.length, deps, shells, turns)
-    : deps.quitQuestion.askQuit(running.length, deps, shells))
+  const native = deps.runningNative?.() ?? 0
+  if (!running.length && !shells && !turns && !native) return true
+  const choice = await (native
+    ? deps.quitQuestion.askQuit(running.length, deps, shells, turns, native)
+    : turns
+      ? deps.quitQuestion.askQuit(running.length, deps, shells, turns)
+      : deps.quitQuestion.askQuit(running.length, deps, shells))
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
 }

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { NativeConnection } from '../../../shared/sessions/native-provider'
 import type { Session } from '../../../shared/session'
+import { useNativeStartStore } from '../stores/native-start'
 import { api } from '../app/api'
 import { useMessages } from './use-i18n'
 
@@ -9,6 +10,7 @@ const provider = 'codex'
 
 /** Eine Anmeldung gehört zum Dialog. Der Auftrag gehört nach dem Start dem Hauptprozess. */
 export function useNativeStart(initialFolder: string | undefined) {
+  const actions = useNativeStartStore()
   const t = useMessages()
   const words = computed(() => t.value.sessionDialogs.newSession.native)
   const connection = ref<NativeConnection['state']>()
@@ -36,33 +38,37 @@ export function useNativeStart(initialFolder: string | undefined) {
         return labels.unavailable
       case 'ready':
         return labels.ready
-      default:
+      case undefined:
         return labels.checking
     }
   })
+  async function loadChoices(current: number) {
+    const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
+    if (current !== generation) return
+    if ('reason' in available || 'reason' in locations || !available.value.profiles.includes('read-only')) {
+      connection.value = 'unavailable'
+      return
+    }
+    models.value = available.value.models.map((item) => item.id)
+    folders.value = locations.value
+    if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
+    const selected = folders.value.find((item) => item.key === folder.value || item.path === initialFolder)
+    folder.value = selected?.key ?? folders.value[0]?.key ?? ''
+    connection.value = folder.value && model.value ? 'ready' : 'unavailable'
+  }
+
   async function check(method: 'connection' | 'signIn' | 'cancelSignIn' = 'connection') {
     const current = ++generation
     error.value = ''
     connection.value = method === 'signIn' ? 'signing-in' : undefined
     try {
-      const answer = await api.native[method](provider)
+      const answer = await actions.connect(method)
       if (current !== generation) return
       if (answer.state !== 'ready') {
         connection.value = answer.state
         return
       }
-      const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
-      if (current !== generation) return
-      if ('reason' in available || 'reason' in locations || !available.value.profiles.includes('read-only')) {
-        connection.value = 'unavailable'
-        return
-      }
-      models.value = available.value.models.map((item) => item.id)
-      folders.value = locations.value
-      if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
-      const selected = folders.value.find((item) => item.key === folder.value || item.path === initialFolder)
-      folder.value = selected?.key ?? folders.value[0]?.key ?? ''
-      connection.value = folder.value && model.value ? 'ready' : 'unavailable'
+      await loadChoices(current)
     } catch {
       if (generation === current) connection.value = 'unavailable'
     }
@@ -70,20 +76,14 @@ export function useNativeStart(initialFolder: string | undefined) {
 
   async function prepare(name: string, prompt: string) {
     if (!opened) {
-      const reply = await api.native.open({ providerId: provider, folder: folder.value })
+      const reply = await actions.open(folder.value)
       if ('reason' in reply) return undefined
       opened = reply.value.snapshot.sessionId
     }
     const sessionId = opened
-    if (name && 'reason' in (await api.native.rename({ sessionId, name }))) return undefined
+    if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined
     if (prompt) {
-      const reply = await api.native.start({
-        sessionId,
-        commandId: crypto.randomUUID(),
-        prompt,
-        references: [],
-        options: { model: model.value, profile: 'read-only', effort: null }
-      })
+      const reply = await actions.start(sessionId, crypto.randomUUID(), prompt, model.value)
       if ('reason' in reply) return undefined
     }
     const list = await api.native.overview()
@@ -109,7 +109,7 @@ export function useNativeStart(initialFolder: string | undefined) {
   onMounted(() => void check())
   onBeforeUnmount(() => {
     generation++
-    if (connection.value === 'signing-in') void api.native.cancelSignIn(provider)
+    if (connection.value === 'signing-in') void actions.connect('cancelSignIn')
   })
   return { words, connection, models, model, folders, folder, status, pending, error, check, start, canStart }
 }

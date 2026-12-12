@@ -11,46 +11,54 @@ const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
 const decision = { approve: 'accepted', deny: 'rejected', reply: 'answered', unknown: 'resolved' } as const
 const tool = computed(() => (props.event.kind === 'tool' ? props.event.tool : undefined))
+const origin = computed(() => {
+  const labels = t.value
+  const sources = {
+    proposal: labels.proposal,
+    observed: labels.observed,
+    provider: labels.review.patch,
+    unknown: labels.activity.unknown
+  }
+  return sources[tool.value?.provenance ?? 'unknown']
+})
+const facts = computed(() => {
+  const item = tool.value
+  if (!item) return []
+  const labels = t.value
+  const lines: string[] = []
+  if (item.cwd) lines.push(item.cwd)
+  if (item.change) lines.push(labels.review[item.change])
+  if (item.exitCode !== undefined) lines.push(labels.exit + ' ' + item.exitCode)
+  else if (item.action === 'command') lines.push(labels.review.unconfirmed)
+  if (item.output?.truncated) lines.push(labels.truncated)
+  return lines
+})
+const notice = computed(() => {
+  const event = props.event
+  if (event.kind === 'requested') return event.request.subject
+  if (event.kind === 'resolved') return messages.value.nativeOptions[decision[event.decision]]
+  if (event.kind === 'unknown-message') return t.value.unknown
+  if (event.kind === 'connection-lost') return t.value.lost
+  if (event.kind === 'completed' || event.kind === 'interrupted' || event.kind === 'failed' || event.kind === 'closed')
+    return t.value[event.kind]
+  return ''
+})
 </script>
 <template>
   <details v-if="tool">
     <summary>{{ t.tool[tool.action] }} · {{ tool.target }} · {{ t.activity[tool.status] }}</summary>
-    <p v-if="tool.cwd">{{ tool.cwd }}</p>
-    <p v-if="tool.action === 'command' && tool.exitCode === undefined">{{ t.review.unconfirmed }}</p>
-    <p v-if="tool.change">{{ t.review[tool.change] }}</p>
+    <p v-for="(fact, index) in facts" :key="index">{{ fact }}</p>
     <button v-if="tool.action === 'file' && tool.target" class="button" type="button" @click="open">
       {{ t.review.title }}
     </button>
     <pre v-if="tool.output">{{ tool.output.text }}</pre>
-    <p v-if="tool.output?.truncated">{{ t.truncated }}</p>
-    <p v-if="tool.exitCode !== undefined">{{ t.exit }} {{ tool.exitCode }}</p>
+
     <template v-if="tool.diff">
-      <p>
-        {{
-          tool.provenance === 'proposal'
-            ? t.proposal
-            : tool.provenance === 'observed'
-              ? t.observed
-              : tool.provenance === 'provider'
-                ? t.review.patch
-                : t.activity.unknown
-        }}
-      </p>
+      <p>{{ origin }}</p>
       <pre>{{ tool.diff.text }}</pre>
     </template>
   </details>
-  <p v-else-if="event.kind === 'resolved'" role="status">{{ messages.nativeOptions[decision[event.decision]] }}</p>
-  <p v-else-if="event.kind === 'requested'">{{ event.request.subject }}</p>
-  <p v-else-if="event.kind === 'unknown-message'">{{ t.unknown }}</p>
-  <p
-    v-else-if="
-      event.kind === 'completed' || event.kind === 'interrupted' || event.kind === 'failed' || event.kind === 'closed'
-    "
-    role="status"
-  >
-    {{ t[event.kind] }}
-  </p>
-  <p v-else-if="event.kind === 'connection-lost'" role="status">{{ t.lost }}</p>
+  <p v-else-if="notice" role="status">{{ notice }}</p>
 </template>
 <style scoped>
 details,

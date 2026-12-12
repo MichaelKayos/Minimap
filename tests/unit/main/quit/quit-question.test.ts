@@ -375,3 +375,13 @@ describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)'
     await expect(askCloseWindow(window({ loading: true }), 1, closeHost())).resolves.toBe(false)
   })
 })
+it('unterscheidet weiterlaufende Terminal-Sessions von endenden Agenten-Aufträgen', () => {
+  const question = questionText(2, 1, 1, 3)
+  expect(question.message).toContain('3 Agenten-Aufträge')
+  expect(question.message).toContain('1 Terminal')
+  expect(question.message).toContain('1 Inbox-Turn')
+  expect(question.focusCancel).toBe(true)
+  expect(questionText(0, 0, 0, 1).message).toContain('1 Agenten-Auftrag')
+  expect(closeWindowText(0, 1).message).toContain('1 Agenten-Auftrag')
+  expect(closeWindowText(2, 1).message).toContain('2 Terminals')
+})

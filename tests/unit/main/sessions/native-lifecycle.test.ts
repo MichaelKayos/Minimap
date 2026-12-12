@@ -1,0 +1,121 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { absolutePath } from '@src/shared/brands'
+import { createNativeSessions } from '@src/main/sessions'
+import { fakeNativeFolders } from '@tests/fakes/native-folders'
+import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
+import type { NativeEvent } from '@src/shared/sessions/native-session'
+import type { AppData } from '@src/main/ports/app-data'
+
+const root = absolutePath('/a')
+function memory() {
+  let saved: unknown
+  const data: Pick<AppData, 'readChecked' | 'update'> = {
+    readChecked: () => ({ ok: true, value: saved }),
+    update: (_, change) => {
+      saved = structuredClone(change(saved))
+    }
+  }
+  return data
+}
+async function setup() {
+  const data = memory()
+  const provider = fakeNativeProvider('wait')
+  const source = vi.spyOn(provider, 'open')
+  const registry = createNativeSessions(data, provider, fakeNativeFolders())
+  const opened = await registry.open(root)
+  if ('reason' in opened) throw Error(opened.reason)
+  const { sessionId } = opened.value.snapshot
+  const found = registry.find(root, sessionId)
+  const emit = source.mock.calls[0]?.[1]
+  if ('reason' in found || !emit) throw Error('Quelle fehlt')
+  const item = found.value
+  const start = vi.spyOn(provider, 'start')
+  const draft = {
+    commandId: 'one',
+    sessionId,
+    prompt: 'Test',
+    references: [],
+    options: { profile: 'read-only' as const, effort: null, model: 'm' }
+  }
+  const send = async () => {
+    await item.start(draft)
+    if (item.snapshot.phase !== 'active') throw Error('Lauf fehlt')
+    return item.snapshot.runId
+  }
+  return { provider, registry, item, sessionId, draft, data, send, start, emit }
+}
+afterEach(() => vi.useRealTimers())
+
+it('behält nach positivem Nachweis denselben Lauf und ignoriert die alte Quelle', async () => {
+  const { provider, item, send, sessionId, start, emit } = await setup()
+  const runId = await send()
+  let next: ((event: NativeEvent) => void) | undefined
+  provider.recover = async (snapshot, source) => {
+    next = source
+    return { value: snapshot }
+  }
+  emit({ kind: 'connection-lost', sessionId, sequence: 3 })
+  expect(item.snapshot).toMatchObject({ phase: 'active', control: 'reconnecting' })
+  await vi.waitFor(() => expect(item.snapshot).not.toHaveProperty('control'))
+  emit({ kind: 'completed', sessionId, runId, sequence: 3 })
+  expect(item.snapshot.phase).toBe('active')
+  next?.({ kind: 'interrupted', sessionId, runId, sequence: 3 })
+  expect(item.snapshot.lastRun?.result.kind).toBe('interrupted')
+  expect(start).toHaveBeenCalledOnce()
+})
+it('begrenzt die Wartezeit und beendet beim Ausbleiben des Nachweises als unbekannt', async () => {
+  vi.useFakeTimers()
+  const { provider, item, send, sessionId, start, emit } = await setup()
+  const runId = await send()
+  provider.recover = () => new Promise(() => {})
+  emit({ kind: 'text-delta', sessionId, runId, sequence: 3, text: 'Test läuft' })
+  emit({ kind: 'connection-lost', sessionId, sequence: 4 })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(item.snapshot).toMatchObject({ phase: 'ended', lastRun: { runId, result: { kind: 'unknown' } } })
+  expect(start).toHaveBeenCalledOnce()
+})
+it('meldet beim Unterbrechen erst den laufenden Abbruch, niemals späten Erfolg', async () => {
+  const { provider, item, send, sessionId, emit } = await setup()
+  const runId = await send()
+  provider.interrupt = async () => ({ value: true })
+  await item.interrupt({ sessionId, runId })
+  expect(item.snapshot).toMatchObject({ phase: 'active', control: 'interrupting' })
+  emit({ kind: 'completed', sessionId, runId, sequence: 3 })
+  expect(item.snapshot.lastRun?.result.kind).toBe('unknown')
+})
+it('unterbricht beim App-Ende bestätigte Aufträge und räumt den Adapter danach auf', async () => {
+  const { provider, registry, item, send } = await setup()
+  await send()
+  const stop = vi.spyOn(provider, 'interrupt')
+  expect(registry.runningCount()).toBe(1)
+  await registry.shutdown()
+  expect(stop).toHaveBeenCalledOnce()
+  expect(item.snapshot.lastRun?.result.kind).toBe('interrupted')
+  expect(registry.runningCount()).toBe(0)
+})
+it('lässt beim Verbindungsverlust vor der Bestätigung den Ausgang offen', async () => {
+  const { provider, item, sessionId, draft, emit } = await setup()
+  provider.start = async () => {
+    emit({ kind: 'connection-lost', sessionId, sequence: 1 })
+    return { reason: 'connection-lost' }
+  }
+  await item.start(draft)
+  expect(item.snapshot.phase).toBe('ended')
+  expect(item.snapshot.lastRun).toBeNull()
+  expect(item.entry.conversation.history.at(-1)?.events.at(-1)?.kind).toBe('connection-lost')
+})
+it('bindet nach Neustart eine freie Session vor der nächsten Eingabe genau einmal an', async () => {
+  const { data, sessionId, draft } = await setup()
+  const provider = fakeNativeProvider('complete')
+  const resume = vi.spyOn(provider, 'resume')
+  const registry = createNativeSessions(data, provider, fakeNativeFolders())
+  const found = registry.find(root, sessionId)
+  if ('reason' in found) throw Error(found.reason)
+  const [first, second] = await Promise.all([
+    found.value.start(draft),
+    found.value.start({ ...draft, commandId: 'two' })
+  ])
+  expect(first).toMatchObject({ value: { snapshot: { phase: 'free', lastRun: { result: { kind: 'completed' } } } } })
+  expect(second).toEqual({ reason: 'busy' })
+  expect(resume).toHaveBeenCalledOnce()
+})

@@ -107,7 +107,7 @@ function label(item: Draft['references'][number]) {
         v-if="snapshot?.phase === 'active'"
         type="button"
         class="button interrupt"
-        :disabled="busy"
+        :disabled="busy || !!snapshot.control"
         @click="emit('interrupt')"
       >
         {{ messages.nativeChat.interrupt }}

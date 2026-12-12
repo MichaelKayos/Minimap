@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 07: Session-Art in Start und Workspace integrieren
 
 **What to build:** Agenten- und Terminal-Sessions im selben Raster und Work-Reiter öffnen. Eine persönliche Einstellung bietet beim Start die gewünschte Session-Art an und der Startdialog führt bei Bedarf zur Anbieteranmeldung.
@@ -19,3 +23,4 @@ Den vorhandenen [Startdialog](../../../src/renderer/src/components/dialogs/NewSe
 - [ ] Ein Lauf der UI-Prüfung öffnet je eine native und eine Terminal-Session neben- oder nacheinander, wechselt die Anordnung und stellt sie aus der lokalen Speicherung wieder her. Titel, Session-Art und Statuswort bleiben erkennbar. Bestehendes Anhängen, Übernehmen und Bedienen im Terminal sind als Regression geprüft.
 
 ## Comments
+- 841b1027, b571cff8, fcd77a8f, c302b80c, 790354f8, 43e1d93a, f8eb99cb: gebaut in Welle 5, Prüfung am Ende.

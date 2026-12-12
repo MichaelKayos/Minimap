@@ -85,5 +85,6 @@ export const native = {
     reads: true
   }),
   unsubscribe: message('native.unsubscribe', { in: sessionId, reads: true }),
+  resynced: event('native.resynced', nativeSnapshot, { key: 'sessionId' }),
   updated: event('native.updated', nativeEvent, { key: 'sessionId' })
 }

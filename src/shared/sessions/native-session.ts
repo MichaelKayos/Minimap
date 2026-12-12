@@ -32,6 +32,7 @@ const result = v.variant('kind', [
 export const lastRun = v.nullable(v.strictObject({ runId, config, result }))
 const base = { ...binding, sequence, lastRun }
 const active = {
+  control: v.optional(v.picklist(['interrupting', 'reconnecting'])),
   config,
   runId,
   pending: v.pipe(
@@ -76,6 +77,7 @@ export type NativeEvent = v.InferOutput<typeof nativeEvent>
 
 export function nativeStatus(state: NativeSnapshot): SessionStatus {
   if (state.phase !== 'active') return state.phase
+  if (state.control) return 'running'
   return state.pending.length ? 'needs-you' : 'running'
 }
 

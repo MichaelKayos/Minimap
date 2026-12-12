@@ -32,8 +32,8 @@ import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
 import { useSettingsStore } from '../../stores/settings'
-import SessionKindChoice from './SessionKindChoice.vue'
 import NewAgentOptions from './NewAgentOptions.vue'
+import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
@@ -125,10 +125,6 @@ onMounted(() => {
 
 /** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
 const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
-const summaryLabels = computed(() => t.value.sessionDialogs.newSession.summaryLabels)
-const summaryToggle = computed(() =>
-  optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
-)
 /** Die gewählte Berechtigung mit ihrer Erklärung für die Zeile unter der Auswahl. */
 const pickedMode = computed(() => options.value.permissionModes.find((option) => option.value === input.permissionMode))
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
@@ -253,35 +249,22 @@ function keydown(event: KeyboardEvent): void {
 
       <hr class="divider" />
 
-      <div class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.native.options }}</span>
-        <SessionKindChoice v-model="kind" :disabled="agent?.pending ?? false" />
-      </div>
+      <h2>{{ t.sessionDialogs.newSession.native.options }}</h2>
+      <label class="field">
+        <span class="caption">{{ t.sessionDialogs.newSession.native.kind }}</span>
+        <select v-model="kind" class="session-kind" :disabled="agent?.pending">
+          <option value="native">{{ t.sessionDialogs.newSession.native.native }}</option>
+          <option value="terminal">{{ t.sessionDialogs.newSession.native.terminal }}</option>
+        </select>
+      </label>
       <NewAgentOptions v-if="native" ref="agent" :initial-folder="preset?.worktree" />
       <template v-else>
-        <button
+        <NewSessionSummary
           v-if="preset?.ticket"
-          type="button"
-          class="options-summary"
-          aria-controls="new-session-options"
-          :aria-expanded="optionsOpen"
-          @click="optionsOpen = !optionsOpen"
-        >
-          <span
-            v-for="item in optionSummary"
-            :key="item.key"
-            class="summary-item"
-            :class="{ danger: item.key === 'permissionMode' && bypass }"
-          >
-            <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
-            <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{
-              item.value
-            }}</span
-            >{{ ' ' }}</span
-          >
-          <span class="summary-toggle">{{ summaryToggle }}</span>
-        </button>
-
+          v-model="optionsOpen"
+          :option-summary="optionSummary"
+          :bypass="bypass"
+        />
         <NewSessionSettings
           v-show="optionsOpen"
           v-model:model="input.model"
@@ -335,7 +318,7 @@ function keydown(event: KeyboardEvent): void {
 /* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
-  overflow: auto;
+  overflow: hidden;
 }
 
 .new-session-dialog[open] {
@@ -346,8 +329,9 @@ function keydown(event: KeyboardEvent): void {
 .fields {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  gap: 11px;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
   padding: 14px 16px;
 }
 
@@ -360,52 +344,6 @@ function keydown(event: KeyboardEvent): void {
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-/* Die eingeklappte Wahl: eine Zeile, die sich wie ein Feld liest und aufklappt. */
-.options-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 18px;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.options-summary:hover {
-  border-color: var(--line-hover);
-}
-
-.options-summary:focus-visible {
-  outline-offset: 1px;
-}
-
-/* Je Einstellung Name und Wahl nebeneinander: „Modell Standard“. */
-.summary-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.summary-item.danger .summary-value {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.summary-toggle {
-  margin-left: auto;
-  color: var(--accent);
-  font-size: var(--text-s);
 }
 
 .move-ticket {
