@@ -1,0 +1,47 @@
+import * as v from 'valibot'
+import {
+  nativeAnswer,
+  nativeCapabilities,
+  nativeConnection,
+  nativeInterrupt,
+  message as nativeMessage
+} from '../sessions/native-provider'
+import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
+import { identifier, nativeReason, options, providerId, sequence, sessionId } from '../sessions/native-values'
+import { event, message, none, request } from './define'
+
+function reply<S extends v.GenericSchema>(value: S) {
+  return v.union([v.strictObject({ value }), v.strictObject({ reason: nativeReason })])
+}
+
+const events = v.array(nativeEvent)
+const history = v.array(v.strictObject({ commandId: identifier, prompt: nativeMessage.prompt, events }))
+const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
+const current = reply(conversation)
+const accepted = reply(v.literal(true))
+const access = { in: providerId, out: nativeConnection }
+// Der Arbeitsordner, das Konto und die Thread-Bindung kommen aus dem Hauptprozess.
+const draft = v.strictObject({ sessionId, commandId: identifier, options, ...nativeMessage })
+
+export const native = {
+  connection: request('native.connection', { ...access, reads: true }),
+  signIn: request('native.sign-in', access),
+  cancelSignIn: request('native.cancel-sign-in', access),
+  signOut: request('native.sign-out', access),
+  capabilities: request('native.capabilities', { in: providerId, out: reply(nativeCapabilities), reads: true }),
+  list: request('native.list', { in: none, out: reply(v.array(nativeSnapshot)), reads: true }),
+  open: request('native.open', { in: providerId, out: current }),
+  resume: request('native.resume', { in: sessionId, out: current }),
+  start: request('native.start', { in: draft, out: current }),
+  interrupt: request('native.interrupt', { in: nativeInterrupt, out: accepted }),
+  answer: request('native.answer', { in: nativeAnswer, out: accepted }),
+  close: request('native.close', { in: sessionId, out: accepted }),
+  snapshot: request('native.snapshot', { in: sessionId, out: current, reads: true }),
+  replay: request('native.replay', {
+    in: v.strictObject({ sessionId, after: sequence }),
+    out: reply(v.union([conversation, v.strictObject({ events })])),
+    reads: true
+  }),
+  unsubscribe: message('native.unsubscribe', { in: sessionId, reads: true }),
+  updated: event('native.updated', nativeEvent, { key: 'sessionId' })
+}

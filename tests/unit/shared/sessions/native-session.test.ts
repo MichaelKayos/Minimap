@@ -30,7 +30,8 @@ function step(state: NativeSnapshot, event: object) {
   return v.parse(nativeSnapshot, apply(state, event))
 }
 
-const running = step(initial, { ...run, kind: 'started' })
+const config = { cwd: '/repo', model: 'm', effort: null, profile: 'approval' }
+const running = step(initial, { ...run, kind: 'started', config })
 const waiting = step(running, { ...run, kind: 'requested', request })
 
 describe('Native Agenten-Session', () => {
@@ -40,8 +41,8 @@ describe('Native Agenten-Session', () => {
       kind: 'requested',
       request: { ...second, kind: 'question', subject: 'Ziel?' }
     })
-    const one = step(both, { ...run, kind: 'resolved', ...first })
-    const none = step(one, { ...run, kind: 'resolved', ...second })
+    const one = step(both, { ...run, kind: 'resolved', decision: 'deny', ...first })
+    const none = step(one, { ...run, kind: 'resolved', decision: 'reply', ...second })
     const done = step(none, { ...run, kind: 'completed' })
     expect([initial, running, waiting, both, one, none, done].map(nativeStatus)).toEqual([
       'free',
@@ -52,8 +53,9 @@ describe('Native Agenten-Session', () => {
       'running',
       'free'
     ])
+    expect(done.lastRun?.config).toEqual(config)
     expect(done.lastRun?.result.kind).toBe('completed')
-    expect(step(done, { kind: 'started', runId: 'new' }).phase).toBe('active')
+    expect(step(done, { kind: 'started', config, runId: 'new' }).phase).toBe('active')
   })
 
   it.each([
@@ -71,9 +73,9 @@ describe('Native Agenten-Session', () => {
 
   it.each([
     [{ ...run, kind: 'completed' }, 'invalid-transition'],
-    [{ ...run, kind: 'started' }, 'invalid-transition'],
+    [{ ...run, kind: 'started', config }, 'invalid-transition'],
     [{ ...run, kind: 'requested', request }, 'wrong-request'],
-    [{ ...run, kind: 'resolved', ...first, actionId: 'other' }, 'wrong-request'],
+    [{ ...run, kind: 'resolved', decision: 'deny', ...first, actionId: 'other' }, 'wrong-request'],
     [{ kind: 'interrupted', runId: 'other' }, 'wrong-run'],
     [{ kind: 'closed', sequence: 2 }, 'stale'],
     [{ kind: 'closed', sequence: 4 }, 'gap'],
@@ -87,7 +89,7 @@ describe('Native Agenten-Session', () => {
     const done = step(running, { ...run, kind: 'completed' })
     const closed = step(done, { kind: 'closed' })
     expect(closed.lastRun).toEqual(done.lastRun)
-    expect(apply(closed, { ...run, kind: 'started' })).toEqual({ reason: 'invalid-transition' })
+    expect(apply(closed, { ...run, kind: 'started', config })).toEqual({ reason: 'invalid-transition' })
   })
 
   it('verwirft fremde Felder, unbekannte Ereignisse, ungültige IDs und doppelte offene Anfragen', () => {

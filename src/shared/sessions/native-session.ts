@@ -1,35 +1,38 @@
 import * as v from 'valibot'
-import { sessionIdSchema } from '../brands'
-import { turnFailureReasonSchema } from '../agent-provider'
 import type { SessionStatus } from '../session'
-
-const identifier = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
-const sessionId = v.pipe(sessionIdSchema, v.uuid())
-const runId = v.pipe(identifier, v.brand('NativeRunId'))
-const requestId = v.pipe(identifier, v.brand('NativeRequestId'))
-const actionId = v.pipe(identifier, v.brand('NativeActionId'))
-const sequence = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
-const binding = {
+import {
+  accountId,
+  actionId,
+  config,
+  nativeReason,
+  providerId,
+  requestId,
+  runId,
+  sequence,
   sessionId,
-  providerId: v.pipe(identifier, v.brand('NativeProviderId')),
-  accountId: v.pipe(identifier, v.brand('NativeAccountId')),
-  threadId: v.pipe(identifier, v.brand('NativeThreadId'))
-}
+  subject,
+  threadId,
+  tool
+} from './native-values'
+const binding = { sessionId, providerId, accountId, threadId }
 const request = v.strictObject({
   requestId,
   actionId,
   kind: v.picklist(['question', 'command', 'file']),
-  subject: v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))
+  subject,
+  deadline: v.optional(sequence),
+  choices: v.optional(v.pipe(v.array(subject), v.nonEmpty(), v.maxLength(50)))
 })
 const result = v.variant('kind', [
   v.strictObject({ kind: v.literal('completed') }),
   v.strictObject({ kind: v.literal('interrupted') }),
-  v.strictObject({ kind: v.literal('failed'), reason: turnFailureReasonSchema }),
+  v.strictObject({ kind: v.literal('failed'), reason: nativeReason }),
   v.strictObject({ kind: v.literal('unknown') })
 ])
-const lastRun = v.nullable(v.strictObject({ runId, result }))
+export const lastRun = v.nullable(v.strictObject({ runId, config, result }))
 const base = { ...binding, sequence, lastRun }
 const active = {
+  config,
   runId,
   pending: v.pipe(
     v.array(request),
@@ -47,12 +50,25 @@ export type NativeSnapshot = v.InferOutput<typeof nativeSnapshot>
 const event = { sessionId, sequence }
 const runEvent = { ...event, runId }
 export const nativeEvent = v.variant('kind', [
-  v.strictObject({ ...runEvent, kind: v.literal('started') }),
+  v.strictObject({ ...runEvent, kind: v.literal('started'), config }),
+  v.strictObject({
+    ...runEvent,
+    kind: v.literal('text-delta'),
+    text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(100000))
+  }),
+  v.strictObject({ ...runEvent, kind: v.literal('tool'), tool }),
+  v.strictObject({ ...runEvent, kind: v.literal('unknown-message'), interactive: v.boolean() }),
   v.strictObject({ ...runEvent, kind: v.literal('requested'), request }),
-  v.strictObject({ ...runEvent, kind: v.literal('resolved'), requestId, actionId }),
+  v.strictObject({
+    ...runEvent,
+    kind: v.literal('resolved'),
+    decision: v.picklist(['approve', 'deny', 'reply', 'unknown']),
+    requestId,
+    actionId
+  }),
   v.strictObject({ ...runEvent, kind: v.literal('completed') }),
   v.strictObject({ ...runEvent, kind: v.literal('interrupted') }),
-  v.strictObject({ ...runEvent, kind: v.literal('failed'), reason: turnFailureReasonSchema, reusable: v.boolean() }),
+  v.strictObject({ ...runEvent, kind: v.literal('failed'), reason: nativeReason, reusable: v.boolean() }),
   v.strictObject({ ...event, kind: v.literal('connection-lost') }),
   v.strictObject({ ...event, kind: v.literal('closed') })
 ])
@@ -86,14 +102,17 @@ export function applyNativeEvent(state: NativeSnapshot, update: NativeEvent): Ch
   const { sessionId, providerId, accountId, threadId, lastRun } = state
   const next = { sessionId, providerId, accountId, threadId, sequence: update.sequence, lastRun }
   if (update.kind === 'closed' || update.kind === 'connection-lost') {
-    if (state.phase === 'active') next.lastRun = { runId: state.runId, result: { kind: 'unknown' } }
+    if (state.phase === 'active')
+      next.lastRun = { runId: state.runId, config: state.config, result: { kind: 'unknown' } }
     return { ...next, phase: 'ended' }
   }
   if (update.kind === 'started') {
     if (state.phase !== 'free' || lastRun?.runId === update.runId) return { reason: 'invalid-transition' }
-    return { ...next, phase: 'active', runId: update.runId, pending: [] }
+    return { ...next, phase: 'active', runId: update.runId, config: update.config, pending: [] }
   }
   if (state.phase !== 'active' || state.runId !== update.runId) return { reason: 'wrong-run' }
+  if (update.kind === 'tool' || update.kind === 'text-delta' || update.kind === 'unknown-message')
+    return { ...state, sequence: update.sequence }
   if (update.kind === 'resolved') return resolveRequest(state, update)
   if (update.kind === 'requested') {
     if (state.pending.some((item) => item.requestId === update.request.requestId)) return { reason: 'wrong-request' }
@@ -102,5 +121,5 @@ export function applyNativeEvent(state: NativeSnapshot, update: NativeEvent): Ch
   if (update.kind === 'completed' && state.pending.length) return { reason: 'invalid-transition' }
   const outcome = update.kind === 'failed' ? { kind: update.kind, reason: update.reason } : { kind: update.kind }
   const phase = update.kind === 'failed' && !update.reusable ? 'ended' : 'free'
-  return { ...next, phase, lastRun: { runId: state.runId, result: outcome } }
+  return { ...next, phase, lastRun: { runId: state.runId, config: state.config, result: outcome } }
 }

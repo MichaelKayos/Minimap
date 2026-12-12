@@ -96,6 +96,8 @@ export interface SessionList {
 
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
+  /** Ohne Art ist es eine bestehende Terminal-Session. */
+  kind?: 'native' | 'terminal' | undefined
   id: SessionId
   /** Arbeitsordner. */
   cwd: string
