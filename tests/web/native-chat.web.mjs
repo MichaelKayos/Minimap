@@ -52,3 +52,28 @@ for (const { lang, width, label, copy, reply, remove, latest } of [
     expect(await page.locator('.native-chat').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   })
 }
+test('Kontext und Schreibmarke bei zwei Fensterbreiten', async ({ page }, testInfo) => {
+  await page.goto('/?view=native')
+  const field = page.getByRole('textbox', { name: 'Nachricht' })
+  await expect(page.getByRole('button', { name: /Modell und Aufwand/ })).toBeVisible()
+  for (const width of [1280, 1030]) {
+    await page.setViewportSize({ width, height: 760 })
+    await field.click()
+    await expect(field).toBeFocused()
+    await expect(field).toHaveCSS('outline-style', 'none')
+    await page.screenshot({ path: testInfo.outputPath('native-' + width + '.png') })
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(field).toBeFocused()
+    await expect(field).toHaveCSS('outline-style', 'solid')
+    const context = page.getByRole('button', { name: 'Kontext' })
+    await context.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('Nächster Auftrag')
+    await page.keyboard.press('Escape')
+    await expect(context).toBeFocused()
+    await page.getByRole('button', { name: /Berechtigungen/ }).click()
+    await expect(page.getByRole('radio', { name: 'Mit Freigabe' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+  }
+})
