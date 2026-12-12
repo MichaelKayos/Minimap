@@ -87,6 +87,9 @@ const quitQuestion = schemaOf<QuitQuestion>()(
   })
 )
 
+const layoutWriteOutcome = v.picklist(['stored', 'superseded', 'failed'])
+export type LayoutWriteOutcome = v.InferOutput<typeof layoutWriteOutcome>
+
 export const app = {
   /**
    * Ist `claude` da und neu genug? Der Hauptprozess prüft im Hintergrund ab dem
@@ -107,17 +110,20 @@ export const app = {
   languageChanged: event('app.language-changed', language),
   /**
    * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
-   * die Dateien darin, die es nicht mehr gibt. `null` ohne gemerkte Anordnung,
-   * im Fenster der Startseite und bei einer kaputten oder neueren Datei.
+   * die Dateien darin, die sich nicht wiederherstellen lassen. `null` ohne
+   * Anordnung, `unavailable` bei ungültiger oder nicht lesbarer Anordnung.
    */
   layout: request('app.layout', {
     in: none,
-    out: v.nullable(
+    out: v.union([
+      v.null(),
+      v.literal('unavailable'),
       v.object({
         layout: storedLayout,
-        missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
+        missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+        incomplete: v.exactOptional(v.literal(true))
       })
-    ),
+    ]),
     reads: true
   }),
   /**
@@ -133,9 +139,12 @@ export const app = {
   /**
    * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
    * gibt keine mehr. Der Hauptprozess schreibt gedrosselt und beim Schließen
-   * des Fensters (`main/windows/layout-store.ts`).
+   * des Fensters (`main/windows/layout-store.ts`). Erst danach gilt sie als bestätigt.
    */
-  setLayout: message('app.set-layout', { in: v.nullable(storedLayout) }),
+  setLayout: request('app.set-layout', {
+    in: v.union([v.nullable(storedLayout), v.object({ layout: v.nullable(storedLayout), ifStored: storedLayout })]),
+    out: layoutWriteOutcome
+  }),
   /** Lokale Vorlagen sowie gespeicherte Ansichten und der Vorlagenentwurf für die Umgebung des Fensters. */
   workspaceLibrary: request('app.workspace-library', { in: none, out: workspaceLibraryRead, reads: true }),
   /** Bestätigt die Änderung erst nach dem atomaren Schreiben der betroffenen Einträge. */

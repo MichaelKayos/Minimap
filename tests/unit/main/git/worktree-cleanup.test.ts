@@ -4,6 +4,7 @@ import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } 
 import type { WorktreeGuard } from '@src/main/git/worktree-holds'
 import type { EndFree, WorktreeHolds } from '@src/shared/git/worktree-holds'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import { createWorktreeUse } from '@src/main/git/worktree-use'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
@@ -44,7 +45,8 @@ const sourcesOf = (cli: ReturnType<typeof fakeGitCli>, files = folders('/repo', 
   cli,
   files,
   platform: 'posix' as const,
-  log: { error: vi.fn() }
+  log: { error: vi.fn() },
+  reserveCleanup: createWorktreeUse('posix').reserveCleanup
 })
 
 /** Git für einen zusammengeführten, sauberen, gesperrten Worktree; einzelne Antworten lassen sich ersetzen. */
@@ -215,7 +217,9 @@ describe('Aufräumen: ein Schritt scheitert', () => {
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
       ok: false,
       reason: 'timeout',
-      pending: { branch: BRANCH, squash: false, tip: MAIN_HEAD }
+      pending: { branch: BRANCH, squash: false, tip: MAIN_HEAD },
+      // Ohne Ergebnis von Git bleibt die Reservierung des Ordners (worktree-management/15).
+      uncertain: true
     })
     expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'lockWorktree'])
   })

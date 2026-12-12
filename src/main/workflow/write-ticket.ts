@@ -12,7 +12,8 @@ import {
   type ChangeFacts,
   type NewTicket
 } from '../../shared/workflow/apply-change'
-import { featureInfo, folderSlug, readTicket } from '../../shared/workflow/markdown'
+import { featureInfo, readTicket } from '../../shared/workflow/markdown'
+import { folderSlug } from '../../shared/workflow/new-markdown'
 import {
   type CreateResult,
   type Ticket,

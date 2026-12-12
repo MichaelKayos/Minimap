@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §7, Q27, Q29, Q31. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -35,3 +36,7 @@ Plan: [spec.md](../spec.md), §7, Q27, Q29, Q31. Clickdummy: [`prototype/agent-i
 - Der integrierte Lint-Lauf meldete den Artefaktfall außerhalb des Switches. Pfadreferenzen verwenden jetzt eine vollständige Zuordnung ihrer Aktionen.
 
 - Fake-E2E mit externen Fixture-Chats und Sichtvergleich bei 1280 und 1030 px bestanden. Lesezustand bleibt bislang fensterlokal; Auswahl eines gemeinsamen Inbox-Roots für verknüpfte Worktrees ist offen.
+
+- Nachprüfung auf `cd76dd7d`: Vier Komponententests und Fake-E2E 40 mit externer Chat-Fixture, Verlauf und ein- und ausblendbarer Detailleiste (`run-EYlr9E`) bestanden. Der vorherige Sichtvergleich bei 1280 und 1030 px ist vermerkt. 04 ist geschlossen. Abnahme bestanden.
+
+- Gesamtprüfung: `EnvironmentView.drawer.test.ts:276` scheitert unter Windows beim Öffnen des Workspace-Umschalters aus einem Feld mit `expected null not to be null`. Dieselbe Prüfung scheitert im unveränderten Checkout von `cd76dd7d` (12 bestanden, 1 fehlgeschlagen). Die Inbox-Prüfungen waren grün.

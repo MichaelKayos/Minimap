@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   comboboxKey,
   fieldText,
+  hitsHints,
   hitsNote,
   listAria,
   isListOpen,
@@ -52,6 +53,19 @@ describe('Ordnersuche', () => {
     expect(hitsNote(1)).toBeUndefined()
     expect(hitsNote(SHOWN_FOLDER_HITS - 1)).toBeUndefined()
     expect(hitsNote(SHOWN_FOLDER_HITS)).toBe('firstHits')
+  })
+})
+
+describe('hitsHints', () => {
+  it('sagt ohne Treffer „keiner passt“ an, als Ziel der Beschreibung', () => {
+    expect(hitsHints(0, false)).toEqual([{ kind: 'noMatch', id: 'folder-search-hint', role: 'status' }])
+  })
+  it('nennt bei voller Liste die ersten Treffer und danach zu viele Ordner', () => {
+    expect(hitsHints(SHOWN_FOLDER_HITS, true)).toEqual([{ kind: 'firstHits' }, { kind: 'tooManyFolders' }])
+  })
+  it('zeigt bei wenigen Treffern nur, ob die Liste gekürzt ist', () => {
+    expect(hitsHints(3, false)).toEqual([])
+    expect(hitsHints(3, true)).toEqual([{ kind: 'tooManyFolders' }])
   })
 })
 

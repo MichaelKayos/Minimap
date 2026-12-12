@@ -31,6 +31,7 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
+import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
 import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
@@ -125,6 +126,8 @@ const summaryToggle = computed(() =>
 /** Die gewählte Berechtigung mit ihrer Erklärung für die Zeile unter der Auswahl. */
 const pickedMode = computed(() => options.value.permissionModes.find((option) => option.value === input.permissionMode))
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
+/** Starten erst, wenn die Vorgaben gelesen sind und Claude Code bereitsteht. */
+const startBlocked = computed(() => !ready.value || !!startup.sessionBlock)
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
@@ -255,41 +258,15 @@ function keydown(event: KeyboardEvent): void {
         <span class="summary-toggle">{{ summaryToggle }}</span>
       </button>
 
-      <div v-show="optionsOpen" id="new-session-options" class="options">
-        <div class="pair">
-          <label class="field">
-            <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
-            <select v-model="input.model">
-              <option v-for="option in options.models" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
-            <select v-model="input.effort">
-              <option v-for="option in options.efforts" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <!-- Eine Zeile über die ganze Breite; was die Wahl tut, steht darunter, „Alles erlauben“ in Rot. -->
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</span>
-          <select v-model="input.permissionMode" aria-describedby="permission-mode-note">
-            <option v-for="option in options.permissionModes" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-          <small v-if="pickedMode?.value" id="permission-mode-note" class="mode-note" :class="{ danger: bypass }">
-            <code>{{ pickedMode.value }}</code>
-            {{ pickedMode.explanation }}
-            <template v-if="pickedMode.warning">{{ pickedMode.warning }}.</template>
-          </small>
-        </label>
-      </div>
+      <NewSessionSettings
+        v-show="optionsOpen"
+        v-model:model="input.model"
+        v-model:effort="input.effort"
+        v-model:permission-mode="input.permissionMode"
+        :options="options"
+        :picked-mode="pickedMode"
+        :bypass="bypass"
+      />
 
       <div class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
@@ -319,7 +296,7 @@ function keydown(event: KeyboardEvent): void {
       <button
         type="button"
         class="button primary start"
-        :disabled="!ready || !!startup.sessionBlock"
+        :disabled="startBlocked"
         :title="startup.sessionBlockText"
         @click="submit"
       >
@@ -358,12 +335,6 @@ function keydown(event: KeyboardEvent): void {
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
 }
 
 /* Die eingeklappte Wahl: eine Zeile, die sich wie ein Feld liest und aufklappt. */
@@ -424,12 +395,6 @@ function keydown(event: KeyboardEvent): void {
   overflow-wrap: anywhere;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 .divider {
   width: 100%;
   margin: 3px 0;
@@ -437,27 +402,11 @@ function keydown(event: KeyboardEvent): void {
   border-top: 1px solid var(--line);
 }
 
-.mode-note {
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.mode-note code {
-  margin-right: 4px;
-  font: var(--text-s) var(--mono);
-}
-
-.mode-note.danger {
-  color: var(--red);
-  font-weight: 600;
-}
-
 .reset {
   margin-right: auto;
 }
 
 /* Aussehen der Felder: styles/fields.css. */
-select,
 textarea,
 .new-session-dialog :deep(input[type='text']) {
   width: 100%;

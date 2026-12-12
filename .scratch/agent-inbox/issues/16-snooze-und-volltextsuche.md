@@ -6,7 +6,7 @@
 
 **Blocked by:** 11
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), Q26, D12, MI-17.
 
@@ -17,3 +17,5 @@ Plan: [spec.md](../spec.md), Q26, D12, MI-17.
 - [ ] Unit-Tests für die Wiedervorlage; e2e für Vertagen und Wiedererscheinen.
 
 ## Comments
+
+- Triage: 11 ist geschlossen. Vertagen und Inhaltssuche sind bereit für die Umsetzung als P1.

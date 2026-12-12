@@ -171,7 +171,9 @@ describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', 
     const cli = aheadGit({ removeWorktree: { reason: 'timeout' } })
     expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
       ok: false,
-      reason: 'timeout'
+      reason: 'timeout',
+      // Ohne Ergebnis von Git bleibt die Reservierung des Ordners (worktree-management/15).
+      uncertain: true
     })
   })
 })

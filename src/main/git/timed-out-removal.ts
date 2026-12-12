@@ -13,6 +13,7 @@ import { pruneCandidates } from '../../shared/git/worktree-cleanup'
 import { onlyDeletions, retryStep } from '../../shared/git/timed-out-removal'
 import type { WorktreeEntry } from '../../shared/git/worktree-output'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
+import type { Disposable } from '../ports/disposable'
 import type { BranchPlan } from './squash-branch'
 import { removeFolder, succeeded, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeGuard } from './worktree-holds'
@@ -21,26 +22,39 @@ import type { WorktreeMemory } from './worktree-memory'
 
 type RetryResult =
   | { ok: true }
-  | { ok: false; reason: 'unknown' | 'git' | 'running' | 'changed' | 'remove-refused' | 'timeout'; gitMessage?: string }
+  | {
+      ok: false
+      reason: 'unknown' | 'git' | 'running' | 'changed' | 'remove-refused' | 'timeout'
+      gitMessage?: string
+      uncertain?: true
+    }
 
-/** Die Worktrees, deren Entfernen in diesem Lauf am Zeitlimit endete, mit dem Plan für den Branch (beim Aufräumen). */
+/**
+ * Die Worktrees, deren Entfernen in diesem Lauf am Zeitlimit endete, mit dem Plan für den Branch (beim Aufräumen)
+ * und der Reservierung ihres Ordners (worktree-management/15): Sie bleibt, bis ein neuer Versuch sicher endet,
+ * damit dort keine Shell startet, solange der Ordner halb gelöscht sein kann.
+ */
 export function createTimedOut(platform: PathPlatform) {
-  const known: { environmentPath: string; path: string; plan: BranchPlan | null }[] = []
+  const known: { environmentPath: string; path: string; plan: BranchPlan | null; reservation?: Disposable }[] = []
   const at = (environmentPath: string, path: string) =>
     known.findIndex((item) => item.environmentPath === environmentPath && sameFolder(item.path, path, platform))
   return {
-    note(environmentPath: string, path: string, plan: BranchPlan | null): void {
+    /** Merkt den Worktree; ohne neue Reservierung bleibt die gemerkte. */
+    note(environmentPath: string, path: string, plan: BranchPlan | null, reservation?: Disposable): void {
       const index = at(environmentPath, path)
-      if (index >= 0) known.splice(index, 1)
-      known.push({ environmentPath, path, plan })
+      const kept = index >= 0 ? known.splice(index, 1)[0]?.reservation : undefined
+      if (kept && reservation && kept !== reservation) kept.dispose()
+      const held = reservation ?? kept
+      known.push({ environmentPath, path, plan, ...(held && { reservation: held }) })
     },
     /** Der gemerkte Plan; `undefined`: Sein Entfernen endete nicht am Zeitlimit. */
     planOf(environmentPath: string, path: string): BranchPlan | null | undefined {
       return known[at(environmentPath, path)]?.plan
     },
+    /** Vergisst den Worktree und gibt seinen Ordner frei. */
     forget(environmentPath: string, path: string): void {
       const index = at(environmentPath, path)
-      if (index >= 0) known.splice(index, 1)
+      if (index >= 0) known.splice(index, 1)[0]?.reservation?.dispose()
     }
   }
 }

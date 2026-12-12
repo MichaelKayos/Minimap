@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 09, 10
+**Blocked by:** 09, 10, kosten/06
 
 **Status:** ready-for-agent
 
@@ -28,3 +28,5 @@ Plan: [spec.md](../spec.md), Q7, Q14, MI-20.
 - Im Basisbranch ist die Kostenansicht noch nicht implementiert (siehe [Kosten](../../kosten/spec.md)). Die von Sessions genutzte Journal-Zuordnung steht ihr zur späteren Übernahme zur Verfügung.
 
 - Fake-E2E für ausgeblendete Session und lesenden Verlauf bestanden. Die Zuordnung für Kosten ist vorhanden; die Kostenansicht fehlt auf PR20.
+
+- Nachprüfung auf `427124dc`: Fake-E2E 43 bestätigte den ausgeblendeten Eintrag und den lesenden Verlauf (`run-n1VuMQ`). Die Kostenübersicht `kosten/06` fehlt weiterhin. Sie kann die Menge der Inbox-Session-IDs aus `knownSessionIds` verwenden. Die Anzeige unter „Inbox“ wird dort integriert.

@@ -72,8 +72,8 @@ const ShellTileStub = defineComponent({
 const stubs = {
   SessionTile: TileStub,
   ShellTile: ShellTileStub,
-  TerminalPane: true,
   ShellTerminal: true,
+  TerminalPane: true,
   FileExplorer: true,
   WorkflowView: true,
   TemplateSplitButton: true,

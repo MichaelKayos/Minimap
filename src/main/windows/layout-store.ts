@@ -4,9 +4,10 @@
  * `version` setzt und prüft `AppData` (dateien/29): Eine neuere Fassung überschreibt es
  * nicht. Geschrieben wird über `AppData` (atomar), gedrosselt nach jeder Änderung und
  * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
- * Eine kaputte Datei oder ein kaputter Eintrag gilt als leer, ohne Meldung.
+ * Eine fehlende und eine nicht verwendbare Anordnung sind verschiedene Ergebnisse.
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import type { LayoutWriteOutcome } from '../../shared/contract/app'
 import * as v from 'valibot'
 import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
 import { filledEntry } from '../../shared/contract/values'
@@ -31,54 +32,86 @@ const realTimers: Timers = {
 /** Ein Schreiber je Fenster: Die letzte Anordnung gewinnt; `dispose` schreibt, was noch wartet. */
 export interface LayoutWriter {
   /** `null`: Die Umgebung hat keine Anordnung mehr. */
-  set(environmentPath: AbsolutePath, layout: StoredLayout | null): void
+  set(environmentPath: AbsolutePath, layout: StoredLayout | null, ifStored?: StoredLayout): Promise<LayoutWriteOutcome>
   dispose(): void
 }
 
 export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, timers: Timers = realTimers) {
-  /** Die gemerkte Anordnung der Umgebung; ohne oder bei kaputtem Eintrag `undefined`. */
-  function remembered(environmentPath: AbsolutePath): StoredLayout | undefined {
-    try {
-      const entry = asObject(appData.read(APP_FILES.layouts))[environmentPath]
-      const read = v.safeParse(storedLayout, entry)
-      return read.success ? read.output : undefined
-    } catch (error) {
-      log.error('layouts.read', error)
-      return undefined
-    }
+  let revision = 0
+  const latest = new Map<AbsolutePath, number>()
+
+  /** `null` nur bei einem nachweislich fehlenden Eintrag. */
+  function remembered(environmentPath: AbsolutePath): StoredLayout | null | 'unavailable' {
+    const data = appData.inspect(APP_FILES.layouts)
+    if (data.kind !== 'read') return data.kind === 'missing' ? null : 'unavailable'
+    if (!Object.hasOwn(data.value, environmentPath)) return null
+    const parsed = v.safeParse(storedLayout, data.value[environmentPath])
+    return parsed.success ? parsed.output : 'unavailable'
   }
 
-  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): void {
+  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): LayoutWriteOutcome {
     try {
+      let updated = false
       appData.update(APP_FILES.layouts, (current) => {
         const next: Record<string, unknown> = { ...asObject(current) }
         if (layout) next[environmentPath] = layout
         else delete next[environmentPath]
+        updated = true
         return next
       })
+      return updated ? 'stored' : 'failed'
     } catch (error) {
       log.error('layouts.write', error)
+      return 'failed'
     }
   }
 
   function writer(): LayoutWriter {
-    let pending: { environmentPath: AbsolutePath; layout: StoredLayout | null } | undefined
+    let pending:
+      | {
+          path: AbsolutePath
+          layout: StoredLayout | null
+          revision: number
+          ifStored?: StoredLayout | undefined
+          settle(result: LayoutWriteOutcome): void
+        }
+      | undefined
     let timer: unknown
+    let disposed = false
+
     function flush(): void {
       if (timer !== undefined) timers.clearTimeout(timer)
       timer = undefined
       const due = pending
       pending = undefined
-      if (due) write(due.environmentPath, due.layout)
+      if (!due) return
+      // Ein späteres Dispose eines alten Fensters darf nichts mehr schreiben.
+      if (latest.get(due.path) !== due.revision) return due.settle('superseded')
+      latest.delete(due.path)
+      if (due.ifStored && JSON.stringify(remembered(due.path)) !== JSON.stringify(due.ifStored)) {
+        return due.settle('superseded')
+      }
+      due.settle(write(due.path, due.layout))
     }
+
     return {
-      set(environmentPath, layout) {
-        // Eine andere Umgebung im selben Fenster: Die vorige wird erst geschrieben.
-        if (pending && pending.environmentPath !== environmentPath) flush()
-        pending = { environmentPath, layout }
-        timer ??= timers.setTimeout(flush, LAYOUT_WRITE_DELAY_MS)
+      set(path, layout, ifStored) {
+        if (disposed) return Promise.resolve('failed')
+        // Eine Korrektur aus dem Laden verdrängt keinen bereits angeforderten Schreibvorgang.
+        if (ifStored && latest.has(path)) return Promise.resolve('superseded')
+        return new Promise((settle) => {
+          // Eine andere Umgebung im selben Fenster: Die vorige wird erst geschrieben.
+          if (pending && pending.path !== path) flush()
+          else pending?.settle('superseded')
+          latest.set(path, ++revision)
+          pending = { path, layout, revision, ifStored, settle }
+          timer ??= timers.setTimeout(flush, LAYOUT_WRITE_DELAY_MS)
+        })
       },
-      dispose: flush
+      dispose() {
+        disposed = true
+        flush()
+      }
     }
   }
 
@@ -99,12 +132,18 @@ function filesOf(node: StoredNode): EntryPath[] {
 }
 
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
-export function missingFiles(
+export async function missingFiles(
   files: Pick<EnvironmentFiles, 'kind'>,
   environmentPath: AbsolutePath,
   layout: StoredLayout
-): Promise<string[]> {
-  return missingPaths(files, environmentPath, filesOf(layout.root))
+): Promise<{ missing: string[]; incomplete?: true }> {
+  const paths = filesOf(layout.root)
+  const kinds = await fileKinds(files, environmentPath, paths)
+  const incomplete = kinds.some(
+    (kind) =>
+      kind === undefined || (typeof kind === 'object' && !['missing', 'outside', 'not-a-file'].includes(kind.reason))
+  )
+  return { missing: paths.filter((_path, at) => kinds[at] !== 'file'), ...(incomplete && { incomplete: true }) }
 }
 
 /** Die Pfade, die es in der Umgebung nicht mehr als Datei gibt (Zurück und Vor, app-rahmen/44). */
@@ -113,6 +152,10 @@ export async function missingPaths(
   environmentPath: AbsolutePath,
   paths: readonly EntryPath[]
 ): Promise<string[]> {
-  const kinds = await Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
+  const kinds = await fileKinds(files, environmentPath, paths)
   return paths.filter((_path, at) => kinds[at] !== 'file')
+}
+
+function fileKinds(files: Pick<EnvironmentFiles, 'kind'>, environmentPath: AbsolutePath, paths: readonly EntryPath[]) {
+  return Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
 }

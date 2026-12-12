@@ -59,6 +59,20 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
 
   return {
     read: (file) => withoutVersion(normalised(file, readJsonFileChecked(pathOf(file)).value)),
+    inspect(file) {
+      try {
+        const read = readJsonFileChecked(pathOf(file))
+        if (read.corrupt || isNewer(read.value)) return { kind: 'unavailable' }
+        const value = normalised(file, read.value)
+        if (value === undefined) return { kind: 'missing' }
+        if (!isRecord(value)) return { kind: 'unavailable' }
+        const { version: _version, ...contents } = value
+        return { kind: 'read', value: contents }
+      } catch (error) {
+        log?.error('app-data.read', error)
+        return { kind: 'unavailable' }
+      }
+    },
     readChecked(file) {
       const read = readJsonFileChecked(pathOf(file))
       const value = normalised(file, read.value)

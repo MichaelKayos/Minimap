@@ -217,17 +217,25 @@ export async function waitForCalls(mock, count) {
 }
 
 const diagnosticsReady = (action) => host.menu.enabled(action)
+// Chromium wartet auf seine Kindprozesse, bevor Start und Export bestätigt sind.
+const diagnosticsTimeout = 25_000
 
 export async function recordDiagnostics() {
   await host.menu.clickId('diagnostics-start')
   const directory = await host.paths.userData()
-  await waitUntil(() => diagnosticsReady('diagnostics-stop'))
+  await waitUntil(() => diagnosticsReady('diagnostics-stop'), {
+    timeout: diagnosticsTimeout,
+    timeoutMsg: 'Die Diagnoseaufzeichnung ist noch nicht gestartet.'
+  })
   return directory
 }
 
 export async function saveDiagnostics(directory) {
   await host.menu.clickId('diagnostics-stop')
-  await waitUntil(() => diagnosticsReady('diagnostics-start'))
+  await waitUntil(() => diagnosticsReady('diagnostics-start'), {
+    timeout: diagnosticsTimeout,
+    timeoutMsg: 'Der Diagnoseexport hat das Menü nicht wieder freigegeben.'
+  })
   const root = join(directory, 'diagnostics')
   const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
   const trace = join(

@@ -170,7 +170,8 @@ export class DeliveryEngine {
     const active = this.active.get(id)
     if (action === 'stop' && active) {
       this.abort(active, 'user')
-      active.grace ??= setTimeout(() => this.markUncertain(active, 'interrupted'), 2_000)
+      // Nach der Prozessbestätigung bleibt Zeit für die Rückmeldung des Workers.
+      active.grace ??= setTimeout(() => this.markUncertain(active, 'interrupted'), 5_000)
       active.grace.unref()
       return Promise.resolve({ ok: true })
     }

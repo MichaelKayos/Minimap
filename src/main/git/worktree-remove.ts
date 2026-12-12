@@ -13,7 +13,9 @@ import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 
 /** `gitMessage`: Git's erste Zeile, wenn es `worktree remove` verweigerte. */
-type RemoveWorktreeResult = { ok: true } | { ok: false; reason: RemoveWorktreeReason; gitMessage?: string }
+type RemoveWorktreeResult =
+  | { ok: true }
+  | { ok: false; reason: RemoveWorktreeReason; gitMessage?: string; uncertain?: true }
 
 /**
  * Entfernt den Worktree `path`, wenn er „sauber“ oder „n Commits voraus“ ist

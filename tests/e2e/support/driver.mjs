@@ -4,6 +4,7 @@
 // `tests/lint/harnessRestriction in eslint.config.js` hält die Fälle davon frei.
 // Die Form von `host` steht in `host.d.ts`; `npm run typecheck` prüft beides gegeneinander.
 import { cdp, evaluateMain, nextWindow, page, windowIdOf } from './harness.mjs'
+import { holdFolderKind } from './folder-kind-gate.mjs'
 
 /**
  * Führt `fn` im Hauptprozess aus. `fn` bekommt das Modul `electron` und genau ein
@@ -274,6 +275,8 @@ export const host = {
 
   /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `openFolder`, `reveal`, `trash`), wie `mockDialog`. */
   mockShell: (method) => mockMain('shell', method),
+
+  holdFolderKind: (folder) => holdFolderKind(main, folder),
 
   /** Die Fenster der App. `window` wie bei `which`: Titel, `{ containing }` oder `{ except }`. */
   window: {

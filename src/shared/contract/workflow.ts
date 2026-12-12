@@ -18,59 +18,47 @@ import {
   MAX_TICKET_IMAGES,
   ticketImageTypes,
   triageStatuses,
-  type CreateResult,
   type EpicAssignment,
-  type TicketImageFile,
   type WorkflowConfigState,
-  type FeatureEditResult,
-  type SunsetResult,
   type RootProblem,
   type TicketChange,
-  type TicketWriteResult,
   type WorkflowConfig,
   type PublishedWorkflowSnapshot
 } from '../workflow/model'
-import {
-  isTemplateId,
-  MAX_TEMPLATE_DESCRIPTION,
-  MAX_TEMPLATE_ID,
-  MAX_TEMPLATE_NAME,
-  MAX_TEMPLATE_PROMPT,
-  templateEntries,
-  type SeedEntry,
-  type SessionTemplate,
-  type TemplateContent,
-  type TemplateDeleteResult,
-  type TemplateLists,
-  type TemplateWriteResult
-} from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
+import { entry, filledEntry, filledPath, MAX_NAME, paneId, path, revision, sessionId } from './values'
 import {
-  bytes,
-  entry,
-  fileProblemFields,
-  filledEntry,
-  filledPath,
-  MAX_NAME,
-  paneId,
-  path,
-  revision,
-  sessionId
-} from './values'
+  seedEntries,
+  templateContent,
+  templateDeleteResult,
+  templateId,
+  templateLists,
+  templateOrigin,
+  templateWriteResult
+} from './workflow-templates'
+import {
+  columnId,
+  createResult,
+  failed,
+  featureEditResult,
+  sunsetResult,
+  text,
+  ticket,
+  ticketImageFile,
+  ticketWriteResult
+} from './workflow-values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
 /** So viele Features ordnet die Oberfläche höchstens auf einmal einem Epic zu. */
 const MAX_ASSIGNED_FEATURES = 1_000
 
-const columnId = v.pipe(v.string(), v.maxLength(40))
 const epicId = v.pipe(
   v.string(),
   v.check((id) => isEpicId(id))
 )
 /** Die Zeile `epic:` einer `spec.md`: eine ID, oder leer für „kein Epic“. */
 const epicOrNone = v.union([v.literal(''), epicId])
-const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
 
 const config = schemaOf<WorkflowConfig>()(
   v.object({
@@ -145,50 +133,9 @@ const image = v.object({
 /** Das Kennzeichen eines gelesenen Stands von `.minimap/workflow.json`. */
 const configHash = text(128)
 
-/** Eine Session-Vorlage: ID (Dateiname), Ort und Inhalt (session-templates/03). */
-const templateId = v.pipe(v.string(), v.maxLength(MAX_TEMPLATE_ID), v.check(isTemplateId))
-const templateOrigin = v.picklist(['repo', 'local'])
-const templateEntryList = v.pipe(v.array(v.picklist(templateEntries)), v.maxLength(templateEntries.length))
-const templateContent = schemaOf<TemplateContent>()(
-  v.object({
-    name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_TEMPLATE_NAME)),
-    description: text(MAX_TEMPLATE_DESCRIPTION),
-    entries: templateEntryList,
-    defaults: templateEntryList,
-    /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
-    target: v.optional(columnId),
-    prompt: text(MAX_TEMPLATE_PROMPT)
-  })
-)
-
 // Was der Hauptprozess schickt: nur der Aufbau, ohne die Grenzen der Eingaben.
 
 const rootProblem = schemaOf<RootProblem>()(v.picklist(['invalid', 'outside', 'missing', 'not-folder', 'unreadable']))
-
-const ticket = v.object({
-  path: entry,
-  feature: v.string(),
-  number: v.string(),
-  title: v.string(),
-  description: v.string(),
-  type: v.string(),
-  status: v.string(),
-  statusText: v.string(),
-  stage: v.string(),
-  blockedBy: v.array(v.string()),
-  criteria: v.array(v.object({ checked: v.boolean(), label: v.string() })),
-  references: v.array(v.string()),
-  sessions: v.array(sessionId),
-  archivedFrom: v.string(),
-  resolvedFrom: v.string(),
-  sunsetFrom: v.string(),
-  sections: v.array(v.object({ heading: v.string(), body: v.string() })),
-  comments: v.string(),
-  markdown: v.string(),
-  hash: v.string(),
-  /** Der Worktree, aus dem diese Fassung stammt (worktree-management/12). */
-  worktree: v.optional(v.string())
-})
 
 const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
   v.object({
@@ -224,117 +171,6 @@ const configState = schemaOf<WorkflowConfigState>()(
     hash: v.optional(v.string()),
     problem: v.optional(v.picklist(['invalid', 'version']))
   })
-)
-
-const failed = v.object({ kind: v.literal('failed'), ...fileProblemFields })
-
-const ticketWriteResult = schemaOf<TicketWriteResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('saved'), ticket }),
-    v.object({ kind: v.literal('changed'), ticket: v.optional(ticket) }),
-    v.object({
-      kind: v.literal('refused'),
-      reason: v.picklist([
-        'blocked',
-        'criteria',
-        'closed',
-        'column',
-        'triage',
-        'outside',
-        'unsupported',
-        'gone',
-        'limit',
-        'sunset'
-      ])
-    }),
-    failed
-  ])
-)
-
-const createResult = schemaOf<CreateResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('created'), path: v.string(), ticket: v.optional(v.string()) }),
-    v.object({ kind: v.literal('exists'), path: v.string() }),
-    v.object({ kind: v.literal('invalid'), reason: v.picklist(['name', 'reserved', 'root', 'sunset', 'image']) }),
-    v.object({ kind: v.literal('failed'), ...fileProblemFields, created: v.array(v.string()) })
-  ])
-)
-
-const ticketImageFile = schemaOf<TicketImageFile>()(
-  v.union([
-    v.object({ kind: v.literal('image'), mimeType: v.picklist(ticketImageTypes), data: bytes }),
-    v.object({ kind: v.picklist(['missing', 'refused', 'tooLarge']) })
-  ])
-)
-
-const featureEditResult = schemaOf<FeatureEditResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('saved') }),
-    v.object({ kind: v.literal('changed') }),
-    v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
-    failed
-  ])
-)
-
-const sunsetResult = schemaOf<SunsetResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('saved'), tickets: v.number() }),
-    v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
-    v.object({ kind: v.literal('failed'), ...fileProblemFields, tickets: v.number() })
-  ])
-)
-
-const sessionTemplate = schemaOf<SessionTemplate>()(
-  v.object({
-    id: v.string(),
-    origin: v.picklist(['repo', 'local', 'builtin']),
-    name: v.string(),
-    description: v.string(),
-    entries: v.array(v.picklist(templateEntries)),
-    defaults: v.array(v.picklist(templateEntries)),
-    target: v.optional(v.string()),
-    prompt: v.string(),
-    hash: v.optional(v.string())
-  })
-)
-
-const templateLists = schemaOf<TemplateLists>()(
-  v.object({
-    repo: v.array(sessionTemplate),
-    local: v.array(sessionTemplate),
-    invalid: v.array(v.object({ origin: templateOrigin, file: v.string() }))
-  })
-)
-
-const templateWriteResult = schemaOf<TemplateWriteResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('saved'), template: sessionTemplate }),
-    v.object({ kind: v.literal('changed') }),
-    v.object({ kind: v.literal('exists') }),
-    v.object({ kind: v.literal('refused') }),
-    failed
-  ])
-)
-
-const templateDeleteResult = schemaOf<TemplateDeleteResult>()(
-  v.variant('kind', [
-    v.object({ kind: v.literal('deleted') }),
-    v.object({ kind: v.literal('missing') }),
-    v.object({ kind: v.literal('changed') }),
-    v.object({ kind: v.literal('refused') }),
-    failed
-  ])
-)
-
-const seedEntries = schemaOf<SeedEntry[]>()(
-  v.array(
-    v.object({
-      id: v.string(),
-      action: v.picklist(['create', 'skip']),
-      reason: v.exactOptional(v.picklist(['exists', 'refused', 'failed'])),
-      problem: v.exactOptional(v.object(fileProblemFields))
-    })
-  )
 )
 
 /**

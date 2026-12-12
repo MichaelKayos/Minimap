@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heutige Ports `src/main/ports/claude-cli.ts`, `src/main/ports/claude-data.ts`.
 
@@ -34,3 +35,5 @@ Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heu
 - Vertrags-, Session- und Ersatz-Provider-Tests bestanden. Der direkte Claude-Turn-Adapter benutzt keine TanStack- oder Agent-SDK-Typen über den Port.
 
 - CI zu `16ca08c5`: Der Web-Rauchtest für Karten- und Tabellenansicht scheitert unter Windows und macOS mit Node 26 am Statusfilter „1 läuft“. Der gleiche Timeout am selben Selektor in `tests/web/smoke.web.mjs:52` ist in Chromium auf `a4278d35` reproduziert. Die unveränderte Web-Fixture liefert drei laufende Sessions. [Prüfjobs](https://github.com/MichaelKayos/Minimap/actions/runs/48838176593).
+
+- Nachprüfung auf `427124dc`: Alle elf Provider-Tests bestanden. Der Vertrag kapselt weiterhin Anmeldung, Sessions und Turns. Die Aufrufe für die Inbox bleiben hinter dem Provider-Port. 03 ist geschlossen. Abnahme bestanden.

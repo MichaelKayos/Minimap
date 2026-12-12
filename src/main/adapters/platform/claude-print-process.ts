@@ -83,7 +83,8 @@ function killWindowsTree(child: ChildProcess, systemRoot: string | undefined): P
 }
 
 const STDERR_LIMIT = 8192
-const STOP_WAIT_MS = 1800
+const POSIX_STOP_WAIT_MS = 1_800
+const WINDOWS_STOP_WAIT_MS = 4_000
 
 export function runClaudePrint(
   file: string,
@@ -125,13 +126,16 @@ export function runClaudePrint(
       confirmedStop = windows
         ? killWindowsTree(child, env['SystemRoot'] ?? env['SYSTEMROOT'])
         : Promise.resolve(killGroup(child))
-      grace = setTimeout(() => {
-        child.stdout.destroy()
-        child.stderr.destroy()
-        child.stdin.destroy()
-        child.unref()
-        finish({ reason: 'unclear' })
-      }, STOP_WAIT_MS)
+      grace = setTimeout(
+        () => {
+          child.stdout.destroy()
+          child.stderr.destroy()
+          child.stdin.destroy()
+          child.unref()
+          finish({ reason: 'unclear' })
+        },
+        windows ? WINDOWS_STOP_WAIT_MS : POSIX_STOP_WAIT_MS
+      )
       grace.unref()
     }
     const stop = () => terminate('canceled')

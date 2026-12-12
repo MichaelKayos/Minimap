@@ -11,7 +11,7 @@ import { lifecyclePerformers, type Performers, type Runtime } from './terminal-r
 export function accessPerformers(
   runtimes: Map<number, Runtime>,
   attempts: ReadonlyMap<number, AttemptRun>,
-  resumes: ReadonlyMap<string, { run(): void }>,
+  resumes: ReadonlyMap<number, { run(): void; cancel(): void }>,
   changed: (exitedId?: SessionId) => void
 ): Performers<AccessEffect> {
   return {
@@ -19,12 +19,16 @@ export function accessPerformers(
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
+    'attach-admitted'() {},
+    'attach-rejected'() {},
     denied: (effect) => attempts.get(effect.attempt)?.denied(effect),
-    'resume-run': ({ sessionId }) => resumes.get(sessionId)?.run(),
+    'resume-run': ({ resume }) => resumes.get(resume)?.run(),
+    'resume-cancelled': ({ resume }) => resumes.get(resume)?.cancel(),
     'resume-joined'() {},
     'resume-refused'() {},
     'stop-run'() {},
     'stop-joined'() {},
+    'stop-refused'() {},
     'rename-refused'() {}
   }
 }

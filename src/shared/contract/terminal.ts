@@ -44,16 +44,19 @@ const attachResult = schemaOf<AttachSessionResult>()(
   ])
 )
 
+const connection = v.exactOptional(v.pipe(v.string(), v.uuid()))
 const terminalExit = schemaOf<TerminalExit>()(
-  v.object({ sessionId, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
+  v.object({ sessionId, connection, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
 )
 
 export const terminal = {
-  /**
-   * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
-   * zeigt sie. Dann ist das Ergebnis `true`.
-   */
-  showElsewhere: request('terminal.show-elsewhere', { in: sessionId, out: v.boolean() }),
+  /** Prüft das andere Fenster, ohne es schon nach vorn zu holen. */
+  showElsewhere: request('terminal.show-elsewhere', {
+    in: v.union([sessionId, v.object({ sessionId, includeResuming: v.literal(true) })]),
+    out: v.union([v.literal(false), v.object({ permit: requestId })])
+  }),
+  /** Erst der weiterhin gewünschte Aufruf zeigt das andere Fenster. Die Freigabe gilt einmal. */
+  focusElsewhere: request('terminal.focus-elsewhere', { in: requestId, out: v.boolean() }),
   /** Dieses Fenster soll die offene Session zeigen. */
   show: event('terminal.show', sessionId),
   /**
@@ -61,27 +64,27 @@ export const terminal = {
    * darum vorher dort anmelden. `attached: false` heißt: Ein anderes Fenster hat sie
    * schon offen. Scheitert es (`busy`, `elsewhere`), steht der Grund im Ergebnis.
    */
-  attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: attachResult, reads: true }),
+  attach: request('terminal.attach', { in: v.object({ sessionId, size, connection }), out: attachResult, reads: true }),
   write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }), reads: true }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }), reads: true }),
   /**
-   * Das Fenster baut das Terminal der Session ab; die App beendet ihr `claude attach`,
-   * die Session läuft weiter. `movedTo`: Das Terminal zog zu dieser neuen ID derselben
+   * Das Fenster baut seine Verbindung ab, auch wenn sie noch auf das Anhängen wartet.
+   * Die Session läuft weiter. `movedTo`: Das Terminal zog zu dieser neuen ID derselben
    * Session (nach `/clear`); deren Anhängen wartet auf dieses Ende (terminal/28).
    */
-  detach: message('terminal.detach', { in: v.object({ sessionId, movedTo: v.exactOptional(sessionId) }) }),
+  detach: message('terminal.detach', { in: v.object({ sessionId, connection, movedTo: v.exactOptional(sessionId) }) }),
   /** Das Ende des Terminals einer Session: `onExit(sessionId, …)`. */
   exit: event('terminal.exit', terminalExit, { key: 'sessionId' }),
   /** Die Antwort auf `readScreen`. */
   sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }), reads: true }),
   /** Die Ausgabe eines Terminals, je Session: `onData(sessionId, …)`. */
-  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId, data: v.string() })), {
+  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId, connection, data: v.string() })), {
     key: 'sessionId'
   }),
   /** Der Hauptprozess will wissen, was ein Terminal zeigt. Je Session wie `data`. */
   readScreen: event(
     'terminal.read-screen',
-    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId })),
+    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId, connection })),
     { key: 'sessionId' }
   )
 }

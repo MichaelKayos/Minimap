@@ -1,7 +1,7 @@
 // Shells sind keine Sessions (terminal/42, Entscheidung 12): Nur Raster, Felder,
 // Karte, Verlauf, die eigene Gruppe „Terminals“ im Session-Baum (terminal/45,
-// Entscheidung 2), „Daneben“ (terminal/56) und die gemerkte Anordnung
-// (terminal/48) lesen ihren Store. Kein Status-Zähler, Filter, keine
+// Entscheidung 2), die Terminaltabelle, Umbenennen, die Auswahl „Daneben“
+// (terminal/56) und die gemerkte Anordnung (terminal/48) lesen ihren Store. Kein Status-Zähler, Filter, keine
 // Benachrichtigung, keine Kosten und kein Canvas kennt sie.
 // Ein neuer Leser fällt hier auf und muss bewusst dazukommen.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -18,7 +18,7 @@ function sources(folder: string): string[] {
   })
 }
 
-it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben“ und die gemerkte Anordnung lesen den Store der Shells', () => {
+it('nur die benannten Ansichten und Aktionen für Shells lesen ihren Store', () => {
   const readers = sources(root)
     .filter((path) => /from '(\.\.?\/)+(stores\/)?shells'/.test(readFileSync(path, 'utf8')))
     .map((path) => relative(root, path).replaceAll('\\', '/'))

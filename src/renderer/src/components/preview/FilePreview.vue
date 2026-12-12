@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { appShortcut as shortcut } from '../../app/shortcut'
 import {
   computed,
   defineAsyncComponent,
@@ -15,7 +14,6 @@ import { entryName, isHtmlFile, PREVIEW_TEXT_BYTES, type FilePreview } from '../
 import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../frame/pane-slots'
 import { useMessages } from '../../composables/use-i18n'
-import { usePaneHandle } from '../../composables/use-pane-handle'
 import { visibleName } from '../../terminal/mention'
 import type { CanvasMode } from '../../canvas/notice'
 import { createEditorSession } from '../../composables/use-editor-session'
@@ -39,12 +37,8 @@ import { useRenderedPreview } from '../../composables/use-rendered-preview'
 import { htmlModeOf } from '../../preview/html-mode'
 import { useEditingStore } from '../../stores/editing'
 import { useViewStore } from '../../stores/view'
-import MaximizeButton from '../frame/MaximizeButton.vue'
-import PaneCloseButton from '../frame/PaneCloseButton.vue'
-import FilePaneMenu from './FilePaneMenu.vue'
-import FileGlyph from '../explorer/FileGlyph.vue'
+import FilePreviewBar from './FilePreviewBar.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
-import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 import { api } from '../../app/api'
 import { useExternalOpen } from '../../composables/use-external-open'
 import { useWindowKey } from '../../composables/use-window-key'
@@ -76,7 +70,6 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
-const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
 const mainView = useViewStore()
 const edits = useEditingStore()
@@ -274,48 +267,20 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="file-preview">
-    <header class="bar preview-bar" :class="{ 'active-pane': split && active }" v-bind="handle">
-      <button
-        v-if="!sharedToolbar"
-        type="button"
-        class="button back"
-        :title="shortcut.titled(t.files.preview.backTitle, 'go-backToGrid')"
-        @click="leave('back')"
-      >
-        {{ t.files.preview.back }}
-      </button>
-      <div class="file-label">
-        <h1 class="name preview-name" :title="label">
-          <FileGlyph :name="name" /><bdi>{{ label }}</bdi
-          ><span
-            v-if="dirty"
-            class="dirty"
-            role="img"
-            :aria-label="t.files.editing.unsavedMark"
-            :title="t.files.editing.unsavedMark"
-            >*</span
-          >
-        </h1>
-        <p class="path-line">
-          <span v-if="dirty" class="unsaved">{{ t.files.editing.unsavedWord }} ·</span>
-          <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
-        </p>
-      </div>
-      <div class="preview-actions">
-        <div v-if="modeSwitch" class="modes" role="group" :aria-label="t.files.preview.view">
-          <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
-            {{ t.files.preview.rendered }}
-          </button>
-          <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
-            {{ t.files.preview.source }}
-          </button>
-        </div>
-        <SplitSessionButton :pane="pane" />
-        <MaximizeButton :pane="pane" />
-        <FilePaneMenu :path="path" :pane="pane" />
-        <PaneCloseButton :pane="pane" :show-close="!!split" class="quiet square close" @close="leave('close')" />
-      </div>
-    </header>
+    <FilePreviewBar
+      v-model:show-source="showSource"
+      :path="path"
+      :pane="pane"
+      :name="name"
+      :label="label"
+      :path-label="pathLabel"
+      :dirty="dirty"
+      :mode-switch="modeSwitch"
+      :split="split"
+      :active="active"
+      :shared-toolbar="sharedToolbar"
+      @leave="leave"
+    />
     <p v-if="truncated" class="banner notice-banner">
       {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
       <button type="button" class="button" :disabled="opening" :aria-busy="opening" @click="openFile">
@@ -379,102 +344,6 @@ onBeforeUnmount(() => {
   background: var(--base);
 }
 
-.back {
-  flex-shrink: 0;
-}
-
-.file-label {
-  flex: 1 1 125px;
-  min-width: 0;
-}
-
-.dirty {
-  flex-shrink: 0;
-  color: var(--amber);
-}
-
-.name bdi,
-.path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.path-line {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: nowrap;
-}
-
-.unsaved {
-  flex: none;
-  color: var(--text);
-}
-
-.path {
-  display: block;
-}
-
-/* Unter 390 px bleibt der Name; „ungespeichert“ und der Pfad fallen weg wie Model und Ort einer Session. */
-@container (max-width: 390px) {
-  .path-line {
-    display: none;
-  }
-}
-
-.preview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.preview-actions .button {
-  min-height: 29px;
-  padding: 4px 7px;
-  font-size: var(--text-s);
-}
-
-/* Gegen das Polster der Zeile: Schließen bleibt quadratisch (.square). */
-.preview-actions .close {
-  padding: 0;
-}
-
-.modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-.modes .button {
-  min-height: 0;
-  padding: 3px 6px;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-}
-
-.modes .button:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.modes .button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--selected);
-}
-
 .body {
   flex: 1;
   min-height: 0;
@@ -505,11 +374,6 @@ onBeforeUnmount(() => {
 }
 
 @container (max-width: 280px) {
-  .bar {
-    gap: 5px 8px;
-    padding: 8px;
-  }
-
   .banner {
     margin-inline: 8px;
     padding-inline: 8px;

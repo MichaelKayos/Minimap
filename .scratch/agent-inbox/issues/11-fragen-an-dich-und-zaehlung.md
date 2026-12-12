@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 06, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §5.5, §7, Q17, Q20, Q29, Q30, MI-06, MI-12. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -29,3 +30,7 @@ Plan: [spec.md](../spec.md), §5.5, §7, Q17, Q20, Q29, Q30, MI-06, MI-12. Click
 - Lokale Typprüfung für Hauptprozess, Oberfläche und E2E-Vertrag, 30 gezielte Unit-Tests einschließlich Fensterzählung. Der Fake-E2E-Fall 42 wurde für den gemeinsamen Lauf hinzugefügt und hier nicht ausgeführt.
 
 - Fake-E2E für Antwort, Weitergabe und Erledigen sowie Unit-Tests für die einheitliche Zählung bestanden. Amber am Inbox-Zähler im Windows-Bild geprüft.
+
+- Nachprüfung auf `cd76dd7d`: 26 gezielte Unit- und Komponententests und der neu gebaute Fake-E2E-Fall für Antworten, Weitergeben und Erledigen bestanden. Die Workflow-Abhängigkeiten `agent-inbox/06` und `agent-inbox/08` sind offen. Das Board verweigert deshalb das Schließen von 11.
+
+- Nachprüfung auf `427124dc`: Fake-E2E 42 bestätigte Antworten, Weitergeben und Erledigen (`run-n1VuMQ`). Die Fragen- und Zähltests bestanden. 06 und 08 sind geschlossen.

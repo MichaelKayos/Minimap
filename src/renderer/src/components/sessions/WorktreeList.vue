@@ -16,7 +16,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { ticketDone } from '../../../../shared/git/worktree-preselect'
-import { sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { sessionsIn, worktreeListEmpty, worktreeSections } from '../../sessions/worktree-list'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
 import { heldLabels, heldOf, worktreeMenuState } from '../../sessions/worktree-offers'
 import { nextEntryIndex } from '../../start/start-page'
@@ -29,6 +29,7 @@ import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import ContextMenu from '../ui/ContextMenu.vue'
 import SidebarSearch from '../ui/SidebarSearch.vue'
 import WorktreeItem from './WorktreeItem.vue'
+import WorktreeListEmpty from './WorktreeListEmpty.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
 
@@ -78,6 +79,7 @@ const visibleKeys = computed(() => [
   ...(showMain.value ? [MAIN] : []),
   ...groups.value.flatMap(({ worktrees }) => worktrees.map(({ path }) => path))
 ])
+const emptyState = computed(() => worktreeListEmpty(visibleKeys.value.length, !!wanted.value, store.worktrees.length))
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
 const featureTitle = (id: string): string | undefined => workflow.features.find((one) => one.id === id)?.title
@@ -204,8 +206,6 @@ const rowOffers = computed(() => new Map(store.worktrees.map((worktree) => [work
 const rowOffersOf = (worktree: WorktreeView) => rowOffers.value.get(worktree.path) ?? offersOf(worktree)
 const offerCleanUp = (worktree: WorktreeView): boolean =>
   store.offers.cleanUp && rowOffersOf(worktree).cleanUp === 'offered'
-/** Ohne Suche und ohne Worktree: „Keine Worktrees“. */
-const noWorktrees = computed(() => !wanted.value && !store.worktrees.length)
 /** Das Ticket des Worktrees ist erledigt (worktree-management/24). */
 const doneTicket = (worktree: WorktreeView): boolean => ticketDone(worktree.owner, workflow.tickets)
 /** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
@@ -246,11 +246,7 @@ defineExpose({ focusList })
           :current="currentKey === MAIN"
           @open="open(MAIN)"
         />
-        <div v-if="!visibleKeys.length" class="empty">
-          <p role="status">{{ t.sidebar.worktreeList.noMatch(query.trim()) }}</p>
-          <button type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
-        </div>
-        <p v-else-if="noWorktrees" class="empty">{{ t.sidebar.worktreeList.none }}</p>
+        <WorktreeListEmpty :state="emptyState" :query="query.trim()" @clear="clearSearch" />
         <template v-for="group in groups" :key="group.id">
           <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
           <ul class="items" v-bind="group.aria">
@@ -286,6 +282,8 @@ defineExpose({ focusList })
   </div>
 </template>
 
+<style scoped src="./worktree-list-empty.css"></style>
+
 <style scoped>
 .worktree-list {
   display: flex;
@@ -307,18 +305,6 @@ defineExpose({ focusList })
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.empty {
-  margin: 0;
-  padding: 24px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.empty p {
-  margin: 0 0 8px;
-  overflow-wrap: anywhere;
 }
 
 .items {

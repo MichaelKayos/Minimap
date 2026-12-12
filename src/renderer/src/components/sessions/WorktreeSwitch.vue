@@ -47,29 +47,36 @@ const accessibleName = computed(() => {
 })
 /** Ohne Git: das Wort, warum es nicht geht; solange der Hauptprozess schweigt, nichts. */
 const unavailable = computed(() => (worktrees.support === 'none' ? words.value.unavailable['no-git'] : undefined))
+/** Ohne Namen das Wort: warum es nicht geht, sonst „Worktree“. */
+const word = computed(() => unavailable.value ?? words.value.label)
+/** Gesperrt von außen oder ohne Worktrees (kein Git). */
+const off = computed(() => props.disabled || !worktrees.available)
+const checked = computed(() => worktrees.available && pressed.value)
+/** Ohne Worktrees kein gedrückter Zustand, nur das Wort. */
+const shownPressed = computed(() => (worktrees.available ? pressed.value : undefined))
 </script>
 
 <template>
-  <label v-if="checkbox" class="worktree-switch worktree-check" :class="{ disabled: disabled || !worktrees.available }">
+  <label v-if="checkbox" class="worktree-switch worktree-check" :class="{ disabled: off }">
     <input
       type="checkbox"
-      :checked="worktrees.available && pressed"
+      :checked="checked"
       :aria-label="accessibleName"
-      :disabled="disabled || !worktrees.available"
+      :disabled="off"
       @change="worktrees.toggle(subject, worktreeDefault)"
     />
-    <WorktreeSwitchLabel :name="name" :state="state" :word="unavailable ?? words.label" />
+    <WorktreeSwitchLabel :name="name" :state="state" :word="word" />
   </label>
   <button
     v-else
     type="button"
     class="button worktree-switch"
-    :aria-pressed="worktrees.available ? pressed : undefined"
+    :aria-pressed="shownPressed"
     :aria-label="accessibleName"
-    :disabled="disabled || !worktrees.available"
+    :disabled="off"
     @click="worktrees.toggle(subject, worktreeDefault)"
   >
-    <WorktreeSwitchLabel :name="name" :state="state" :word="unavailable ?? words.label" />
+    <WorktreeSwitchLabel :name="name" :state="state" :word="word" />
   </button>
 </template>
 

@@ -20,9 +20,9 @@ import {
   reviveTicket,
   setCriterion,
   setField,
-  sunsetTicket,
-  ticketMarkdown
+  sunsetTicket
 } from './markdown'
+import { ticketMarkdown } from './new-markdown'
 import type { Ticket, TicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
 import { pathProblem, relativePath } from './paths'
 import { bugCriteria, fileHeadings, reviveNotes, screenshotAlts } from './prompt'

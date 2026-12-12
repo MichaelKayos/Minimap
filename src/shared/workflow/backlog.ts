@@ -181,7 +181,7 @@ export function epicLabel(feature: Pick<Feature, 'epic'>, epics: readonly Workfl
   return epic ? (epic.kind === 'listed' ? epic.epic.title : epic.id) : undefined
 }
 
-interface NeedsYouEntry {
+export interface NeedsYouEntry {
   feature: Feature
   /** Das Epic in Klammern, bei Features ohne Epic `undefined`. */
   epic: string | undefined

@@ -1,3 +1,7 @@
+---
+resolved_from: ready-for-agent
+---
+
 # 06: Chats anlegen, schreiben und archivieren
 
 **What to build:** Nachrichten aus der App schreiben: Dialog „Neuer Chat“, Composer mit Empfängern, Art, „Antwort erwartet“ und Referenzen, Entwurf je Chat, Umbenennen, Archivieren und Löschen archivierter Chats.
@@ -6,7 +10,7 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -17,7 +21,7 @@ Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [
 - [x] Referenzen: eine Auswahl mit Suche und Mehrfachwahl über Epics, Features (mit ihren Tickets darunter) und Tickets; im Dialog „Neuer Chat“ zugeklappt (Q32).
 - [x] Nachrichten sind unveränderlich; Umbenennen ändert nur `thread.md`; Archivieren fragt nach offenen Fragen und Zustellungen; Löschen nur archivierter Chats nach Bestätigung (Q21). Archivieren startet nichts (MI-14).
 - [x] Beim ersten Chat einer Umgebung bietet die Einrichtung den `.gitignore`-Eintrag für `.minimap/chats/` an; Minimap ändert `.gitignore` nicht ungefragt (Q4).
-- [ ] Ohne Zusteller (vor 08) bleiben Nachrichten an Agenten sichtbar auf *wartet*.
+- [x] Ohne Zusteller (vor 08) bleiben Nachrichten an Agenten sichtbar auf *wartet*.
 - [x] Unit-Tests für Writer und Entwürfe; e2e: Chat anlegen, schreiben, archivieren, löschen.
 
 ## Comments
@@ -29,3 +33,7 @@ Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [
 - Fake-Electron-E2E meldete beim Anlegen eines Chats einen Klonfehler in der Electron-Bridge. Die Store-Grenze validiert Schreibbefehle und Entwürfe mit den IPC-Schemas und gibt flache Werte und neu gelesene Arrays und Objekte weiter. Synchrone Bridge-Fehler sind Ergebnisse.
 
 - Fake-E2E für Anlegen, Senden, Archivieren und Löschen bestanden. Der Zwischenstand vor dem Zusteller wurde im integrierten Aufbau nicht separat geprüft.
+
+- Nachprüfung auf `cd76dd7d`: Die gezielten Inbox-Unit- und Komponententests (62 Tests) und Fake-E2E 41 für Anlegen, Senden, Archivieren und Löschen bestanden. In `83483736` ist die Anzeige „wartet“ vor Anbindung der Zustellanzeige im Quelltext belegt. Ein separater Lauf dieses Zwischenstands bleibt offen. Die Abhängigkeiten 04 und 05 stehen noch in Verify.
+
+- Nachprüfung: Der separat gebaute Fake-Electron-Stand `83483736` zeigte bei einer neuen, an einen Agenten adressierten Nachricht mit erwarteter Antwort sichtbar „wartet“ vor Anbindung der Zustellanzeige (`run-MoqcRn`). Der alte Dialog löste den bereits in `fff3078c` behobenen Electron-Klonfehler aus (`run-T33XaJ`). Die Statusprobe schrieb daher einen flachen Befehl über die echte Inbox-Bridge. Die aktuelle Oberfläche bestand den vollständigen Durchlauf zum Anlegen, Senden, Archivieren und Löschen. 04 und 05 sind geschlossen. Abnahme bestanden.

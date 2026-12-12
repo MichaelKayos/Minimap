@@ -58,6 +58,8 @@ export interface ViewChange {
   before: View
   after: View
   left: readonly Content[]
+  /** Eine bewusst veränderte Anordnung darf einen Teilstand der Wiederherstellung ersetzen. */
+  arrangementEdited: boolean
   workspaceHistory?: WorkspaceHistory
 }
 
@@ -123,7 +125,7 @@ export const useViewStore = defineStore('view', () => {
   })
 
   /** Setzt den neuen Stand, an der einen Stelle; hat sich die Anordnung oder Ansicht geändert, hören die Zuhörer davon. */
-  function commit(after: Frame, workspaceHistory?: ViewChange['workspaceHistory']): void {
+  function commit(after: Frame, workspaceHistory?: WorkspaceHistory, edited = true): void {
     const before = frameNow()
     view.value = after.view
     parked.value = after.parked
@@ -135,6 +137,7 @@ export const useViewStore = defineStore('view', () => {
       before: before.view,
       after: after.view,
       left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after)),
+      arrangementEdited: edited && arrangementOf(before) !== arrangementOf(after),
       ...(workspaceHistory && { workspaceHistory })
     }
     for (const listener of [...listeners]) listener(change)

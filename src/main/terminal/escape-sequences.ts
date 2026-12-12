@@ -61,16 +61,75 @@ function* sequences(text: string): Generator<Sequence> {
   }
 }
 
-/** Der letzte Titel aus OSC 0 oder 2 in `text`; `undefined`, wenn keiner darin steht. */
-export function lastTitle(text: string): string | undefined {
+type TitlePhase = 'text' | 'escape' | 'code' | 'separator' | 'title' | 'terminator'
+
+/** UTF-16-Einheiten je Titel; ein überlanger Titel ersetzt den letzten vollständigen nicht. */
+const TITLE_LIMIT = 4096
+
+/** Ermittelt vollständige OSC-0/2-Titel, ohne die Ausgabe selbst zurückzuhalten. */
+export function trackShellTitle() {
+  let phase: TitlePhase = 'text'
+  let value = ''
   let title: string | undefined
-  for (const sequence of sequences(text)) {
-    const separator = sequence.body.indexOf(';')
-    const code = sequence.body.slice(0, separator)
-    if (sequence.kind === 'osc' && separator !== -1 && (code === '0' || code === '2'))
-      title = sequence.body.slice(separator + 1)
+
+  function finish(): void {
+    title = value
+    phase = 'text'
+    value = ''
   }
-  return title
+
+  function readValue(char: string): void {
+    if (char === BEL) finish()
+    else if (char === '\x18' || char === '\x1a' || (char >= ' ' && value.length === TITLE_LIMIT)) {
+      phase = 'text'
+      value = ''
+    } else if (char >= ' ') value += char
+  }
+
+  function read(char: string): void {
+    if (char === ESC) {
+      phase = phase === 'title' ? 'terminator' : 'escape'
+      return
+    }
+    switch (phase) {
+      case 'terminator':
+        if (char === '\\') {
+          finish()
+          return
+        }
+        // Das ESC gehört hier schon zum Anfang der nächsten Folge.
+        phase = char === ']' ? 'code' : 'text'
+        value = ''
+        return
+      case 'escape':
+        phase = char === ']' ? 'code' : 'text'
+        value = ''
+        return
+      case 'code':
+        phase = char === '0' || char === '2' ? 'separator' : 'text'
+        return
+      case 'separator':
+        phase = char === ';' ? 'title' : 'text'
+        return
+      case 'title':
+        return readValue(char)
+      case 'text':
+        return
+    }
+  }
+
+  return {
+    push(data: string): void {
+      for (let at = 0; at < data.length; at++) {
+        if (phase === 'text') {
+          at = data.indexOf(ESC, at)
+          if (at === -1) return
+        }
+        read(data[at]!)
+      }
+    },
+    latest: (): string | undefined => title
+  }
 }
 
 const isDigits = (text: string): boolean => /^[\d;]*$/.test(text)

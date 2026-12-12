@@ -44,6 +44,23 @@ export function hitsNote(count: number): 'noMatch' | 'firstHits' | undefined {
   return count === SHOWN_FOLDER_HITS ? 'firstHits' : undefined
 }
 
+/** Ein Hinweis unter den Treffern; nur „keiner passt“ ist Ziel von `aria-describedby` und wird angesagt. */
+export interface HitsHint {
+  kind: 'noMatch' | 'firstHits' | 'tooManyFolders'
+  id?: string
+  role?: 'status'
+}
+
+/** Die Hinweise unter den Treffern, in ihrer Reihenfolge: erst `hitsNote`, dann „zu viele Ordner“. */
+export function hitsHints(count: number, truncated: boolean): HitsHint[] {
+  const note = hitsNote(count)
+  const hints: HitsHint[] = []
+  if (note === 'noMatch') hints.push({ kind: 'noMatch', id: 'folder-search-hint', role: 'status' })
+  else if (note === 'firstHits') hints.push({ kind: 'firstHits' })
+  if (truncated) hints.push({ kind: 'tooManyFolders' })
+  return hints
+}
+
 /** Wie das Feld auf die offene Liste zeigt: auf die Treffer, den markierten oder den Hinweis. */
 export function listAria(open: boolean, hasList: boolean, hitCount: number, highlighted: number): ComboboxAria {
   if (!open) return {}

@@ -4,7 +4,7 @@ import { childEntry, ROOT_ENTRY } from '../brands'
 import { schemaOf } from '../contract/define'
 import { FILE_REASONS, type Refused } from '../file-problem'
 import { efforts, models } from '../new-session'
-import { folderSlug } from '../workflow/markdown'
+import { folderSlug } from '../workflow/new-markdown'
 import { agentProfileSchema, profileIdSchema, type AgentProfile } from './model'
 
 export const inboxMetadataDir = childEntry(ROOT_ENTRY, '.minimap')

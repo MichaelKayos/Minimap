@@ -93,7 +93,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** Wie viele Nummern diese Seite schon vergab. */
   let count = 0
   /** Die Shells, die das Neuladen überstanden (einmal je Seite). */
-  let restoring: Promise<ReadonlySet<string>> | undefined
+  let restoring: Promise<ReadonlySet<string> | undefined> | undefined
   /** Die Nummern, die der Hauptprozess über das Neuladen hielt (`restore`), bis sie in `numbers` stehen. */
   const reloadNumbers = new Map<string, number>()
   /** Was der Hauptprozess je Shell schon weiß (`shell.numbered`); ohne Eintrag gilt 1. */
@@ -123,49 +123,52 @@ export const useShellsStore = defineStore('shells', () => {
     return entry.id
   }
 
+  /** Eine Nummer dieser Seite darf beim Laden keine gespeicherte Shell ersetzen. */
+  function issuedHere(id: string): boolean {
+    const serial = Number(id.slice(prefix.length))
+    return Number.isInteger(serial) && serial > 0 && serial <= count && id === `${prefix}${serial}`
+  }
+
   /**
    * Holt einmal je Seite die Shells, die das Neuladen des Fensters überstanden
    * (terminal/48), mit Zustand, Shell und Ordner; ihre Terminals öffnen sie
    * wieder. Sie stehen vor den Shells, die diese Seite schon öffnete; deren
    * Nummern tragen den Vorsatz der Seite und treffen keine alte. Das Ergebnis
    * sind ihre Nummern, für die gemerkte Anordnung. Scheitert es, beginnt das
-   * Fenster ohne.
+   * Fenster ohne. Nur eine gelungene Abfrage belegt, welche Shells es noch hat.
    */
-  function restore(): Promise<ReadonlySet<string>> {
+  function restore(): Promise<ReadonlySet<string> | undefined> {
     restoring ??= api.shell
       .kept()
       .catch((error: unknown) => {
         reportError('Shells nach dem Neuladen holen', error)
-        return []
+        return undefined
       })
-      // Ohne Antwort gilt: keine.
       .then((answer: readonly ShellKept[] | undefined) => {
-        const kept = answer ?? []
-        // Was diese Seite vor der Antwort schon öffnete, kennt der Hauptprozess auch: nicht doppelt.
-        const known = new Set(shells.value.map(({ id }) => id))
+        if (!answer) return undefined
+        // Der Hauptprozess kann auch Shells dieser Seite nennen. Nur die alten sind für die Anordnung ein Beleg.
+        const kept = answer.filter(({ shellId }) => !issuedHere(shellId))
         shells.value = [
-          ...kept
-            .filter(({ shellId }) => !known.has(shellId))
-            .map(({ shellId, shell, folder, ended, number, title: raw, name }): ShellEntry => {
-              // Der Ordner aus „Terminal hier öffnen“ (terminal/46) oder der Worktree (worktree-management/22)
-              // für Titel und Ordner der Kachel (terminal/47).
-              const start = startOf(keptStart(folder, environment.environment?.path))
-              // Der Titel schon vor dem Puffer, damit die Nummer für denselben Schlüssel gilt wie vorher.
-              const title = raw === undefined ? undefined : cleanTitle(raw)
-              if (number !== undefined) reloadNumbers.set(shellId, number)
-              sentNumbers.set(shellId, number ?? 1)
-              return {
-                id: shellId,
-                state: ended ? 'ended' : 'open',
-                connected: false,
-                shell,
-                folder,
-                fromReload: true,
-                ...start,
-                ...(title === undefined ? {} : { title }),
-                ...(name === undefined ? {} : { name })
-              }
-            }),
+          ...kept.map(({ shellId, shell, folder, ended, number, title: raw, name }): ShellEntry => {
+            // Der Ordner aus „Terminal hier öffnen“ (terminal/46) oder der Worktree (worktree-management/22)
+            // für Titel und Ordner der Kachel (terminal/47).
+            const start = startOf(keptStart(folder, environment.environment?.path))
+            // Der Titel schon vor dem Puffer, damit die Nummer für denselben Schlüssel gilt wie vorher.
+            const title = raw === undefined ? undefined : cleanTitle(raw)
+            if (number !== undefined) reloadNumbers.set(shellId, number)
+            sentNumbers.set(shellId, number ?? 1)
+            return {
+              id: shellId,
+              state: ended ? 'ended' : 'open',
+              connected: false,
+              shell,
+              folder,
+              fromReload: true,
+              ...start,
+              ...(title === undefined ? {} : { title }),
+              ...(name === undefined ? {} : { name })
+            }
+          }),
           ...shells.value
         ]
         return new Set(kept.map(({ shellId }) => shellId))
@@ -244,7 +247,10 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
   function opened(id: string, result: ShellOpened): void {
-    if (!result.ok) return ended(id, { kind: 'start-failed' })
+    if (!result.ok) {
+      if (result.reason !== 'cancelled') ended(id, { kind: 'start-failed' })
+      return
+    }
     change(id, { shell: result.shell, folder: result.folder })
     const name = byId(id)?.name
     if (name) api.shell.rename({ shellId: id, name })

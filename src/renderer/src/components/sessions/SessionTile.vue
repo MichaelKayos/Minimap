@@ -30,6 +30,7 @@ import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
+import TileSummary from './TileSummary.vue'
 import TileFacts from './TileFacts.vue'
 
 const props = defineProps<{
@@ -129,6 +130,13 @@ const statusText = computed(() =>
 const modelText = computed(() => shortModel(props.session.model))
 /** Ohne Terminal-Fläche: wo die Session läuft oder ihre letzten Nachrichten. */
 const summary = computed(() => tileSummary(props.session))
+/** Die startende Kachel hat noch keine letzte Aktivität. */
+const lastActivity = computed(() => (props.provisional ? undefined : props.session.lastActivity))
+/** Ob die Session schon steht, in der rechten Seitenleiste oder in der Anordnung; und das Wort dafür. */
+const placed = computed(() => inLayout.value || inSidebar.value)
+const placedText = computed(() =>
+  inSidebar.value ? t.value.sidebar.inRightSidebar : t.value.environment.view.inLayout
+)
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
 /** Nur der Name des Worktrees, direkt nach dem Status (Q27), oder „Worktree entfernt“; leer im Hauptordner und ohne Git. */
@@ -191,7 +199,7 @@ function retry(): void {
       :worktree="worktree"
       :model="session.model"
       :model-text="modelText"
-      :last-activity="provisional ? undefined : session.lastActivity"
+      :last-activity="lastActivity"
       :now="now"
     />
     <!-- Die letzte Nachricht steht immer hier, über der Fläche, mit und ohne Terminal (app-rahmen/21, F1). -->
@@ -200,13 +208,7 @@ function retry(): void {
     <div v-if="hasSurface" ref="slot" class="live">
       <TileSurface v-if="surface" :text="surface.text" :retry="surface.retry" @retry="retry" />
     </div>
-    <div v-else class="summary">
-      <!-- Wo sie läuft oder ihre letzten Nachrichten; wie sie live erscheint, sagt der Hinweis über dem Raster (Q4). -->
-      <template v-if="summary">
-        <p v-if="summary.note" class="elsewhere">{{ summary.note }}</p>
-        <p v-if="summary.text" class="transcript" :class="{ plain: !!summary.note }">{{ summary.text }}</p>
-      </template>
-    </div>
+    <TileSummary v-else :summary="summary" />
     <footer class="tile-meta">
       <p v-if="origin" class="location" :title="originTitle(session)">
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
@@ -214,8 +216,8 @@ function retry(): void {
       </p>
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
-      <p class="in-layout" :hidden="!inLayout && !inSidebar">
-        {{ inSidebar ? t.sidebar.inRightSidebar : t.environment.view.inLayout }}
+      <p class="in-layout" :hidden="!placed">
+        {{ placedText }}
       </p>
       <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" />
     </footer>
@@ -266,7 +268,6 @@ function retry(): void {
 
 .title,
 .message,
-.elsewhere,
 .location {
   margin: 0;
   overflow-wrap: anywhere;
@@ -310,17 +311,6 @@ function retry(): void {
   -webkit-line-clamp: 1;
 }
 
-.summary {
-  display: grid;
-  align-content: start;
-  flex: 1;
-  gap: 5px;
-  min-height: 74px;
-  padding: 9px 10px;
-  background: var(--inset);
-  border-radius: var(--radius-m);
-}
-
 .message {
   flex-shrink: 0;
   /* Auch ohne Nachricht eine Zeile: Die Fläche darunter beginnt auf jeder Kachel gleich hoch (L3). */
@@ -339,36 +329,8 @@ function retry(): void {
   -webkit-line-clamp: 2;
 }
 
-.elsewhere {
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
 .starting-tile {
   cursor: pointer;
-}
-
-.transcript {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-/* Läuft die Session anderswo, ist der Verlauf der Inhalt und der Ort nur die Notiz darüber. */
-.elsewhere {
-  font-size: var(--text-s);
-}
-
-.elsewhere + .transcript {
-  color: var(--text);
-  padding-top: 5px;
-  border-top: 1px solid var(--line);
 }
 
 /* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */

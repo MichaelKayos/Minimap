@@ -287,16 +287,22 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
     expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen …', enabled: true })
   })
 
-  it('gewählt öffnet er den Dialog nur, wenn das gerade geht', () => {
+  it('gewählt öffnet er den Dialog nur, wenn das gerade geht, für die Session des Menüs auch nach Fokuswechsel', async () => {
     sessionMenu.follow()
     const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: {
       sessionId: SessionId
       action: string
     }) => void
-    store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
+    const free = session('f', 'app', { status: 'free' })
+    store.syncWithSessions([session('t', 'terminal'), free, session('b', 'app', { status: 'free' })])
 
     chosen({ sessionId: sid('t'), action: 'session-rename' })
     expect(dialogs.open).toBeUndefined()
+    await store.open(sid('f'))
+    sessionMenu.showMenu(free)
+    await store.open(sid('b'))
+    expect(mainView.activeTerminal).toBe('b')
+
     chosen({ sessionId: sid('f'), action: 'session-rename' })
     expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 'f' })
   })

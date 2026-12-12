@@ -1,6 +1,6 @@
 name: Prüfungen
 
-# Typprüfung, ESLint, Unit-Tests, PTY-Konformität, Rauchtest im Browser und fallow (nur berichtend) auf beiden Systemen, für jeden Pull Request und
+# Typprüfung, ESLint, Unit-Tests, PTY-Konformität, Rauchtest im Browser und fallow auf beiden Systemen, für jeden Pull Request und
 # jeden Push auf main. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf
 # unter macOS prüft Node 26, die zweite Version aus `engines` in package.json.
 # Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt (push und pull_request),
@@ -57,8 +57,8 @@ jobs:
       # Budget des Einstiegs am gebauten Paket (codebase-quality/74).
       - run: npm run build
       - run: npm run budget
-      # Blockierend (Deckel in scripts/quality/quality.mjs): toter Code, Kreise, Grenzen, Komplexität und CRAP über
-      # dem Deckel und zu viele lange Dateien lassen den Schritt fehlschlagen; Duplikate berichten nur.
+      # Blockierend (scripts/quality/quality.mjs): toter Code, Kreise, Grenzen, Duplikate und jede Funktion über
+      # einer Schwelle für Komplexität oder CRAP lassen den Schritt fehlschlagen. Lange Dateien prüft ESLint.
       - run: npm run quality
       # Echtes node-pty (technik/103); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
       - run: npm run test:pty

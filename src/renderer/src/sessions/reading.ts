@@ -63,7 +63,7 @@ interface ToolTally {
 }
 
 /** Eine Zeile des Verlaufs: eine Nachricht oder eine Reihe Werkzeug-Aufrufe in einer Zeile. */
-type ReadingRow =
+export type ReadingRow =
   | { kind: 'message'; entry: Extract<HistoryEntry, { kind: 'message' }>; key: number }
   | { kind: 'tools'; tools: ToolTally[]; count: number; subagents: number; key: number }
 

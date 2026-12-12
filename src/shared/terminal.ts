@@ -23,9 +23,14 @@ export interface StartTerminalData {
  */
 export type AttachSessionResult = { ok: true; attached: boolean } | { ok: false; failure: Failure }
 
-/** Ausgabe aus dem Terminal einer Session. */
-export interface TerminalData {
+/** Die Verbindung des Fensters. Dieselbe Session kann nacheinander mehrere davon haben. */
+export interface TerminalConnection {
   sessionId: SessionId
+  connection?: string
+}
+
+/** Ausgabe aus dem Terminal einer Session. */
+export interface TerminalData extends TerminalConnection {
   data: string
 }
 
@@ -68,17 +73,15 @@ export interface StartTerminalExit {
  * `host-lost`: Der Prozess, der die Terminals hält, ist abgestürzt; die
  * Session läuft weiter. Den Hinweis dazu schreibt die Oberfläche (`terminalNotice`).
  */
-export interface TerminalExit {
-  sessionId: SessionId
+export interface TerminalExit extends TerminalConnection {
   exit: PtyExit
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
 }
 
 /** Der Hauptprozess fragt, was das Terminal einer Session gerade zeigt. */
-export interface TerminalScreenRequest {
+export interface TerminalScreenRequest extends TerminalConnection {
   requestId: number
-  sessionId: SessionId
 }
 
 /** Eine Zeile auf dem Bildschirm eines Terminals. */
@@ -99,12 +102,15 @@ export interface TerminalScreen {
 /** Ausgabe aus einer Shell (terminal/42); `shellId` ist die Nummer, die das Fenster vergab. */
 export interface ShellData {
   shellId: string
+  connection?: string
+  phase: 'replay' | 'live'
   data: string
 }
 
 /** Das Ende einer Shell, die von selbst endete. */
 export interface ShellExit {
   shellId: string
+  connection?: string
   exit: PtyExit
 }
 
@@ -117,8 +123,9 @@ export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: fa
 /**
  * Warum keine Shell startet: `no-environment` (das Fenster zeigt keine Umgebung)
  * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
+ * `cancelled`: Die Shell wurde geschlossen, bevor die Prüfung des Ordners fertig war.
  */
-type ShellRefusal = 'no-environment' | 'no-folder'
+type ShellRefusal = 'no-environment' | 'no-folder' | 'cancelled'
 
 /**
  * Eine Shell, die das Neuladen ihres Fensters überstand (terminal/48): Die

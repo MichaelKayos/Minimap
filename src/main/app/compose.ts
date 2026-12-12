@@ -177,11 +177,8 @@ function build(
   failure.lifecycle = lifecycle
   const { own } = lifecycle
   /** Die Ereignisse der Hülle, so angemeldet, dass der Abbau sie wieder abmeldet. */
-  const events = {
-    on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): void {
-      own(shell.on(event, listener))
-    }
-  }
+  const on = <E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): void =>
+    void own(shell.on(event, listener))
   own(logUncaught(process, log))
   const { agentProvider, sessionPreferences, dialog, shell: systemShell, clipboard } = logged(log)
   const { cli, data: claudeData, attach } = sessionParts(agentProvider.sessions, sessionPreferences)
@@ -401,11 +398,6 @@ function build(
     )
   }
 
-  /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
-  function followBoard(): void {
-    own(followWorkflow({ files, board, appData, appFiles, log }))
-  }
-
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
@@ -425,7 +417,7 @@ function build(
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
   const quitting = quitFlow(
-    { on: events.on, quit: shell.quit.bind(shell) },
+    { on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
         quit.mayQuit({
@@ -448,7 +440,7 @@ function build(
   )
 
   // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2), nicht während des Beendens.
-  events.on('second-instance', () => {
+  on('second-instance', () => {
     if (shell.isReady() && !quitting.isQuitting()) windows.bringAppToFront()
   })
 
@@ -467,7 +459,8 @@ function build(
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()
       handleRequests()
-      followBoard()
+      // Änderungen an workflow.json und Vorlagen gehen an alle Fenster (technik/165).
+      own(followWorkflow({ files, board, appData, appFiles, log }))
       own(
         parts.menu({
           menus: parts.menus,
@@ -491,14 +484,14 @@ function build(
       // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
       claudeStatus.start()
       // Erst nach „bereit“: Wer die App ohne Fenster aktiviert (macOS), bekommt die Startseite.
-      events.on('activate', () => {
+      on('activate', () => {
         if (!quitting.isQuitting() && showsStartOnActivate(registry.pages().length)) windows.showStartWindow()
       })
     })
     .catch((error: unknown) => failStart(error, failure, shell))
 
   // Auf macOS bleibt die App ohne Fenster im Dock, sonst endet sie über den Ablauf (mit Rückfrage).
-  events.on('window-all-closed', () => {
+  on('window-all-closed', () => {
     if (quitsWhenAllClosed(platform.id)) quitting.request()
   })
   return lifecycle

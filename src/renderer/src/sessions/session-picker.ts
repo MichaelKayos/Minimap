@@ -11,14 +11,46 @@ export function isUnavailable(session: Session, openHere: ReadonlySet<string>, o
   return openHere.has(session.id) || !(canOpen(session) || openIds.includes(session.id))
 }
 
+/** Warum eine Karte gesperrt ist: schon in einem Feld offen, oder der Ort ist unbekannt; frei `undefined`. */
+export function blockReason(state: {
+  openHere: boolean
+  unavailable: boolean
+}): 'alreadyOpen' | 'locationUnknown' | undefined {
+  if (state.openHere) return 'alreadyOpen'
+  return state.unavailable ? 'locationUnknown' : undefined
+}
+
+/** Eine Karte der Gruppe „Sessions“ im Popup. */
+export interface PickerSessionRow {
+  session: Session
+  /** Nicht wählbar (`isUnavailable`). */
+  blocked: boolean
+  /** Der Grund, der statt der Herkunft dasteht (`blockReason`). */
+  reason: ReturnType<typeof blockReason>
+  title: string
+}
+
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 export function cardTitle(
   title: string,
   state: { openHere: boolean; unavailable: boolean },
   words: { alreadyOpen: string; locationUnknown: string; withReason: (title: string, reason: string) => string }
 ): string {
-  if (state.openHere) return words.withReason(title, words.alreadyOpen)
-  return state.unavailable ? words.withReason(title, words.locationUnknown) : title
+  const reason = blockReason(state)
+  return reason ? words.withReason(title, words[reason]) : title
+}
+
+/**
+ * Die Zeile über den Knöpfen: das Gewählte, sonst „nichts verfügbar“ oder „wähle“;
+ * ohne Einträge nichts, dort sagt es schon der leere Zustand.
+ */
+export function selectionLine(
+  state: { selectedTitle: string | undefined; cannotChoose: boolean; nothingToChoose: boolean; noItems: boolean },
+  words: { selected: (title: string) => string; noneAvailable: string; chooseItem: string }
+): string {
+  if (!state.cannotChoose && state.selectedTitle) return words.selected(state.selectedTitle)
+  if (state.noItems) return ''
+  return state.nothingToChoose ? words.noneAvailable : words.chooseItem
 }
 
 /** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */

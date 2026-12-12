@@ -16,7 +16,9 @@ import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { findWorktree, removeFolder, succeeded, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
 
-type DiscardResult = { ok: true } | { ok: false; reason: DiscardIncompleteReason; gitMessage?: string }
+type DiscardResult =
+  | { ok: true }
+  | { ok: false; reason: DiscardIncompleteReason; gitMessage?: string; uncertain?: true }
 
 /** Die Worktrees, die Minimap in diesem Lauf halb angelegt hat; nur im Speicher. */
 export function createHalfCreated(platform: PathPlatform) {

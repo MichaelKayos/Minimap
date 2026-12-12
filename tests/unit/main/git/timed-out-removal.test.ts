@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createWorktreeUse } from '@src/main/git/worktree-use'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
@@ -48,7 +49,14 @@ function setup({
   } as unknown as AppData
   const memory = createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
   const paths = ['/repo', WORKTREE, ...(gitFile ? [`${WORKTREE}/.git`] : [])]
-  const sources = { cli, files: folders(...paths), platform: 'posix' as const, log: { error: vi.fn() } }
+  const use = createWorktreeUse('posix')
+  const sources = {
+    cli,
+    files: folders(...paths),
+    platform: 'posix' as const,
+    log: { error: vi.fn() },
+    reserveCleanup: use.reserveCleanup
+  }
   const activity = {
     sessions: { environmentSessions: async () => [] },
     terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => (holding ? [WORKTREE] : []) },
@@ -62,7 +70,7 @@ function setup({
     holding = held
   }
   const commands = () => cli.calls.map(({ command }) => command)
-  return { cli, memory, activity, removal, timeOut, commands }
+  return { cli, memory, activity, removal, timeOut, commands, use }
 }
 
 describe('Erneut versuchen nach dem Zeitlimit', () => {
@@ -76,6 +84,14 @@ describe('Erneut versuchen nach dem Zeitlimit', () => {
       'deleteBranch'
     ])
     expect(memory.removedOf('/repo')).toEqual([WORKTREE])
+  })
+
+  it('hält den Ordner seit dem Zeitlimit für Shells reserviert; gibt ihn erst nach dem gelungenen Versuch frei (worktree-management/15)', async () => {
+    const { activity, removal, timeOut, use } = setup()
+    await timeOut()
+    expect(use.reserveShellFolder(`${WORKTREE}/src`)).toBeUndefined()
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toEqual({ ok: true })
+    expect(use.reserveShellFolder(`${WORKTREE}/src`)).toBeDefined()
   })
 
   it('ist darin inzwischen etwas neu, nie --force: `changed`', async () => {

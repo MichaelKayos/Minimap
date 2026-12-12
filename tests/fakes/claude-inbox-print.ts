@@ -22,6 +22,12 @@ if (args.includes('auth')) {
       setInterval(() => undefined, 60_000)
       return
     }
+    if (prompt.includes('RATENLIMIT')) {
+      write({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } })
+      write({ type: 'result', is_error: true, session_id: sessionId, errors: ['API Error: 429 Too Many Requests'] })
+      process.exitCode = 1
+      return
+    }
     write({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } })
     write({ type: 'stream_event', event: { delta: { type: 'text_delta', text: 'Grüße' } } })
     const mode = args[args.indexOf('--permission-mode') + 1]

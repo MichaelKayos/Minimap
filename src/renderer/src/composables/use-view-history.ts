@@ -98,10 +98,11 @@ export function useViewHistory(): void {
   }
 
   /** Läuft eine Session schon in einem anderen Fenster, geht es dorthin, und hier bleibt alles. */
-  async function shownElsewhere(view: View): Promise<boolean> {
+  async function shownElsewhere(view: View, stillWanted: () => boolean): Promise<boolean> {
     for (const content of contentsOf(view)) {
       const id = terminalOf(content)
-      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id))) return true
+      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id, stillWanted)) !== 'unavailable')
+        return true
     }
     return false
   }
@@ -115,12 +116,18 @@ export function useViewHistory(): void {
    */
   async function show(view: View): Promise<boolean> {
     drag.closePicker()
+    // Beim letzten Schritt gibt der nun deaktivierte Knopf die Tastatur ab.
+    const stillWanted = terminals.newFocusIntent(true, (focused) =>
+      focused.matches('button.history-back:disabled, button.history-forward:disabled')
+    )
     const origin = shown.view
     const parked = shown.parked
     const zoom = shown.maximized
-    const valid = (): boolean => shown.view === origin && shown.parked === parked && shown.maximized === zoom
+    const valid = (): boolean =>
+      stillWanted() && shown.view === origin && shown.parked === parked && shown.maximized === zoom
     const target = await restored(view)
-    if (!valid() || (await shownElsewhere(target))) return false
+    if (!valid() || (await shownElsewhere(target, valid))) return false
+    if (!valid()) return false
     return shown.navigate({ type: 'restore', view: target }, { valid })
   }
 

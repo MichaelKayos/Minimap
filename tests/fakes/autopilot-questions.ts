@@ -39,7 +39,7 @@ const agent = v.object({
   startedAt: v.optional(v.number())
 })
 const actors = v.array(agent)
-export const AUTOPILOT_FIXTURE_ID = 'inbox-orchestrator'
+export const AUTOPILOT_FIXTURE_ID = '13a70caf'
 
 export function fakeAutopilotQuestionRuns(directory: string): AutopilotQuestionRuns {
   const file = join(directory, 'inbox-autopilot-run.json')
@@ -80,30 +80,60 @@ export function visibleFakeAgents(raw: string, all: boolean): string {
   )
 }
 
+type FakeAgent = v.InferOutput<typeof agent>
+type FixtureAgent = { originals: unknown[]; index: number; found: FakeAgent }
+const failed = (): { exitCode: number; stderr: string } => ({ exitCode: 1, stderr: '' })
+
+/** Hält `claude stop <id>` den Autopiloten der Vorlage an? */
+const stopsFixture = (args: readonly string[]): boolean => args[0] === 'stop' && args[1] === AUTOPILOT_FIXTURE_ID
+
+/** Der Autopilot der Vorlage in agents.json, dazu die Liste, wie sie auf der Platte steht. */
+async function fixtureAgent(file: string): Promise<FixtureAgent | undefined> {
+  const raw = await readFile(file, 'utf8')
+  const all = v.safeParse(actors, parsedJson(raw))
+  if (!all.success) return undefined
+  const index = all.output.findIndex(({ id }) => id === AUTOPILOT_FIXTURE_ID)
+  const found = all.output[index]
+  if (!found) return undefined
+  const originals: unknown[] = JSON.parse(raw)
+  return { originals, index, found }
+}
+
+/** Setzt genau den angehaltenen Autopiloten fort: `--bg --resume <Session> -- <Auftrag>`. */
+function resumesStopped(args: readonly string[], found: FakeAgent): boolean {
+  const expected = ['--bg', '--resume', found.sessionId, '--']
+  return args.length === 5 && found.state === 'stopped' && expected.every((part, index) => args[index] === part)
+}
+
+/** Fortsetzen im Hintergrund: merkt die Argumente und meldet die kurze ID wie `claude --bg`. */
+async function resumeFixture(
+  directory: string,
+  args: readonly string[],
+  { originals, index, found }: FixtureAgent,
+  stdout: (text: string) => void
+): Promise<boolean> {
+  if (!resumesStopped(args, found)) return false
+  originals[index] = { ...found, status: 'busy', state: 'working' }
+  await writeFile(join(directory, 'inbox-autopilot-argv.json'), JSON.stringify(args))
+  stdout('backgrounded · ' + AUTOPILOT_FIXTURE_ID)
+  return true
+}
+
 export async function fakeAutopilotPrint(
   directory: string,
   args: readonly string[],
   stdout: (text: string) => void
 ): Promise<{ exitCode: number; stderr: string } | undefined> {
-  const stopping = args[0] === 'stop' && args[1] === AUTOPILOT_FIXTURE_ID
+  const stopping = stopsFixture(args)
   if (!stopping && !args.includes('--bg')) return undefined
   const file = join(directory, 'agents.json')
-  const raw = await readFile(file, 'utf8')
-  const all = v.safeParse(actors, parsedJson(raw))
-  if (!all.success) return { exitCode: 1, stderr: '' }
-  const index = all.output.findIndex(({ id }) => id === AUTOPILOT_FIXTURE_ID)
-  const found = all.output[index]
-  if (!found) return { exitCode: 1, stderr: '' }
-  const originals: unknown[] = JSON.parse(raw)
+  const fixture = await fixtureAgent(file)
+  if (!fixture) return failed()
   if (stopping) {
-    originals[index] = { ...found, status: undefined, state: 'stopped' }
-  } else {
-    const match = args[args.indexOf('--resume') + 1] === found.sessionId && found.state === 'stopped'
-    if (!match) return { exitCode: 1, stderr: '' }
-    originals[index] = { ...found, status: 'busy', state: 'working' }
-    await writeFile(join(directory, 'inbox-autopilot-argv.json'), JSON.stringify(args))
-    stdout('backgrounded · ' + AUTOPILOT_FIXTURE_ID)
+    fixture.originals[fixture.index] = { ...fixture.found, status: undefined, state: 'stopped' }
+  } else if (!(await resumeFixture(directory, args, fixture, stdout))) {
+    return failed()
   }
-  await writeFile(file, JSON.stringify(originals))
+  await writeFile(file, JSON.stringify(fixture.originals))
   return { exitCode: 0, stderr: '' }
 }

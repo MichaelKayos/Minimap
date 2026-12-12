@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 03, 07, 08, 18
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §6, Q1, Q8, Q9, Q11, Q15, Q24, Q25, MI-03, MI-13, MI-21.
 
@@ -34,3 +35,7 @@ Plan: [spec.md](../spec.md), §6, Q1, Q8, Q9, Q11, Q15, Q24, Q25, MI-03, MI-13, 
 - Fehlt dem Agenten das Schreibrecht zum Menschen, meldet der Zusteller „Freigabe nötig“ aus dem Journal. Die Meldung startet keinen Turn, lässt sich abbrechen und erweitert keine Empfängerliste. Die Freigabefrage für einen erlaubten Empfänger bleibt eine zugeordnete Nachricht.
 
 - Ersatz-CLI und Fake-E2E prüfen Sessionbindung, Antwort, Wiederholung, Freigabe und Stopp. Der Opt-in-Lauf mit echter CLI wurde im integrierten Check bewusst übersprungen; die native Probe aus 03 bleibt dokumentiert.
+
+- Nachprüfung auf `427124dc`: Die Ersatz-CLI bestätigt Rechteprofile, Fortsetzen, HTTP 429 und Prozessabbruch. Unter gleichzeitiger Prüflast meldete Windows den Abbruch mit der alten Frist vereinzelt als `unclear`. Die Bestätigung hat unter Windows jetzt bis zu vier Sekunden. Der Zusteller lässt eine zusätzliche Sekunde für die Worker-Rückmeldung. Ohne Bestätigung bleibt die Zustellung unklar. Der gezielte Abbruchtest bestand mit der Änderung. Der frühere Opt-in-Turn durch den Minimap-Adapter und die Nutzerentscheidung zum Ratenlimit stehen in 03.
+
+- Der erste Gesamtcheck fand einen Ladefehler im Windows-Print-Worker: Die neue Laufzeitreferenz war beim direkten Start der TypeScript-Datei nicht auflösbar. Die Vier-Sekunden-Frist liegt jetzt im Worker-Modul selbst. Die gemeinsame Wiederholung der Plattform- und Turn-Tests bestand mit 32 Tests und einem übersprungenen Live-Smoke.

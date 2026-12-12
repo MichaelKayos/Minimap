@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 09, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §4.4, §4.6, §5, Q3, Q11, Q18, MI-04, MI-05, MI-15.
 
@@ -33,3 +34,5 @@ Plan: [spec.md](../spec.md), §4.4, §4.6, §5, Q3, Q11, Q18, MI-04, MI-05, MI-1
 - Der Ersatzlauf prüft den Neustart nach einer veröffentlichten Weitergabe bei einem unklaren und bei einem bereits erledigten Ursprungslauf. Nur die im Journal reservierte und der gleichen Session zugeordnete Weitergabe erreicht den erlaubten Empfänger. Eine weitere historische Datei und eine abweichende Session-ID bleiben ohne Zustellung.
 
 - Fake-E2E für externe Datei-Übergabe, autorisierte Weitergabe und eine Runde mit drei Agenten bestanden.
+
+- Nachprüfung auf `427124dc`: Fake-E2E 44 bestätigte die direkte Datei-Übergabe, eine strukturierte Weitergabe an denselben Zielagenten und genau eine Aktivierung pro Agent in der markierten Runde (`run-n1VuMQ`). Die gezielten Zustelltests bestanden. 09 und 10 sind geschlossen.

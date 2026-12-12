@@ -8,6 +8,7 @@
  * bevor sich die Ordner der Umgebung ändern: Seine Sessions bleiben so in der
  * Umgebung, als „Worktree entfernt“.
  */
+import type { GitRunReason } from '../../shared/git/git-availability'
 import { gitMessageOf } from '../../shared/git/git-message'
 import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import { heldBack } from '../../shared/git/worktree-holds'
@@ -52,12 +53,23 @@ type CleanUpPreview =
  */
 type CleanUpResult =
   | { ok: true }
-  | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: BranchPlan; pending?: BranchPlan }
+  | {
+      ok: false
+      reason: CleanUpReason
+      gitMessage?: string
+      keptBranch?: BranchPlan
+      pending?: BranchPlan
+      uncertain?: true
+    }
 
-/** Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“. */
+/**
+ * Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“.
+ * `uncertain`: Git endete ohne Ergebnis (Zeitlimit, kein Exit-Code), der Ordner kann halb gelöscht sein;
+ * die Reservierung des Ordners bleibt dann (worktree-management/15, `worktree-removal.ts`).
+ */
 type RemoveFolderResult =
   | { ok: true }
-  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout'; gitMessage?: string }
+  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout'; gitMessage?: string; uncertain?: true }
 
 /** Was die Rückfrage bei „Eintrag entfernen …“ nennt: die Einträge, die verschwinden, mit ihren Branches. */
 type RemoveEntriesPreview =
@@ -220,11 +232,21 @@ export async function removeFolder(
   )
   if (succeeded(removed)) return { ok: true }
   if (unlocked) await lockAgain(environmentPath, entry.path, sources)
-  if ('reason' in removed) return { ok: false, reason: removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
+  if ('reason' in removed) return withoutResult(removed.reason)
   const gitMessage = gitMessageOf(removed)
   return gitMessage === undefined
     ? { ok: false, reason: 'remove-refused' }
     : { ok: false, reason: 'remove-refused', gitMessage }
+}
+
+/** Git lief ohne Ergebnis: Bei Zeitlimit oder fehlendem Ergebnis belegt der Port kein Ende des Löschvorgangs. */
+function withoutResult(reason: GitRunReason): RemoveFolderResult {
+  const uncertain = reason === 'timeout' || reason === 'failed'
+  const refused = {
+    ok: false as const,
+    reason: reason === 'timeout' ? ('timeout' as const) : ('remove-refused' as const)
+  }
+  return uncertain ? { ...refused, uncertain: true } : refused
 }
 
 /**

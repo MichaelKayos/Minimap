@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -8,7 +9,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §4, Q3, Q4, Q10, Q21, MI-01, MI-02, MI-11.
 
@@ -29,3 +30,5 @@ Plan: [spec.md](../spec.md), §4, Q3, Q4, Q10, Q21, MI-01, MI-02, MI-11.
 - Die integrierte Schnellprüfung meldete falsche Kanalnamen in `channels.test.ts` (`inbox:list`, `inbox:changed`); beide auf das Punktformat umgestellt. Außerdem traten drei bereits auf dem Ausgangsstand reproduzierte `FontFace is not defined`-Fehler auf.
 
 - Die Dateisystemtests und die Fake-E2E-Fälle bestätigen den geteilten Wächter, externe Publikation, Pfadgrenzen, Baseline und Branchwechsel.
+
+- Nachprüfung auf `cd76dd7d`: Alle 66 gezielten Inbox-Unit- und Komponententests bestanden. Fake-E2E bestätigte externe Dateiveröffentlichung (`run-EYlr9E`), Branchwechsel als Historie (`run-U72pC4`) sowie Pfadgrenzen und getrennte Umgebungen (`run-UkflsX`). Gemeinsamer Wächter, gestückelte und atomar veröffentlichte Dateien, Dedupe und Baseline bei Journalverlust sind in den Dateisystemtests geprüft. Abnahme bestanden.

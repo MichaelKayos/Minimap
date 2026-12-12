@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import type { IBufferRange } from '@xterm/xterm'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
 import { exitCodeOfPty, type PtyExit, type TerminalData } from '../../../../shared/terminal'
 import { pathPlatformFor } from '../../../../shared/path-containment'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
-import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
 import { m } from '../../composables/use-i18n'
 import { errorText } from '../../errors/readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -17,9 +15,14 @@ import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useViewStore } from '../../stores/view'
+import { useOverlaysStore } from '../../stores/overlays'
 import { useOpenFile } from '../../composables/use-open-file'
+import { useSessionTerminalFit, waitForStableLayout } from '../../composables/use-session-terminal-fit'
+import { holdsFocus, useTerminalFocus } from '../../composables/use-terminal-intent'
+import { useTerminalDrop } from '../../composables/use-terminal-drop'
+import { useTerminalLinks } from '../../composables/use-terminal-links'
 import { useXterm } from '../../composables/use-xterm'
-import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
+import { pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
@@ -28,11 +31,12 @@ import {
   type TerminalAction
 } from '../../terminal/terminal-keys'
 import { isComplete } from '../../sessions/start-steps'
-import { fileLinkProvider, openFileUri, type FileLinkSetup } from '../../terminal/file-links'
-import { linkKindOf, linkNamesTarget, textInRange } from '../../terminal/terminal-links'
-import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
+import { fileLinkProvider, type FileLinkSetup } from '../../terminal/file-links'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
-import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
+import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
+import TerminalLinkLayer from './TerminalLinkLayer.vue'
+import TerminalLostBanner from './TerminalLostBanner.vue'
+import TerminalPasteNotice from './TerminalPasteNotice.vue'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -62,15 +66,10 @@ const holdsKeys = computed(() => {
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const overlays = useOverlaysStore()
 const hasKeys = computed(() => props.sidebarActive ?? mainView.hasKeys(props.sessionId))
 const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
-const dragOverTerminal = ref(false)
-
-/** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
-function openLink(_event: MouseEvent, uri: string): void {
-  api.app.openExternal({ url: uri })
-}
 
 /**
  * Dateipfade als Links (terminal/59): nur im Vollbild, relativ zum
@@ -88,34 +87,12 @@ const fileLinks: FileLinkSetup = {
   open: useOpenFile()
 }
 
-/** Das echte Ziel des Links unter der Maus (A2). */
-const linkTip = ref<{ uri: string; x: number; y: number }>()
-/** Ein Link, dessen Text ein anderes Ziel nennt, wartet auf die Rückfrage. */
-const linkQuestion = ref<{ uri: string; text: string }>()
-
-/**
- * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
- * Ziel nennen; dann fragt die App mit der vollen Adresse (A2). Eine Datei
- * (`file://`) öffnet wie ein Dateipfad in der App oder gar nicht, nie im
- * System; jede andere Art von Adresse tut nichts (terminal/59).
- */
-function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
-  linkTip.value = undefined
-  const kind = linkKindOf(uri)
-  if (kind === 'file') return void openFileUri(fileLinks, uri)
-  if (kind !== 'web') return
-  const text = textInRange(terminal.buffer.active, range)
-  if (linkNamesTarget(text, uri)) openLink(event, uri)
-  else linkQuestion.value = { uri, text }
-}
-
-function answerLink(open: boolean): void {
-  const question = linkQuestion.value
-  linkQuestion.value = undefined
-  if (open && question) api.app.openExternal({ url: question.uri })
+const { linkTip, linkQuestion, openLink, activateLink, hoverLink, leaveLink, answerLink } = useTerminalLinks(
+  () => terminal.buffer.active,
+  fileLinks,
   // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
-  void nextTick(() => terminal.focus())
-}
+  () => void focus.afterMove()
+)
 
 const {
   terminal,
@@ -132,18 +109,21 @@ const {
     linkHandler: {
       allowNonHttpProtocols: true,
       activate: activateLink,
-      hover: (event, uri) => {
-        // Nur Web-Links nennen ihr Ziel; ein Dateilink zeigt keinen Tooltip.
-        if (linkKindOf(uri) === 'web') linkTip.value = { uri, x: event.clientX, y: event.clientY }
-      },
-      leave: () => (linkTip.value = undefined)
+      hover: hoverLink,
+      leave: leaveLink
     }
   },
   addons: () => [new WebLinksAddon(openLink)],
-  resized
+  resized: () => resized()
 })
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
 const keys = terminalKeysFor(api.host)
+/** Dateien aufs Terminal ziehen; es fügt sie ein wie aus der Zwischenablage. */
+const { dragOverTerminal, dragOver, dragLeave, drop } = useTerminalDrop(
+  () => ({ fullscreen: props.fullscreen, attachState: attachState.value }),
+  keys,
+  paste
+)
 const cleanups: (() => void)[] = []
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
@@ -173,6 +153,24 @@ const endedWith = ref<string>()
 const turn = store.turnKey(props.sessionId, store.attempts.get(props.sessionId) ?? 0)
 /** Der Versuch, zu dem dieses Terminal gehört (`retryAttach`). */
 const attempt = store.attempts.get(props.sessionId) ?? 0
+const identity = { sessionId: props.sessionId, connection: store.connections.open(props.sessionId) }
+const currentMount = (): boolean =>
+  !unmounted && store.connections.current(identity) && (store.attempts.get(props.sessionId) ?? 0) === attempt
+const focus = useTerminalFocus(
+  [
+    () => props.fullscreen,
+    () => props.target,
+    () => props.sessionId,
+    holdsKeys,
+    () => drag.pickerOpen,
+    () => overlays.top?.id,
+    () => (props.sidebarActive === undefined ? mainView.activePane : undefined),
+    hasKeys,
+    currentMount,
+    () => attachState.value === 'ended'
+  ],
+  activate
+)
 /** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
 const screen = settleDetector(
   () => store.buildProgress(props.sessionId, 'settled', attempt),
@@ -184,6 +182,7 @@ const screen = settleDetector(
  * Reihenfolge; nur Antworten des Terminals gehen sofort zur Session (T4).
  */
 function input(data: string): void {
+  if (!currentMount()) return
   const send = store.typeEarly(props.sessionId, data, shown.value)
   if (send) api.terminal.write({ sessionId: props.sessionId, data: send })
 }
@@ -192,10 +191,10 @@ function input(data: string): void {
 // Eingefügtes an. Das kann auch erst ankommen, wenn das Bild schon steht.
 // Steht das Bild, hat das Terminal die Tastatur (T3).
 watch([shown, () => store.builds.get(props.sessionId)?.typed], ([visible], [wasVisible]) => {
-  if (!visible) return
-  if (!wasVisible) void nextTick(activate)
+  if (!visible || !currentMount()) return
+  if (!wasVisible) void focus.afterMove()
   const typed = store.takeTyped(props.sessionId)
-  if (typed) paste(typed)
+  if (typed) terminal.paste(typed)
 })
 
 /** Scheitert vor dem ersten Bild: Die Meldung steht am Schritt. */
@@ -239,6 +238,7 @@ function paste(text: string): void {
 
 /** Was eine Taste oder ein Rechtsklick auslöst (`terminal-keys.ts`). */
 async function perform(action: TerminalAction): Promise<void> {
+  if (!currentMount()) return
   if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
     terminal.clearSelection()
@@ -251,8 +251,12 @@ async function perform(action: TerminalAction): Promise<void> {
 
 /** Strg+V: Text wie eingefügt, ein Bild als Taste für claude, sonst ein kurzer Hinweis. */
 async function pasteFromClipboard(): Promise<void> {
+  if (!props.fullscreen || !hasKeys.value || overlays.covered || attachState.value === 'ended') return
   const { sessionId } = props
-  const step = pasteStepOf(await api.clipboard.readPaste(), keys?.pasteImage)
+  const stillWanted = focus.intent(true, terminal.element)
+  const content = await api.clipboard.readPaste()
+  if (!stillWanted()) return
+  const step = pasteStepOf(content, keys?.pasteImage)
   if (step.kind === 'insert') paste(step.text)
   else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
   else showPasteNotice()
@@ -292,63 +296,18 @@ function keepSelection(event: MouseEvent): void {
   if (keepsSelection(event, { hasKeys: !!keys, hasSelection: terminal.hasSelection() })) event.stopPropagation()
 }
 
-/** Beim Ziehen am Teiler höchstens so oft eine neue Größe für die PTY. */
-const fitWhileMovingMs = 100
-let fitTimer: ReturnType<typeof setTimeout> | undefined
-/** Die Größe änderte sich beim Ziehen am Teiler. Nur dann muss es beim Loslassen passen. */
-let resizedWhileMoving = false
-
 /** Wie das Terminal seine Größe an die PTY gibt (`terminal-sizing.ts`). */
 const sizing = terminalSizingFor(api.host)
-/** Beim Ziehen am Fenster: Kacheln erst am Ende, das Vollbild im Takt (`terminal-sizing.ts`). */
-const fits = fitScheduler(fit, sizing)
-
-/** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst nach `fits`. */
-function resized(): void {
-  if (!mainView.dividerMoving) return fits.request(props.fullscreen)
-  resizedWhileMoving = true
-  fitTimer ??= setTimeout(() => {
-    fitTimer = undefined
-    fit()
-  }, fitWhileMovingMs)
-}
-
-// Nach dem Loslassen stimmt die Größe sofort.
-watch(
-  () => mainView.dividerMoving,
-  (moving) => {
-    if (moving || !resizedWhileMoving) return
-    resizedWhileMoving = false
-    clearTimeout(fitTimer)
-    fitTimer = undefined
-    fit()
-  }
-)
+const resized = useSessionTerminalFit(fit, () => props.fullscreen, currentMount, sizing)
 
 /** Neue Größen für die PTY, ab dem Anhängen. */
 let resizes: ResizeThrottle | undefined
-
-const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
-
-/** Höchstens `ms` lang: bis die Schrift geladen ist und ein Bild lang die Größe gleich bleibt. */
-async function calmLayout(ms: number): Promise<void> {
-  const calm = (async () => {
-    await document.fonts.ready
-    let last = ''
-    for (;;) {
-      await nextFrame()
-      const now = `${host.value?.clientWidth}x${host.value?.clientHeight}`
-      if (now === last) return
-      last = now
-    }
-  })()
-  await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
-}
 
 /** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
 function listen(sessionId: TerminalData['sessionId']): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
+      if (!currentMount() || !store.connections.current(output) || attachState.value === 'ended') return
       if (attachState.value === 'starting') {
         setAttachState('running')
         store.buildProgress(sessionId, 'output', attempt)
@@ -357,11 +316,15 @@ function listen(sessionId: TerminalData['sessionId']): void {
       screen.receive(output.data)
       terminal.write(output.data)
     }),
-    api.terminal.onReadScreen(sessionId, ({ requestId }) => {
+    api.terminal.onReadScreen(sessionId, (request) => {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
-      terminal.write('', () => api.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
+      if (!currentMount() || !store.connections.current(request)) return
+      terminal.write('', () => {
+        if (currentMount()) api.terminal.sendScreen({ requestId: request.requestId, screen: screenOf(terminal) })
+      })
     }),
     api.terminal.onExit(sessionId, (exit) => {
+      if (!currentMount() || !store.connections.current(exit) || attachState.value === 'ended') return
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
@@ -389,22 +352,23 @@ function ended(exit: PtyExit): void {
   terminal.write(`${toBottomLine}${message}`)
 }
 
-/** Nach `terminal.attach`: Läuft die Session in einem anderen Fenster, geht das Terminal dorthin. */
-async function afterAttach(sessionId: typeof props.sessionId, next: ReturnType<typeof attachFollowUp>): Promise<void> {
-  if (next === 'leave') await store.leaveToOtherWindow(sessionId)
-  else if (next === 'fit') {
+/** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
+async function settleAttach(
+  sessionId: TerminalData['sessionId'],
+  attached: boolean,
+  stillWanted: () => boolean
+): Promise<void> {
+  const next = attachFollowUp(attached ? 'attached' : 'elsewhere', !currentMount())
+  // Ein alter Versuch räumt nur die eigene Verbindung auf, auch wenn die Session schon wieder ein Feld hat.
+  if (next === 'detach') return store.detach(identity.sessionId, identity.connection)
+  if (next === 'leave') {
+    store.attachDone(turn)
+    await store.leaveToOtherWindow(sessionId, () => !overlays.covered && stillWanted())
+  } else if (next === 'fit') {
     // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
     fit()
     resizes?.request({ cols: terminal.cols, rows: terminal.rows })
   }
-}
-
-/** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
-async function settleAttach(sessionId: TerminalData['sessionId'], attached: boolean): Promise<void> {
-  // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
-  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
-  if (!attached) store.attachDone(turn)
-  await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
 }
 
 async function attach(): Promise<void> {
@@ -413,22 +377,29 @@ async function attach(): Promise<void> {
   try {
     // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
     await store.attachTurn(turn)
-    if (unmounted) return
+    if (!currentMount()) return
     store.buildProgress(props.sessionId, 'turn', attempt)
     // Kommt nie Ausgabe, ist nach der Obergrenze des Aufbaus trotzdem das nächste dran.
     const turnTimer = setTimeout(() => store.attachDone(turn), SETTLE_GIVE_UP_MS)
     cleanups.push(() => clearTimeout(turnTimer))
     // Erst wenn Schrift und Layout stehen: sonst folgt gleich eine zweite Größe.
     if (sizing.layoutWaitMs !== undefined) {
-      await calmLayout(sizing.layoutWaitMs)
-      if (unmounted) return
+      await waitForStableLayout(() => host.value, sizing.layoutWaitMs)
+      if (!currentMount()) return
       fit()
     }
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
-    resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
-    const result = await api.terminal.attach({ sessionId, size })
-    if (result.ok) await settleAttach(sessionId, result.attached)
+    resizes = resizeThrottle(
+      (next) => {
+        if (currentMount()) api.terminal.resize({ sessionId, size: next })
+      },
+      sizing.resizeIntervalMs,
+      size
+    )
+    const stillWanted = store.guardFocusOrder(focus.intent(true))
+    const result = await api.terminal.attach({ ...identity, size })
+    if (result.ok) await settleAttach(sessionId, result.attached, stillWanted)
     else attachFailed(sessionId, result.failure.message)
   } catch (error) {
     attachFailed(sessionId, errorText(error))
@@ -437,8 +408,8 @@ async function attach(): Promise<void> {
 
 /** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
 function attachFailed(sessionId: TerminalData['sessionId'], reason: string): void {
+  if (attachFollowUp('failed', !currentMount()) === 'nothing') return
   store.attachDone(turn)
-  if (attachFollowUp('failed', unmounted) === 'nothing') return
   setAttachState('ended')
   screen.dispose()
   const message = m().environment.terminal.openFailed(reason)
@@ -449,65 +420,15 @@ function attachFailed(sessionId: TerminalData['sessionId'], reason: string): voi
 
 /** Tastatur nur im Vollbild. */
 function activate(): void {
+  if (!currentMount() || !terminal.element) return
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
   if (!hasKeys.value) return terminal.blur()
-  // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
-  // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
-  const pane = props.target?.closest('.fullscreen')
-  if (pane?.contains(document.activeElement) && !document.activeElement?.closest('.start-steps')) return
-  // Wer in der Session-Suche der Seitenleiste tippt (Strg+F), behält sie: Ein Terminal, das eben
-  // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
-  // den Fokus vorher ab (SessionTree.vue).
-  if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!holdsKeys.value && !drag.pickerOpen) terminal.focus()
+  if (holdsFocus(props.target?.closest('.fullscreen'), '.start-steps')) return
+  if (!holdsKeys.value && !drag.pickerOpen && !overlays.covered) terminal.focus()
 }
-
-/**
- * Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an, unter Windows
- * auch Dateien und Ordner aus dem Explorer.
- */
-function takes(event: DragEvent): boolean {
-  return terminalTakesDrop(
-    { fullscreen: props.fullscreen, attachState: attachState.value, windowsDrops: !!keys },
-    event.dataTransfer
-  )
-}
-
-/** Erst das Abfangen erlaubt das Loslassen. */
-function dragOver(event: DragEvent): void {
-  if (!takes(event)) return
-  event.preventDefault()
-  event.dataTransfer!.dropEffect = 'copy'
-  dragOverTerminal.value = true
-}
-
-function dragLeave(event: DragEvent): void {
-  const surface = event.currentTarget
-  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
-    return
-  dragOverTerminal.value = false
-}
-
-/**
- * Fügt die Datei in die Eingabe der Session ein, ohne abzuschicken. Wie beim
- * Einfügen aus der Zwischenablage: So sieht claude den Text als Eingefügtes und
- * nicht als einzelne Tasten. Das Leerzeichen dahinter trennt, was folgt.
- */
-function drop(event: DragEvent): void {
-  dragOverTerminal.value = false
-  if (!takes(event)) return
-  event.preventDefault()
-  const transfer = event.dataTransfer
-  const text = droppedInput(droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
-  if (text) paste(text)
-}
-
-/** Die Pfade der gezogenen Dateien, erst auf Nachfrage gelesen. */
-const droppedFiles = (transfer: DataTransfer | null) =>
-  transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
 
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
@@ -521,44 +442,25 @@ function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element
 }
 
 onMounted(async () => {
-  const element = await openLive(activate)
-  if (!element) return
+  const element = await focus.open(openLive)
+  if (!element || !currentMount()) return
   terminal.onData(input)
   if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
   const fileLinkRegistration = terminal.registerLinkProvider(fileLinkProvider(fileLinks))
   cleanups.push(() => fileLinkRegistration.dispose())
-  cleanups.push(() => {
-    clearTimeout(fitTimer)
-    fits.dispose()
-    resizes?.dispose()
-  })
+  cleanups.push(() => resizes?.dispose())
   void attach()
 })
 
-// Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
-watch(
-  // Bei Dialogen ändert sich, ob das Terminal Tastaturfokus übernehmen darf.
-  [() => props.fullscreen, () => props.target, holdsKeys, () => drag.pickerOpen, hasKeys],
-  async () => {
-    await nextTick()
-    activate()
-  }
-)
-
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(
-  () => drag.dragging,
-  (dragging) => {
-    if (!dragging) dragOverTerminal.value = false
-  }
-)
 
 onUnmounted(() => {
   unmounted = true
+  store.connections.close(identity)
   // Mit dem Terminal endet sein `claude attach` (terminal/28).
-  store.detach(props.sessionId)
+  store.detach(identity.sessionId, identity.connection)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)
@@ -579,78 +481,19 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
-      <p v-if="pasteNotice" class="paste-notice" role="status">{{ m().environment.terminal.nothingToPaste }}</p>
-      <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
-        <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
-        <button v-if="fullscreen" type="button" class="button" @click="store.retryAttach(sessionId)">
-          {{ m().environment.terminal.reconnect }}
-        </button>
-      </div>
+      <TerminalPasteNotice v-if="pasteNotice" />
+      <TerminalLostBanner
+        v-if="(connectionLost || endedWith) && shown"
+        :message="connectionLost ? m().environment.terminal.connectionLost : endedWith!"
+        :fullscreen="fullscreen"
+        @reconnect="store.retryAttach(sessionId)"
+      />
     </div>
   </Teleport>
-  <Teleport to="body">
-    <p
-      v-if="linkTip"
-      class="link-tip"
-      role="tooltip"
-      :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }"
-    >
-      {{ linkTip.uri }}
-    </p>
-  </Teleport>
-  <!-- An body: Der Platz dieser Komponente kann unsichtbar sein, das Terminal wandert per Teleport. -->
-  <Teleport to="body">
-    <LinkQuestionDialog v-if="linkQuestion" :uri="linkQuestion.uri" :text="linkQuestion.text" @answer="answerLink" />
-  </Teleport>
+  <TerminalLinkLayer :tip="linkTip" :question="linkQuestion" @answer="answerLink" />
 </template>
 
 <style scoped>
-/* Über dem letzten Bild: Die Verbindung ist weg, die Session läuft weiter. */
-.lost {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  left: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-.lost p {
-  margin: 0;
-  font-size: var(--text-m);
-}
-
-.preview .lost {
-  padding: 6px 8px;
-}
-
-.preview .lost p {
-  font-size: var(--text-s);
-}
-
-/* Oben, damit er die Eingabezeile unten nicht verdeckt. */
-.paste-notice {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
-  max-width: calc(100% - 24px);
-  margin: 0;
-  padding: 6px 10px;
-  font-size: var(--text-m);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  pointer-events: none;
-}
-
 /* Lage, Abstand und Vorschau in der Kachel: `.terminal-surface` in styles/components.css. */
 
 /* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
@@ -671,22 +514,5 @@ onUnmounted(() => {
   .host :deep(.xterm .xterm-scrollable-element > .scrollbar) {
     transition: none;
   }
-}
-
-/* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
-.link-tip {
-  position: fixed;
-  -webkit-app-region: no-drag;
-  z-index: 20;
-  max-width: min(560px, calc(100vw - 24px));
-  margin: 0;
-  padding: 4px 8px;
-  color: var(--text);
-  font: var(--text-s) var(--mono);
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
 }
 </style>

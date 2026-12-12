@@ -3,9 +3,7 @@ import * as v from 'valibot'
 import { createAutopilotQuestions } from '@src/main/agent-inbox'
 import type { AutopilotQuestionSessions } from '@src/main/agent-inbox'
 import { answerInboxQuestion } from '@src/main/agent-inbox/question-actions'
-import { createInboxBackground } from '@src/main/adapters/claude-provider/inbox-background'
 import type { AutopilotQuestionRun, AutopilotQuestionRuns } from '@src/main/ports/autopilot-questions'
-import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { absolutePath } from '@src/shared/brands'
 import { attachIdFrom } from '@src/shared/claude/claude-cli'
 import { inboxSnapshotSchema, type InboxMessage, type InboxSnapshot } from '@src/shared/agent-inbox/model'
@@ -216,18 +214,4 @@ describe('Fragen aus einem bekannten Autopilot-Lauf', () => {
       scope.dispose()
     }
   })
-})
-
-it('übergibt eine mehrzeilige Antwort an die direkte Ersatz-CLI als genau ein Argument', async () => {
-  const print = vi.fn<NonNullable<ClaudeProcess['printClaude']>>(async (args, _options, output) => {
-    output(
-      args.includes('auth') ? JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }) : 'backgrounded · ' + attachId
-    )
-    return { exitCode: 0, stderr: '' }
-  })
-  const background = createInboxBackground(print, { available: async () => true, permissions: async () => ({}) })
-  const answer = '--etwas\nAntwort mit & und Leerzeichen'
-  expect(await background.resume(sessionId, root, answer)).toEqual({ value: { attachId, copy: false } })
-  expect(print.mock.calls.at(-1)?.[0].slice(-5)).toEqual(['--bg', '--resume', sessionId, '--', answer])
-  expect(print.mock.calls.at(-1)?.[1]).toMatchObject({ cwd: root, stdin: '' })
 })

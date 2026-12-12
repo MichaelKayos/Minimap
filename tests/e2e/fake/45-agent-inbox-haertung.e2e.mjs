@@ -58,11 +58,8 @@ nordlicht(({ openProject }) => {
       const queued = await files.message(pending, 'INBOX_REPLY')
       await waitForDelivery(queued, 'queued')
 
-      try {
-        await host.process.crashMain()
-      } finally {
-        await restartApp()
-      }
+      await host.process.crashMain()
+      await restartApp({ afterCrash: true })
       await openProject()
       await openInbox()
       const uncertain = await waitForDelivery(running, 'uncertain')

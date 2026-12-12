@@ -12,9 +12,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
-import AppIcon from '../ui/AppIcon.vue'
 import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from '../../workflow/assign-features'
-import AssignFeatureChoice from './AssignFeatureChoice.vue'
+import AssignFeatureGroup from './AssignFeatureGroup.vue'
 import './choice-list.css'
 import DialogCancelButton from './DialogCancelButton.vue'
 import { visibleFeatures } from '../../workflow/feature-list'
@@ -138,46 +137,16 @@ async function save(): Promise<void> {
         @keydown="fromSearch"
       />
       <div ref="list" class="choice-list scroll" role="group" :aria-label="words.list" @keydown="inList">
-        <template v-for="group in groups" :key="group.epic">
-          <div
-            v-if="!group.epic"
-            v-show="rows.get(group.epic)?.length"
-            class="choice-group-wrap"
-            role="group"
-            :aria-label="group.title"
-          >
-            <p class="choice-group">{{ group.title }} ({{ group.features.length }})</p>
-            <AssignFeatureChoice
-              v-for="feature in rows.get(group.epic)"
-              :key="feature.id"
-              :feature="feature"
-              :checked="checked.has(feature.id)"
-              @check="check(group, feature.id, $event)"
-            />
-          </div>
-          <details
-            v-else
-            v-show="rows.get(group.epic)?.length"
-            class="choice-group-wrap"
-            role="group"
-            :aria-label="words.inEpic(group.title)"
-            :open="isOpen(group)"
-            @toggle="toggleGroup(group, $event)"
-          >
-            <summary>
-              <AppIcon name="right" class="chev" />
-              {{ words.inEpic(group.title) }} ({{ group.features.length }})
-              <span class="switch-note">· {{ words.switchHint }}</span>
-            </summary>
-            <AssignFeatureChoice
-              v-for="feature in rows.get(group.epic)"
-              :key="feature.id"
-              :feature="feature"
-              :checked="checked.has(feature.id)"
-              @check="check(group, feature.id, $event)"
-            />
-          </details>
-        </template>
+        <AssignFeatureGroup
+          v-for="group in groups"
+          :key="group.epic"
+          :group="group"
+          :rows="rows.get(group.epic) ?? []"
+          :checked="checked"
+          :open="isOpen(group)"
+          @check="(id, on) => check(group, id, on)"
+          @toggle="toggleGroup(group, $event)"
+        />
         <p v-if="!shown" class="choice-empty">{{ words.noMatch }}</p>
       </div>
       <p class="assign-foot">
@@ -195,9 +164,3 @@ async function save(): Promise<void> {
     </template>
   </WorkflowDialog>
 </template>
-
-<style scoped>
-.switch-note {
-  font-weight: 400;
-}
-</style>

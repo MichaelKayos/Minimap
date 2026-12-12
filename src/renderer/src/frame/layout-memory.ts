@@ -146,6 +146,11 @@ export function storedPaneCount(stored: StoredLayout): number {
   return count(stored.root)
 }
 
+/** Welche Art von Referenz vor dem Wiederherstellen geklärt sein muss. */
+export function storedHas(node: StoredNode, kind: 'session' | 'shell'): boolean {
+  return node.kind === 'pane' ? node.content?.kind === kind : node.children.some((child) => storedHas(child, kind))
+}
+
 /**
  * Wie eine Session heute aufgeht: unter ihrer neuen ID, falls sie eine hat
  * (`replaces`), als Leseansicht, wenn sie nicht hier laufen kann

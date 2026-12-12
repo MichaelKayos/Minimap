@@ -1,0 +1,8 @@
+/* Karten der Epics: Abstand statt Trennlinien, wie die Liste der Features. */
+.card-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -7,7 +7,7 @@
  * werden, steht an seiner Stelle der Grund.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ticketAssetPath } from '../../../../shared/workflow/markdown'
+import { ticketAssetPath } from '../../../../shared/workflow/images'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { loadTicketImage, type LoadedTicketImage } from '../../workflow/workflow-images'

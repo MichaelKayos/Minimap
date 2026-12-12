@@ -3,7 +3,7 @@
  * Abschnitte mit Text oder Bild, nummerierte Schritte als Liste, verlinkte
  * Bilder neben dem Text statt als Markdown darin (workflow-board/42).
  */
-import { markdownImages } from '../../../shared/workflow/markdown'
+import { markdownImages } from '../../../shared/workflow/images'
 import type { Ticket } from '../../../shared/workflow/model'
 import { bugSectionKey } from '../../../shared/workflow/prompt'
 import { numberedSteps } from './workflow-notices'

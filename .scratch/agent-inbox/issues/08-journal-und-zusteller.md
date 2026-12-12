@@ -1,3 +1,7 @@
+---
+resolved_from: ready-for-agent
+---
+
 # 08: Journal und Zusteller mit Ersatz-Runtime
 
 **What to build:** Der Zusteller im Hauptprozess führt Zustellungen dauerhaft im Journal: Zustände, Routing, Grenzen, Pause, Neustart und Wiederholen, zunächst gegen eine deterministische Ersatz-Runtime.
@@ -6,7 +10,7 @@
 
 **Blocked by:** 03, 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07, MI-08, MI-09, MI-10.
 
@@ -18,7 +22,7 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 - [x] Grenzen der Kette (Aktivierungen, Weitergaben, Dauer, Turns gleichzeitig, Minuten je Turn) mit Startwerten aus §5.4, je Umgebung einstellbar; bei Erreichen *angehalten*, nur eine neue menschliche Nachricht setzt zurück. Wechselnde Agenten, neue Chats und Selbstadressierung umgehen sie nicht (MI-09, Q19).
 - [x] Pause verhindert neue Turns; Stoppen betrifft nur den gewählten Turn; ein unbestätigter Stopp erscheint nicht als *erledigt* (MI-10).
 - [x] Läuft, solange ein Fenster der Umgebung offen ist; ein beim Beenden abgebrochener Turn wird *unklar* und nie still wiederholt; „Erneut ausführen“ ist ein neuer Versuch derselben Zustellung (Q12, Q22, MI-08).
-- [ ] Unit-Tests für Zustände, Routing und Grenzen; Integrationstests mit Kill an jeder Persistenzgrenze; Stryker für Routing-, Grenz- und Dedupe-Regeln.
+- [x] Unit-Tests für Zustände, Routing und Grenzen; Integrationstests mit Kill an jeder Persistenzgrenze; Stryker für Routing-, Grenz- und Dedupe-Regeln.
 
 ## Comments
 
@@ -37,3 +41,9 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 - Wenn die App nach der Veröffentlichung einer Weitergabe vor dem Vormerken des Empfängers ausfällt, wird die bereits journalgebundene Datei beim Abgleich erkannt. Wiederherstellung der ursprünglichen Zustellung und Vormerkung der neuen Zustellung stehen in derselben Journalzeile. Der übrige Dateibestand bleibt Historie.
 
 - Fake-E2E für Neustart, Grenzen, Gruppenrunde und Stoppen sowie Journal- und Routingtests bestanden. Für drei ausgewählte Regeln wurden 13 Mutanten geprüft. Eine Prozess-Kill-Matrix für jede einzelne Persistenzgrenze steht aus.
+
+- Nachprüfung auf `cd76dd7d`: Die gezielten Inbox-Unit- und Komponententests (62 Tests) bestanden. Fake-E2E 45 (Wiederanlauf nach Hauptprozess-Absturz) bestand im isolierten Wiederholungslauf `run-oTSFo1`. Der erste Lauf `run-0W6dza` endete mit „Kein aktuelles Fenster“ und „Die App läuft nicht“, anschließend überschritt der Worker seine Beenden-Frist. In Fake-E2E 42 bestanden die Assertions für Senden, Wiederholen und Stoppen, der Lauf meldete anschließend „Worker teardown timeout of 45000ms exceeded“ (`run-p6KEsa`). Die Kill-Matrix für jede Persistenzgrenze steht aus. Die Abhängigkeiten 03 und 04 sind offen.
+
+- Nachprüfung: 21 Prozess-Kill-Integrationsfälle mit echtem Dateisystem und Ersatz-Runtime bestanden. Geprüft sind Vormerkung, Turn- und Freigabereservierung, Veröffentlichung von Antworten, Freigabefragen und Weitergaben, der Abschluss im Journal sowie abgeschnittene letzte Journalzeilen. Beim Neustart bleibt Historie ohne neue Zustellung, unklare Turns werden nicht wiederholt und bekannte Weitergaben werden genau einmal zugestellt. Die 13 Stryker-Mutanten sind im bisherigen Lauf belegt. Fake-E2E 42 für Senden, Wiederholen und Stoppen bestand im vollständigen isolierten Lauf `run-3BsMnH`. 04 ist geschlossen. Der offene Spike 03 sperrt das Schließen von 08.
+
+- Nachprüfung auf `427124dc`: Alle 21 Prozess-Kill-Fälle bestanden. Fake-E2E bestätigte Wiederanlauf, Zustellung, Wiederholung, Stopp, Kettenlimit und Branchwechsel (`run-n1VuMQ`). Der letzte offene Blocker 03 ist geschlossen.

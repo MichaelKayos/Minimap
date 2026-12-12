@@ -7,14 +7,20 @@ import { startNewDrag, startSessionDrag, startShellDrag } from '../../explorer/f
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import PickerCard from './PickerCard.vue'
-import { originWord, statusClass, sessionStatusWord, titleOf } from '../../sessions/status'
+import PickerPlacement from './PickerPlacement.vue'
+import PickerSessionGroup from './PickerSessionGroup.vue'
+import PickerShellGroup from './PickerShellGroup.vue'
+import { titleOf } from '../../sessions/status'
 import {
+  blockReason,
   cardTitle as titleFor,
   isNewBlocked,
   isUnavailable,
   openHereIds,
+  selectionLine,
   type NewKind,
-  type PickerChoice
+  type PickerChoice,
+  type PickerSessionRow
 } from '../../sessions/session-picker'
 import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -71,13 +77,18 @@ const selected = computed(() => {
 })
 const selectedShell = computed(() => (choice.value?.kind === 'shell' ? shells.byId(choice.value.id) : undefined))
 const shellRows = computed(() =>
-  (pickerKind.value === 'session' ? [] : shells.shells).map((shell) => ({
-    shell,
-    title: shells.titleOf(shell.id),
-    status: shellStateWord(shell, t.value.environment.shell),
-    folder: shells.folderOf(shell.id),
-    blocked: !fixed.value && !drag.shellAvailable(shell.id)
-  }))
+  (pickerKind.value === 'session' ? [] : shells.shells).map((shell) => {
+    const title = shells.titleOf(shell.id)
+    const blocked = !fixed.value && !drag.shellAvailable(shell.id)
+    return {
+      shell,
+      title,
+      cardTitle: blocked ? words.value.withReason(title, words.value.alreadyOpen) : title,
+      status: shellStateWord(shell, t.value.environment.shell),
+      folder: shells.folderOf(shell.id),
+      blocked
+    }
+  })
 )
 /** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
 const newCards = computed(() =>
@@ -107,12 +118,20 @@ const available = computed(() => [
     .filter(({ blocked }) => !blocked)
     .map(({ shell }): PickerChoice => ({ kind: 'shell', id: shell.id }))
 ])
+/** Die Karten der Sessions mit Titel und, wenn gesperrt, dem Grund. */
+const sessionRows = computed(() =>
+  ordered.value.map((session): PickerSessionRow => {
+    const state = { openHere: openHere.value.has(session.id), unavailable: unavailable(session) }
+    return { session, blocked: state.unavailable, reason: blockReason(state), title: cardTitle(session) }
+  })
+)
 const noItems = computed(() => into.value && !listedSessions.value.length && !shellRows.value.length)
 const nothingToChoose = computed(() => into.value && !available.value.length)
 const pressed = computed(() => {
   const next = choice.value
   return next && (next.kind === 'new' ? `new:${next.what}` : `${next.kind}:${next.id}`)
 })
+const hasGrid = computed(() => ordered.value.length > 0 || shellRows.value.length > 0 || noItems.value)
 const selectedTitle = computed(() => {
   if (chosenNew.value) return chosenNew.value.label
   if (selected.value) return titleOf(selected.value)
@@ -193,6 +212,17 @@ const sideChoices = computed(() =>
     word: t.value.environment.picker[word],
     name: t.value.environment.picker[name]
   }))
+)
+const selection = computed(() =>
+  selectionLine(
+    {
+      selectedTitle: selectedTitle.value,
+      cannotChoose: cannotChoose.value,
+      nothingToChoose: nothingToChoose.value,
+      noItems: noItems.value
+    },
+    words.value
+  )
 )
 /** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
 const cannotChoose = computed(() => {
@@ -283,88 +313,36 @@ onMounted(() => {
           <span class="title"><AppIcon :name="card.icon" /> {{ card.label }}</span>
         </PickerCard>
       </div>
-      <div v-if="ordered.length || shellRows.length || noItems" class="grid">
-        <section v-if="ordered.length" class="choice-group" aria-labelledby="picker-sessions">
-          <h2 id="picker-sessions">{{ t.sidebar.sessions }}</h2>
-          <div class="choice-list">
-            <PickerCard
-              v-for="session in ordered"
-              :key="session.id"
-              :class="statusClass(session.status)"
-              :data-session="session.id"
-              :disabled="unavailable(session)"
-              :pressed="pressed === `session:${session.id}`"
-              :title="cardTitle(session)"
-              @choose="select(session)"
-              @dragstart="dragStart($event, session)"
-              @dragend="drag.fileDragEnded()"
-            >
-              <span class="title">{{ titleOf(session) }}</span>
-              <span class="facts">
-                <span class="status-word">{{ sessionStatusWord(session.status) }}</span>
-                <span v-if="openHere.has(session.id)" class="reason">{{ words.alreadyOpen }}</span>
-                <span v-else-if="unavailable(session)" class="reason">{{ words.locationUnknown }}</span>
-                <span v-else>{{ originWord(session) }}</span>
-              </span>
-            </PickerCard>
-          </div>
-        </section>
-        <section v-if="shellRows.length" class="choice-group" aria-labelledby="picker-terminals">
-          <h2 id="picker-terminals">{{ t.sidebar.shells.group }}</h2>
-          <div class="choice-list">
-            <PickerCard
-              v-for="{ shell, title, status, folder, blocked } in shellRows"
-              :key="shell.id"
-              :data-shell="shell.id"
-              :disabled="blocked"
-              :pressed="pressed === `shell:${shell.id}`"
-              :title="blocked ? words.withReason(title, words.alreadyOpen) : title"
-              @choose="selectShell(shell)"
-              @dragstart="dragShellStart($event, shell)"
-              @dragend="drag.fileDragEnded()"
-            >
-              <span class="title">{{ title }}</span>
-              <span class="facts">
-                <span>{{ status }}</span>
-                <span v-if="blocked" class="reason">{{ words.alreadyOpen }}</span>
-                <span v-else-if="folder" class="folder truncate">{{ folder }}</span>
-              </span>
-            </PickerCard>
-          </div>
-        </section>
+      <div v-if="hasGrid" class="grid">
+        <PickerSessionGroup
+          v-if="sessionRows.length"
+          :rows="sessionRows"
+          :pressed="pressed"
+          @choose="select"
+          @dragstart="dragStart"
+          @dragend="drag.fileDragEnded()"
+        />
+        <PickerShellGroup
+          v-if="shellRows.length"
+          :rows="shellRows"
+          :pressed="pressed"
+          @choose="selectShell"
+          @dragstart="dragShellStart"
+          @dragend="drag.fileDragEnded()"
+        />
         <p v-if="noItems" class="empty">{{ words.none }}</p>
       </div>
-      <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
-      <div class="placement">
-        <p class="selection truncate" aria-live="polite" :title="selectedTitle">
-          <template v-if="!cannotChoose && selectedTitle">{{ words.selected(selectedTitle) }}</template>
-          <template v-else-if="nothingToChoose && !noItems">{{ words.noneAvailable }}</template>
-          <template v-else-if="!noItems">{{ words.chooseItem }}</template>
-        </p>
-        <button type="button" class="button quiet cancel" @click="dismiss">
-          {{ nothingToChoose ? words.close : words.cancel }} <kbd>Esc</kbd>
-        </button>
-        <template v-if="!nothingToChoose">
-          <button v-if="into" type="button" class="button primary" :disabled="cannotChoose" @click="chooseInto">
-            {{ t.environment.picker.openInto }}
-          </button>
-          <div v-else class="sides" role="group" :aria-label="t.environment.picker.sides">
-            <button
-              v-for="side in sideChoices"
-              :key="side.edge"
-              type="button"
-              class="button"
-              :data-edge="side.edge"
-              :aria-label="side.name"
-              :aria-keyshortcuts="side.key"
-              :disabled="cannotChoose"
-              @click="choose(side.edge)"
-            >
-              {{ side.word }} <kbd aria-hidden="true">{{ side.arrow }}</kbd>
-            </button>
-          </div>
-        </template>
-      </div>
+      <PickerPlacement
+        :selection="selection"
+        :selected-title="selectedTitle"
+        :nothing-to-choose="nothingToChoose"
+        :cannot-choose="cannotChoose"
+        :into="into"
+        :sides="sideChoices"
+        @dismiss="dismiss"
+        @into="chooseInto"
+        @choose="choose"
+      />
     </div>
   </div>
 </template>

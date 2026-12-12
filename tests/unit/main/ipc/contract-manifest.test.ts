@@ -44,8 +44,19 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       typeof schema === 'object' ? schema : undefined
 
     it('beschreibt app.set-layout mit optionalen freien Plätzen', () => {
-      const input = contractManifest()['app.set-layout']?.input
-      expect(input).toMatchObject({ anyOf: [layoutShape(), { type: 'null' }] })
+      const { input, output } = contractManifest()['app.set-layout'] ?? {}
+      const nullableLayout = { anyOf: [layoutShape(), { type: 'null' }] }
+      expect(input).toMatchObject({
+        anyOf: [
+          nullableLayout,
+          {
+            type: 'object',
+            required: ['layout', 'ifStored'],
+            properties: { layout: nullableLayout, ifStored: layoutShape() }
+          }
+        ]
+      })
+      expect(output).toMatchObject({ enum: ['stored', 'superseded', 'failed'] })
       expect(Object.values(input?.$defs ?? {})).toContainEqual(
         expect.objectContaining({
           oneOf: expect.arrayContaining([
@@ -59,8 +70,12 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
     })
 
     it('beschreibt app.layout mit der herkömmlichen Anordnung', () => {
-      expect(contractManifest()['app.layout']?.output?.anyOf?.[0]).toMatchObject({
-        properties: { layout: layoutShape() }
+      expect(contractManifest()['app.layout']?.output).toMatchObject({
+        anyOf: [
+          { type: 'null' },
+          { const: 'unavailable' },
+          { properties: { layout: layoutShape(), incomplete: { const: true } } }
+        ]
       })
     })
 

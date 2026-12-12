@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tests/e2e/tsconfig.e2e.json && vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.scripts.json",
     "format": "oxfmt src tests scripts \"*.{js,mjs,ts,json,jsonc}\"",
     "format:check": "oxfmt --check src tests scripts \"*.{js,mjs,ts,json,jsonc}\"",
-    "lint": "oxlint && eslint . --format ./scripts/quality/lint-formatter.mjs",
+    "lint": "oxlint && eslint .",
     "test": "vitest run --passWithNoTests --coverage",
     "test:watch": "vitest --project node --project dom --project ssr",
     "test:pty": "vitest run -c vitest.pty.config.ts",

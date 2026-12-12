@@ -10,38 +10,11 @@ import { timeOperation } from '../../../shared/util/timing'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { publish } from '../../page/publish'
+import type { WindowScopes } from '../../page/window-scope'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
-
-/**
- * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
- * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
- */
-export async function showTerminalElsewhere(
-  sessionId: SessionId,
-  asking: Page,
-  {
-    sessions,
-    registry,
-    terminals
-  }: {
-    sessions: Pick<Sessions, 'sessionInEnvironment'>
-    registry: TerminalDependencies['registry']
-    terminals: Pick<Terminals, 'terminalOwner'>
-  }
-): Promise<boolean> {
-  const owner = terminals.terminalOwner(sessionId)
-  if (!owner || owner.id === asking.id) return false
-  const environment = registry.environmentOf(asking)
-  if (!environment || !(await sessions.sessionInEnvironment(environment.path, sessionId))) return false
-  // Das Fenster kann beim Warten zugegangen sein.
-  if (owner.isDestroyed() || terminals.terminalOwner(sessionId)?.id !== owner.id) return false
-  registry.focusPage(owner.id)
-  publish(owner, terminal.show, sessionId)
-  return true
-}
+import { terminalWindowFocus } from './terminal-focus'
 
 /** Die Session läuft nicht im Hintergrund dieser Umgebung: Dieses Fenster hängt sie nicht an. */
 const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages().failures.common.notInBackground })
@@ -53,14 +26,15 @@ const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages()
  * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
  */
 function attach(
-  sessionId: SessionId,
-  size: TerminalSize,
+  { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: string },
   asking: Page,
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
+  if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
   const environmentOfAsking = () => (asking.isDestroyed() ? undefined : registry.environmentOf(asking))
   return terminals.attachSession(sessionId, size, asking, {
+    ...(connection !== undefined && { connection }),
     environment: environmentOfAsking()?.path,
     // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
     lookUp: async () =>
@@ -95,24 +69,36 @@ export interface TerminalDependencies {
   data: Pick<ClaudeData, 'liveJobAttachId'>
   sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'> &
     Partial<Pick<Sessions, 'isInboxSession'>>
-  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pages'>
+  scopes: Pick<WindowScopes, 'scopeOf'>
   /** Die Terminals und der Zugang zu den Sessions, einmal im Zusammenbau gebaut. */
   terminals: Pick<
     Terminals,
-    'attachSession' | 'terminalOwner' | 'writeTerminal' | 'resizeTerminal' | 'detachTerminal' | 'terminalScreenReceived'
+    | 'attachSession'
+    | 'terminalOwner'
+    | 'resumingWindow'
+    | 'writeTerminal'
+    | 'resizeTerminal'
+    | 'detachTerminal'
+    | 'terminalScreenReceived'
   >
   log: Logger
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
   const { terminals } = dependencies
+  const windowFocus = terminalWindowFocus(dependencies)
   return router.area(terminal, {
-    showElsewhere: (sessionId, sender) => showTerminalElsewhere(sessionId, sender, dependencies),
-    attach: ({ sessionId, size }, sender) =>
-      timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies)),
+    showElsewhere: (input, sender) =>
+      typeof input === 'string'
+        ? windowFocus.prepare(input, sender, false)
+        : windowFocus.prepare(input.sessionId, sender, input.includeResuming),
+    focusElsewhere: (permit, sender) => windowFocus.focus(permit, sender),
+    attach: (input, sender) => timeOperation('terminal:attach', () => attach(input, sender, dependencies)),
     write: ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender),
     resize: ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender),
-    detach: ({ sessionId, movedTo }, sender) => terminals.detachTerminal(sessionId, sender, movedTo),
+    detach: ({ sessionId, movedTo, connection }, sender) =>
+      terminals.detachTerminal(sessionId, sender, movedTo, connection),
     sendScreen: ({ requestId, screen }, sender) => terminals.terminalScreenReceived(requestId, screen, sender)
   })
 }

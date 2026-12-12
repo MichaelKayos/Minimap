@@ -113,6 +113,10 @@ describe('Claude-Turn mit Ersatz-CLI', () => {
     ])
   })
 
+  it('meldet eine Ablehnung mit HTTP 429 als Ratenlimit', async () => {
+    expect((await events({ prompt: 'RATENLIMIT' })).at(-1)).toEqual({ kind: 'failure', reason: 'rate-limited' })
+  })
+
   it('bestätigt den Abbruch erst nach dem Ende des Ersatzprozesses', async () => {
     expect(
       (
@@ -131,6 +135,14 @@ it('liest nur Freigaberegeln und verweigert umgedeutete oder verwaltete Regeln',
     await mkdir(managed)
     const settings = claudeTurnSettings({ claudeDir: () => home, managedSettingsDir: () => managed })
     expect(await settings.available()).toBe(true)
+    const cache = join(home, 'remote-settings.json')
+    await writeFile(cache, '{}')
+    expect(await settings.available()).toBe(true)
+    await writeFile(cache, JSON.stringify({ permissions: { deny: ['Bash'] } }))
+    expect(await settings.available()).toBe(false)
+    await writeFile(cache, '{')
+    expect(await settings.available()).toBe(false)
+    await writeFile(cache, '{}')
     const file = join(home, 'settings.json')
     const permissions = {
       allow: ['Read'],
