@@ -18,7 +18,7 @@ const t = computed(() => messages.value.nativeChat)
 const problem = computed(() => {
   const text = t.value
   if (props.disconnected) return text.error
-  if (!props.refused) return
+  if (!props.refused) return undefined
   if (props.reason === 'wrong-account' || props.reason === 'signed-out') return text.accountChanged
   if (props.reason === 'missing-folder') return text.folderMissing
   if (props.reason === 'session-not-found' || props.reason === 'wrong-session') return text.threadMissing

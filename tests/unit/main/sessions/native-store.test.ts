@@ -23,3 +23,32 @@ describe('Lokaler nativer Verlauf', () => {
     expect(saveNative({ update: () => {} }, [])).toEqual({ reason: 'unsupported-version' })
   })
 })
+it.each([1, 2])('verwirft über mehrere Aufträge eine rückläufige oder doppelte Sequenz %s', (sequence) => {
+  const sessionId = 'b26ed63f-8ae6-4daa-9320-9e234eacb754'
+  const snapshot = {
+    sessionId,
+    phase: 'free',
+    accountId: 'one',
+    providerId: 'codex',
+    threadId: sessionId,
+    sequence: 2,
+    lastRun: null
+  }
+  const turn = (commandId: string, sequence: number) => ({
+    commandId,
+    prompt: 'Text',
+    events: [{ sessionId, runId: commandId, kind: 'completed', sequence }]
+  })
+  const value = {
+    format: 1,
+    entries: [
+      {
+        environment: '/repo',
+        cwd: '/repo',
+        kind: 'native',
+        conversation: { snapshot, history: [turn('one', 2), turn('two', sequence)] }
+      }
+    ]
+  }
+  expect(nativeStore({ readChecked: () => ({ ok: true, value }) })).toEqual({ reason: 'corrupt' })
+})

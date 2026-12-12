@@ -17,13 +17,18 @@ type Registry = Map<SessionId, NativeConversation>
 // Ein gespeicherter Lauf beweist nach einem Neustart weder Erfolg noch eine aktuelle Freigabe.
 function restored(entry: NativeEntry) {
   const { snapshot } = entry.conversation
-  if (snapshot.phase !== 'active') return entry
-  const next = applyNativeEvent(snapshot, {
-    kind: 'connection-lost',
+  const last = entry.conversation.history.at(-1)
+  if (snapshot.phase !== 'active' && last?.events.length !== 0) return entry
+  const event = {
+    kind: 'connection-lost' as const,
     sessionId: snapshot.sessionId,
     sequence: snapshot.sequence + 1
-  })
-  if (!('reason' in next)) entry.conversation.snapshot = next
+  }
+  const next = applyNativeEvent(snapshot, event)
+  if (!('reason' in next)) {
+    last?.events.push(event)
+    entry.conversation.snapshot = next
+  }
   return entry
 }
 

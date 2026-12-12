@@ -8,6 +8,7 @@ import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-pro
 import type { Disposable } from '../ports/disposable'
 import type { NativeFolders } from '../ports/native-folders'
 import { workspaceFiles, prepareContext, type ContextFiles } from './native-context'
+import { previousCommand, refusedStart } from './native-commands'
 import { createReview } from './native-review'
 import type { NativeEntry } from './native-store'
 
@@ -49,6 +50,7 @@ export function createNativeConversation(
   let lease: Disposable | undefined
   let generation = 0
   let closing = false
+  let detaching: Promise<unknown> | undefined
   let finished: (() => void) | undefined
   const current = () => entry.conversation.snapshot
   function subscribe(listener: Listener, reset?: (state: NativeSnapshot) => void) {
@@ -90,7 +92,10 @@ export function createNativeConversation(
     const state = current()
     const event = { kind: 'connection-lost' as const, sessionId: state.sessionId, sequence: state.sequence + 1 }
     const next = applyNativeEvent(state, event)
-    if (!('reason' in next)) advance(event, next)
+    if ('reason' in next) return
+    generation++
+    advance(event, next)
+    detaching = bounded(provider.close(state.sessionId))
   }
 
   async function reconnect(before: Extract<NativeSnapshot, { phase: 'active' }>) {
@@ -166,7 +171,12 @@ export function createNativeConversation(
     }
   }
   async function skills(): Promise<NativeReply<string[]>> {
-    if (!attached || !provider.skills) return { reason: 'unsupported' }
+    if (!provider.skills) return { reason: 'unsupported' }
+    if (!attached) {
+      if (current().phase !== 'free') return { reason: 'connection-lost' }
+      const restored = await resume()
+      if ('reason' in restored) return restored
+    }
     const lease = await claim(false)
     if ('reason' in lease) return lease
     try {
@@ -188,6 +198,7 @@ export function createNativeConversation(
   }
 
   async function reconnectThread(): Promise<NativeReply<Conversation>> {
+    if (detaching) await detaching
     const before = current()
     const { providerId, accountId, threadId, sessionId, sequence, lastRun } = before
     if (providerId !== provider.id) return { reason: 'unsupported' }
@@ -231,8 +242,8 @@ export function createNativeConversation(
   }
 
   async function start(draft: NativeDraft): Promise<NativeReply<Conversation>> {
-    const { history } = entry.conversation
-    if (history.some((turn) => turn.commandId === draft.commandId)) return { value: entry.conversation }
+    const previous = previousCommand(entry, draft.commandId)
+    if (previous) return previous
     if (running() || binding || closing) return { reason: 'busy' }
     if (current().phase !== 'free') return { reason: 'connection-lost' }
     // Die Reservierung beginnt vor der ersten Prüfung der Laufzeit.
@@ -283,8 +294,13 @@ export function createNativeConversation(
       ...(context.value.length ? { contents: context.value } : {})
     })
     if ('reason' in result) {
-      if (current().phase === 'free') release()
-      return result
+      const refusal = refusedStart(entry, result.reason)
+      if (refusal.reason === 'unclear') lost()
+      else {
+        release()
+        save()
+      }
+      return refusal
     }
     return persist()
   }
@@ -360,9 +376,8 @@ export function createNativeConversation(
       await bounded(end)
     }
     if (running()) {
-      generation++
       lost()
-      await bounded(provider.close(state.sessionId))
+      await detaching
     }
     closing = false
   }
