@@ -1,5 +1,28 @@
 import { expect, test } from '@playwright/test'
 
+test('Die Auswahl folgt der Schreibmarke und lässt sich ohne Textverlust schließen', async ({ page }) => {
+  await page.goto('/?view=native&lang=en')
+  const field = page.getByRole('textbox', { name: 'Message' })
+  const list = page.getByRole('listbox')
+  await expect(page.getByRole('button', { name: 'Skills', exact: true })).toBeVisible()
+  await expect(page.locator('.native-options')).toBeVisible()
+  await field.fill('Read @src/')
+  await expect(list).toBeVisible()
+  await field.press('Home')
+  await expect(list).toHaveCount(0)
+  await expect(field).toHaveValue('Read @src/')
+  await field.fill('/rev')
+  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await page.getByRole('option', { name: 'README.md' }).click()
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await field.fill('Read @src/')
+  await page.getByRole('button', { name: 'Close picker' }).click()
+  await expect(list).toHaveCount(0)
+  await expect(field).toHaveValue('Read @src/')
+  await expect(field).toBeFocused()
+})
+
 test('Dateien und Skills bleiben bis zum Senden als einzelne Bezüge editierbar', async ({ page }) => {
   await page.goto('/?view=native')
   const field = page.getByRole('textbox', { name: 'Nachricht' })

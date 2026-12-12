@@ -87,7 +87,11 @@ const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 // Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
-const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(props.preset, input)
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(
+  props.preset,
+  input,
+  native
+)
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -196,6 +200,7 @@ function keydown(event: KeyboardEvent): void {
   <ModalDialog
     class="modal-dialog form-dialog new-session-dialog"
     aria-labelledby="new-session-title"
+    return-focus
     @close="$emit('cancel')"
     @keydown="keydown"
   >
@@ -228,14 +233,14 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption"
           >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <input v-model="input.name" type="text" autocomplete="off" />
+        <input v-model="input.name" :readonly="agent?.locked" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
         <span class="caption"
           >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
+        <textarea v-model="input.prompt" :readonly="agent?.locked" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
 
       <div v-if="linkField" class="field">
@@ -256,13 +261,16 @@ function keydown(event: KeyboardEvent): void {
       <h2>{{ t.sessionDialogs.newSession.native.options }}</h2>
       <label class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.native.kind }}</span>
-        <select v-model="kind" class="session-kind" :disabled="agent?.pending">
+        <select v-model="kind" class="session-kind" :disabled="agent?.locked">
           <option value="native">{{ t.sessionDialogs.newSession.native.native }}</option>
           <option value="terminal">{{ t.sessionDialogs.newSession.native.terminal }}</option>
         </select>
       </label>
-      <NewAgentOptions v-if="native" ref="agent" :initial-folder="preset?.worktree" />
+      <NewAgentOptions v-if="native" ref="agent" :initial-folder="worktreeChoice" />
       <template v-else>
+        <p v-if="startHint" class="hint" role="status">
+          {{ startHint }} · {{ t.sessionDialogs.newSession.native.alternative }}
+        </p>
         <NewSessionSummary
           v-if="preset?.ticket"
           v-model="optionsOpen"
@@ -306,7 +314,8 @@ function keydown(event: KeyboardEvent): void {
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
       <button type="button" class="button primary start" :disabled="startBlocked" :title="startHint" @click="submit">
-        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
+        {{ agent?.accepted ? t.sessionDialogs.newSession.native.openSession : t.sessionDialogs.newSession.start }}
+        <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>
   </ModalDialog>

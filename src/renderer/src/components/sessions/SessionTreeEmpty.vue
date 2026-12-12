@@ -2,15 +2,12 @@
 import { useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
-import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
 
 /** Der leere Session-Baum: ein Fehler beim Laden, keine Session zur Suche oder noch gar keine Session. */
 defineProps<{ query: string; searching: boolean }>()
 const emit = defineEmits<{ clear: []; 'new-session': [] }>()
 const store = useSessionsStore()
-/** Neue Session ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
-const startup = useStartupStore()
 const t = useMessages()
 /** Der Knopf eines leeren Baums („Neue Session“, „Suche leeren“). */
 const emptyAction = useTemplateRef<HTMLButtonElement>('emptyAction')
@@ -39,14 +36,7 @@ defineExpose({ focusAction })
   </div>
   <div v-else-if="store.sessions" class="empty">
     <p>{{ t.sidebar.empty }}</p>
-    <button
-      ref="emptyAction"
-      type="button"
-      class="button quiet"
-      :disabled="!!startup.sessionBlock"
-      :title="startup.sessionBlockText"
-      @click="emit('new-session')"
-    >
+    <button ref="emptyAction" type="button" class="button quiet" @click="emit('new-session')">
       <AppIcon name="plus" /> {{ t.sidebar.newSession }}
     </button>
   </div>

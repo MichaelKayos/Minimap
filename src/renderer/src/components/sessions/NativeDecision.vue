@@ -10,7 +10,7 @@ const store = useNativeDecisions()
 const t = useMessages()
 const active = computed(() => (props.snapshot.phase === 'active' ? props.snapshot : undefined))
 const request = computed(() => active.value?.pending[0])
-const binding = computed(() => JSON.stringify([active.value?.sessionId, active.value?.runId, request.value?.requestId]))
+const binding = computed(() => JSON.stringify([active.value?.sessionId, active.value?.runId, request.value]))
 const text = ref('')
 const card = useTemplateRef('card')
 const overlays = useOverlaysStore()
@@ -41,7 +41,7 @@ function ignoreRepeat(event: KeyboardEvent) {
 watch(
   binding,
   (_now, before, onCleanup) => {
-    if (before && !overlays.covered) card.value?.focus({ preventScroll: true })
+    if (before && !overlays.covered) card.value?.focus()
     const deadline = request.value?.deadline
     expired.value = deadline !== undefined && deadline <= Date.now()
     if (deadline !== undefined && !expired.value && deadline - Date.now() < 2147483647) {
@@ -79,6 +79,7 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
 <template>
   <section
     v-if="active && request"
+    :key="binding"
     ref="card"
     tabindex="-1"
     class="native-decision"
@@ -87,7 +88,7 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
     <strong>{{ t.nativeDecision[request.kind] }}</strong>
     <div class="folder">{{ active.config.cwd }}</div>
     <div>{{ details }}</div>
-    <pre>{{ request.subject }}</pre>
+    <pre tabindex="0">{{ request.subject }}</pre>
     <span v-if="!question">{{ t.nativeOptions.single }}</span>
     <select v-if="choices" v-model="text" :aria-label="t.nativeDecision.reply" :disabled="locked">
       <option disabled value="">{{ t.nativeOptions.choose }}</option>
@@ -100,7 +101,7 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
       :disabled="locked"
       maxlength="4096"
     />
-    <div class="actions" @keydown.enter.capture="ignoreRepeat">
+    <div class="actions" @keydown.enter.space.capture="ignoreRepeat">
       <span v-if="status" role="status">{{ status }}</span>
       <button class="button" type="button" :disabled="locked" @click="decide('deny')">
         {{ t.nativeDecision.deny }}
@@ -139,6 +140,11 @@ pre {
 }
 .folder {
   color: var(--muted);
+}
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
 }
 pre {
   margin: 0;

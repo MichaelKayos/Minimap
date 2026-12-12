@@ -28,7 +28,8 @@ function changeProfile(value: NativeDraft['options']['profile']) {
     <button
       type="button"
       class="button quiet selection"
-      :aria-label="t.selection + ' · ' + options.model"
+      :aria-label="t.selection + ' · ' + modelName"
+      :title="t.selection + ' · ' + modelName"
       aria-haspopup="dialog"
       @click="dialog = 'selection'"
     >
@@ -38,6 +39,7 @@ function changeProfile(value: NativeDraft['options']['profile']) {
       type="button"
       class="button quiet access"
       :aria-label="t.access + ' · ' + t.profiles[profile]"
+      :title="t.access + ' · ' + t.profiles[profile]"
       aria-haspopup="dialog"
       @click="dialog = 'access'"
     >
@@ -87,6 +89,15 @@ function changeProfile(value: NativeDraft['options']['profile']) {
   font-size: var(--text-m);
   color: var(--muted);
   min-height: 28px;
+}
+.native-options > .button::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
 }
 .selection {
   min-width: 0;

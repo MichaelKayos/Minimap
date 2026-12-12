@@ -79,8 +79,8 @@ defineExpose({
       <button
         type="button"
         class="icon-button create-session"
-        :aria-label="t.environment.common.newSession"
-        :title="t.environment.common.newSession"
+        :aria-label="t.sessionDialogs.newSession.native.newTerminalSession"
+        :title="t.sessionDialogs.newSession.native.newTerminalSession"
         :disabled="sidebar.starting"
         @click="sidebar.createSession()"
       >

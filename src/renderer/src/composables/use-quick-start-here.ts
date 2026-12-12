@@ -6,6 +6,9 @@
  */
 import { NO_WORKTREE } from '../sessions/worktree-choice'
 import { useViewStore } from '../stores/view'
+import { useSettingsStore } from '../stores/settings'
+import { useStartupStore } from '../stores/startup'
+import { useNewSessionStore } from '../stores/new-session'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
 
@@ -18,5 +21,15 @@ export function useQuickStartHere(): () => boolean {
   const mainView = useViewStore()
   const worktrees = useWorktreesStore()
   const state = useWorkflowStateStore()
-  return () => worktrees.quickStartIn(newSessionWorktreeOf(mainView.worktree), state.worktreeDefault)
+  const settings = useSettingsStore()
+  const startup = useStartupStore()
+  const sessions = useNewSessionStore()
+  return () => {
+    const worktree = newSessionWorktreeOf(mainView.worktree)
+    if (settings.values.preferredSessionKind === 'native' || startup.sessionBlock) {
+      sessions.openDialog(worktree === undefined ? undefined : { name: '', prompt: '', worktree })
+      return true
+    }
+    return worktrees.quickStartIn(worktree, state.worktreeDefault)
+  }
 }

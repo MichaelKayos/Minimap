@@ -1,17 +1,31 @@
 <script setup lang="ts">
 import { useNativeStart } from '../../composables/use-native-start'
 const props = defineProps<{ initialFolder?: string | undefined }>()
-const { words, ownsLogin, connection, models, model, folders, folder, status, pending, error, check, start, canStart } =
-  useNativeStart(props.initialFolder)
-defineExpose({ start, canStart, pending })
+const {
+  words,
+  ownsLogin,
+  connection,
+  models,
+  model,
+  folders,
+  folder,
+  status,
+  locked,
+  accepted,
+  error,
+  check,
+  start,
+  canStart
+} = useNativeStart(props.initialFolder)
+defineExpose({ start, canStart, locked, accepted })
 </script>
 <template>
   <div class="agent-options">
     <div class="access">
-      <div class="field">
+      <div class="provider-summary">
         <span class="caption">{{ words.provider }}</span>
         <strong>{{ words.codex }}</strong>
-        <span role="status">{{ status }}</span>
+        <span role="status" aria-atomic="true" :class="{ ready: connection === 'ready' }">{{ status }}</span>
       </div>
       <button v-if="connection === 'sign-in-required'" class="button sign-in" type="button" @click="check('signIn')">
         {{ words.signIn }}
@@ -26,18 +40,25 @@ defineExpose({ start, canStart, pending })
     <template v-if="connection === 'ready'">
       <label class="field">
         <span class="caption">{{ words.model }} · {{ words.readOnly }}</span>
-        <select v-model="model" :disabled="pending">
+        <select v-model="model" :disabled="locked">
           <option v-for="id in models" :key="id" :value="id">{{ id }}</option>
         </select>
       </label>
       <label class="field">
         <span class="caption">{{ words.folder }}</span>
-        <select v-model="folder" :disabled="pending">
+        <select
+          v-model="folder"
+          :disabled="locked"
+          :aria-invalid="!folder"
+          :aria-describedby="!folder ? 'missing-location' : undefined"
+        >
+          <option v-if="!folder" disabled value="">{{ words.chooseFolder }}</option>
           <option v-for="item in folders" :key="item.key" :value="item.key">
             {{ item.path }}{{ item.busy ? ' · ' + words.busy : '' }}
           </option>
         </select>
       </label>
+      <p v-if="!folder" id="missing-location" role="alert">{{ words.missingFolder }}</p>
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
   </div>
@@ -55,11 +76,23 @@ defineExpose({ start, canStart, pending })
   gap: 12px;
   flex-wrap: wrap;
 }
-.access .field {
+.provider-summary {
   flex: 1 1 230px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.provider-summary .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 [role='status'] {
   color: var(--muted);
+  font-size: var(--text-m);
+}
+.ready {
+  margin-left: auto;
 }
 [role='alert'] {
   color: var(--red);
@@ -74,8 +107,8 @@ select {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: end;
   }
-  .agent-options > :last-child,
-  .access:only-child {
+  .agent-options > [role='alert'],
+  .access {
     grid-column: 1/-1;
   }
 }

@@ -13,7 +13,8 @@ const notification = v.object({
 const response = v.object({ id: v.number(), result: v.optional(v.unknown()), error: v.optional(v.unknown()) })
 export type Message = v.InferOutput<typeof notification>
 type Response = NativeReply<unknown>
-type Observer = (message: Message | null) => void
+// Nur eine übernommene Anfrage darf auf die spätere Antwort des Laufs warten.
+export type Observer = (message: Message | null) => boolean | undefined
 const lost = { reason: 'connection-lost' } as const
 
 export function classify(error: unknown): NativeReason {
@@ -64,13 +65,17 @@ export function createRpc(pipe: Pipe, observe: Observer) {
       send({ id, method, params })
     })
   }
+  function reject(id: string | number) {
+    send({ id, error: { code: -32601, message: 'Unsupported' } })
+  }
   function receive(line: string) {
     if (closed) return
     try {
       const value: unknown = JSON.parse(line)
       const message = v.safeParse(notification, value)
       if (message.success) {
-        observe(message.output)
+        const handled = observe(message.output)
+        if (!handled && message.output.id !== undefined) reject(message.output.id)
         return
       }
       const result = v.parse(response, value)
@@ -83,6 +88,6 @@ export function createRpc(pipe: Pipe, observe: Observer) {
     }
   }
   pipe.listen(receive, close)
-  return { call, close, send }
+  return { call, close, send, reject }
 }
 export type Rpc = ReturnType<typeof createRpc>

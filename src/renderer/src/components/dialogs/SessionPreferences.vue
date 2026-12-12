@@ -15,11 +15,17 @@ function save() {
 }
 </script>
 <template>
-  <ModalDialog class="modal-dialog form-dialog preferences" aria-labelledby="preference-title" @close="emit('close')">
+  <ModalDialog
+    class="modal-dialog form-dialog preferences"
+    aria-labelledby="preference-title"
+    return-focus
+    @close="emit('close')"
+  >
     <header class="dialog-heading"><h1 id="preference-title">{{ words.settings }}</h1></header>
     <div class="field">
       <strong>{{ words.preference }}</strong>
       <SessionKindChoice v-model="draft" />
+      <small role="status">{{ draft === 'native' ? words.nativeDescription : words.terminalDescription }}</small>
       <small>{{ words.description }}</small>
     </div>
     <div class="actions">

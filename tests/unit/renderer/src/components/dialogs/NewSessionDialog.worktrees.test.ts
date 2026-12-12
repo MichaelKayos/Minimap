@@ -51,6 +51,20 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
     wrapper.unmount()
   })
 
+  it('entfernt die automatisch eingefügte Anleitung für einen neuen Worktree beim Wechsel zum Agenten', async () => {
+    const { wrapper } = await mountDialog(ticketPreset, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    const prompt = () => wrapper.get<HTMLTextAreaElement>('textarea').element.value
+    await choice(wrapper).setValue('new')
+    expect(prompt()).toContain('alpha-02')
+    await wrapper.get('select.session-kind').setValue('native')
+    expect(prompt()).toBe(ticketPreset.prompt)
+    await wrapper.get('select.session-kind').setValue('terminal')
+    expect(prompt()).toContain('alpha-02')
+    wrapper.unmount()
+  })
+
   it('warnt bei ungespeicherten Änderungen im Hauptordner und startet trotzdem', async () => {
     const { wrapper } = await mountDialog(undefined, {
       newSession: { worktreeForm: () => Promise.resolve({ ...worktreeForm, dirty: true }) }

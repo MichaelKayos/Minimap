@@ -7,6 +7,19 @@ import { createCodex } from '@src/main/adapters/codex/provider'
 import { open, config, bound, setup } from './test-server'
 const input = v.parse(nativeStart, { sessionId: open.sessionId, runId: 'one', prompt: 'Test', references: [], config })
 
+it('weist nicht zuordenbare Serveranfragen auch außerhalb eines Laufs zurück', async () => {
+  const { provider, emit, latest, events } = setup()
+  await provider.open(open, emit)
+  latest().send('unknown', {}, 11)
+  await provider.start(input)
+  latest().send('unknown', {}, 12)
+  latest().send('item/fileChange/requestApproval', { ...bound, turnId: 'other' }, 13)
+  latest().send('turn/completed', { ...bound, turn: { id: 'turn', status: 'completed' } }, 14)
+  for (const id of [11, 12, 13, 14])
+    expect(latest().sent).toContainEqual({ id, error: { code: -32601, message: 'Unsupported' } })
+  expect(events.map((event) => event.kind)).toEqual(['started', 'unknown-message'])
+})
+
 it('startet mit bestätigtem Anbieter, streamt und wartet nach dem Interrupt auf das Ende', async () => {
   const { provider, events, emit, latest } = setup()
   const result = await provider.open(open, emit)

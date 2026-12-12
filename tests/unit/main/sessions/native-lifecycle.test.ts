@@ -50,7 +50,7 @@ async function setup() {
 }
 afterEach(() => vi.useRealTimers())
 
-async function fileApproval() {
+async function fileApproval(deadline?: number) {
   const { provider, item, sessionId, draft, emit, folders, readText } = await setup()
   provider.capabilities = async () => ({
     value: {
@@ -76,12 +76,37 @@ async function fileApproval() {
       provenance: 'proposal'
     }
   })
-  emit({ ...run, sequence: 4, kind: 'requested', request: { ...request, kind: 'file' } })
+  emit({ ...run, sequence: 4, kind: 'requested', request: { ...request, kind: 'file', deadline } })
   const answer = vi.spyOn(provider, 'answer').mockResolvedValue({ value: true })
   const approve = () => item.answer({ ...run, ...request, decision: 'approve' })
   const end = () => emit({ ...run, sequence: 5, kind: 'interrupted' })
   return { approve, answer, folders, readText, end }
 }
+
+it('erteilt keine während der Prüfung abgelaufene Freigabe', async () => {
+  vi.useFakeTimers()
+  const deadline = Date.now() + 100
+  const { approve, answer, readText } = await fileApproval(deadline)
+  readText.mockImplementationOnce(async () => {
+    vi.setSystemTime(deadline)
+    return { text: 'alt', version: '1' }
+  })
+  expect(await approve()).toEqual({ reason: 'expired' })
+  expect(answer).not.toHaveBeenCalled()
+})
+
+it('übernimmt frühe Ereignisse der neuen Quelle erst nach bestätigter Wiederanbindung', async () => {
+  const { provider, item, send, sessionId, emit } = await setup()
+  const runId = await send()
+  provider.recover = async (snapshot, source) => {
+    source({ kind: 'interrupted', sessionId, runId, sequence: 3 })
+    expect(item.snapshot).toMatchObject({ control: 'reconnecting' })
+    return { value: snapshot }
+  }
+  emit({ kind: 'connection-lost', sessionId, sequence: 3 })
+  await vi.waitFor(() => expect(item.snapshot.phase).toBe('free'))
+  expect(item.snapshot.lastRun?.result.kind).toBe('interrupted')
+})
 
 it('erlaubt nach fehlender Ordnerbindung einen neuen Versuch und sendet die Freigabe nur einmal', async () => {
   const { approve, answer, folders, readText } = await fileApproval()

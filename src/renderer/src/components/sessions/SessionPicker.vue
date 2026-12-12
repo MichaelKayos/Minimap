@@ -89,13 +89,13 @@ const shellRows = computed(() =>
     }
   })
 )
-/** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
+/** Die beiden Karten für Neues, nur daneben; Die direkte Platzierung startet eine Terminal-Session. */
 const newCards = computed(() =>
   into.value
     ? []
     : (
         [
-          { what: 'session', icon: 'plus', label: t.value.environment.common.newSession },
+          { what: 'session', icon: 'plus', label: t.value.sessionDialogs.newSession.native.newTerminalSession },
           { what: 'shell', icon: 'terminal', label: t.value.environment.shell.newTerminal }
         ] as const
       ).map((card) => {

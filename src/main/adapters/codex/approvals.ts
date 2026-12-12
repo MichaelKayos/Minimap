@@ -56,7 +56,7 @@ export function approvals(input: NativeStart, rpc: Rpc, emit: Emit) {
     const isFile = method === 'item/fileChange/requestApproval'
     if (!isCommand && !isFile) {
       emit({ kind: 'unknown-message', interactive: true })
-      rpc.send({ id, error: { code: -32601, message: 'Unsupported' } })
+      rpc.reject(id)
       return
     }
     const action = params['itemId']

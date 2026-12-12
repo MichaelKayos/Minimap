@@ -502,7 +502,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
     followCommands({
       // Den Schnellstart übernimmt der Schalter „Worktree“ der freien Session, wenn er gilt (worktree-management/05).
       'new-session': () => {
-        if (settings.values.preferredSessionKind === 'native') return openDialog()
         if (!quickStartInWorktree?.()) void startNewSession()
       },
       'new-session-dialog': () => openDialog()

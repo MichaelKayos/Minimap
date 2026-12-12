@@ -25,7 +25,10 @@ const summary = computed(() => {
   const item = tool.value
   if (!item) return ''
   const label = item.action === 'file' ? origin.value : undefined
-  return [t.value.tool[item.action], item.target, label, t.value.activity[item.status]].filter(Boolean).join(' · ')
+  const exit = item.exitCode === undefined ? undefined : t.value.exit + ' ' + item.exitCode
+  return [t.value.tool[item.action], item.target, label, t.value.activity[item.status], exit]
+    .filter(Boolean)
+    .join(' · ')
 })
 const facts = computed(() => {
   const item = tool.value
@@ -34,8 +37,7 @@ const facts = computed(() => {
   const lines: string[] = []
   if (item.cwd) lines.push(item.cwd)
   if (item.change) lines.push(labels.review[item.change])
-  if (item.exitCode !== undefined) lines.push(labels.exit + ' ' + item.exitCode)
-  else if (item.action === 'command') lines.push(labels.review.unconfirmed)
+  if (item.action === 'command' && item.exitCode === undefined) lines.push(labels.review.unconfirmed)
   if (item.output?.truncated) lines.push(labels.truncated)
   return lines
 })
@@ -61,6 +63,9 @@ const notice = computed(() => {
 
     <template v-if="tool.diff">
       <p v-if="tool.action !== 'file'">{{ origin }}</p>
+      <p>{{ t.review.providerBase }} · {{ tool.diff.base ?? t.activity.unknown }}</p>
+      <p v-if="tool.diff.coverage === 'partial'">{{ t.review.partial }}</p>
+      <p v-else-if="tool.diff.coverage === 'unknown'">{{ t.review.unknownCoverage }}</p>
       <pre>{{ tool.diff.text }}</pre>
     </template>
   </details>
@@ -76,11 +81,13 @@ p {
 }
 summary {
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 summary:hover {
   color: var(--text);
 }
 pre {
+  user-select: text;
   overflow: auto;
   max-height: 14rem;
   padding: 10px 12px;

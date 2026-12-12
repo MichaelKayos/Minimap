@@ -24,7 +24,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
   let closed = false
   const server = runtime(backend, accountId, (message) => {
     if (!message) close('connection-lost')
-    else active?.receive(message)
+    else return active?.receive(message)
   })
 
   function close(kind: 'closed' | 'connection-lost') {

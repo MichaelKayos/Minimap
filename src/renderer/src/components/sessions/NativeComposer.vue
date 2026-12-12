@@ -26,11 +26,8 @@ const t = computed(() => messages.value.nativeReferences)
 const field = useTemplateRef('field')
 const pointerFocus = ref(false)
 const listId = useId()
-const { query, active, matches, loading, problem, open, update, choose, key, remove, drop } = useNativeReferences(
-  props,
-  draft,
-  field
-)
+const { query, active, matches, loading, problem, open, update, choose, key, remove, drop, dismiss, moved } =
+  useNativeReferences(props, draft, field)
 const waiting = computed(() => props.snapshot?.phase === 'active' && props.snapshot.pending.length > 0)
 const focus = () => field.value?.focus()
 defineExpose({ focus })
@@ -44,6 +41,11 @@ function enter(event: KeyboardEvent) {
   event.preventDefault()
   emit('submit')
 }
+function leave(event: FocusEvent) {
+  const form = event.currentTarget
+  if (form instanceof HTMLElement && event.relatedTarget instanceof Node && form.contains(event.relatedTarget)) return
+  dismiss()
+}
 function clearQuote() {
   draft.quote = ''
   focus()
@@ -54,7 +56,7 @@ function label(item: Draft['references'][number]) {
 }
 </script>
 <template>
-  <form @submit.prevent="emit('submit')" @dragover.prevent.stop @drop.prevent.stop="drop">
+  <form @submit.prevent="emit('submit')" @dragover.prevent.stop @drop.prevent.stop="drop" @focusout="leave">
     <NativeReferencePicker
       v-if="query"
       :tab="query.tab"
@@ -62,6 +64,10 @@ function label(item: Draft['references'][number]) {
       :active="active"
       :loading="loading"
       :list-id="listId"
+      @dismiss="
+        dismiss();
+        focus()
+      "
       @choose="choose"
       @open="open"
     />
@@ -93,13 +99,26 @@ function label(item: Draft['references'][number]) {
       @pointerdown="pointerFocus = true"
       @blur="pointerFocus = false"
       @keydown="enter"
+      @keyup="moved"
+      @click="moved"
+      @select="moved"
       @input="update"
       :aria-controls="query ? listId : undefined"
       :aria-activedescendant="matches.length ? listId + '-' + active : undefined"
     />
     <div class="actions">
-      <button type="button" class="button quiet add" :aria-label="t.add" @click="open('files')">+</button>
-      <button type="button" class="button quiet skills" @click="open('skills')">{{ t.skills }}</button>
+      <button
+        type="button"
+        class="button quiet add"
+        :aria-label="t.add"
+        :title="t.files + ' (@)'"
+        @click="open('files')"
+      >
+        +
+      </button>
+      <button type="button" class="button quiet skills" :title="t.skills + ' (/)'" @click="open('skills')">
+        {{ t.skills }}
+      </button>
       <NativeOptions
         v-if="snapshot && draft.options && capabilities"
         v-model="draft.options"
@@ -142,6 +161,10 @@ textarea {
   border: 0;
   font: inherit;
   line-height: 1.5;
+  field-sizing: content;
+  min-height: calc(2lh + 8px);
+  max-height: min(12lh, 24vh);
+  overflow-y: auto;
 }
 textarea::placeholder,
 .quote,
@@ -162,7 +185,7 @@ textarea::placeholder,
   flex-wrap: wrap;
 }
 .actions {
-  margin-top: 4px;
+  margin-top: 8px;
 }
 .quote span {
   flex: 1;

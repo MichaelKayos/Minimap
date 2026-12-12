@@ -3,6 +3,7 @@ export const nativeReferences = {
   files: 'Dateien',
   skills: 'Skills',
   add: 'Datei hinzufügen',
+  close: 'Auswahl schließen',
   empty: 'Keine Treffer',
   loading: 'Wird geladen …',
   remove: 'Bezug entfernen',

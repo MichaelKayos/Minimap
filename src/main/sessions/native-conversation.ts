@@ -101,14 +101,24 @@ export function createNativeConversation(
   async function reconnect(before: Extract<NativeSnapshot, { phase: 'active' }>) {
     const version = ++generation
     refresh({ ...before, control: 'reconnecting', pending: [] })
-    const restored = await recoverActive(provider, before, (event) => receive(event, version))
+    // Der Anbieter kann schon vor dem Nachweis das Ende des Laufs melden.
+    const queued: NativeEvent[] = []
+    let confirmed = false
+    const restored = await recoverActive(provider, before, (event) => {
+      if (version !== generation) return
+      if (confirmed) receive(event, version)
+      else if (queued.length < bufferSize) queued.push(event)
+      else lost()
+    })
     if (version !== generation || !attached) return
     if (!restored) {
       lost()
       return
     }
     answering.clear()
+    confirmed = true
     refresh(restored)
+    for (const event of queued.splice(0)) receive(event, version)
     changed(entry.environment)
   }
 
@@ -336,15 +346,10 @@ export function createNativeConversation(
       } finally {
         checkedFolder.value.dispose()
       }
-      const latest = entry.conversation.snapshot
-      if (
-        latest.phase !== 'active' ||
-        latest.control ||
-        latest.runId !== input.runId ||
-        !latest.pending.includes(pending)
-      ) {
+      const latest = checkedAnswer(current(), input)
+      if ('reason' in latest || latest.value !== pending) {
         answering.delete(input.requestId)
-        return { reason: 'wrong-request' }
+        return { reason: 'reason' in latest && latest.reason === 'expired' ? 'expired' : 'wrong-request' }
       }
     }
     return provider.answer(input)

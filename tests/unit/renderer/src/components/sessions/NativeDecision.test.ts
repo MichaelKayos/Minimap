@@ -43,3 +43,13 @@ it('nennt Ordner und Aktion, schickt die gebundene Freigabe einmal', async () =>
 it('bietet im Leseprofil keine Ausführung an', () => {
   expect(setup('read-only').wrapper.find('button.primary').exists()).toBe(false)
 })
+
+it('verhindert die automatische Wiederholung von Eingabe- und Leertaste', () => {
+  const { wrapper } = setup('approval')
+  const button = wrapper.get('button.primary')
+  for (const key of ['Enter', ' ']) {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, repeat: true, key })
+    button.element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  }
+})

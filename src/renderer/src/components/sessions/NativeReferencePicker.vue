@@ -3,24 +3,27 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { Tab } from '../../sessions/native-references'
 const props = defineProps<{ tab: Tab; matches: string[]; active: number; loading: boolean; listId: string }>()
-defineEmits<{ open: [tab: Tab]; choose: [index: number] }>()
+defineEmits<{ open: [tab: Tab]; choose: [index: number]; dismiss: [] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeReferences)
 const list = useTemplateRef('list')
 watch(
-  () => props.active,
-  (index) => list.value?.children[index]?.scrollIntoView?.({ block: 'nearest' }),
+  [() => props.active, () => props.matches],
+  ([index]) => list.value?.children[index]?.scrollIntoView?.({ block: 'nearest' }),
   { flush: 'post' }
 )
 </script>
 <template>
-  <section class="picker">
+  <section class="picker" @keydown.esc.stop.prevent="$emit('dismiss')">
     <div class="tabs">
       <button type="button" class="button quiet" :aria-pressed="tab === 'files'" @click="$emit('open', 'files')">
         {{ t.files }}
       </button>
       <button type="button" class="button quiet" :aria-pressed="tab === 'skills'" @click="$emit('open', 'skills')">
         {{ t.skills }}
+      </button>
+      <button class="button quiet close" type="button" :aria-label="t.close" :title="t.close" @click="$emit('dismiss')">
+        ×
       </button>
     </div>
     <p v-if="!matches.length" role="status">{{ loading ? t.loading : t.empty }}</p>
@@ -31,26 +34,43 @@ watch(
         :key="item"
         type="button"
         role="option"
+        :title="item"
         :aria-selected="active === index"
         class="button quiet"
         tabindex="-1"
         @pointerdown.prevent
         @click="$emit('choose', index)"
       >
+        <span class="prefix" aria-hidden="true">{{ tab === 'files' ? '@' : '/' }}</span>
         <span class="truncate">{{ item }}</span>
+        <span v-if="active === index" class="enter" aria-hidden="true">↵</span>
       </button>
     </div>
   </section>
 </template>
 <style scoped>
 .picker {
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 6px;
-  padding-bottom: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  margin-bottom: 10px;
+  padding: 4px;
 }
 .tabs {
   display: flex;
   gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+.close,
+.enter {
+  margin-left: auto;
+  color: var(--muted);
+}
+.prefix {
+  flex: none;
+  color: var(--muted);
 }
 [role='listbox'] {
   max-height: min(20vh, 170px);
@@ -65,10 +85,12 @@ watch(
   display: flex;
   justify-content: flex-start;
   width: 100%;
+  gap: 8px;
 }
-[aria-pressed='true'],
-[aria-selected='true'] {
+.picker .button[aria-pressed='true'],
+.picker .button[aria-selected='true'] {
   background: var(--selected);
+  color: var(--accent);
 }
 p {
   padding: 6px;

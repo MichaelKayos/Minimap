@@ -42,6 +42,11 @@ export function createTurn(
   }
   function processMessage(message: Message) {
     const { method, params, id } = message
+    if (id !== undefined) {
+      if (params['turnId'] !== turnId) rpc.reject(id)
+      else decisions.request(message)
+      return
+    }
     if (method === 'serverRequest/resolved') {
       decisions.resolve(params['requestId'])
       return
@@ -52,10 +57,6 @@ export function createTurn(
       return
     }
     if (params['turnId'] !== turnId) return
-    if (id !== undefined) {
-      decisions.request(message)
-      return
-    }
     observe(method, params)
   }
   function observe(method: string, params: Record<string, unknown>) {
@@ -84,6 +85,7 @@ export function createTurn(
     if (turnId) processMessage(message)
     else if (queued.length < 1000) queued.push(message)
     else rpc.close()
+    return true
   }
   async function start() {
     const { model, profile, effort, cwd } = input.config

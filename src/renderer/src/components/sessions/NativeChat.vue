@@ -77,6 +77,15 @@ function latest() {
   if (history.value) history.value.scrollTop = history.value.scrollHeight
   atEnd.value = true
 }
+// Auch beim Wachsen der Eingabe am Gesprächsende bleiben, sofern dort gelesen wird.
+watch(history, (element, _, cleanup) => {
+  if (!element || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(() => {
+    if (atEnd.value) latest()
+  })
+  observer.observe(element)
+  cleanup(() => observer.disconnect())
+})
 watch(
   [snapshot, texts],
   () => {
@@ -97,7 +106,7 @@ function quote(text: string) {
   >
     <header v-bind="handle">
       <h1 class="truncate" :title="title">{{ title }}</h1>
-      <span class="truncate">{{ messages.sessionDialogs.newSession.native.native }}</span>
+      <span class="kind">{{ messages.sessionDialogs.newSession.native.native }}</span>
       <span class="state" role="status" :class="statusClass(status)">{{
         status ? messages.status.session[status] : t.loading
       }}</span>
@@ -200,8 +209,6 @@ header {
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-header {
   flex: none;
   padding: 6px 12px;
   min-height: var(--header-height);
@@ -212,6 +219,16 @@ h1 {
   font-size: var(--text-base);
   font-weight: 650;
   margin: 0 auto 0 0;
+}
+.kind {
+  font-size: var(--text-m);
+  color: var(--muted);
+  white-space: nowrap;
+}
+@container (max-width:440px) {
+  .kind {
+    display: none;
+  }
 }
 .state {
   font-size: var(--text-m);
@@ -234,7 +251,7 @@ h1 {
 footer {
   flex: none;
   padding: 0 clamp(8px, 4cqi, 28px) 14px;
-  max-height: 60%;
+  max-height: 65%;
   overflow: auto;
 }
 .latest {

@@ -38,10 +38,10 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     try {
       const result = await (tab === 'files' ? api.native.files(props.sessionId) : api.native.skills(props.sessionId))
       list.value = 'value' in result ? result.value : undefined
-      if ('reason' in result) problem.value = 'unsupported'
+      if ('reason' in result && query.value?.tab === tab) problem.value = 'unsupported'
     } catch {
       list.value = undefined
-      problem.value = 'unsupported'
+      if (query.value?.tab === tab) problem.value = 'unsupported'
     } finally {
       pending.delete(tab)
     }
@@ -61,8 +61,16 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
   }
   function open(tab: Tab) {
     const at = field.value?.selectionStart ?? draft.text.length
-    show({ tab, filter: '', from: at, to: at })
+    const range = query.value
+    show({ tab, filter: '', from: range?.from ?? at, to: range?.to ?? at })
     field.value?.focus()
+  }
+  function dismiss() {
+    query.value = undefined
+  }
+  function moved() {
+    const el = field.value
+    if (el && query.value && (el.selectionStart !== query.value.to || el.selectionStart !== el.selectionEnd)) dismiss()
   }
   function update() {
     const el = field.value
@@ -77,6 +85,7 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     return addReference(draft.references, { kind: 'file', entry })
   }
   function choose(index: number) {
+    moved()
     const item = matches.value[index]
     const range = query.value
     if (!range || !item) return
@@ -141,5 +150,5 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     }
     for (const item of Array.from(data.files)) attach(item)
   }
-  return { query, active, matches, loading, problem, open, update, choose, key, remove, drop, show }
+  return { query, active, matches, loading, problem, open, update, choose, key, remove, drop, dismiss, moved }
 }

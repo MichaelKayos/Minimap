@@ -4,7 +4,7 @@ import type { NativeConnection, NativeCapabilities } from '../../../shared/sessi
 import type { NativeReply } from '../../ports/native-agent-provider'
 import type { CodexAccess } from './access'
 import type { Pipe } from './process'
-import { createRpc, type Message, type Rpc } from './rpc'
+import { createRpc, type Observer, type Rpc } from './rpc'
 import { capabilities } from './catalogue'
 
 type Server = { version: string; connect(account: string, token: string): Promise<Pipe> }
@@ -44,11 +44,7 @@ export async function status(backend: Backend, login?: () => boolean): Promise<N
 type State = { server: Server; token: string; account: string; models: string[] }
 type Refusal = { reason: NativeReason }
 type Instance = { rpc: Rpc; token: string; capabilities: NativeCapabilities }
-async function launch(
-  state: State,
-  backend: Backend,
-  observe: (message: Message | null) => void
-): Promise<Instance | Refusal> {
+async function launch(state: State, backend: Backend, observe: Observer): Promise<Instance | Refusal> {
   const { server, account, token, models } = state
   const pipe = await server.connect(account, token).catch(() => undefined)
   if (!pipe) return { reason: 'failed' } as const
@@ -96,7 +92,7 @@ export async function bind(rpc: Rpc, cwd: string, id?: string): Promise<NativeRe
   return { value: parsed.output.thread.id }
 }
 
-export function runtime(backend: Backend, account: string, observe: (message: Message | null) => void) {
+export function runtime(backend: Backend, account: string, observe: Observer) {
   let current: Instance | undefined
   let closed = false
   function close() {
@@ -119,7 +115,7 @@ export function runtime(backend: Backend, account: string, observe: (message: Me
         current.rpc.close()
         return
       }
-      if (current) observe(message)
+      return current && observe(message)
     })
     if ('reason' in next) return next
     if (closed) {

@@ -5,6 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { nativeReview } from '@src/shared/sessions/native-review'
 import { nativeSessionId as sessionId } from '@src/shared/sessions/native-values'
 import NativeReview from '@src/renderer/src/components/sessions/NativeReview.vue'
+import { lineTop } from '@src/renderer/src/preview/line-target'
 const id = parse(sessionId, '027b2e9a-bffc-4d8c-89e2-10665685212b')
 function setup() {
   const value = parse(nativeReview, {
@@ -54,4 +55,35 @@ it('lässt einen Anbieterpatch nicht als lokalen Stand markieren', async () => {
   await wrapper.get('button.patch').trigger('click')
   expect(wrapper.find('button.reference').exists()).toBe(false)
   expect(wrapper.find('button.mark').exists()).toBe(false)
+})
+
+it('markiert die angeklickte Zeile und lässt keine unsichtbare Zeile nach dem letzten Umbruch zu', async () => {
+  const { wrapper, review, value } = setup()
+  await flushPromises()
+  review.mockResolvedValue({ value: { ...value, source: value.source + '\n' } })
+  await wrapper.get('button.refresh').trigger('click')
+  await flushPromises()
+  await wrapper.get('pre.code').trigger('click', { clientY: lineTop(2) + 1 })
+  expect(wrapper.get('input').element.value).toBe('2')
+  expect(wrapper.get('.highlighted').attributes('style')).toContain('--selected-top: ' + lineTop(2) + 'px')
+  await wrapper.get('input').setValue('3')
+  expect(wrapper.get('input').attributes('max')).toBe('2')
+  expect(wrapper.find('.highlighted').exists()).toBe(false)
+  expect(wrapper.get('button.reference').attributes()).toHaveProperty('disabled')
+})
+
+it('erklärt den leeren Vergleich und erlaubt das Zurücknehmen der Prüfung', async () => {
+  const { wrapper, review, value } = setup()
+  await flushPromises()
+  review.mockResolvedValue({ value: { ...value, diff: '' } })
+  await wrapper.get('button.refresh').trigger('click')
+  await flushPromises()
+  await wrapper.get('button.diff').trigger('click')
+  expect(wrapper.get('[role=status]').text()).toContain('Keine Änderungen')
+  expect(wrapper.find('button.reference').exists()).toBe(false)
+  const mark = wrapper.get('button.mark')
+  await mark.trigger('click')
+  expect(mark.attributes('aria-pressed')).toBe('true')
+  await mark.trigger('click')
+  expect(mark.attributes('aria-pressed')).toBe('false')
 })

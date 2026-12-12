@@ -3,6 +3,7 @@ import type { NativeReason } from '../../../shared/sessions/native-values'
 import type { NativeConnection } from '../../../shared/sessions/native-provider'
 import type { Session } from '../../../shared/session'
 import { useNativeStartStore } from '../stores/native-start'
+import { NO_WORKTREE } from '../sessions/worktree-choice'
 import { api } from '../app/api'
 import { useMessages } from './use-i18n'
 
@@ -20,13 +21,16 @@ export function useNativeStart(initialFolder: string | undefined) {
   const folders = ref<Folder[]>([])
   const folder = ref('')
   const pending = ref(false)
+  const accepted = ref(false)
+  const locked = computed(() => pending.value || accepted.value)
   const error = ref('')
   let generation = 0
-  type Opened = { folder: string; id: Session['id']; commandId?: string; accepted?: boolean }
+  type Opened = { folder: string; id: Session['id']; commandId?: string }
   let opened: Opened | undefined
   const reason = ref<NativeReason>()
   function explanation(reason: NativeReason | undefined) {
     const labels = words.value
+    if (reason === 'missing-folder') return labels.folderUnavailable
     if (reason === 'not-entitled') return labels.noAccess
     if (reason === 'rate-limited') return labels.quota
     if (reason === 'expired') return labels.expired
@@ -60,16 +64,21 @@ export function useNativeStart(initialFolder: string | undefined) {
     const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
     if (current !== generation) return
     if ('reason' in available || 'reason' in locations || !available.value.profiles.includes('read-only')) {
-      if ('reason' in available) reason.value = available.reason
       connection.value = 'unavailable'
+      if ('reason' in available) report(available.reason)
+      else if ('reason' in locations) report(locations.reason)
       return
     }
     models.value = available.value.models.map((item) => item.id)
     folders.value = locations.value
     if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
-    const selected = folders.value.find((item) => item.key === folder.value || item.path === initialFolder)
-    folder.value = selected?.key ?? folders.value[0]?.key ?? ''
-    connection.value = folder.value && model.value ? 'ready' : 'unavailable'
+    folder.value = selectedFolder()?.key ?? ''
+    connection.value = folders.value.length && model.value ? 'ready' : 'unavailable'
+  }
+  function selectedFolder() {
+    if (folder.value) return folders.value.find((item) => item.key === folder.value)
+    if (!initialFolder || initialFolder === NO_WORKTREE) return folders.value[0]
+    return folders.value.find((item) => item.path === initialFolder)
   }
 
   async function check(method: 'connection' | 'signIn' | 'cancelSignIn' = 'connection') {
@@ -96,15 +105,24 @@ export function useNativeStart(initialFolder: string | undefined) {
     }
   }
 
+  function report(failure: NativeReason) {
+    if (['revoked', 'expired', 'not-entitled', 'signed-out', 'wrong-account'].includes(failure)) {
+      opened = undefined
+      reason.value = failure
+      connection.value = 'sign-in-required'
+    } else if (connection.value !== 'ready' || failure === 'missing-folder') {
+      reason.value = failure
+      connection.value = 'unavailable'
+    } else error.value = explanation(failure) ?? words.value.startFailed
+  }
   async function send(item: Opened, prompt: string) {
     item.commandId ??= crypto.randomUUID()
     const result = await actions.start(item.id, item.commandId, prompt, model.value)
     if ('reason' in result) {
       if (result.reason !== 'unclear') delete item.commandId
-      error.value = explanation(result.reason) ?? words.value.startFailed
+      report(result.reason)
       return false
     }
-    item.accepted = true
     return true
   }
   async function prepare(name: string, prompt: string) {
@@ -112,26 +130,33 @@ export function useNativeStart(initialFolder: string | undefined) {
     if (opened?.folder !== key) {
       opened = undefined
       const reply = await actions.open(key)
-      if ('reason' in reply) return undefined
+      if ('reason' in reply) {
+        report(reply.reason)
+        return undefined
+      }
       opened = { folder: key, id: reply.value.snapshot.sessionId }
     }
     const sessionId = opened.id
-    if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined
-    if (prompt && !opened.accepted && !(await send(opened, prompt))) return undefined
+    if (!accepted.value) {
+      if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined
+      if (prompt && !(await send(opened, prompt))) return undefined
+      accepted.value = true
+    }
     const list = await api.native.overview()
     return list.sessions.find((item) => item.id === sessionId)
   }
 
+  const startFailure = computed(() => (accepted.value ? words.value.overviewFailed : words.value.startFailed))
   async function start(name: string, prompt: string): Promise<Session | undefined> {
     if (!canStart.value) return
     pending.value = true
     error.value = ''
     try {
       const item = await prepare(name.trim(), prompt.trim())
-      if (!item && !error.value) error.value = words.value.startFailed
+      if (!item && !error.value && connection.value === 'ready') error.value = startFailure.value
       return item
     } catch {
-      error.value = words.value.startFailed
+      error.value = startFailure.value
       return undefined
     } finally {
       pending.value = false
@@ -141,7 +166,7 @@ export function useNativeStart(initialFolder: string | undefined) {
   onMounted(() => void check())
   onBeforeUnmount(() => {
     generation++
-    if (ownsLogin.value) void actions.connect('cancelSignIn')
+    if (ownsLogin.value) void actions.connect('cancelSignIn').catch(() => undefined)
   })
   return {
     words,
@@ -152,7 +177,8 @@ export function useNativeStart(initialFolder: string | undefined) {
     folders,
     folder,
     status,
-    pending,
+    locked,
+    accepted,
     error,
     check,
     start,

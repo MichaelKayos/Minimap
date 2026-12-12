@@ -6,7 +6,8 @@ import type { NativeDraft } from '../../../../shared/contract/native'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useDomEvent } from '../../composables/use-dom-event'
-import { lineTop, placementOf } from '../../preview/line-target'
+import { lineCount } from '../../preview/line-count'
+import { CODE_LINE_HEIGHT, CODE_PADDING_TOP, lineTop } from '../../preview/line-target'
 import { useNativeReviews } from '../../stores/native-reviews'
 import FilePreviewCode from '../preview/FilePreviewCode.vue'
 
@@ -30,7 +31,12 @@ const revision = computed(() =>
 )
 const check = computed(() => store.checked.get(key.value))
 const stale = computed(() => !!check.value && check.value !== revision.value)
-const canReview = computed(() => !!text.value && side.value !== 'patch' && !!review.value?.version)
+const canReview = computed(() => text.value != null && side.value !== 'patch' && !!review.value?.version)
+const count = computed(() => lineCount(text.value ?? ''))
+const validLine = computed(() => Number.isInteger(line.value) && line.value >= 1 && line.value <= count.value)
+const highlight = computed(() =>
+  canReview.value && validLine.value ? { '--selected-top': lineTop(line.value) + 'px' } : undefined
+)
 const basis = computed(() => {
   const data = review.value
   if (!data) return ''
@@ -48,7 +54,7 @@ const modes = computed(() =>
 const scroll = useTemplateRef('scroll')
 const back = useTemplateRef('back')
 const selected = computed(() => {
-  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return undefined
+  if (!text.value || !validLine.value) return undefined
   const value = text.value.split('\n')[line.value - 1]
   if (value !== undefined && value.length <= 4096) return value
   return undefined
@@ -70,9 +76,19 @@ async function refresh() {
   }
 }
 function select() {
-  if (!scroll.value || selected.value === undefined) return
-  const spot = placementOf(text.value ?? '', { line: line.value })
-  scroll.value.scrollTop = Math.max(0, lineTop(spot.line) - scroll.value.clientHeight / 4)
+  if (!scroll.value || !validLine.value) return
+  scroll.value.scrollTop = Math.max(0, lineTop(line.value) - scroll.value.clientHeight / 4)
+}
+function pickLine(event: MouseEvent) {
+  const pane = scroll.value
+  if (!pane || !canReview.value || window.getSelection()?.isCollapsed === false) return
+  const y = event.clientY - pane.getBoundingClientRect().top - pane.clientTop + pane.scrollTop
+  const number = Math.floor((y - CODE_PADDING_TOP) / CODE_LINE_HEIGHT) + 1
+  if (number >= 1 && number <= count.value) line.value = number
+}
+function toggleCheck() {
+  if (check.value === revision.value) store.checked.delete(key.value)
+  else store.checked.set(key.value, revision.value)
 }
 function reference() {
   const data = review.value
@@ -106,7 +122,8 @@ useDomEvent('window', 'focus', () => void refresh())
       <strong>{{ review?.entry }}</strong>
       <button class="button refresh" type="button" :disabled="loading" @click="refresh">{{ t.refresh }}</button>
     </div>
-    <p v-if="failed" role="alert">{{ t.unavailable }}</p>
+    <p v-if="loading && !review" role="status">{{ t.loading }}</p>
+    <p v-else-if="failed" role="alert">{{ t.unavailable }}</p>
     <template v-else-if="review">
       <p>{{ review.cwd }}</p>
       <div class="bar">
@@ -123,32 +140,48 @@ useDomEvent('window', 'focus', () => void refresh())
         </button>
       </div>
       <p>{{ basis }}</p>
-      <div v-if="text != null" ref="scroll" class="scroll" tabindex="0">
-        <FilePreviewCode :text="text" :html="undefined" :editable="false" />
+      <p v-if="text === ''" role="status">{{ side === 'diff' ? t.unchanged : t.empty }}</p>
+      <div v-else-if="text" ref="scroll" class="scroll" tabindex="0" @click="pickLine">
+        <FilePreviewCode
+          :class="{ highlighted: !!highlight }"
+          :style="highlight"
+          :text="text"
+          :html="undefined"
+          :editable="false"
+        />
       </div>
       <div v-if="canReview" class="bar">
-        <label
+        <label v-if="count"
           >{{ t.line }}
           <input
             v-model.number="line"
             type="number"
             min="1"
-            :max="text?.split('\n').length"
+            :max="count"
+            :aria-invalid="!validLine"
             @change="select"
             @keydown.enter.prevent="select"
         /></label>
-        <button class="button reference" type="button" :disabled="selected === undefined" @click="reference">
+        <button
+          v-if="count"
+          class="button reference"
+          type="button"
+          :disabled="loading || selected === undefined"
+          @click="reference"
+        >
           {{ t.reference }}
         </button>
         <button
           class="button mark"
           type="button"
           :aria-pressed="check === revision"
-          @click="store.checked.set(key, revision)"
+          :disabled="loading"
+          @click="toggleCheck"
         >
           {{ check === revision ? t.checked : t.mark }}
         </button>
         <span v-if="stale" role="status">{{ t.stale }}</span>
+        <span v-if="validLine && selected === undefined" role="status">{{ t.longLine }}</span>
       </div>
     </template>
   </aside>
@@ -199,10 +232,19 @@ p {
   border-radius: var(--radius-m);
 }
 .scroll :deep(.numbered) {
+  position: relative;
   display: flex;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
+}
+.scroll :deep(.highlighted::after) {
+  content: '';
+  position: absolute;
+  inset: var(--selected-top) 0 auto;
+  height: var(--code-line);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
 }
 input {
   width: 7ch;

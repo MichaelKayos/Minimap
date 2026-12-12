@@ -44,15 +44,14 @@ const workflowState = useWorkflowStateStore()
 const worktrees = useWorktreesStore()
 /** Der Schalter der freien Session: ohne Ticket und Feature. */
 const freeSession = {}
-/** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
+/** Ohne Claude Code führt die Karte zur Wahl der Session-Art. */
 const startup = useStartupStore()
 const settings = useSettingsStore()
 const agent = computed(() => settings.values.preferredSessionKind === 'native')
 const t = useMessages()
 
-/** Aus: Claude Code ist nicht bereit, oder der Worktree der Ansicht fehlt oder nimmt keine Session. */
+/** Aus: Der Worktree der Ansicht fehlt oder nimmt keine Session. */
 const disabled = computed(() => {
-  if (!agent.value && startup.sessionBlock) return true
   if (props.worktree === undefined || props.worktree === NO_WORKTREE) return false
   const state = worktrees.worktrees.find(({ path }) => path === props.worktree)?.state
   return state?.kind === 'missing' || !worktrees.offers.startIn
@@ -70,7 +69,7 @@ function openDialog(prompt?: string): void {
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey || agent.value) return openDialog()
+  if (event.altKey || agent.value || startup.sessionBlock) return openDialog()
   // Im Worktree der Ansicht, oder mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (05).
   if (worktrees.quickStartIn(props.worktree, workflowState.config?.worktreeDefault ?? false)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
@@ -134,12 +133,7 @@ onBeforeUnmount(() => stopChoices?.())
     />
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button
-        type="button"
-        class="button quiet new-options"
-        :disabled="disabled && !startup.claudeUnavailable"
-        @click="openDialog()"
-      >
+      <button type="button" class="button quiet new-options" :disabled="disabled" @click="openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton
@@ -161,7 +155,11 @@ onBeforeUnmount(() => stopChoices?.())
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
-      {{ t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')) }}
+      {{
+        agent || startup.sessionBlock
+          ? t.sessionDialogs.newSession.native.kind
+          : t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
+      }}
     </span>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { ClaudeStatus } from '@src/shared/claude-check'
 import { de } from '@src/shared/i18n/de'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -24,16 +25,17 @@ const mountCard = (status: ClaudeStatus = failed, props: { worktree?: string } =
   })
 
 describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
-  it('ist aus, wenn Claude Code nicht verfügbar ist, und sagt das (Wort und Tooltip)', async () => {
+  it('öffnet bei fehlendem Claude Code die Wahl der Session-Art', async () => {
     const { wrapper, api } = mountCard()
     useStartupStore().follow()
     await flushPromises()
     expect(wrapper.get('.claude-unavailable').text()).toBe(de.environment.background.claudeUnavailable)
     const button = wrapper.get('button.new-session')
-    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('disabled')).toBeUndefined()
     expect(button.attributes('title')).toBe(de.environment.background.claudeUnavailable)
     expect(wrapper.get('button.new-options').attributes('disabled')).toBeUndefined()
     await button.trigger('click')
+    expect(useDialogsStore().open?.kind).toBe('new-session')
     expect(api.newSession.start).not.toHaveBeenCalled()
   })
 
@@ -50,7 +52,7 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
     expect(useViewStore().contentOf(useViewStore().activePane)).toEqual({ kind: 'shell', shell: '1' })
   })
 
-  it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {
+  it('öffnet bereits vor der ersten Antwort die Optionen', async () => {
     const { wrapper } = mountWithApp(NewSessionCard, {
       stubs: { TemplateSplitButton: true },
       api: {
@@ -60,17 +62,17 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
     })
     useStartupStore().follow()
     await flushPromises()
-    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('button.new-session').attributes('title')).toBe(de.environment.background.claudePending)
   })
 
-  it('ist aus, solange Claude Code geprüft wird, und sagt das', async () => {
+  it('bleibt während der Claude-Prüfung erreichbar', async () => {
     const { wrapper, api } = mountCard({ state: 'checking' })
     useStartupStore().follow()
     await flushPromises()
     expect(wrapper.get('.claude-pending').text()).toBe(de.environment.background.claude)
-    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeUndefined()
     api.emit('app.claudeStatusChanged', { state: 'ok' })
     await flushPromises()
     expect(wrapper.find('.claude-pending').exists()).toBe(false)
