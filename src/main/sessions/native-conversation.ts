@@ -212,6 +212,9 @@ export class NativeConversation {
     const pending = state.pending.find((item) => item.requestId === input.requestId)
     if (!pending || pending.actionId !== input.actionId || pending.subject !== input.subject)
       return { reason: 'wrong-request' }
+    if (pending.deadline !== undefined && pending.deadline <= Date.now()) return { reason: 'expired' }
+    if (input.decision === 'reply' && pending.choices && !pending.choices.includes(input.text))
+      return { reason: 'invalid-input' }
     if (input.decision === 'approve' && (state.config.profile !== 'approval' || pending.kind === 'question'))
       return { reason: 'unsupported' }
     if (input.decision === 'reply' && pending.kind !== 'question') return { reason: 'unsupported' }
