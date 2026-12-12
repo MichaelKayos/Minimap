@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { SessionId } from '../../../../shared/brands'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
@@ -14,6 +14,8 @@ import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import NativeDecision from './NativeDecision.vue'
 import NativeActivity from './NativeActivity.vue'
+import NativeReview from './NativeReview.vue'
+import type { NativeDraft } from '../../../../shared/contract/native'
 
 const props = defineProps<{ sessionId: SessionId; title: string; pane?: PaneId }>()
 const messages = useMessages()
@@ -25,6 +27,20 @@ const { snapshot, draft, status, rows, texts, disconnected, refused, canSend, bu
   useNativeChat(props.sessionId)
 const field = useTemplateRef('field')
 const history = useTemplateRef('history')
+const reviewing = ref<number>()
+let returnTo: HTMLElement | undefined
+function inspect(sequence: number, trigger: HTMLElement) {
+  returnTo = trigger
+  reviewing.value = sequence
+}
+async function leaveReview(line?: NativeDraft['references'][number]) {
+  if (line && draft.references.length < 49) draft.references.push(line)
+  reviewing.value = undefined
+  await nextTick()
+  if (line) field.value?.focus()
+  else if (returnTo?.isConnected) returnTo.focus()
+  else history.value?.focus()
+}
 const atEnd = ref(true)
 const copied = ref<string>()
 const copyFailed = ref(false)
@@ -62,7 +78,7 @@ async function copy(id: string, text: string) {
 }
 </script>
 <template>
-  <section class="native-chat">
+  <section class="native-chat" :class="{ inspecting: reviewing !== undefined }">
     <header v-bind="handle">
       <h1 class="truncate" :title="title">{{ title }}</h1>
       <span class="state" role="status" :class="statusClass(status)">{{
@@ -75,7 +91,7 @@ async function copy(id: string, text: string) {
       <div class="column transcript">
         <p v-if="!rows.length && status === 'free'" class="empty">{{ t.empty }}</p>
         <template v-for="row in rows" :key="row.id">
-          <NativeActivity v-if="row.kind === 'event'" :event="row.event" />
+          <NativeActivity v-if="row.kind === 'event'" :event="row.event" @review="inspect" />
           <article
             v-else-if="texts.has(row.id)"
             :class="row.kind"
@@ -133,6 +149,14 @@ async function copy(id: string, text: string) {
         </form>
       </div>
     </footer>
+    <NativeReview
+      v-if="reviewing !== undefined"
+      :key="reviewing"
+      :session-id="sessionId"
+      :sequence="reviewing"
+      @close="leaveReview()"
+      @reference="leaveReview"
+    />
   </section>
 </template>
 <style scoped>
@@ -141,6 +165,39 @@ async function copy(id: string, text: string) {
   flex-direction: column;
   min-width: 0;
   container-type: inline-size;
+  position: relative;
+}
+.native-chat.inspecting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.inspecting header,
+.inspecting .history,
+.inspecting footer {
+  grid-column: 1;
+}
+.inspecting footer {
+  max-height: 45vh;
+}
+.inspecting .review {
+  grid-column: 2;
+  grid-row: 1/4;
+}
+@container (max-width:750px) {
+  .inspecting .review {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .inspecting header,
+  .inspecting .history,
+  .inspecting footer {
+    grid-column: 1/3;
+    visibility: hidden;
+  }
 }
 header,
 .actions,
