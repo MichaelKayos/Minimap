@@ -11,10 +11,9 @@ import type { Draft } from '../stores/native-chat'
 
 interface Input {
   sessionId: SessionId
-  draft: Draft
   capabilities: NativeCapabilities | undefined
 }
-export function useNativeReferences(props: Input, field: Readonly<Ref<HTMLTextAreaElement | null>>) {
+export function useNativeReferences(props: Input, draft: Draft, field: Readonly<Ref<HTMLTextAreaElement | null>>) {
   const query = ref<Query>()
   const files = shallowRef<string[]>()
   const skills = shallowRef<string[]>()
@@ -33,7 +32,7 @@ export function useNativeReferences(props: Input, field: Readonly<Ref<HTMLTextAr
     if (list.value || pending.has(tab)) return
     pending.add(tab)
     try {
-      const result = await api.native[tab](props.sessionId)
+      const result = await (tab === 'files' ? api.native.files(props.sessionId) : api.native.skills(props.sessionId))
       list.value = 'value' in result ? result.value : []
       if ('reason' in result) problem.value = 'unsupported'
     } catch {
@@ -57,7 +56,7 @@ export function useNativeReferences(props: Input, field: Readonly<Ref<HTMLTextAr
     void load(value.tab)
   }
   function open(tab: Tab) {
-    const at = field.value?.selectionStart ?? props.draft.text.length
+    const at = field.value?.selectionStart ?? draft.text.length
     show({ tab, filter: '', from: at, to: at })
     field.value?.focus()
   }
@@ -71,13 +70,12 @@ export function useNativeReferences(props: Input, field: Readonly<Ref<HTMLTextAr
       problem.value = 'outside'
       return false
     }
-    return addReference(props.draft.references, { kind: 'file', entry })
+    return addReference(draft.references, { kind: 'file', entry })
   }
   function choose(index: number) {
     const item = matches.value[index]
     const range = query.value
     if (!range || !item) return
-    const draft = props.draft
     const added = range.tab === 'files' ? file(item) : addReference(draft.references, { kind: 'skill', id: item })
     if (!added) {
       problem.value ??= 'limit'
@@ -103,9 +101,8 @@ export function useNativeReferences(props: Input, field: Readonly<Ref<HTMLTextAr
     }
   }
   function remove(index: number) {
-    const [item] = props.draft.references.splice(index, 1)
-    if (item?.kind === 'attachment')
-      props.draft.attachments = props.draft.attachments.filter((entry) => entry.name !== item.name)
+    const [item] = draft.references.splice(index, 1)
+    if (item?.kind === 'attachment') draft.attachments = draft.attachments.filter((entry) => entry.name !== item.name)
   }
   function attach(item: File) {
     const { attachments, references } = props.draft

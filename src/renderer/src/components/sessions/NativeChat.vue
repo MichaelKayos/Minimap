@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { SessionId } from '../../../../shared/brands'
 import type { PaneId } from '../../../../shared/pane'
-import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeChat } from '../../composables/use-native-chat'
 import { usePaneHandle } from '../../composables/use-pane-handle'
@@ -18,7 +17,7 @@ import NativeComposer from './NativeComposer.vue'
 import { addReference } from '../../sessions/native-references'
 import { useDragStore } from '../../stores/drag'
 import SplitSessionButton from './SplitSessionButton.vue'
-import NativeActivity from './NativeActivity.vue'
+import NativeTranscript from './NativeTranscript.vue'
 import NativeReview from './NativeReview.vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
 
@@ -69,8 +68,6 @@ async function leaveReview(line?: NativeDraft['references'][number]) {
   else history.value?.focus()
 }
 const atEnd = ref(true)
-const copied = ref<string>()
-const copyFailed = ref(false)
 function scroll() {
   if (history.value) atEnd.value = isAtEnd(history.value)
 }
@@ -90,15 +87,6 @@ function quote(text: string) {
   draft.quote = text.slice(0, 4096)
   field.value?.focus()
 }
-async function copy(id: string, text: string) {
-  copied.value = undefined
-  try {
-    copyFailed.value = !(await api.clipboard.writeText(text)).ok
-    if (!copyFailed.value) copied.value = id
-  } catch {
-    copyFailed.value = true
-  }
-}
 </script>
 <template>
   <section
@@ -117,25 +105,14 @@ async function copy(id: string, text: string) {
       <PaneCloseButton :pane="pane" :show-close="view.isSplit" @close="terminals.closePane(pane)" />
     </header>
     <div ref="history" class="history" tabindex="0" role="region" :aria-label="t.history" @scroll="scroll">
-      <div class="column transcript">
-        <p v-if="!rows.length && status === 'free'" class="empty">{{ t.empty }}</p>
-        <template v-for="row in rows" :key="row.id">
-          <NativeActivity v-if="row.kind === 'event'" :event="row.event" @review="inspect" />
-          <article
-            v-else-if="texts.has(row.id)"
-            :class="row.kind"
-            :aria-label="row.kind === 'user' ? t.you : snapshot?.providerId"
-          >
-            <p dir="auto">{{ texts.get(row.id) }}</p>
-            <div class="tools">
-              <button class="button quiet" type="button" @click="copy(row.id, texts.get(row.id) ?? '')">
-                {{ copied === row.id ? t.copied : t.copy }}
-              </button>
-              <button class="button quiet" type="button" @click="quote(texts.get(row.id) ?? '')">{{ t.reply }}</button>
-            </div>
-          </article>
-        </template>
-      </div>
+      <NativeTranscript
+        :rows="rows"
+        :texts="texts"
+        :ready="status === 'free'"
+        :provider="snapshot?.providerId"
+        @quote="quote"
+        @review="inspect"
+      />
     </div>
     <footer>
       <div class="column">
@@ -144,7 +121,6 @@ async function copy(id: string, text: string) {
           {{ problem }}
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
-        <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
         <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
           {{ messages.sessionDialogs.resume.resume }}
         </button>
@@ -156,7 +132,6 @@ async function copy(id: string, text: string) {
           ref="field"
           :session-id="sessionId"
           :snapshot="snapshot"
-          :draft="draft"
           :capabilities="capabilities"
           :can-send="canSend"
           :busy="busy"
@@ -216,8 +191,7 @@ async function copy(id: string, text: string) {
   }
 }
 header,
-.notice,
-.tools {
+.notice {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -252,57 +226,6 @@ h1 {
   margin-inline: auto;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.transcript {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-article {
-  min-width: 0;
-  max-width: 68ch;
-  line-height: 1.65;
-  font-size: var(--text-base);
-}
-p {
-  white-space: pre-wrap;
-  margin: 0;
-}
-.empty {
-  text-align: center;
-  color: var(--muted);
-}
-.user {
-  align-self: flex-end;
-  max-width: min(91%, 57ch);
-}
-.user p {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-.user .tools {
-  justify-content: flex-end;
-}
-.tools {
-  transition: opacity 140ms ease;
-  gap: 2px;
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tools {
-    transition: none;
-  }
-}
-article:is(:hover, :focus-within) .tools {
-  opacity: 1;
-}
-.tools .button {
-  min-height: 28px;
-  padding: 3px 6px;
-  font-size: var(--text-s);
-  color: var(--muted);
 }
 footer {
   flex: none;

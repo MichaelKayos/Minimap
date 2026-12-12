@@ -144,6 +144,10 @@ export function useNativeChat(sessionId: SessionId) {
       !contextProblem.value && (requested.profile === 'approval' || requested.profile !== confirmed)
     if (profileRefused.value && draft.options === requested) requested.profile = confirmed
   }
+  function submitted(text: string, quote: string) {
+    if (draft.text === text) draft.text = ''
+    if (draft.quote === quote) draft.quote = ''
+  }
   async function submit() {
     if (!canSend.value || !draft.options) return
     busy.value = true
@@ -169,8 +173,7 @@ export function useNativeChat(sessionId: SessionId) {
       draft.attachments = draft.attachments.filter((file) => !files.includes(file))
       draft.references = draft.references.filter((item) => !references.includes(item))
       feed.reset(result.value)
-      if (draft.text === text) draft.text = ''
-      if (draft.quote === quote) draft.quote = ''
+      submitted(text, quote)
     } catch {
       feed.disconnected.value = true
     } finally {

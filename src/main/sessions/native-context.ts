@@ -3,12 +3,23 @@ import { ROOT_ENTRY, childEntry, type AbsolutePath, type EntryPath } from '../..
 import { maxContextBytes } from '../../shared/sessions/native-context'
 import { relativePath } from '../../shared/workflow/paths'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
-import type { EnvironmentFiles } from '../ports/environment-files'
+import type { EnvironmentFiles, FolderEntry } from '../ports/environment-files'
 
 type Ref = NativeDraft['references'][number]
 type Checked = { index: number; text: string }
 type Valid = (reference: Extract<Ref, { kind: 'review-line' }>) => Promise<boolean>
 export type ContextFiles = Pick<EnvironmentFiles, 'readText'> & Partial<Pick<EnvironmentFiles, 'list'>>
+
+const ignored = ['.git', 'node_modules']
+function collect(folder: EntryPath, items: FolderEntry[], folders: EntryPath[], value: EntryPath[]) {
+  for (const item of items) {
+    const path = childEntry(folder, item.name)
+    if (!path || path.length > 4096 || ignored.includes(item.name)) continue
+    if (item.kind === 'file') value.push(path)
+    if (item.kind === 'folder' && folders.length < 1000) folders.push(path)
+    if (value.length >= 10000) return
+  }
+}
 
 export async function workspaceFiles(cwd: AbsolutePath, files?: ContextFiles): Promise<NativeReply<EntryPath[]>> {
   if (!files?.list) return { reason: 'unavailable' }
@@ -20,13 +31,8 @@ export async function workspaceFiles(cwd: AbsolutePath, files?: ContextFiles): P
       if (folder === ROOT_ENTRY) return { reason: 'missing-folder' }
       continue
     }
-    for (const item of list) {
-      const path = childEntry(folder, item.name)
-      if (!path || path.length > 4096 || item.name === '.git' || item.name === 'node_modules') continue
-      if (item.kind === 'file') value.push(path)
-      if (item.kind === 'folder' && folders.length < 1000) folders.push(path)
-      if (value.length >= 10000) return { value }
-    }
+    collect(folder, list, folders, value)
+    if (value.length >= 10000) break
   }
   return { value }
 }
@@ -62,6 +68,22 @@ async function permitted(provider: NativeAgentProvider, refs: Ref[]) {
   })
 }
 
+async function resolveContext(
+  ref: Ref,
+  cwd: AbsolutePath,
+  files: ContextFiles | undefined,
+  external: Map<string, string>,
+  valid: Valid
+): Promise<NativeReply<string | undefined>> {
+  if (ref.kind === 'review-line' && !(await valid(ref))) return { reason: 'invalid-input' }
+  if (ref.kind === 'file' || ref.kind === 'lines') return fileContent(cwd, files, ref)
+  if (ref.kind !== 'attachment') return { value: undefined }
+  const text = external.get(ref.name)
+  if (text === undefined || text.includes('\0')) return { reason: 'invalid' }
+  external.delete(ref.name)
+  return { value: text }
+}
+
 export async function prepareContext(
   provider: NativeAgentProvider,
   cwd: AbsolutePath,
@@ -75,20 +97,11 @@ export async function prepareContext(
   const value: Checked[] = []
   let bytes = 0
   for (const [index, ref] of refs.entries()) {
-    if (ref.kind === 'review-line' && !(await valid(ref))) return { reason: 'invalid-input' }
-    if (ref.kind === 'file' || ref.kind === 'lines') {
-      const read = await fileContent(cwd, files, ref)
-      if ('reason' in read) return read
-      value.push({ index, text: read.value })
-      bytes += Buffer.byteLength(read.value)
-    }
-    if (ref.kind === 'attachment') {
-      const text = external.get(ref.name)
-      if (text === undefined || text.includes('\0')) return { reason: 'invalid' }
-      external.delete(ref.name)
-      value.push({ index, text })
-      bytes += Buffer.byteLength(text)
-    }
+    const read = await resolveContext(ref, cwd, files, external, valid)
+    if ('reason' in read) return read
+    if (read.value === undefined) continue
+    value.push({ index, text: read.value })
+    bytes += Buffer.byteLength(read.value)
     if (bytes > maxContextBytes) return { reason: 'invalid' }
   }
   if (external.size) return { reason: 'invalid' }
