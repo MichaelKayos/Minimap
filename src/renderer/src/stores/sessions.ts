@@ -38,7 +38,9 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   let terminalRows: Session[] | undefined
   let nativeRows: Session[] | undefined
+  const loadingLists = ref(false)
   function combine() {
+    loadingLists.value = !nativeRows || (!terminalRows && !failure.value)
     if (!nativeRows || (!terminalRows && !nativeRows.length)) return
     sessions.value = [...nativeRows, ...(terminalRows ?? [])]
   }
@@ -47,23 +49,34 @@ export const useSessionsStore = defineStore('sessions', () => {
     combine()
   }
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
-  const follow = followOnce(() => [
-    followValue(api.native.onOverviewChanged, api.native.overview, (list) => applyNative(list.sessions), {
-      revision: (list) => list.revision,
-      onError: () => applyNative([])
-    }),
-    followValue(
-      api.sessions.onChanged,
-      api.sessions.list,
-      (list) => {
-        terminalRows = list.sessions
-        combine()
-        failure.value = undefined
-      },
-      // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
-      { revision: (list) => list.revision, onError: (error) => (failure.value = readableError(error)) }
-    )
-  ])
+  const follow = followOnce(() => {
+    loadingLists.value = true
+    nativeRows = undefined
+    terminalRows = undefined
+    return [
+      followValue(api.native.onOverviewChanged, api.native.overview, (list) => applyNative(list.sessions), {
+        revision: (list) => list.revision,
+        onError: () => applyNative([])
+      }),
+      followValue(
+        api.sessions.onChanged,
+        api.sessions.list,
+        (list) => {
+          terminalRows = list.sessions
+          combine()
+          failure.value = undefined
+        },
+        // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
+        {
+          revision: (list) => list.revision,
+          onError: (error) => {
+            failure.value = readableError(error)
+            combine()
+          }
+        }
+      )
+    ]
+  })
 
   /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
   function archive(sessionId: SessionId): ReturnType<typeof api.sessions.archive> {
@@ -85,5 +98,5 @@ export const useSessionsStore = defineStore('sessions', () => {
     return api.sessions.rename(request)
   }
 
-  return { sessions, inRaster, ended, archived, failure, follow, archive, rename }
+  return { sessions, loadingLists, inRaster, ended, archived, failure, follow, archive, rename }
 })

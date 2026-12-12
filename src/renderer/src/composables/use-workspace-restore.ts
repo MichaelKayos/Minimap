@@ -14,14 +14,17 @@ export function useWorkspaceSessionList(): (needed: boolean, signal?: AbortSigna
   return async (needed, signal) => {
     if (!needed) return []
     if (signal?.aborted) return undefined
-    if (!sessions.sessions && !sessions.failure) {
+    const waiting = () => sessions.loadingLists || (!sessions.sessions && !sessions.failure)
+    if (waiting()) {
       await new Promise<void>((resolve) => {
         const finish = (): void => {
           stop()
           signal?.removeEventListener('abort', finish)
           resolve()
         }
-        const stop = watch([() => sessions.sessions, () => sessions.failure], finish)
+        const stop = watch(waiting, (pending) => {
+          if (!pending) finish()
+        })
         signal?.addEventListener('abort', finish, { once: true })
       })
     }
