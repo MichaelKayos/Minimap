@@ -22,9 +22,10 @@ Vorschlag aus terminal/30: Linux zeichnet Kacheln wie Windows im DOM (`terminalD
 
 - [ ] Mit 20 Sessions unter Linux bekommt jede PTY dieselbe Spaltenzahl, auch nach einer Änderung der Fenstergröße (E2E-Fall, der auf `onContextLoss` oder die Warnung wartet statt fest zu pausieren).
 - [ ] ADR 0003 nennt die Entscheidung für Linux; macOS steht als offene Frage darin.
-- [ ] Der Kommentar „bis zum nächsten Vollbild“ in `TerminalPane.vue` stimmt mit dem Verhalten (in terminal/30 bezweifelt).
+- [ ] Der Kommentar „bis zum nächsten Vollbild“ bei `onContextLoss` in [`use-xterm.ts`](../../../src/renderer/src/composables/use-xterm.ts) stimmt mit dem Verhalten (in terminal/30 bezweifelt).
 
 ## Comments
 
 - 2026-12-10, angelegt aus der Messung in terminal/30 (Politur, Abschluss Welle 1).
 - 2026-12-10, wohl auch unter macOS: CI-Lauf 48430841478 (PR 20, Commit `82069c59`, macOS-Runner) scheiterte im E2E-Fall „misst das Raster mit zwanzig Sessions bei 1920 × 1080 und 1200 × 800“ mit `small.shownColumns` 78 statt mindestens 80. Die schmalste Kachel zeigt weniger Spalten. Das passt zu einer Kachel, die nach dem Verlust ihres Kontexts im DOM mit breiteren Zellen zeichnet. Ob der Kontext wirklich verloren ging, zeigt das Protokoll nicht. Davor war derselbe Fall unter macOS mehrfach grün, er wackelt also je nach Zeitpunkt.
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): [`terminalDrawingFor`](../../../src/renderer/src/terminal/terminal-look.ts) aktiviert WebGL weiterhin unter Linux und macOS. Der Kommentar zum Kontextverlust steht seit der Auslagerung in `use-xterm.ts`. Die Messung nach Kontextverlust bleibt offen.

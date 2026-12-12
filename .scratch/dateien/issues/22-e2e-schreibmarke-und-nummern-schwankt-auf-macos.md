@@ -29,3 +29,4 @@ Der E2E-Fall „hält die Schreibmarke beim Tippen im sichtbaren Teil und die Nu
 ## Comments
 
 - Gesehen am 6. Dezember 2026 im erneuten Lauf, im ersten Lauf desselben Stands war der Fall grün. 44 px sind etwa zwei Zeilen: Möglich ist, dass die Darstellung die zuletzt getippten Zeilen noch nicht gezeichnet hat. Der Fall kam mit den Tickets 52 bis 55 (`d69c583`).
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): `c3f579c6` lässt den Fall auf höchstens 2 px Höhenunterschied zwischen Textfeld und Darstellung warten. Der [E2E-Fall](../../../tests/e2e/fake/11-datei-bearbeiten.e2e.mjs) prüft weiterhin die letzte Zeilennummer und den sichtbaren Cursor. Der Nachweis mehrerer grüner macOS-CI-Läufe steht aus.
