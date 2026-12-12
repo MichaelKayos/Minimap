@@ -10,7 +10,7 @@ import { messages } from '../../shared/i18n/current'
 interface HistoryDependencies {
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<AbsolutePath | undefined>
-  historyOf(sessionId: SessionId): Promise<HistoryEntry[]>
+  historyOf(sessionId: SessionId, authorize: () => Promise<void>): Promise<HistoryEntry[]>
 }
 
 export async function historyInEnvironment(
@@ -18,8 +18,9 @@ export async function historyInEnvironment(
   environmentPath: AbsolutePath,
   sessionId: SessionId
 ): Promise<HistoryEntry[]> {
-  if (!(await deps.cwdInEnvironment(environmentPath, sessionId))) {
-    throw new Failed('gone', messages().failures.resume.noHistory)
-  }
-  return deps.historyOf(sessionId)
+  return deps.historyOf(sessionId, async () => {
+    if (!(await deps.cwdInEnvironment(environmentPath, sessionId))) {
+      throw new Failed('gone', messages().failures.resume.noHistory)
+    }
+  })
 }

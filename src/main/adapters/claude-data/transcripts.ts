@@ -4,7 +4,6 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
-import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
 import { transcriptPaths } from './transcript-paths'
@@ -173,7 +172,7 @@ export async function watchTranscripts(
     const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
     forgetRead(file)
     if (previous && stats && rewritten(previous, stats)) forgetStarts(file)
-    paths.record(sessionId, file, Number(stats?.mtimeMs ?? 0))
+    paths.record(sessionId, file)
     if (stats) fileStats.set(file, stats)
     else fileStats.delete(file)
     if (paths.ambiguous(sessionId)) return { kind: 'ambiguous', sessionId }
@@ -186,7 +185,7 @@ export async function watchTranscripts(
     endingReaders.delete(file)
     paths.remove(sessionId, file)
     fileStats.delete(file)
-    return { kind: files.has(sessionId) ? 'ambiguous' : 'removed', sessionId }
+    return { kind: files.has(sessionId) || paths.ambiguous(sessionId) ? 'ambiguous' : 'removed', sessionId }
   }
 
   function updateSubagent(sessionId: SessionId, file: string, removed: boolean): TranscriptChange | false {
@@ -254,16 +253,14 @@ export async function watchTranscripts(
       }
       return [...files].filter(([, file]) => folders.has(dirname(file))).map(([id]) => id)
     },
-    async historyOf(sessionId) {
-      const file = files.get(sessionId)
-      if (!file) return []
-      const stats = await stat(file).catch(() => undefined)
-      const mark = stats && `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
-      const cached = histories.get(file)
-      if (cached && cached.mark === mark) return cached.history
-      const history = readHistoryFile(file)
-      histories.set(file, { mark, history })
-      return history
+    historyOf(sessionId, authorize) {
+      return paths.history(sessionId, authorize, (file, handle, mark) => {
+        const cached = histories.get(file)
+        if (cached?.mark === mark) return cached.history
+        const history = readHistoryFile(handle)
+        histories.set(file, { mark, history })
+        return history
+      })
     },
     async summaryOf(sessionId) {
       const file = files.get(sessionId)

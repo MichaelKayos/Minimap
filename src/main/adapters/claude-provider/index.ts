@@ -85,7 +85,7 @@ export function claudeProvider(
       stop: (attachId) => fromSession(() => cli.stop(attachId)),
       remove: (attachId) => fromSession(() => cli.remove(attachId)),
       listSessions: () => fromSession(listSessions),
-      historyOf: (index, sessionId) => fromSession(() => index.historyOf(sessionId)),
+      historyOf: (index, ...args) => fromSession(() => index.historyOf(...args)),
       probes: {
         probeList: () => cli.probeList(),
         probeAttach: () => cli.probeAttach(),

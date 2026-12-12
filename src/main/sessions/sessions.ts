@@ -229,7 +229,7 @@ export function createSessions({
     const watched = await transcripts
     if (watched && (await watched.canReadSingle(sessionId))) {
       const info = await data.getSessionInfo(sessionId).catch(() => undefined)
-      if (info) return info
+      if (info?.sessionId === sessionId) return info
     }
     return (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
   }
@@ -272,8 +272,8 @@ export function createSessions({
     watchedActivity().forgetLocation(sessionId)
   }
 
-  async function sessionHistory(sessionId: SessionId): Promise<HistoryEntry[]> {
-    return (await watchedTranscripts()).historyOf(sessionId)
+  async function sessionHistory(...args: Parameters<TranscriptIndex['historyOf']>): Promise<HistoryEntry[]> {
+    return (await watchedTranscripts()).historyOf(...args)
   }
 
   async function environmentSessions(

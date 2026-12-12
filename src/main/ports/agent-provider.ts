@@ -61,7 +61,10 @@ export interface AgentSessions {
   stop(attachId: AttachId): Promise<SessionResult<ShellResult>>
   remove(attachId: AttachId): Promise<SessionResult<ShellResult>>
   listSessions(): Promise<SessionResult<LocatedSession[]>>
-  historyOf(index: Pick<TranscriptIndex, 'historyOf'>, sessionId: SessionId): Promise<SessionResult<HistoryEntry[]>>
+  historyOf(
+    index: Pick<TranscriptIndex, 'historyOf'>,
+    ...args: Parameters<TranscriptIndex['historyOf']>
+  ): Promise<SessionResult<HistoryEntry[]>>
   /** Die bestehenden Statusproben ohne Modellaufruf. */
   probes: {
     probeList(): Promise<ShellResult>

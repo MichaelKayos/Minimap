@@ -1,6 +1,8 @@
-import { lstat, open, readdir } from 'node:fs/promises'
+import { lstat, open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { asObject } from '../../../shared/util/as-object'
+import type { BigIntStats } from 'node:fs'
+import type { HistoryEntry } from '../../../shared/session'
 import type { SessionId } from '../../../shared/brands'
 
 /** Eine Fortsetzung kann das SDK aus der Liste ausblenden, aus der Einzelabfrage aber nicht. */
@@ -37,37 +39,67 @@ async function unique(projects: string, file: string): Promise<boolean> {
   return present.length === 1 && present[0] === file
 }
 
+function mark(stats: BigIntStats): string {
+  return [stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(':')
+}
+
+/** Nur eine unveränderte, eindeutige Datei darf den Verlauf liefern. */
+async function sameFile(projects: string, file: string, before: string): Promise<boolean> {
+  try {
+    return (await unique(projects, file)) && mark(await lstat(file, { bigint: true })) === before
+  } catch {
+    return false
+  }
+}
+
 /**
- * Das SDK listet jede ID nur einmal, auch wenn ihre Dateien in mehreren
- * Projekten liegen. Die Liste nimmt den jüngsten Stand, die Einzelabfrage
- * den ersten Treffer. Bei mehreren Pfaden entscheidet darum immer die Liste.
+ * Das SDK lässt etwa Sidechains weg, bevor es jede ID einmal nennt. Bei
+ * mehreren Pfaden ist darum keiner davon sicher der gelisteten ID zuzuordnen.
  */
 export function transcriptPaths(projects: string) {
   const current = new Map<SessionId, string>()
-  const variants = new Map<SessionId, Map<string, number>>()
+  const variants = new Map<SessionId, Set<string>>()
   const ambiguous = (id: SessionId) => (variants.get(id)?.size ?? 0) > 1
 
-  function select(id: SessionId, files: Map<string, number>): void {
-    const newest = [...files].sort((a, b) => b[1] - a[1])[0]
-    if (newest) {
-      current.set(id, newest[0])
-      variants.set(id, files)
-    } else {
-      current.delete(id)
-      variants.delete(id)
-    }
+  function select(id: SessionId, files: Set<string>): void {
+    if (files.size === 1) current.set(id, [...files][0]!)
+    else current.delete(id)
+    if (files.size) variants.set(id, files)
+    else variants.delete(id)
   }
 
   return {
     current,
     ambiguous,
-    record(id: SessionId, file: string, mtime: number): void {
-      const files = variants.get(id) ?? new Map<string, number>()
-      select(id, files.set(file, mtime))
+    record(id: SessionId, file: string): void {
+      const files = variants.get(id) ?? new Set<string>()
+      select(id, files.add(file))
     },
     remove(id: SessionId, file: string): void {
       const files = variants.get(id)
       if (files?.delete(file)) select(id, files)
+    },
+    // Die Datei steht vor der Freigabe fest. Ein Austausch oder eine zweite
+    // Datei während der Prüfung oder des Lesens lässt keinen Inhalt durch.
+    async history(
+      id: SessionId,
+      authorize: (() => Promise<void>) | undefined,
+      read: (file: string, handle: FileHandle, version: string) => Promise<HistoryEntry[]>
+    ): Promise<HistoryEntry[]> {
+      const file = current.get(id)
+      if (!file || !(await unique(projects, file).catch(() => false))) return []
+      const handle = await open(file, 'r').catch(() => undefined)
+      if (!handle) return []
+      try {
+        const before = await handle.stat({ bigint: true }).then(mark, () => undefined)
+        if (!before) return []
+        await authorize?.()
+        if (current.get(id) !== file || !(await sameFile(projects, file, before))) return []
+        const result = await read(file, handle, before)
+        return current.get(id) === file && (await sameFile(projects, file, before)) ? result : []
+      } finally {
+        await handle.close()
+      }
     },
     async canReadSingle(id: SessionId): Promise<boolean> {
       const file = current.get(id)

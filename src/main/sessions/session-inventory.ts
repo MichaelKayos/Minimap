@@ -2,7 +2,7 @@ import type { SessionId } from '../../shared/brands'
 import type { ClaudeData, LocatedSession, TranscriptChange } from '../ports/claude-data'
 
 type Inventory = Pick<ClaudeData, 'listSessions' | 'getSessionInfo'>
-type Changes = Map<SessionId, 'read' | 'removed'>
+type Changes = Set<SessionId>
 
 /** Der Abgleich fängt verpasste Ereignisse des Wächters auf, auch bei ruhender Liste. */
 const RECONCILE_MS = 45_000
@@ -22,21 +22,20 @@ function ambiguous(all: LocatedSession[], changes: Changes): boolean {
 const PARALLEL = 8
 
 async function update(data: Inventory, all: LocatedSession[], changes: Changes): Promise<LocatedSession[]> {
-  const ids = [...changes.keys()].filter((id) => changes.get(id) === 'read')
+  const ids = [...changes]
   const replacements = new Map<SessionId, LocatedSession>()
   for (let at = 0; at < ids.length; at += PARALLEL) {
     const group = ids.slice(at, at + PARALLEL)
     const found = await Promise.all(group.map((id) => data.getSessionInfo(id)))
     // Noch keine Zusammenfassung oder Sidechain: Bis zum Abgleich gilt der alte Eintrag.
-    for (const info of found) if (info) replacements.set(info.sessionId, info)
+    for (const [index, info] of found.entries())
+      if (info && info.sessionId === group[index]) replacements.set(info.sessionId, info)
   }
-  const next = all
-    .filter(({ sessionId }) => changes.get(sessionId) !== 'removed')
-    .map((entry) => {
-      const replacement = replacements.get(entry.sessionId)
-      replacements.delete(entry.sessionId)
-      return replacement ?? entry
-    })
+  const next = all.map((entry) => {
+    const replacement = replacements.get(entry.sessionId)
+    replacements.delete(entry.sessionId)
+    return replacement ?? entry
+  })
   // Wie im SDK bei gleicher Änderungszeit nach absteigender ID.
   return [...next, ...replacements.values()].sort(
     (a, b) => b.lastModified - a.lastModified || b.sessionId.localeCompare(a.sessionId)
@@ -52,7 +51,8 @@ export function cacheSessionList(data: Inventory, schedulePush: () => void) {
   let generation = 0
   let cached: LocatedSession[] | undefined
   let listedAt = -Infinity
-  let changes: Changes = new Map()
+  let changes: Changes = new Set()
+  let unverified = false
   let pending: { generation: number; full: boolean; result: Promise<LocatedSession[]> } | undefined
   let timer: NodeJS.Timeout | undefined
   let closed = false
@@ -65,14 +65,15 @@ export function cacheSessionList(data: Inventory, schedulePush: () => void) {
 
   function changed({ sessionId, kind }: TranscriptChange): void {
     if (kind === 'subagents') return
-    if (kind === 'ambiguous') return invalidate()
-    // Beim Löschen des Projektordners kann auch die Archiv-Marke zuletzt verschwinden.
-    if (kind === 'archive' && changes.get(sessionId) === 'removed') return
-    changes.set(sessionId, kind === 'removed' ? 'removed' : 'read')
+    // Der Vorgänger einer gelöschten /bg-Fortsetzung kann in der bisherigen Liste fehlen.
+    if (kind === 'ambiguous' || kind === 'removed') return invalidate()
+    unverified = true
+    changes.add(sessionId)
   }
 
   async function loadFull(): Promise<LocatedSession[]> {
     clearTimeout(timer)
+    unverified = false
     try {
       const all = await data.listSessions()
       listedAt = performance.now()
@@ -97,7 +98,7 @@ export function cacheSessionList(data: Inventory, schedulePush: () => void) {
     const before = performance.now() - listedAt < RECONCILE_MS ? cached : undefined
     if (before && !changes.size) return Promise.resolve(before)
     const batch = changes
-    changes = new Map()
+    changes = new Set()
     const current = generation
     const partial = before && !ambiguous(before, batch) ? before : undefined
     const result = (partial ? update(data, partial, batch) : loadFull())
@@ -131,7 +132,7 @@ export function cacheSessionList(data: Inventory, schedulePush: () => void) {
     fresh,
     /** Eine Einzelabfrage macht den letzten vollständigen Stand nicht jünger. */
     forAccess(maxAge: number): Promise<LocatedSession[]> {
-      if (pending?.full || performance.now() - listedAt < maxAge) return read()
+      if (!unverified && (pending?.full || performance.now() - listedAt < maxAge)) return read()
       return fresh()
     },
     close(): void {
