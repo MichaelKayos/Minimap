@@ -1413,9 +1413,19 @@ def validate_run(kb: Path, notes: List[Note], registry: dict, run: str) -> List[
         if manifest.get("completed") in (None, "none"):
             issues.append(Issue(mpath, manifest.line("completed"), "ERROR", "RUN_COMPLETED_DATE",
                                 "status %s requires a completed date" % status))
-        if step != 27:
+        if step == 27:
+            issues.append(Issue(mpath, manifest.line("current_step"), "WARN", "RUN_STEP_LEGACY",
+                                "current_step 27 is the final step of the earlier 27-step procedure; "
+                                "runs finished now build the HTML report (step 27) and end at 28"))
+        elif step != 28:
             issues.append(Issue(mpath, manifest.line("current_step"), "ERROR", "RUN_STEP",
-                                "status %s but current_step is %d, expected 27" % (status, step)))
+                                "status %s but current_step is %d, expected 28" % (status, step)))
+        else:
+            html_path = kb / "html" / ("%s.html" % run)
+            if not html_path.is_file():
+                issues.append(Issue(mpath, manifest.line("current_step"), "ERROR", "RUN_HTML_MISSING",
+                                    "current_step 28 requires the HTML report %s (SOP step 27: "
+                                    "python <skill_root>/scripts/build-html-report.py <kb> --run %s)" % (posix(html_path), run)))
         covered = set(lists["gates_passed"]) | set(lists["gates_waived"])
         if status == "completed":
             for key in ("gates_failed", "agents_failed", "agents_unavailable"):
