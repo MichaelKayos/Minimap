@@ -56,6 +56,9 @@ export function createTurn(
       decisions.request(message)
       return
     }
+    observe(method, params)
+  }
+  function observe(method: string, params: Record<string, unknown>) {
     switch (method) {
       case 'item/agentMessage/delta':
         emit({ kind: 'text-delta', text: params['delta'] })

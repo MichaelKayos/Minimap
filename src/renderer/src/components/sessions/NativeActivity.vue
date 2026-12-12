@@ -21,6 +21,18 @@ const origin = computed(() => {
   }
   return sources[tool.value?.provenance ?? 'unknown']
 })
+const facts = computed(() => {
+  const item = tool.value
+  if (!item) return []
+  const labels = t.value
+  const lines: string[] = []
+  if (item.cwd) lines.push(item.cwd)
+  if (item.change) lines.push(labels.review[item.change])
+  if (item.exitCode !== undefined) lines.push(labels.exit + ' ' + item.exitCode)
+  else if (item.action === 'command') lines.push(labels.review.unconfirmed)
+  if (item.output?.truncated) lines.push(labels.truncated)
+  return lines
+})
 const notice = computed(() => {
   const event = props.event
   if (event.kind === 'requested') return event.request.subject
@@ -35,15 +47,12 @@ const notice = computed(() => {
 <template>
   <details v-if="tool">
     <summary>{{ t.tool[tool.action] }} · {{ tool.target }} · {{ t.activity[tool.status] }}</summary>
-    <p v-if="tool.cwd">{{ tool.cwd }}</p>
-    <p v-if="tool.action === 'command' && tool.exitCode === undefined">{{ t.review.unconfirmed }}</p>
-    <p v-if="tool.change">{{ t.review[tool.change] }}</p>
+    <p v-for="(fact, index) in facts" :key="index">{{ fact }}</p>
     <button v-if="tool.action === 'file' && tool.target" class="button" type="button" @click="open">
       {{ t.review.title }}
     </button>
     <pre v-if="tool.output">{{ tool.output.text }}</pre>
-    <p v-if="tool.output?.truncated">{{ t.truncated }}</p>
-    <p v-if="tool.exitCode !== undefined">{{ t.exit }} {{ tool.exitCode }}</p>
+
     <template v-if="tool.diff">
       <p>{{ origin }}</p>
       <pre>{{ tool.diff.text }}</pre>

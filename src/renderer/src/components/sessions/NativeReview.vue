@@ -48,7 +48,7 @@ const modes = computed(() =>
 const scroll = useTemplateRef('scroll')
 const back = useTemplateRef('back')
 const selected = computed(() => {
-  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return
+  if (!text.value || !Number.isInteger(line.value) || line.value < 1) return undefined
   const value = text.value.split('\n')[line.value - 1]
   if (value !== undefined && value.length <= 4096) return value
   return undefined
