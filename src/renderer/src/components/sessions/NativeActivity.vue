@@ -9,6 +9,7 @@ function open(event: MouseEvent) {
 }
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
+const decision = { approve: 'accepted', deny: 'rejected', reply: 'answered', unknown: 'resolved' } as const
 const tool = computed(() => (props.event.kind === 'tool' ? props.event.tool : undefined))
 </script>
 <template>
@@ -38,6 +39,7 @@ const tool = computed(() => (props.event.kind === 'tool' ? props.event.tool : un
       <pre>{{ tool.diff.text }}</pre>
     </template>
   </details>
+  <p v-else-if="event.kind === 'resolved'" role="status">{{ messages.nativeOptions[decision[event.decision]] }}</p>
   <p v-else-if="event.kind === 'requested'">{{ event.request.subject }}</p>
   <p v-else-if="event.kind === 'unknown-message'">{{ t.unknown }}</p>
   <p

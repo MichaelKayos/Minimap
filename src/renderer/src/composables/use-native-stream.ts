@@ -59,7 +59,7 @@ export function useNativeStream(threadId: string) {
   let cwd: Extract<NativeEvent, { kind: 'started' }>['config']['cwd'] | undefined
   function activity(event: NativeEvent) {
     if (event.kind === 'started') cwd = event.config.cwd
-    if (event.kind === 'started' || event.kind === 'resolved') return
+    if (event.kind === 'started') return
     if (event.kind === 'tool' && !event.tool.cwd && cwd) event = { ...event, tool: { ...event.tool, cwd } }
     rows.push({ id: 'e' + event.sequence, kind: 'event', event })
   }
