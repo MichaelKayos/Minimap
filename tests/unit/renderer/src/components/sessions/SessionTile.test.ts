@@ -132,6 +132,23 @@ describe('SessionTile', () => {
     expect(wrapper.find('.live').exists()).toBe(true)
   })
 
+  it('zeigt bei gesperrtem Helfer in der Kachel „Neu verbinden“ ohne Alarm', async () => {
+    const { wrapper, terminals } = tile(running, {
+      prepare: (store) => {
+        store.openIds = sids('s1')
+        store.buildStarted(sid('s1'))
+        store.buildProgress(sid('s1'), 'restart-blocked', 0)
+      }
+    })
+    const surface = wrapper.get('.surface')
+    expect(surface.attributes('role')).toBe('status')
+    expect(surface.get('.step').text()).toBe('Verbindung verloren')
+    expect(surface.get('button').text()).toBe('Neu verbinden')
+    await surface.get('button').trigger('click')
+    expect(terminals.attempts.get(sid('s1'))).toBe(1)
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
   it('zeigt „Verbinden gescheitert“ mit Knopf, der neu anhängt, ohne die Session zu öffnen', async () => {
     const { wrapper, terminals } = tile(running, {
       prepare: (terminals) => {

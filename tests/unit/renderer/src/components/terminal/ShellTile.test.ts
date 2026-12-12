@@ -51,6 +51,23 @@ describe('ShellTile (terminal/42)', () => {
 })
 
 describe('ShellPane (terminal/42)', () => {
+  it.each([
+    ['de', 'Verbindung verloren', 'Neu verbinden'],
+    ['en', 'connection lost', 'Reconnect']
+  ] as const)('zeigt nach der Neustartsperre den Weg zurück (%s)', async (language, state, action) => {
+    const { wrapper, api } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p1', current: true }, language })
+    const shells = useShellsStore()
+    shells.openNew()
+    shells.exited('1', { kind: 'host-lost', restartBlocked: true })
+    await nextTick()
+    expect(wrapper.get('.state-word').text()).toBe(state)
+    expect(wrapper.get('.reopen').text()).toBe(action)
+    expect(api.terminal.reconnect).not.toHaveBeenCalled()
+    await wrapper.get('.reopen').trigger('click')
+    expect(api.terminal.reconnect).toHaveBeenCalledOnce()
+    expect(shells.byId('2')?.state).toBe('open')
+  })
+
   it('Kopfzeile: Terminal-Zeichen, Titel, offen als Wort, Shell und Startordner; ✕ schließt das Feld', async () => {
     const { wrapper } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p2', current: true } })
     const shells = useShellsStore()

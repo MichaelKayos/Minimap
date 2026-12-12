@@ -9,16 +9,17 @@ defineProps<{
   text: string
   /** Der Fehler, als Meldung; sonst ein Schritt, als Status. */
   retry: boolean
+  reconnect?: boolean
 }>()
 defineEmits<{ retry: [] }>()
 const t = useMessages()
 </script>
 
 <template>
-  <div class="surface" :class="{ failed: retry }" :role="retry ? 'alert' : 'status'">
+  <div class="surface" :class="{ failed: retry }" :role="retry && !reconnect ? 'alert' : 'status'">
     <p class="step">{{ text }}</p>
     <button v-if="retry" type="button" class="button" @click.stop="$emit('retry')">
-      {{ t.start.steps.retry }}
+      {{ reconnect ? t.environment.terminal.reconnect : t.start.steps.retry }}
     </button>
   </div>
 </template>

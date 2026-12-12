@@ -40,6 +40,20 @@ const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 const id = aid
 
 describe('ein Fenster baut sein Terminal beim Anhängen neu', () => {
+  it('„Neu verbinden“ startet nur den Helfer und gibt einen unbelegten Schreiber nicht frei', async () => {
+    const app = world()
+    const page = window()
+    const sessionId = session('gesperrt')
+    app.ptys.port.reconnect = vi.fn()
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    expect(await app.attach(sessionId, page)).toEqual(attached)
+    app.ptys.last().exit({ kind: 'host-lost', restartBlocked: true })
+    app.reconnect(page)
+    expect(app.ptys.port.reconnect).toHaveBeenCalledOnce()
+    expect(await app.attach(sessionId, page)).toMatchObject({ ok: false, failure: { kind: 'busy' } })
+    expect(app.ptys.spawned).toHaveLength(1)
+  })
+
   const old = 'bf95abbd-a42c-4a70-912d-e0c5ba17c15c'
   const current = '555b2a25-1a71-4b13-83e4-4d40e5463299'
 

@@ -26,7 +26,7 @@ export function showsFeaturesAfterBack(state: Parameters<typeof isFullscreen>[0]
 
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
 export function unfinishedBuild(build: Build | undefined): Build | undefined {
-  return build && !isComplete(build) ? build : undefined
+  return build && !build.restartBlocked && !isComplete(build) ? build : undefined
 }
 
 /**

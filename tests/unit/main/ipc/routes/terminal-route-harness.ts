@@ -54,7 +54,15 @@ export function world() {
     log,
     scopeOf: scopes.scopeOf
   })
-  const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, scopes, terminals, log }
+  const dependencies: TerminalDependencies = {
+    data: { liveJobAttachId },
+    sessions,
+    registry,
+    scopes,
+    terminals,
+    log,
+    pty: ptys.port
+  }
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 
   /** Kurze IDs aus Starts, nach denen `sessionIdOf` die Session nennt. */
@@ -67,6 +75,7 @@ export function world() {
     sessions,
     registry,
     liveJobAttachId,
+    reconnect: (sender: Page) => route.send(terminal.reconnect, undefined, sender),
     /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
     attach: (sessionId: SessionId, sender: Page, connection?: string): Promise<unknown> =>
       route.call(

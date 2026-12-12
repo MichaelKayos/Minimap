@@ -24,6 +24,8 @@ interface Step {
 }
 
 export interface Build {
+  /** Bis zum ausdrücklichen „Neu verbinden“ bleibt der Helfer aus (terminal/39). */
+  restartBlocked?: true
   steps: Step[]
   /** Seit dem Klick oder dem Öffnen: „Das dauert länger als üblich.“ zählt ab hier. */
   startedAt: number

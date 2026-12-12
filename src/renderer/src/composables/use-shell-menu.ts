@@ -13,8 +13,10 @@ export function useShellMenu() {
   const t = useMessages()
 
   return (id: string, beforeRename?: () => void) => {
+    const shell = shells.byId(id)
     const state = {
-      ended: shells.byId(id)?.state === 'ended',
+      ended: shell?.state === 'ended',
+      lost: shell?.end?.kind === 'lost',
       locked: shells.isLocked(id),
       canMoveToSidebar: sidebar.canMoveShell(id)
     }
