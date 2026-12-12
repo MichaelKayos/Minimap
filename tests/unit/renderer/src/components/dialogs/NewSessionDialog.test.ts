@@ -25,16 +25,16 @@ describe('NewSessionDialog', () => {
 
   it('zeigt die Berechtigung als Dropdown mit sieben Wahlen und der Erklärung darunter', async () => {
     const { wrapper } = await mountDialog()
-    const select = wrapper.findAll('select')[2]!.element as HTMLSelectElement
+    const select = wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement
     expect(select.querySelectorAll('option')).toHaveLength(7)
     expect(select.options[0]!.textContent).toContain('Standard')
     expect(wrapper.find('#permission-mode-note').exists()).toBe(false)
-    await wrapper.findAll('select')[2]!.setValue('manual')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('manual')
     const note = wrapper.get('#permission-mode-note')
     expect(note.text()).toContain('manual')
     expect(note.text()).toContain('Fragt vor jeder Änderung')
     expect(note.classes()).not.toContain('danger')
-    await wrapper.findAll('select')[2]!.setValue('bypassPermissions')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('bypassPermissions')
     expect(note.classes()).toContain('danger')
     expect(note.text()).toContain('Tut alles ohne jede Rückfrage')
     expect(note.text()).toContain('ohne jede Rückfrage.')
@@ -47,8 +47,8 @@ describe('NewSessionDialog', () => {
         form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus', permissionMode: 'plan' } })
       } as never
     })
-    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('opus')
-    expect((wrapper.findAll('select')[2]!.element as HTMLSelectElement).value).toBe('plan')
+    expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe('opus')
+    expect((wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement).value).toBe('plan')
     expect(api.newSession.claudeDefaults).toHaveBeenLastCalledWith({ folder: 'src', model: 'opus' })
     wrapper.unmount()
   })
@@ -65,7 +65,7 @@ describe('NewSessionDialog', () => {
     await reset.trigger('click')
     await flushPromises()
     expect(api.newSession.resetChoices).toHaveBeenCalled()
-    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe('')
     expect(wrapper.find('button.reset').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -113,7 +113,7 @@ describe('NewSessionDialog', () => {
 
   it('startet mit der gewählten Berechtigung', async () => {
     const { wrapper } = await mountDialog()
-    await wrapper.findAll('select')[2]!.setValue('plan')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('plan')
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')![0]![0]).toMatchObject({ permissionMode: 'plan' })
     wrapper.unmount()

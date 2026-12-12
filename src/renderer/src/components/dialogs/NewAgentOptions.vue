@@ -69,4 +69,14 @@ select {
   max-width: 100%;
   width: 100%;
 }
+@media (min-width: 600px) {
+  .agent-options {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .agent-options > :last-child,
+  .access:only-child {
+    grid-column: 1/-1;
+  }
+}
 </style>
