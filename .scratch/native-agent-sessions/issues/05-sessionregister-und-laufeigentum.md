@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 05: Native Sessions speichern und Läufe im Hauptprozess führen
 
 **What to build:** Eine native Session pro Umgebung im Hauptprozess besitzen, lokal speichern und mit revidierten Snapshots und Ereignissen über den typisierten Vertrag bereitstellen. Für den ersten durchgehenden Pfad Textaufträge mit dem Codex-Port oder einem Fake ausführen.
@@ -17,3 +21,4 @@
 - [ ] Historische Einträge und Status sind als schreibgeschützte Quelle für die gemeinsame Übersicht zugänglich. Die bestehenden [Session-Listen](../../../src/main/sessions/sessions.ts) werden durch einen nicht erreichbaren nativen Provider nicht blockiert. Freigabedurchsetzung und Wiederanbindung nach Laufzeitverlust werden in 09 und 12 vervollständigt.
 
 ## Comments
+- e4e0209e, cfc86c89, 0c690a31, c5901a86: gebaut in Welle 3, Prüfung am Ende.
