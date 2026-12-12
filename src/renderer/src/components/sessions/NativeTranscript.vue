@@ -1,13 +1,47 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api } from '../../app/api'
-import { useMessages } from '../../composables/use-i18n'
+import MarkdownView from '../preview/MarkdownView.vue'
+import { renderMessageMarkdown } from '../../preview/markdown'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import type { NativeRow } from '../../composables/use-native-stream'
 import NativeActivity from './NativeActivity.vue'
-defineProps<{ rows: NativeRow[]; texts: Map<string, string>; ready: boolean; provider?: string | undefined }>()
+const props = defineProps<{
+  rows: NativeRow[]
+  texts: Map<string, string>
+  ready: boolean
+  provider?: string | undefined
+}>()
 defineEmits<{ quote: [text: string]; review: [sequence: number, trigger: HTMLElement] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
+function renderAnswer(text: string) {
+  try {
+    // Auch Weblinks aus Agentenantworten bleiben im Chat inaktiv.
+    return renderMessageMarkdown(text, currentLanguage()).trimEnd().replaceAll(' href="', ' data-href="')
+  } catch {
+    return undefined
+  }
+}
+
+// Während der Übertragung bleibt die letzte Antwort Klartext. Schon gesetzte
+// Nachrichten bei weiteren Textfragmenten nicht erneut parsen.
+type Answers = Map<string, { text: string; html: string | undefined; language: string }>
+const answers = computed<Answers>((previous) => {
+  const language = currentLanguage()
+  const result: Answers = new Map()
+  for (const row of props.rows) {
+    if (row.kind !== 'assistant' || (!props.ready && row === props.rows.at(-1))) continue
+    const text = props.texts.get(row.id)
+    if (!text) continue
+    const cached = previous?.get(row.id)
+    result.set(
+      row.id,
+      cached?.text === text && cached.language === language ? cached : { text, language, html: renderAnswer(text) }
+    )
+  }
+  return result
+})
 const copied = ref<string>()
 const copyFailed = ref(false)
 async function copy(id: string, text: string) {
@@ -30,7 +64,8 @@ async function copy(id: string, text: string) {
         @review="(sequence, trigger) => $emit('review', sequence, trigger)"
       />
       <article v-else-if="texts.has(row.id)" :class="row.kind" :aria-label="row.kind === 'user' ? t.you : provider">
-        <p dir="auto">{{ texts.get(row.id) }}</p>
+        <MarkdownView v-if="answers.get(row.id)?.html" class="answer" dir="auto" :html="answers.get(row.id)!.html!" />
+        <p v-else dir="auto">{{ texts.get(row.id) }}</p>
         <div class="tools">
           <button class="button quiet" type="button" @click="copy(row.id, texts.get(row.id) ?? '')">
             {{ copied === row.id ? t.copied : t.copy }}
@@ -53,11 +88,12 @@ async function copy(id: string, text: string) {
 .transcript {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 article {
   min-width: 0;
-  max-width: 68ch;
+  overflow-wrap: anywhere;
+  max-width: 72ch;
   line-height: 1.65;
   font-size: var(--text-base);
 }
@@ -86,6 +122,9 @@ p {
   transition: opacity 140ms ease;
   gap: 2px;
   opacity: 0;
+  pointer-events: none;
+  flex-wrap: wrap;
+  margin-bottom: -8px;
 }
 @media (prefers-reduced-motion: reduce) {
   .tools {
@@ -94,11 +133,35 @@ p {
 }
 article:is(:hover, :focus-within) .tools {
   opacity: 1;
+  pointer-events: auto;
 }
 .tools .button {
-  min-height: 28px;
+  min-height: 26px;
   padding: 3px 6px;
   font-size: var(--text-s);
   color: var(--muted);
+}
+.answer {
+  overflow-wrap: anywhere;
+}
+.answer :deep(> :first-child) {
+  margin-top: 0;
+}
+.answer :deep(> :last-child) {
+  margin-bottom: 0;
+}
+.answer :deep(table) {
+  display: block;
+  overflow-x: auto;
+}
+.answer :deep(:is(h1, h2, h3)) {
+  font-size: 1.12em;
+  line-height: 1.4;
+}
+@media (hover: none) {
+  .tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 </style>
