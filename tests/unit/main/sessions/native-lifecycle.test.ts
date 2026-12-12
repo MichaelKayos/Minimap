@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
-import { accountId, actionId, threadId } from '@src/shared/sessions/native-values'
+import { accountId, actionId, requestId, threadId } from '@src/shared/sessions/native-values'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
@@ -23,7 +23,9 @@ async function setup() {
   const data = memory()
   const provider = fakeNativeProvider('wait')
   const source = vi.spyOn(provider, 'open')
-  const registry = createNativeSessions(data, provider, fakeNativeFolders())
+  const folders = fakeNativeFolders()
+  const readText = vi.fn(async () => ({ text: 'alt', version: '1' }))
+  const registry = createNativeSessions(data, provider, folders, { readText })
   const opened = await registry.open(root)
   if ('reason' in opened) throw Error(opened.reason)
   const { sessionId } = opened.value.snapshot
@@ -44,9 +46,64 @@ async function setup() {
     if (item.snapshot.phase !== 'active') throw Error('Lauf fehlt')
     return item.snapshot.runId
   }
-  return { provider, registry, item, sessionId, draft, data, send, start, emit }
+  return { provider, registry, item, sessionId, draft, data, send, start, emit, folders, readText }
 }
 afterEach(() => vi.useRealTimers())
+
+async function fileApproval() {
+  const { provider, item, sessionId, draft, emit, folders, readText } = await setup()
+  provider.capabilities = async () => ({
+    value: {
+      version: '1',
+      models: [],
+      profiles: ['approval'],
+      features: { sandbox: 'confirmed', 'file-approval': 'confirmed', 'command-approval': 'confirmed' }
+    }
+  })
+  await item.start({ ...draft, options: { ...draft.options, profile: 'approval' } })
+  if (item.snapshot.phase !== 'active') throw Error('Lauf fehlt')
+  const run = { sessionId, runId: item.snapshot.runId }
+  const request = { requestId: parse(requestId, 'q'), actionId: parse(actionId, 'a'), subject: 'src/a.ts' }
+  emit({
+    ...run,
+    sequence: 3,
+    kind: 'tool',
+    tool: {
+      actionId: request.actionId,
+      action: 'file',
+      target: request.subject,
+      status: 'running',
+      provenance: 'proposal'
+    }
+  })
+  emit({ ...run, sequence: 4, kind: 'requested', request: { ...request, kind: 'file' } })
+  const answer = vi.spyOn(provider, 'answer').mockResolvedValue({ value: true })
+  const approve = () => item.answer({ ...run, ...request, decision: 'approve' })
+  const end = () => emit({ ...run, sequence: 5, kind: 'interrupted' })
+  return { approve, answer, folders, readText, end }
+}
+
+it('erlaubt nach fehlender Ordnerbindung einen neuen Versuch und sendet die Freigabe nur einmal', async () => {
+  const { approve, answer, folders, readText } = await fileApproval()
+  vi.spyOn(folders, 'claim').mockResolvedValueOnce({ reason: 'missing-folder' })
+  expect(await approve()).toEqual({ reason: 'missing-folder' })
+  expect(readText).not.toHaveBeenCalled()
+  expect(answer).not.toHaveBeenCalled()
+  expect(await approve()).toEqual({ value: true })
+  expect(readText).toHaveBeenCalledBefore(answer)
+  expect(await approve()).toEqual({ reason: 'busy' })
+  expect(answer).toHaveBeenCalledOnce()
+})
+
+it('verwirft die Freigabe, wenn der Lauf beim Lesen des Ausgangsstands endet', async () => {
+  const { approve, answer, readText, end } = await fileApproval()
+  readText.mockImplementationOnce(async () => {
+    end()
+    return { text: 'alt', version: '1' }
+  })
+  expect(await approve()).toEqual({ reason: 'wrong-request' })
+  expect(answer).not.toHaveBeenCalled()
+})
 
 it('behält nach positivem Nachweis denselben Lauf und ignoriert die alte Quelle', async () => {
   const { provider, item, send, sessionId, start, emit } = await setup()

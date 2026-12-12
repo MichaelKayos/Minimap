@@ -22,6 +22,20 @@ function event(sequence: number, status: string, target = 'src/app.ts') {
   })
 }
 const cwd = absolutePath('C:/code')
+
+it.each([
+  ['missing', 'missing'],
+  ['not-text', 'binary'],
+  ['too-large', 'large'],
+  ['outside', 'unavailable'],
+  ['failed', 'unavailable'],
+  ['not-a-file', 'unavailable']
+] as const)('zeigt bei %s den Anbieterpatch ohne lokalen Vergleich als %s', async (reason, state) => {
+  const review = createReview(cwd, { readText: async () => ({ reason }) })
+  expect(await review.read(event(1, 'completed'))).toMatchObject({
+    value: { state, patch: '-old\n+new', source: null, version: null, diff: null }
+  })
+})
 function setup() {
   let text = 'user\nold'
   let version = 'one'
