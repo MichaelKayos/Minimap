@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
+import type { LeaveDecision } from '../explorer/edit-guard'
 import { useEditingStore } from './editing'
 
 /**
@@ -17,15 +18,24 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
    */
   const leaveGuards = new Map<PaneId, () => Promise<boolean>>()
   /** Ob die Ansicht mit Wächter gerade Ungespeichertes hat, ohne zu fragen; etwa für die Rückfrage beim Löschen. */
+  const preparations = new Map<PaneId, () => Promise<LeaveDecision | undefined>>()
   const unsavedChecks = new Map<PaneId, () => boolean>()
-  function registerLeaveGuard(pane: PaneId, guard: () => Promise<boolean>, unsaved?: () => boolean): void {
+  function registerLeaveGuard(
+    pane: PaneId,
+    guard: () => Promise<boolean>,
+    unsaved?: () => boolean,
+    prepare?: () => Promise<LeaveDecision | undefined>
+  ): void {
     leaveGuards.set(pane, guard)
+    if (prepare) preparations.set(pane, prepare)
+    else preparations.delete(pane)
     if (unsaved) unsavedChecks.set(pane, unsaved)
     else unsavedChecks.delete(pane)
   }
   function unregisterLeaveGuard(pane: PaneId, guard: () => Promise<boolean>): void {
     if (leaveGuards.get(pane) !== guard) return
     leaveGuards.delete(pane)
+    preparations.delete(pane)
     unsavedChecks.delete(pane)
   }
   /** Eine Ansicht mit Wächter, etwa eine Canvas, hat in diesem Feld Ungespeichertes. */
@@ -56,5 +66,21 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     return (await mayLeave(panes)) && (await editing.confirmLeave(panes))
   }
 
-  return { hasUnsaved, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved }
+  /** Bereitet alle Abgänge vor. Die Canvas meldet eine eigene Entscheidung an. */
+  async function prepare(panes: readonly PaneId[], current: () => boolean): Promise<LeaveDecision[] | undefined> {
+    const decisions: LeaveDecision[] = []
+    for (const pane of panes) {
+      if (!current()) return undefined
+      const guard = leaveGuards.get(pane)
+      if (!guard || unsavedChecks.get(pane)?.() === false) continue
+      const prepareCanvas = preparations.get(pane)
+      const decision = prepareCanvas ? await prepareCanvas() : (await guard()) ? {} : undefined
+      if (!decision || leaveGuards.get(pane) !== guard) return undefined
+      decisions.push(decision)
+    }
+    const files = await editing.prepareLeave(panes, current)
+    return files && [...decisions, ...files]
+  }
+
+  return { hasUnsaved, confirm, prepare, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved }
 })

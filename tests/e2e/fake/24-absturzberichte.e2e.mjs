@@ -31,10 +31,19 @@ test.describe('Absturzberichte', () => {
     await host.process.crashMain()
     const dumps = () => filesUnder(crashpad).then((files) => files.filter((file) => file.endsWith('.dmp')))
     try {
-      await waitUntil(async () => (await dumps()).length > 0, {
-        timeout: 30_000,
-        timeoutMsg: 'Nach dem Absturz liegt kein Bericht (.dmp) unter Crashpad.'
-      })
+      // Unter macOS entsteht der Bericht in `new/` und wandert fertig nach `pending/`. `new/` rührt
+      // das Aufräumen nicht an; darum zählt erst der fertige Bericht.
+      await waitUntil(
+        async () => {
+          const found = await dumps()
+          return found.length > 0 && !found.some((dump) => dump.startsWith('new/'))
+        },
+        {
+          timeout: 30_000,
+          timeoutMsg:
+            'Nach dem Absturz liegt kein fertiger Bericht (.dmp) unter Crashpad, nur einer in new/ oder keiner.'
+        }
+      )
       const files = await filesUnder(crashpad)
       const extensions = [
         ...new Set(files.map((file) => (file.includes('.') ? file.slice(file.lastIndexOf('.')) : file)))

@@ -39,13 +39,19 @@ import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } 
  * Vollbild um und hat an beiden Orten dieselbe, volle Größe. Die Kachel zeigt
  * davon verkleinert die unteren Zeilen und lässt nur zusehen.
  */
-const props = defineProps<{
-  sessionId: TerminalData['sessionId']
-  /** Im Vollbild, also bedienbar. */
-  fullscreen: boolean
-  /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
-  target?: HTMLElement | undefined
-}>()
+const props = withDefaults(
+  defineProps<{
+    sessionId: TerminalData['sessionId']
+    /** Im Vollbild, also bedienbar. */
+    fullscreen: boolean
+    sidebarActive?: boolean | undefined
+    /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
+    target?: HTMLElement | undefined
+  }>(),
+  // Ohne Angabe gilt die Tastatur des Hauptbereichs. Vue machte ein fehlendes Boolean sonst zu
+  // `false`, und das Terminal bekäme nie die Tastatur.
+  { sidebarActive: undefined }
+)
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
 /** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
@@ -56,6 +62,7 @@ const holdsKeys = computed(() => {
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const hasKeys = computed(() => props.sidebarActive ?? mainView.hasKeys(props.sessionId))
 const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
@@ -232,18 +239,23 @@ function paste(text: string): void {
 
 /** Was eine Taste oder ein Rechtsklick auslöst (`terminal-keys.ts`). */
 async function perform(action: TerminalAction): Promise<void> {
-  const { sessionId } = props
   if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
     terminal.clearSelection()
   } else if (action.kind === 'send') {
-    api.terminal.write({ sessionId, data: action.data })
+    api.terminal.write({ sessionId: props.sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    const step = pasteStepOf(await api.clipboard.readPaste(), keys?.pasteImage)
-    if (step.kind === 'insert') paste(step.text)
-    else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
-    else showPasteNotice()
+    await pasteFromClipboard()
   }
+}
+
+/** Strg+V: Text wie eingefügt, ein Bild als Taste für claude, sonst ein kurzer Hinweis. */
+async function pasteFromClipboard(): Promise<void> {
+  const { sessionId } = props
+  const step = pasteStepOf(await api.clipboard.readPaste(), keys?.pasteImage)
+  if (step.kind === 'insert') paste(step.text)
+  else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
+  else showPasteNotice()
 }
 
 /** Kurz sichtbar, wenn Strg+V nichts fand, was ins Terminal passt (T14). */
@@ -441,7 +453,7 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!mainView.hasKeys(props.sessionId)) return terminal.blur()
+  if (!hasKeys.value) return terminal.blur()
   // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
@@ -489,13 +501,13 @@ function drop(event: DragEvent): void {
   if (!takes(event)) return
   event.preventDefault()
   const transfer = event.dataTransfer
-  const text = droppedInput(
-    droppedMention(transfer),
-    keys?.droppedPathsText,
-    transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
-  )
+  const text = droppedInput(droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
   if (text) paste(text)
 }
+
+/** Die Pfade der gezogenen Dateien, erst auf Nachfrage gelesen. */
+const droppedFiles = (transfer: DataTransfer | null) =>
+  transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
 
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
@@ -527,13 +539,7 @@ onMounted(async () => {
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
   // Bei Dialogen ändert sich, ob das Terminal Tastaturfokus übernehmen darf.
-  [
-    () => props.fullscreen,
-    () => props.target,
-    holdsKeys,
-    () => drag.pickerOpen,
-    () => mainView.hasKeys(props.sessionId)
-  ],
+  [() => props.fullscreen, () => props.target, holdsKeys, () => drag.pickerOpen, hasKeys],
   async () => {
     await nextTick()
     activate()

@@ -225,9 +225,12 @@ nordlicht(({ openProject }) => {
           expect(await menuOf(explorerRow('rm -rf x.md'))).toContainEqual([insertLabel, false])
         }
 
-        // Ist ein Feld mit Datei aktiv, bleibt die Session das Ziel (app-rahmen/39).
-        await fileRow('README.md').click()
-        await expect(find('.file-preview')).toBeVisible()
+        // Ist ein Feld mit Datei neben der Session aktiv, bleibt die Session das Ziel (app-rahmen/39).
+        // Ein Klick auf die Datei zeigte sie allein in der Detailansicht; dann stünde keine Session da.
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+        await expect(find('section.field.active .file-preview')).toBeVisible()
+        await expect(terminal()).toBeVisible()
         expect(enabledInsert(await menuOf(fileRow('docs')))).toBe(label)
         await chooseInEntryMenu(label)
         await waitUntil(async () => (await received('menue003')) === `${both}\x1b[200~@docs \x1b[201~`)

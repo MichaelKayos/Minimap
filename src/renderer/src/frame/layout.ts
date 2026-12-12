@@ -36,6 +36,8 @@ export interface Pane {
   kind: 'pane'
   id: PaneId
   content?: Content
+  /** Die gemerkte Belegung eines freien Feldes, deren Ressource gerade fehlt. */
+  unresolved?: Content
   locked?: true
 }
 
@@ -56,6 +58,10 @@ export type LayoutNode = Pane | Split
 export interface Layout {
   root: LayoutNode
   active: PaneId
+  /** Auch ohne feste Aufteilung hat eine benannte Ansicht dauerhafte Plätze. */
+  durable?: true
+  /** Die Anzahl der Plätze ändert sich nur durch bewusstes Schließen. */
+  fixed?: true
 }
 
 /** Eine Seite eines Feldes: Dort entsteht beim Teilen das neue Feld, dorthin sucht `neighbour`. */
@@ -127,6 +133,19 @@ export function paneOfWorktreeFile(layout: Layout, path: string, worktree: strin
   )
 }
 
+/**
+ * Das Feld, in dem `content` schon steht: dieselbe Datei, dieselbe Shell, dieselbe
+ * Worktree-Datei oder dieselbe Session, als Terminal oder Leseansicht. Jede steht
+ * in höchstens einem Feld (app-rahmen/39, terminal/42).
+ */
+export function paneShowing(layout: Layout, content: Content): Pane | undefined {
+  if (content.kind === 'file') return paneOfFile(layout, content.path)
+  if (content.kind === 'shell') return paneOfShell(layout, content.shell)
+  if (content.kind === 'ticketCopy') return paneOfTicketCopy(layout, content.path, content.worktree)
+  if (content.kind === 'worktreeFile') return paneOfWorktreeFile(layout, content.path, content.worktree)
+  return paneOfSession(layout, content.id)
+}
+
 /** Das Feld mit der Datei, relativ zur Umgebung. */
 export function paneOfFile(layout: Layout, path: string): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'file' && content.path === path)
@@ -154,23 +173,47 @@ export function replace(layout: Layout, id: PaneId, content: Content | undefined
   return withRoot(
     layout,
     mapPanes(layout.root, (pane) =>
-      pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content, pane.locked) : pane
+      pane.id === id && (pane.unresolved || !sameContent(pane.content, content))
+        ? paneOf(id, content, pane.locked)
+        : pane
     )
+  )
+}
+
+/** Die Ressource fehlt; ihr Platz und die gemerkte Belegung bleiben erhalten. */
+export function withoutResolvedContent(layout: Layout, id: PaneId): Layout {
+  return withRoot(
+    layout,
+    mapPanes(layout.root, (pane) => {
+      if (pane.id !== id || !pane.content) return pane
+      return { kind: 'pane', id, unresolved: pane.content }
+    })
   )
 }
 
 export function setPaneLocked(layout: Layout, id: PaneId, locked: boolean): Layout {
   return withRoot(
     layout,
-    mapPanes(layout.root, (pane) =>
-      pane.id === id && !!pane.locked !== locked ? paneOf(id, pane.content, locked) : pane
-    )
+    mapPanes(layout.root, (pane) => {
+      if (pane.id !== id || !!pane.locked === locked) return pane
+      const { locked: _previous, ...rest } = pane
+      return { ...rest, ...(locked && { locked: true }) }
+    })
   )
 }
 
 /** Das Feld wird aktiv. Ein unbekanntes Feld ändert nichts. */
 export function activate(layout: Layout, id: PaneId): Layout {
   return layout.active === id || !paneById(layout, id) ? layout : { ...layout, active: id }
+}
+
+/** Bringt ein bereits montiertes Feld in eine vorhandene Position. */
+export function placePane(layout: Layout, id: PaneId, pane: Pane): Layout {
+  const next = withRoot(
+    layout,
+    mapPanes(layout.root, (slot) => (slot.id === id ? pane : slot))
+  )
+  return next !== layout && layout.active === id ? { ...next, active: pane.id } : next
 }
 
 /**
@@ -217,7 +260,7 @@ function insert(node: LayoutNode, target: PaneId, edge: Edge, added: Pane): Layo
  */
 export function split(layout: Layout, target: PaneId, edge: Edge, id: PaneId, content?: Content): Layout {
   if (!paneById(layout, target) || paneById(layout, id)) return layout
-  return { root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
+  return { ...layout, root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
 }
 
 /**
@@ -237,6 +280,7 @@ export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Con
     const rest = root.shares.map((part) => (part * (100 - share)) / 100)
     const first = comesFirst(edge)
     return {
+      ...layout,
       root: {
         ...root,
         children: first ? [added, ...root.children] : [...root.children, added],
@@ -246,13 +290,7 @@ export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Con
     }
   }
   const children = comesFirst(edge) ? [added, root] : [root, added]
-  return { root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
-}
-
-/** Welchen Anteil ein neues Feld am äußeren Rand `edge` bekäme, in Prozent (für die Vorschau). */
-export function rootShare(layout: Layout, edge: Edge): number {
-  const { root } = layout
-  return root.kind === 'split' && root.direction === directionOf(edge) ? 100 / (root.children.length + 1) : 50
+  return { ...layout, root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
 }
 
 /**
@@ -308,7 +346,7 @@ export function close(layout: Layout, id: PaneId): Layout | undefined {
   const root = remove(layout.root, id)
   if (!root) return undefined
   const active = layout.active === id ? order[at > 0 ? at - 1 : 1]!.id : layout.active
-  return { root, active }
+  return { ...layout, root, active }
 }
 
 /** Die Gestalt mit den IDs der Felder, ohne Anteile und Inhalte: ob eine Anordnung dieselben Felder an denselben Stellen hat. */
@@ -332,10 +370,14 @@ export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: 
   if (!rest) return layout
   const moved =
     target === 'root' ? insertRoot(rest, edge, id, pane.content) : split(rest, target, edge, id, pane.content)
-  return arrangementOf(moved.root) === arrangementOf(layout.root) ? layout : moved
+  if (arrangementOf(moved.root) === arrangementOf(layout.root)) return layout
+  return withRoot(
+    moved,
+    mapPanes(moved.root, (entry) => (entry.id === id ? pane : entry))
+  )
 }
 
-/** Ein Rechteck im Hauptbereich, als Bruchteil seiner Breite und Höhe. */
+/** Ein Rechteck im Hauptbereich, in Pixeln oder in relativen Anteilen. */
 interface Rect {
   x: number
   y: number
@@ -376,10 +418,20 @@ function contact(from: Rect, other: Rect, edge: Edge): number {
     : Math.min(from.x + from.width, other.x + other.width) - Math.max(from.x, other.x)
 }
 
-/** Das Feld, das an der Seite `edge` des Feldes `id` am längsten anliegt, oder keins. */
-export function neighbour(layout: Layout, id: PaneId, edge: Edge): PaneId | undefined {
+function relativeRects(root: LayoutNode): Map<PaneId, Rect> {
   const rects = new Map<PaneId, Rect>()
-  place(layout.root, { x: 0, y: 0, width: 1, height: 1 }, rects)
+  place(root, { x: 0, y: 0, width: 1, height: 1 }, rects)
+  return rects
+}
+
+/** Das Feld, das an der Seite `edge` des Feldes `id` am längsten anliegt, oder keins. */
+export function neighbour(
+  layout: Layout,
+  id: PaneId,
+  edge: Edge,
+  measured?: ReadonlyMap<PaneId, Rect>
+): PaneId | undefined {
+  const rects = measured ?? relativeRects(layout.root)
   const from = rects.get(id)
   if (!from) return undefined
   let best: PaneId | undefined
@@ -503,7 +555,7 @@ function sketch(node: LayoutNode): unknown {
  */
 export function layoutKey(layout: Layout): string {
   const active = panes(layout).findIndex((pane) => pane.id === layout.active)
-  return JSON.stringify({ tree: sketch(layout.root), active })
+  return JSON.stringify({ tree: sketch(layout.root), active, fixed: layout.fixed })
 }
 
 /**
@@ -511,7 +563,7 @@ export function layoutKey(layout: Layout): string {
  * gleich, welches Feld aktiv ist (Einträge im Verlauf, app-rahmen/44).
  */
 export function structureKey(layout: Layout): string {
-  return JSON.stringify(sketch(layout.root))
+  return JSON.stringify({ tree: sketch(layout.root), fixed: layout.fixed })
 }
 
 /** Dasselbe in einem Feld: dieselbe Datei, Shell oder Session, diese als Terminal oder Leseansicht. */
@@ -536,9 +588,11 @@ export function adoptIds(layout: Layout, current: Layout | undefined, fresh: () 
     const id = same ? same.id : fresh()
     const locked = same ? same.locked : pane.locked
     if (pane.id === layout.active) active = id
-    return id === pane.id && locked === pane.locked ? pane : paneOf(id, content, locked)
+    if (id === pane.id && locked === pane.locked) return pane
+    const { locked: _previous, ...rest } = pane
+    return { ...rest, id, ...(locked && { locked }) }
   })
-  return { root, active }
+  return { ...layout, root, active }
 }
 
 /**

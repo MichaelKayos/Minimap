@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
-import { isListOpen, resolution, steppedHighlight } from '../search/folder-search-logic'
+import { comboboxKey, isListOpen, resolution, steppedHighlight, type ComboboxAria } from '../search/folder-search-logic'
 
 /**
  * Ein Suchfeld mit Trefferliste: Ordnersuche (`FolderSearch`) und „Verknüpfen
@@ -95,5 +95,53 @@ export function useCombobox<Hit>(
     return settled
   }
 
-  return { query, highlighted, invalid, listOpen, hits, open, close, escape, pick, move, enter, focus, blur, settle }
+  function keydown(event: KeyboardEvent): void {
+    const key = comboboxKey(event)
+    if (key === 'escape') return escape(event)
+    if (key === undefined) return
+    event.preventDefault()
+    if (key !== 'enter') void move(key === 'down' ? 1 : -1)
+    else if (!event.isComposing) enter()
+  }
+
+  /**
+   * Was das Feld bindet (`v-bind`): Rolle, Zustand für Screenreader und die
+   * Ereignisse. `aria` sagt, worauf es bei offener Liste zeigt.
+   */
+  const fieldBinding = (aria: () => ComboboxAria) =>
+    computed(() => ({
+      type: 'text',
+      role: 'combobox',
+      'aria-expanded': listOpen.value,
+      'aria-controls': aria().controls,
+      'aria-activedescendant': aria().activeDescendant,
+      'aria-describedby': aria().describedBy,
+      'aria-invalid': invalid.value,
+      'aria-autocomplete': 'list' as const,
+      autocomplete: 'off',
+      spellcheck: 'false' as const,
+      onInput: (event: Event) => (query.value = (event.target as HTMLInputElement).value),
+      onFocus: focus,
+      onClick: open,
+      onBlur: blur,
+      onKeydown: keydown
+    }))
+
+  return {
+    query,
+    highlighted,
+    invalid,
+    listOpen,
+    hits,
+    open,
+    close,
+    escape,
+    pick,
+    move,
+    enter,
+    focus,
+    blur,
+    settle,
+    fieldBinding
+  }
 }

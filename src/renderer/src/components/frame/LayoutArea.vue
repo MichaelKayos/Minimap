@@ -51,6 +51,11 @@ const t = useMessages()
 const scroller = useTemplateRef('scroller')
 const detailView = useTemplateRef('detailView')
 const viewport = ref({ width: 0, height: 0 })
+const scroll = ref({ x: 0, y: 0 })
+
+function trackScroll(): void {
+  if (scroller.value) scroll.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
+}
 
 const arrangement = computed(() =>
   mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined
@@ -106,9 +111,9 @@ onBeforeUnmount(() => {
   if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame)
 })
 
-/** Ein neues, aktiv gewordenes oder mit Zurück und Vor wiederhergestelltes Feld (app-rahmen/44) kommt ins Bild, falls der Hauptbereich rollt. */
+/** Ein neues, aktiv gewordenes, verschobenes oder wiederhergestelltes Feld kommt ins Bild. */
 watch(
-  () => [mainView.activePane, mainView.panes.length, mainView.restorations] as const,
+  () => [mainView.activePane, mainView.panes.length, mainView.restorations, mainView.paneMoves] as const,
   async ([pane]) => {
     if (pane === undefined) return
     await nextTick()
@@ -138,12 +143,14 @@ const factsOf = ({ content }: Pane): PaneFacts =>
     t.value.environment.pane.empty
   )
 
-// Wird ein anderes Feld aktiv (Klick, Kürzel, Ersetzen), sagt der Ansager es an (app-rahmen/41).
+// Ein anderes oder verschobenes Feld wird mit seiner Position angesagt (app-rahmen/41, 45).
 watch(
-  () => mainView.activePane,
-  (active, previous) => {
-    const text = paneAnnouncement({ panes: mainView.panes, active, previous }, factsOf, t.value.environment.pane.active)
-    announce(text)
+  () => [mainView.activePane, mainView.paneMoves] as const,
+  ([active, moves], [previous, previousMoves]) => {
+    const moved = moves !== previousMoves
+    announce(
+      paneAnnouncement({ panes: mainView.panes, active, previous, moved }, factsOf, t.value.environment.pane.active)
+    )
   }
 )
 </script>
@@ -154,6 +161,7 @@ watch(
     <div
       ref="scroller"
       class="arrangement"
+      @scroll.passive="trackScroll"
       :class="{ away, maximized: mainView.maximized !== undefined }"
       :inert="away"
       :aria-hidden="away || undefined"
@@ -186,7 +194,7 @@ watch(
         />
       </div>
     </div>
-    <EdgeDropZones v-if="drag.zonesShown" />
+    <EdgeDropZones v-if="drag.zonesShown" :scroll="away ? undefined : scroll" />
   </div>
 </template>
 

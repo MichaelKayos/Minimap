@@ -181,6 +181,21 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     })
   })
 
+  it('übergibt stdin im Print-Worker und lässt geerbte Zugangsdaten weg', async () => {
+    expect(await windowsPlatform.findClaude()).toMatchObject({ stdout: executable, exitCode: 0 })
+    vi.stubEnv('ANTHROPIC_API_KEY', 'ersatz')
+    const script =
+      "process.stdin.on('data', (text) => process.stdout.write(text)); if (process.env.ANTHROPIC_API_KEY) process.exitCode = 1"
+    let output = ''
+    const result = await windowsPlatform.printClaude?.(
+      ['-e', script],
+      { cwd: project, stdin: 'Grüße', deadline: Date.now() + 10_000, signal: new AbortController().signal },
+      (text) => (output += text)
+    )
+    expect(result).toEqual({ exitCode: 0, stderr: '' })
+    expect(output).toBe('Grüße')
+  })
+
   it('misst Windows-Prozessstart, erste Ausgabe und Prozessende im Worker', async () => {
     const timings: TimedOperation[] = []
     // Die Test-EXE ist Node und behandelt „agents“ im Arbeitsordner als Skript.

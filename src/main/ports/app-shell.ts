@@ -28,16 +28,37 @@ export interface RouterIpc<Event extends IpcEventLike> {
  * Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich
  * (`page/window-scope.ts`), und der Schutz jeder Seite hängt sich an (`page/page-guards.ts`).
  */
-export interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed'> {
+export interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed' | 'send'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
   on(event: 'will-navigate', listener: (event: PreventableEvent & { url: string }) => void): unknown
   on(event: 'will-attach-webview', listener: (event: PreventableEvent) => void): unknown
+  /** Ein Rahmen der Seite will woanders hin, auch der Hauptrahmen. */
+  on(event: 'will-frame-navigate', listener: (event: FrameNavigationEvent) => void): unknown
+  /** Ein Rahmen hat geladen; mit den Kennungen findet ihn `AppShell.frameOf`. */
+  on(
+    event: 'did-frame-finish-load',
+    listener: (event: unknown, isMainFrame: boolean, frameProcessId: number, frameRoutingId: number) => void
+  ): unknown
   getURL(): string
   setWindowOpenHandler(handler: () => { action: 'deny' }): void
 }
 
 interface PreventableEvent {
   preventDefault(): void
+}
+
+/** Wohin ein Rahmen will (`will-frame-navigate`). */
+export interface FrameNavigationEvent extends PreventableEvent {
+  url: string
+  isMainFrame: boolean
+  /** Der Rahmen, der navigiert, mit seiner Adresse vor der Navigation. */
+  frame: { url: string } | null
+}
+
+/** Ein geladener Rahmen einer Seite. */
+interface LoadedFrame {
+  url: string
+  executeJavaScript(code: string): Promise<unknown>
 }
 
 /** Abbrechbar: `before-quit`, `will-quit` und `query-session-end`. */
@@ -68,6 +89,13 @@ export interface AppShellEvents {
   'session-end': () => void
 }
 
+/** Die Antwort auf eine Anfrage an ein eigenes Schema; ohne `body` leer. */
+export interface SchemeResponse {
+  status: number
+  headers?: Readonly<Record<string, string>>
+  body?: Uint8Array
+}
+
 /** Ordner und Angaben der App, wie `initAppFiles` sie braucht. */
 interface AppShellInfo {
   userData: string
@@ -96,6 +124,14 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
    */
   restrictPermissions(allows: (permission: string) => boolean): Disposable
   on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): Disposable
+  /**
+   * Beantwortet Anfragen an ein eigenes Schema der Standard-Session, erst nach
+   * „bereit“; `respond` bekommt die Adresse. Ohne Sonderrechte für das Schema.
+   * Nach dem Abbau antwortet niemand mehr.
+   */
+  handleScheme(scheme: string, respond: (url: string) => Promise<SchemeResponse>): Disposable
+  /** Der Rahmen zu den Kennungen aus `did-frame-finish-load`; `null`: Es gibt ihn nicht mehr. */
+  frameOf(processId: number, routingId: number): LoadedFrame | null
   /** Die Oberfläche ist dunkel, unabhängig vom System. */
   useDarkTheme(): void
   /** Die Sprachen des Systems, die bevorzugte zuerst; erst nach „bereit“ verlässlich (`src/main/i18n/index.ts`). */

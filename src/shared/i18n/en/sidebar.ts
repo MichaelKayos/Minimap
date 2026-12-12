@@ -20,6 +20,21 @@ const heldFailed = {
 /** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
 export const sidebar: SidebarMessages = {
   label: 'Sidebar',
+  rightLabel: 'Right sidebar',
+  toRightSidebar: 'Move to right sidebar',
+  inRightSidebar: 'In right sidebar',
+  toWorkspace: 'Move to workspace',
+  dragToWorkspace: 'Drag to workspace',
+  dropWorkspace: 'Drop in workspace',
+  clearRightSidebar: 'Clear right sidebar',
+  dropRightSidebar: 'Drop in right sidebar',
+  emptyActions: {
+    label: 'Open in right sidebar',
+    runningSession: 'Open running session',
+    existingTerminal: 'Open existing terminal',
+    noSessions: 'No running sessions available.',
+    noTerminals: 'No terminals available.'
+  },
   tabs: { sessions: 'Work', explorer: 'Files', worktrees: 'Worktrees' },
   sessions: 'Sessions',
   worktreeList: {
@@ -178,6 +193,7 @@ export const sidebar: SidebarMessages = {
   archiveSomeFailed: (failed, total, reason) => `Couldn’t archive ${failed} of ${total} sessions: ${reason}`,
   resizer: {
     label: 'Sidebar width',
+    rightLabel: 'Right sidebar width',
     title: 'Drag to change the width, double-click to reset',
     value: (pixels) => `${pixels} pixels`
   }

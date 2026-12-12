@@ -59,6 +59,13 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
 
   return {
     read: (file) => withoutVersion(normalised(file, readJsonFileChecked(pathOf(file)).value)),
+    readChecked(file) {
+      const read = readJsonFileChecked(pathOf(file))
+      const value = normalised(file, read.value)
+      if (isNewer(value)) return { ok: false, reason: 'unsupported-version' }
+      if (read.corrupt || (value !== undefined && !isRecord(value))) return { ok: false, reason: 'corrupt' }
+      return { ok: true, value: withoutVersion(value) }
+    },
     setKey(file, key, value) {
       const path = pathOf(file)
       const current = contentToChange(file, path)
@@ -71,7 +78,9 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
     update(file, change) {
       const path = pathOf(file)
       const current = contentToChange(file, path)
-      if (current) save(path, change(current.value))
+      if (!current) return
+      const next = change(current.value)
+      if (next !== undefined) save(path, next)
     }
   }
 }

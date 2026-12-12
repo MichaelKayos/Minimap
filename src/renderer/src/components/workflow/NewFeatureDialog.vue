@@ -11,6 +11,7 @@ import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
 import { useCreateStart } from '../../composables/use-create-start'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { useMadeEpic } from '../../composables/use-made-epic'
 import { errorText } from '../../errors/readable-error'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -65,8 +66,7 @@ const epic = ref<EpicChoice>(
   )
 )
 const epicInvalid = ref(false)
-/** Das Epic, das dieser Dialog angelegt hat, solange das Feature noch nicht geschrieben ist: Wer abbricht, nimmt es wieder heraus. */
-const madeEpic = ref<string>()
+const madeEpic = useMadeEpic()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
@@ -85,12 +85,12 @@ const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.valu
 
 /** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
 function leave(): void {
-  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
+  madeEpic.discard()
   emit('close')
 }
 
 function requestClose(): void {
-  if ((!typed.value && !madeEpic.value) || busy.value) return leave()
+  if ((!typed.value && !madeEpic.made.value) || busy.value) return leave()
   confirming.value = !confirming.value
 }
 
@@ -149,23 +149,16 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
   busy.value = true
   problem.value = undefined
   try {
-    let epicId = epic.value.value
-    if (isNewEpic(epic.value)) {
-      const added = await board.epicWork.addEpic(epic.value.title, epic.value.description)
-      if (!added.ok) {
-        problem.value = added.message
-        return
-      }
-      // Scheitert das Anlegen des Features danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
-      epicId = added.id
-      madeEpic.value = added.id
-      epic.value = noEpicChoice(added.id)
+    const chosen = await madeEpic.chosenId(epic)
+    if (!chosen.ok) {
+      problem.value = chosen.message
+      return
     }
+    const epicId = chosen.id
     const result = await writes.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
       // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
-      if (madeEpic.value && madeEpic.value !== epicId) void board.epicWork.discardEmptyEpic(madeEpic.value)
-      madeEpic.value = undefined
+      madeEpic.settle(epicId)
       emit('close')
       navigation.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({

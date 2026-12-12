@@ -68,9 +68,10 @@ describe('Schema app:// der Oberfläche (technik/181)', () => {
     expect(inMeta).toEqual(inHeader)
   })
 
-  it('die CSP verbietet Plugins und Rahmen', () => {
+  it('die CSP verbietet Plugins und erlaubt Rahmen nur für die HTML-Vorschau', () => {
     expect(APP_CONTENT_SECURITY_POLICY).toContain("object-src 'none'")
-    expect(APP_CONTENT_SECURITY_POLICY).toContain("frame-src 'none'")
+    // http/https nur, damit der Wächter im Hauptprozess einen Link sieht (`preview-frame-guard.ts`).
+    expect(APP_CONTENT_SECURITY_POLICY).toContain('frame-src minimap-preview: http: https:')
     expect(APP_CONTENT_SECURITY_POLICY).toContain("default-src 'self'")
   })
 })

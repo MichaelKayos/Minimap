@@ -45,7 +45,7 @@ function dependencies() {
     scopeOf: scopes.scopeOf,
     terminals: {
       ...createTerminals({
-        platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+        attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
         pty: fakePtyPort().port,
         log: { info: vi.fn() },
         scopeOf: scopes.scopeOf

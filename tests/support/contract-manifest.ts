@@ -23,6 +23,8 @@ interface ManifestEntry {
 
 const config: ConversionConfig = {
   errorMode: 'throw',
+  // Der Baum wird vor dem rekursiven Schema geprüft. Für beide Richtungen beschreibt das letzte Schema seinen Aufbau.
+  typeMode: 'output',
   // Eine eigene Prüfung lässt sich nicht beschreiben; der Typ davor gilt.
   // Eine Marke (technik/185) gibt es nur für den Übersetzer, im JSON ist sie der Typ davor.
   ignoreActions: ['brand', 'check', 'trim'],

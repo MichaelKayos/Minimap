@@ -71,16 +71,18 @@ import {
   deleteSelection,
   doubleClickAddsText,
   fileValueFor,
+  flowNodeIdOf,
   isTypingTarget,
   keyAction,
   keyBelongsHere,
+  measuredBox,
   moveSelection,
   reconnectEdge,
   sideAt,
   vaultFrom,
   type KeyAction
 } from '../../canvas/interaction'
-import { canLeave, flushWithRetries } from '../../canvas/leave'
+import { useCanvasLeave } from '../../composables/use-canvas-leave'
 import { noticeActions, noticeView, type NoticeAction } from '../../canvas/notice'
 import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sources'
 import { createTextEdit } from '../../composables/use-text-edit'
@@ -484,16 +486,11 @@ function onReconnectEnd(): void {
 }
 /** Der Knoten unter dem Punkt und die Seite, deren Rand ihm am nächsten liegt. */
 function dropTarget(event: { clientX: number; clientY: number }): { node: string; side: Side } | undefined {
-  const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
-  const id = element && surface.value?.contains(element) ? element.dataset['id'] : undefined
+  const id = flowNodeIdOf(document.elementFromPoint(event.clientX, event.clientY), surface.value)
   const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
-  const box = {
-    ...target.internals.positionAbsolute,
-    width: target.measured.width ?? 0,
-    height: target.measured.height ?? 0
-  }
-  return { node: target.id, side: sideAt(box, screenToFlowPosition({ x: event.clientX, y: event.clientY })) }
+  const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+  return { node: target.id, side: sideAt(measuredBox(target), point) }
 }
 /**
  * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der
@@ -603,52 +600,13 @@ const noticeButtons = computed(() => {
   return noticeActions(notice.value?.kind).map((action) => buttons[action])
 })
 
-/** Schreibt alles, auch das offene Textfeld; ein gescheitertes Schreiben darf es noch zweimal versuchen. */
-async function writeAll(): Promise<boolean> {
-  edit.end()
-  return flushWithRetries(
-    () => canvas.flush(),
-    (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-  )
-}
-
-/** Die Rückfrage der App (ADR 0011): Änderungen verwerfen oder bleiben. */
-async function askDiscard(): Promise<boolean> {
-  const text = t.value.files.editing
-  return (
-    (await editing.ask({
-      message: t.value.files.canvas.edit.discard,
-      choices: [
-        { id: 'discard', label: text.discard },
-        { id: 'cancel', label: text.cancel }
-      ],
-      defaultId: 'cancel',
-      cancelId: 'cancel'
-    })) === 'discard'
-  )
-}
-
-/** Vor dem Schließen der Hälfte: `false`, wenn der Nutzer die ungeschriebenen Änderungen nicht verwerfen will. */
-async function confirmLeave(): Promise<boolean> {
-  if (!usable.value) return true
-  // Ein Text, der wegen ruhender Datei nicht ins Dokument konnte, zählt als ungespeichert.
-  const written = await writeAll()
-  return canLeave(written, edit.hasUnsaved(), askDiscard)
-}
+const { hasUnsaved, confirmLeave, prepareLeave, onUnload, close } = useCanvasLeave({
+  path: props.path,
+  usable: () => usable.value,
+  canvas,
+  edit
+})
 defineExpose({ confirmLeave })
-
-/** Ungeschriebene Änderungen, ohne zu schreiben oder zu fragen; etwa für die Rückfrage beim Löschen. */
-const hasUnsaved = (): boolean => usable.value && (canvas.dirty.value || edit.hasUnsaved())
-
-/**
- * Das Fenster schließt oder lädt neu: so gut es geht noch schreiben. Es wird bewusst nichts verhindert
- * (ein Wert aus `beforeunload` ließe das Fenster in Electron ohne Frage ungeschlossen); der Schreibaufruf
- * geht noch vor dem Entladen hinaus.
- */
-function onUnload(): void {
-  edit.end()
-  void canvas.flush()
-}
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
@@ -656,7 +614,7 @@ const unsubscribe: (() => void)[] = []
 useWindowKey(onKeydown, { capture: true })
 useDomEvent('window', 'beforeunload', onUnload)
 onMounted(() => {
-  guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved)
+  guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved, prepareLeave)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zu einem anderen Feld.
@@ -679,7 +637,7 @@ onBeforeUnmount(() => {
   if (canvasSlots.release(props.pane, confirmLeave)) api.canvas.show({ slot: props.pane })
   if (watchTimer !== undefined) clearTimeout(watchTimer)
   renderer.close()
-  void writeAll().finally(() => canvas.dispose())
+  close()
   imageUrls.clear()
 })
 </script>

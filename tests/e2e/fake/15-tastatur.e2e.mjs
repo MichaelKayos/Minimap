@@ -217,7 +217,7 @@ nordlicht(({ openProject }) => {
       // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
       await backToGrid()
       // Vor „Beendet“ steht jetzt „Workspace öffnen“ (app-rahmen/43).
-      await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
+      await find('.list-buttons button:not([disabled]):not(.open-layout):not(.workspace-options)').click()
       await expect(listBack()).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await listBack().click()
       await expect(find('h1=Sessions')).toBeVisible()
@@ -232,8 +232,14 @@ nordlicht(({ openProject }) => {
           'title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`
         )
-        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Feature Backlog'])
-        await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
+        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText([
+          'Workspace',
+          'All sessions',
+          'Feature Backlog',
+          'Inbox'
+        ])
+        await expect(find('[data-workspace-side]')).toHaveAttribute('title', 'Switch Workspace')
+        await find('.list-buttons button:not([disabled]):not(.open-layout):not(.workspace-options)').click()
         await expect(listBack()).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await listBack().click()
         await expect(find('h1=Sessions')).toBeVisible()

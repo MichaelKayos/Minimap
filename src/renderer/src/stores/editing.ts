@@ -3,7 +3,7 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
+import type { EditGuard, HeldDraft, LeaveDecision } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 import { useSettingsStore } from './settings'
 
@@ -157,6 +157,22 @@ export const useEditingStore = defineStore('editing', () => {
     return true
   }
 
+  /** Sammelt Rückfragen, ohne sie auszuführen. Ein Schreibkonflikt bleibt im Editor lösbar. */
+  async function prepareLeave(panes: readonly PaneId[], current: () => boolean): Promise<LeaveDecision[] | undefined> {
+    const decisions: LeaveDecision[] = []
+    for (const pane of panes) {
+      if (!current()) return undefined
+      const guard = guards.get(pane)
+      if (!guard?.isDirty()) continue
+      const choice = autoSave.value && guard.canAutoSave() ? 'save' : await askUnsaved(guard.name)
+      if (choice === 'cancel' || guards.get(pane) !== guard) return undefined
+      // Ein Konflikt nach der Rückfrage bricht den Wechsel ab, ohne eine Datei zu überschreiben.
+      if (choice === 'save')
+        decisions.push({ save: () => (guards.get(pane) === guard ? guard.autoSave() : Promise.resolve(false)) })
+    }
+    return decisions
+  }
+
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   const follow = followOnce(() => [
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
@@ -185,9 +201,11 @@ export const useEditingStore = defineStore('editing', () => {
     unregister,
     take,
     ask,
+    askUnsaved,
     askOverwrite,
     hasUnsaved,
     confirmLeave,
+    prepareLeave,
     savePreview,
     saveCanvas,
     follow

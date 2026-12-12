@@ -275,8 +275,9 @@ nordlicht(({ openProject }) => {
       await expect(tile()).toBeVisible()
       // Die Anordnung bleibt unsichtbar stehen (app-rahmen/43).
       await expect(find('.file-preview')).not.toBeVisible()
-      // Die Session kommt in ihr Feld zurück, die Datei steht noch daneben.
-      await tile().click()
+      // „Workspace öffnen“ bringt sie zurück: die Session in ihrem Feld, die Datei daneben. Die Kachel
+      // zeigte die Session allein in der Detailansicht.
+      await find('button.open-layout').click()
       await expect(terminalHost()).toBeVisible()
       await expect(find('.file-preview')).toBeVisible()
       const now = await rects()
@@ -852,7 +853,7 @@ nordlicht(({ openProject }) => {
       await expect(find(`${pane(f.a)} .drop-zones`)).toBeVisible()
       await expect(find(`${pane(f.b)} .drop-zones`)).toBeAttached()
       await expect(find(`${pane(f.c)} .drop-zones`)).not.toBeAttached()
-      await expect(find(`${pane(f.a)} .zone-target[data-target="top"]`)).toBeVisible()
+      await expect(find(`.zone-target[data-preview-pane="${f.a}"][data-target="top"]`)).toBeVisible()
       expect(await order()).toEqual([f.a, f.b, f.c])
       await releaseInput()
 
@@ -1016,7 +1017,7 @@ nordlicht(({ openProject }) => {
         // Das Terminal (p1) auf die Randzone unten des leeren Feldes rechts (p2) ziehen.
         const [x, y] = await zoneOf(f.b, 'bottom')
         await dragFieldTo(find(`${pane(f.a)} .identity`), x, y)
-        await expect(find(`${pane(f.b)} .zone-target[data-target="bottom"]`)).toBeVisible()
+        await expect(find(`.zone-target[data-preview-pane="${f.b}"][data-target="bottom"]`)).toBeVisible()
         await releaseInput()
         await waitUntil(async () => (await order()).join() === [f.b, f.a].join())
         const { fields } = await boxes()
@@ -1161,7 +1162,8 @@ nordlicht(({ openProject }) => {
       try {
         const inField = treeRow(sessionTitles.finished)
         await expect(inField).not.toHaveAttribute('aria-disabled', 'true')
-        await expect(inField).toHaveAttribute('draggable', 'false')
+        // Auch im Feld ziehbar: in die rechte Seitenleiste (b1958ccd).
+        await expect(inField).toHaveAttribute('draggable', 'true')
         await expect(inField).toContainText('· im Feld', innerText)
         // Das Statuswort bleibt im Namen der Zeile.
         await expect(inField).toHaveAttribute('aria-label', /^Startseite entwerfen, .+, im Feld$/)
@@ -1176,7 +1178,7 @@ nordlicht(({ openProject }) => {
         await releaseInput()
         await expect(fields()).toHaveCount(2)
         await attachStarted('popup01')
-        await expect(free).toHaveAttribute('draggable', 'false')
+        await expect(free).toHaveAttribute('draggable', 'true')
         await expect(free).toContainText('· im Feld', innerText)
 
         // Ein Klick zeigt die Session allein; der Workspace behält sein aktives Feld.
@@ -1274,12 +1276,12 @@ nordlicht(({ openProject }) => {
       await expect(askDialog()).not.toBeAttached()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
       // Der Knopf vor „Beendet“ mit der Miniatur: zwei Felder, das linke gefüllt.
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       const buttons = await inPage(() =>
         [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim())
       )
-      expect(buttons[0]).toContain('Workspace öffnen')
-      expect(buttons[1]).toContain('Beendet')
+      expect(buttons[0]).toContain('Workspace')
+      expect(buttons[2]).toContain('Beendet')
       await expect(findAll('svg.mini-layout rect', openLayout())).toHaveCount(2)
       const on = await inPage(() =>
         [...document.querySelectorAll('button.open-layout rect')].map((rect) => rect.classList.contains('on'))
@@ -1402,7 +1404,8 @@ nordlicht(({ openProject }) => {
     test('eine Kachel öffnet die Detailansicht; der Workspace bleibt bis nach dem Neustart erhalten', async () => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
-      await expect(openLayout()).not.toBeAttached()
+      await expect(openLayout()).toBeVisible()
+      await expect(find('svg.mini-layout', openLayout())).not.toBeAttached()
       await expect(find('.in-layout:not([hidden])')).not.toBeAttached()
 
       // Erste Session als Leseansicht, daneben ein leeres Feld (aktiv).
@@ -1411,7 +1414,7 @@ nordlicht(({ openProject }) => {
       await goTo('splitRight')
       await expect(fields()).toHaveCount(2)
       await backToGrid()
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
@@ -1443,7 +1446,7 @@ nordlicht(({ openProject }) => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toBeVisible()
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
       await openLayout().click()
@@ -1697,7 +1700,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
       await expect(find('dialog.ask-dialog')).not.toBeAttached()
       await expect(find('h1=Sessions')).toBeVisible()
-      await expect(find('button.open-layout')).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(find('button.open-layout')).toHaveText('Workspace', innerText)
       await find('button.open-layout').click()
       await expect(fields()).toHaveCount(2)
     })
@@ -1885,7 +1888,7 @@ nordlicht(({ openProject }) => {
       await expect(forwardButton()).toBeDisabled()
     })
 
-    test('fragt nur, wenn eine Datei mit Änderungen ihr Feld verlässt; „Abbrechen“ lässt Anordnung und Verlauf, wie sie waren', async () => {
+    test('verliert beim Zurück und Vor keine Änderungen: Die Detailansicht lässt die Anordnung stehen, erst ✕ am Feld fragt', async () => {
       await openProject()
       await fileRow('README.md').click()
       await openBeside(note, 'Rechts daneben öffnen')
@@ -1910,25 +1913,31 @@ nordlicht(({ openProject }) => {
       await expect(editor()).toHaveValue('notiz neu')
       await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
 
-      // Der Eintrag davor hat die Notiz nicht: Sie verließe ihr Feld, also kommt die Rückfrage.
+      // Der Eintrag davor ist README.md in der Detailansicht. Die Anordnung mit der Notiz bleibt
+      // dahinter stehen (GLOSSARY.md, Detailansicht): Nichts verlässt ein Feld, also keine Rückfrage.
+      const workspaceEditor = () => find('section.field:not(.detail) .file-preview [aria-label="Text der Datei"]')
       await backButton().click()
+      await expect(find('.item-detail .file-preview h1')).toContainText('README', innerText)
+      await expect(askDialog()).not.toBeAttached()
+      await expect(workspaceEditor()).toHaveValue('notiz neu')
+      await expect(forwardButton()).toBeEnabled()
+      await forwardButton().click()
+      await expectFields(['README.md', note], 1)
+      await expect(askDialog()).not.toBeAttached()
+      await expect(editor()).toHaveValue('notiz neu')
+      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
+
+      // Erst ✕ am Feld der Notiz nähme sie aus der Anordnung: Das fragt; „Abbrechen“ lässt alles stehen.
+      const closeNote = () => find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
+      await closeNote()
       await expect(askDialog()).toContainText('ungespeicherte Änderungen', innerText)
       await find('button=Abbrechen', askDialog()).click()
       await expect(askDialog()).not.toBeAttached()
       await expectFields(['README.md', note], 1)
       await expect(editor()).toHaveValue('notiz neu')
-      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
-      await expect(backButton()).toBeEnabled()
-      await expect(forwardButton()).toBeEnabled()
-      await forwardButton().click()
-      await expectFields(['README.md', note, second], 2)
-      await expect(askDialog()).not.toBeAttached()
 
-      // „Verwerfen“: Der Schritt geht durch, die Datei bleibt, wie sie war.
-      await backButton().click()
-      await expectFields(['README.md', note], 1)
-      await backButton().click()
-      await expect(askDialog()).toBeVisible()
+      // „Verwerfen“: Das Feld geht, die Datei bleibt, wie sie war.
+      await closeNote()
       await find('button=Verwerfen', askDialog()).click()
       await expectFields(['README.md'])
       expect(await readFile(join(project, note), 'utf8')).toBe('notiz')

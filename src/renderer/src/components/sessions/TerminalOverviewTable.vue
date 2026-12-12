@@ -2,10 +2,13 @@
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
 import { useMessages } from '../../composables/use-i18n'
+import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
+import ShellRowMenu from '../terminal/ShellRowMenu.vue'
+import OverviewTableHead from './OverviewTableHead.vue'
 
 const props = defineProps<{ terminals: ShellEntry[] }>()
 const emit = defineEmits<{ focusLayout: [] }>()
@@ -15,6 +18,8 @@ const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const { focus } = useItemDetail()
 const table = useTemplateRef('table')
+const menu = useTemplateRef('menu')
+const sidebarDrag = useSidebarDragSource()
 const hasEndedShell = computed(() => props.terminals.some(({ state }) => state === 'ended'))
 const rows = computed(() =>
   props.terminals.map((shell) => ({
@@ -47,6 +52,12 @@ function reopenShell(id: string, index: number): void {
   shells.reopen(id)
   void restoreRowFocus(index)
 }
+
+function showMenu(event: MouseEvent, id: string): void {
+  const row = event.currentTarget
+  const opener = row instanceof HTMLElement ? row.querySelector<HTMLButtonElement>('.row-title') : null
+  menu.value?.openAt(event, id, opener)
+}
 </script>
 
 <template>
@@ -59,22 +70,20 @@ function reopenShell(id: string, index: number): void {
       <caption>
         {{ t.sidebar.shells.group }}
       </caption>
-      <thead>
-        <tr>
-          <th scope="col">{{ words.name }}</th>
-          <th scope="col" class="state">{{ words.status }}</th>
-          <th scope="col" class="context">{{ words.context }}</th>
-          <th scope="col" class="actions"><span class="visually-hidden">{{ words.actions }}</span></th>
-        </tr>
-      </thead>
+      <OverviewTableHead />
       <tbody>
-        <tr v-for="({ shell, title, folder, status, inWorkspace }, index) in rows" :key="shell.id">
+        <tr
+          v-for="({ shell, title, folder, status, inWorkspace }, index) in rows"
+          :key="shell.id"
+          @contextmenu.prevent="showMenu($event, shell.id)"
+        >
           <th scope="row" :aria-labelledby="`overview-terminal-${index}`">
             <button
               :id="`overview-terminal-${index}`"
               type="button"
               class="row-title truncate"
               :title="title"
+              v-bind="sidebarDrag.bind({ shellId: shell.id })"
               @click="openShell(shell.id)"
             >
               {{ title }}
@@ -122,6 +131,7 @@ function reopenShell(id: string, index: number): void {
         </tr>
       </tbody>
     </table>
+    <ShellRowMenu ref="menu" />
   </div>
 </template>
 

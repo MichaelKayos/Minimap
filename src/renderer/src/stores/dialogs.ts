@@ -9,6 +9,8 @@ import type { DialogPreset } from '../sessions/dialog-preset'
 import { followCommands } from '../menus/window-commands'
 import { useOverlaysStore } from './overlays'
 import type { SessionId } from '../../../shared/brands'
+import type { PaneId } from '../../../shared/pane'
+import type { CapacityChoice, CapacityRequest } from '../frame/fixed-layout'
 
 /** Die Dialoge des Workflow-Boards (`workflow-dialogs.ts`); `epic` sind die zu Epics (workflow-board/50). */
 export type BoardDialog =
@@ -37,7 +39,8 @@ type OpenDialog =
   /** „Verknüpfen …“ bzw. „Verknüpfung ändern …“ aus dem Kontextmenü des Session-Baums (sessions/55). */
   | { kind: 'link'; sessionId: SessionId }
   /** Die Suche nach Dateinamen. Sie macht jedem anderen Dialog Platz. */
-  | { kind: 'search' }
+  | { kind: 'search'; target?: { pane: PaneId; owner: number } }
+  | { kind: 'workspace-capacity'; request: CapacityRequest; resolve(choice?: CapacityChoice): void }
   /** „Neue Session mit Datei…“ (session-templates/08): die Auswahl der Vorlagen, danach „Neue Session“. */
   | { kind: 'file-session'; paths: string[]; mention: string }
   | { kind: 'board'; dialog: BoardDialog }
@@ -93,7 +96,23 @@ export const useDialogsStore = defineStore('dialogs', () => {
 
   /** Schließt den offenen Dialog, mit `kind` nur, wenn er von dieser Art ist. */
   function close(kind?: OpenDialog['kind']): void {
-    if (!kind || open.value?.kind === kind) open.value = undefined
+    const shown = open.value
+    if (kind && shown?.kind !== kind) return
+    open.value = undefined
+    if (shown?.kind === 'workspace-capacity') shown.resolve()
+  }
+
+  function chooseCapacity(request: CapacityRequest): Promise<CapacityChoice | undefined> {
+    return new Promise((resolve) => {
+      if (!show({ kind: 'workspace-capacity', request, resolve })) resolve(undefined)
+    })
+  }
+
+  function answerCapacity(choice?: CapacityChoice): void {
+    const shown = open.value
+    if (shown?.kind !== 'workspace-capacity') return
+    open.value = undefined
+    shown.resolve(choice)
   }
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
@@ -105,9 +124,11 @@ export const useDialogsStore = defineStore('dialogs', () => {
    * Über einem Dialog öffnet sich die Suche nicht. Nicht jeder steht in `open`,
    * etwa der Hinweis zum Übernehmen. Darum zählt der Stapel der Overlays.
    */
-  function openSearch(): void {
-    if (!overlays.has('dialog', 'search')) show({ kind: 'search' })
+  function showSearch(target?: { pane: PaneId; owner: number }): void {
+    if (!overlays.has('dialog', 'search')) show({ kind: 'search', ...(target && { target }) })
   }
+  const openSearch = (): void => showSearch()
+  const openSearchIn = (pane: PaneId, owner: number): void => showSearch({ pane, owner })
 
   /**
    * Eine Rückfrage mit Ja und Nein, als Baustein für Dialoge, die nur fragen
@@ -151,6 +172,9 @@ export const useDialogsStore = defineStore('dialogs', () => {
     close,
     openRename,
     openSearch,
+    openSearchIn,
+    chooseCapacity,
+    answerCapacity,
     question,
     confirm,
     answer,

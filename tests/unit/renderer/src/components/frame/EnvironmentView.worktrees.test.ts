@@ -29,6 +29,12 @@ const titles = {
 
 // Die Ansicht eines Worktrees in der Arbeitsfläche (worktree-management/09, Q28, Q29).
 
+// Die Ansicht prüft die Platzierung der Terminals. Happy DOM lädt keine Terminal-Schrift.
+vi.mock('@src/renderer/src/composables/use-terminal-font', async () => ({
+  terminalFontReady: (await import('vue')).ref(true),
+  loadTerminalFont: async () => undefined
+}))
+
 vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))

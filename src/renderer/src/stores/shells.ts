@@ -182,13 +182,15 @@ export const useShellsStore = defineStore('shells', () => {
    * worktree-management/22).
    */
   function openNew(start?: ShellStart): void {
+    if (view.arrangement?.fixed) return void openFixed(undefined, start)
     void view.open({ kind: 'shell', shell: create(start) })
   }
 
   /**
    * Wo „Neues Terminal“ ohne Ordner startet (worktree-management/22): in der
    * Ansicht eines Worktrees in ihm, sonst im Hauptordner. Für Karte, Kürzel,
-   * Menü der App, Plus im Session-Baum, leeres Feld und Auswahl „Daneben“.
+   * Menü der App, Plus im Session-Baum, leeres Feld, Auswahl „Daneben“
+   * und rechte Seitenleiste.
    */
   function startHere(): ShellStart | undefined {
     const path = view.worktree?.path
@@ -213,13 +215,26 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
+    if (view.arrangement?.fixed) return void openFixed(target, startHere())
     view.splitAt(target, { kind: 'shell', shell: create(startHere()) })
+  }
+
+  async function openFixed(target?: DropTarget, start?: ShellStart): Promise<void> {
+    const owner = view.restorations
+    const label = m().environment.shell.newTerminal
+    const pane = await view.placeFixed({ label, ...(target && { target }) })
+    if (pane !== undefined && owner === view.restorations) fillWithShell(pane, start)
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create(startHere()) } })
-    view.activate(pane)
+    fillWithShell(pane, startHere())
+  }
+
+  /** Die neue Shell füllt das leere, nicht gesperrte Feld `pane`; ohne `start` im Hauptordner. */
+  function fillWithShell(pane: PaneId, start: ShellStart | undefined): void {
+    if (!view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
+    void view.fillPane(pane, { kind: 'shell', shell: create(start) })
   }
 
   /** Ein Klick auf die Kachel zeigt die Shell in der Detailansicht. */
@@ -261,7 +276,8 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function remove(id: string): void {
     const pane = paneOf(id)
-    if (pane !== undefined) void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    if (pane !== undefined && !view.keepMissing([pane]))
+      void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
     view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
     sentNumbers.delete(id)
@@ -434,7 +450,9 @@ export const useShellsStore = defineStore('shells', () => {
     folderOf,
     retitled,
     restore,
+    create,
     openNew,
+    startHere,
     openHere,
     openAt,
     follow,

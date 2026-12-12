@@ -7,6 +7,7 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       autoSave: false,
       language: 'system',
       sidebarWidth: null,
+      rightSidebarWidth: null,
       sidebarCollapsed: false,
       sidebarTabs: {},
       sessionsLayout: 'cards',

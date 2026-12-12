@@ -3,7 +3,7 @@
  * Fenster selbst nicht darf (Navigation, neue Fenster), steht in
  * `page/page-guards.ts`.
  */
-import { externalUrl } from './external-url'
+import { externalUrl } from '../../shared/external-url'
 
 /** Links je Fenster und Zeitfenster. Ein Mensch klickt selten öfter. */
 export const LINKS_PER_WINDOW = { limit: 5, windowMs: 10_000 }

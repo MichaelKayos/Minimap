@@ -19,14 +19,14 @@ function mountButton(props: { disabled?: boolean; pane?: string } = {}) {
 
 describe('SplitSessionButton', () => {
   it('öffnet das Popup mit dem Raster für sein Feld', async () => {
-    const { wrapper, drag } = mountButton({ pane: 'p1' })
+    const { wrapper, drag, mainView } = mountButton({ pane: 'p1' })
     const button = wrapper.get('button')
     expect(button.attributes('aria-label')).toBe('Daneben')
     expect(button.attributes('aria-haspopup')).toBe('dialog')
     expect(button.attributes('aria-expanded')).toBe('false')
     await button.trigger('click')
     expect(drag.picker).toBe('open')
-    expect(drag.pickerFor).toEqual({ pane: 'p1', mode: 'beside' })
+    expect(drag.pickerFor).toEqual({ pane: 'p1', mode: 'beside', owner: mainView.restorations })
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
   })
 
@@ -39,7 +39,7 @@ describe('SplitSessionButton', () => {
     expect(button.attributes('aria-disabled')).toBeUndefined()
     expect(button.attributes('disabled')).toBeUndefined()
     await button.trigger('click')
-    expect(drag.pickerFor).toEqual({ pane: 'p2', mode: 'beside' })
+    expect(drag.pickerFor).toEqual({ pane: 'p2', mode: 'beside', owner: mainView.restorations })
   })
 
   it('zeigt sich nur geöffnet, wenn das Popup für sein Feld offen ist', async () => {

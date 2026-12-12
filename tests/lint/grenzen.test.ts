@@ -127,6 +127,18 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(platformChoice, code)).toEqual([])
   })
 
+  it('erlaubt TanStack AI nur hinter dem eigenen Adapter', async () => {
+    const sample = "import type { TextAdapter } from '@tanstack/ai-claude-code/byok'\nexport type X = TextAdapter\n"
+    const dynamic = "export const x = import('@tanstack/ai-codex')\n"
+    expect(await findings(probe.ports, sample)).toContainEqual(
+      expect.stringMatching(/^no-restricted-imports: .*TanStack AI/)
+    )
+    expect(await findings(probe.app, dynamic)).toContainEqual(
+      expect.stringMatching(/^no-restricted-syntax: .*TanStack AI/)
+    )
+    expect(await findings('src/main/adapters/tanstack-ai/probe.ts', sample)).toEqual([])
+  })
+
   it('lässt das Agent SDK und die Leser der Claude-Dateien nur hinter ClaudeData zu', async () => {
     const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
     const reader =

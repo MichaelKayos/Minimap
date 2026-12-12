@@ -37,11 +37,15 @@ export function questionPage(
  * Mit laufender Session hängt der Titel die Shells an; ohne Session nennt er
  * nur sie, und es gibt nur „Minimap beenden“ und „Abbrechen“ (Entscheidung 20: kein Erklärsatz).
  */
-export function questionText(count: number, shells = 0): Omit<QuitQuestion, 'requestId'> {
+export function questionText(count: number, shells = 0, turns = 0): Omit<QuitQuestion, 'requestId'> {
   const text = messages().dialogs.quit
   const shellText = messages().dialogs.shells
-  if (!count)
-    return { message: shellText.quit(shells), keep: shellText.quitButton, cancel: text.cancel, focusCancel: true }
+  if (!count) {
+    const message = turns
+      ? [shells ? shellText.closing(shells) : '', text.inboxQuit(turns)].filter(Boolean).join(' ')
+      : shellText.quit(shells)
+    return { message, keep: shellText.quitButton, cancel: text.cancel, focusCancel: true }
+  }
   const question = {
     message: text.stillRunning(count),
     detail: text.stillRunningDetail,
@@ -49,8 +53,9 @@ export function questionText(count: number, shells = 0): Omit<QuitQuestion, 'req
     stop: text.stopAll(count),
     cancel: text.cancel
   }
-  return shells
-    ? { ...question, message: `${question.message} ${shellText.closing(shells)}`, focusCancel: true }
+  const closing = [shells ? shellText.closing(shells) : '', turns ? text.inboxClosing(turns) : ''].filter(Boolean)
+  return closing.length
+    ? { ...question, message: [question.message, ...closing].join(' '), focusCancel: true }
     : question
 }
 
@@ -100,8 +105,13 @@ export function createQuitQuestion() {
   const questions = windowQuestions<QuitChoice>('cancel')
 
   /** `shells`: Shells, in denen ein Programm läuft (terminal/44); sie enden mit der App. */
-  function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost, shells = 0): Promise<QuitChoice> {
-    const question = questionText(count, shells)
+  function askQuit(
+    count: number,
+    { dialog, windows, scopeOf }: QuitQuestionHost,
+    shells = 0,
+    turns = 0
+  ): Promise<QuitChoice> {
+    const question = questionText(count, shells, turns)
     const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
     if (!page) return askNatively(question, dialog)
     windows.focusPage(page.id)

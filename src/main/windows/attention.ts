@@ -24,11 +24,13 @@ interface Attention {
 export function attentionOf(
   previous: ReadonlySet<string> | undefined,
   sessions: readonly Session[],
-  focused: boolean
+  focused: boolean,
+  inbox: readonly string[] = []
 ): Attention {
-  const waiting = new Set(
-    sessions.filter((session) => !session.archived && session.status === 'needs-you').map(({ id }) => id)
-  )
+  const waiting = new Set<string>([
+    ...sessions.filter((session) => !session.archived && session.status === 'needs-you').map(({ id }) => id),
+    ...inbox
+  ])
   const added = !!previous && [...waiting].some((id) => !previous.has(id))
   return { waiting, alert: added && !focused }
 }

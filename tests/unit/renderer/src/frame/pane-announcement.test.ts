@@ -68,6 +68,12 @@ describe('Ansage beim Wechsel des aktiven Feldes (app-rahmen/41)', () => {
     )
   })
 
+  it('sagt auch die neue Position eines verschobenen, bereits aktiven Feldes an (app-rahmen/45)', () => {
+    expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: paneIdOf(2), moved: true }, facts, say)).toBe(
+      `Feld 2 von 4: Titel ${paneIdOf(2)}, braucht dich`
+    )
+  })
+
   it('sagt nichts an ohne Vorgänger, ohne Wechsel, ohne aktives Feld und bei nur einem Feld', () => {
     expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: undefined }, facts, say)).toBeUndefined()
     expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: paneIdOf(2) }, facts, say)).toBeUndefined()

@@ -244,6 +244,34 @@ Die oberste Zeile jedes Fensters (40 px), die Minimap selbst zeichnet, statt Tit
 _Avoid_: Kopfzeile (so hieß die frühere Leiste der Umgebung), Header, Titelleiste (die des Systems)
 _English_: title bar
 
+**Studio** (_English_: Studio):
+Eine eigene Ansicht im Hauptbereich einer Umgebung mit Tableiste, in der Prototypen in einem eingebetteten Browser laufen; dort markiert der Nutzer Stellen, schreibt Rückmeldungen und übergibt sie als Auftrag an die Session des Prototyps, die in der rechten Seitenleiste steht. Plan in `.scratch/design-studio/spec.md`.
+_Avoid_: Design Studio (in der Oberfläche), Browser (allein), Workspace
+
+**Prototyp** (_English_: Prototype):
+Etwas, das im Studio geöffnet wird: Name, Quelle (eine HTML-Datei im Projekt oder eine lokale Dev-URL) und genau eine zugehörige Session. Abgelegt in `.minimap/studio/prototypes/`. Ein Clickdummy unter `.scratch/<bereich>/prototype/` wird beim ersten Öffnen zum Prototyp.
+_Avoid_: Design, Variante, Preview
+
+**Rückmeldung** (_English_: Note):
+Ein Kommentar zu 1–8 markierten Elementen oder einem Bereich einer Seite im Studio, mit Route, Viewport und Revision. Ihr Review-Status (*offen*, *zur Prüfung*, *erledigt*) gehört dem Nutzer. Eine Datei je Rückmeldung unter `.minimap/studio/notes/`.
+_Avoid_: Annotation, Feedback, Kommentar (allein), Marker
+
+**Auftrag** (im Studio, _English_: Request):
+Ausgewählte Rückmeldungen mit einer Anweisung, eingefroren in `.minimap/studio/handoffs/<id>.md` und der Session des Prototyps zugestellt, indem Minimap einen kurzen Verweis in ihr Terminal tippt. Der Agent schreibt sein Ergebnis unter `## Ergebnis` in dieselbe Datei. Nicht zu verwechseln mit der Nachrichtenart *Auftrag* der Inbox.
+_Avoid_: Handoff, Paket, Batch
+
+**Beleg** (_English_: Evidence):
+Eine Aufnahme oder ein geprüftes Ergebnis zu einer Rückmeldung oder einem Auftrag, mit Herkunft, Zeit und Viewport. Belege liegen lokal in den App-Daten, nicht im Projekt. Was der Agent nur behauptet, ist eine *Agentennotiz*, kein Beleg.
+_Avoid_: Evidenz, Screenshot (allein), Nachweis
+
+**Prüftab** (_English_: Check tab):
+Ein eigener Browser-Tab im Studio mit frischem Speicher, den die Session eines Prototyps nach einer *Freigabe* des Nutzers bedienen darf, um ihren Prototyp zu prüfen.
+_Avoid_: Agenten-Tab, geteilter Tab
+
+**Freigabe** (im Studio, _English_: Grant):
+Die zeitlich begrenzte, widerrufbare Erlaubnis des Nutzers, dass eine Session einen Prüftab beobachtet („Nur beobachten“) oder bedient („Lesen und testen“). Wird nie gespeichert; ein neuer Umfang braucht eine neue Freigabe.
+_Avoid_: Berechtigung, Zugriff, Permission
+
 ## Für Entwickler
 
 **Das Bild steht**:
@@ -277,3 +305,7 @@ _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
 **Kurze ID**:
 Die ID, unter der Claude Code eine Session im Hintergrund für `claude attach`, `stop` und `rm` führt, etwa `0b2bcfa8`. Die volle ID (`SessionId`) nennen Transkripte und `claude agents`; die kurze nur Sessions im Hintergrund. Im Code `AttachId`, geprüft nur im Adapter `adapters/claude-cli/`.
 _Avoid_: Attach-ID, Job-ID
+
+**Ticket (der Vorschau)**:
+Ein zufälliger, nicht erratbarer Wert (32 Bytes als Hex), den der Hauptprozess für ein *Feld* eines Fensters und die HTML-Datei darin ausstellt. Die Adresse des Rahmens der HTML-Vorschau (`minimap-preview://<Ticket>/?v=<Version>`) nennt nur das Ticket, keinen Pfad; wer es nicht kennt, bekommt nichts. Laden lässt sich nur die zuletzt ausgegebene Version. Es gilt, solange dieses Feld diese Datei zeigt, und endet mit dem Wechsel der Datei, mit dem Feld und mit dem Fenster-Bereich. Im Code `PreviewTicket` (`shared/preview-frame.ts`), ausgestellt in `preview-tickets.ts`. Nicht zu verwechseln mit einem Ticket des Workflow-Boards, der Markdown-Datei unter `.scratch/<Bereich>/issues/`. Siehe ADR 0018.
+_Avoid_: Token, Schlüssel

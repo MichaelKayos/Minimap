@@ -24,6 +24,11 @@ export const FILE_REASONS = [
 
 export type FileReason = (typeof FILE_REASONS)[number]
 
+/** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
+export interface Refused<R extends string = FileReason> {
+  reason: R
+}
+
 /** Ein Dateifehler über den Vertrag: der Grund und der Eintrag, relativ zur Umgebung (bei Vorlagen der App: zu ihrem Ordner). */
 export interface FileProblem {
   reason: FileReason

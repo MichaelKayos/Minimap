@@ -13,6 +13,7 @@ import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { runClaudePrint } from './claude-print-process'
 import { systemShellHost } from './shell-host'
 import { unixShellCommand, type ShellHost } from './shell-launch'
 
@@ -154,6 +155,12 @@ export function createUnixPlatform(
         return direct(found.file, args, env, options?.cwd)
       }
       return shell(claudeCommand(args), options)
+    },
+    async printClaude(args, options, stdout) {
+      const found = await runtime().catch(() => undefined)
+      if (!found || found.kind === 'missing') return { reason: 'not-installed' }
+      if (found.kind !== 'direct') return { reason: 'unsupported' }
+      return runClaudePrint(found.file, args, found.env, options, stdout)
     },
     runGit: gitRunner(
       async () =>

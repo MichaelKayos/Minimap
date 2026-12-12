@@ -150,3 +150,11 @@ Reine Modelltests decken Validierung, Altdaten, eindeutige Bindungen, ID-Erhalt,
 | Wann ist Teilen oder Export sinnvoll? | Nach dem lokalen Arbeitsablauf prüfen, ob Menschen dieselbe Form auf einem zweiten Rechner oder im Team wiederverwenden möchten. Eine gemeinsam versionierte Form hat andere Anforderungen an Änderungen und Validierung. |
 
 Nach A lassen sich B bis E in eigenständig abnehmbare Tickets schneiden. Für den Zuschnitt reichen als erste Grenzen Datenvertrag und Altbestand, Zuordnung und Schutz, Bibliothek und Miniaturen sowie Füllen, gefüllte Ansichten und den Wechsel zwischen ihnen.
+
+## 8. Entscheidungen für die Umsetzung
+
+5. Die Vorlagenbibliothek gilt lokal für alle Ordner. Benannte Ansichten und der separate unbenannte Stand gelten je Ordner. Eine benannte Ansicht merkt danach eigene Änderungen automatisch. Vorlagen ändern sich ausdrücklich. Namen folgen dem Clickdummy mit höchstens 100 Zeichen; Baumgrenzen folgen dem vorhandenen Speichervertrag.
+6. Die Vorlage öffnet bei belegter Anordnung mit einer Vorschau. Passen die Inhalte, ist die Übernahme vorausgewählt. Andernfalls führt der sichere Weg zu einer anderen Vorlage. Leer öffnen fragt tatsächliche Abgänge ab. Bei mehreren Entwürfen wird vor der letzten Bestätigung keiner verworfen oder gespeichert.
+7. Eine geöffnete Vorlage hat einen eigenen Vorlagenentwurf. Beim Ersetzen eines geänderten Entwurfs sind Öffnen, Ersetzen und Abbrechen wählbar. Beim Speichern als Ansicht wird die Kopie aktiv. Die unbenannte Arbeitsanordnung hat einen unabhängigen Einstieg.
+8. Eine permanente leere oder nicht aufgelöste Stelle bleibt im Baum. Die gespeicherte Referenz bleibt bis zur bewussten Änderung des Platzes erhalten. Der Wechsel löst die Ansicht und verwendet vorhandene Laufzeitinstanzen. Er startet keine neuen Prozesse.
+9. Der Clickdummy legt die Formen für die Neuanlage, die gemeinsame Bibliothek und „Feld verschieben …“ fest. Die Verschiebeaktion nutzt Ziele und Geometrie eines Drops. Für feste Anordnungen bleiben Randteilungen gesperrt. Weitere Erweiterungen aus G bleiben zurückgestellt.

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fuseProblems } from '../lib/fuses.mjs'
+import { nodePtyVersionProblem } from '../lib/package-check.mjs'
 
 const root = resolve(import.meta.dirname, '..', '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'win-unpacked'))
@@ -15,10 +16,8 @@ const prebuilds = join(nodePty, 'prebuilds', 'win32-x64')
 
 const problems = []
 const wanted = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['node-pty']
-const packagedFile = join(nodePty, 'package.json')
-const packaged = existsSync(packagedFile) ? JSON.parse(readFileSync(packagedFile, 'utf8')).version : undefined
-if (packaged !== wanted)
-  problems.push(`node-pty im Paket ist ${packaged ?? 'nicht vorhanden'}, package.json legt ${wanted} fest`)
+const versionProblem = nodePtyVersionProblem(nodePty, wanted)
+if (versionProblem) problems.push(versionProblem)
 
 for (const file of ['conpty.node', join('conpty', 'conpty.dll'), join('conpty', 'OpenConsole.exe')]) {
   if (!existsSync(join(prebuilds, file))) problems.push(`Im Paket fehlt ${file} in ${prebuilds}`)
@@ -36,4 +35,4 @@ if (problems.length) {
   for (const problem of problems) console.error(problem)
   process.exit(1)
 }
-console.log(`Paket enthält node-pty ${packaged} mit conpty.node, conpty.dll und OpenConsole.exe, dazu job_object.node`)
+console.log(`Paket enthält node-pty ${wanted} mit conpty.node, conpty.dll und OpenConsole.exe, dazu job_object.node`)

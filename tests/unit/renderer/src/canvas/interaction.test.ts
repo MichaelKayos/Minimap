@@ -12,6 +12,8 @@ import {
   parseLinkUrl,
   reconnectEdge,
   sideAt,
+  measuredBox,
+  flowNodeIdOf,
   TEXT_NODE_SIZE,
   vaultFrom,
   type KeyContext,
@@ -255,6 +257,27 @@ describe('Kante auf einem Knoten loslassen', () => {
   it('entscheidet bei Gleichstand in der Reihenfolge oben, rechts, unten, links', () => {
     expect(sideAt(box, { x: 200, y: 140 })).toBe('top')
     expect(sideAt({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50 })).toBe('top')
+  })
+
+  it('misst den Knoten im Fluss, ungemessen mit der Größe 0', () => {
+    const internals = { positionAbsolute: { x: 10, y: 20 } }
+    expect(measuredBox({ internals, measured: { width: 30, height: 40 } })).toEqual({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40
+    })
+    expect(measuredBox({ internals, measured: {} })).toEqual({ x: 10, y: 20, width: 0, height: 0 })
+  })
+
+  it('findet den Knoten unter dem Zeiger nur auf der eigenen Fläche', () => {
+    const surface = document.createElement('div')
+    surface.innerHTML = '<div class="vue-flow__node" data-id="n1"><span>Text</span></div>'
+    const inner = surface.querySelector('span')
+    expect(flowNodeIdOf(inner, surface)).toBe('n1')
+    expect(flowNodeIdOf(inner, document.createElement('div'))).toBeUndefined()
+    expect(flowNodeIdOf(surface, surface)).toBeUndefined()
+    expect(flowNodeIdOf(null, surface)).toBeUndefined()
   })
 })
 

@@ -1,0 +1,82 @@
+import type { delivery as German } from '../de/inbox-delivery'
+
+export const delivery: typeof German = {
+  status: {
+    queued: 'queued',
+    awaiting_approval: 'awaiting approval',
+    running: 'in progress',
+    completed: 'done',
+    failed: 'failed',
+    uncertain: 'unclear',
+    blocked: 'halted',
+    canceled: 'canceled'
+  },
+  reasons: {
+    'not-installed': 'Claude Code missing',
+    'signed-out': 'Signed out',
+    offline: 'Offline',
+    'rate-limited': 'Rate limit',
+    'session-not-found': 'Session not found',
+    'permission-required': 'Approval needed',
+    'permission-contact-unavailable': 'Approval needed',
+    'invalid-result': 'Invalid result',
+    'invalid-input': 'Invalid input',
+    timeout: 'Time limit reached',
+    canceled: 'Canceled',
+    failed: 'Turn failed',
+    unclear: 'Outcome unclear',
+    manual: 'Agent starts manually',
+    'activation-limit': 'Activation limit reached',
+    'delegation-limit': 'Delegation limit reached',
+    'chain-timeout': 'Chain time limit reached',
+    'provider-unavailable': 'Provider unavailable',
+    'source-changed': 'Message changed',
+    unauthorized: 'Recipient not allowed',
+    interrupted: 'Turn interrupted',
+    'answer-unconfirmed': 'Reply unconfirmed',
+    'journal-unavailable': 'Journal unavailable'
+  },
+  actions: { run: 'Run', retry: 'Run again', stop: 'Stop', cancel: 'Cancel' },
+  stopping: 'Stopping …',
+  title: 'Delivery',
+  from: (kind, name, time) => `${kind} from ${name} · ${time}`,
+  recipients: 'Recipient',
+  state: 'Status',
+  attempt: 'Attempt',
+  time: 'Time',
+  file: 'File',
+  close: 'Close',
+  commandFailed: 'Action failed',
+  settings: {
+    title: 'Inbox settings',
+    subtitle: 'Minimap · local',
+    pause: 'Pause all inbox turns',
+    paused: 'Inbox paused',
+    limits: 'Limits',
+    provider: 'Provider',
+    claude: 'Claude Code',
+    auth: { 'signed-in': 'signed in', 'signed-out': 'signed out', unavailable: 'unavailable', unknown: 'unknown' },
+    checking: 'checking …',
+    discard: 'Discard',
+    apply: 'Apply',
+    fields: {
+      concurrent: 'Concurrent turns',
+      activations: 'Activations per chain',
+      delegations: 'Delegations per chain',
+      turnMinutes: 'Minutes per turn',
+      chainMinutes: 'Minutes per chain'
+    }
+  },
+  chain: {
+    limits: 'Chain limits',
+    reached: 'Limit reached',
+    activations: 'Activations',
+    delegations: 'Delegations',
+    duration: 'Duration',
+    openDeliveries: 'Deliveries',
+    pause: 'Pause',
+    resume: 'Resume',
+    usage: (used, limit) => `${used} of ${limit}`,
+    minutes: (used, limit) => `${used} of ${limit} min`
+  }
+}

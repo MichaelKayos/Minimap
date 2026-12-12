@@ -3,6 +3,8 @@ import { dialogs } from './dialogs'
 import { environment } from './environment'
 import { failures } from './failures'
 import { files } from './files'
+import { inbox } from './inbox'
+import { inboxProfile } from './inboxProfile'
 import { language } from './language'
 import { menu } from './menu'
 import { sessionDialogs } from './sessionDialogs'
@@ -11,6 +13,7 @@ import { sidebar } from './sidebar'
 import { start } from './start'
 import { status } from './status'
 import { workflow } from './workflow'
+import { workspace } from './workspace'
 
 export const de = {
   language,
@@ -23,7 +26,10 @@ export const de = {
   files,
   sessionDialogs,
   workflow,
+  workspace,
   setup,
+  inbox,
+  inboxProfile,
   sidebar
 }
 

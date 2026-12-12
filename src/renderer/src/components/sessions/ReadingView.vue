@@ -207,7 +207,7 @@ onUnmounted(() => renderer.close())
       reading
       @take-over="handover?.copy()"
     />
-    <SubagentStrip :subagents="session?.subagents" />
+    <SubagentStrip :key="sessionId" :subagents="session?.subagents" />
     <HandoverPanel v-if="handoverShown && session" ref="handover" :session="session" />
     <p v-if="resumeFailure" class="banner failure" role="alert" :data-failure-kind="resumeFailure.kind">
       {{ t.files.reading.resumeFailed(resumeFailure.message) }}
@@ -245,7 +245,7 @@ onUnmounted(() => renderer.close())
 </template>
 
 <style scoped>
-/* Ein linker Rand für Kopf, Zeilen und Verlauf: Alles beginnt an derselben Kante. */
+/* Gemeinsamer Innenrand für den Kopf, die Subagents, den Hinweis und den Verlauf. */
 .reading {
   --reading-inline: max(16px, min(3vw, 32px));
   --reading-gutter: 72px;

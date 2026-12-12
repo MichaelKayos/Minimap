@@ -14,10 +14,12 @@ import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
-import type { FilePreview, PreviewUpdate } from '../../shared/explorer'
+import { isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
+import { framed } from '../../shared/preview-frame'
 import type { PaneId } from '../../shared/pane'
 import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
+import type { PreviewTickets, TicketTarget } from './preview-tickets'
 import { poll } from '../../shared/util/follow'
 import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
@@ -77,6 +79,25 @@ export function watchPreview(
 }
 
 /**
+ * Gibt Updates einer HTML-Datei mit Adresse weiter; alle anderen unverändert
+ * und ohne Ticket. Ein Ticket gilt für die ganze Zeit, die dieses Feld diese
+ * Datei zeigt; die Version steigt mit jedem Update (`nextUrl`), damit der
+ * Rahmen neu lädt.
+ */
+export function framedUpdates(
+  tickets: Pick<PreviewTickets, 'issueTicket'>,
+  target: TicketTarget,
+  show: (preview: FilePreview) => void
+): { show(preview: FilePreview): void; dispose(): void } {
+  if (!isHtmlFile(target.entry)) return { show, dispose: () => undefined }
+  const issued = tickets.issueTicket(target)
+  return {
+    show: (preview) => show(framed(preview, issued.nextUrl())),
+    dispose: () => issued.dispose()
+  }
+}
+
+/**
  * Je Fenster und Feld (Slot) läuft höchstens ein Wächter. Er endet, wenn die
  * Oberfläche das Feld ohne Datei meldet (das Feld schließt oder zeigt anderes),
  * spätestens mit dem Fenster.
@@ -92,15 +113,17 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
 /** Was die Vorschau braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
 interface PreviewWatchParts {
   files: EnvironmentFiles
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
+  /** Dieselben Tickets, die das Schema `minimap-preview:` einlöst. */
+  tickets: Pick<PreviewTickets, 'issueTicket'>
 }
 
-export function createPreviewWatch({ files, scopeOf, log }: PreviewWatchParts) {
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createPreviewWatch({ files, scopeOf, log, tickets }: PreviewWatchParts) {
   const previews = new WindowPart<PreviewsOfWindow>()
 
   /**
@@ -118,19 +141,16 @@ export function createPreviewWatch({ files, scopeOf, log }: PreviewWatchParts) {
     slots.get(slot)?.()
     slots.delete(slot)
     if (entry === undefined) return
-    slots.set(
-      slot,
-      watchPreview(
-        files,
-        environmentPath,
-        entry,
-        (preview) => {
-          const update: PreviewUpdate = { slot, path: entry, preview }
-          publish(contents, contract.update, update)
-        },
-        log
-      )
-    )
+    const updates = framedUpdates(tickets, { environmentPath, slot, entry }, (preview) => {
+      const update: PreviewUpdate = { slot, path: entry, preview }
+      publish(contents, contract.update, update)
+    })
+    const stop = watchPreview(files, environmentPath, entry, updates.show, log)
+    // Mit dem Wächter endet auch das Ticket: beim Wechsel der Datei, mit dem Feld und mit dem Fenster.
+    slots.set(slot, () => {
+      stop()
+      updates.dispose()
+    })
   }
 
   /** Zählt eine Meldung des Feldes; gibt den Bereich des Fensters und die neue Zahl. */

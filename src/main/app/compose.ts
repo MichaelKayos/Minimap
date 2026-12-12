@@ -13,7 +13,15 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
+import {
+  createCanvasWatch,
+  createExplorerWatch,
+  createFileSearch,
+  createPreviewTickets,
+  createPreviewWatch,
+  guardPreviewFrames,
+  handlePreviewScheme
+} from '../explorer'
 import {
   createBranchWatch,
   createCheckoutWatch,
@@ -27,12 +35,13 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
+import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
 import { gitFolder } from '../../shared/git/worktrees'
-import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
+import { createLayoutStore, createLeave, createWorkspaceLibrary, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
@@ -44,9 +53,13 @@ import { folderLog, logUncaught, createStartReport, processStartClock, type Star
 import { checkClaude, createClaudeReady, claudeStatusKeeper } from '../claude-check'
 import { app as appContract } from '../../shared/contract/app'
 import type { AppData } from '../ports/app-data'
-import type { ClaudeCli } from '../ports/claude-cli'
-import type { ClaudeData } from '../ports/claude-data'
+import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
+import type { SessionPreferences } from '../ports/claude-data'
+import { sessionParts } from './session-parts'
+import { failStart, type StartFailure } from './start-failure'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { AutopilotQuestionRuns } from '../ports/autopilot-questions'
+import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
@@ -70,13 +83,13 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
+  inboxJournal(file: AppFiles['file']): OpenInboxJournal
+  autopilotQuestions?: AutopilotQuestionRuns
   gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
   /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
   setupShell: SetupShell
-  /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
-  cli: ClaudeCli
   /**
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
@@ -103,7 +116,8 @@ export interface AppParts {
 
 /** Was `AppParts.logged` mit dem Protokoll baut. */
 interface LoggedParts extends SystemHost {
-  claudeData: ClaudeData
+  agentProvider: AgentProvider & { sessions: AgentSessions }
+  sessionPreferences: SessionPreferences
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -113,31 +127,6 @@ const APP_USER_MODEL_ID = 'local.minimap'
 const QUIT_STEP_LIMIT_MS = 10_000
 /** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
 const QUIT_ALLOWED_LIMIT_MS = 10_000
-
-/** Was ein Fehler beim Start braucht; füllt sich, während der Zusammenbau läuft. */
-interface StartFailure {
-  log?: Pick<Logger, 'error'>
-  /** Die Meldung im Dialog, sobald es ihn gibt. */
-  report?: (reason: string) => void
-  lifecycle?: Disposable
-}
-
-/**
- * Ein Fehler beim Start (app-rahmen/37): protokollieren, melden, abbauen, mit 1
- * enden. Sonst bliebe ein Prozess ohne Fenster zurück, der die Instanz hält.
- * Vor dem Protokoll steht der Fehler nur auf der Konsole, vor den Dialogen
- * kommt keine Meldung.
- */
-function failStart(error: unknown, at: StartFailure, shell: Pick<AppShell, 'exit'>): void {
-  const log = at.log ?? folderLog(undefined)
-  log.error('Start der App', error)
-  try {
-    at.report?.(error instanceof Error ? error.message : String(error))
-  } finally {
-    at.lifecycle?.dispose()
-    shell.exit(1)
-  }
-}
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
@@ -170,7 +159,6 @@ function build(
     gitFiles,
     gitCli,
     setupShell,
-    cli,
     logged,
     startClock = processStartClock,
     ...parts
@@ -195,7 +183,8 @@ function build(
     }
   }
   own(logUncaught(process, log))
-  const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
+  const { agentProvider, sessionPreferences, dialog, shell: systemShell, clipboard } = logged(log)
+  const { cli, data: claudeData, attach } = sessionParts(agentProvider.sessions, sessionPreferences)
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
@@ -210,13 +199,21 @@ function build(
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
-    platform,
+    attachSession: attach,
     pty,
     log,
     scopeOf,
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
+  const { inbox, inboxDelivery, inboxWriter, autopilotInbox, watchInbox } = createAppInbox(
+    { files, watcher, log, gitFiles, appFiles, agentProvider, terminals, platform: platform.id },
+    parts.inboxJournal(appFiles.file),
+    () => sessions,
+    parts.autopilotQuestions
+  )
+  own(inbox)
+  own(inboxDelivery)
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
@@ -232,6 +229,8 @@ function build(
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
+  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein, der Wächter prüft sie.
+  const previewTickets = createPreviewTickets()
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
@@ -250,6 +249,7 @@ function build(
     scopeOf,
     leave,
     mayCloseShells,
+    onEnvironmentOpen: (root) => watchInbox(root, (ids) => registry.showInboxAttention?.(root, ids)),
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -312,6 +312,7 @@ function build(
     sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    knownInboxSessions: inboxDelivery.knownSessionIds,
     worktreeRootsOf: worktrees.rootsOf,
     removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged,
@@ -369,12 +370,16 @@ function build(
         files,
         watcher,
         board,
+        inbox,
+        inboxDelivery,
+        inboxWriter,
+        autopilotInbox,
         leave,
         quit,
         registry,
         scopes,
         explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
-        previews: createPreviewWatch({ files, scopeOf, log }),
+        previews: createPreviewWatch({ files, scopeOf, log, tickets: previewTickets }),
         canvases: createCanvasWatch({ files, scopeOf, log }),
         searches: createFileSearch(),
         branches: createBranchWatch(checkouts),
@@ -389,6 +394,7 @@ function build(
         claudeReady,
         settings,
         layouts: createLayoutStore(appData, log),
+        workspaceLibrary: createWorkspaceLibrary(appData, log),
         log,
         startReport
       })
@@ -406,6 +412,8 @@ function build(
   own(scopes.track(shell))
   // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
   own(guardEveryPage(shell))
+  // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
+  own(guardPreviewFrames(shell, { tickets: previewTickets, log }))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
@@ -424,12 +432,14 @@ function build(
           ...actions.stop,
           openSessions: sessions.openWindowSessions,
           runningShells: () => runningShells(terminals),
+          runningInboxTurns: inboxDelivery.runningCount,
           dialog,
           windows: registry,
           log
         }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
-      quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
+      quiet: () =>
+        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
       steps: lifecycle.quitSteps,
       log,
       stepLimitMs: QUIT_STEP_LIMIT_MS,
@@ -451,6 +461,8 @@ function build(
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
       own(shell.restrictPermissions(() => false))
+      // Vor dem ersten Fenster: Die Vorschau zeigt HTML über dieses Schema.
+      own(handlePreviewScheme(shell, files, previewTickets))
       language.useChosenLanguage()
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()

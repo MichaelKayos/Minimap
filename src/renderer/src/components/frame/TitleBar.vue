@@ -24,6 +24,7 @@ import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import { historyShortcut } from '../../frame/history-keys'
 import { useMessages } from '../../composables/use-i18n'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewHistoryStore } from '../../stores/view-history'
@@ -36,11 +37,13 @@ defineProps<{ environment?: Environment | undefined }>()
 const t = useMessages()
 const drawer = useDrawerStore()
 const sidebar = useSidebarStore()
+const attention = useInboxAttentionStore()
 const viewHistory = useViewHistoryStore()
 /** Unter macOS steht das Menü in der Menüleiste des Systems, links die Ampel. */
 const mac = api.host.id === 'darwin'
 /** Zu sehen ist die Seitenleiste als Schublade (schmal) oder als Spalte (breit, nicht eingeklappt). */
 const sidebarExpanded = computed(() => (drawer.narrow ? drawer.visible : !sidebar.collapsed))
+const drawerOpen = computed(() => drawer.visible || drawer.rightDrawerVisible)
 /** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
 const sidebarClosed = computed(() => !drawer.narrow && sidebar.collapsed)
 const menuButton = useTemplateRef('menuButton')
@@ -56,7 +59,9 @@ function openMenu(): void {
 
 // Der Fokus kehrt nach der Schublade zum Knopf zurück; den Knopf hält die Titelzeile, nicht der Store.
 const toggleButton = useTemplateRef('toggleButton')
+const rightToggleButton = useTemplateRef('rightToggleButton')
 onScopeDispose(drawer.handleFocus(() => toggleButton.value?.focus()))
+onScopeDispose(drawer.handleRightFocus(() => rightToggleButton.value?.focus()))
 
 // Alt allein öffnet das Menü, auch mit dem Fokus im Terminal: Dort schickt Alt
 // allein nichts an `claude`. Im Erfassen, damit kein Element es vorher schluckt,
@@ -103,7 +108,7 @@ if (!mac) {
         :aria-label="t.environment.titleBar.menu"
         :title="t.environment.titleBar.menuTitle"
         aria-haspopup="menu"
-        :inert="drawer.visible"
+        :inert="drawerOpen"
         @click="openMenu"
       >
         <AppIcon name="menu" />
@@ -116,6 +121,7 @@ if (!mac) {
         :aria-label="t.sidebar.label"
         aria-controls="environment-explorer"
         :aria-expanded="sidebarExpanded"
+        :inert="drawer.rightDrawerVisible"
         @click="drawer.toggle()"
       >
         <AppIcon name="panel" />
@@ -128,7 +134,7 @@ if (!mac) {
         :aria-label="t.environment.titleBar.back"
         :title="t.environment.titleBar.backTitle(historyShortcut(api.host, 'back'))"
         :disabled="!viewHistory.hasBack"
-        :inert="drawer.visible"
+        :inert="drawerOpen"
         @click="viewHistory.back()"
       >
         <AppIcon name="back" />
@@ -140,22 +146,44 @@ if (!mac) {
         :aria-label="t.environment.titleBar.forward"
         :title="t.environment.titleBar.forwardTitle(historyShortcut(api.host, 'forward'))"
         :disabled="!viewHistory.hasForward"
-        :inert="drawer.visible"
+        :inert="drawerOpen"
         @click="viewHistory.forward()"
       >
         <AppIcon name="arrow" />
       </button>
     </div>
-    <div v-if="environment" class="main" :inert="drawer.visible">
+    <div v-if="environment" class="main" :inert="drawerOpen">
       <FolderSwitcher :environment="environment" />
+      <span v-if="attention.total" class="title-attention status-needs-you status-word">
+        {{ t.workflow.needsYou.count(attention.total) }}
+      </span>
       <span class="space"></span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (setup-onboarding/01). -->
       <ProjectSetup :environment-name="environment.name" />
     </div>
+    <button
+      v-if="environment"
+      ref="rightToggleButton"
+      type="button"
+      class="bar-button right-sidebar-toggle"
+      :aria-label="t.sidebar.rightLabel"
+      :title="t.sidebar.rightLabel"
+      aria-controls="environment-right-sidebar"
+      :aria-expanded="drawer.rightExpanded"
+      :inert="drawer.visible"
+      @click="drawer.toggleRight()"
+    >
+      <AppIcon name="panel" />
+    </button>
   </header>
 </template>
 
 <style scoped>
+.title-attention {
+  font-size: var(--text-s);
+  white-space: nowrap;
+  padding-inline: 8px;
+}
 .title-bar {
   display: flex;
   flex: none;
@@ -226,6 +254,19 @@ if (!mac) {
   gap: 6px;
   min-width: 0;
   padding-inline: 10px 8px;
+}
+
+.right-sidebar-toggle {
+  align-self: center;
+  margin-inline-end: 8px;
+}
+
+.right-sidebar-toggle .ui-icon {
+  transform: scaleX(-1);
+}
+
+.right-sidebar-toggle[aria-expanded='true'] {
+  background: var(--hover);
 }
 
 .space {

@@ -12,11 +12,15 @@ import { createRenderer } from '../preview/renderer'
 export function useRenderedPreview(
   text: Readonly<Ref<string | undefined>>,
   asMarkdown: Readonly<Ref<boolean>>,
-  fileName: string
+  fileName: string,
+  /** Ob der Text zu sehen ist; bei HTML in der Vorschau etwa nicht, dann gibt es nichts darzustellen. */
+  showsText: Readonly<Ref<boolean>> = computed(() => true)
 ): { html: ComputedRef<string | undefined>; pending: ComputedRef<boolean> } {
   /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
   const job = computed(() =>
-    renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName, uiLanguage: currentLanguage() })
+    showsText.value
+      ? renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName, uiLanguage: currentLanguage() })
+      : undefined
   )
 
   /**
@@ -33,7 +37,8 @@ export function useRenderedPreview(
   })
   watch(
     // Auch die Sprache: Die Darstellung fügt eigenen Text ein (Eigenschaften, Bild).
-    () => [text.value, asMarkdown.value, currentLanguage()],
+    // Auch der Wechsel zum Quelltext bei HTML: Erst dann gibt es Code einzufärben.
+    () => [text.value, asMarkdown.value, showsText.value, currentLanguage()],
     () => {
       // Ist die Datei weg oder kein Text mehr, gilt auch das Dargestellte nicht mehr.
       if (text.value === undefined) rendered.value = undefined

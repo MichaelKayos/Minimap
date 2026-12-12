@@ -88,9 +88,12 @@ function paste(event: ClipboardEvent): void {
 
 /** Nur Dateien von außen; Gezogenes aus der App (Explorer, Karten) bleibt unberührt. */
 const carries = (event: DragEvent): boolean => carriesFiles(event.dataTransfer?.types)
+/** Nimmt das Feld die gezogenen Dateien an? */
+const takes = (event: DragEvent): boolean => !props.disabled && carries(event)
+const filesOf = (event: DragEvent): File[] => [...(event.dataTransfer?.files ?? [])]
 
 function dragOver(event: DragEvent): void {
-  if (props.disabled || !carries(event)) return
+  if (!takes(event)) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
   over.value = true
@@ -103,9 +106,9 @@ function dragLeave(event: DragEvent): void {
 
 function drop(event: DragEvent): void {
   over.value = false
-  if (props.disabled || !carries(event)) return
+  if (!takes(event)) return
   event.preventDefault()
-  void add([...(event.dataTransfer?.files ?? [])])
+  void add(filesOf(event))
 }
 
 function picked(event: Event): void {

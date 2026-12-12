@@ -53,7 +53,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(api.app.showMenu).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 36 })
   })
 
-  it('Umgebung: Knopf der Seitenleiste, Logo und Ordner; „Datei suchen“ steht im Explorer', () => {
+  it('Umgebung: beide Seitenleistenknöpfe, der rechte als letzter Knopf', async () => {
     const { wrapper } = mountBar({ environment })
     expect(wrapper.get('header').classes()).toContain('in-environment')
     const toggle = wrapper.get('.sidebar-toggle')
@@ -66,14 +66,13 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
-    // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29); die Suche steht im Explorer.
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual([
-      'bar-button',
-      'bar-button',
-      'bar-button',
-      'bar-button',
-      'switch'
-    ])
+    const right = wrapper.get('.right-sidebar-toggle')
+    expect(wrapper.findAll('button').at(-1)?.element).toBe(right.element)
+    expect(right.attributes('aria-controls')).toBe('environment-right-sidebar')
+    expect(right.attributes('aria-expanded')).toBe('false')
+    await right.trigger('click')
+    expect(right.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
     expect(wrapper.find('button.search').exists()).toBe(false)
   })
@@ -82,6 +81,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     const { wrapper } = mountBar({ environment, language: 'en' })
     expect(wrapper.get('button[aria-haspopup="menu"]').attributes('title')).toBe('Menu (Alt)')
     expect(wrapper.get('.sidebar-toggle').attributes('aria-label')).toBe('Sidebar')
+    expect(wrapper.get('.right-sidebar-toggle').attributes('aria-label')).toBe('Right sidebar')
   })
 
   it('Schublade offen: Knopf mit aria-expanded, der Rest inert; der Knopf fragt die Umgebung, der Fokus kehrt zu ihm zurück', async () => {

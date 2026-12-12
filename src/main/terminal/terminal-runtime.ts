@@ -19,8 +19,7 @@ import { shell } from '../../shared/contract/shell'
 import type { PtyExit, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
-import { attachCommand, type AttachId } from '../adapters/claude-cli'
-import type { HostPlatform } from '../ports/host-platform'
+import type { AttachId, TerminalCommand } from '../ports/claude-cli'
 import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
@@ -80,7 +79,7 @@ export interface AttachTarget {
 
 /** Was eine PTY zum Anhängen von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface PtyParts {
-  platform: Pick<HostPlatform, 'claudeTerminal'>
+  attachSession(id: AttachId): TerminalCommand
   pty: PtyPort
   log: Pick<Logger, 'info'>
 }
@@ -174,13 +173,13 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
 
 /** Startet `claude attach` für die Session in der PTY `id`; ihre Ausgabe geht an `owner`. */
 export function openAttachPty(
-  { platform, pty: ptyPort, log }: PtyParts,
+  { attachSession, pty: ptyPort, log }: PtyParts,
   session: AttachTarget,
   { pty: id, size }: { pty: number; size: TerminalSize },
   owner: Page,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
-  const command = attachCommand(platform, session.attachId)
+  const command = attachSession(session.attachId)
   const pty = ptyPort.spawn({
     file: command.file,
     args: command.args,

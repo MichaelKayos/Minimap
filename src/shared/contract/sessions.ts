@@ -69,7 +69,7 @@ const session = schemaOf<Session>()(
 
 const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
 
-const history = schemaOf<HistoryEntry[]>()(
+export const sessionHistorySchema = schemaOf<HistoryEntry[]>()(
   v.array(
     v.variant('kind', [
       v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
@@ -133,7 +133,7 @@ export const sessions = {
   /** Jede neue Liste. `revision` ist derselbe Zähler wie bei `list`. */
   changed: event('sessions.changed', sessionList),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  history: request('sessions.history', { in: sessionId, out: history, reads: true }),
+  history: request('sessions.history', { in: sessionId, out: sessionHistorySchema, reads: true }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
   overviews: request('sessions.overviews', { in: none, out: overviews, reads: true }),
   /** Jeder neue Stand der Übersichten. */

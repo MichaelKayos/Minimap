@@ -5,8 +5,10 @@ import type { FakeApi } from '../../../fake-api'
 import { startBuild } from '@src/renderer/src/sessions/start-steps'
 import type { TicketLink } from '@src/renderer/src/sessions/dialog-preset'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { sid } from '@tests/fakes/session-id'
@@ -80,6 +82,28 @@ describe('„In Minimap bestätigen“', () => {
     useDialogsStore().show({ kind: 'new-session' })
     newSessions.confirmNewSession()
     expect(terminals.newSession?.inTerminal).toBeUndefined()
+  })
+
+  it('öffnet eine bestätigte Session in der rechten Schublade und stellt den Workspace wieder her', async () => {
+    api.newSession.start
+      .mockResolvedValueOnce({ ok: false, failure: trust })
+      .mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
+    await mainView.open({ kind: 'file', path: 'a.md' })
+    const workspace = mainView.arrangement
+    const sidebar = useRightSidebarStore()
+    const drawer = useDrawerStore()
+    drawer.narrow = true
+    drawer.revealRight()
+
+    await sidebar.createSession()
+    expect(terminals.newSession?.inTerminal).toBe(true)
+    expect(drawer.rightDrawerVisible).toBe(false)
+    newSessions.startInTerminal({ cols: 80, rows: 24 })
+
+    await vi.waitFor(() => expect(sidebar.terminalId).toBe('neu'))
+    expect(drawer.rightDrawerVisible).toBe(true)
+    expect(mainView.arrangement).toEqual(workspace)
+    expect(mainView.paneOfSession(sid('neu'))).toBeUndefined()
   })
 })
 

@@ -1,0 +1,1886 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Minimap Design Studio · Offline-Clickdummy</title>
+<style>
+:root {
+  color-scheme: dark;
+  --shell: #191c24;
+  --panel: #20232d;
+  --raised: #272b37;
+  --line: #353a48;
+  --ink: #edf0f7;
+  --muted: #aeb8ca;
+  --accent: #c1ccff;
+  --active: #2d3653;
+  --action: #c1ccff;
+  --on-action: #20294b;
+  --good: #a3d8ba;
+  --warn: #f5cb92;
+  --bad: #ffc0bc;
+  font: 14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box }
+body { margin: 0; background: var(--shell); color: var(--ink) }
+button, input, select, textarea { font: inherit }
+button, input, select, textarea { border: 1px solid var(--line); border-radius: 6px }
+button { color: inherit; background: var(--raised); padding: 7px 11px; cursor: pointer; min-height: 34px }
+button:hover:enabled { border-color: #68748e; background: #333a4e }
+button:disabled { opacity: .46; cursor: default }
+button[aria-pressed="true"], button[aria-current="page"] { color: var(--accent); background: var(--active); border-color: #50608c }
+button.primary { background: var(--action); color: var(--on-action); border-color: var(--action); font-weight: 650 }
+button.primary:hover:enabled { background: #d7dfff; border-color: #d7dfff }
+button.quiet { background: transparent; border-color: transparent }
+button.quiet[aria-pressed="true"], button.quiet[aria-current="page"] { color: var(--accent); background: var(--active); border-color: #50608c }
+button.danger { color: var(--bad) }
+input, select, textarea { background: #181b23; color: var(--ink); padding: 8px 10px; min-width: 0; width: 100% }
+input[type=checkbox], input[type=radio] { width: auto; margin: 0; accent-color: #aab9fa; inline-size: 15px; block-size: 15px }
+textarea { resize: vertical; min-height: 92px }
+input::placeholder { color: #a1aabc }
+:focus-visible { outline: 2px solid #aebfff; outline-offset: 3px }
+::selection { color: #101629; background: #c1ccff }
+code, kbd, .numeric { font-family: "Cascadia Mono", Consolas, monospace; font-size: .92em }
+small, .muted { color: var(--muted) }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: 34px; letter-spacing: -.025em; line-height: 1.15 }
+h2 { font-size: 20px; letter-spacing: -.015em }
+h3 { font-size: 15px }
+svg { width: 17px; height: 17px; flex: none; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
+.icon { display: inline-grid; place-items: center; padding: 4px; min-width: 34px }
+.with-icon, .hgroup { display: inline-flex; gap: 7px; align-items: center }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.between { justify-content: space-between }
+.stack { display: grid; gap: 13px }
+.grow { flex: 1; min-width: 0 }
+.ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0 }
+.wrap { overflow-wrap: anywhere }
+.app { height: 100dvh; min-height: 340px; display: grid; grid-template: 55px minmax(0,1fr) 30px / 224px minmax(0,1fr) }
+.top { grid-column: 1/-1; display: flex; align-items: center; padding: 0 17px; gap: 16px; border-bottom: 1px solid var(--line); z-index: 4 }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 650; letter-spacing: -.02em }
+.logo { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 8px; color: #262e50; background: #b7c5ff }
+.top .project { padding-left: 15px; border-left: 1px solid var(--line); font-size: 13px; color: var(--muted) }
+.top .project strong { color: var(--ink); font-weight: 600 }
+.top-divider { color: #78839a; padding-inline: 3px }
+.brand-mobile { display: none }
+.prototype-label { font-size: 12px; color: var(--muted); white-space: nowrap }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 12px }
+.sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); padding: 18px 12px 12px; gap: 16px; background: #1b1e27 }
+.nav { display: grid; gap: 4px }
+.nav button { width: 100%; text-align: left; min-height: 38px; padding: 6px 10px }
+.project-block { padding: 0 7px; display: grid; gap: 8px }
+.project-block .entry { display: flex; gap: 8px; padding: 6px; border: 1px solid transparent; text-align: left; align-items: center; background: transparent }
+.project-block > small { font-weight: 650 }
+.sidebar-end { margin-top: auto; border-top: 1px solid var(--line); padding: 12px 6px 1px }
+.main { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+.statusbar { grid-column: 1/-1; display: flex; align-items: center; gap: 14px; padding: 0 13px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted) }
+.dot { display: inline-block; block-size: 7px; inline-size: 7px; border-radius: 50%; background: var(--good); flex: none }
+.tabs { height: 40px; flex: none; display: flex; align-items: stretch; background: #171a22; padding-inline: 8px; overflow-x: auto; border-bottom: 1px solid var(--line) }
+.tab { display: flex; align-items: center; gap: 0; border-inline-end: 1px solid var(--line); min-width: 0; flex: 0 1 232px }
+.tab.active { background: var(--panel); box-shadow: inset 0 2px var(--accent) }
+.tab button { border-radius: 0; white-space: nowrap; background: transparent; border-color: transparent; min-height: 32px }
+.tab button:first-child { flex: 1; text-align: left; display: flex; min-width: 0; gap: 7px; align-items: center }
+.tab button:last-child { min-width: 26px; padding: 0 4px; margin-right: 4px }
+.toolbar { min-height: 44px; display: flex; gap: 6px; align-items: center; padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none }
+.toolbar > button, .toolbar select { min-height: 32px }
+.toolbar .icon { min-width: 30px }
+.address { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 6px; background: #171a22; border: 1px solid var(--line); min-width: 0; flex: 1; color: var(--muted) }
+.address input { border: 0; background: none; padding: 6px 0; font-size: 13px }
+.address:focus-within { border-color: #8599db }
+.address input:focus-visible { outline: none }
+.viewport-select { width: auto; max-width: 161px; padding-block: 5px }
+.modes { flex-wrap: wrap }
+.modes button { white-space: nowrap; font-size: 13px }
+.modes .divider { height: 22px; border-left: 1px solid var(--line); margin-inline: 2px }
+.mode-guide { display: flex; align-items: center; gap: 8px 12px; min-height: 34px; padding: 3px 14px; background: #222b42; border-bottom: 1px solid #49577a; color: #d3ddff; font-size: 12px; flex: none }
+.mode-guide strong { color: var(--ink); flex: none; font-weight: 650 }
+.mode-guide button { margin-left: auto; min-height: 26px; padding: 2px 6px; white-space: nowrap; flex: none }
+.verify-label { color: var(--accent); padding-inline: 5px; font-size: 13px; font-weight: 650 }
+.body-split { display: grid; grid-template-columns: minmax(0,1fr) 344px; flex: 1; min-height: 0; position: relative; overflow: hidden }
+.stage { min-width: 0; min-height: 0; overflow: auto; background: #181b23; padding: 13px 16px 24px; scrollbar-color: #4a5267 #181b23 }
+.stage-meta { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin: 0 auto 10px; font-size: 12px; color: var(--muted) }
+.stage-meta .stage-icon { min-width: 31px; min-height: 28px }
+.view-shell { position: relative; margin: auto; color-scheme: light; background: #f6f7fb; border-radius: 9px; overflow: hidden; box-shadow: 0 8px 30px #0005 }
+.view-frame { position: relative; transform-origin: top left; overflow: hidden; color: #20243c; background: #f7f8fb; min-height: 100%; container-type: inline-size }
+.view-frame :focus-visible { outline-color: #4e4399 }
+.portal-head { height: 70px; padding: 0 4.5%; display: flex; align-items: center; gap: 20px; background: #fff; border-bottom: 1px solid #e0e3ee }
+.portal-brand { display: inline-flex; gap: 9px; align-items: center; margin-right: 12px; white-space: nowrap; color: #25213f; font-weight: 750; letter-spacing: -.02em }
+.portal-brand .logo { background: #524580; color: #fff; width: 29px; height: 29px }
+.portal-link { display: inline-block; font-weight: 650; color: #524580; font-size: .92em }
+.account { margin-left: auto; color: #4e4767; font-weight: 650; white-space: nowrap }
+.portal-main { max-width: 1240px; margin: auto; padding: 44px 4.5% 42px; display: grid; align-content: start; gap: 24px }
+.portal-main h1 { font-size: 43px; letter-spacing: -.035em; color: #24213b }
+.portal-main p { color: #535b71; margin-top: 5px }
+.portal-main button { background: #fff; border-color: #d9deeb; color: #383657 }
+.portal-main button:hover:enabled { background: #eeedf8; border-color: #9287c1 }
+.portal-main button.portal-primary { border-color: #574681; background: #574681; color: #fff; font-weight: 650 }
+.portal-main button.portal-primary:hover:enabled { background: #45366c; border-color: #45366c }
+.portal-main :is(input,select) { background: #fff; border-color: #d9deeb; color: #30354c }
+.portal-main input::placeholder { color: #636b80 }
+.portal-box { background: #fff; border: 1px solid #e0e3ee; border-radius: 12px; overflow: hidden }
+.portal-filters { padding: 13px 15px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap }
+.portal-filters input { width: min(280px, 100%) }
+.portal-filters select { width: auto; max-width: 100% }
+.portal-table { width: 100%; border-collapse: collapse; text-align: left; table-layout: auto }
+.portal-table th { background: #f1f3f8; color: #596077; font-size: .85em; font-weight: 650 }
+.portal-table :is(td,th) { padding: 13px 15px; border-top: 1px solid #e5e8f1 }
+.portal-table td button { border: 0; color: #4b3b7c; font-weight: 700; min-height: 30px; padding: 2px 6px; text-align: left }
+.portal-table .id { color: #626881; font-size: .83em; font-variant-numeric: tabular-nums }
+.portal-count { color: #596077; padding: 13px 15px; border-top: 1px solid #e5e8f1; font-size: .82em }
+.portal-status { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; background: #e8f5ee; color: #275641; padding: 3px 8px; font-size: .84em; white-space: nowrap }
+.portal-status.lead { color: #654d1f; background: #f8efdb }
+.portal-form { padding: 20px; max-width: 620px }
+.view-frame.element-mode [data-target] { cursor: crosshair }
+.view-frame.element-mode [data-target]:hover, .view-frame [data-selected="true"] { outline: 3px solid #6956c5; outline-offset: 2px }
+.view-frame [data-jump="true"] { outline: 3px solid #5140ad; outline-offset: 4px }
+.target-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2 }
+.region-pad { position: absolute; inset: 0; z-index: 3; touch-action: none; cursor: crosshair }
+.region-rect { position: absolute; border: 2px dashed #5c43bb; background: #a99aef40 }
+.pin { position: absolute; min-height: 25px; min-width: 25px; padding: 1px 4px; background: #514099; color: #fff; border-color: #fff; border-radius: 6px; box-shadow: 0 2px 5px #27204055; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: top left; pointer-events: auto }
+.pin:hover:enabled { background: #382972; border-color: #fff }
+.pin-current { background: #2f1e72; outline: 2px solid #8e79d3; outline-offset: 2px }
+@container (width < 560px) {
+  .portal-head { height: 60px; padding: 0 16px; gap: 8px }
+  .portal-head .portal-link { display: none }
+  .portal-main { padding: 30px 16px; gap: 17px }
+  .portal-main h1 { font-size: 31px }
+  .portal-main .intro { flex-wrap: nowrap; align-items: flex-start }
+  .portal-main .intro button { font-size: .9em; flex: none }
+  .portal-filters { padding: 11px }
+  .portal-filters input { width: 100% }
+  .portal-table :is(td,th) { padding: 9px 7px }
+  .portal-table td button { padding: 0; font-size: .9em }
+  .portal-table .id { white-space: nowrap }
+}
+.panel { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.panel-tabs { display: flex; gap: 14px; padding: 0 15px; border-bottom: 1px solid var(--line); align-items: center; flex: none; min-height: 44px }
+.panel-tabs button { background: none; border: none; border-radius: 0; border-bottom: 2px solid transparent; padding: 10px 0 8px; color: var(--muted); white-space: nowrap }
+.panel-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); background: none }
+.panel-tools { padding: 13px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; flex: none }
+.list-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; padding-block-end: 2px }
+.list-summary strong { font-size: 13px }
+.list-summary small { font-size: 11px }
+.filters { display: grid; grid-template-columns: 1.3fr 1fr; gap: 7px }
+.panel-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-color: #4a5267 var(--panel) }
+.panel-footer { padding: 11px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; flex: none }
+.panel-footer .quiet { min-height: 28px; padding-block: 3px }
+.selection-hint { display: flex; align-items: center; color: var(--muted); gap: 8px; font-size: 12px; min-height: 28px }
+.note { display: grid; grid-template-columns: 30px minmax(0,1fr); align-items: start; gap: 4px; padding: 9px 13px 10px 9px; border-bottom: 1px solid var(--line) }
+.note-picked { background: #262e46 }
+.note-check { display: grid; place-items: center; height: 33px; cursor: pointer }
+.note button { display: grid; justify-items: start; width: 100%; text-align: left; padding: 4px 5px; white-space: normal; gap: 6px }
+.note button strong { line-height: 1.4; font-weight: 600; overflow-wrap: anywhere }
+.saved-label { color: var(--good); font-weight: 600 }
+.num { color: var(--accent); font-variant-numeric: tabular-nums; min-width: 24px }
+.tag { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 4px; font-size: 11px; color: var(--muted); background: #303543; line-height: 1.45 }
+.tag.good { color: var(--good); background: #223b35 }
+.tag.warn { color: var(--warn); background: #44372f }
+.tag.bad { color: var(--bad); background: #4a3339 }
+.detail { padding: 15px; display: grid; align-content: start; gap: 12px }
+.detail p { overflow-wrap: anywhere; white-space: pre-wrap }
+.editor-heading { display: grid; gap: 3px }
+.editor-heading h3 { font-size: 17px }
+.field-caption { font-size: 12px; color: var(--muted); margin-bottom: -7px }
+.capture-option { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; min-height: 38px }
+.capture-option input { margin-top: 3px }
+.capture-option small { display: block }
+.access-card { border-color: #53628c; background: #252e45 }
+.access-card .access-result { border-top: 1px solid #465573; padding-top: 8px; font-size: 13px }
+.target-list { padding: 0; margin: 0; list-style: none; display: grid; gap: 6px }
+.target-list li, .record { padding: 10px; background: #1a1e2a; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere }
+.surface { margin: auto; width: min(100% - 44px, 690px); padding: 32px 0; display: grid; align-content: center; gap: 18px }
+.screen-scroll { flex: 1; min-height: 0; display: flex; overflow: auto }
+.surface .record { padding: 13px }
+.entryline { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.panel-toggle, .nav-toggle, .panel-close, .shade { display: none }
+.notice { padding: 9px 11px; background: #332c2c; border: 1px solid #6c5050; color: var(--warn); border-radius: 6px; font-size: 13px }
+.inline-state { align-content: center; justify-items: start; min-height: 330px; padding: 30px; background: #20232d; border: 1px solid var(--line); border-radius: 9px }
+.inline-state p { max-width: 46ch }
+.recovery-icon { display: grid; place-items: center; width: 35px; height: 35px; border: 1px solid #53628c; border-radius: 8px; background: var(--active); color: var(--accent) }
+.preview-art { border: 1px solid #cdd1e0; border-radius: 7px; color-scheme: light; background: #f6f6fb; color: #26283f; padding: 12px; display: grid; gap: 7px; min-height: 88px }
+.preview-art .thumbnail { position: relative; overflow: hidden; max-width: 100%; background: #fff; border: 1px solid #d5d9e8; border-radius: 4px }
+.preview-art small { color: #535b71 }
+.candidate-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+.candidate { display: grid; align-content: start; gap: 6px; min-width: 0 }
+.candidate .preview-art { font-size: 12px; padding: 9px }
+dialog { padding: 0; width: min(570px, 100% - 24px); max-height: 90dvh; background: var(--panel); color: var(--ink); border: 1px solid #50596c; border-radius: 12px; box-shadow: 0 18px 60px #08091099 }
+dialog::backdrop { background: #0c0e18b8 }
+.dialog-head { padding: 15px 18px; position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; background: var(--panel); z-index: 1; gap: 10px; border-bottom: 1px solid var(--line) }
+.dialog-body { padding: 17px 18px }
+.dialog-actions { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end }
+.dialog-body :is([data-form=handoff-send],[data-form=handoff-recipient]) .dialog-actions { position: sticky; bottom: -17px; background: var(--panel); padding: 10px 0 12px; border-top: 1px solid var(--line) }
+.handoff-meta { display: grid; gap: 5px }
+.handoff-boundary, #attachment-count { color: var(--muted); font-size: 12px }
+.handoff-boundary svg { width: 14px; height: 14px }
+.field { display: grid; gap: 5px; font-size: 13px; font-weight: 600 }
+.field small { font-weight: 400 }
+.option { display: flex; gap: 9px; align-items: flex-start; padding: 10px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer }
+.option :is(input[type=checkbox],input[type=radio]) { margin-top: 3px }
+.option:has(:checked) { background: var(--active); border-color: #6a7aac }
+.option strong, .option small { display: block }
+.option:has(:disabled) { cursor: default }
+.scenario-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
+.scenario-list button { text-align: left }
+.scenario-list b { color: var(--accent); margin-right: 5px }
+.instructions { padding: 8px 12px; border-bottom: 1px solid #4d5880; background: #252d46; color: #d9e1ff; flex: none; display: flex; gap: 8px; align-items: center; font-size: 12px }
+.instructions strong { white-space: nowrap }
+.guide-name { margin-left: 5px }
+.instructions button { flex: none; margin-left: auto; min-height: 28px }
+.dialog-body hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 0 }
+.four { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (max-width: 1099px) {
+  .body-split { grid-template-columns: minmax(0,1fr) }
+  .panel { display: none }
+  .panel.is-open { display: flex; position: absolute; top: 0; right: 0; bottom: 0; width: min(100%, 360px); z-index: 3; box-shadow: -8px 0 28px #0006 }
+  .panel-toggle, .panel-close { display: inline-flex }
+  .shade { display: block; position: absolute; inset: 0; z-index: 2; background: #080a14aa }
+}
+@media (max-width: 859px) {
+  .app { grid-template-columns: minmax(0,1fr) }
+  .nav-toggle { display: inline-grid }
+  .sidebar { display: none }
+  .sidebar.open { display: flex; position: absolute; left: 0; top: 55px; bottom: 30px; width: min(250px, 100%); z-index: 5; box-shadow: 8px 0 24px #0008 }
+  .top { gap: 8px; padding: 0 9px }
+  .guide-name { display: none }
+}
+@media (max-width: 580px) {
+  .top .project, .prototype-label, .modes .divider { display: none }
+  .top-right { gap: 4px }
+  .brand-mobile { display: inline; font-size: 13px; color: var(--muted); font-weight: 500; margin-left: -5px }
+  .toolbar { padding-inline: 7px; gap: 4px }
+  .viewport-select { max-width: 115px }
+  .modes { max-height: 122px; overflow: auto }
+  .modes button { padding: 5px 7px }
+  .modes .with-icon svg { display: none }
+  .instructions { align-items: flex-start }
+  .mode-guide { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 3px 8px }
+  .mode-guide button { grid-column: 2; justify-self: end; padding-inline: 0 }
+  .candidate-grid { grid-template-columns: minmax(0,1fr) }
+  .panel.is-open { width: 100% }
+  .note { grid-template-columns: 37px minmax(0,1fr) }
+  .note-check { height: 38px }
+  .stage { padding: 11px 8px 20px }
+  .surface { width: calc(100% - 28px) }
+  h1 { font-size: 28px }
+}
+</style>
+</head>
+<body>
+  <div id="app" class="app"></div>
+  <dialog id="dialog" aria-labelledby="modal-title"></dialog>
+  <div id="live" class="sr" role="status" aria-live="polite"></div>
+  <noscript>Dieser Offline-Clickdummy benötigt JavaScript.</noscript>
+<script>
+'use strict';
+const app = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+const live = document.querySelector('#live');
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const cp = value => JSON.parse(JSON.stringify(value));
+const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const html = (strings, ...values) => strings.reduce((result, part, index) => result + part + (index < values.length ? values[index] : ''), '');
+const paths = {
+  logo:'M3 19V5l6 4 6-4 6 4v10l-6-4-6 4-6-4m6-6v10m6-14v10',
+  folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+  session:'M4 5h16v12H9l-5 3z M8 9l2 2-2 2m4 0h4',
+  studio:'M3 4h18v16H3z M3 8h18m-12 0v12',
+  file:'M6 3h8l4 4v14H6z M14 3v5h4',
+  chevron:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',
+  plus:'M12 5v14M5 12h14', close:'m6 6 12 12M18 6 6 18',
+  back:'M19 12H5m7-7-7 7 7 7', forward:'M5 12h14m-7-7 7 7-7 7',
+  reload:'M20 7v5h-5m5 0a8 8 0 1 0-2 6', stop:'M6 6h12v12H6z',
+  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18m-9-9c4 4 4 14 0 18-4-4-4-14 0-18Z',
+  cursor:'m5 3 14 9-7 1-3 6Z', select:'M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4m4-4h8m-4-4v8',
+  region:'M9 5H5v4m10-4h4v4m0 6v4h-4m-6 0H5v-4',
+  feedback:'M4 5h16v12H9l-5 3z M8 9h8m-8 4h6',
+  monitor:'M3 5h18v11H3z M8 20h8m-4-4v4',
+  play:'m8 5 12 7-12 7z', more:'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  menu:'M4 6h16M4 12h16M4 18h16', group:'M4 5h16v14H4z M9 5v14',
+  check:'m5 12 4 4L19 6', image:'M4 4h16v16H4z M4 17l5-5 4 3 3-4 4 5m-6-8h.1',
+  target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  lock:'M6 10h12v10H6zm2 0V7a4 4 0 1 1 8 0v3',
+  eye:'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'
+};
+const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
+const act = (action, label, options = {}) => {
+  const {glyph, value, cls = '', only = false, disabled = false, aria = '', title = label} = options;
+  return html`<button type="button" class="${safe(cls)} ${only ? 'icon' : glyph ? 'with-icon' : ''}" data-action="${action}" ${value !== undefined ? 'data-value="' + safe(value) + '"' : ''} ${only ? 'aria-label="' + safe(label) + '"' : ''} title="${safe(title)}" ${disabled ? 'disabled' : ''} ${aria}>${glyph ? icon(glyph) : ''}${only ? '' : safe(label)}</button>`;
+};
+const option = (name, value, label, detail, checked, type = 'radio') =>
+  html`<label class="option"><input type="${type}" name="${name}" value="${safe(value)}" ${checked ? 'checked' : ''}><span><strong>${safe(label)}</strong>${detail ? '<small>' + safe(detail) + '</small>' : ''}</span></label>`;
+const tag = (label, style = '') => '<span class="tag ' + style + '">' + safe(label) + '</span>';
+const dimensions = { desktop:[1440,900], tablet:[768,1024], mobile:[390,844], fit:[0,0] };
+const viewportNames = { fit:'An Fläche anpassen', desktop:'Desktop', tablet:'Tablet', mobile:'Mobil', custom:'Benutzerdefiniert' };
+const projectSpec = '.scratch/kunden/specs/kundenliste.md';
+const offlinePath = '.scratch/kunden/prototype/index.html';
+const projects = [
+  {id:'proto-dev', name:'Kundenportal (Dev)', kind:'url', source:'http://localhost:5173/kunden', route:'/kunden', spec:projectSpec},
+  {id:'proto-file', name:'Kundenportal (Offline)', kind:'file', source:offlinePath, route:'/kunden', spec:projectSpec}
+];
+const demoSessions = [
+  {id:'s-design', name:'Designreview Kundenliste', detail:'Kundenportal · Projektordner', busy:false},
+  {id:'s-build', name:'UI-Implementierung', detail:'Kundenportal · Projektordner', busy:true}
+];
+const initialCustomers = [
+  {id:'KA-101', name:'Aylin Demir', status:'Aktiv'},
+  {id:'KA-102', name:'Mira Bauer', status:'Interessentin'},
+  {id:'KA-103', name:'Noah Roth', status:'Aktiv'}
+];
+const targetNames = {
+  heading:['Überschrift','Kunden'],
+  create:['Button','+ Neu'],
+  search:['Suchfeld','Kunden suchen'],
+  filter:['Auswahl','Alle Status'],
+  'filter-main':['Auswahl','Status im Kundenfilter'],
+  'filter-side':['Auswahl','Status in Schnellansicht'],
+  table:['Tabelle','Kundenliste'],
+  'case-KA-101':['Button','Aylin Demir'],
+  'case-KA-102':['Button','Mira Bauer'],
+  'case-KA-103':['Button','Noah Roth'],
+  'form-name':['Eingabefeld','Name'],
+  'form-status':['Auswahl','Status'],
+  'form-save':['Button','Speichern'],
+  'form-title':['Überschrift','Kunde anlegen'],
+  'detail-title':['Überschrift','Kundendetail']
+};
+const initialAnnotations = [
+  {id:'an-01',n:1,rev:1,proto:'proto-dev',route:'/kunden',viewport:[1440,900],preset:'desktop', targets:['create'],comment:'„Kunde anlegen“ ausschreiben und mobil sichtbar halten.',image:true,status:'open'},
+  {id:'an-02',n:2,rev:1,proto:'proto-dev',route:'/kunden',viewport:[390,844],preset:'mobile',region:[16,118,358,90],comment:'Filter unter der Suche umbrechen, damit kein horizontaler Scroll entsteht.',image:true,status:'open'},
+  {id:'an-03',n:3,rev:1,proto:'proto-dev',route:'/kunden',viewport:[1440,900],preset:'desktop',targets:['heading','filter'],comment:'Überschrift und Filter am gleichen Raster ausrichten.',image:true,status:'open'}
+];
+const scenarios = {
+  C01:['Prototyp erstellen','Prototyp erstellen → Session vorbereiten → Session starten → Ergebnis registrieren.'],
+  C02:['Durchsuchen und markieren','„+ Neu“ öffnen, zurückgehen, dann im Markiermodus denselben Button kommentieren.'],
+  C03:['Gruppe per Tastatur','Elemente markieren → Elementliste. Überschrift und Filter mit der Tastatur wählen und gemeinsam kommentieren.'],
+  C04:['Mobilen Bereich markieren','Mobil wählen → Bereich markieren. Rechteck ziehen oder Zahlen eingeben, speichern und zur Desktop-Größe wechseln.'],
+  C05:['Ziele wiederfinden','Im Szenariomenü „Revision B · mehrdeutig“ laden. Ziele 01 und 03 prüfen, Vorschlag bestätigen, dann „Revision B · Ziel fehlt“ laden.'],
+  C06:['Feedback übergeben','01 und 02 wählen. Belegte Session ausprobieren, dann Designreview wählen, Beleg abwählen und senden.'],
+  C07:['Zustellung abgleichen','01 und 02 an Designreview senden. Die Bestätigung geht verloren. Im Auftrag dieselbe Paket-ID über „Zustellung prüfen“ abgleichen.'],
+  C08:['Prüftab und Review','Auftrag öffnen, nur beobachten, Testinteraktion versuchen, mit „Lesen und testen“ neu freigeben, prüfen und widerrufen. Evidenz prüfen, erledigen und erneut öffnen.'],
+  C09:['Fehler und Neustart','Kommentar speichern, zu Explorer und zurück wechseln. „Dev-Server aus“ auslösen, erneut versuchen und dann „Neu starten“ wählen.'],
+  C10:['Entwurf und Konflikt','01 bearbeiten, Tab wechseln und „Weiter bearbeiten“ wählen. Externen Schreibkonflikt auslösen, speichern und den Entwurf als neue Rückmeldung sichern.']
+};
+const now = '11.12.2026 · 19:30';
+let s;
+let modal;
+let opener;
+let drag;
+let sequence = 0;
+const tab = () => s.tabs.find(item => item.id === s.active);
+const note = id => s.annotations.find(item => item.id === id);
+const project = id => s.projects.find(item => item.id === id);
+const order = id => s.orders.find(item => item.id === id);
+const tabLocation = item => item.history[item.index];
+const id = kind => kind + '-' + (++sequence);
+const initialOrder = () => ({
+  id:'ho-01', status:'delivered', recipient:cp(demoSessions[0]),
+  packet:cp(initialAnnotations.slice(0,2)), attachments:['an-02'],
+  instruction:'Überarbeite die Kundenliste und prüfe sie bei 390 × 844.', evidence:[]
+});
+function fresh(scenario = '') {
+  const empty = scenario === 'C01';
+  const review = scenario === 'C08';
+  s = {
+    screen:'studio', scenario, guide:!!scenario, nav:false, projects:empty ? [] : cp(projects),
+    sessions:cp(demoSessions), tabs:[], active:null, customers:cp(initialCustomers),
+    annotations:empty ? [] : cp(initialAnnotations), orders:review ? [initialOrder()] : [],
+    selected:[], panel:'feedback', panelOpen:false, detail:null, activeOrder:review ? 'ho-01' : null,
+    panelFilter:'page', statusFilter:'all', search:'', mode:'browse', targets:[], rect:null, draft:null,
+    variant:'A', server:'on', uncertain:scenario === 'C07', grant:null,
+    highlight:null, showPins:true, fixtureSearch:'', fixtureFilter:'', draftingPrototype:null, loading:null,
+    status:'Bereit', snapshot:null
+  };
+  if (!empty) addTab(projects[0]);
+  if (scenario === 'C10') {
+    const active = s.active;
+    addTab(projects[1]);
+    s.active = active;
+  }
+  if (review) {
+    s.panel = 'orders';
+    s.panelOpen = true;
+  }
+  saveSnapshot();
+}
+function saveSnapshot() {
+  s.snapshot = cp({projects:s.projects, sessions:s.sessions, customers:s.customers,
+    annotations:s.annotations, orders:s.orders, tabs:s.tabs.filter(item => !item.verify),
+    active:s.active, variant:s.variant});
+}
+function addTab(source, verify = false) {
+  if (s.tabs.length >= 5) { announce('Es können höchstens fünf Tabs geöffnet sein.'); return null; }
+  const item = {id:id('tab'), proto:source?.id ?? null, title:verify ? 'Prüftab' : (source?.name ?? 'Neuer Tab'),
+    kind:source?.kind ?? '', history:[{url:source?.source ?? '', route:source?.route ?? ''}],
+    index:0, preset:verify ? 'mobile' : innerWidth < 700 ? 'fit' : 'desktop', custom:[1024,768], verify, failure:''};
+  s.tabs.push(item);
+  s.active = item.id;
+  return item;
+}
+function announce(message) {
+  s.status = message;
+  live.textContent = message;
+  const node = $('#status-text');
+  if (node) node.textContent = message;
+}
+function sourceName(item) {
+  if (item.verify) return 'Agenten-Prüftab';
+  if (item.kind === 'file') return 'Lokale Datei';
+  if (item.kind === 'external') return 'Externes HTTPS · Demo';
+  return item.kind === 'url' ? 'Lokaler Server' : 'Keine Quelle';
+}
+function targetLabel(key) {
+  const base = targetNames[key] || ['Element', s.customers.find(customer => key === 'case-' + customer.id)?.name || key];
+  if (key === 'create' && s.variant !== 'A') return [base[0],'Kunde anlegen'];
+  return base;
+}
+function availableTargets() {
+  return [...new Set($$('#view-frame [data-target]').map(element => element.dataset.target))];
+}
+function viewport(item = tab()) {
+  if (item.preset === 'custom') return item.custom;
+  if (item.preset === 'fit') return [Math.max(320, Math.round(($('#stage')?.clientWidth || 900) - 32)), Math.max(320, Math.round(($('#stage')?.clientHeight || 690) - 42))];
+  return dimensions[item.preset];
+}
+function origin(url) { try { return new URL(url).origin; } catch { return ''; } }
+function tabBasis(item) { return item.proto || origin(tabLocation(item).url) || tabLocation(item).url; }
+function currentNote(item) { return tab() && item.proto === tabBasis(tab()) && item.route === tabLocation(tab()).route; }
+function anchorState(annotation, key) {
+  if (annotation.region) return 'Nur Aufnahme';
+  if (key === 'filter' && s.variant === 'ambiguous') return 'Mehrdeutig';
+  if (['filter','filter-main','filter-side'].includes(key) && s.variant === 'missing') return 'Ziel fehlt';
+  if (['filter-main','filter-side'].includes(key) && s.variant !== 'ambiguous') return 'Ziel fehlt';
+  return 'Zugeordnet';
+}
+function anchorSummary(annotation) {
+  if (annotation.region) return 'Nur Aufnahme';
+  const all = annotation.targets.map(key => anchorState(annotation,key));
+  if (all.includes('Zugeordnet') && all.some(value => value !== 'Zugeordnet')) return 'Teilweise zugeordnet';
+  return all[0] || 'Ziel fehlt';
+}
+function reviewText(value) { return ({open:'Offen', 'in-review':'Zur Prüfung', resolved:'Erledigt'})[value]; }
+function deliveryText(value) { return ({submitting:'Wird gesendet', delivered:'Zugestellt', uncertain:'Zustellung unklar'})[value]; }
+const noteNo = entry => String(entry.n).padStart(2,'0');
+const nextNumber = () => Math.max(0, ...s.annotations.map(entry => entry.n), ...s.orders.flatMap(item => item.packet.map(entry => entry.n))) + 1;
+const fileLike = value => /\.html?$/i.test(value);
+
+function render() {
+  const active = document.activeElement;
+  const focusKey = active?.dataset?.focus || (active?.dataset?.action ? active.dataset.action + ':' + (active.dataset.value ?? '') : '');
+  const stageOffset = $('#stage')?.scrollTop || 0;
+  const panelOffset = $('.panel-scroll')?.scrollTop || 0;
+  const item = tab();
+  app.innerHTML = html`
+    <header class="top">${act('nav-toggle','Navigation',{glyph:'menu',only:true,cls:'quiet nav-toggle',aria:'aria-expanded="' + s.nav + '"'})}
+      <div class="brand"><span class="logo">${icon('logo')}</span>Minimap<span class="brand-mobile">Studio</span></div>
+      <span class="project hgroup">${icon('folder')} Kundenportal <span class="top-divider" aria-hidden="true">/</span> <strong>Design Studio</strong></span>
+      <div class="top-right"><span class="prototype-label">Offline-Clickdummy</span>
+        ${act('scenarios','Szenario',{glyph:'play'})}</div>
+    </header>
+    <aside class="sidebar ${s.nav ? 'open' : ''}" aria-label="Umgebung">
+      <nav class="nav" aria-label="Arbeitsbereiche">${[
+        ['explorer','Explorer','folder'],['sessions','Sessions','session'],['studio','Design Studio','studio']
+      ].map(([value,label,glyph]) => act('screen',label,{value,glyph,cls:'quiet',aria:s.screen === value ? 'aria-current="page"' : ''})).join('')}</nav>
+      <div class="project-block"><small>Prototypen</small>
+        ${s.projects.map(source => act('open-project',source.name,{value:source.id,glyph:source.kind === 'file' ? 'file' : 'globe',cls:'entry ell'})).join('') || '<span class="muted">Noch kein Prototyp</span>'}
+        ${act('home','Prototypen verwalten',{glyph:'group',cls:'quiet entry'})}
+      </div>
+      <div class="sidebar-end hgroup"><span class="dot"></span><small>Lokale Demo-Umgebung</small></div>
+    </aside>
+    <main class="main" aria-label="Design Studio">
+      ${s.guide ? html`<div class="instructions"><strong>${s.scenario} <span class="guide-name">${safe(scenarios[s.scenario][0])}</span></strong><span>${safe(scenarios[s.scenario][1])}</span>${act('guide-close','Szenariohinweis schließen',{only:true,glyph:'close',cls:'quiet'})}</div>` : ''}
+      ${s.screen === 'studio' && item ? browserHtml(item) : homeHtml()}
+    </main>
+    <footer class="statusbar"><span class="hgroup"><span class="dot"></span>Offline</span><span id="status-text" class="ell">${safe(s.status)}</span>${s.grant ? '<span class="ell">Agent hat Zugriff · ' + safe(s.grant.profile === 'observe' ? 'Nur beobachten' : 'Lesen und testen') + '</span>' : ''}</footer>`;
+  if (item && s.screen === 'studio') {
+    sizeView();
+    if ($('#stage')) $('#stage').scrollTop = stageOffset;
+    if ($('.panel-scroll')) $('.panel-scroll').scrollTop = panelOffset;
+  }
+  if (focusKey && !dialog.open) {
+    $$('[data-action], [data-focus]', app).find(element =>
+      (element.dataset.focus || (element.dataset.action + ':' + (element.dataset.value ?? ''))) === focusKey)?.focus({preventScroll:true});
+  }
+}
+
+function homeHtml() {
+  if (s.screen === 'explorer') return html`<div class="screen-scroll"><section class="surface">
+    <h1>Explorer</h1><p class="muted">Dateien der Umgebung Kundenportal</p>
+    <div class="record entryline"><span class="hgroup wrap">${icon('file')} <code>${offlinePath}</code></span>${act('open-offline','Im Studio öffnen',{cls:'primary',glyph:'forward'})}</div>
+    <div class="record hgroup wrap">${icon('file')} <code>${projectSpec}</code></div>
+    ${act('screen','Zum Design Studio',{value:'studio',cls:'quiet',glyph:'studio'})}
+  </section></div>`;
+  if (s.screen === 'sessions') return html`<div class="screen-scroll"><section class="surface">
+    <h1>Sessions</h1><p class="muted">Agenten-Sessions in dieser Umgebung</p>
+    ${s.sessions.map(session => html`<div class="record entryline"><div><strong>${safe(session.name)}</strong><br><small>${safe(session.detail)}</small></div>
+      <div class="row">${tag(session.busy ? 'Belegt' : 'Bereit',session.busy ? 'warn' : 'good')}
+        ${session.prototypeDraft && !s.projects.some(entry => entry.session?.id === session.id) ? act('register-result','Ergebnis registrieren',{value:session.id}) : ''}</div></div>`).join('')}
+    ${s.sessionsFocus ? '<div class="notice">Auftrag für ' + safe(s.sessionsFocus) + ' liegt in der Demo-Session vor.</div>' : ''}
+    ${act('screen','Zum Design Studio',{value:'studio',cls:'quiet',glyph:'studio'})}
+  </section></div>`;
+  const first = s.projects.length === 0;
+  return html`<div class="screen-scroll"><section class="surface">
+    <h1>Design Studio</h1>
+    <p class="muted">${first ? 'Hier sammelst du Feedback zu Weboberflächen. Starte mit einer Projektidee oder öffne eine vorhandene Vorschau.' :
+      'Öffne eine HTML-Datei aus dem Projekt oder die Vorschau eines lokalen Dev-Servers.'}</p>
+    <div class="row">${first ? act('create-prototype','Prototyp erstellen',{glyph:'plus',cls:'primary'}) +
+      act('register','Prototyp öffnen',{glyph:'folder'}) : act('register','Prototyp öffnen',{cls:'primary',glyph:'folder'}) +
+      act('create-prototype','Prototyp erstellen',{glyph:'plus'})}${act('new-tab','Neuer Tab',{cls:'quiet'})}</div>
+    ${s.projects.map(source => html`<div class="record entryline"><div class="grow wrap"><strong>${safe(source.name)}</strong><br><small>${safe(source.source)} · ${safe(source.route)}</small>${source.session ? '<br><small>Session: ' + safe(source.session.name) + '</small>' : ''}</div>
+      <div class="row">${act('open-project','Öffnen',{value:source.id})}${act('project-options','Prototyp verwalten',{value:source.id,only:true,glyph:'more'})}</div></div>`).join('')}
+  </section></div>`;
+}
+
+function browserHtml(item) {
+  const loc = tabLocation(item);
+  const loading = s.loading?.tabId === item.id;
+  const tabsHtml = s.tabs.map(entry => html`<div class="tab ${entry.id === item.id ? 'active' : ''}" role="presentation">
+    ${act('switch-tab',entry.title,{value:entry.id,glyph:entry.verify ? 'lock' : 'globe',
+      aria:'role="tab" id="tab-' + entry.id + '" aria-controls="browser-pane" aria-selected="' + (entry.id === item.id) + '" tabindex="' + (entry.id === item.id ? '0' : '-1') + '"'})}
+    ${act('close-tab',entry.title + ' schließen',{value:entry.id,only:true,glyph:'close',cls:'quiet'})}</div>`).join('');
+  const modeButton = (value,label,glyph) => act('mode',label,{value,glyph,cls:'quiet',disabled:!loc.url || !!item.failure || item.verify || !!loading,aria:'aria-pressed="' + (s.mode === value) + '"'});
+  return html`<div class="tabs" role="tablist" aria-label="Browser-Tabs">${tabsHtml}
+    ${act('new-tab','Neuer Tab',{glyph:'plus',only:true,cls:'quiet',disabled:s.tabs.length >= 5})}</div>
+    <div id="browser-pane" role="tabpanel" aria-labelledby="tab-${item.id}" style="display:contents">
+      <form class="toolbar" data-form="address">
+        ${act('history','Zurück',{value:-1,glyph:'back',only:true,cls:'quiet',disabled:item.index === 0 || item.verify})}
+        ${act('history','Vorwärts',{value:1,glyph:'forward',only:true,cls:'quiet',disabled:item.index >= item.history.length - 1 || item.verify})}
+        ${act(loading ? 'stop-load' : 'reload', loading ? 'Stopp' : 'Neu laden',{glyph:loading ? 'stop' : 'reload',only:true,cls:'quiet',disabled:!loc.url})}
+        <label class="address">${icon(item.verify ? 'lock' : 'globe')}<span class="sr">Adresse</span>
+          <input id="address" data-focus="address" name="address" aria-label="Adresse" placeholder="Projektdatei oder URL eingeben" autocomplete="off" spellcheck="false" value="${safe(loc.url)}" ${item.verify ? 'readonly' : ''}></label>
+        <label class="sr" for="viewport">Viewport</label><select class="viewport-select" id="viewport" data-change="viewport" data-focus="viewport">
+          ${Object.entries(viewportNames).map(([key,label]) => '<option value="' + key + '"' + (item.preset === key ? ' selected' : '') + '>' + label + '</option>').join('')}</select>
+      </form>
+      <div class="toolbar modes" aria-label="Browsermodus">
+        ${item.verify ? html`<span class="verify-label hgroup">${icon('lock')} ${s.grant ? 'Agent hat Zugriff' : 'Isolierter Prüftab'}</span>` :
+          modeButton('browse','Durchsuchen','cursor') + modeButton('elements','Elemente markieren','select') + modeButton('area','Bereich markieren','region')}
+        ${s.mode === 'elements' ? '<span class="divider"></span>' + act('element-list','Elementliste',{cls:'quiet',glyph:'group'}) +
+          act('comment','Kommentar hinzufügen',{cls:s.targets.length ? 'primary' : '',disabled:!s.targets.length}) : ''}
+        ${s.mode === 'area' ? '<span class="divider"></span>' + act('region-form','Bereich eingeben',{cls:'quiet'}) +
+          act('comment','Kommentar hinzufügen',{cls:s.rect ? 'primary' : '',disabled:!s.rect}) : ''}
+        ${item.verify && s.grant ? act('revoke','Steuerung übernehmen',{cls:'quiet',glyph:'lock'}) : ''}
+        <span class="grow"></span>
+        ${act('panel-toggle',(s.panel === 'orders' ? 'Aufträge (' + s.orders.length : 'Rückmeldungen (' + visibleAnnotations().length) + ')',{glyph:'feedback',cls:'panel-toggle',aria:'aria-controls="review-panel" aria-expanded="' + s.panelOpen + '"'})}
+        ${item.proto && project(item.proto) ? act('project-options','Prototyp verwalten',{value:item.proto,only:true,glyph:'more',cls:'quiet'}) : ''}
+      </div>
+      ${modeGuidance(item,loading)}
+      <div class="body-split">
+        <section class="stage" id="stage" aria-label="Webvorschau" ${s.panelOpen && innerWidth < 1100 ? 'inert' : ''}>${stageHtml(item,loading)}</section>
+        ${s.panelOpen ? '<div class="shade" data-action="panel-close" aria-hidden="true"></div>' : ''}
+        ${panelHtml()}
+      </div>
+    </div>`;
+}
+
+function modeGuidance(item, loading) {
+  if (item.verify || loading || item.failure || s.mode === 'browse') return '';
+  const active = s.mode === 'elements' ? s.targets.length : !!s.rect;
+  const instruction = s.mode === 'elements' ?
+    (active ? s.targets.map(key => targetLabel(key)[1]).join(' · ') : 'Klicke in die Vorschau oder öffne die Elementliste.') :
+    (active ? s.rect.slice(2).join(' × ') + ' px' : 'Ziehe ein Rechteck oder gib die Koordinaten ein.');
+  const label = s.mode === 'elements' ? (active ? active + (active === 1 ? ' Element gewählt' : ' Elemente gewählt') : 'Elemente auswählen') :
+    (active ? 'Bereich gewählt' : 'Bereich auswählen');
+  return html`<div class="mode-guide"><strong>${label}</strong><span class="ell" title="${safe(instruction)}">${safe(instruction)}</span>
+    ${active && !s.draft ? act('clear-targets','Markierung zurücksetzen',{cls:'quiet'}) : ''}</div>`;
+}
+
+function stageHtml(item, loading) {
+  const loc = tabLocation(item);
+  const stateMessage = item.failure || (!loc.url ? 'Adresse eingeben' : '');
+  const recovery = {
+    'Dev-Server nicht erreichbar':'Starte den Dev-Server oder prüfe Host und Port. Deine Rückmeldungen bleiben verfügbar.',
+    'Browser-Tab wurde beendet':'Lade die Vorschau erneut. Gespeicherte Rückmeldungen bleiben verfügbar.',
+    'Adresse blockiert':'Wähle eine registrierte HTML-Datei, eine lokale Dev-Adresse mit Port oder eine HTTPS-Adresse.'
+  };
+  if (stateMessage) return html`<div class="inline-state stack" role="status" tabindex="-1">
+    <span class="recovery-icon">${icon(item.failure ? 'reload' : 'globe')}</span>
+    <h2>${safe(stateMessage)}</h2>
+    <p class="muted">${item.failure ? safe(recovery[item.failure]) : 'Nutze eine registrierte Projektdatei, die lokale Demo-URL oder eine HTTPS-Adresse.'}</p>
+    ${item.failure && loc.url ? '<code class="muted wrap">' + safe(loc.url) + '</code>' : ''}
+    <div class="row">${item.failure ? act('retry','Erneut versuchen',{cls:'primary',disabled:!!loading}) + act('address-focus','Adresse ändern') :
+      act('register','Prototyp öffnen',{cls:'primary',glyph:'folder'}) + act('open-project','Kundenportal (Dev)',{value:'proto-dev'})}</div>
+  </div>`;
+  return html`<div class="stage-meta" id="stage-meta"><span class="hgroup">${icon(item.kind === 'file' ? 'file' : 'globe')} ${sourceName(item)}${item.proto === 'proto-dev' ? ' · Revision ' + (s.variant === 'A' ? 'A' : 'B') : ''}</span>
+    <span class="hgroup"><span class="numeric" id="view-size"></span>${!item.verify && s.mode === 'browse' ?
+      act('toggle-pins','Rückmeldungsmarker',{glyph:'eye',only:true,cls:'quiet stage-icon',
+        title:s.showPins ? 'Rückmeldungsmarker ausblenden' : 'Rückmeldungsmarker einblenden',aria:'aria-pressed="' + s.showPins + '"'}) : ''}</span></div>
+    ${loading ? '<div class="notice" role="status">Vorschau wird geladen …</div>' : ''}
+    <div class="view-shell" id="view-shell">
+      <article class="view-frame ${s.mode === 'elements' ? 'element-mode' : ''}" id="view-frame" aria-label="Kundenportal-Vorschau">
+        ${item.kind === 'external' ? externalPage(loc) : portalHtml(loc.route)}
+        <div class="target-overlay" id="target-overlay"></div>
+        ${s.mode === 'area' ? '<div class="region-pad" id="region-pad" aria-hidden="true"></div>' : ''}
+      </article>
+    </div>`;
+}
+function externalPage(location) {
+  return html`<div class="portal-head"><strong class="portal-brand">${safe(origin(location.url))}</strong></div>
+    <div class="portal-main"><h1 data-target="heading">Externe Vorschau</h1><p>Diese Adresse ist im Offline-Clickdummy als Quelle erfasst.</p></div>`;
+}
+function portalHtml(route) {
+  const top = html`<div class="portal-head"><div class="portal-brand"><span class="logo">${icon('group')}</span>Kundenportal</div>
+    <span class="portal-link">Kunden</span><span class="account">Kundenservice</span></div>`;
+  if (route === '/kunden/neu') return top + html`<div class="portal-main"><div>${act('portal-route','Zur Kundenliste',{value:'/kunden',glyph:'back'})}</div>
+      <div><h1 data-target="form-title">Kunde anlegen</h1><p>Neuen Kontakt zur Kundenliste hinzufügen.</p></div>
+      <form class="portal-box portal-form stack" data-form="customer">
+        <label class="field">Name<input aria-label="Kundenname" maxlength="80" name="name" required data-target="form-name"></label>
+        <label class="field">Status<select name="status" data-target="form-status"><option>Aktiv</option><option>Interessent</option></select></label>
+        <div><button class="portal-primary" data-target="form-save">Speichern</button></div>
+      </form></div>`;
+  if (route.startsWith('/kunden/KA-')) {
+    const customer = s.customers.find(entry => route.endsWith(entry.id));
+    return top + html`<div class="portal-main"><div>${act('portal-route','Zur Kundenliste',{value:'/kunden',glyph:'back'})}</div>
+      <h1 data-target="detail-title">${safe(customer?.name || 'Kunde nicht gefunden')}</h1>
+      ${customer ? '<div class="portal-box portal-form stack"><strong>' + safe(customer.id) + '</strong><span>' + safe(customer.status) + '</span></div>' : ''}</div>`;
+  }
+  const selectedAttr = name => ' data-target="' + name + '"';
+  const filter = (key, label) => html`<select aria-label="${label}" ${selectedAttr(key)} data-change="portal-filter">
+    ${['','Aktiv','Interessentin','Interessent'].map(value => '<option value="' + value + '"' + (s.fixtureFilter === value ? ' selected' : '') + '>' + (value || label) + '</option>').join('')}</select>`;
+  const filters = s.variant === 'ambiguous' ? filter('filter-main','Alle Status') + filter('filter-side','Alle Status · Schnellansicht') :
+    s.variant === 'missing' ? '' : filter('filter','Alle Status');
+  return top + html`<div class="portal-main">
+    <div class="row between intro"><div><h1 data-target="heading">Kunden</h1><p>Kontakte ansehen und neue Kunden anlegen.</p></div>
+      <button class="portal-primary with-icon" type="button" data-action="portal-route" data-value="/kunden/neu" data-target="create" data-testid="create-customer" aria-label="${s.variant === 'A' ? '+ Neu' : 'Kunde anlegen'}">${icon('plus')}${s.variant === 'A' ? 'Neu' : 'Kunde anlegen'}</button>
+    </div>
+    <div class="portal-box">
+      <div class="portal-filters"><input aria-label="Kunden suchen" placeholder="Kunden suchen" value="${safe(s.fixtureSearch)}" data-target="search" data-input="portal-search">${filters}</div>
+      <table class="portal-table" data-target="table" aria-label="Kundenliste"><thead><tr><th scope="col">Name</th><th scope="col">Kundennr.</th><th scope="col">Status</th></tr></thead>
+      <tbody id="customer-rows">${customerRows()}</tbody></table>
+      <div class="portal-count" id="customer-count">${filteredCustomers().length} Kontakte</div>
+    </div></div>`;
+}
+function filteredCustomers() {
+  return s.customers.filter(customer => customer.name.toLowerCase().includes(s.fixtureSearch.toLowerCase()) &&
+    (!s.fixtureFilter || customer.status === s.fixtureFilter));
+}
+function customerRows() {
+  return filteredCustomers().map(customer => html`<tr><td><button type="button" data-action="portal-route" data-value="/kunden/${customer.id}" data-target="case-${customer.id}">${safe(customer.name)}</button></td>
+    <td class="id">${customer.id}</td><td><span class="portal-status ${customer.status === 'Aktiv' ? '' : 'lead'}">${safe(customer.status)}</span></td></tr>`).join('') ||
+    '<tr><td colspan="3">Keine passenden Kunden</td></tr>';
+}
+function sizeView() {
+  const frame = $('#view-frame'), stage = $('#stage'), shell = $('#view-shell');
+  if (!frame || !stage || !shell || !tab()) return;
+  const [width,height] = viewport();
+  const available = stage.clientWidth - (innerWidth <= 580 ? 16 : 32);
+  const scale = Math.min(1, available / width);
+  frame.style.width = width + 'px';
+  frame.style.height = height + 'px';
+  frame.style.fontSize = width >= 1000 ? '19px' : '14px';
+  frame.style.transform = 'scale(' + scale + ')';
+  shell.style.width = width * scale + 'px';
+  shell.style.height = height * scale + 'px';
+  shell.dataset.scale = scale;
+  $('#view-size').textContent = width + ' × ' + height + ' px · ' + Math.round(scale * 100) + ' %';
+  drawOverlay();
+}
+function drawOverlay(rect = s.rect) {
+  const layer = $('#target-overlay'), frame = $('#view-frame');
+  if (!layer || !frame) return;
+  const scale = Number($('#view-shell').dataset.scale) || 1;
+  const base = frame.getBoundingClientRect();
+  const unit = 1 / scale;
+  $$('[data-target]', frame).forEach(element => {
+    element.dataset.selected = String(s.targets.includes(element.dataset.target));
+    element.dataset.jump = String(s.highlight === element.dataset.target);
+  });
+  const markers = s.mode === 'area' || s.targets.length || !s.showPins || tab().verify ? [] : s.annotations.filter(currentNote).flatMap(entry => {
+    if (entry.region) return [];
+    return entry.targets.filter(key => anchorState(entry,key) === 'Zugeordnet').flatMap((key,position) => {
+      const node = frame.querySelector('[data-target="' + key + '"]');
+      if (!node) return [];
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = node.matches('h1,h2') ? range.getBoundingClientRect() : node.getBoundingClientRect();
+      const prior = s.annotations.filter(other => other.n < entry.n && currentNote(other) && other.targets?.includes(key)).length;
+      const rightSpace = base.right - box.right;
+      const right = rightSpace >= 32;
+      const x = Math.max(4, Math.min(base.width - 30, (right ? box.right + 5 : box.right - 28) - base.left));
+      const y = Math.max(4, (right ? box.top : box.top - 30) - base.top + prior * 30);
+      return html`<button class="pin ${entry.id === s.detail ? 'pin-current' : ''}" type="button" data-action="open-note" data-value="${entry.id}" style="left:${x * unit}px;top:${y * unit}px;transform:scale(${unit})" aria-label="Rückmeldung ${noteNo(entry)}${position ? ', weiteres Ziel' : ''}" title="${safe(targetLabel(key)[1])}">${noteNo(entry)}</button>`;
+    });
+  });
+  const inspection = s.regionHighlight && note(s.regionHighlight);
+  const region = rect || (inspection && currentNote(inspection) && inspection.viewport.every((value,index) => viewport()[index] === value) ? inspection.region : null);
+  const area = region ? '<div class="region-rect" style="left:' + region[0] + 'px;top:' + region[1] + 'px;width:' + region[2] + 'px;height:' + region[3] + 'px"></div>' : '';
+  layer.innerHTML = markers.join('') + area;
+}
+
+function visibleAnnotations() {
+  const active = tab(), basis = active ? tabBasis(active) : null;
+  return s.annotations.filter(entry =>
+    (!basis || (s.panelFilter === 'page' ? currentNote(entry) : entry.proto === basis)) &&
+    (s.statusFilter === 'all' || (s.statusFilter === 'resolved' ? entry.status === 'resolved' : entry.status !== 'resolved')) &&
+    entry.comment.toLowerCase().includes(s.search.toLowerCase()));
+}
+function panelHtml() {
+  const draft = s.draft;
+  const focusedNote = s.detail && note(s.detail);
+  const focusedOrder = s.activeOrder && order(s.activeOrder);
+  let content = '';
+  if (s.panel === 'orders') content = focusedOrder ? orderHtml(focusedOrder) : ordersHtml();
+  else if (draft) content = editorHtml(draft);
+  else if (focusedNote) content = detailHtml(focusedNote);
+  else content = listHtml();
+  return html`<aside class="panel ${s.panelOpen ? 'is-open' : ''}" id="review-panel" aria-label="Rückmeldungen und Aufträge">
+    <div class="panel-tabs">
+      ${act('panel','Rückmeldungen',{value:'feedback',aria:'aria-pressed="' + (s.panel === 'feedback') + '"'})}
+      ${act('panel','Aufträge',{value:'orders',aria:'aria-pressed="' + (s.panel === 'orders') + '"'})}
+      <span class="grow"></span>${act('panel-close','Seitenfläche schließen',{only:true,glyph:'close',cls:'quiet panel-close'})}
+    </div>${content}</aside>`;
+}
+function listHtml() {
+  const total = s.selected.length;
+  return html`<div class="panel-tools">
+    <div class="list-summary"><strong id="visible-note-count">${noteCount()}</strong><small>Zum Senden auswählen</small></div>
+    <label class="sr" for="find-note">Rückmeldungen suchen</label>
+    <input id="find-note" aria-label="Rückmeldungen suchen" placeholder="Rückmeldungen suchen" data-input="note-search" data-focus="note-search" value="${safe(s.search)}">
+    <div class="filters"><select aria-label="Seitenfilter" data-change="scope-filter">
+      <option value="page" ${s.panelFilter === 'page' ? 'selected' : ''}>Aktuelle Seite</option><option value="prototype" ${s.panelFilter === 'prototype' ? 'selected' : ''}>Prototyp</option></select>
+      <select aria-label="Review-Status filtern" data-change="status-filter">
+        ${[['all','Alle Status'],['open','Offen'],['resolved','Erledigt']].map(([key,label]) => '<option value="' + key + '"' + (s.statusFilter === key ? ' selected' : '') + '>' + label + '</option>').join('')}</select>
+    </div></div>
+    <div class="panel-scroll" id="note-list">${noteEntries()}</div>
+    <div class="panel-footer">
+      ${total ? html`<div class="row between"><small id="selection-summary">${selectedCount()}</small>${act('clear-selection','Auswahl leeren',{cls:'quiet'})}</div>
+        ${act('handoff','An Session übergeben',{cls:'primary',glyph:'forward'})}` :
+        '<p class="selection-hint">' + icon('forward') + ' Wähle Rückmeldungen für einen gemeinsamen Auftrag.</p>'}
+    </div>`;
+}
+function noteCount() {
+  const count = visibleAnnotations().length;
+  return count + (count === 1 ? ' Rückmeldung' : ' Rückmeldungen');
+}
+function selectedCount() {
+  const visible = new Set(visibleAnnotations().map(entry => entry.id));
+  const hidden = s.selected.filter(id => !visible.has(id)).length;
+  return s.selected.length + ' ausgewählt' + (hidden ? ' · ' + hidden + ' ausgeblendet' : '');
+}
+function noteEntries() {
+  return visibleAnnotations().map(entry => html`<div class="note ${s.selected.includes(entry.id) ? 'note-picked' : ''}">
+    <label class="note-check"><input type="checkbox" aria-label="Rückmeldung ${noteNo(entry)} auswählen" value="${entry.id}" data-change="note-pick" data-focus="pick-${entry.id}" ${s.selected.includes(entry.id) ? 'checked' : ''}></label>
+    <button class="quiet" type="button" data-action="open-note" data-value="${entry.id}" data-focus="note-${entry.id}">
+      <span class="row"><span class="num">${noteNo(entry)}</span>${tag(reviewText(entry.status),entry.status === 'resolved' ? 'good' : '')}
+        ${s.justSaved === entry.id ? '<small class="saved-label">Gespeichert</small>' : ''}</span>
+      <strong>${safe(entry.comment)}</strong>
+      <span class="row">${tag(anchorSummary(entry),anchorSummary(entry) === 'Zugeordnet' ? 'good' : 'warn')} <small>r${entry.rev}</small></span>
+  </button></div>`).join('') || html`<div class="detail">
+    <h3>${s.search || s.statusFilter !== 'all' ? 'Keine passenden Rückmeldungen' : 'Hier gibt es noch kein Feedback'}</h3>
+    ${s.search || s.statusFilter !== 'all' ? act('reset-filters','Suche und Status zurücksetzen',{cls:'quiet'}) :
+       '<p class="muted">Wähle „Elemente markieren“ oder „Bereich markieren“ in der Browserleiste.</p>'}</div>`;
+}
+function editorHtml(draft) {
+  const conflict = draft.editId && note(draft.editId)?.rev !== draft.expect;
+  return html`<div class="panel-scroll"><form class="detail" data-form="annotation" novalidate>
+    <div class="editor-heading"><h3>${draft.editId ? 'Rückmeldung bearbeiten' : 'Neue Rückmeldung'}</h3>
+      <small>${safe(draft.route)} · ${draft.viewport.join(' × ')} px</small></div>
+    <span class="field-caption">${draft.region ? 'Aufgenommener Bereich' : 'Markierte Elemente'}</span>
+    <ul class="target-list">${draft.region ? '<li>Bereich · ' + draft.region.join(', ') + ' px</li>' :
+      draft.targets.map(key => '<li>' + safe(targetLabel(key).join(' · ')) + '</li>').join('')}</ul>
+    <label class="field">Kommentar<textarea aria-label="Kommentar" maxlength="2000" name="comment" data-input="draft" data-focus="comment" placeholder="Was soll sich ändern und woran erkennst du das Ergebnis?" required>${safe(draft.comment)}</textarea></label>
+    ${!draft.region ? html`<label class="capture-option"><input type="checkbox" name="image" data-change="draft-image" ${draft.image ? 'checked' : ''}>
+      <span>Aufnahme beilegen <small>Beim Versand separat auswählbar</small></span></label>` : ''}
+    ${draft.error ? '<div class="notice" role="alert">' + safe(draft.error) + (conflict ? '<br>Dein Kommentar steht weiterhin im Editor.' : '') + '</div>' : ''}
+    ${conflict && draft.error ? '<div class="record wrap"><small>Fremde Revision r' + note(draft.editId).rev + '</small><p>' + safe(note(draft.editId).comment) + '</p></div>' : ''}
+    ${conflict && draft.error ? '<div class="row">' + act('save-copy','Als neue Rückmeldung speichern',{cls:'primary'}) +
+      act('load-remote','Aktuellen Stand laden') + '</div>' : html`<div class="row"><button class="primary" type="submit">Speichern</button>
+      ${act('discard','Verwerfen',{cls:'quiet'})}</div>`}
+  </form></div>`;
+}
+function capture() {
+  const frame = $('#view-frame');
+  if (!frame) return null;
+  const snapshot = frame.cloneNode(true);
+  $('.target-overlay',snapshot)?.remove();
+  $('.region-pad',snapshot)?.remove();
+  $$('*',snapshot).forEach(element => {
+    [...element.attributes].forEach(attribute => {
+      if (attribute.name === 'id' || attribute.name.startsWith('data-') || attribute.name === 'tabindex') element.removeAttribute(attribute.name);
+    });
+  });
+  return snapshot.innerHTML;
+}
+function fixtureCapture(variant = 'A', route = '/kunden') {
+  const previous = s.variant;
+  s.variant = variant;
+  const markup = portalHtml(route);
+  s.variant = previous;
+  const el = document.createElement('template');
+  el.innerHTML = markup;
+  $$('[id]',el.content).forEach(node => node.removeAttribute('id'));
+  return el.innerHTML;
+}
+function artwork(label, size, markup, region = null) {
+  const [width,height] = size;
+  const [x,y,w,h] = region || [0,0,width, Math.min(height,width >= 900 ? 650 : 420)];
+  const scale = Math.min(1,240 / w,145 / h);
+  return html`<div class="preview-art" aria-label="Simulierter Ausschnitt">
+    <span>${safe(label)}</span>
+    <div class="thumbnail" inert aria-hidden="true" style="width:${w * scale}px;height:${h * scale}px">
+      <div class="view-frame" style="width:${width}px;height:${height}px;font-size:${width >= 1000 ? 19 : 14}px;position:absolute;left:${-x * scale}px;top:${-y * scale}px;transform:scale(${scale})">${markup || fixtureCapture()}</div>
+    </div><small>${size.join(' × ')} px · Demo-Aufnahme</small></div>`;
+}
+function detailHtml(entry) {
+  return html`<div class="panel-scroll"><section class="detail" aria-label="Rückmeldung ${noteNo(entry)}">
+    <div>${act('notes-back','Alle Rückmeldungen',{glyph:'back',cls:'quiet'})}</div>
+    <div class="row between"><h3>Rückmeldung ${noteNo(entry)}</h3><span class="numeric muted">r${entry.rev}</span></div>
+    <p>${safe(entry.comment)}</p>
+    <div class="row">${tag(reviewText(entry.status),entry.status === 'resolved' ? 'good' : '')}
+      ${tag(anchorSummary(entry),anchorSummary(entry) === 'Zugeordnet' ? 'good' : 'warn')}</div>
+    <span class="muted">${safe(entry.route)} · ${entry.viewport.join(' × ')} px · ${now}</span>
+    ${entry.region ? html`<div class="record">Bereich · x ${entry.region[0]}, y ${entry.region[1]}, ${entry.region[2]} × ${entry.region[3]} px</div>` :
+      html`<ul class="target-list">${entry.targets.map((key,index) => html`<li class="stack">
+        <div class="row between"><span>${safe(targetLabel(key).join(' · '))}</span>${tag(anchorState(entry,key),anchorState(entry,key) === 'Zugeordnet' ? 'good' : 'warn')}</div>
+        ${anchorState(entry,key) === 'Mehrdeutig' ? act('candidates','Kandidaten ansehen',{value:entry.id + '/' + index}) : ''}</li>`).join('')}</ul>`}
+    ${entry.image ? artwork(entry.region ? 'Aufgenommener Bereich' : 'Gespeicherter Zielbeleg',entry.viewport,entry.capture,entry.region) : ''}
+    <div class="row">${entry.region ? act('restore-view','Aufnahmegröße anzeigen',{value:entry.id}) : act('jump','Zum Ziel',{value:entry.id,glyph:'target',disabled:!entry.targets.some(key => anchorState(entry,key) === 'Zugeordnet')})}
+      ${act('edit-note','Bearbeiten',{value:entry.id})}${!entry.region ? act('reanchor','Neu zuordnen',{value:entry.id}) : ''}</div>
+    <div class="row">${act('review',entry.status === 'resolved' ? 'Erneut öffnen' : 'Erledigen',{value:entry.id,glyph:'check'})}
+      ${act('delete-note','Löschen',{value:entry.id,cls:'quiet danger'})}</div>
+  </section></div>`;
+}
+function ordersHtml() {
+  return html`<div class="panel-scroll"><div class="detail"><h3>Aufträge</h3>
+    ${s.orders.map(item => act('view-order',item.id + ' · ' + item.recipient.name + ' · ' + deliveryText(item.status),{value:item.id,glyph:'session'})).join('') ||
+    '<p class="muted">Gesendete Rückmeldungen erscheinen hier als Auftrag.</p>'}
+  </div></div>`;
+}
+function orderHtml(item) {
+  const granted = s.grant?.orderId === item.id;
+  return html`<div class="panel-scroll"><section class="detail" aria-label="Auftrag ${item.id}">
+    <div>${act('orders-back','Alle Aufträge',{glyph:'back',cls:'quiet'})}</div>
+    <div class="row between"><h3>Auftrag ${item.id}</h3>${tag(deliveryText(item.status),item.status === 'delivered' ? 'good' : 'warn')}</div>
+    <span class="muted">${safe(item.recipient.name)} · ${now}</span>
+    ${item.status === 'uncertain' ? html`<div class="notice" role="status">Die Bestätigung ging verloren. „Zustellung prüfen“ gleicht dieses Paket ab. Es wird dabei nicht erneut gesendet.</div>
+      ${act('reconcile','Zustellung prüfen',{value:item.id,cls:'primary'})}` : ''}
+    ${item.status === 'delivered' ? html`<section class="record access-card stack" aria-label="Prüftab-Freigabe">
+      <div class="row between"><h3>Prüftab</h3>${granted ? tag('Agent hat Zugriff','good') : tag(item.accessEnded ? 'Zugriff beendet' : 'Nicht freigegeben',item.accessEnded ? 'warn' : '')}</div>
+      <p class="muted">${granted ? (s.grant.profile === 'observe' ? 'Nur beobachten · Aufnahme möglich' : 'Lesen und testen · Prüfschritt möglich') :
+        safe(item.accessEnded || 'Optionaler Zugriff auf die isolierte Projektvorschau.')}</p>
+      <div class="row">${act('grant',granted ? 'Freigabe ändern' : 'Prüftab freigeben',{value:item.id,glyph:'lock',cls:granted || item.evidence.length ? '' : 'primary'})}
+      ${granted ? act('revoke','Widerrufen',{cls:'quiet danger'}) : ''}</div>
+      ${granted ? html`<div class="row">${act('observe','Aufnahme erstellen',{value:item.id,glyph:'image',cls:s.grant.profile === 'observe' ? 'primary' : ''})}
+        ${act('verify-step','Prüfschritt ausführen',{value:item.id,cls:s.grant.profile === 'test' ? 'primary' : ''})}</div>` :
+        item.accessEnded ? act('verify-step','Prüfschritt ausführen',{value:item.id,cls:'quiet',title:'Abgelehnten Aufruf im Clickdummy demonstrieren'}) : ''}
+      ${item.lastCheck ? '<p class="access-result" role="status">' + safe(item.lastCheck) + '</p>' : ''}
+    </section>` : ''}
+    <h3>Evidenz</h3>
+    ${item.evidence.map(evidence => html`<div class="record stack"><strong>${safe(evidence.label)}</strong>
+      <small>390 × 844 px · ${now} · ${safe(evidence.id)}</small>${act('evidence','Evidenz öffnen',{value:evidence.id,glyph:'image'})}</div>`).join('') || '<p class="muted">Prüfnachweise erscheinen hier nach einer Aufnahme oder einem Prüfschritt.</p>'}
+    <h3>Gesendete Rückmeldungen</h3>
+    <p>${safe(item.instruction)}</p>
+    <ul class="target-list">${item.packet.map(entry => html`<li><strong class="num">${noteNo(entry)} · r${entry.rev}</strong><br>${safe(entry.comment)}<br>
+      <small>${safe(entry.route)} · ${entry.viewport.join(' × ')} px${item.attachments.includes(entry.id) ? ' · Aufnahme' : ''}</small></li>`).join('')}</ul>
+    ${item.status === 'delivered' ? act('open-session','Session öffnen',{value:item.id,cls:'quiet'}) : ''}
+    ${item.status === 'delivered' ? '<h3>Review</h3>' : ''}
+    ${item.status === 'delivered' ? item.packet.map(entry => note(entry.id) ? html`<div class="row between"><small>Rückmeldung ${noteNo(entry)} · ${reviewText(note(entry.id).status)}</small>
+      ${act('review',note(entry.id).status === 'resolved' ? 'Erneut öffnen' : 'Erledigen',{value:entry.id})}</div>` : '').join('') : ''}
+  </section></div>`;
+}
+
+function dialogShow(kind,title,body,data = {},focusSelector) {
+  const isNew = !dialog.open;
+  if (isNew) opener = document.activeElement;
+  modal = {kind,...data};
+  dialog.innerHTML = html`<header class="dialog-head"><h2 id="modal-title">${safe(title)}</h2>
+    ${act('dialog-close','Dialog schließen',{only:true,glyph:'close',cls:'quiet'})}</header><div class="dialog-body">${body}</div>`;
+  if (isNew) dialog.showModal();
+  const focus = focusSelector ? $(focusSelector,dialog) : $('.dialog-body button:not(:disabled), .dialog-body input:not(:disabled), .dialog-body textarea',dialog);
+  focus?.focus();
+}
+function dialogClose() {
+  if (!dialog.open) return;
+  dialog.close();
+  modal = null;
+  if (opener?.isConnected) opener.focus();
+}
+function askDiscard(callback) {
+  if (!(s.draft || s.targets.length || s.rect)) { callback(); return; }
+  dialogShow('discard','Auswahl oder Entwurf verwerfen?',html`<div class="stack"><p>Speichere deine Rückmeldung oder verwirf sie, um fortzufahren.</p>
+    <div class="dialog-actions">${act('dialog-close','Weiter bearbeiten')}${s.draft ? act('save-transition','Speichern und fortfahren',{cls:'primary'}) : ''}${act('discard-transition','Verwerfen und fortfahren',{cls:'danger'})}</div></div>`,{callback},'.dialog-body button');
+}
+function resetSelection() { s.targets = []; s.rect = null; s.draft = null; }
+function focusAddress() { $('#address')?.focus(); $('#address')?.select(); }
+function showPanel(section = 'feedback') { s.panel = section; s.panelOpen = true; }
+function startDraft() {
+  if (!tab() || (!s.targets.length && !s.rect)) return;
+  const item = tab();
+  s.draft = {comment:'', image:!!s.rect, proto:tabBasis(item), route:tabLocation(item).route,
+    viewport:viewport(), preset:item.preset, targets:cp(s.targets), region:cp(s.rect), capture:capture()};
+  s.detail = null;
+  showPanel();
+  render();
+  $('[name=comment]',app)?.focus();
+}
+function editNote(entry) {
+  s.draft = {...cp(entry), editId:entry.id, expect:entry.rev, comment:entry.comment};
+  showPanel();
+  render();
+  $('[name=comment]',app)?.focus();
+}
+function clearDraft() {
+  resetSelection();
+  render();
+}
+function saveDraft(copy = false) {
+  const draft = s.draft;
+  if (!draft) return false;
+  const comment = draft.comment.trim();
+  if (!comment) {
+    draft.error = 'Bitte gib einen Kommentar ein.';
+    render();
+    $('[name=comment]',app)?.focus();
+    return false;
+  }
+  let current = draft.editId ? note(draft.editId) : null;
+  if (current && !copy && current.rev !== draft.expect) {
+    draft.error = 'Diese Rückmeldung wurde in einem anderen Fenster geändert.';
+    render();
+    $('[data-action=save-copy]')?.focus();
+    announce('Schreibkonflikt. Dein Entwurf ist erhalten.');
+    return false;
+  }
+  if (copy) current = null;
+  const number = current?.n || nextNumber();
+  const entry = {
+    id: current?.id || 'an-' + String(number).padStart(2,'0'), n:number, rev:current ? current.rev + 1 : 1,
+    proto:draft.proto, route:draft.route, viewport:draft.viewport, preset:draft.preset,
+    targets:draft.targets || [], region:draft.region || null, comment, image:!!draft.image,
+    capture:draft.image ? draft.capture || capture() : null, status:current?.status || 'open'
+  };
+  if (current) s.annotations[s.annotations.indexOf(current)] = entry;
+  else s.annotations.push(entry);
+  resetSelection();
+  s.detail = null;
+  s.justSaved = entry.id;
+  s.search = '';
+  s.statusFilter = 'all';
+  showPanel();
+  saveSnapshot();
+  announce('Rückmeldung ' + noteNo(entry) + ' gespeichert.');
+  render();
+  $('[data-focus="note-' + entry.id + '"]')?.focus();
+  return true;
+}
+
+function scenarioDialog() {
+  const incident = [
+    ['ambiguous','Revision B · mehrdeutig'],['missing','Revision B · Ziel fehlt'],['normal','Revision A laden'],
+    ['server-off','Dev-Server aus'],['server-on','Dev-Server an'],['transport-loss','Bestätigung verloren'],
+    ['conflict','Externen Schreibkonflikt auslösen'],['restart','Neu starten'],['crash','Tab-Absturz simulieren'],
+    ['grant-expired','Prüffreigabe ablaufen lassen']
+  ];
+  dialogShow('scenarios','Szenarien',html`<div class="stack"><p class="muted">Ein Szenario lädt seine Startdaten. Deine Aktionen bestimmen den weiteren Verlauf.</p>
+    <div class="scenario-list">${Object.entries(scenarios).map(([key,[label]]) =>
+      html`<button type="button" data-action="scenario-start" data-value="${key}"><b>${key}</b> ${safe(label)}</button>`).join('')}</div>
+    <hr><h3>Ereignisse für den aktuellen Durchlauf</h3>
+    <div class="scenario-list">${incident.map(([key,label]) => act('incident',label,{value:key})).join('')}</div></div>`);
+}
+
+function registerDialog(seed = {}) {
+  const initial = {kind:'file', name:'', source:offlinePath, spec:projectSpec, ...seed};
+  const place = initial.kind === 'file' ? 'HTML-Datei' : 'URL';
+  dialogShow('register',initial.editId ? 'Prototyp bearbeiten' : 'Prototyp öffnen',html`<form class="stack" data-form="register" novalidate>
+    ${initial.session ? '<div class="record">Session: ' + safe(initial.session.name) + '</div>' : ''}
+    <label class="field">Name<input required name="title" maxlength="80" placeholder="Kundenportal" value="${safe(initial.name)}"></label>
+    <label class="field">Quellart<select name="kind" data-change="register-kind">
+      <option value="file" ${initial.kind === 'file' ? 'selected' : ''}>HTML-Datei</option>
+      <option value="url" ${initial.kind === 'url' ? 'selected' : ''}>URL</option></select></label>
+    <label class="field">${place}<input name="source" required value="${safe(initial.source)}" data-input="register-source" autocomplete="off"></label>
+    ${initial.kind === 'file' ? act('project-file','Projektdatei wählen',{glyph:'file'}) :
+       '<small id="source-origin">Herkunft: ' + safe(origin(initial.source) || '–') + '</small>'}
+    <label class="field">Projektspezifikation <small>Optional</small><input name="spec" value="${safe(initial.spec)}"></label>
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}<button class="primary" type="submit">Speichern und öffnen</button></div>
+  </form>`,{initial},'input[name=title]');
+}
+function currentRegister() {
+  const data = new FormData($('[data-form=register]',dialog));
+  return {...modal.initial, name:String(data.get('title')), kind:String(data.get('kind')), source:String(data.get('source')), spec:String(data.get('spec'))};
+}
+function createDialog() {
+  const source = s.draftingPrototype || {};
+  dialogShow('create','Prototyp erstellen',html`<form class="stack" data-form="prototype">
+    <label class="field">Name<input name="title" required maxlength="80" placeholder="Kundenportal" value="${safe(source.name)}"></label>
+    <label class="field">Projektidee<textarea name="idea" maxlength="2000" placeholder="Was soll im Prototyp ausprobiert werden?">${safe(source.idea)}</textarea></label>
+    <label class="field">Projektspezifikation <small>Optional</small><input name="spec" value="${safe(source.spec)}" placeholder="${projectSpec}"></label>
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('cancel-prototype','Abbrechen')}<button class="primary" type="submit">Session vorbereiten</button></div>
+  </form>`,{},'input[name=title]');
+}
+function startSessionDialog() {
+  dialogShow('start-session','Neue Session',html`<form class="stack" data-form="start-session">
+    <p class="muted">Für ${safe(s.draftingPrototype.name)}</p>
+    <label class="field">Vorlage<select name="template"><option>Clickdummy erstellen</option><option>Designreview</option></select></label>
+    <label class="field">Ort<select name="location"><option>Kundenportal · Bestehende Umgebung</option><option>Kundenportal · Simulierter Worktree</option></select></label>
+    <div class="record"><small>Startauftrag</small><p>${safe(s.draftingPrototype.idea || s.draftingPrototype.spec)}</p></div>
+    <div class="dialog-actions">${act('create-prototype','Zurück')}${act('cancel-prototype','Abbrechen')}<button class="primary" type="submit">Session starten</button></div>
+  </form>`,{},'select');
+}
+function finishPrototype(session) {
+  dialogShow('prototype-result','Session gestartet',html`<div class="stack">
+    <div class="record"><strong>${safe(session.name)}</strong><br><small>${safe(session.detail)}</small></div>
+    <p>Registriere die HTML-Datei oder Dev-URL, sobald du sie im Studio öffnen möchtest.</p>
+    <div class="dialog-actions">${act('dialog-close','Später')}${act('register-result','Ergebnis registrieren',{value:session.id,cls:'primary'})}</div></div>`);
+}
+function showError(message) {
+  const element = $('[data-error]',dialog);
+  if (element) {element.textContent = message; element.hidden = false;}
+}
+function normalize(input) {
+  const value = input.trim();
+  const localFile = s.projects.find(entry => entry.kind === 'file' && entry.source === value);
+  if (value === offlinePath || localFile) return {kind:'file',url:value,route:'/kunden'};
+  try {
+    const url = new URL(value.includes('://') ? value : /^(localhost|127\.0\.0\.1):/.test(value) ? 'http://' + value : 'https://' + value);
+    if (url.username || url.password) return null;
+    if (['localhost','127.0.0.1'].includes(url.hostname) && ['http:','https:'].includes(url.protocol) && url.port) {
+      return {kind:'url',url:url.href,route:url.pathname === '/' ? '/kunden' : url.pathname};
+    }
+    if (url.protocol === 'https:' && url.hostname.includes('.')) return {kind:'external',url:url.href,route:url.pathname};
+  } catch { return null; }
+  return null;
+}
+function registerSource(form) {
+  const seed = currentRegister();
+  seed.name = seed.name.trim();
+  seed.source = seed.source.trim();
+  if (!seed.name) { showError('Bitte gib einen Namen ein.'); return; }
+  const address = normalize(seed.source);
+  if (seed.kind === 'file' && (seed.source !== offlinePath || !fileLike(seed.source))) {
+    showError('Wähle die HTML-Datei aus dem Demo-Projekt.'); return;
+  }
+  if (seed.kind === 'url' && (!address || address.kind === 'file')) {
+    showError('Gib eine lokale Dev-Adresse mit Port oder eine HTTPS-Adresse ein.'); return;
+  }
+  const resolved = address || {kind:'file',url:offlinePath,route:'/kunden'};
+  const commit = () => {
+    const entry = {id:seed.editId || id('proto'), kind:resolved.kind, name:seed.name, source:resolved.url,
+      route:resolved.route, spec:seed.spec, session:seed.session || null};
+    const index = s.projects.findIndex(item => item.id === entry.id);
+    if (index >= 0) {
+      s.projects[index] = entry;
+      s.tabs.filter(item => item.proto === entry.id && !item.verify).forEach(item => {
+        item.title = entry.name;
+        if (s.projects[index].source !== tabLocation(item).url && seed.originalSource !== entry.source) {
+          item.kind = entry.kind;
+          item.history = [{url:entry.source,route:entry.route}];
+          item.index = 0;
+          item.failure = '';
+        }
+      });
+    } else s.projects.push(entry);
+    const active = tab();
+    if (active && !tabLocation(active).url) {
+      active.proto = entry.id; active.kind = entry.kind; active.title = entry.name;
+      active.history = [{url:entry.source,route:entry.route}]; active.index = 0;
+    } else openProject(entry.id);
+    s.screen = 'studio';
+    dialogClose();
+    announce('Prototyp „' + entry.name + '“ geöffnet.');
+    saveSnapshot();
+    render();
+  };
+  if (resolved.kind === 'url' && !s.projects.some(entry => origin(entry.source) === origin(resolved.url))) {
+    consent(resolved.url,commit,() => registerDialog(seed));
+  } else commit();
+}
+function consent(url, callback, cancel) {
+  dialogShow('consent','Lokalen Server für dieses Projekt öffnen',html`<div class="stack">
+    <p>Vorschau für <strong>${safe(origin(url))}</strong> in der Umgebung Kundenportal öffnen.</p>
+    <div class="dialog-actions">${act('consent-cancel','Abbrechen')}${act('consent-accept','Server öffnen',{cls:'primary'})}</div></div>`,{callback,cancel});
+}
+function openProject(projectId) {
+  const source = project(projectId) || projects.find(item => item.id === projectId);
+  if (!source) return;
+  const known = s.tabs.find(item => !item.verify && item.proto === projectId);
+  if (known) s.active = known.id;
+  else if (!addTab(source)) return;
+  s.screen = 'studio';
+  s.nav = false;
+  s.detail = null;
+  s.mode = 'browse';
+  s.highlight = null;
+  saveSnapshot();
+  render();
+}
+function navigateAddress(value) {
+  const item = tab();
+  if (!item || item.verify || !value.trim()) return;
+  const normalized = normalize(value);
+  if (!normalized) {
+    item.failure = 'Adresse blockiert';
+    announce('Diese Adresse kann in der Demo nicht geöffnet werden.');
+    render();
+    return;
+  }
+  const perform = () => {
+    const source = s.projects.find(entry => entry.kind === 'file' ? entry.source === normalized.url :
+      origin(entry.source) === origin(normalized.url));
+    item.proto = source?.id || null;
+    item.title = source?.name || (normalized.kind === 'external' ? origin(normalized.url) : 'Projektvorschau');
+    item.kind = normalized.kind;
+    pushLocation(item,normalized);
+  };
+  if (normalized.kind === 'url' && origin(tabLocation(item).url) !== origin(normalized.url)) consent(normalized.url,perform);
+  else perform();
+}
+function pushLocation(item, location) {
+  const confirmed = tabLocation(item);
+  item.history.splice(item.index + 1);
+  item.history.push({url:location.url,route:location.route});
+  item.index = item.history.length - 1;
+  s.highlight = null;
+  s.detail = null;
+  s.fixtureSearch = '';
+  s.fixtureFilter = '';
+  loadView(item,confirmed);
+}
+function routeTo(route) {
+  const item = tab(), url = tabLocation(item).url;
+  const location = {url:item.kind === 'file' ? url : origin(url) + route,route};
+  pushLocation(item,location);
+}
+function loadView(item,previous = null) {
+  if (!tabLocation(item).url) return;
+  if (s.loading) clearTimeout(s.loading.timer);
+  item.failure = '';
+  const loading = {tabId:item.id, previous};
+  s.loading = loading;
+  announce('Vorschau wird geladen.');
+  render();
+  loading.timer = setTimeout(() => {
+    if (s.loading !== loading) return;
+    s.loading = null;
+    item.failure = item.kind === 'url' && s.server === 'off' ? 'Dev-Server nicht erreichbar' : '';
+    announce(item.failure || 'Vorschau bereit.');
+    saveSnapshot();
+    render();
+  }, 300);
+}
+
+function showElementList() {
+  const keys = availableTargets();
+  dialogShow('element-list','Elemente auswählen',html`<form class="stack" data-form="element-list">
+    <p class="muted">Wähle bis zu acht Elemente für eine gemeinsame Rückmeldung.</p>
+    ${keys.map(key => option('target',key,targetLabel(key)[1],targetLabel(key)[0],s.targets.includes(key),'checkbox')).join('')}
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}${act('list-apply','Auswahl übernehmen')}<button class="primary" type="submit">Kommentar hinzufügen</button></div>
+  </form>`,{},'input[type=checkbox]');
+}
+function setTargets(next) {
+  if (next.length > 8) { showError('Es können höchstens acht Elemente markiert werden.'); return false; }
+  s.targets = next;
+  announce(next.length + ' Elemente ausgewählt.');
+  return true;
+}
+function regionDialog() {
+  const [width,height] = viewport();
+  const values = s.rect || [16,118,Math.min(358,width - 16),90];
+  dialogShow('region','Bereich eingeben',html`<form class="stack" data-form="region" novalidate>
+    <p class="muted">Koordinaten in CSS-Pixeln für ${width} × ${height} px.</p>
+    <div class="four">${['X','Y','Breite','Höhe'].map((label,index) => html`<label class="field">${label}<input type="number" name="r${index}" required min="${index < 2 ? 0 : 8}" step="1" value="${values[index]}"></label>`).join('')}</div>
+    <div class="preview-art" aria-label="Bereichsvorschau" style="position:relative;min-height:110px"><div id="region-schematic" class="region-rect"></div></div>
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}<button class="primary">Bereich übernehmen</button></div>
+  </form>`,{},'input');
+  regionSchematic();
+}
+function regionInputs() {
+  return [0,1,2,3].map(key => {
+    const raw = $('[name=r' + key + ']',dialog).value;
+    return raw.trim() ? Number(raw) : NaN;
+  });
+}
+function regionSchematic() {
+  const box = $('#region-schematic');
+  if (!box || !tab()) return;
+  const [w,h] = viewport(), rect = regionInputs();
+  const fits = validRegion(rect,w,h);
+  box.hidden = !fits;
+  if (!fits) return;
+  ['left','top','width','height'].forEach((key,index) => {
+    box.style[key] = rect[index] / (index % 2 ? h : w) * 100 + '%';
+  });
+}
+function validRegion(rect,w,h) {
+  return rect.every(Number.isInteger) && rect[0] >= 0 && rect[1] >= 0 && rect[2] >= 8 && rect[3] >= 8 &&
+    rect[0] + rect[2] <= w && rect[1] + rect[3] <= h;
+}
+function showCandidates(entry,index,repair = false) {
+  const candidates = repair ? availableTargets() : ['filter-main','filter-side'];
+  const frame = $('#view-frame'), size = viewport(), markup = !repair && frame ? capture() : null;
+  const frameBox = frame?.getBoundingClientRect();
+  const scale = Number($('#view-shell')?.dataset.scale) || 1;
+  const thumbnail = key => {
+    if (!markup) return '';
+    const node = frame.querySelector('[data-target="' + key + '"]');
+    if (!node) return '';
+    const box = node.getBoundingClientRect();
+    const x = Math.max(0, Math.round((box.left - frameBox.left) / scale) - 6);
+    const y = Math.max(0, Math.round((box.top - frameBox.top) / scale) - 6);
+    return artwork('Ausschnitt aus Revision B',size,markup,
+      [x,y,Math.ceil(box.width / scale) + 12, Math.ceil(box.height / scale) + 12]);
+  };
+  dialogShow('candidates',repair ? 'Ziel neu zuordnen' : 'Mehrdeutiges Ziel',html`<form class="stack" data-form="candidate" novalidate>
+    <p>Wähle das passende Ziel für Rückmeldung ${noteNo(entry)}.</p>
+    ${repair && entry.targets.length > 1 ? html`<label class="field">Zu ersetzendes Ziel<select name="replace">
+      ${entry.targets.map((key,pos) => '<option value="' + pos + '"' + (pos === index ? ' selected' : '') + '>' + safe(targetLabel(key)[1]) + '</option>').join('')}</select></label>` : ''}
+    <div class="${repair ? 'stack' : 'candidate-grid'}">${candidates.map(key =>
+      '<div class="candidate">' + option('candidate',key,targetLabel(key)[1],targetLabel(key)[0],false) + thumbnail(key) + '</div>').join('')}</div>
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}<button class="primary">Zuordnung bestätigen</button></div>
+  </form>`,{entryId:entry.id,index},'input');
+}
+function handoffDialog(draft = null) {
+  draft ||= {packet:s.selected.map(note).filter(Boolean).map(cp), recipient:'', instruction:'Überarbeite die Kundenliste und prüfe sie bei 390 × 844.', attachments:null};
+  if (!draft.packet.length) return;
+  dialogShow('handoff','Empfänger wählen',html`<form class="stack" data-form="handoff-recipient" novalidate>
+    <p class="muted">Schritt 1 von 2 · ${draft.packet.length} Rückmeldungen</p>
+    ${s.sessions.map(session => html`<label class="option session-option">
+      <input type="radio" name="recipient" value="${safe(session.id)}" ${draft.recipient === session.id ? 'checked' : ''}>
+      <span class="grow"><strong>${safe(session.name)}</strong><small>${safe(session.detail)}</small></span>
+      ${tag(session.busy ? 'Belegt' : 'Bereit',session.busy ? 'warn' : 'good')}</label>`).join('')}
+    ${option('recipient','new','Neue Session','Designreview in dieser Umgebung starten',draft.recipient === 'new')}
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}${act('copy-prompt','Prompt kopieren')}<button class="primary">Auftrag prüfen</button></div>
+  </form>`,{draft},'input[type=radio]');
+}
+function handoffPreview(draft) {
+  const receiver = s.sessions.find(session => session.id === draft.recipient);
+  const assets = draft.packet.filter(entry => entry.image);
+  if (draft.attachments === null) draft.attachments = assets.map(entry => entry.id);
+  dialogShow('handoff-preview','Auftrag prüfen',html`<form class="stack" data-form="handoff-send" novalidate>
+    <div class="handoff-meta"><small>Schritt 2 von 2</small><span class="hgroup">${icon('session')} <strong>${safe(receiver?.name || 'Neue Designreview-Session')}</strong></span></div>
+    <label class="field">Aufgabenanweisung<textarea name="instruction" required maxlength="2000">${safe(draft.instruction)}</textarea></label>
+    <h3>Rückmeldungen</h3>
+    <ul class="target-list">${draft.packet.map(entry => html`<li><strong class="num">${noteNo(entry)} · r${entry.rev}</strong><br>${safe(entry.comment)}<br>
+      <small>${safe(project(entry.proto)?.name || 'Vorschau')} · ${safe(entry.route)} · ${entry.viewport.join(' × ')} px</small></li>`).join('')}</ul>
+    ${assets.length ? '<div class="row between"><h3>Aufnahmen mitschicken</h3><span id="attachment-count">' + draft.attachments.length + ' von ' +
+      assets.length + ' gewählt</span></div>' + assets.map(entry => option('attachment',entry.id,
+      'Beleg ' + noteNo(entry),entry.viewport.join(' × ') + ' px',draft.attachments.includes(entry.id),'checkbox')).join('') :
+      '<small>Dieser Auftrag enthält keine Aufnahmen.</small>'}
+    <p class="handoff-boundary hgroup">${icon('lock')} Der Browserzugriff wird separat freigegeben.</p>
+    <p class="notice" data-error hidden role="alert"></p>
+    <div class="dialog-actions">${act('handoff-back','Zurück')}${act('copy-prompt','Prompt kopieren')}<button class="primary">An Session senden</button></div>
+  </form>`,{draft},'textarea');
+}
+function readHandoffPreview() {
+  const draft = modal.draft;
+  if (modal.kind === 'handoff-preview') {
+    const data = new FormData($('[data-form=handoff-send]',dialog));
+    draft.instruction = data.get('instruction').trim();
+    draft.attachments = data.getAll('attachment');
+  }
+  return draft;
+}
+function promptPreview() {
+  const draft = readHandoffPreview();
+  const text = [draft.instruction, ...draft.packet.map(entry => 'Rückmeldung ' + noteNo(entry) + ' r' + entry.rev + ' · ' + entry.route + '\n' + entry.comment)].join('\n\n');
+  dialogShow('prompt','Prompt zur manuellen Übergabe',html`<div class="stack"><label class="field">Auftrag<textarea id="prompt-copy" rows="8" readonly>${safe(text)}</textarea></label>
+    <div class="dialog-actions">${act('prompt-back','Zurück')}${act('copy-text','Text kopieren',{cls:'primary'})}</div></div>`,
+    {draft, previous:modal.kind},'#prompt-copy');
+}
+function sendHandoff() {
+  if (modal?.kind !== 'handoff-preview') return;
+  const draft = readHandoffPreview();
+  if (!draft.instruction) { showError('Bitte gib eine Aufgabenanweisung ein.'); return; }
+  if (draft.sent) return;
+  draft.sent = true;
+  let receiver = s.sessions.find(session => session.id === draft.recipient);
+  if (!receiver) {
+    receiver = {id:id('s'),name:'Designreview · Browser-Feedback',detail:'Kundenportal · Projektordner',busy:false};
+    s.sessions.push(receiver);
+  }
+  const packageNumber = 1 + Math.max(0,...s.orders.map(item => Number(item.id.split('-')[1])));
+  const item = {id:'ho-' + String(packageNumber).padStart(2,'0'),status:'submitting',
+    recipient:cp(receiver),packet:cp(draft.packet),attachments:cp(draft.attachments),instruction:draft.instruction,evidence:[]};
+  s.orders.push(item);
+  s.activeOrder = item.id;
+  s.selected = [];
+  showPanel('orders');
+  const uncertain = s.uncertain;
+  s.uncertain = false;
+  dialogClose();
+  saveSnapshot();
+  render();
+  const state = s;
+  setTimeout(() => {
+    if (s !== state || item.status !== 'submitting') return;
+    item.status = uncertain ? 'uncertain' : 'delivered';
+    announce(deliveryText(item.status) + ' · ' + item.id);
+    saveSnapshot();
+    render();
+  }, 330);
+}
+function showGrant(item) {
+  dialogShow('grant','Prüftab freigeben',html`<form class="stack" data-form="grant">
+    <div class="record"><strong>${safe(item.recipient.name)}</strong><br><small>Kundenportal · localhost:5173 · Testdaten · 15 Minuten</small></div>
+    ${option('profile','observe','Nur beobachten','Semantisch lesen, Erwartungen prüfen und Aufnahme erstellen',s.grant?.profile !== 'test')}
+    ${option('profile','test','Lesen und testen','Zusätzlich registrierte Prüfseiten öffnen und definierte Testschritte ausführen',s.grant?.profile === 'test')}
+    <div class="dialog-actions">${act('dialog-close','Abbrechen')}<button class="primary">Freigeben</button></div>
+  </form>`,{orderId:item.id},'input');
+}
+function authorize(profile) {
+  const orderId = modal.orderId;
+  let verify = s.tabs.find(item => item.verify);
+  if (!verify) verify = addTab(projects[0],true);
+  if (!verify) return;
+  s.active = verify.id;
+  const previous = s.grant && order(s.grant.orderId);
+  if (previous && previous.id !== orderId) previous.accessEnded = 'Durch eine neue Freigabe beendet';
+  s.grant = {orderId,tabId:verify.id,profile};
+  const item = order(orderId);
+  item.accessEnded = '';
+  item.lastCheck = '';
+  s.mode = 'browse';
+  showPanel('orders');
+  dialogClose();
+  announce('Agent hat Zugriff auf den Prüftab.');
+  saveSnapshot();
+  render();
+  $('[data-action="' + (profile === 'observe' ? 'observe' : 'verify-step') + '"]')?.focus();
+}
+function revoke(reason = 'Vom Nutzer widerrufen') {
+  if (!s.grant) return;
+  const item = order(s.grant.orderId);
+  item.accessEnded = reason;
+  item.lastCheck = '';
+  s.grant = null;
+  saveSnapshot();
+  announce('Zugriff beendet. ' + reason + '.');
+  render();
+}
+function verifyOperation(orderId, captureOnly) {
+  const item = order(orderId);
+  if (!s.grant || s.grant.orderId !== item.id) item.lastCheck = 'Prüfschritt abgewiesen. Der Zugriff ist beendet.';
+  else if (!captureOnly && s.grant.profile === 'observe') item.lastCheck = 'Für diese Testinteraktion ist „Lesen und testen“ erforderlich.';
+  else {
+    if (!captureOnly) s.variant = 'B';
+    const evidence = {id:captureOnly ? 'ev-observe-' + (item.evidence.length + 1) : 'ev-after-' + String(item.evidence.filter(entry => entry.id.startsWith('ev-after')).length + 1).padStart(2,'0'),
+      label:captureOnly ? 'Aufnahme der Kundenliste' : 'Kunde anlegen ist sichtbar',
+      capture:fixtureCapture(s.variant)};
+    item.evidence.push(evidence);
+    item.lastCheck = captureOnly ? 'Aufnahme erstellt · Nur Beobachtung.' : 'Prüfung bestanden · Kunde anlegen ist sichtbar.';
+    if (!captureOnly) item.packet.forEach(entry => {
+      const current = note(entry.id);
+      if (current?.status === 'open' && current.rev === entry.rev) current.status = 'in-review';
+    });
+    saveSnapshot();
+  }
+  announce(item.lastCheck);
+  render();
+}
+
+function demoIncident(incident) {
+  dialogClose();
+  const item = tab();
+  if (['ambiguous','missing','normal'].includes(incident)) {
+    s.variant = incident === 'normal' ? 'A' : incident;
+    s.fixtureFilter = '';
+    s.highlight = null;
+    announce('Vorschau aktualisiert · Revision ' + (s.variant === 'A' ? 'A' : 'B') + '.');
+    if (s.draft) s.draft.error = 'Die Seite hat sich geändert. Dein Entwurf bezieht sich auf die Aufnahme davor.';
+    saveSnapshot();
+  } else if (incident === 'server-off' || incident === 'server-on') {
+    s.server = incident === 'server-off' ? 'off' : 'on';
+    if (item?.kind === 'url' && s.server === 'off') item.failure = 'Dev-Server nicht erreichbar';
+    announce(s.server === 'off' ? 'Dev-Server aus. „Erneut versuchen“ stellt den Demo-Server wieder her.' : 'Dev-Server gestartet.');
+  } else if (incident === 'transport-loss') {
+    s.uncertain = true;
+    announce('Die Bestätigung der nächsten Sendung wird simuliert verloren gehen.');
+  } else if (incident === 'conflict') {
+    const existing = s.draft?.editId ? note(s.draft.editId) : note('an-01');
+    if (existing) {
+      existing.rev++;
+      existing.comment = 'Abgleich aus zweitem Fenster: Die Aktion braucht ein eindeutiges Label.';
+      saveSnapshot();
+      announce('Ein zweites Fenster hat Rückmeldung ' + noteNo(existing) + ' auf r' + existing.rev + ' geändert.');
+    } else announce('Bearbeite zuerst eine vorhandene Rückmeldung.');
+  } else if (incident === 'restart') {
+    const snapshot = cp(s.snapshot);
+    const scenario = s.scenario;
+    const wasOpen = s.grant;
+    if (s.loading) clearTimeout(s.loading.timer);
+    fresh(scenario);
+    Object.assign(s,snapshot);
+    s.orders.forEach(item => { if (item.status === 'submitting') item.status = 'uncertain'; });
+    s.tabs.forEach(item => {item.failure = '';});
+    if (!tab()) s.active = s.tabs.at(-1)?.id || null;
+    if (wasOpen && order(wasOpen.orderId)) order(wasOpen.orderId).accessEnded = 'Freigabe durch Neustart beendet';
+    saveSnapshot();
+    announce('Neu gestartet. Gespeicherte Quellen und Rückmeldungen wurden wiederhergestellt.');
+  } else if (incident === 'crash' && item) {
+    item.failure = 'Browser-Tab wurde beendet';
+    if (item.verify) revoke('Prüftab wurde beendet');
+    announce(item.failure);
+  } else if (incident === 'grant-expired') {
+    if (s.grant) revoke('Freigabe abgelaufen');
+    else announce('Es gibt keine aktive Prüffreigabe.');
+  }
+  render();
+}
+
+const actions = {
+  scenarios:scenarioDialog,
+  'scenario-start':value => { dialogClose(); if (s.loading) clearTimeout(s.loading.timer); fresh(value); render(); },
+  incident:demoIncident,
+  'guide-close':() => { s.guide = false; render(); },
+  'nav-toggle':() => { s.nav = !s.nav; render(); },
+  screen:value => {
+    const switchScreen = () => { s.screen = value; s.nav = false; render(); };
+    if (s.screen === 'studio' && value !== 'studio') askDiscard(switchScreen);
+    else switchScreen();
+  },
+  home:() => askDiscard(() => { s.screen = 'home'; s.nav = false; render(); }),
+  register:() => registerDialog(),
+  'project-file':() => {
+    const seed = currentRegister();
+    dialogShow('files','Projektdatei wählen',html`<div class="stack">
+      <div class="record wrap"><code>${offlinePath}</code></div>
+      <div class="dialog-actions">${act('file-cancel','Zurück')}${act('file-select','Datei verwenden',{cls:'primary'})}</div>
+    </div>`,{seed});
+  },
+  'file-select':() => registerDialog({...modal.seed,source:offlinePath}),
+  'file-cancel':() => registerDialog(modal.seed),
+  'open-offline':() => askDiscard(() => openProject('proto-file')),
+  'open-project':value => askDiscard(() => openProject(value)),
+  'project-options':value => {
+    const source = project(value);
+    if (!source) return;
+    dialogShow('project-options',source.name,html`<div class="stack">
+      <div class="record wrap"><small>Quelle</small><p>${safe(source.source)}</p></div>
+      ${source.spec ? '<div class="record wrap"><small>Spezifikation</small><p>' + safe(source.spec) + '</p></div>' : ''}
+      ${source.session ? '<div class="record wrap"><small>Session</small><p>' + safe(source.session.name) + '</p></div>' : ''}
+      <div class="dialog-actions">${act('project-remove','Entfernen',{value,cls:'danger'})}${act('project-edit','Bearbeiten',{value})}</div>
+    </div>`);
+  },
+  'project-edit':value => {
+    const entry = project(value);
+    registerDialog({...entry, editId:value, originalSource:entry.source, kind:entry.kind === 'file' ? 'file' : 'url'});
+  },
+  'project-remove':value => {
+    dialogShow('remove-project','Registrierung entfernen?',html`<div class="stack"><p>Die Vorschauquelle wird aus dem Prototyp-Inventar entfernt. Vorhandene Rückmeldungen bleiben gespeichert.</p><div class="dialog-actions">
+      ${act('dialog-close','Abbrechen')}${act('remove-project-confirm','Entfernen',{value,cls:'danger'})}</div></div>`);
+  },
+  'remove-project-confirm':value => {
+    s.projects = s.projects.filter(entry => entry.id !== value);
+    dialogClose(); saveSnapshot(); announce('Registrierung entfernt.'); render();
+  },
+  'create-prototype':createDialog,
+  'cancel-prototype':() => {s.draftingPrototype = null; dialogClose();},
+  'register-result':value => {
+    const session = s.sessions.find(entry => entry.id === value);
+    if (session?.prototypeDraft) registerDialog({name:session.prototypeDraft.name,spec:session.prototypeDraft.spec || projectSpec,session});
+  },
+  'consent-accept':() => {const callback = modal.callback; dialogClose(); callback();},
+  'consent-cancel':() => {
+    const cancel = modal.cancel;
+    if (cancel) cancel(); else { dialogClose(); focusAddress(); }
+  },
+  'dialog-close':dialogClose,
+  'new-tab':() => askDiscard(() => {
+    if (addTab()) {s.screen = 'studio';s.detail = null;s.mode = 'browse';render();focusAddress();}
+  }),
+  'switch-tab':value => {
+    if (s.active === value) return;
+    askDiscard(() => {
+      s.active = value; s.mode = 'browse'; s.highlight = null; s.detail = null;
+      saveSnapshot(); render();
+      $('[role=tab][data-value="' + value + '"]')?.focus();
+    });
+  },
+  'close-tab':value => {
+    const close = () => {
+      const index = s.tabs.findIndex(item => item.id === value);
+      if (index < 0) return;
+      if (s.loading?.tabId === value) { clearTimeout(s.loading.timer); s.loading = null; }
+      if (s.grant?.tabId === value) revoke('Prüftab geschlossen');
+      s.tabs.splice(index,1);
+      if (s.active === value) {
+        s.active = (s.tabs[index] || s.tabs.at(-1))?.id || null;
+        s.mode = 'browse'; s.detail = null;
+      }
+      saveSnapshot(); render();
+      ($('[role=tab][aria-selected=true]') || $('[data-action=new-tab]'))?.focus();
+    };
+    if (value === s.active) askDiscard(close); else close();
+  },
+  history:value => askDiscard(() => {
+    const item = tab();
+    if (!item) return;
+    const next = item.index + Number(value);
+    if (next < 0 || next >= item.history.length) return;
+    const old = tabLocation(item);
+    item.index = next;
+    s.detail = null; s.highlight = null; s.fixtureFilter = ''; s.fixtureSearch = '';
+    loadView(item,old);
+  }),
+  reload:() => askDiscard(() => { s.highlight = null; loadView(tab()); }),
+  'stop-load':() => {
+    const loading = s.loading, item = tab();
+    if (!loading || !item) return;
+    clearTimeout(loading.timer);
+    if (loading.previous) item.history[item.index] = loading.previous;
+    s.loading = null; announce('Laden gestoppt.'); render();
+  },
+  retry:() => { if (!tab()) return; s.server = 'on'; loadView(tab()); },
+  'address-focus':focusAddress,
+  'portal-route':value => { if (s.mode === 'browse' && !tab()?.verify) routeTo(value); },
+  mode:value => {
+    if (s.mode === value) return;
+    askDiscard(() => { s.mode = value; s.highlight = null; render(); announce(value === 'browse' ? 'Durchsuchen' : 'Markiermodus aktiv.'); });
+  },
+  'element-list':showElementList,
+  'list-apply':() => {
+    const next = new FormData($('[data-form=element-list]',dialog)).getAll('target');
+    if (setTargets(next)) {dialogClose();render();}
+  },
+  'region-form':regionDialog,
+  comment:startDraft,
+  discard:() => askDiscard(clearDraft),
+  'save-transition':() => {
+    const callback = modal.callback;
+    dialogClose();
+    if (saveDraft()) callback();
+  },
+  'discard-transition':() => {
+    const callback = modal.callback;
+    dialogClose();
+    resetSelection();
+    callback();
+  },
+  'save-copy':() => saveDraft(true),
+  'load-remote':() => { const entry = note(s.draft.editId); if (entry) editNote(entry); },
+  panel:value => {showPanel(value); render();},
+  'panel-toggle':() => {
+    s.panelOpen = !s.panelOpen;
+    render();
+    if (s.panelOpen) $('.panel-tabs [aria-pressed=true]')?.focus();
+    else $('[data-action=panel-toggle]')?.focus();
+  },
+  'panel-close':() => {s.panelOpen = false;render();$('[data-action=panel-toggle]')?.focus();},
+  'open-note':value => {
+    if (!note(value)) return;
+    const open = () => {
+      s.detail = value;
+      showPanel();
+      render();
+      $('[data-action=notes-back]')?.focus();
+    };
+    if (s.draft) askDiscard(open); else open();
+  },
+  'notes-back':() => {const focus = s.detail; s.detail = null; render(); $('[data-focus="note-' + focus + '"]')?.focus();},
+  'edit-note':value => editNote(note(value)),
+  review:value => {
+    const entry = note(value);
+    if (!entry) return;
+    entry.status = entry.status === 'resolved' ? 'open' : 'resolved';
+    saveSnapshot(); announce('Rückmeldung ' + noteNo(entry) + ' · ' + reviewText(entry.status)); render();
+  },
+  'delete-note':value => {
+    dialogShow('delete-note','Rückmeldung löschen?',html`<div class="stack"><p>Die Rückmeldung wird aus dem Feedback entfernt. Bereits zugestellte Aufträge enthalten weiterhin ihre damalige Fassung.</p><div class="dialog-actions">
+      ${act('dialog-close','Abbrechen')}${act('delete-note-confirm','Löschen',{value,cls:'danger'})}</div></div>`);
+  },
+  'delete-note-confirm':value => {
+    s.annotations = s.annotations.filter(entry => entry.id !== value);
+    s.selected = s.selected.filter(key => key !== value);
+    s.detail = null; dialogClose(); saveSnapshot(); announce('Rückmeldung gelöscht.'); render();
+  },
+  'restore-view':value => {
+    const entry = note(value);
+    const item = tab();
+    if (!item) return;
+    item.preset = entry.preset === 'fit' ? 'custom' : entry.preset;
+    if (item.preset === 'custom') item.custom = entry.viewport;
+    s.regionHighlight = entry.id;
+    saveSnapshot();render();announce('Aufnahmegröße ' + entry.viewport.join(' × ') + ' px.');
+  },
+  jump:value => {
+    const entry = note(value);
+    s.highlight = entry.targets.find(key => anchorState(entry,key) === 'Zugeordnet');
+    if (!currentNote(entry) && tab() && entry.proto === tabBasis(tab())) {
+      const item = tab();
+      const url = item.kind === 'file' ? tabLocation(item).url : origin(tabLocation(item).url) + entry.route;
+      item.history.splice(item.index + 1);
+      item.history.push({url,route:entry.route}); item.index = item.history.length - 1;
+    }
+    if (innerWidth < 1100) s.panelOpen = false;
+    render();
+    const target = $('#view-frame [data-jump=true]');
+    if (target) {
+      target.scrollIntoView({block:'nearest'});
+      if (!target.matches('button,input,select')) target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      announce('Ziel gefunden: ' + targetLabel(s.highlight)[1]);
+    }
+  },
+  candidates:value => {const [key,index] = value.split('/'); showCandidates(note(key),Number(index));},
+  reanchor:value => {
+    const entry = note(value);
+    showCandidates(entry,Math.max(0,entry.targets.findIndex(key => anchorState(entry,key) !== 'Zugeordnet')),true);
+  },
+  handoff:() => handoffDialog(),
+  'clear-selection':() => { s.selected = []; render(); },
+  'reset-filters':() => {s.statusFilter = 'all';s.search = '';render();$('#find-note')?.focus();},
+  'toggle-pins':() => {s.showPins = !s.showPins;render();announce(s.showPins ? 'Rückmeldungsmarker sichtbar.' : 'Rückmeldungsmarker ausgeblendet.');},
+  'clear-targets':() => {resetSelection();render();const action = s.mode === 'elements' ? 'element-list' : 'region-form';$('[data-action=' + action + ']')?.focus();},
+  'handoff-back':() => handoffDialog(readHandoffPreview()),
+  'copy-prompt':promptPreview,
+  'prompt-back':() => {const {draft,previous} = modal; if (previous === 'handoff-preview') handoffPreview(draft); else handoffDialog(draft);},
+  'copy-text':() => {
+    const area = $('#prompt-copy');
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { /* selection remains available */ }
+    if (copied) announce('Prompt kopiert.');
+    else {
+      const message = document.createElement('p');
+      message.className = 'notice'; message.setAttribute('role','status');
+      message.textContent = 'Text markiert. Kopiere ihn mit Strg+C oder ⌘C.';
+      area.closest('label').after(message);
+      area.focus();
+    }
+  },
+  'orders-back':() => {s.activeOrder = null;render();},
+  'view-order':value => {s.activeOrder = value;showPanel('orders');render();},
+  'open-session':value => {s.sessionsFocus = order(value).recipient.name;s.screen = 'sessions';render();},
+  reconcile:value => {
+    const item = order(value);
+    if (item?.status !== 'uncertain') return;
+    item.status = 'delivered'; saveSnapshot(); announce(item.id + ' einmal zugestellt.'); render();
+  },
+  grant:value => showGrant(order(value)),
+  revoke:() => revoke(),
+  'verify-step':value => verifyOperation(value,false),
+  observe:value => verifyOperation(value,true),
+  evidence:value => {
+    const item = order(s.activeOrder);
+    const evidence = item?.evidence.find(entry => entry.id === value);
+    if (!evidence) return;
+    dialogShow('evidence','Evidenz ' + value,html`<div class="stack">
+      <small>Vorher · Rückmeldung ${noteNo(item.packet[0])} · r${item.packet[0].rev}</small>${item.attachments.includes(item.packet[0].id) ? artwork(item.packet[0].comment,item.packet[0].viewport,item.packet[0].capture,item.packet[0].region) : '<div class="record">' + safe(item.packet[0].comment) + '</div>'}
+      <small>Prüftab · ${now}</small>${artwork(evidence.label,[390,844],evidence.capture)}
+      <div class="dialog-actions">${act('dialog-close','Schließen')}</div></div>`);
+  }
+};
+
+const submits = {
+  address:(form,data) => askDiscard(() => navigateAddress(String(data.get('address')))),
+  customer:(form,data) => {
+    if (!tab() || tab().verify || s.mode !== 'browse') return;
+    const name = data.get('name').trim();
+    if (!name) return;
+    s.customers.push({id:'KA-' + (101 + s.customers.length), name, status:data.get('status')});
+    saveSnapshot();
+    routeTo('/kunden');
+  },
+  register:registerSource,
+  prototype:(form,data) => {
+    if (!form.reportValidity()) return;
+    const [name,idea,spec] = ['title','idea','spec'].map(key => data.get(key).trim());
+    if (!name || (!idea && !spec)) {showError('Gib einen Namen und eine Projektidee oder Spezifikation ein.'); return;}
+    s.draftingPrototype = {name,idea,spec};
+    startSessionDialog();
+  },
+  'start-session':(form,data) => {
+    const session = {id:id('s'),name:s.draftingPrototype.name + ' · ' + data.get('template'),detail:data.get('location'),
+      busy:false,prototypeDraft:cp(s.draftingPrototype)};
+    s.sessions.push(session); saveSnapshot(); finishPrototype(session);
+  },
+  'element-list':(form,data) => {
+    const next = data.getAll('target');
+    if (!next.length) {showError('Wähle mindestens ein Element.'); return;}
+    if (setTargets(next)) {dialogClose();startDraft();}
+  },
+  region:() => {
+    const rect = regionInputs();
+    const [width,height] = viewport();
+    if (!validRegion(rect,width,height)) {showError('Der Bereich muss mindestens 8 × 8 px groß sein und vollständig in die Vorschau passen.'); return;}
+    s.rect = rect;
+    dialogClose();render();announce('Bereich ausgewählt.');
+    $('[data-action=comment]')?.focus();
+  },
+  annotation:() => saveDraft(),
+  candidate:(form,data) => {
+    const candidate = data.get('candidate');
+    if (!candidate) {showError('Wähle einen Kandidaten.'); return;}
+    const entry = note(modal.entryId);
+    const index = data.has('replace') ? Number(data.get('replace')) : modal.index;
+    if (entry.targets.some((key,position) => key === candidate && position !== index)) {showError('Dieses Ziel ist bereits Teil der Rückmeldung.'); return;}
+    entry.targets[index] = candidate;
+    entry.rev++;
+    dialogClose(); saveSnapshot(); announce('Ziel neu zugeordnet · r' + entry.rev); render();
+  },
+  'handoff-recipient':(form,data) => {
+    const choice = data.get('recipient');
+    if (!choice) {showError('Wähle eine Empfänger-Session.'); return;}
+    modal.draft.recipient = choice;
+    if (s.sessions.find(item => item.id === choice)?.busy) {showError('Diese Session ist belegt. Wähle eine andere Session oder kopiere den Prompt.'); return;}
+    handoffPreview(modal.draft);
+  },
+  'handoff-send':sendHandoff,
+  grant:(form,data) => authorize(data.get('profile'))
+};
+document.addEventListener('submit', event => {
+  const form = event.target;
+  const handler = submits[form.dataset.form];
+  if (!handler) return;
+  event.preventDefault();
+  handler(form,new FormData(form));
+});
+
+document.addEventListener('click', event => {
+  const page = event.target.closest('#view-frame');
+  if (page && !event.target.closest('.pin') && (s.mode !== 'browse' || tab()?.verify)) {
+    event.preventDefault();
+    if (s.mode === 'elements') {
+      const key = event.target.closest('[data-target]')?.dataset.target;
+      if (key) {
+        event.stopPropagation();
+        const next = s.targets.includes(key) ? s.targets.filter(value => value !== key) : [...s.targets,key];
+        if (setTargets(next)) render();
+      }
+    }
+    return;
+  }
+  const trigger = event.target.closest('[data-action]');
+  if (!trigger || trigger.disabled) return;
+  const handler = actions[trigger.dataset.action];
+  if (!handler) return;
+  event.preventDefault();
+  handler(trigger.dataset.value);
+});
+document.addEventListener('input', event => {
+  const input = event.target;
+  switch (input.dataset.input) {
+    case 'note-search':
+      s.search = input.value;
+      $('#note-list').innerHTML = noteEntries();
+      $('#visible-note-count').textContent = noteCount();
+      if ($('#selection-summary')) $('#selection-summary').textContent = selectedCount();
+      break;
+    case 'draft':
+      if (s.draft) s.draft.comment = input.value; break;
+    case 'portal-search':
+      s.fixtureSearch = input.value;
+      $('#customer-rows').innerHTML = customerRows();
+      $('#customer-count').textContent = filteredCustomers().length + ' Kontakte';
+      drawOverlay(); break;
+    case 'register-source': {
+      const line = $('#source-origin');
+      if (line) line.textContent = 'Herkunft: ' + (origin(normalize(input.value)?.url || '') || '–');
+      break;
+    }
+    default: if (modal?.kind === 'region') regionSchematic();
+  }
+});
+document.addEventListener('change', event => {
+  const input = event.target;
+  const key = input.dataset.change, value = input.value;
+  if (input.name === 'attachment' && modal?.kind === 'handoff-preview') {
+    const form = input.form;
+    const count = $$('input[name=attachment]',form);
+    $('#attachment-count').textContent = count.filter(item => item.checked).length + ' von ' + count.length + ' gewählt';
+    return;
+  }
+  switch (key) {
+    case 'scope-filter': s.panelFilter = value; render(); break;
+    case 'status-filter': s.statusFilter = value; render(); break;
+    case 'portal-filter': s.fixtureFilter = value; render(); break;
+    case 'draft-image': if (s.draft) s.draft.image = input.checked; break;
+    case 'note-pick':
+      if (input.checked && !s.selected.includes(value)) {
+        if (s.selected.length >= 10) { input.checked = false; announce('Es können höchstens zehn Rückmeldungen übergeben werden.'); return; }
+        s.selected.push(value);
+      } else s.selected = s.selected.filter(key => key !== value);
+      render(); announce(s.selected.length + ' Rückmeldungen ausgewählt.'); break;
+    case 'register-kind': {
+      const seed = currentRegister();
+      const defaults = value === 'file' ? offlinePath : projects[0].source;
+      registerDialog({...seed,kind:value,source:defaults}); break;
+    }
+    case 'viewport': {
+      const current = tab();
+      input.value = current.preset;
+      askDiscard(() => {
+        if (value !== 'custom') { current.preset = value; s.highlight = null; saveSnapshot(); render(); return; }
+        dialogShow('custom','Eigene Viewportgröße',html`<form class="stack" data-form="custom">
+          <label class="field">Breite (px)<input type="number" name="w" min="320" max="1920" value="${current.custom[0]}" required></label>
+          <label class="field">Höhe (px)<input type="number" name="h" min="320" max="1440" value="${current.custom[1]}" required></label>
+          <div class="dialog-actions">${act('dialog-close','Abbrechen')}<button class="primary">Übernehmen</button></div></form>`,{},'input');
+      }); break;
+    }
+  }
+});
+submits.custom = (form,data) => {
+  if (!form.reportValidity()) return;
+  const current = tab();
+  current.custom = [Number(data.get('w')),Number(data.get('h'))]; current.preset = 'custom';
+  dialogClose(); saveSnapshot(); render();
+};
+
+function point(event) {
+  const shell = $('#view-shell');
+  const box = shell.getBoundingClientRect();
+  const scale = Number(shell.dataset.scale);
+  const [width,height] = viewport();
+  return [Math.max(0,Math.min(width,Math.round((event.clientX - box.left) / scale))),
+    Math.max(0,Math.min(height,Math.round((event.clientY - box.top) / scale)))];
+}
+function rectangle(first,second) {
+  return [Math.min(first[0],second[0]), Math.min(first[1],second[1]), Math.abs(first[0]-second[0]), Math.abs(first[1]-second[1])];
+}
+document.addEventListener('pointerdown', event => {
+  if (event.target.id !== 'region-pad' || event.button !== 0) return;
+  drag = {start:point(event), id:event.pointerId};
+  event.target.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+document.addEventListener('pointermove', event => {
+  if (drag?.id === event.pointerId) drawOverlay(rectangle(drag.start,point(event)));
+});
+document.addEventListener('pointerup', event => {
+  if (drag?.id !== event.pointerId) return;
+  const result = rectangle(drag.start,point(event));
+  drag = null;
+  if (validRegion(result,...viewport())) {
+    s.rect = result;
+    announce('Bereich ausgewählt · ' + result.slice(2).join(' × ') + ' px.');
+  } else announce('Ein Bereich muss mindestens 8 × 8 px groß sein.');
+  render();
+});
+document.addEventListener('pointercancel',() => { drag = null; if ($('#target-overlay')) drawOverlay(); });
+
+dialog.addEventListener('cancel',event => {event.preventDefault();dialogClose();});
+document.addEventListener('keydown', event => {
+  if (dialog.open) return;
+  if (event.key === 'Escape') {
+    if (event.target.id === 'address') {event.target.value = tabLocation(tab()).url; return;}
+    if (s.draft) { event.preventDefault(); askDiscard(clearDraft); return; }
+    if (s.targets.length || s.rect) { resetSelection(); render(); return; }
+    if (s.mode !== 'browse') { s.mode = 'browse'; render(); announce('Durchsuchen'); return; }
+    if (s.panelOpen && innerWidth < 1100) { actions['panel-close'](); return; }
+    if (s.nav) { s.nav = false; render(); }
+    return;
+  }
+  if (event.target.getAttribute('role') === 'tab') {
+    const list = $$('[role=tab]');
+    const index = list.indexOf(event.target);
+    const next = ({ArrowLeft:(index - 1 + list.length) % list.length,ArrowRight:(index + 1) % list.length,Home:0,End:list.length - 1})[event.key];
+    if (next !== undefined) {event.preventDefault();list[next].focus();}
+    return;
+  }
+  if (event.key === 'Enter' && !event.target.matches('button,input,textarea,select') && (s.targets.length || s.rect) && !s.draft) {
+    event.preventDefault();startDraft();
+  }
+});
+window.addEventListener('resize',() => { const stage = $('#stage'); if (stage) stage.inert = s.panelOpen && innerWidth < 1100; sizeView(); });
+fresh();
+render();
+</script>
+</body>
+</html>

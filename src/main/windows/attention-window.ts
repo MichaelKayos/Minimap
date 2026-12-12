@@ -1,7 +1,6 @@
 /**
- * Zeigt am Fenster und an der App, dass Sessions dich brauchen (`attention.ts`
- * entscheidet, wann). Was das System dafür zeigt, tun Fenster und Dock des
- * Ports `WindowHost`. Unter macOS nicht geprüft.
+ * Zeigt am Fenster und an der App, dass Sessions und Inbox-Aktionen dich brauchen.
+ * Was das System dafür zeigt, tun Fenster und Dock des Ports WindowHost.
  */
 import type { Session } from '../../shared/session'
 import { attentionOf, signalsFor, windowTitle } from './attention'
@@ -11,66 +10,96 @@ import type { AppWindow, WindowHost } from '../ports/app-windows'
 import type { PlatformId } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 
-/** Ein Fenster, so weit es hier gebraucht wird. */
 type AttentionWindow = TitledWindow & Pick<AppWindow, 'isFocused' | 'flashFrame' | 'setAttentionDot' | 'on'>
-
-/** Das Dock des Systems (`WindowHost.setDock`). */
 type Dock = WindowHost['setDock']
+type Effects = { dock: Dock; log: Pick<Logger, 'info'> }
 
-/**
- * Was die Fenster über „braucht dich“ halten, nach der `id` der Seite des Fensters, nicht nach dem Objekt
- * (technik/118): je Fenster die wartenden Sessions der letzten Abfrage, die Zahl für die Plakette am Dock und
- * welche Fenster schon verfolgt werden.
- */
+interface WindowAttention {
+  sessions: readonly Session[]
+  inbox: readonly string[]
+  waiting?: ReadonlySet<string> | undefined
+  receivedInbox: boolean
+}
+
 export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTitle'>) {
-  const waitingOf = new Map<number, ReadonlySet<string>>()
-  const counts = new Map<number, number>()
-  const followed = new Set<number>()
+  const values = new Map<number, WindowAttention>()
 
   function updateDock(host: PlatformId, dock: Dock, bounce: boolean): void {
     if (!signalsFor(host).dock) return
-    const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
+    const uniqueInbox = new Set<string>()
+    let total = 0
+    for (const { waiting, inbox } of values.values()) {
+      total += (waiting?.size ?? 0) - inbox.length
+      for (const id of inbox) uniqueInbox.add(id)
+    }
+    total += uniqueInbox.size
     dock(total ? String(total) : '', bounce)
   }
 
-  /** Beim ersten Mal: Fokus beendet das Blinken, Schließen zählt das Fenster nicht mehr. */
-  function follow(host: PlatformId, pageId: number, window: AttentionWindow, dock: Dock): void {
-    if (followed.has(pageId)) return
-    followed.add(pageId)
+  function stateFor(host: PlatformId, pageId: number, window: AttentionWindow, dock: Dock): WindowAttention {
+    const current = values.get(pageId)
+    if (current) return current
+    const state: WindowAttention = { sessions: [], inbox: [], receivedInbox: false }
+    values.set(pageId, state)
     window.on('focus', () => {
       if (signalsFor(host).flashFrame) window.flashFrame(false)
     })
     window.on('closed', () => {
-      counts.delete(pageId)
-      waitingOf.delete(pageId)
-      followed.delete(pageId)
+      values.delete(pageId)
       updateDock(host, dock, false)
     })
+    return state
   }
 
-  /** Nach jeder neuen Liste der Sessions eines Fensters; `pageId` ist die `id` seiner Seite. */
+  function display(
+    host: PlatformId,
+    pageId: number,
+    window: AttentionWindow,
+    name: string,
+    state: WindowAttention,
+    { dock, log }: Effects
+  ): void {
+    const signals = signalsFor(host)
+    const { waiting, alert } = attentionOf(state.waiting, state.sessions, window.isFocused(), state.inbox)
+    state.waiting = waiting
+    setBaseTitle(pageId, window, windowTitle(name, waiting.size))
+    if (signals.overlayIcon)
+      window.setAttentionDot(waiting.size ? messages().dialogs.attention.overlay(waiting.size) : null)
+    if (alert) log.info('attention.alert', { waiting: waiting.size })
+    if (alert && signals.flashFrame) window.flashFrame(true)
+    updateDock(host, dock, alert)
+  }
+
   function showAttention(
     host: PlatformId,
     pageId: number,
     window: AttentionWindow,
     name: string,
     sessions: readonly Session[],
-    { dock, log }: { dock: Dock; log: Pick<Logger, 'info'> }
+    effects: Effects
   ): void {
     if (window.isDestroyed()) return
-    follow(host, pageId, window, dock)
-    const signals = signalsFor(host)
-    const { waiting, alert } = attentionOf(waitingOf.get(pageId), sessions, window.isFocused())
-    waitingOf.set(pageId, waiting)
-    counts.set(pageId, waiting.size)
-    setBaseTitle(pageId, window, windowTitle(name, waiting.size))
-    if (signals.overlayIcon) {
-      window.setAttentionDot(waiting.size ? messages().dialogs.attention.overlay(waiting.size) : null)
-    }
-    if (alert) log.info('attention.alert', { waiting: waiting.size })
-    if (alert && signals.flashFrame) window.flashFrame(true)
-    updateDock(host, dock, alert)
+    const state = stateFor(host, pageId, window, effects.dock)
+    state.sessions = sessions
+    display(host, pageId, window, name, state, effects)
   }
 
-  return { showAttention }
+  function showInboxAttention(
+    host: PlatformId,
+    pageId: number,
+    window: AttentionWindow,
+    name: string,
+    root: string,
+    ids: readonly string[],
+    effects: Effects
+  ): void {
+    if (window.isDestroyed()) return
+    const state = stateFor(host, pageId, window, effects.dock)
+    state.inbox = [...new Set(ids.map((id) => JSON.stringify([root, id])))]
+    if (!state.receivedInbox && state.waiting) state.waiting = new Set([...state.waiting, ...state.inbox])
+    state.receivedInbox = true
+    display(host, pageId, window, name, state, effects)
+  }
+
+  return { showAttention, showInboxAttention }
 }

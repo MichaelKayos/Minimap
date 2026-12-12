@@ -36,7 +36,12 @@ export function fakeDesktopArchive(): DesktopArchive {
 
 /** Die App-Daten ohne Inhalt; `setKey` und `update` merken sich nichts. */
 export function fakeAppData(): AppData {
-  return { read: () => undefined, setKey: vi.fn(), update: vi.fn() }
+  return {
+    read: () => undefined,
+    readChecked: () => ({ ok: true, value: undefined }),
+    setKey: vi.fn(),
+    update: vi.fn()
+  }
 }
 
 /** Die Daten von Claude Code, leer. `transcriptChanged` löst den Rückruf von `watchTranscripts` aus. */

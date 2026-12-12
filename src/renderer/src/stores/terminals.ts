@@ -55,12 +55,21 @@ export interface NewSessionState {
   build: steps.Build
   /** Aus einem Ticket oder Feature gestartet: Erst nach dem Start wird die Session verknüpft. */
   ticket?: SessionLink | undefined
+  /** Ziel außerhalb des Hauptbereichs nach der Bestätigung im Terminal. */
+  onStarted?: ((id: SessionId) => void) | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
   setup?: string[] | undefined
   /** Der halb angelegte Worktree (worktree-management/17): „Entfernen“ und „Erneut anlegen“ entfernen ihn. */
   incomplete?: string | undefined
   /** Solange der Auftrag erst entsteht (worktree-management/21): „Erneut versuchen“ beginnt damit von vorn. */
   again?: (() => Promise<void>) | undefined
+  /** Der bestätigte Platz im Workspace, auch während Vorbereitung und Wiederholung. */
+  placement?: SessionPlacement | undefined
+}
+
+export interface SessionPlacement {
+  pane: PaneId
+  owner: number
 }
 
 /**
@@ -145,7 +154,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openIds.value = openIds.value.filter((id) => id !== sessionId)
     // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
     const pane = view.paneOfTerminal(sessionId)
-    if (pane === undefined) return
+    if (pane === undefined || view.keepMissing([pane])) return
     void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' }, { ask: false })
   }
 
@@ -239,7 +248,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       return
     }
     // Sonst bekommt sie ein neues Feld; das aktive bleibt (terminal/35).
-    add(sessionId)
+    if (!view.arrangement?.fixed) add(sessionId)
     showBeside({ kind: 'session', id: sessionId, reading: false })
   }
 
@@ -250,7 +259,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function syncWithSessions(sessions: Session[]): void {
     followRenamed(sessions)
     // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt, die Shells des Fensters auch.
-    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true, shells: useShellsStore().ids }))
+    const durable = view.parked?.fixed || view.parked?.durable
+    view.refreshParked(
+      resolveWith(sessions, (session) => isReadOnly(session) || (!!durable && !openIds.value.includes(session.id)), {
+        keepUnknown: true,
+        shells: useShellsStore().ids
+      })
+    )
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
@@ -301,6 +316,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
     const session = renamed ?? sessions.find(({ id }) => id === reading)
     if (!session) return leaveGone(pane, reading, sessions, previous)
+    if (session.archived && view.keepMissing([pane])) return
     // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
     if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
     moveReading(pane, session, !!renamed)
@@ -330,8 +346,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
     if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
-    else if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
-    else back()
+    else if (!view.keepMissing([pane])) {
+      if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
+      else back()
+    }
   }
 
   /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */
@@ -346,8 +364,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
-    const here = openIds.value.includes(sessionId)
-    if (!here && (await showElsewhere(sessionId))) return
+    if (!openIds.value.includes(sessionId) && (await showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -367,10 +384,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
-  function contentFor(session: Session): Content {
-    const reading = isReadOnly(session)
-    if (!reading) add(session.id)
-    return { kind: 'session', id: session.id, reading }
+  function sessionContent(session: Session): Extract<Content, { kind: 'session' }> {
+    return { kind: 'session', id: session.id, reading: isReadOnly(session) }
+  }
+
+  /** Die Seitenleiste hängt ein Terminal selbst an; im Workspace folgt es der bestätigten Navigation. */
+  function contentFor(session: Session): Extract<Content, { kind: 'session' }> {
+    const content = sessionContent(session)
+    if (!content.reading) add(content.id)
+    return content
   }
 
   /**
@@ -380,9 +402,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function openSessionAt(target: DropTarget, sessionId: SessionId): void {
     const session = openable(sessionId)
     if (!session || !view.layout) return
+    if (view.arrangement?.fixed) {
+      void view.placeFixed({ content: sessionContent(session), label: titleOf(session), target })
+      return
+    }
     const existing = view.paneOfSession(sessionId)
     if (existing !== undefined) return view.activate(existing)
-    view.splitAt(target, contentFor(session))
+    view.splitAt(target, sessionContent(session))
   }
 
   /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
@@ -394,13 +420,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
   function openSessionInto(pane: PaneId, sessionId: SessionId): void {
     const session = openable(sessionId)
-    if (!session || view.contentOf(pane) !== undefined) return
-    const existing = view.paneOfSession(sessionId)
-    if (existing !== undefined) return view.activate(existing)
-    void view.navigate([
-      { type: 'replace', pane, content: contentFor(session) },
-      { type: 'activate', pane }
-    ])
+    if (session) void view.fillPane(pane, sessionContent(session))
   }
 
   /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
@@ -492,13 +512,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
   function changeTyped(sessionId: SessionId | undefined, change: (typed: string) => string): void {
-    if (sessionId === undefined) {
-      const state = newSession.value
-      if (!state || state.failure) return
-      const typed = change(state.build.typed)
-      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
-      return
-    }
+    if (sessionId === undefined) changeNewTyped(change)
+    else changeBuildTyped(sessionId, change)
+  }
+
+  function changeNewTyped(change: (typed: string) => string): void {
+    const state = newSession.value
+    if (!state || state.failure) return
+    const typed = change(state.build.typed)
+    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+  }
+
+  function changeBuildTyped(sessionId: SessionId, change: (typed: string) => string): void {
     const build = builds.get(sessionId)
     if (!build || build.failure !== undefined) return
     const typed = change(build.typed)
@@ -629,6 +654,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     known,
     /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
     openSessionAt,
+    contentFor,
     openSessionInto,
     replaceWithSession,
     /** „Daneben öffnen“ im Session-Baum (sessions/42). */

@@ -25,7 +25,7 @@ const scopes = createWindowScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
 export const terminals = createTerminals({
-  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+  attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
   pty: fakePtyPort().port,
   log: { info: vi.fn() },
   scopeOf: scopes.scopeOf

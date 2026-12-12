@@ -38,14 +38,24 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
       if (environment) parts.explorers.showExplorerFolders(environment.path, folders, sender)
     },
     showMenu: (
-      { path, canInsert, insertTitle, canOpenBeside, inPane = false, paneLocked, newSession, newSessionFiles = 1 },
+      {
+        path,
+        canInsert,
+        insertTitle,
+        canOpenBeside,
+        inPane = false,
+        paneLocked,
+        paneLayout,
+        newSession,
+        newSessionFiles = 1
+      },
       sender
     ) =>
       showEntryMenu(
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, insertTitle, canOpenBeside, inPane, paneLocked, newSession, newSessionFiles },
+        { canInsert, insertTitle, canOpenBeside, inPane, paneLocked, paneLayout, newSession, newSessionFiles },
         sender
       ),
     // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `null`, kein Fehler.

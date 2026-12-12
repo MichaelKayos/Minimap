@@ -10,33 +10,60 @@
 import type { StoredContent, StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
 import { paneIdOf } from '../../../shared/pane'
 import { sessionByAnyId, type Session } from '../../../shared/session'
-import { close, panes, replace, sameContent, type Content, type Layout, type LayoutNode } from './layout'
+import {
+  close,
+  panes,
+  replace,
+  sameContent,
+  withoutResolvedContent,
+  type Content,
+  type Layout,
+  type LayoutNode
+} from './layout'
 
 /** Wie ein Inhalt heute aufgeht; `undefined`: Es gibt ihn nicht mehr, sein Feld fällt weg. */
 export type Resolve = (content: Content) => Content | undefined
 
 /** Was gemerkt wird: alles außer leeren Feldern, Worktree-Kopien und Dateien eines Worktrees (keine Datei der Umgebung). */
-const storable = (content: Content | undefined): content is StoredContent =>
+export const storable = (content: Content | undefined): content is StoredContent =>
   content !== undefined && content.kind !== 'ticketCopy' && content.kind !== 'worktreeFile'
 
-function storeNode(node: LayoutNode): StoredNode {
-  if (node.kind === 'pane')
-    return { kind: 'pane', content: node.content as StoredContent, ...(node.locked && { locked: true }) }
-  return { kind: 'split', direction: node.direction, children: node.children.map(storeNode), shares: [...node.shares] }
+function storeNode(node: LayoutNode, geometry: boolean): StoredNode {
+  if (node.kind === 'pane') {
+    const shown = node.content ?? node.unresolved
+    const content = !geometry && storable(shown) ? shown : undefined
+    const locked = !geometry && node.locked
+    return { kind: 'pane', ...(content && { content }), ...(locked && { locked: true }) }
+  }
+  return {
+    kind: 'split',
+    direction: node.direction,
+    children: node.children.map((child) => storeNode(child, geometry)),
+    shares: [...node.shares]
+  }
 }
 
 /** Die Anordnung, wie sie gemerkt wird: ohne leere Felder. Bleibt keins, gibt es nichts zu merken. */
-export function toStored(layout: Layout): StoredLayout | undefined {
+export function toStored(layout: Layout, durable = !!(layout.fixed || layout.durable)): StoredLayout | undefined {
+  if (durable) return serialize(layout, false)
   let kept: Layout | undefined = layout
   for (const pane of panes(layout)) if (kept && !storable(pane.content)) kept = close(kept, pane.id)
-  if (!kept) return undefined
-  const { active } = kept
+  return kept && serialize(kept, false)
+}
+
+/** Eine Vorlage speichert den Baum mit leeren Plätzen und ohne Sperren. */
+export function workspaceGeometry(layout: Layout): StoredLayout {
+  return { ...serialize(layout, true), fixed: true }
+}
+
+function serialize(layout: Layout, geometry: boolean): StoredLayout {
   return {
-    root: storeNode(kept.root),
+    root: storeNode(layout.root, geometry),
     active: Math.max(
       0,
-      panes(kept).findIndex(({ id }) => id === active)
-    )
+      panes(layout).findIndex(({ id }) => id === layout.active)
+    ),
+    ...(layout.fixed && { fixed: true })
   }
 }
 
@@ -64,7 +91,7 @@ export function refresh(layout: Layout, resolve: Resolve): Layout | undefined {
         (one) => sameContent(one, today) || (one.kind === 'session' && today.kind === 'session' && one.id === today.id)
       )
     ) {
-      now = close(now, pane.id)
+      now = now.fixed || now.durable ? withoutResolvedContent(now, pane.id) : close(now, pane.id)
       continue
     }
     seen.push(today)
@@ -78,11 +105,21 @@ export function refresh(layout: Layout, resolve: Resolve): Layout | undefined {
  * (`refresh`). Das aktive Feld ist das an der gemerkten Stelle; fällt es weg,
  * wird ein Nachbar aktiv wie beim Schließen.
  */
-export function fromStored(stored: StoredLayout, firstId: number, resolve: Resolve): Layout | undefined {
+export function fromStored(
+  stored: StoredLayout,
+  firstId: number,
+  resolve: Resolve,
+  durable = false
+): Layout | undefined {
   let next = firstId
   const build = (node: StoredNode): LayoutNode =>
     node.kind === 'pane'
-      ? { kind: 'pane', id: paneIdOf(next++), content: node.content, ...(node.locked && { locked: true }) }
+      ? {
+          kind: 'pane',
+          id: paneIdOf(next++),
+          ...(node.content && { content: node.content }),
+          ...(node.locked && { locked: true })
+        }
       : {
           kind: 'split',
           direction: node.direction,
@@ -91,7 +128,15 @@ export function fromStored(stored: StoredLayout, firstId: number, resolve: Resol
         }
   const root = build(stored.root)
   const order = panes({ root, active: paneIdOf(firstId) })
-  return refresh({ root, active: (order[stored.active] ?? order[0]!).id }, resolve)
+  return refresh(
+    {
+      root,
+      active: (order[stored.active] ?? order[0]!).id,
+      ...(stored.fixed && { fixed: true }),
+      ...(durable && { durable: true })
+    },
+    resolve
+  )
 }
 
 /** Wie viele IDs eine gemerkte Anordnung braucht. */

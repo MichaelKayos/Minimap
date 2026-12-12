@@ -5,12 +5,14 @@ import { Worker } from 'node:worker_threads'
 import { timingSink } from '../../../shared/util/timing'
 import commandWorker from './win32-command?modulePath'
 import type { WindowsCommand, WindowsCommandCancel, WindowsCommandResult } from './win32-command'
-import type { ShellResult } from '../../ports/claude-cli'
+import type { ClaudePrintOptions, ClaudePrintResult, ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
 import type { GitRun } from '../../ports/git-cli'
 import { findInFolders, gitEnvironment, gitRunner, isFile } from './git-launch'
 import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
+import printWorker from './claude-print-process?modulePath'
+import { printEnvironment, type WindowsPrint, type WindowsPrintMessage } from './claude-print-process'
 import { systemShellHost } from './shell-host'
 import { windowsShellCommand, type ShellHost } from './shell-launch'
 
@@ -89,6 +91,12 @@ export async function runGitInWorker(
   }
 }
 
+/** Der Fehler zu einer gescheiterten Antwort des Workers: nicht gestartet, zu lange gelaufen oder sonst gescheitert. */
+function workerError(message: { error: string; notStarted?: boolean; timedOut?: boolean }): Error {
+  if (message.notStarted) return new ClaudeNotStarted(message.error)
+  return message.timedOut ? new CommandTimedOut(message.error) : new Error(message.error)
+}
+
 /**
  * Startet den Befehl im Worker. Mit `signal` (worktree-management/19) beendet
  * der Worker den Prozess samt allem, was er startete; das Ergebnis kommt
@@ -111,18 +119,50 @@ function startInWorker(command: WindowsCommand, signal?: AbortSignal): Promise<S
     worker.once('exit', () => signal?.removeEventListener('abort', cancel))
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message)
-        reject(
-          message.notStarted
-            ? new ClaudeNotStarted(message.error)
-            : message.timedOut
-              ? new CommandTimedOut(message.error)
-              : new Error(message.error)
-        )
+      if ('error' in message) reject(workerError(message))
       else resolve(message.result)
     })
     worker.once('error', (error) => reject(readableWorkerFailure(error)))
     worker.once('exit', (code) => reject(new Error(text.workerEnded(code))))
+  })
+}
+
+function printInWorker(
+  launch: ClaudeLaunch,
+  args: readonly string[],
+  { signal, ...options }: ClaudePrintOptions,
+  stdout: (text: string) => void
+): Promise<ClaudePrintResult> {
+  if (signal.aborted) return Promise.resolve({ reason: 'canceled' })
+  return new Promise((resolve) => {
+    const { file, prefixArgs } = launch
+    const input: WindowsPrint = {
+      kind: 'minimap.windows-print',
+      file,
+      args: [...prefixArgs, ...args],
+      env: printEnvironment(claudeEnvironment()),
+      options
+    }
+    let worker: Worker
+    try {
+      worker = new Worker(printWorker, { workerData: input, env: {} })
+    } catch {
+      resolve({ reason: 'failed' })
+      return
+    }
+    const stop = () => worker.postMessage(null)
+    function finish(result: ClaudePrintResult): void {
+      signal.removeEventListener('abort', stop)
+      resolve(result)
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    if (signal.aborted) stop()
+    worker.on('message', (message: WindowsPrintMessage) => {
+      if (message.kind === 'stdout') stdout(message.text)
+      else finish(message.result)
+    })
+    worker.once('error', () => finish({ reason: 'unclear' }))
+    worker.once('exit', () => finish({ reason: 'unclear' }))
   })
 }
 
@@ -203,6 +243,10 @@ export function createWindowsPlatform(
         const again = launch()
         return deps.run(again.file, [...again.prefixArgs, ...args], cwd, timing, ...extra)
       }
+    },
+    printClaude(args, options, stdout) {
+      const found = known && deps.exists(known.file) ? known : findAfresh()
+      return found ? printInWorker(found, args, options, stdout) : Promise.resolve({ reason: 'not-installed' })
     },
     // Nur mit Signal ein fünftes Argument (worktree-management/19).
     runGit: gitRunner(deps.findGit, (git, args, { cwd, timeoutMs, signal }) =>

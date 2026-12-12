@@ -39,17 +39,17 @@ export function paneFacts(
 }
 
 /**
- * Was angesagt wird, wenn `active` aktiv geworden ist, oder nichts: bei nur
- * einem Feld, ohne Vorgänger (die Anordnung ist erst aufgegangen) und wenn das
- * Feld dasselbe blieb.
+ * Sagt ein anderes aktives Feld oder seine Position nach dem Verschieben an.
+ * Beim Öffnen der Anordnung und bei nur einem Feld bleibt die Ansage aus.
  */
 export function paneAnnouncement(
-  input: { panes: readonly Pane[]; active: PaneId | undefined; previous: PaneId | undefined },
+  input: { panes: readonly Pane[]; active: PaneId | undefined; previous: PaneId | undefined; moved?: boolean },
   facts: (pane: Pane) => PaneFacts,
   say: (number: number, count: number, title: string, status: string) => string
 ): string | undefined {
-  const { panes, active, previous } = input
-  if (active === undefined || previous === undefined || active === previous || panes.length < 2) return undefined
+  const { panes, active, previous, moved } = input
+  if (active === undefined || panes.length < 2) return undefined
+  if (!moved && (previous === undefined || active === previous)) return undefined
   const index = panes.findIndex(({ id }) => id === active)
   if (index < 0) return undefined
   const { title, status } = facts(panes[index]!)

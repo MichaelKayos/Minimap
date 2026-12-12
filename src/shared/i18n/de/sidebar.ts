@@ -22,6 +22,21 @@ const heldFailed = {
 /** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
 export const sidebar = {
   label: 'Seitenleiste',
+  rightLabel: 'Rechte Seitenleiste',
+  toRightSidebar: 'In rechte Seitenleiste verschieben',
+  inRightSidebar: 'In rechter Seitenleiste',
+  toWorkspace: 'In den Workspace verschieben',
+  dragToWorkspace: 'In den Workspace ziehen',
+  dropWorkspace: 'Im Workspace öffnen',
+  clearRightSidebar: 'Rechte Seitenleiste leeren',
+  dropRightSidebar: 'In rechter Seitenleiste öffnen',
+  emptyActions: {
+    label: 'In rechter Seitenleiste öffnen',
+    runningSession: 'Laufende Session öffnen',
+    existingTerminal: 'Vorhandenes Terminal öffnen',
+    noSessions: 'Keine laufenden Sessions verfügbar.',
+    noTerminals: 'Keine Terminals verfügbar.'
+  },
   tabs: { sessions: 'Work', explorer: 'Dateien', worktrees: 'Worktrees' },
   sessions: 'Sessions',
   /** Der Reiter „Worktrees“ (worktree-management/09, Spec „Anzeige und Verwaltung“). */
@@ -197,6 +212,7 @@ export const sidebar = {
     `${failed} von ${total} Sessions ließen sich nicht archivieren: ${reason}`,
   resizer: {
     label: 'Breite der Seitenleiste',
+    rightLabel: 'Breite der rechten Seitenleiste',
     title: 'Ziehen ändert die Breite, Doppelklick setzt zurück',
     value: (pixels: number) => `${pixels} Pixel`
   }

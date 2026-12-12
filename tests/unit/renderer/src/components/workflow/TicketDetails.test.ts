@@ -41,32 +41,22 @@ function saves(api: FakeApi): void {
 /** Die Änderung, wie sie über den Vertrag kommt (`sessionId` dort noch ungeprüft). */
 type SentChange = Parameters<FakeApi['workflow']['update']>[0]['change']
 
+/** Was der Hauptprozess je Art aus dem Ticket macht; die übrigen Arten lassen es hier, wie es ist. */
+const appliers: { [K in SentChange['kind']]?: (before: Ticket, change: Extract<SentChange, { kind: K }>) => Ticket } = {
+  stage: (before, change) => ({ ...before, stage: change.stage }),
+  criterion: (before, change) => ({
+    ...before,
+    criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one))
+  }),
+  resolve: (before) => ({ ...before, status: 'resolved', resolvedFrom: before.status }),
+  reopen: (before) => ({ ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }),
+  archive: (before) => ({ ...before, status: 'archived', archivedFrom: before.status }),
+  restore: (before) => ({ ...before, status: before.archivedFrom, archivedFrom: '' })
+}
+
 function applied(before: Ticket, change: SentChange): Ticket {
-  switch (change.kind) {
-    case 'stage':
-      return { ...before, stage: change.stage }
-    case 'criterion':
-      return {
-        ...before,
-        criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one))
-      }
-    case 'resolve':
-      return { ...before, status: 'resolved', resolvedFrom: before.status }
-    case 'reopen':
-      return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
-    case 'archive':
-      return { ...before, status: 'archived', archivedFrom: before.status }
-    case 'restore':
-      return { ...before, status: before.archivedFrom, archivedFrom: '' }
-    case 'addCriterion':
-    case 'addReference':
-    case 'linkSession':
-    case 'unlinkSession':
-    case 'removeCriterion':
-    case 'removeReference':
-    case 'status':
-      return before
-  }
+  const apply = appliers[change.kind] as ((before: Ticket, change: SentChange) => Ticket) | undefined
+  return apply ? apply(before, change) : before
 }
 
 const select = (wrapper: VueWrapper) => wrapper.get('#ticket-column').element as HTMLSelectElement

@@ -268,7 +268,8 @@
   "ignorePatterns": [
     // Notizen, Tickets und fremde Worktrees anderer Sessions (wie in eslint.config.js).
     ".scratch/**",
-    ".claude/worktrees/**",
+    // Werkzeug der Agenten (Skills, Einstellungen, Worktrees), kein App-Code.
+    ".claude/**",
     // Doku und GitHub-Pages-Seite sind kein App-Code.
     "docs/**"
   ]

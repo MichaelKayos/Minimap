@@ -3,7 +3,7 @@
  * wieder exportiert): aus commands.ts gelöst, dort wären es zu viele Zeilen
  * (worktree-management/20).
  */
-import type { Group } from './commands'
+import type { Group } from './command-types'
 import type { HostInfo } from './host'
 
 type PlatformId = HostInfo['id']

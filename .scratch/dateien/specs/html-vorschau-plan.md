@@ -14,7 +14,7 @@
 
 - `sandbox` am `iframe` ist genau `allow-scripts allow-forms`. Nie `allow-same-origin`, `allow-popups`, `allow-modals`, `allow-downloads`, `allow-top-navigation`. Kein `allow`-Attribut.
 - CSP der Antwort, wörtlich: `sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'`
-- CSP der App (`src/renderer/index.html`): Es kommt nur `frame-src minimap-preview:` dazu.
+- CSP der App (`src/renderer/index.html`): Es kommt nur `frame-src minimap-preview: http: https:` dazu (Entscheidung des Nutzers, 9. Dezember 2026; Grund in Spec 4.1). `tests/lint/csp-der-app.test.ts` hält sie fest.
 - Grenze der gerenderten Ansicht: 20 MB (`PREVIEW_HTML_BYTES`). Quelltext bleibt bei `PREVIEW_TEXT_BYTES`.
 - Jeder sichtbare Text steht im Katalog, deutsch und englisch (`src/shared/i18n/{de,en}/files.ts`; `tests/lint/feste-texte.test.ts` prüft das).
 - Kommentare, Doku, Tickets und Commit-Texte deutsch. Begriffe nach `GLOSSARY.md` („Umgebung“, nicht „Workspace“).
@@ -38,7 +38,7 @@
 | `src/renderer/src/preview/html-mode.ts` (neu) | Was die Vorschau bei HTML zeigt | 03 |
 | `src/renderer/src/components/HtmlView.vue` (neu) | Der Rahmen | 03 |
 | `src/renderer/src/components/FilePreview.vue` | Umschalter, Leiste | 03 |
-| `tests/e2e/…`, `docs/adr/0009-…`, `GLOSSARY.md`, `README.md`, `docs/user-flows.md` | Nachweis und Doku | 05 |
+| `tests/e2e/…`, `docs/adr/0016-…` (0009 war vergeben), `GLOSSARY.md`, `README.md`, `docs/user-flows.md` | Nachweis und Doku | 05 |
 
 ## Tickets, in dieser Reihenfolge
 

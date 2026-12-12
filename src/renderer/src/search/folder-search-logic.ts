@@ -45,14 +45,32 @@ export function hitsNote(count: number): 'noMatch' | 'firstHits' | undefined {
 }
 
 /** Wie das Feld auf die offene Liste zeigt: auf die Treffer, den markierten oder den Hinweis. */
-export function listAria(
-  open: boolean,
-  hasList: boolean,
-  hitCount: number,
-  highlighted: number
-): { controls?: string; activeDescendant?: string; describedBy?: string } {
+export function listAria(open: boolean, hasList: boolean, hitCount: number, highlighted: number): ComboboxAria {
   if (!open) return {}
   // Treffer gibt es nur mit gelesener Liste.
   if (hitCount) return { controls: 'folder-hits', activeDescendant: `folder-hit-${highlighted}` }
   return { ...(hasList ? { controls: 'folder-hits' } : {}), describedBy: 'folder-search-hint' }
+}
+
+/** Worauf das Feld bei offener Liste zeigt (`listAria`). */
+export interface ComboboxAria {
+  controls?: string
+  activeDescendant?: string
+  describedBy?: string
+}
+
+/** Was eine Taste im Feld bewirkt: Pfeile markieren, Enter ohne Zusatztaste wählt, Esc schließt die Liste. */
+type ComboboxKey = 'down' | 'up' | 'enter' | 'escape' | undefined
+
+const PLAIN_KEYS: ReadonlyMap<string, ComboboxKey> = new Map([
+  ['ArrowDown', 'down'],
+  ['ArrowUp', 'up'],
+  ['Escape', 'escape']
+])
+
+export function comboboxKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>
+): ComboboxKey {
+  if (event.key !== 'Enter') return PLAIN_KEYS.get(event.key)
+  return event.ctrlKey || event.shiftKey || event.altKey || event.metaKey ? undefined : 'enter'
 }

@@ -4,6 +4,7 @@
  */
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
+import type { AutopilotQuestions, InboxDelivery, InboxReadModel, InboxThreadWriter } from '../../agent-inbox'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
@@ -24,7 +25,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { Settings } from '../../settings'
 import type { Board } from '../../workflow'
-import type { LayoutStore, Leave } from '../../windows'
+import type { LayoutStore, Leave, WorkspaceLibraryStore } from '../../windows'
 import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -37,6 +38,7 @@ import { disposeAll } from '../../lifecycle'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
 import { routeGit } from './git'
+import { routeInbox } from './inbox'
 import { routeNewSession, type NewSessionRouteDependencies } from './new-session'
 import { routePreview } from './preview'
 import { routeSearch } from './search'
@@ -93,6 +95,10 @@ export interface RouteDependencies {
   watcher: FileWatcher
   /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
   board: Board
+  inbox: InboxReadModel
+  inboxDelivery: InboxDelivery
+  inboxWriter: InboxThreadWriter
+  autopilotInbox?: AutopilotQuestions | undefined
   /** Die Rückfragen mit ihrem Zustand (technik/170). */
   leave: Leave
   quit: Quit
@@ -119,6 +125,7 @@ export interface RouteDependencies {
   settings: Settings
   /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
+  workspaceLibrary: WorkspaceLibraryStore
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
   /** Die Zeile `start` im Protokoll (technik/151). */
@@ -201,6 +208,18 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeCanvas(router, files, registry, scopeOf, log, parts.canvases),
       routeSearch(router, files, registry, scopeOf, log, parts.searches),
+      routeInbox(
+        router,
+        parts.inbox,
+        registry,
+        scopeOf,
+        parts.inboxDelivery,
+        parts.files,
+        parts.appData,
+        parts.inboxWriter,
+        (id) => parts.list.sessionHistory(id),
+        parts.autopilotInbox
+      ),
       routeWorkflow(router, {
         files,
         board: parts.board,

@@ -29,6 +29,7 @@ const state: SessionMenuState = {
 const runs = {
   'session-open': vi.fn(),
   'session-beside': vi.fn(),
+  'session-right-sidebar': vi.fn(),
   'session-rename': vi.fn(),
   'session-archive': vi.fn(),
   'session-ticket': vi.fn(),
