@@ -19,7 +19,7 @@ Four rules hold in every step:
 | Need | Read |
 |---|---|
 | Data contract: KB layout, IDs, frontmatter, ownership, staging, manifest, snapshots | [`references/knowledge-management.md`](references/knowledge-management.md) (read before step 3 of every run) |
-| The 27 steps in detail, with inputs, outputs and failure handling | [`references/research-sop.md`](references/research-sop.md) |
+| The 28 steps in detail, with inputs, outputs and failure handling | [`references/research-sop.md`](references/research-sop.md) |
 | Quality gates QG-01 to QG-19 | [`references/quality-gates.md`](references/quality-gates.md) |
 | Research method, evidence classes, source ranking | [`references/research-methodology.md`](references/research-methodology.md), [`references/evidence-policy.md`](references/evidence-policy.md), [`references/source-evaluation.md`](references/source-evaluation.md) |
 | Domain methods | [`references/capability-taxonomy.md`](references/capability-taxonomy.md), [`references/user-research-methodology.md`](references/user-research-methodology.md), [`references/competitive-analysis-methodology.md`](references/competitive-analysis-methodology.md), [`references/gap-analysis-methodology.md`](references/gap-analysis-methodology.md) |
@@ -103,7 +103,8 @@ Run the steps in order. After each step, update the run manifest (`current_step`
 24. **Validate.** Done when `python <skill_root>/scripts/validate-research.py <kb> --run <RUN>` exits 0, or each remaining error is fixed or recorded as a failed gate.
 25. **Update persistent state.** Done when every living note touched by the run (written since step 16 with `last_run`, `last_reviewed` and a provisional `delta`) has its final `delta` and a new `## History` line.
 26. **Archive the run.** Done when the snapshot is written with `python <skill_root>/scripts/generate-delta.py snapshot` and the manifest has its final status and gate lists.
-27. **Final summary.** Done when `current_step: 27` is set, the validator exits 0 on the finished run, and the user has a short summary: mode, execution type, the five most important findings, changes since the last run, decisions needed from the product owner, failed or waived gates, and where the reports are; withheld sensitive findings follow as a separate private item.
+27. **HTML report.** Done when `python <skill_root>/scripts/build-html-report.py <kb> --run <RUN> --lang <output.reports_language>` has written `html/<RUN>.html` and its first screen shows the run's status and the decisions awaiting the product owner. It is the reader's way into the run: decisions first, every ID a link to its note.
+28. **Final summary.** Done when `current_step: 28` is set, the validator exits 0 on the finished run, and the user has a short summary: mode, execution type, the five most important findings, changes since the last run, decisions needed from the product owner, failed or waived gates, and where the reports and the HTML report are; withheld sensitive findings follow as a separate private item.
 
 ## Finishing a run
 

@@ -104,6 +104,7 @@ Script checks (see [`../scripts/`](../scripts/)):
 
 - `validate-frontmatter.py`: the frontmatter parses as the flat subset; every required field is present (`[]` is a valid list value); `status` and enum fields hold allowed values; `id` equals the filename stem; dates are ISO; `link` and `link-list` values are quoted wikilinks.
 - `validate-references.py`: every wikilink resolves to a note in the KB; the ID is unique across the KB; no provisional ID (`<AGENTKEY>-F001`, `<AGENTKEY>-E001`) appears; `superseded_by` and `duplicate_of` targets exist.
+- `validate-research.py`: a file of the own repository (by `source_url`, or a `source-code` / `internal-doc` note keyed `observation:product:`) is keyed `repo:<path>` without commit or line numbers (`RES_REPO_ORIGIN`, warning).
 
 Semantic rules (checked by the lead in step 24; candidates for script checks):
 

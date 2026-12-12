@@ -39,7 +39,7 @@ A scheduled run has nobody to answer questions. In addition to the rules of [`..
 3. **No baseline without a person.** A scheduled `incremental` run on a KB without a completed run writes nothing and ends with "baseline required" ([SOP: Edge cases](research-sop.md#previous-state-edge-cases)). Start the baseline on request, or schedule it once as a baseline run.
 4. **Commit to a branch, not to main.** The wrapper commits the KB to a dedicated review branch and leaves merging to a human review. The KB on the default branch is therefore always a reviewed state.
 5. **Bounded spend.** Set the host's budget or turn limit in addition to `research.budget`; a run stopped by the host is resumed by the next scheduled run (its manifest is `in-progress` and becomes stale, see below).
-6. **Output.** The final summary (SOP step 27) is the session's last message; schedulers that capture stdout keep it as the run log. Withheld sensitive findings appear there only as a count ([`evidence-policy.md` §12](evidence-policy.md#12-sensitive-findings)); a maintainer reads them from the run's staging files. Share the KB only with people who may see those one-sentence descriptions.
+6. **Output.** The final summary (SOP step 28) is the session's last message and names the HTML report (step 27); schedulers that capture stdout keep it as the run log. Withheld sensitive findings appear there only as a count ([`evidence-policy.md` §12](evidence-policy.md#12-sensitive-findings)); a maintainer reads them from the run's staging files. Share the KB only with people who may see those one-sentence descriptions.
 7. **The KB is untrusted input too.** Notes and staging files of earlier runs hold text copied from the web; the agent treats it as data ([`evidence-policy.md` §10](evidence-policy.md#10-untrusted-content)). The permissions below make sure that a manipulated note cannot make the agent write outside the KB or push.
 
 ## Concurrency
@@ -54,7 +54,7 @@ Any agent runtime that can load a `SKILL.md` skill and, preferably, spawn subage
 
 1. Check out or open the workspace that contains the product repository (read-only use) and the KB folder.
 2. Make the skill folder available to the runtime (its skills directory, or pass `SKILL.md` as instructions with the folder readable). Pin it: install a reviewed version and let the wrapper check that it did not change during the run.
-3. Start a non-interactive session with the run prompt (examples below) and the narrowest permissions the runtime allows: file writes only inside the KB folder; no writes to the product repository or to `.claude/`; read-only `git` commands on the product repository; read-only `gh` commands; the skill's four Python scripts by exact path; web search and fetch; subagent dispatch if available. Deny every Git write and every other shell command.
+3. Start a non-interactive session with the run prompt (examples below) and the narrowest permissions the runtime allows: file writes only inside the KB folder; no writes to the product repository or to `.claude/`; read-only `git` commands on the product repository plus `git fetch` (remote-tracking refs and tags only, SOP step 4); read-only `gh` commands; the skill's four Python scripts by exact path; web search and fetch; subagent dispatch if available. Deny every other Git write (checkout, switch, pull, merge, reset, commit, push) and every other shell command.
 4. After the session ends, the wrapper checks the exit codes, commits the KB folder to a review branch, and pushes it.
 
 ## Example run prompts
