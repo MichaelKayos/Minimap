@@ -30,12 +30,15 @@ export class NativeConversation {
   private attached = false
   private binding = false
 
-  constructor(
-    readonly entry: NativeEntry,
-    private readonly provider: NativeAgentProvider,
-    private readonly save: Save
-  ) {}
+  readonly entry: NativeEntry
+  private readonly provider: NativeAgentProvider
+  private readonly save: Save
 
+  constructor(entry: NativeEntry, provider: NativeAgentProvider, save: Save) {
+    this.entry = entry
+    this.provider = provider
+    this.save = save
+  }
   get snapshot() {
     return this.entry.conversation.snapshot
   }
