@@ -12,6 +12,7 @@ import { useViewStore } from '../../stores/view'
 import { useTerminalsStore } from '../../stores/terminals'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
+import NativeDecision from './NativeDecision.vue'
 import NativeActivity from './NativeActivity.vue'
 
 const props = defineProps<{ sessionId: SessionId; title: string; pane?: PaneId }>()
@@ -99,6 +100,7 @@ async function copy(id: string, text: string) {
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
+        <NativeDecision v-if="snapshot?.phase === 'active' && snapshot.pending.length" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">
             <span class="truncate">{{ draft.quote }}</span>
@@ -124,7 +126,9 @@ async function copy(id: string, text: string) {
             >
               {{ t.interrupt }}
             </button>
-            <button type="submit" class="button primary" :disabled="!canSend">{{ t.send }}</button>
+            <button type="submit" class="button" :class="{ primary: status !== 'needs-you' }" :disabled="!canSend">
+              {{ t.send }}
+            </button>
           </div>
         </form>
       </div>

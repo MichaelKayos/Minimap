@@ -1,0 +1,80 @@
+import { createPinia } from 'pinia'
+import { createApp } from 'vue'
+import * as v from 'valibot'
+import { native, conversation } from '../../src/shared/contract/native'
+import { clipboard } from '../../src/shared/contract/clipboard'
+import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
+import NativeChat from '../../src/renderer/src/components/sessions/NativeChat.vue'
+import '../../src/renderer/src/styles.css'
+import '../../src/renderer/src/sessions/status.css'
+import type { FakeTransport } from '../support/fake-transport'
+
+/** Eine Session ohne Laufzeit für den Tastatur- und Split-Test unter /?view=native. */
+export function showNativeChat(fake: FakeTransport) {
+  const sessionId = '0b2bcfa8-161a-4896-ae95-df56a14b722f'
+  const config = { model: 'demo', cwd: '/nordlicht', effort: null, profile: 'read-only' }
+  const value = v.parse(conversation, {
+    snapshot: {
+      phase: 'free',
+      sequence: 0,
+      lastRun: null,
+      providerId: 'fake',
+      accountId: 'local',
+      threadId: 'demo',
+      sessionId
+    },
+    history: []
+  })
+  function add(prompt: string, answer: string) {
+    const runId = String(value.history.length + 1)
+    const event = () => ({ sessionId, runId, sequence: ++value.snapshot.sequence })
+    const turn = v.parse(conversation.entries.history.item, {
+      commandId: runId,
+      prompt,
+      events: [
+        { ...event(), kind: 'started', config },
+        { ...event(), kind: 'text-delta', text: answer },
+        {
+          ...event(),
+          kind: 'tool',
+          tool: {
+            actionId: 'test',
+            action: 'command',
+            status: 'completed',
+            provenance: 'observed',
+            target: 'npm test',
+            exitCode: 0
+          }
+        },
+        { ...event(), kind: 'completed' }
+      ]
+    })
+    value.history.push(turn)
+  }
+  add(
+    'Wie funktioniert die Anmeldung?',
+    'Der Browser bestätigt die Anmeldung. Die App prüft anschließend das Konto und öffnet die Session im Projektordner.'
+  )
+  add(
+    'Was passiert, wenn ich das Fenster schließe?',
+    'Der Auftrag läuft weiter. Beim nächsten Öffnen lädt die App den aktuellen Stand und ergänzt die fehlenden Nachrichten.'
+  )
+  fake.answer(native.snapshot, () => ({ value }))
+  fake.answer(native.capabilities, () => ({
+    value: {
+      version: '1',
+      models: [{ id: 'demo', efforts: [], defaultEffort: null }],
+      profiles: ['read-only'],
+      features: { stream: 'confirmed' }
+    }
+  }))
+  fake.answer(native.start, ({ prompt }) => {
+    add(prompt, 'Nachricht im Testfenster empfangen.')
+    return { value }
+  })
+  fake.answer(clipboard.writeText, () => ({ ok: true }))
+  setLanguage(new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'de')
+  createApp(NativeChat, { sessionId: value.snapshot.sessionId, title: 'Anmeldung prüfen', style: 'height:100dvh' })
+    .use(createPinia())
+    .mount('#app')
+}
