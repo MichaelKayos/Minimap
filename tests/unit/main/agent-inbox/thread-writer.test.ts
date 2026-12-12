@@ -171,6 +171,16 @@ describe('Schreiben in die Inbox', () => {
       }),
       decision: { kind: 'delegate' as const, target: 'agent:implementer', body }
     }
+    let prepared = false
+    await expect(
+      writeInboxAnswer(writer, root, answer, async () => {
+        // Die Frist läuft ab, nachdem die Datei vorbereitet, aber noch nicht sichtbar ist.
+        prepared = (await readdir(folder)).some((name) => name.startsWith('.' + answer.id + '.md.minimap-'))
+        return false
+      })
+    ).resolves.toEqual({ reason: 'failed' })
+    expect(prepared).toBe(true)
+    expect(await readdir(folder)).toHaveLength(2)
     await expect(writeInboxAnswer(writer, root, answer)).resolves.toEqual({ ok: true })
     await expect(writeInboxAnswer(writer, root, answer)).resolves.toEqual({ ok: true })
     expect(await readdir(folder)).toHaveLength(3)

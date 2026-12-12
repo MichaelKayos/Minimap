@@ -19,7 +19,7 @@ const halted = computed(() => {
   const id = currentChainId(props.thread)
   return rows.value.find(
     ({ messageId, status, reason }) =>
-      status === 'blocked' &&
+      (status === 'blocked' || status === 'uncertain') &&
       isChainLimit(reason) &&
       props.thread.messages.some((message) => message.id === messageId && message.correlationId === id)
   )

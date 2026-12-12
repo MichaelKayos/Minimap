@@ -182,14 +182,15 @@ export async function writeText(
 export async function createExclusive(
   environment: string,
   entry: string,
-  data: string | Uint8Array
+  data: string | Uint8Array,
+  canPublish?: () => Promise<boolean>
 ): Promise<{ version: string } | Refused> {
   const found = await place(environment, entry)
   if ('reason' in found) return found
   if (found.exists) return { reason: 'exists' }
-  const result = await caught(() => createExclusiveAt(found.target, data))
+  const result = await caught(() => createExclusiveAt(found.target, data, canPublish))
   if (typeof result === 'object') return result
-  if (result === 'exists') return { reason: 'exists' }
+  if (result !== 'created') return { reason: result }
   return { version: typeof data === 'string' ? sha256OfText(data) : sha256OfBytes(data) }
 }
 

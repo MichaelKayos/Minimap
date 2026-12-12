@@ -1,9 +1,10 @@
-import type {
-  DeliveryCommandResult,
-  DeliveryControl,
-  DeliveryProvider,
-  DeliverySettings,
-  DeliverySnapshot
+import {
+  defaultDeliverySettings,
+  type DeliveryCommandResult,
+  type DeliveryControl,
+  type DeliveryProvider,
+  type DeliverySettings,
+  type DeliverySnapshot
 } from '../../shared/agent-inbox/delivery'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
@@ -11,9 +12,18 @@ import type { AgentProvider } from '../ports/agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { Logger } from '../ports/logger'
-import { DeliveryEngine, emptyDeliverySnapshot } from './delivery-engine'
+import { DeliveryEngine } from './delivery-engine'
 import type { DeliveryRuntime } from './delivery-turn'
 import { inspectSessionIds, loadDeliveryJournal, type DeliveryJournal } from './delivery-journal'
+
+export const emptyDeliverySnapshot: DeliverySnapshot = {
+  revision: 0,
+  deliveries: [],
+  settings: defaultDeliverySettings,
+  pausedThreads: [],
+  authStatus: 'unknown',
+  journalAvailable: false
+}
 
 type Listener = (snapshot: DeliverySnapshot) => void
 type WatchInbox = (

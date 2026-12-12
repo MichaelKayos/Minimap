@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createInboxReadModel, type InboxReadModel } from '@src/main/agent-inbox'
+import { DeliveryInput } from '@src/main/agent-inbox/delivery-input'
+import { DeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
@@ -131,6 +133,52 @@ describe('Dateien und Wächter der Inbox', () => {
     expect(closing).not.toHaveBeenCalled()
     b.dispose()
     expect(closing).toHaveBeenCalledOnce()
+  })
+
+  it('behandelt vorhandene Nachrichten beim Wiederöffnen als Historie', { timeout: 15_000 }, async () => {
+    const agents = join(root, '.minimap', 'agents')
+    await mkdir(agents)
+    await writeFile(
+      join(agents, 'reviewer.md'),
+      '---\nschema_version: 1\nid: reviewer\nname: Prüfung\nactivation: addressed\nallowed_targets: [human:owner]\n---\n'
+    )
+    const thread = join(folder, 'thread.md')
+    await writeFile(thread, metadata.replace('title: Review', 'title: Review\nlifecycle: archived'))
+    const subscription = model.subscribe(root, vi.fn())
+    await vi.waitFor(async () => expect((await subscription.read()).baseline).toBe(1), waitForOptions)
+    await writeFile(join(folder, first + '.md'), message(first) + 'Archivierte Frage')
+    await vi.waitFor(async () => {
+      expect((await subscription.read()).threads[0]).toMatchObject({
+        lifecycle: 'archived',
+        messages: [{ id: first, archivedHistory: true }]
+      })
+    }, waitForOptions)
+
+    // Diese Datei entsteht noch im Archiv, unmittelbar vor dem Wiederöffnen.
+    await writeFile(join(folder, second + '.md'), message(second) + 'Späte Archivfrage')
+    await writeFile(thread, metadata)
+    await vi.waitFor(async () => {
+      const current = (await subscription.read()).threads[0]
+      expect(current?.lifecycle).toBe('open')
+      expect(current?.messages).toHaveLength(2)
+      expect(current?.messages.every(({ archivedHistory }) => archivedHistory)).toBe(true)
+    }, waitForOptions)
+
+    const journal = new DeliveryJournal(
+      { lines: [], append: async () => ({ ok: true }), close: async () => {} },
+      () => {}
+    )
+    const ids = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
+    const takeId = () => ids.shift() ?? ''
+    await new DeliveryInput(await subscription.read()).reconcile(journal, takeId, 10_000)
+    expect(journal.deliveries.size).toBe(0)
+
+    await writeFile(join(folder, third + '.md'), message(third) + 'Neue Frage')
+    await vi.waitFor(async () => {
+      expect((await subscription.read()).threads[0]?.messages.find(({ id }) => id === third)?.isNew).toBe(true)
+    }, waitForOptions)
+    await new DeliveryInput(await subscription.read()).reconcile(journal, takeId, 10_001)
+    expect([...journal.deliveries.values()]).toMatchObject([{ messageId: third, status: 'queued' }])
   })
 
   it('stellt bei Dateikonflikt, Checkout und Journalverlust keine Historie zu', { timeout: 15_000 }, async () => {

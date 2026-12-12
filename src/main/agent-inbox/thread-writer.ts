@@ -15,7 +15,10 @@ import type { EnvironmentFiles, ReadTextResult } from '../ports/environment-file
 import { readMessage, readThread } from './markdown'
 import { completeHandoff } from './handoff'
 
-type Files = Pick<EnvironmentFiles, 'kind' | 'makeFolder' | 'readText' | 'update' | 'remove' | 'checkReference'>
+type Files = Pick<
+  EnvironmentFiles,
+  'kind' | 'makeFolder' | 'readText' | 'update' | 'createExclusive' | 'remove' | 'checkReference'
+>
 type Message = v.InferOutput<typeof messageSchema>
 type LoadedThread = { path: EntryPath; thread: Thread; text: string; version: string }
 const metadata = childEntry(ROOT_ENTRY, '.minimap')
@@ -129,12 +132,15 @@ async function putMessage(
   files: Files,
   root: AbsolutePath,
   folder: EntryPath,
-  message: Message
+  message: Message,
+  live?: () => Promise<boolean>
 ): Promise<ChatWriteResult> {
   const path = childEntry(folder, `${message.id}.md`)
   const text = messageText(message)
   if (!path || !fits(text)) return { reason: 'too-large' }
-  const written = await files.update(root, path, () => text, { expect: 'absent' })
+  const written = live
+    ? await files.createExclusive(root, path, text, live)
+    : await files.update(root, path, () => text, { expect: 'absent' })
   if ('reason' in written) return written
   return { ok: true, id: message.id }
 }
@@ -152,8 +158,7 @@ async function publishMessage(
   if ('reason' in current) return current
   const refused = await publicationProblem(files, root, folder, message, current.thread)
   if (refused) return refused
-  if (live && !(await live())) return { reason: 'unavailable' }
-  return putMessageOnce(files, root, folder, message)
+  return putMessageOnce(files, root, folder, message, live)
 }
 
 async function publicationProblem(
@@ -173,9 +178,10 @@ async function putMessageOnce(
   files: Files,
   root: AbsolutePath,
   folder: EntryPath,
-  message: Message
+  message: Message,
+  live?: () => Promise<boolean>
 ): Promise<ChatWriteResult> {
-  const result = await putMessage(files, root, folder, message)
+  const result = await putMessage(files, root, folder, message, live)
   if (!('reason' in result) || result.reason !== 'exists') return result
   const path = childEntry(folder, `${message.id}.md`)
   if (!path || (await files.kind(root, path, { follow: false })) !== 'file') return result

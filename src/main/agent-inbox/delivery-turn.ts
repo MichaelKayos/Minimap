@@ -5,7 +5,7 @@ import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/age
 import type { DeliveryReason, DeliveryStatus } from '../../shared/agent-inbox/delivery'
 import { efforts } from '../../shared/new-session'
 import { messages } from '../../shared/i18n/current'
-import { turnPrompt } from './delivery-policy'
+import { turnPrompt, type turnDeadline } from './delivery-policy'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
 
@@ -47,18 +47,21 @@ export async function collectWithRebuild(
   turns: AgentTurns,
   input: TurnInput,
   signal: AbortSignal,
-  { timeLeft, onDeadline }: { timeLeft: number; onDeadline(): void },
   onText: (chunk: string) => void,
   rebuild: () => Promise<TurnInput | undefined>
 ): Promise<TurnOutcome> {
-  const timer = setTimeout(onDeadline, Math.max(0, timeLeft))
+  const outcome = await collectTurn(turns, input, signal, onText)
+  if (input.session.kind !== 'resume' || !('reason' in outcome) || outcome.reason !== 'session-not-found')
+    return outcome
+  const next = await rebuild()
+  return next && !signal.aborted ? collectTurn(turns, next, signal, onText) : outcome
+}
+
+export async function withinTurnDeadline<T>(remaining: number, expire: () => void, run: () => Promise<T>): Promise<T> {
+  const timer = setTimeout(expire, Math.max(0, remaining))
   timer.unref()
   try {
-    const outcome = await collectTurn(turns, input, signal, onText)
-    if (input.session.kind !== 'resume' || !('reason' in outcome) || outcome.reason !== 'session-not-found')
-      return outcome
-    const next = await rebuild()
-    return next ? await collectTurn(turns, next, signal, onText) : outcome
+    return await run()
   } finally {
     clearTimeout(timer)
   }
@@ -140,16 +143,22 @@ export async function sourceIsCurrent(
   return matches !== false && live()
 }
 
-export type Stop = 'user' | 'shutdown' | 'timeout'
+type TurnDeadline = ReturnType<typeof turnDeadline>
+export type Stop = 'user' | 'shutdown' | TurnDeadline['reason']
 
 export type ActiveTurn = {
   row: DeliveryRecord
   controller: AbortController
   prefix: string
   profile: AgentProfile
+  deadline: TurnDeadline
   stop?: Stop
   grace?: NodeJS.Timeout
   completion?: Promise<void>
+}
+
+export function turnStop(turn: ActiveTurn, now: number): Stop | undefined {
+  return turn.stop ?? (now >= turn.deadline.at ? turn.deadline.reason : undefined)
 }
 
 type FinalTurn = { status: DeliveryStatus; reason?: DeliveryReason }
@@ -160,7 +169,7 @@ type FinishedTurn = {
   profile: AgentProfile
   profileOf(id: string): AgentProfile | undefined
   message: InboxMessage
-  stop: Stop | undefined
+  stop(): Stop | undefined
   live(): boolean
 }
 
@@ -168,8 +177,18 @@ export async function finalizeTurn(
   runtime: Pick<DeliveryRuntime, 'writeAnswer' | 'sourceMatches'>,
   turn: FinishedTurn
 ): Promise<FinalTurn> {
-  const { stop, outcome } = turn
-  if (stop) return stoppedTurn(stop, outcome)
+  const stop = turn.stop()
+  if (stop) return stoppedTurn(stop, turn.outcome)
+  const outcome = await finishDecision(runtime, turn)
+  const stopped = turn.stop()
+  return stopped && outcome.status === 'uncertain' ? stoppedTurn(stopped, turn.outcome) : outcome
+}
+
+async function finishDecision(
+  runtime: Pick<DeliveryRuntime, 'writeAnswer' | 'sourceMatches'>,
+  turn: FinishedTurn
+): Promise<FinalTurn> {
+  const { outcome } = turn
   if (!(await sourceIsCurrent(runtime, turn.root, turn.row, turn.live)))
     return { status: 'uncertain', reason: 'interrupted' }
   if ('decision' in outcome) return writeDecision(runtime, turn, outcome.decision)
@@ -178,7 +197,7 @@ export async function finalizeTurn(
 }
 
 function stoppedTurn(stop: Stop, outcome: TurnOutcome): FinalTurn {
-  if (stop === 'timeout') return { status: 'uncertain', reason: 'timeout' }
+  if (stop === 'timeout' || stop === 'chain-timeout') return { status: 'uncertain', reason: stop }
   if (stop === 'user' && wasCanceled(outcome)) return { status: 'canceled', reason: 'canceled' }
   return { status: 'uncertain', reason: 'interrupted' }
 }

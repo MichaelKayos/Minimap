@@ -32,6 +32,7 @@ const entrySchema = v.object({
   version: v.literal(1),
   deliveries: v.optional(v.array(recordSchema), []),
   seeds: v.optional(v.array(seed), []),
+  archivedResponses: v.optional(v.array(inboxIdSchema)),
   settings: v.optional(deliverySettingsSchema),
   pausedThreads: v.optional(v.array(inboxIdSchema))
 })
@@ -61,6 +62,7 @@ export class DeliveryJournal {
   readonly sessionIds = new Set<SessionId>()
   readonly deliveries = new Map<string, DeliveryRecord>()
   readonly seeds = new Map<string, Seed>()
+  readonly archivedResponses = new Set<string>()
   settings = defaultDeliverySettings
   pausedThreads: string[] = []
   available = true
@@ -74,6 +76,7 @@ export class DeliveryJournal {
   }
 
   private apply(entry: JournalEntry): void {
+    for (const id of entry.archivedResponses ?? []) this.archivedResponses.add(id)
     for (const seed of entry.seeds) this.seeds.set(seed.id, seed)
     for (const row of entry.deliveries) {
       this.deliveries.set(row.id, row)
