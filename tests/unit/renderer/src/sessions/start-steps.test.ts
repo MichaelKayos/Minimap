@@ -227,6 +227,14 @@ describe('Start und ein schon laufendes Terminal', () => {
     expect(merged.typed).toBe('hallo')
   })
 
+  it.each([false, true])('behält die Neustartsperre des früher angehängten Terminals (Bild da: %s)', (shown) => {
+    const attach = attachBuild(50)
+    const blocked = { ...(shown ? finish(attach, 80) : attach), restartBlocked: true as const }
+    const merged = continueWith(started, blocked, 200)
+    expect(merged.restartBlocked).toBe(true)
+    expect(isComplete(merged)).toBe(shown)
+  })
+
   it('ist fertig, wenn das Bild des Terminals schon stand', () => {
     const merged = continueWith(started, finish(attachBuild(50), 80), 200)
     expect(isComplete(merged)).toBe(true)

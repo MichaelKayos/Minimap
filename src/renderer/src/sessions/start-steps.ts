@@ -153,6 +153,7 @@ export function continueWith(start: Build, attach: Build | undefined, now: numbe
   if (!attach) return connecting
   const merged: Build = {
     ...connecting,
+    ...(attach.restartBlocked && { restartBlocked: true }),
     waking: attach.waking,
     ...(attach.service ? { service: true } : {}),
     typed: start.typed + attach.typed
