@@ -65,9 +65,9 @@ export async function capabilities(
         sandbox: 'confirmed',
         'command-approval': 'unconfirmed',
         'file-approval': 'unconfirmed',
-        skills: 'unconfirmed',
-        references: 'unsupported',
-        attachments: 'unsupported'
+        skills: version === '0.175.0' ? 'confirmed' : 'unconfirmed',
+        references: 'confirmed',
+        attachments: 'confirmed'
       }
     }
   }

@@ -41,6 +41,18 @@ function fixture() {
             }
           ]
         }
+      if (data['method'] === 'skills/list')
+        result = {
+          data: [
+            {
+              cwd: open.cwd,
+              skills: [
+                { name: 'example', enabled: true, path: 'C:/code/.agents/skills/example/SKILL.md' },
+                { name: 'other', enabled: false, path: 'C:/code/.agents/skills/other/SKILL.md' }
+              ]
+            }
+          ]
+        }
       if (data['method'] === 'thread/start' || data['method'] === 'thread/resume')
         result = { thread: { id: 'thread', modelProvider: 'openai_chatgpt_plan' } }
       if (data['method'] === 'turn/start') result = { turn: { id: 'turn' } }
@@ -339,4 +351,33 @@ it('verweigert Befehle im Leseprofil und akzeptiert keine zusätzlichen Rechte',
   latest().send('item/fileChange/requestApproval', { ...bound, itemId: 'patch' }, 22)
   expect(latest().sent.at(-1)).toEqual({ id: 22, result: { decision: 'decline' } })
   expect(events.map((e) => e.kind)).toEqual(['started'])
+})
+
+it('aktiviert nur den geprüften Skill im expliziten Auftrag und belässt das Leseprofil', async () => {
+  const { provider, emit, latest } = setup()
+  await provider.open(open, emit)
+  expect(await provider.skills?.(open.sessionId)).toEqual({ value: ['example'] })
+  expect(latest().sent.some((item) => item['method'] === 'turn/start')).toBe(false)
+  const start = (id: string) =>
+    provider.start(
+      v.parse(nativeStart, {
+        ...input,
+        references: [
+          { kind: 'skill', id },
+          { kind: 'file', entry: 'code.ts' }
+        ],
+        contents: [{ index: 1, text: 'hello' }]
+      })
+    )
+  expect(await start('other')).toEqual({ reason: 'unsupported' })
+  expect(await start('example')).toEqual({ value: true })
+  expect(latest().sent.find((item) => item['method'] === 'turn/start')?.['params']).toMatchObject({
+    approvalPolicy: 'never',
+    sandboxPolicy: { type: 'readOnly' },
+    input: [
+      { type: 'text', text: expect.stringContaining('hello') },
+      { type: 'text', text: '$example Test' },
+      { type: 'skill', name: 'example', path: 'C:/code/.agents/skills/example/SKILL.md' }
+    ]
+  })
 })
