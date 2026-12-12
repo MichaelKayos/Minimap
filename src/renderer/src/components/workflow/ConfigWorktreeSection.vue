@@ -2,8 +2,12 @@
 import type { WorkflowConfig } from '../../../../shared/workflow/model'
 import { MAX_WORKTREE_LOCATION } from '../../../../shared/workflow/config'
 import { useMessages } from '../../composables/use-i18n'
+import ConfigSetupApproval from './ConfigSetupApproval.vue'
 
-/** Abschnitt „Worktrees“ in „Workflow konfigurieren“: Voreinstellung und Ort der Worktrees je Ordner (worktree-management/05). */
+/**
+ * Abschnitt „Worktrees“ in „Workflow konfigurieren“: Voreinstellung und Ort der Worktrees je Ordner
+ * (worktree-management/05), dazu die Zustimmungen zur Vorbereitung (worktree-management/19).
+ */
 defineProps<{ config: WorkflowConfig; environmentName: string }>()
 const emit = defineEmits<{ change: [config: WorkflowConfig] }>()
 const t = useMessages()
@@ -37,5 +41,6 @@ const maxWorktreeLocation = MAX_WORKTREE_LOCATION
         @input="emit('change', { ...config, worktreeLocation: ($event.target as HTMLInputElement).value })"
       />
     </label>
+    <ConfigSetupApproval />
   </section>
 </template>

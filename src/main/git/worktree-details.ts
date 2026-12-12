@@ -117,21 +117,49 @@ export async function worktreeDetails(
 const asDocument = (path: string) => ({ path, folder: false, executable: false })
 
 /**
+ * Die Datei `file` (relativ, mit `/`) im Worktree `worktree`, mit ihrem echten
+ * Pfad; nichts, wenn sie den Worktree verließe, auch über einen Verweis.
+ */
+async function fileInside(
+  worktree: string,
+  file: string,
+  { files, platform }: Pick<CleanUpSources, 'files' | 'platform'>
+): Promise<{ target: string; real: string } | undefined> {
+  if (!isRelativeInside(file)) return undefined
+  const target = `${worktree}/${file}`
+  const [real, root] = await Promise.all([files.realPath(target), files.realPath(worktree)])
+  if (real === undefined || root === undefined || !containsPath(root, real, platform)) return undefined
+  return { target, real }
+}
+
+/**
+ * Die Datei `file` im Worktree `worktree` für die Vorschau, nur lesend
+ * (worktree-management/16, Kriterium 6): auch Programmcode (`.ts`, `.py` …),
+ * den das Programm des Systems nie öffnet. Nichts, wenn sie den Worktree verließe.
+ */
+export async function worktreeFileInside(
+  worktree: string,
+  file: string,
+  sources: Pick<CleanUpSources, 'files' | 'platform'>
+): Promise<string | undefined> {
+  return (await fileInside(worktree, file, sources))?.target
+}
+
+/**
  * Die Datei `file` (relativ, mit `/`) im Worktree `worktree` zum Öffnen mit dem
  * Programm des Systems (worktree-management/16), sonst nichts: wenn sie den
  * Worktree verließe, auch über einen Verweis, und wenn das Öffnen ein Programm
  * starten könnte (Endung des Namens oder des Ziels, `startsProgram`). Anders
  * als der Explorer fragt die Ansicht dann nicht nach, sie öffnet nicht: Was ein
- * Agent im Worktree anlegt, startet ein Klick nie.
+ * Agent im Worktree anlegt, startet ein Klick nie; solche Dateien zeigt die
+ * Vorschau nur lesend (`worktreeFileInside`).
  */
 export async function worktreeFileToOpen(
   worktree: string,
   file: string,
-  { files, platform }: Pick<CleanUpSources, 'files' | 'platform'>
+  sources: Pick<CleanUpSources, 'files' | 'platform'>
 ): Promise<string | undefined> {
-  if (!isRelativeInside(file)) return undefined
-  const target = `${worktree}/${file}`
-  const [real, root] = await Promise.all([files.realPath(target), files.realPath(worktree)])
-  if (real === undefined || root === undefined || !containsPath(root, real, platform)) return undefined
-  return startsProgram('win32', asDocument(target), asDocument(real)) ? undefined : target
+  const found = await fileInside(worktree, file, sources)
+  if (!found) return undefined
+  return startsProgram('win32', asDocument(found.target), asDocument(found.real)) ? undefined : found.target
 }

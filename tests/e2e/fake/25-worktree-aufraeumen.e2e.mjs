@@ -1,7 +1,7 @@
 // Worktree aufräumen (worktree-management/11): Mit aufgezeichneten Antworten von git
 // (`git-antworten.json`, tests/fakes/platform.ts) wird ein Worktree erst voraus, dann
-// zusammengeführt; der Reiter „Worktrees“ bietet „Aufräumen“ an, die Rückfrage nennt die
-// ignorierten Dateien, und nach „Aufräumen“ ist er weg. Die Reihenfolge der Schritte und
+// zusammengeführt (auch per Squash, worktree-management/17); der Reiter „Worktrees“ bietet
+// „Aufräumen“ an, die Rückfrage nennt die ignorierten Dateien, und nach „Aufräumen“ ist er weg. Die Reihenfolge der Schritte und
 // jede Verweigerung prüfen tests/unit/main/git/worktree-cleanup.test.ts; hier nur der Weg
 // durch Hauptprozess, Vertrag und Oberfläche.
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -28,7 +28,7 @@ nordlicht(({ openProject }) => {
      * Zusammenführen steht der Hauptordner auf dem Commit des Branches: Erst ein neuer
      * HEAD lässt den Beobachter wieder zählen (er merkt sich die Zahl je Paar von Commits).
      */
-    const answers = (ahead) => {
+    const answers = (ahead, squash = false) => {
       const mainHead = ahead === 0 ? branchHead : 'd'.repeat(40)
       return [
         { args: ['--version'], stdout: 'git version 2.48.1\n' },
@@ -62,7 +62,47 @@ nordlicht(({ openProject }) => {
           stdout: '.env\0node_modules/\0'
         },
         { args: [...longPaths, 'remove', '--', '*'], cwd: project, stdout: '', removesWorktree: true },
-        { args: ['branch', '-d', '--', branch], cwd: project, stdout: '' }
+        { args: ['branch', '-d', '--', branch], cwd: project, stdout: '' },
+        // Squash-Merge (worktree-management/17): Jede geänderte Datei steht in der Basis genauso.
+        ...(squash
+          ? [
+              {
+                args: [
+                  '--literal-pathspecs',
+                  'diff',
+                  '--name-only',
+                  '-z',
+                  '--no-renames',
+                  `main...${branch}`,
+                  '--',
+                  '.'
+                ],
+                cwd: project,
+                stdout: 'src/a.ts\0'
+              },
+              {
+                args: [
+                  '--literal-pathspecs',
+                  'diff',
+                  '--quiet',
+                  '--no-ext-diff',
+                  '--no-textconv',
+                  'main',
+                  branch,
+                  '--',
+                  'src/a.ts'
+                ],
+                cwd: project,
+                stdout: ''
+              },
+              // Gelöscht nur auf dem geprüften Commit (Review-Fund, ADR 0016): `update-ref` statt `branch -D`.
+              {
+                args: ['update-ref', '--no-deref', '-d', '--', `refs/heads/${branch}`, branchHead],
+                cwd: project,
+                stdout: ''
+              }
+            ]
+          : [])
       ]
     }
 
@@ -101,6 +141,24 @@ nordlicht(({ openProject }) => {
       await expect(find('button.confirm', dialog)).toBeEnabled()
       await find('button.confirm', dialog).click()
 
+      await expect(find('dialog[open]')).not.toBeAttached()
+      await expect(find('.caption', panel)).toHaveText('0 Worktrees', { timeout: 30_000 })
+    })
+
+    test('erkennt einen Squash-Merge und räumt ihn samt Branch auf (worktree-management/17)', async () => {
+      await writeFile(answersFile, JSON.stringify(answers(2, true)))
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      const panel = find('#sidebar-panel-worktrees')
+      const item = find(
+        '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="aufraeumen-35"]]',
+        panel
+      )
+      await expect(find('.state', item)).toHaveText('zusammengeführt (Squash)', { timeout: 30_000 })
+      await find('.offer button', item).click()
+      const dialog = find('dialog[open]')
+      await expect(find('h1', dialog)).toHaveText('aufraeumen-35 aufräumen?')
+      await find('button.confirm', dialog).click()
       await expect(find('dialog[open]')).not.toBeAttached()
       await expect(find('.caption', panel)).toHaveText('0 Worktrees', { timeout: 30_000 })
     })

@@ -1,4 +1,5 @@
 import type { StartMessages } from '../de/start'
+import { branchKept, removalFailed } from './worktree-removal'
 
 export const start: StartMessages = {
   title: 'Home',
@@ -33,7 +34,10 @@ export const start: StartMessages = {
     copying: {
       running: 'Copying files',
       done: 'Files copied',
-      failed: 'Could not copy the files'
+      failed: 'Could not copy the files',
+      // Nichts traf .worktreeinclude (worktree-management/25).
+      nothing: 'Nothing to copy',
+      notCopied: (file) => `Not copied: ${file}`
     },
     setup: {
       running: 'Preparing worktree',
@@ -43,6 +47,24 @@ export const start: StartMessages = {
     // Before the first preparation: the commands from the repository wait for approval (Q34).
     setupAsking: 'Run the preparation commands?',
     setupDeclined: 'Started without preparation',
+    worktreeIncomplete: 'Worktree incomplete',
+    removeIncomplete: 'Remove',
+    recreate: 'Create again',
+    gitMessage: 'Git message',
+    /** Warum der halb angelegte Worktree blieb (worktree-management/17, Q42). */
+    discardFailed: {
+      ...removalFailed,
+      'not-incomplete': 'The worktree is not from this start. Nothing was removed.',
+      used: 'Something already ran in it. Nothing was removed.',
+      ahead: 'The branch has its own commits. Nothing was removed.',
+      'branch-kept': branchKept
+    },
+    cancelled: {
+      worktree: 'Creation cancelled',
+      copying: 'Copying cancelled',
+      setup: 'Preparation cancelled'
+    },
+    setupFrom: (file, command) => `${file} → ${command}`,
     runSetup: 'Run',
     withoutSetup: 'Start without preparation',
     output: 'Output',
@@ -76,7 +98,9 @@ export const start: StartMessages = {
       failed: 'failed',
       skipped: 'failed, skipped',
       asking: 'waiting for you',
-      declined: 'skipped'
+      declined: 'skipped',
+      incomplete: 'incomplete',
+      cancelled: 'cancelled'
     },
     ready: 'Session ready'
   }

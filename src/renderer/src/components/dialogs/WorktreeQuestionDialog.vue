@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * Der Rahmen der Rückfragen an einem Worktree (worktree-management/11):
- * „Aufräumen“ (WorktreeCleanUpDialog.vue) und „Eintrag entfernen …“
- * (WorktreeRemoveEntriesDialog.vue). Kopf, die Angaben als Slot, eine Zeile
- * für Lesen, Arbeiten oder Grund und die Knöpfe; der Fokus liegt auf „Abbrechen“.
+ * „Aufräumen“ (WorktreeCleanUpDialog.vue), „Eintrag entfernen …“
+ * (WorktreeRemoveEntriesDialog.vue) und „Worktree entfernen …“
+ * (WorktreeCleanUpDialog.vue mit `keepsBranch`, worktree-management/17). Kopf, die Angaben als
+ * Slot, eine Zeile für Lesen, Arbeiten oder Grund, darunter Git's erste Zeile,
+ * und die Knöpfe; der Fokus liegt auf „Abbrechen“.
  * Solange Git liest oder arbeitet, dreht sich eine Anzeige neben dem Wort.
  */
 import { useId } from 'vue'
@@ -22,6 +24,8 @@ defineProps<{
   failure?: boolean | undefined
   /** Git liest oder arbeitet noch: die Anzeige neben dem Wort. */
   waiting?: boolean | undefined
+  /** Git's erste Zeile unter dem Grund, wenn es verweigerte (worktree-management/17). */
+  gitMessage?: string | undefined
 }>()
 const emit = defineEmits<{ close: []; confirm: [] }>()
 
@@ -46,8 +50,9 @@ const titleId = useId()
     </header>
     <slot />
     <p v-if="detail" class="detail" :class="{ failure, waiting }" :role="failure ? 'alert' : 'status'">
-      <span v-if="waiting" class="spinner" aria-hidden="true"></span>{{ detail }}
+      <span v-if="waiting" class="spinner small" aria-hidden="true"></span>{{ detail }}
     </p>
+    <p v-if="failure && gitMessage" class="git-message">{{ gitMessage }}</p>
     <div class="actions">
       <button type="button" class="button quiet cancel" autofocus :disabled="running" @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
@@ -71,10 +76,11 @@ const titleId = useId()
   gap: 8px;
 }
 
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
+/* Git's eigene Zeile, wie es sie schrieb. */
+.git-message {
+  margin: 0;
+  color: var(--muted);
+  font: var(--text-s) / 1.5 var(--mono);
+  overflow-wrap: anywhere;
 }
 </style>

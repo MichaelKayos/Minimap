@@ -7,7 +7,8 @@
  * Worktree startet (worktree-management/05); der Dialog übernimmt ihn. In der Ansicht eines
  * Worktrees (`worktree`, Q28) startet alles in ihm, ohne Schalter; fehlt sein
  * Ordner, ist die Karte gesperrt. In der Ansicht des Hauptordners (Q29)
- * ebenso ohne Schalter: Dort startet alles im Hauptordner.
+ * ebenso ohne Schalter: Dort startet alles im Hauptordner. „Neues Terminal“
+ * startet ebenso dort (worktree-management/22).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { followValue } from '../../../../shared/contract/follow-value'
@@ -50,11 +51,19 @@ const settings = useSettingsStore()
 const agent = computed(() => settings.values.preferredSessionKind === 'native')
 const t = useMessages()
 
-/** Aus: Der Worktree der Ansicht fehlt oder nimmt keine Session. */
+/** Der Worktree der Ansicht, wenn sie einen zeigt; ohne den Hauptordner und das ganze Raster. */
+const viewWorktree = computed(() =>
+  props.worktree === undefined || props.worktree === NO_WORKTREE ? undefined : props.worktree
+)
+/** Der Ordner des Worktrees der Ansicht fehlt (Zustand „fehlt“). */
+const missing = computed(
+  () => worktrees.worktrees.find(({ path }) => path === viewWorktree.value)?.state?.kind === 'missing'
+)
+
+/** Ohne Claude Code bleibt die Auswahl der Session-Art im Dialog erreichbar. */
 const disabled = computed(() => {
-  if (props.worktree === undefined || props.worktree === NO_WORKTREE) return false
-  const state = worktrees.worktrees.find(({ path }) => path === props.worktree)?.state
-  return state?.kind === 'missing' || !worktrees.offers.startIn
+  if (viewWorktree.value === undefined) return false
+  return missing.value || !worktrees.offers.startIn
 })
 
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
@@ -147,8 +156,13 @@ onBeforeUnmount(() => stopChoices?.())
         :disabled="disabled"
         @start="continueWithTemplate"
       />
-      <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42). -->
-      <button type="button" class="button quiet new-options new-terminal" @click="shells.openNew()">
+      <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42); nur ein fehlender Worktree. -->
+      <button
+        type="button"
+        class="button quiet new-options new-terminal"
+        :disabled="missing"
+        @click="shells.openHere()"
+      >
         <AppIcon name="terminal" />
         {{ t.environment.shell.newTerminal }}
       </button>

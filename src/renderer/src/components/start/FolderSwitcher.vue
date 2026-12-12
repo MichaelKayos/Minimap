@@ -146,7 +146,7 @@ const runs: Handlers<FolderMenuCommandId, void> = {
       <BrandLogo />
       <bdi class="name truncate">{{ environment.name }}</bdi>
       <span v-if="busy" class="busy-word" role="status">
-        <span class="spinner" aria-hidden="true"></span>
+        <span class="spinner small" aria-hidden="true"></span>
         {{ t.start.opening }}
       </span>
       <span v-else-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
@@ -261,13 +261,6 @@ const runs: Handlers<FolderMenuCommandId, void> = {
   font-weight: 400;
   letter-spacing: 0;
   white-space: nowrap;
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.busy-word .spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 
 .failure {

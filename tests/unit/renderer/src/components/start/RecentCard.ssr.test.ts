@@ -18,7 +18,7 @@ describe('RecentCard', () => {
     expect(html).toContain('<span class="name truncate" title="Projekt">Projekt</span>')
     expect(html).toContain('<span class="path truncate" title="C:\\Projekt">C:\\Projekt</span>')
     expect(html).toMatch(
-      /<span class="card-details">\n<span>2 Sessions<\/span>\n<span class="state-word" title="[^"]+">\n<span class="status-dot" aria-hidden="true">\n<\/span>\n<span class="status-word">braucht dich<\/span>\n<\/span>\n<time datetime="1970-01-01T00:00:00.000Z"/
+      /<span class="card-details">\n<span>2 Sessions<\/span>\n<span class="state-word status-label" title="[^"]+">\n<span class="status-dot" aria-hidden="true">\n<\/span>\n<span class="status-word">braucht dich<\/span>\n<\/span>\n<time datetime="1970-01-01T00:00:00.000Z"/
     )
     expect(html).toContain('<span class="forget-slot" aria-hidden="true">\n</span>\n<svg class="ui-icon arrow"')
     expect(html).toMatch(

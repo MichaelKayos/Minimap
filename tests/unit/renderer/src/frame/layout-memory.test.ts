@@ -72,6 +72,21 @@ describe('toStored (app-rahmen/43)', () => {
     expect(toStored(single('p1'))).toBeUndefined()
   })
 
+  it('merkt die Worktree-Kopie eines Tickets nicht; ihr Nachbar bekommt den Platz (worktree-management/23)', () => {
+    const copy = { kind: 'ticketCopy' as const, path: 'docs/notiz.md', worktree: '/repo.worktrees/alpha' }
+    const withCopy = split(single('p1', terminal('a')), 'p1', 'right', 'p2', copy)
+    expect(toStored(withCopy)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
+    // Solange das Fenster lebt, bleibt sie beim Auffrischen stehen.
+    expect(contents(refresh(withCopy, resolveWith([running('a')], readOnly)))).toEqual([terminal('a'), copy])
+  })
+
+  it('merkt die Datei eines Worktrees neben dem Ordner nicht (worktree-management/16)', () => {
+    const file = { kind: 'worktreeFile' as const, path: 'src/main.ts', worktree: '/repo.worktrees/alpha' }
+    const withFile = split(single('p1', terminal('a')), 'p1', 'right', 'p2', file)
+    expect(toStored(withFile)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
+    expect(contents(refresh(withFile, resolveWith([running('a')], readOnly)))).toEqual([terminal('a'), file])
+  })
+
   it('merkt Shells mit ihrer Nummer, damit ihr Feld das Neuladen übersteht (terminal/48)', () => {
     const withShell = split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1'))
     const stored = toStored(withShell)!

@@ -56,7 +56,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
           <span class="card-details">
             <template v-if="overview">
               <span>{{ t.start.sessionCount(overview.count) }}</span>
-              <span v-if="overview.status" class="state-word" :title="statusHint(overview.status)">
+              <span v-if="overview.status" class="state-word status-label" :title="statusHint(overview.status)">
                 <span class="status-dot" aria-hidden="true"></span>
                 <span class="status-word">{{ sessionStatusWord(overview.status) }}</span>
               </span>
@@ -179,13 +179,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   color: var(--hidden);
 }
 
-.state-word {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* Der Punkt selbst: `.status-dot` in StartPage.vue. */
+/* Punkt und Wort: `.status-label` und `.status-dot` in sessions/status.css. */
 .card-details > .state-word::before {
   margin-right: 1px;
 }
@@ -206,10 +200,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 
 /* Der Kreis selbst: `.spinner` in styles/utilities.css. Mit dem Rand so breit wie der Pfeil, den er ersetzt. */
 .spinner {
-  width: 14px;
-  height: 14px;
   margin: 1px;
-  box-sizing: border-box;
 }
 
 @media (prefers-reduced-motion: reduce) {

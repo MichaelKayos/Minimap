@@ -119,6 +119,11 @@ const progress = schemaOf<SessionProgress>()(
     }),
     v.object({ kind: v.literal('output'), requestId: v.number(), text: v.string() }),
     v.object({
+      kind: v.literal('copy'),
+      requestId: v.number(),
+      note: v.union([v.literal('nothing'), v.object({ notCopied: v.string() })])
+    }),
+    v.object({
       kind: v.literal('stop'),
       requestId: v.number(),
       sessionId,

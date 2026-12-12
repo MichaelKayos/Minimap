@@ -44,6 +44,7 @@ export const ownWindowKeys = [
   'src/renderer/src/components/canvas/CanvasView.vue',
   'src/renderer/src/components/sessions/SessionPicker.vue',
   'src/renderer/src/components/preview/FilePreview.vue',
+  'src/renderer/src/components/preview/TicketCopyPreview.vue',
   'src/renderer/src/components/sessions/ReadingView.vue',
   'src/renderer/src/composables/use-sidebar-drawer.ts',
   'src/renderer/src/composables/use-new-terminal-key.ts',

@@ -1,9 +1,6 @@
 import type { PaneId } from '../../../shared/pane'
 import {
   activate,
-  paneOfFile,
-  paneOfSession,
-  paneOfShell,
   panes,
   placePane,
   replace,
@@ -14,13 +11,7 @@ import {
   type Layout,
   type Pane
 } from './layout'
-
-/** Ist derselbe Inhalt bereits geöffnet, genügt es, sein Feld zu aktivieren. */
-export function paneShowing(layout: Layout, content: Content): Pane | undefined {
-  if (content.kind === 'file') return paneOfFile(layout, content.path)
-  if (content.kind === 'shell') return paneOfShell(layout, content.shell)
-  return paneOfSession(layout, content.id)
-}
+import { paneShowing } from './pane-showing'
 
 /** Platzwahl in Lesereihenfolge, vom Ausgangsfeld bis zum Ende und dann ab dem Anfang. */
 export function freeSlot(layout: Layout, anchor = layout.active): Pane | undefined {

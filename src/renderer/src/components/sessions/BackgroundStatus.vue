@@ -93,7 +93,7 @@ const label = computed(() => {
 
 /* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .indicator {
-  width: 11px;
-  height: 11px;
+  width: 15px;
+  height: 15px;
 }
 </style>

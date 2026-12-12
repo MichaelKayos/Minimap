@@ -16,9 +16,17 @@ import type { HostInfo } from './host'
 import type { Messages } from './i18n'
 import type { Command, Group } from './command-types'
 import { paneMenuCommands } from './pane-menu-commands'
+import type { WorktreeMenuCommandId } from './worktree-menu-commands'
 
 export type { Command, Group } from './command-types'
 export { paneMenuCommands } from './pane-menu-commands'
+// Das Menü ⋯ eines Worktrees steht in einer eigenen Datei (worktree-management/20, sonst zu viele Zeilen).
+export {
+  mergeable,
+  worktreeMenuCommands,
+  type WorktreeMenuCommandId,
+  type WorktreeMenuState
+} from './worktree-menu-commands'
 
 type PlatformId = HostInfo['id']
 
@@ -228,61 +236,6 @@ export const epicMenuCommands = {
 type EpicMenuCommandId = keyof typeof epicMenuCommands
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
-
-/**
- * Was das Menü ⋯ eines Worktrees im Reiter „Worktrees“ weiß (worktree-management/09,
- * Q30). Die Schalter unter `offers` sagen, was es schon gibt: Shell im Worktree
- * (terminal/29), Zusammenführen (worktree-management/10), Aufräumen und Eintrag
- * entfernen (worktree-management/11).
- */
-export interface WorktreeMenuState {
-  host: PlatformId
-  /** Der Ordner fehlt: Öffnen gesperrt, statt „Aufräumen“ „Eintrag entfernen …“. */
-  missing: boolean
-  merged: boolean
-  /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
-  cleanable: boolean
-  /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
-  removable: boolean
-  offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
-}
-
-const present = (s: WorktreeMenuState): boolean => !s.missing
-
-export const worktreeMenuCommands = {
-  'worktree-open-folder': {
-    title: (m, s) => m.sidebar.worktreeList.menu.openFolder[s.host],
-    enabled: present,
-    section: 'open'
-  },
-  'worktree-open-terminal': {
-    title: (m) => m.sidebar.worktreeList.menu.openTerminal,
-    enabled: (s) => present(s) && s.offers.shell,
-    section: 'open'
-  },
-  'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, section: 'copy' },
-  'worktree-merge': {
-    title: (m) => m.sidebar.worktreeList.menu.merge,
-    enabled: (s) => present(s) && !s.merged && s.offers.merge,
-    section: 'merge'
-  },
-  'worktree-clean-up': {
-    title: (m) => m.sidebar.worktreeList.menu.cleanUp,
-    visible: present,
-    enabled: (s) => s.cleanable && s.offers.cleanUp,
-    section: 'merge',
-    danger: true
-  },
-  'worktree-remove-entry': {
-    title: (m) => m.sidebar.worktreeList.menu.removeEntry,
-    visible: (s) => s.missing && s.removable,
-    enabled: (s) => s.offers.removeEntry,
-    section: 'merge',
-    danger: true
-  }
-} as const satisfies Group<string, WorktreeMenuState>
-
-type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {

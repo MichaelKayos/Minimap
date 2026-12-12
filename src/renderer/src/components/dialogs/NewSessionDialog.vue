@@ -346,10 +346,9 @@ function keydown(event: KeyboardEvent): void {
   min-width: 0;
 }
 
+/* Zeile unter dem Titel: `.subtitle` in styles/dialogs.css, hier enger und fett. */
 .subtitle {
   margin: 2px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
   font-weight: 600;
 }
 

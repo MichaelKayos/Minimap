@@ -12,7 +12,7 @@ import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-progra
 import { cleanShellName, SHELL_NAME_MAX } from '../terminal/shell-name'
 import { event, message, none, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
-import { entry, size, terminalText } from './values'
+import { entry, filledPath, size, terminalText } from './values'
 
 /** Die Nummer einer Shell in ihrem Fenster. */
 const shellId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))
@@ -43,11 +43,22 @@ export const shell = {
    * Ordner; nach dem Neuladen kommt dann zuerst ihr Puffer als `replay` über `data`, bei
    * einer beendeten danach ihr Ende über `exit` (terminal/48). `folder`: ein
    * Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46); der
-   * Hauptprozess prüft ihn selbst, nur für eine neue Shell. Mit `retained` wird
-   * nur eine noch vorhandene Shell wieder verbunden. Fehlt sie, kommt `cancelled`.
+   * Hauptprozess prüft ihn selbst, nur für eine neue Shell. `worktree`: der
+   * absolute Ordner eines Worktrees der Umgebung („Im Terminal öffnen“,
+   * worktree-management/22); der Hauptprozess startet nur in einem, den Git
+   * für die Umgebung nennt, sonst `no-folder`. Mit ihm gilt `folder` nicht.
+   * Mit `retained` wird nur eine noch vorhandene Shell wieder verbunden. Fehlt
+   * sie, kommt `cancelled`.
    */
   open: request('shell.open', {
-    in: v.object({ shellId, size, folder: v.optional(entry), connection, retained: v.exactOptional(v.literal(true)) }),
+    in: v.object({
+      shellId,
+      size,
+      folder: v.optional(entry),
+      worktree: v.optional(filledPath),
+      connection,
+      retained: v.exactOptional(v.literal(true))
+    }),
     out: opened,
     reads: true
   }),

@@ -130,6 +130,42 @@ it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhän
   }
 })
 
+it('meldet auch, wenn eine Session im Worktree ihren Status wechselt, nicht bei einer im Ordner selbst (worktree-management/21)', async () => {
+  vi.useFakeTimers()
+  const environment = { path: absolutePath(resolve('/demo')), name: 'demo' }
+  const listed = [
+    {
+      sessionId: sid('wt'),
+      cwd: absolutePath(resolve('/demo.worktrees/board-12')),
+      summary: 'Im Worktree',
+      lastModified: 1
+    },
+    { sessionId: sid('main'), cwd: environment.path, summary: 'Im Ordner', lastModified: 1 }
+  ]
+  const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const sessionCwdsChanged = vi.fn()
+  const { sessions, listAgents } = sessionsWithFakes(
+    () => [{ environment, page } as EnvironmentPage],
+    async () => listed,
+    { roots: [resolve('/demo.worktrees/board-12')], sessionCwdsChanged }
+  )
+  const busy = (id: string) => ({ sessionId: sid(id), kind: 'background', status: 'busy', state: 'working' })
+  try {
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
+    listAgents.mockResolvedValue([busy('main')] as never)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
+    listAgents.mockResolvedValue([busy('main'), busy('wt')] as never)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledTimes(2)
+  } finally {
+    sessions.dispose()
+  }
+})
+
 it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meldet nur, wenn sie andere sind', async () => {
   const environment = { path: absolutePath(resolve('/demo')), name: 'demo' }
   const cwd = absolutePath(resolve('/demo.worktrees/board-12/src'))

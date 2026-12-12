@@ -66,6 +66,7 @@ export const sessionDialogs: SessionDialogsMessages = {
         'not-main': 'Not the main folder'
       },
       switchNamed: (name) => `Worktree ${name}`,
+      switchNamedState: (name, state) => `Worktree ${name} · ${state}`,
       newFailed: (reason) => `No new worktree: ${reason}`,
       noName: 'no free name or location',
       busy: {

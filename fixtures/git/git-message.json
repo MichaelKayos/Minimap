@@ -1,0 +1,28 @@
+{
+  "comment": "Git's Grund für ein Scheitern (worktree-management/17): die erste nicht leere Zeile von stderr, ohne Steuerzeichen (die Länge prüft der Test). `expected: null`: nichts zu zeigen. ESC als `\\u001b`.",
+  "cases": [
+    {
+      "name": "die erste von zwei Zeilen (aufgezeichnet: `worktree remove` mit Änderungen, Git 2.48)",
+      "run": { "stdout": "", "stderr": "fatal: '../sq-half' contains modified or untracked files, use --force to delete it\n", "exitCode": 128 },
+      "expected": "fatal: '../sq-half' contains modified or untracked files, use --force to delete it"
+    },
+    {
+      "name": "gesperrt (aufgezeichnet, Git 2.48): nur die erste Zeile",
+      "run": { "stdout": "", "stderr": "fatal: cannot remove a locked working tree, lock reason: added with --lock\nuse 'remove -f -f' to override or unlock first\n", "exitCode": 128 },
+      "expected": "fatal: cannot remove a locked working tree, lock reason: added with --lock"
+    },
+    {
+      "name": "Wagenrücklauf und Leerzeilen davor",
+      "run": { "stdout": "", "stderr": "\r\n  \r\nfatal: invalid reference: main\r\n", "exitCode": 128 },
+      "expected": "fatal: invalid reference: main"
+    },
+    {
+      "name": "Farben und Steuerzeichen fallen weg",
+      "run": { "stdout": "", "stderr": "\u001b[31mfatal:\u001b[0m kaputt\u0007\n", "exitCode": 128 },
+      "expected": "fatal: kaputt"
+    },
+    { "name": "leer", "run": { "stdout": "", "stderr": "", "exitCode": 128 }, "expected": null },
+    { "name": "nur Leerraum", "run": { "stdout": "", "stderr": " \n\t\n", "exitCode": 1 }, "expected": null },
+    { "name": "ohne Lauf (Zeitlimit)", "run": { "reason": "timeout" }, "expected": null }
+  ]
+}

@@ -204,7 +204,7 @@ export function worktreeBases(
   return { base, bases: [base, ...branches.filter((branch) => branch !== base)] }
 }
 
-/** Warnt der Dialog „Ungespeicherte Änderungen bleiben im Hauptordner“ (Q15)? */
+/** Warnt der Dialog „Offene Änderungen bleiben im Hauptordner“ (Q15)? */
 export function showsDirtyWarning(choice: WorktreeChoiceKind, changes: number | null): boolean {
   return choice !== 'none' && changes !== null && changes > 0
 }

@@ -1,0 +1,20 @@
+/*
+ * Was mehrere Teile der Inbox teilen; InboxView.vue lädt es mit der Inbox.
+ * Allgemeine Bausteine (`.compact-list`, `.control-row`) stehen in styles/utilities.css.
+ */
+
+/* Absender, Zeit und Zustand über einer Nachricht (InboxMessageRow, InboxLiveDelivery). */
+.message-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+/* Abschnittstitel in der Spalte mit den Details (InboxThreadDetails, InboxDeliveryLimits). */
+.inbox-detail-heading {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}

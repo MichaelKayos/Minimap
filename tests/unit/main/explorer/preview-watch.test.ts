@@ -33,7 +33,7 @@ const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 const tickets = createPreviewTickets()
 const { targetOf } = tickets
-const { showPreview } = createPreviewWatch({ files: environmentFiles, scopeOf: scopes.scopeOf, log, tickets })
+const { showPreview, begin } = createPreviewWatch({ files: environmentFiles, scopeOf: scopes.scopeOf, log, tickets })
 
 function watch(path: EntryPath): void {
   close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
@@ -179,6 +179,40 @@ describe('showPreview', () => {
     await vi.waitFor(() => expect(slotsOf('a.txt')).toEqual(['p1', 'p1']))
     await new Promise((done) => setTimeout(done, 700))
     expect(slotsOf('b.txt')).toEqual(['p7'])
+    scopes.endScopeOf(contents)
+  })
+
+  it('liest mit einem Worktree als Wurzel die Datei dort, nicht die der Umgebung (worktree-management/23)', async () => {
+    const worktree = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-'))))
+    try {
+      await writeFile(join(environment, 'a.md'), 'Hauptordner')
+      await writeFile(join(worktree, 'a.md'), 'Worktree')
+      const send = vi.fn()
+      const contents = { isDestroyed: () => false, send } as unknown as WebContents
+      showPreview(worktree, 'p2', entryPath('a.md'), contents)
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+      expect(send.mock.calls[0]![1]).toMatchObject({ slot: 'p2', path: 'a.md', preview: { text: 'Worktree' } })
+      showPreview(worktree, 'p2', undefined, contents)
+      scopes.endScopeOf(contents)
+    } finally {
+      await rm(worktree, { recursive: true, force: true })
+    }
+  })
+
+  it('`begin`: Eine spätere Meldung desselben Feldes macht eine noch wartende Anfrage ungültig', () => {
+    const contents = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+    const first = begin(contents, 'p3')
+    expect(first()).toBe(true)
+    // Das Feld schließt, während der Hauptprozess noch die Kopie sucht.
+    showPreview(environment, 'p3', undefined, contents)
+    expect(first()).toBe(false)
+    const second = begin(contents, 'p3')
+    const third = begin(contents, 'p3')
+    expect(second()).toBe(false)
+    expect(third()).toBe(true)
+    // Ein anderes Feld zählt nicht.
+    begin(contents, 'p4')
+    expect(third()).toBe(true)
     scopes.endScopeOf(contents)
   })
 

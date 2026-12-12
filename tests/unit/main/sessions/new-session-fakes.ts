@@ -24,7 +24,7 @@ export const pageId = (): number => ++lastPageId
 const scopes = createWindowScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
-const terminals = createTerminals({
+export const terminals = createTerminals({
   attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
   pty: fakePtyPort().port,
   log: { info: vi.fn() },
@@ -66,9 +66,11 @@ const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwi
 export function noWorktrees(): NewSessionDependencies['worktrees'] {
   return {
     rootsOf: () => [],
+    noteUsed: vi.fn(),
     locationFolderOf: () => undefined,
     create: vi.fn(async () => ({ reason: 'unavailable' as const })),
     prepare: vi.fn(async () => ({ ok: true as const })),
+    markPrepared: vi.fn(),
     agentWorktreeOf: async (_environment, path) => ({ name: basename(path), branch: '', base: '' })
   }
 }

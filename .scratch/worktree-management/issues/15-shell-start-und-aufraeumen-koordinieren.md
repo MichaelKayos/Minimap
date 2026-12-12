@@ -39,6 +39,7 @@ Die Belegt-Semantik aus `worktree-management/11` auf ausstehende, laufende, beim
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+- 2026-12-11, aus worktree-management/22: „Im Terminal öffnen“ ist jetzt frei. Abgedeckt ist seitdem: Aufräumen zählt jede Shell als „läuft“ (Grund `running`), deren Startordner im Worktree oder darunter liegt und die nicht beendet ist (offen, endend, beim Neuladen gehalten): `shellFolders` in `src/main/terminal/terminals.ts` (`shellFoldersOf` in `shell-queries.ts`), geprüft von `shellOpenIn` in `src/main/git/worktree-cleanup.ts`, das `cleanUp` in `worktree-watch.ts` neben `sessionRunningIn` nutzt; der Start einer Shell im Worktree prüft den Ordner gegen `rootsOf` mit `sameFolder` und startet in der Schreibweise von Git. Die Oberfläche bietet bei offenem Terminal kein „Aufräumen“ an (`cleanable`, `openShellsIn` im Worktrees-Store). Offen bleibt das Rennen selbst: Ein Shell-Start, der nach der Aktivitätsprüfung und vor `worktree remove` kommt, wird nicht abgewiesen (keine gemeinsame Reservierung), und Shells, deren Ende ungeklärt ist, sind nur über ihren Eintrag im Lebenszyklus abgedeckt.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.2 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 

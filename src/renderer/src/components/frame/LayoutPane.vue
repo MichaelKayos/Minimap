@@ -11,7 +11,7 @@ import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
-import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
+import { fileOf, readingOf, shellOf, terminalOf, ticketCopyOf, worktreeFileOf } from '../../frame/main-view'
 import { paneElementId } from '../../frame/pane-element'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
@@ -28,6 +28,8 @@ import ReadingView from '../sessions/ReadingView.vue'
 const NativeChat = defineAsyncComponent(() => import('../sessions/NativeChat.vue'))
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
+/** Die Worktree-Kopie eines Tickets (worktree-management/23) lädt erst, wenn es eine gibt. */
+const TicketCopyPreview = defineAsyncComponent(() => import('../preview/TicketCopyPreview.vue'))
 
 const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
@@ -45,6 +47,8 @@ const nativeSession = computed(() =>
 )
 const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
+const ticketCopy = computed(() => ticketCopyOf(props.pane.content))
+const worktreeFile = computed(() => worktreeFileOf(props.pane.content))
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
@@ -136,6 +140,31 @@ function typeAhead(event: KeyboardEvent): void {
       :cwd="nativeSession.cwd"
       :pane="pane.id"
       :title="nativeSession.title ?? nativeSession.model ?? nativeSession.cwd"
+    />
+    <TicketCopyPreview
+      v-else-if="ticketCopy"
+      :key="`copy:${ticketCopy.worktree}:${ticketCopy.path}`"
+      :path="ticketCopy.path"
+      :worktree="ticketCopy.worktree"
+      :pane="pane.id"
+      :class="{ current }"
+      :split="mainView.isSplit"
+      :active="hasKeys"
+      @back="emit('back')"
+      @close="terminals.closePane(pane.id)"
+    />
+    <TicketCopyPreview
+      v-else-if="worktreeFile"
+      :key="`worktree:${worktreeFile.worktree}:${worktreeFile.path}`"
+      :path="worktreeFile.path"
+      :worktree="worktreeFile.worktree"
+      worktree-file
+      :pane="pane.id"
+      :class="{ current }"
+      :split="mainView.isSplit"
+      :active="hasKeys"
+      @back="emit('back')"
+      @close="terminals.closePane(pane.id)"
     />
     <PaneTerminal
       v-else-if="terminalId"

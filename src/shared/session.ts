@@ -2,6 +2,7 @@ import type { SessionMenuCommandId } from './commands'
 import type { Failure } from './failure'
 import type { Messages } from './i18n'
 import type { SessionId } from './brands'
+import type { SetupOrigin } from './git/worktree-setup'
 
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
@@ -169,6 +170,12 @@ interface StartSessionFailure {
   worktree?: string | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Fehler `setup-approval`, Q34). */
   setup?: string[] | undefined
+  /** Woher diese Befehle kommen (worktree-management/19): `.minimap/worktree.json` oder je Befehl seine Lockdatei. */
+  setupOrigins?: SetupOrigin[] | undefined
+  /** Der halb angelegte Worktree (Fehler `worktree-incomplete`, worktree-management/17): „Entfernen“ entfernt ihn. */
+  incomplete?: string | undefined
+  /** Git's erste Zeile, wenn Anlegen scheiterte (worktree-management/17). */
+  gitMessage?: string | undefined
 }
 
 /**

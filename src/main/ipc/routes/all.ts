@@ -2,10 +2,11 @@
  * Alle Routen der App an einer Stelle. Je Bereich prüft `router.area` beim Übersetzen, dass jeder Eintrag einen
  * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
  */
+import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
 import type { AutopilotQuestions, InboxDelivery, InboxReadModel, InboxThreadWriter } from '../../agent-inbox'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
-import type { BranchWatch, GitCheckoutWatch, WorktreePreparation, Worktrees } from '../../git'
+import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
@@ -70,18 +71,28 @@ export interface RouteDependencies {
     | 'show'
     | 'rootsOf'
     | 'reserveShellFolder'
+    | 'reserveWorktreeShell'
     | 'create'
     | 'form'
     | 'agentWorktreeOf'
     | 'locationFolderOf'
     | 'details'
     | 'fileIn'
+    | 'fileForPreview'
     | 'cleanUpPreview'
     | 'cleanUp'
+    | 'removeWorktree'
+    | 'deleteKeptBranch'
+    | 'discardIncomplete'
+    | 'noteUsed'
     | 'removeEntriesPreview'
     | 'removeEntries'
+    | 'markPrepared'
+    | 'isPrepared'
   > &
     Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
+  /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
+  setupApprovals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -183,9 +194,13 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts, {
         worktrees: parts.worktrees,
+        platform: pathPlatformFor(host),
         shell: system.shell,
         sessions: list,
-        terminals
+        terminals,
+        stop: sessions.stop,
+        approvals: parts.setupApprovals,
+        previews: parts.previews
       }),
       routePreview(router, {
         host,
@@ -217,13 +232,22 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         appFiles,
         registry,
         shell: system.shell,
+        previews: parts.previews,
         scopeOf,
         log
       }),
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
       routeTerminal(router, { data, sessions: list, registry, terminals, scopes, log }),
-      routeShell(router, { platform, terminals, registry, files, scopeOf, worktrees: parts.worktrees }),
+      routeShell(router, {
+        platform,
+        terminals,
+        registry,
+        files,
+        scopeOf,
+        worktrees: parts.worktrees,
+        pathPlatform: pathPlatformFor(host)
+      }),
       routeSessions(router, {
         ...sessions,
         quit: parts.quit,

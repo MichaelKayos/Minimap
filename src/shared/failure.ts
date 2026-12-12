@@ -45,6 +45,21 @@ const FAILURE_KINDS = [
    * Vorbereitung starten“.
    */
   'setup-approval',
+  /**
+   * `worktree add` scheiterte, Git führt den Ordner aber als Worktree
+   * (worktree-management/17): „Entfernen“ oder „Erneut anlegen“, kein zweiter.
+   */
+  'worktree-incomplete',
+  /**
+   * Der Nutzer brach „Worktree anlegen“ ab (worktree-management/19): Minimap
+   * hat den halben Worktree samt Branch entfernt; keine Session.
+   */
+  'worktree-cancelled',
+  /**
+   * Der Nutzer brach Kopieren oder Vorbereiten ab (worktree-management/19):
+   * Der Worktree bleibt, nicht vorbereitet; „Ohne Vorbereitung starten“ oder „Abbrechen“.
+   */
+  'preparation-cancelled',
   /** Alles andere. */
   'unexpected'
 ] as const
@@ -67,11 +82,16 @@ export function confirmsInTerminal(failure: Failure): boolean {
 }
 
 /**
- * Lässt sich trotzdem starten? Nur nach einer gescheiterten Vorbereitung oder
- * vor nicht zugelassenen Befehlen (Q34); der Worktree steht.
+ * Lässt sich trotzdem starten? Nur nach einer gescheiterten oder
+ * abgebrochenen Vorbereitung (worktree-management/19) oder vor nicht
+ * zugelassenen Befehlen (Q34); der Worktree steht.
  */
 export function startsAnyway(failure: Failure): boolean {
-  return failure.kind === 'preparation-failed' || failure.kind === 'setup-approval'
+  return (
+    failure.kind === 'preparation-failed' ||
+    failure.kind === 'setup-approval' ||
+    failure.kind === 'preparation-cancelled'
+  )
 }
 
 /** Ein Fehler, dessen Art feststeht. `failureOf` macht daraus ein Ergebnis. */

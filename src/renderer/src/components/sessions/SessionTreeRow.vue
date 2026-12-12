@@ -141,7 +141,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="busy" class="busy-label"><span class="spinner" aria-hidden="true"></span>{{ busy }}</span>
+    <span v-if="busy" class="busy-label"><span class="spinner small" aria-hidden="true"></span>{{ busy }}</span>
     <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
     <button
       v-if="node.kind === 'terminals'"
@@ -227,13 +227,6 @@ function ticketClicked(event: MouseEvent): void {
 .kind-fold {
   color: var(--hidden);
   font-size: var(--text-s);
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 
 /* Solange etwas läuft, steht das Wort gleich hinter dem Titel; der Punkt bleibt rechts. */

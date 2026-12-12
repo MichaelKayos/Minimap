@@ -144,6 +144,18 @@ nordlicht(({ openProject }) => {
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
 
+    test('der Worktree im Kopf der Session führt in seine Ansicht, „Alle Sessions“ zurück (worktree-management/22)', async () => {
+      await writeFile(answersFile, JSON.stringify(answers()))
+      await openProject()
+      await find('button.open-session', tileOf(title)).click()
+      await find('header.bar button.worktree-link').click()
+      await expect(find('.worktree-top h1')).toHaveText('karte-12')
+      await expect(find('.worktree-top .trail bdi')).toHaveText('karte-12')
+      await find('.worktree-top .trail button.all-sessions').click()
+      await expect(find('.worktree-top')).not.toBeVisible()
+      await expect(tileOf(title)).toBeVisible()
+    })
+
     test('die Ansicht des Worktrees zeigt Commits, geänderte und offene Dateien (worktree-management/16)', async () => {
       const commit = 'b'.repeat(40)
       await writeFile(
@@ -384,7 +396,8 @@ nordlicht(({ openProject }) => {
 
       const steps = find('.start-steps')
       await expect(steps).toContainText('Worktree angelegt')
-      await expect(steps).toContainText('Dateien kopiert')
+      // Ohne .worktreeinclude im Projekt: nichts zu kopieren (worktree-management/25).
+      await expect(steps).toContainText('Nichts zu kopieren')
       // Vor der ersten Vorbereitung fragt der Aufbau nach den Befehlen (Q34).
       await expect(find('.approval .commands', steps)).toHaveText(failing)
       await find('button*=Ausführen', steps).click()
@@ -428,6 +441,7 @@ nordlicht(({ openProject }) => {
       const steps = find('.start-steps')
       await expect(find('li.asking', steps)).toContainText('Befehle der Vorbereitung ausführen?')
       await expect(find('.approval .commands', steps)).toHaveText(command)
+      await expect(find('.approval .origin', steps)).toHaveText('.minimap/worktree.json')
       await find('button*=Ohne Vorbereitung starten', steps).click()
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()

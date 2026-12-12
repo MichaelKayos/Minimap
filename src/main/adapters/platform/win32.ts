@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { timingSink } from '../../../shared/util/timing'
 import commandWorker from './win32-command?modulePath'
-import type { WindowsCommand, WindowsCommandResult } from './win32-command'
+import type { WindowsCommand, WindowsCommandCancel, WindowsCommandResult } from './win32-command'
 import type { ClaudePrintOptions, ClaudePrintResult, ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
@@ -26,7 +26,7 @@ export class ClaudeNotStarted extends Error {
 }
 
 /** Der Befehl lief bis zum Zeitlimit. */
-class CommandTimedOut extends Error {}
+export class CommandTimedOut extends Error {}
 
 /** `git.exe` im PATH, wie es Git for Windows einträgt (`…\Git\cmd`). */
 function findGit(): string | undefined {
@@ -59,28 +59,45 @@ function runInWorker(
   })
 }
 
-/** Startet `git` im Worker; Gründe statt Ausnahmen. */
-async function runGitInWorker(
+/** Startet `git` im Worker; Gründe statt Ausnahmen. Ein Abbruch ergibt `failed`. */
+export async function runGitInWorker(
   file: string,
   args: readonly string[],
   cwd: string | undefined,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): Promise<GitRun> {
   const text = messages().failures.platform
+  if (signal?.aborted) return { reason: 'failed' }
   try {
-    return await startInWorker({
-      kind: 'minimap.windows-command',
-      file,
-      args,
-      cwd,
-      env: gitEnvironment(process.env),
-      timeoutMs,
-      texts: { timeout: text.gitTimeout, ended: text.gitEnded }
-    })
+    const run = await startInWorker(
+      {
+        kind: 'minimap.windows-command',
+        file,
+        args,
+        cwd,
+        env: gitEnvironment(process.env),
+        timeoutMs,
+        cancellable: signal !== undefined,
+        texts: { timeout: text.gitTimeout, ended: text.gitEnded }
+      },
+      signal
+    )
+    return unlessCancelled(run, signal)
   } catch (error) {
-    if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
-    return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
+    return gitFailure(error)
   }
+}
+
+/** Beendet `taskkill /F` den Prozess, endet er mit Exit-Code 1: Das ist kein Ergebnis, sondern `failed`. */
+export function unlessCancelled(run: GitRun, signal?: AbortSignal): GitRun {
+  return signal?.aborted ? { reason: 'failed' } : run
+}
+
+/** Der Grund zu einem Fehler des Workers: git fehlt, Zeitlimit oder sonst gescheitert. */
+export function gitFailure(error: unknown): GitRun {
+  if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
+  return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
 }
 
 /** Der Fehler zu einer gescheiterten Antwort des Workers: nicht gestartet, zu lange gelaufen oder sonst gescheitert. */
@@ -89,7 +106,12 @@ function workerError(message: { error: string; notStarted?: boolean; timedOut?: 
   return message.timedOut ? new CommandTimedOut(message.error) : new Error(message.error)
 }
 
-function startInWorker(command: WindowsCommand): Promise<ShellResult> {
+/**
+ * Startet den Befehl im Worker. Mit `signal` (worktree-management/19) beendet
+ * der Worker den Prozess samt allem, was er startete; das Ergebnis kommt
+ * erst, wenn er zu ist.
+ */
+function startInWorker(command: WindowsCommand, signal?: AbortSignal): Promise<ShellResult> {
   const timing = command.timing ? timingSink() : undefined
   const text = messages().failures.platform
   return new Promise((resolve, reject) => {
@@ -101,6 +123,9 @@ function startInWorker(command: WindowsCommand): Promise<ShellResult> {
       reject(readableWorkerFailure(error))
       return
     }
+    const cancel = (): void => worker.postMessage('minimap.windows-command.cancel' satisfies WindowsCommandCancel)
+    signal?.addEventListener('abort', cancel, { once: true })
+    worker.once('exit', () => signal?.removeEventListener('abort', cancel))
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
       if ('error' in message) reject(workerError(message))
@@ -162,7 +187,13 @@ interface WindowsLaunchDependencies {
     env?: Readonly<Record<string, string>>
   ): Promise<ShellResult>
   findGit(): string | undefined
-  runGit(file: string, args: readonly string[], cwd: string | undefined, timeoutMs: number): Promise<GitRun>
+  runGit(
+    file: string,
+    args: readonly string[],
+    cwd: string | undefined,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<GitRun>
 }
 
 /**
@@ -226,7 +257,10 @@ export function createWindowsPlatform(
       const found = known && deps.exists(known.file) ? known : findAfresh()
       return found ? printInWorker(found, args, options, stdout) : Promise.resolve({ reason: 'not-installed' })
     },
-    runGit: gitRunner(deps.findGit, (git, args, { cwd, timeoutMs }) => deps.runGit(git, args, cwd, timeoutMs)),
+    // Nur mit Signal ein fünftes Argument (worktree-management/19).
+    runGit: gitRunner(deps.findGit, (git, args, { cwd, timeoutMs, signal }) =>
+      deps.runGit(git, args, cwd, timeoutMs, ...(signal ? [signal] : []))
+    ),
     claudeTerminal(args) {
       // Selten: Hier lohnt die Prüfung vorab, ein Terminal kann nicht wiederholen.
       const { file, prefixArgs } = checkedLaunch()

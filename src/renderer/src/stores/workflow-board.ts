@@ -401,24 +401,29 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
   }
 
   /**
-   * „Datei öffnen“ eines Tickets (worktree-management/12): Gilt die Fassung aus
-   * einem Worktree, öffnet der Hauptprozess deren Datei; welcher Ordner gilt,
-   * bestimmt er, nicht die Seite. Sonst, oder gilt inzwischen wieder der
-   * Hauptordner, zeigt die Vorschau die Datei. Öffnet das System sie nicht,
-   * sagt es ein Hinweis.
+   * „Datei öffnen“ eines Tickets: Gilt die Fassung aus einem Worktree, zeigt die
+   * Vorschau diese Kopie nur lesend in einem eigenen Feld, mit dem Worktree im
+   * Titel (worktree-management/23); welcher Ordner gilt, bestimmt der
+   * Hauptprozess beim Lesen, nicht die Seite. Sonst zeigt sie die Datei.
    */
-  async function openTicketFile(ticket: TicketCopy): Promise<void> {
-    if (ticket.worktree) {
-      try {
-        const opened = await api.workflow.openTicketFile({ path: ticket.path })
-        if (opened.kind === 'failed') notices.showNotice(m().workflow.ticket.openFileFailed)
-        if (opened.kind !== 'main') return
-      } catch (error) {
-        reportError('Ticketdatei im Worktree öffnen', error)
-        return
-      }
+  function openTicketFile(ticket: TicketCopy): void {
+    const view = useViewStore()
+    if (ticket.worktree) void view.open({ kind: 'ticketCopy', path: ticket.path, worktree: ticket.worktree })
+    else void view.showFile(ticket.path)
+  }
+
+  /**
+   * „Im Standardprogramm öffnen“ in der Vorschau der Worktree-Kopie eines
+   * Tickets (worktree-management/23): Welche Datei, bestimmt der Hauptprozess.
+   * Öffnet das System sie nicht, sagt es ein Hinweis.
+   */
+  async function openTicketCopyExternally(path: string): Promise<void> {
+    try {
+      const opened = await api.workflow.openTicketFile({ path })
+      if (opened.kind === 'failed') notices.showNotice(m().workflow.ticket.openFileFailed)
+    } catch (error) {
+      reportError('Ticketdatei im Worktree öffnen', error)
     }
-    void useViewStore().showFile(ticket.path)
   }
 
   /**
@@ -443,6 +448,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
 
   return {
     openTicketFile,
+    openTicketCopyExternally,
     openTicketImage,
     follow,
     startQuestion,

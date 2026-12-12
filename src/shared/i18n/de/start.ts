@@ -1,3 +1,5 @@
+import { branchKept, removalFailed } from './worktree-removal'
+
 /** Startseite und Aufbau einer Session. */
 export const start = {
   title: 'Startseite',
@@ -36,7 +38,11 @@ export const start = {
     copying: {
       running: 'Dateien werden kopiert',
       done: 'Dateien kopiert',
-      failed: 'Dateien konnten nicht kopiert werden'
+      failed: 'Dateien konnten nicht kopiert werden',
+      // Nichts traf .worktreeinclude (worktree-management/25).
+      nothing: 'Nichts zu kopieren',
+      /** Die Datei des Tickets ließ sich nicht kopieren (worktree-management/25). */
+      notCopied: (file: string) => `Nicht kopiert: ${file}`
     },
     setup: {
       running: 'Worktree wird vorbereitet',
@@ -46,6 +52,27 @@ export const start = {
     // Vor der ersten Vorbereitung: Die Befehle aus dem Repository warten auf Zustimmung (Q34).
     setupAsking: 'Befehle der Vorbereitung ausführen?',
     setupDeclined: 'Ohne Vorbereitung gestartet',
+    // Anlegen scheiterte, der Worktree steht aber halb (worktree-management/17).
+    worktreeIncomplete: 'Worktree unvollständig',
+    removeIncomplete: 'Entfernen',
+    recreate: 'Erneut anlegen',
+    gitMessage: 'Meldung von Git',
+    /** Warum der halb angelegte Worktree blieb (worktree-management/17, Q42). */
+    discardFailed: {
+      ...removalFailed,
+      'not-incomplete': 'Der Worktree stammt nicht aus diesem Start. Nichts wurde entfernt.',
+      used: 'Darin lief schon etwas. Nichts wurde entfernt.',
+      ahead: 'Der Branch hat eigene Commits. Nichts wurde entfernt.',
+      'branch-kept': branchKept
+    },
+    /** Abgebrochen am laufenden Schritt (worktree-management/19). */
+    cancelled: {
+      worktree: 'Anlegen abgebrochen',
+      copying: 'Kopieren abgebrochen',
+      setup: 'Vorbereitung abgebrochen'
+    },
+    /** Über den Befehlen der Rückfrage: woher sie kommen, `package-lock.json → npm ci` (worktree-management/19). */
+    setupFrom: (file: string, command: string) => `${file} → ${command}`,
     runSetup: 'Ausführen',
     withoutSetup: 'Ohne Vorbereitung starten',
     output: 'Ausgabe',
@@ -84,7 +111,9 @@ export const start = {
       failed: 'gescheitert',
       skipped: 'gescheitert, übergangen',
       asking: 'wartet auf dich',
-      declined: 'übergangen'
+      declined: 'übergangen',
+      incomplete: 'unvollständig',
+      cancelled: 'abgebrochen'
     },
     ready: 'Session bereit'
   }
