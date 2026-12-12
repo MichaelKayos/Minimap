@@ -25,6 +25,7 @@ import ShellPane from '../terminal/ShellPane.vue'
 import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
+const NativeChat = defineAsyncComponent(() => import('../sessions/NativeChat.vue'))
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 
@@ -39,6 +40,9 @@ const terminal = useTemplateRef('terminal')
 
 const terminalId = computed(() => terminalOf(props.pane.content))
 const readingId = computed(() => readingOf(props.pane.content))
+const nativeSession = computed(() =>
+  props.sessions.find((item) => item.kind === 'native' && item.id === (terminalId.value ?? readingId.value))
+)
 const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
@@ -124,6 +128,13 @@ function typeAhead(event: KeyboardEvent): void {
       shared-toolbar
       @back="emit('back')"
       @close="terminals.closePane(pane.id)"
+    />
+    <NativeChat
+      v-else-if="nativeSession"
+      :key="nativeSession.id"
+      :session-id="nativeSession.id"
+      :pane="pane.id"
+      :title="nativeSession.title ?? nativeSession.model ?? nativeSession.cwd"
     />
     <PaneTerminal
       v-else-if="terminalId"

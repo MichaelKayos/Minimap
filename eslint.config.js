@@ -76,12 +76,19 @@ export const allowedModules = {
     tests: true,
     message: 'Das Agent SDK ist nur über ClaudeData erreichbar (src/main/adapters/claude-data).'
   },
-  tanstackAi: {
-    patterns: { regex: '^@tanstack/ai(?:-|/|$)' },
-    source: '^@tanstack\\x2fai(?:-|\\x2f|$)',
+  tanstackProvider: {
+    patterns: { regex: '^@tanstack/ai(?:-(?!vue$)|/)' },
+    source: '^@tanstack\\x2fai(?:-(?!vue$)|\\x2f)',
     allowed: ['src/main/adapters/tanstack-ai/**'],
     tests: true,
-    message: 'TanStack AI ist nur in seinem Adapter (src/main/adapters/tanstack-ai) erreichbar.'
+    message: 'TanStack AI für Anbieter bleibt hinter seinem Adapter.'
+  },
+  tanstackAi: {
+    patterns: { regex: '^@tanstack/ai(?:-vue)?$' },
+    source: '^@tanstack\\x2fai(?:-vue)?$',
+    allowed: ['src/main/adapters/tanstack-ai/**', 'src/renderer/src/composables/use-native-stream.ts'],
+    tests: true,
+    message: 'TanStack AI ist nur im Anbieter-Adapter und im Anzeigeadapter für native Sessions erreichbar.'
   },
   claudeFiles: {
     patterns: ['**/adapters/claude-data/*'],
