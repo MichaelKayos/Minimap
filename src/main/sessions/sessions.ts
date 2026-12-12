@@ -224,12 +224,22 @@ export function createSessions({
     return watchedActivity().whereabouts(sessionId)
   }
 
+  /** Die Leseansicht fragt bei jeder neuen Nachricht. Niemals den zwischengespeicherten Ordner verwenden. */
+  async function freshInfo(sessionId: SessionId): Promise<LocatedSession | undefined> {
+    const watched = await transcripts
+    if (watched && (await watched.canReadSingle(sessionId))) {
+      const info = await data.getSessionInfo(sessionId).catch(() => undefined)
+      if (info) return info
+    }
+    return (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
+  }
+
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
   async function cwdInEnvironment(
     environmentPath: AbsolutePath,
     sessionId: SessionId
   ): Promise<AbsolutePath | undefined> {
-    const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
+    const info = await freshInfo(sessionId)
     if (!info || (await isInboxSession(sessionId))) return undefined
     const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
     // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.

@@ -72,16 +72,19 @@ describe('Änderungen an den Dateien', () => {
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toEqual(metadata)
   })
 
-  it('zählt das Anhängen nur für die Datei, die die Session gerade hat', async () => {
+  it('gleicht bei mehreren Dateien je ID jede Änderung vollständig ab und behält die jüngste Datei', async () => {
     const { index, update } = await watched()
     const other = resolve(claudeDir, 'projects', 'anderes', 'abc.jsonl')
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
-    update(['anderes', 'abc.jsonl'], other, false, stats(10))
-    // Die Session hatte zuletzt die andere Datei; jetzt wieder diese.
-    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual(metadata)
-    // Eine Datei, die die Session nicht mehr hat, verschwindet: Sie bleibt bei ihrer.
-    expect(update(['anderes', 'abc.jsonl'], other, true)).toEqual(metadata)
+    const ambiguous = { kind: 'ambiguous', sessionId: sid('abc') }
+    expect(update(['anderes', 'abc.jsonl'], other, false, stats(30))).toEqual(ambiguous)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual(ambiguous)
+    expect(index.modifiedAt(sid('abc'))).toBe(30)
+    expect(update(['projekt', 'abc', 'archived.json'], transcript + '.mark', false, stats(1))).toEqual(ambiguous)
+    expect(update(['anderes', 'abc.jsonl'], other, true)).toEqual(ambiguous)
     expect(index.modifiedAt(sid('abc'))).toBe(20)
+    await index.summaryOf(sid('abc'))
+    expect(readTranscriptSummary).toHaveBeenCalledWith(transcript)
     expect(update(['projekt', 'abc.jsonl'], transcript, true)).toEqual({ kind: 'removed', sessionId: sid('abc') })
     expect(index.modifiedAt(sid('abc'))).toBeUndefined()
     await expect(index.historyOf(sid('abc'))).resolves.toEqual([])
