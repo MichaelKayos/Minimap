@@ -34,7 +34,8 @@ import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
-import { createSessions, sessionActions } from '../sessions'
+import type { NativeAgentProvider } from '../ports/native-agent-provider'
+import { createNativeSessions, createSessions, sessionActions } from '../sessions'
 import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
@@ -97,6 +98,7 @@ export interface AppParts {
   pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
+  nativeProvider(appFiles: AppFiles): NativeAgentProvider & Disposable
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
   windows(parts: WindowParts): AppWindows
   /** Das native Menü und die Kontextmenüs (Port `MenuHost`, technik/169). */
@@ -185,6 +187,7 @@ function build(
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
+  const nativeSessions = own(createNativeSessions(appData, own(parts.nativeProvider(appFiles))))
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
@@ -351,6 +354,7 @@ function build(
         pty,
         terminals,
         sessions: actions,
+        nativeSessions,
         windows: {
           showStartPage: windows.showStartWindow,
           showMenu: (page, point) => parts.menus.popupAppMenu(page, point)

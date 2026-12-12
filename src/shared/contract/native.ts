@@ -25,7 +25,14 @@ const events = v.pipe(
     })
   )
 )
-const history = v.array(v.strictObject({ commandId: identifier, prompt: nativeMessage.prompt, events }))
+const history = v.array(
+  v.strictObject({
+    commandId: identifier,
+    prompt: nativeMessage.prompt,
+    references: v.optional(nativeMessage.references),
+    events
+  })
+)
 export const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
 const current = reply(conversation)
 const accepted = reply(v.literal(true))

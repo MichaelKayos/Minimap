@@ -17,6 +17,7 @@ import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
 import { fakeClaudeData } from '@tests/fakes/claude-data'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '@src/main/ports/git-files'
+import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { fakeGitCli } from '@tests/fakes/git-cli'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
@@ -241,6 +242,7 @@ export function parts(id: PlatformId = 'linux') {
     gitCli: fakeGitCli(),
     setupShell: fakeSetupShell(),
     appData: createAppData,
+    nativeProvider: () => ({ ...fakeNativeProvider(), dispose: vi.fn() }),
     windows: fakeWindows,
     menus: fakeMenus(),
     menu: fakeMenu,

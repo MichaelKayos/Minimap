@@ -6,3 +6,4 @@ export { startNewSession, type NewSessionDependencies, type RunInTerminal, type 
 export { resumeSession, type ResumeDependencies } from './resume'
 export { historyInEnvironment } from './session-history'
 export { createSessions, type Sessions } from './sessions'
+export { createNativeSessions, type NativeSessions } from './native-sessions'

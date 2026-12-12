@@ -50,7 +50,9 @@ export const nativeCapabilities = v.strictObject({
   version: identifier,
   models: v.array(model),
   profiles: v.array(profile),
-  features: v.record(feature, v.picklist(['confirmed', 'unconfirmed', 'unsupported']))
+  features: v.partial(
+    v.strictObject(v.entriesFromList(feature.options, v.picklist(['confirmed', 'unconfirmed', 'unsupported'])))
+  )
 })
 export type NativeCapabilities = v.InferOutput<typeof nativeCapabilities>
 
