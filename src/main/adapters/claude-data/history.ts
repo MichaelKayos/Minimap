@@ -2,7 +2,7 @@
  * Der Verlauf einer Session für die Leseansicht: ihre Nachrichten, dazwischen
  * Werkzeug-Aufrufe und Subagents als Zeilen mit Namen.
  */
-import { readFile } from 'node:fs/promises'
+import { readFile, type FileHandle } from 'node:fs/promises'
 import type { HistoryEntry } from '../../../shared/session'
 import { asTyped, MARKERS, messageLine, textOf, type Json } from '../../../shared/claude-data/transcript-lines'
 import { isRecord } from '../../../shared/util/as-object'
@@ -48,7 +48,7 @@ function assistantEntry(block: unknown): HistoryEntry | undefined {
 }
 
 /** Liest den Verlauf aus einer Datei. Ist sie nicht lesbar, ist er leer. */
-export async function readHistoryFile(file: string): Promise<HistoryEntry[]> {
+export async function readHistoryFile(file: string | FileHandle): Promise<HistoryEntry[]> {
   try {
     return readHistory(await readFile(file, 'utf8'))
   } catch {

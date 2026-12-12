@@ -188,6 +188,48 @@ describe('Agent SDK gegen das Fixture-Home', () => {
     }
   })
 
+  it('gibt auch bei Freigabe der älteren SDK-Zeile niemals den Verlauf der jüngeren Sidechain zurück', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const id = sid(sessionId)
+    const source = inHome(file)
+    const duplicate = join(home, 'projects', 'andere', sessionId + '.jsonl')
+    const original = readFileSync(source, 'utf8')
+    const foreign = original
+      .replaceAll('"isSidechain":false', '"isSidechain":true')
+      .replaceAll('/home/alice/code/shop', '/fremd')
+    const index = await data.watchTranscripts(() => {})
+    try {
+      expect(await index.historyOf(id)).not.toEqual([])
+      cpSync(source, duplicate)
+      writeFileSync(duplicate, foreign)
+      utimesSync(duplicate, new Date('2030-01-01'), new Date('2030-01-01'))
+      expect((await data.listSessions()).find((row) => row.sessionId === id)?.cwd).toBe('/home/alice/code/shop')
+      expect(await index.historyOf(id)).toEqual([])
+      const duplicateIndex = await data.watchTranscripts(() => {})
+      try {
+        expect(await duplicateIndex.historyOf(id)).toEqual([])
+        expect(await duplicateIndex.summaryOf(id)).toEqual({})
+      } finally {
+        duplicateIndex.close()
+      }
+      rmSync(duplicate)
+      expect(
+        await index.historyOf(id, async () => {
+          cpSync(source, duplicate)
+        })
+      ).toEqual([])
+      rmSync(duplicate)
+      expect(
+        await index.historyOf(id, async () => {
+          writeFileSync(source, foreign)
+        })
+      ).toEqual([])
+    } finally {
+      index.close()
+    }
+  })
+
   // Der Projektordner der Fixture kodiert einen POSIX-Pfad. Unter Windows
   // kodierte das SDK den Arbeitsordner mit Laufwerk und fände ihn nicht.
   it.skipIf(process.platform === 'win32')('Umbenennen hängt genau eine Zeile ans Transkript', async () => {

@@ -97,7 +97,7 @@ export interface TranscriptIndex {
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: SessionId[]): SessionId[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  historyOf(sessionId: SessionId): Promise<HistoryEntry[]>
+  historyOf(sessionId: SessionId, authorize?: () => Promise<void>): Promise<HistoryEntry[]>
   /**
    * Die kurze ID des Jobs von `claude --bg`, den das Transkript am Anfang nennt.
    * Fehlt bei Sessions außerhalb eines Jobs und in der ersten Runde eines Jobs,

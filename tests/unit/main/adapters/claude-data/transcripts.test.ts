@@ -72,14 +72,14 @@ describe('Änderungen an den Dateien', () => {
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toEqual(metadata)
   })
 
-  it('gleicht bei mehreren Dateien je ID jede Änderung vollständig ab und behält die jüngste Datei', async () => {
+  it('gleicht bei mehreren Dateien je ID jede Änderung vollständig ab und liest nur eindeutige Dateien', async () => {
     const { index, update } = await watched()
     const other = resolve(claudeDir, 'projects', 'anderes', 'abc.jsonl')
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
     const ambiguous = { kind: 'ambiguous', sessionId: sid('abc') }
     expect(update(['anderes', 'abc.jsonl'], other, false, stats(30))).toEqual(ambiguous)
     expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toEqual(ambiguous)
-    expect(index.modifiedAt(sid('abc'))).toBe(30)
+    expect(index.modifiedAt(sid('abc'))).toBeUndefined()
     expect(update(['projekt', 'abc', 'archived.json'], transcript + '.mark', false, stats(1))).toEqual(ambiguous)
     expect(update(['anderes', 'abc.jsonl'], other, true)).toEqual(ambiguous)
     expect(index.modifiedAt(sid('abc'))).toBe(20)
@@ -91,20 +91,15 @@ describe('Änderungen an den Dateien', () => {
     expect(readHistoryFile).not.toHaveBeenCalled()
   })
 
-  it('liest Zusammenfassung und Verlauf nach jeder Änderung neu', async () => {
+  it('liest die Zusammenfassung nach jeder Änderung neu', async () => {
     const { index, update } = await watched()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
     await index.summaryOf(sid('abc'))
     await index.summaryOf(sid('abc'))
-    await index.historyOf(sid('abc'))
-    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledOnce()
-    expect(readHistoryFile).toHaveBeenCalledOnce()
     update(['projekt', 'abc.jsonl'], transcript, false, stats(20))
     await index.summaryOf(sid('abc'))
-    await index.historyOf(sid('abc'))
     expect(readTranscriptSummary).toHaveBeenCalledTimes(2)
-    expect(readHistoryFile).toHaveBeenCalledTimes(2)
   })
 
   it('meldet Archiv-Marke und Dateien der Subagents', async () => {

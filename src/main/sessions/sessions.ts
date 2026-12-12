@@ -272,8 +272,8 @@ export function createSessions({
     watchedActivity().forgetLocation(sessionId)
   }
 
-  async function sessionHistory(sessionId: SessionId): Promise<HistoryEntry[]> {
-    return (await watchedTranscripts()).historyOf(sessionId)
+  async function sessionHistory(...args: Parameters<TranscriptIndex['historyOf']>): Promise<HistoryEntry[]> {
+    return (await watchedTranscripts()).historyOf(...args)
   }
 
   async function environmentSessions(
