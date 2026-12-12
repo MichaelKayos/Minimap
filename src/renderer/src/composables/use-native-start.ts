@@ -42,6 +42,21 @@ export function useNativeStart(initialFolder: string | undefined) {
         return labels.checking
     }
   })
+  async function loadChoices(current: number) {
+    const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
+    if (current !== generation) return
+    if ('reason' in available || 'reason' in locations || !available.value.profiles.includes('read-only')) {
+      connection.value = 'unavailable'
+      return
+    }
+    models.value = available.value.models.map((item) => item.id)
+    folders.value = locations.value
+    if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
+    const selected = folders.value.find((item) => item.key === folder.value || item.path === initialFolder)
+    folder.value = selected?.key ?? folders.value[0]?.key ?? ''
+    connection.value = folder.value && model.value ? 'ready' : 'unavailable'
+  }
+
   async function check(method: 'connection' | 'signIn' | 'cancelSignIn' = 'connection') {
     const current = ++generation
     error.value = ''
@@ -53,18 +68,7 @@ export function useNativeStart(initialFolder: string | undefined) {
         connection.value = answer.state
         return
       }
-      const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
-      if (current !== generation) return
-      if ('reason' in available || 'reason' in locations || !available.value.profiles.includes('read-only')) {
-        connection.value = 'unavailable'
-        return
-      }
-      models.value = available.value.models.map((item) => item.id)
-      folders.value = locations.value
-      if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
-      const selected = folders.value.find((item) => item.key === folder.value || item.path === initialFolder)
-      folder.value = selected?.key ?? folders.value[0]?.key ?? ''
-      connection.value = folder.value && model.value ? 'ready' : 'unavailable'
+      await loadChoices(current)
     } catch {
       if (generation === current) connection.value = 'unavailable'
     }
