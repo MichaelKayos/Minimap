@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 03: Vertrag und Zustandsmodell für native Agenten-Sessions
 
 **What to build:** Einen typisierten Anbieter-Port, einen IPC-Vertrag und ein mit Fakes prüfbares Zustandsmodell für native Sessions aus den Spike-Befunden ableiten. Die bestehenden Verträge für Terminal-Sessions und den Agenten-Posteingang bleiben verfügbar.
@@ -23,3 +27,4 @@ Die Zuständigkeiten und Grenzen stehen in [spec.md](../spec.md#vertrag-und-fäh
 ## Comments
 
 - Der anbieterneutrale Zustandskern mit geprüften Snapshots und Ereignissen ist begonnen. Offene Anfragen bleiben bis zur passenden Auflösung erhalten. Ein endgültiger Verbindungsverlust lässt das Ergebnis eines aktiven Laufs offen. Anbieter-Port, IPC-Anbindung und Fake folgen separat.
+- 5626e915, a473b759, 7d554043, 7a5fdc35: gebaut in Welle 1, Prüfung am Ende.
