@@ -4,6 +4,7 @@ import * as v from 'valibot'
 import repair from '../../fixtures/native-review/repair.json'
 import { nativeReview, comparedLines } from '../../src/shared/sessions/native-review'
 import { native, conversation } from '../../src/shared/contract/native'
+import { filledEntry } from '../../src/shared/contract/values'
 import { clipboard } from '../../src/shared/contract/clipboard'
 import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
 import NativeChat from '../../src/renderer/src/components/sessions/NativeChat.vue'
@@ -99,12 +100,16 @@ export function showNativeChat(fake: FakeTransport) {
     )
   }
   fake.answer(native.snapshot, () => ({ value }))
+  fake.answer(native.files, () => ({
+    value: v.parse(v.array(filledEntry), ['src/main.ts', 'src/index.ts', 'README.md'])
+  }))
+  fake.answer(native.skills, () => ({ value: ['review', 'commit'] }))
   fake.answer(native.capabilities, () => ({
     value: {
       version: '1',
       models: [{ id: 'demo', efforts: [], defaultEffort: null }],
       profiles: ['read-only'],
-      features: { stream: 'confirmed' }
+      features: { stream: 'confirmed', references: 'confirmed', skills: 'confirmed', attachments: 'confirmed' }
     }
   }))
   fake.answer(native.start, ({ prompt }) => {
