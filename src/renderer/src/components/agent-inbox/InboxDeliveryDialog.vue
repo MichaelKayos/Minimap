@@ -143,16 +143,11 @@ async function act(row: Delivery, action: DeliveryControl['action']): Promise<vo
   width: min(760px, calc(100vw - 24px));
 }
 
-.subtitle,
 .file strong,
 .reason,
 th[scope='col'] {
   color: var(--muted);
   font-size: var(--text-s);
-}
-
-.subtitle {
-  margin: 4px 0 0;
 }
 
 .table-wrap {

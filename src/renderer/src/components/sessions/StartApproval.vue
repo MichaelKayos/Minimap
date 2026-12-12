@@ -17,7 +17,7 @@ const t = useMessages()
 <template>
   <div class="approval">
     <pre class="commands">{{ commands }}</pre>
-    <div class="actions">
+    <div class="actions control-row">
       <button type="button" class="button" @click="emit('anyway')">{{ t.start.steps.withoutSetup }}</button>
       <button type="button" class="button primary" @click="emit('run')">{{ t.start.steps.runSetup }}</button>
     </div>
@@ -43,11 +43,5 @@ const t = useMessages()
   font: var(--text-s) / 1.5 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 </style>

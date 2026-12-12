@@ -112,7 +112,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         @toggle="(status) => emit('toggle', status)"
         @show-all="emit('showAll')"
       />
-      <div class="view-switch" role="group" :aria-label="t.environment.view.sessionsLayout.label">
+      <div class="view-switch segmented" role="group" :aria-label="t.environment.view.sessionsLayout.label">
         <button type="button" :aria-pressed="!tableMode" @click="settings.set('sessionsLayout', 'cards')">
           <AppIcon name="cards" class="small" /> {{ t.environment.view.sessionsLayout.cards }}
         </button>
@@ -146,53 +146,19 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   border: 0;
 }
 
+/* Karten oder Tabelle: `.segmented` in styles/buttons.css. */
 .view-switch {
-  display: flex;
-  gap: 2px;
   margin-inline-start: auto;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--inset);
 }
 
 .view-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
   font-size: var(--text-s);
   font-weight: 600;
-  cursor: pointer;
-}
-
-.view-switch button:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.view-switch button[aria-pressed='true'] {
-  border-color: var(--line-accent);
-  background: var(--selected);
-  color: var(--text);
 }
 
 @container (max-width: 480px) {
   .view-switch {
     margin-inline-start: 0;
-  }
-}
-
-@media (forced-colors: active) {
-  .view-switch button[aria-pressed='true'] {
-    border-color: Highlight;
-    color: Highlight;
   }
 }
 

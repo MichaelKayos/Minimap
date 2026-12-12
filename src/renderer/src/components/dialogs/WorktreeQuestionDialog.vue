@@ -46,7 +46,7 @@ const titleId = useId()
     </header>
     <slot />
     <p v-if="detail" class="detail" :class="{ failure, waiting }" :role="failure ? 'alert' : 'status'">
-      <span v-if="waiting" class="spinner" aria-hidden="true"></span>{{ detail }}
+      <span v-if="waiting" class="spinner small" aria-hidden="true"></span>{{ detail }}
     </p>
     <div class="actions">
       <button type="button" class="button quiet cancel" autofocus :disabled="running" @click="close">
@@ -69,12 +69,5 @@ const titleId = useId()
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 </style>

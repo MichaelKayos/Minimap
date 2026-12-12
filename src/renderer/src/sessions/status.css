@@ -27,6 +27,13 @@
   background: var(--status-color, var(--muted));
 }
 
+/* Punkt und Wort zusammen, etwa „● braucht dich“ in einer Zeile mit Angaben. */
+.status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /*
  * Der Punkt einer laufenden Session pulsiert, alle im selben Takt (`pulse-sync.ts`).
  * Nur Deckkraft, damit Chromium nichts neu anordnet.

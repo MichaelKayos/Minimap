@@ -58,7 +58,7 @@ function open(row: FileRow): void {
 <template>
   <div class="worktree-details">
     <p v-if="!read || read.kind === 'reading'" class="reading" role="status">
-      <span class="spinner" aria-hidden="true"></span>{{ words.reading }}
+      <span class="spinner small" aria-hidden="true"></span>{{ words.reading }}
     </p>
     <p v-else-if="read.kind === 'failed'" class="failed" role="alert">{{ words.failed[read.reason] }}</p>
     <template v-else-if="details">
@@ -90,13 +90,6 @@ function open(row: FileRow): void {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
-.spinner {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
 }
 
 .failed {

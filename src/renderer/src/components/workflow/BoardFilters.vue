@@ -41,7 +41,7 @@ defineExpose({ focus: () => search.value?.focus() })
     <label v-if="archived" class="toggle"
       ><input v-model="navigation.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label
     >
-    <div class="layout" role="group" :aria-label="t.workflow.board.layout">
+    <div class="layout segmented" role="group" :aria-label="t.workflow.board.layout">
       <button type="button" :aria-pressed="navigation.layout === 'board'" @click="navigation.setLayout('board')">
         <AppIcon name="board" class="small" /> {{ t.workflow.board.layoutBoard }}
       </button>
@@ -109,42 +109,15 @@ defineExpose({ focus: () => search.value?.focus() })
   outline-offset: 2px;
 }
 
-/* Board oder Liste: ein Segmentschalter wie eine Rille, der gewählte Teil hebt sich ab. */
+/* Board oder Liste: `.segmented` in styles/buttons.css. */
 .layout {
-  display: flex;
   flex-shrink: 0;
-  gap: 2px;
   margin-left: auto;
-  padding: 2px;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
 }
 
 .layout button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
   padding: 0 12px 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
   font-size: var(--text-m);
-  cursor: pointer;
-}
-
-.layout button:hover:not([aria-pressed='true']) {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.layout button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--selected);
-  border-color: var(--line-accent);
 }
 
 .layout button:focus-visible {
