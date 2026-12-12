@@ -31,6 +31,8 @@ One accent on structure, the rest is ink on paper. Tokens live on `:root`; dark 
 | `--tint` | `#f6f6f4` | `#1a1d21` | Table row hover, `pre` background |
 | `--sel` | `#f3d3d6` | `#5a2a2f` | `::selection` |
 
+**Chart ramp.** The overview's bars use an ordinal ink ramp, one hue, darker = stronger: `--v1` `#16181b` / `#e8e9eb`, `--v2` `#5d636c` / `#a0a6ae`, `--v3` `#9aa0a8` / `#656b73` (light / dark), checked with the dataviz validator in `--ordinal` mode against `#fff` and `#131518`. Two states carry texture as a second channel: "missing or n/a" is an outlined paper segment, "unknown" a dashed `--v2` outline, echoing the dashed circle of its state mark. No other colour enters a chart.
+
 Outside the tokens: the sheet scrim `rgba(14,15,17,.42)` (both modes) and the print page-footer grey `#5d636c` (paged-media margin boxes).
 
 **The Timetable Red Rule.** Red marks structure and navigation only: table numbers (margin rail, tab rail, footer run ID, sheet title ID), the masthead run label, the active tab underline, route lines and stops, link underlines, sort chevrons, findings counters, the `+`/`−` of collapsible reports, focus rings and `accent-color`. Red never fills a status, a severity, a priority or a bar; it never carries meaning about the content.
@@ -106,6 +108,8 @@ Seven SVG symbols in `SYMBOLS` (16×16 viewBox, 1.5 stroke, `currentColor`, rend
 
 **Margin rail.** The numbered table head in the margin column, sticky while its section scrolls: red number, name, labelled counts.
 
+**Overview ("Auf einen Blick").** First block of table 01, full body width, above the decisions. A row of four figures (narrow 28px proportional numerals above a soft label, split by 1px rules), each a link to its table; then a 2px ink rule and four panels in a ruled grid (4 columns, 2 below 1280px, 1 below 760px). Each panel: narrow caps title with an "open table" link, then rows of name, figure and an 8px bar with 2px paper gaps, square ends. Panels: gaps and opportunities per priority class (ink and light ramp step, scaled to the largest class; a row opens the gap or opportunity table filtered to that class through `data-chip`), capability states of the product and each competitor (100% bars in five states, figure `available / total`, row links to the competitor sheet), user problems by severity, evidence by class (filtered link) with a confidence bar under a hair rule. Every segment has a `title` with word and count, every row an `aria-label`; the tables below are the table view. It is a reading aid, not a dashboard: no tiles, no fills behind panels, no colour beyond the chart ramp.
+
 **Notice with route.** The 01 row for each proposed decision: ID, question, and beneath it the route, a line of stops from decision to recommendation, gaps/opportunities and up to two evidence notes. The origin is a filled red dot; each following stop is a red ring with a soft narrow ID, joined by 20px red bars. A stop that is not in the report renders as a dotted soft ID without a link. The route repeats at the head of decision, recommendation and backlog sheets.
 
 **Ruled tables.** `table.t`: 2px ink top rule, 1px ink under the head, hair rules between rows and a `--rule` line after every 5th row for scanning. ID cells are narrow bold links with the red underline. Heads sort on click or Enter/Space with a red SVG chevron (mask image) and `aria-sort`; cells carry `data-s` sort keys for levels and priorities. Above each table a tools row: search field, group chips (pressed chip inverts to ink), live count `n / total`. The capability matrix keeps competitor names in its sticky head.
@@ -130,7 +134,7 @@ Seven SVG symbols in `SYMBOLS` (16×16 viewBox, 1.5 stroke, `currentColor`, rend
 - **Do** put every state through `word()` so it gets its mark and its word.
 - **Do** use the token variables; a new colour needs a light and a dark value.
 - **Do** keep labels in the catalogue (`LABELS`, `WORDS_DE`, `FIELDS`) for both languages.
-- **Don't** add cards, tiles, KPI blocks, shadows, rounded corners or filled panels.
+- **Don't** add cards, tiles, KPI blocks, shadows, rounded corners or filled panels. The overview's figure row is the one place for large numbers; keep it to four, each linked.
 - **Don't** use red, or any colour, for status, severity or priority; red stays on structure.
 - **Don't** use Unicode glyphs or emoji as icons or arrows; draw an SVG symbol or use a rule.
 - **Don't** put a mark without its word, or a decorative tracked-caps line above a heading.

@@ -8,15 +8,17 @@ Lessons from the first real baseline run, and a reader's page for every run.
 
 ### Added
 
-- SOP step 27 **HTML report**: `scripts/build-html-report.py` renders a finished run and the KB it leaves as one self-contained page `html/<RUN>.html`, set like a printed timetable: the decisions awaiting the product owner first, each with its route through recommendation, gap and evidence, then numbered tables, a detail sheet for every note and a register. Offline (embedded Archivo fonts under SIL OFL in `scripts/fonts/`, Content-Security-Policy), all note text escaped, status always written as a word, light and dark, printable; `--lang en|de`. Documented in [knowledge-management §13](references/knowledge-management.md#13-html-report).
+- SOP step 27 **HTML report**: `scripts/build-html-report.py` renders a finished run and the KB it leaves as one self-contained page `html/<RUN>.html`, set like a printed timetable: an overview of figures and small charts first (every part links into its table), then the decisions awaiting the product owner, each with its route through recommendation, gap and evidence, then numbered tables, a detail sheet for every note and a register. Offline (embedded Archivo fonts under SIL OFL in `scripts/fonts/`, Content-Security-Policy), all note text escaped, status always written as a word, light and dark, printable; `--lang en|de`. Documented in [knowledge-management §13](references/knowledge-management.md#13-html-report).
 - Validator codes `RUN_HTML_MISSING` (a run at step 28 without its page) and `RUN_STEP_LEGACY` (warning for runs finished at step 27 under the earlier procedure); builder code `HTML_RUN_MISSING`.
 - `origin_key` rule 8: files of the own repository are keyed `repo:<path>`, so two perspectives reading one file make one evidence note.
+- `scripts/staging-digest.py`: the lead's digest before step 11 (findings, the same entity from several perspectives, evidence grouped by canonical `origin_key`, origins that already have an evidence note, repository files not keyed `repo:<path>`); shared parsing in `scripts/cpi_staging.py`.
+- Validator warnings `RES_REPO_ORIGIN` (repository file not keyed `repo:<path>`, or keyed with a commit) and `RUN_LEAD_CHANGE` (merge map changes a perspective's confidence or kind without `lead: ..., cause: ...`).
 
 ### Changed
 
 - The procedure has 28 steps; the final summary moves to step 28, sets `current_step: 28` and names the HTML report. Finished runs at `current_step: 27` still validate, with a warning.
 - Step 8: perspectives may read the baseline note when the KB sits inside the product repository; only the rest of the KB folder is forbidden by name.
-- Lead context: a digest of all staging files (findings and evidence grouped by `origin_key`) before step 11.
+- Lead context: run `staging-digest.py` before step 11 and merge from the digest.
 - Step 11: a lead change to a perspective's value carries its cause in the merge map; minted IDs are final, and follow-up evidence (step 15) takes the next free numbers.
 - Steps 16 to 23: provisional IDs are replaced by stable IDs while writing notes and reports.
 - The example knowledge base ends both runs at step 28 and includes their HTML pages.

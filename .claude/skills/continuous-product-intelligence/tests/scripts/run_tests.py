@@ -1077,6 +1077,8 @@ class HtmlReport(KBTestCase):
         for nid in ENTITIES:
             self.assertIn('id="%s"' % nid, page)
         self.assertIn('href="#GAP-0001"', page)
+        self.assertIn('class="vgrid"', page)  # overview at the top
+        self.assertIn('data-chip="g-gap:', page)
         self.assertPasses(self.research())
 
     def test_note_text_is_escaped(self):
@@ -1104,6 +1106,75 @@ class HtmlReport(KBTestCase):
         self.assertEqual(code, 1)
         self.assertIn("ERROR HTML_RUN_MISSING", out)
         self.assertEqual(call("build-html-report.py", self.kb, "--run", "bad")[0], 2)
+
+
+class StagingChecks(KBTestCase):
+    """RES_REPO_ORIGIN, RUN_LEAD_CHANGE and staging-digest.py."""
+
+    def set_origin(self, url, key):
+        self.edit(self.path_of("EV-0001"), "source_url: https://example.com/forum/1", "source_url: %s" % url)
+        self.edit(self.path_of("EV-0001"), "origin_key: https://example.com/forum/1", "origin_key: %s" % key)
+
+    def test_repo_file_keyed_by_url_warns(self):
+        url = "https://example.com/tallyboard/blob/main/src/app.ts"
+        self.set_origin(url, url)
+        result = self.research()
+        self.assertPasses(result, "RES_REPO_ORIGIN")
+        self.assertIn("repo:src/app.ts", result[1])
+
+    def test_repo_key_with_commit_warns_and_clean_key_passes(self):
+        self.set_origin("https://example.com/tallyboard/blob/main/src/app.ts", "repo:src/app.ts@abc1234")
+        self.assertPasses(self.research(), "RES_REPO_ORIGIN")
+        self.edit(self.path_of("EV-0001"), "repo:src/app.ts@abc1234", "repo:src/app.ts")
+        self.assertNotIn("RES_REPO_ORIGIN", self.research()[1])
+
+    def test_issue_page_of_own_repo_is_not_a_file(self):
+        url = "https://example.com/tallyboard/issues/12"
+        self.set_origin(url, url)
+        self.assertNotIn("RES_REPO_ORIGIN", self.research()[1])
+
+    def staging_finding(self, confidence):
+        path = self.kb / "runs" / R1 / "staging" / ("STG-%s-voc.md" % R1)
+        self.edit(path, "### VOC-F001 Example\n", "### VOC-F001 Example\n- kind: user-problem\n- confidence: %s\n" % confidence)
+
+    def merge_line(self, line):
+        write(self.manifest(), c.read_text(self.manifest()) + "\n## Merge map\n\n%s\n" % line)
+
+    def test_unrecorded_lead_change_warns(self):
+        self.staging_finding("medium")
+        self.merge_line("- VOC-F001 -> UP-0001 (existing) | kind user-problem | evidence EV-0001 | confidence high")
+        self.assertPasses(self.research(), "RUN_LEAD_CHANGE")
+
+    def test_recorded_lead_change_passes(self):
+        self.staging_finding("medium")
+        self.merge_line("- VOC-F001 -> UP-0001 (existing) | kind user-problem | evidence EV-0001 | confidence high"
+                        " | lead: confidence medium -> high, cause: second origin_key EV-0002")
+        self.assertNotIn("RUN_LEAD_CHANGE", self.research()[1])
+
+    def test_lead_change_without_cause_warns(self):
+        self.staging_finding("medium")
+        self.merge_line("- VOC-F001 -> UP-0001 (existing) | confidence high | lead: confidence medium -> high")
+        self.assertPasses(self.research(), "RUN_LEAD_CHANGE")
+
+    def test_digest_groups_origins_and_flags_repo_files(self):
+        folder = self.kb / "runs" / R1 / "staging"
+        for agent, url in (("voc", "https://www.Example.com/post/?utm_source=x"), ("market", "https://example.com/post")):
+            self.edit(folder / ("STG-%s-%s.md" % (R1, agent)), "## Findings",
+                      "## Evidence candidates\n### %s-E001\n- title: Post\n- source_url: %s\n- origin_key: %s\n\n## Findings"
+                      % (agent.upper(), url, url))
+        self.edit(folder / ("STG-%s-ux.md" % R1), "## Findings",
+                  "## Evidence candidates\n### UX-E001\n- source_url: https://example.com/tallyboard/blob/main/README.md\n"
+                  "- source_type: internal-doc\n- origin_key: observation:product:readme\n\n## Findings")
+        code, out, err = call("staging-digest.py", self.kb, "--run", R1)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("| https://example.com/post | MARKET-E001 Post, VOC-E001 Post | yes |", out)
+        self.assertIn("UX-E001: observation:product:readme -> repo:README.md", out)
+        self.assertIn("| VOC-F001 |", out)
+
+    def test_digest_without_staging_exits_1(self):
+        code, out, err = call("staging-digest.py", self.kb, "--run", "RUN-20261231-09")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR DIGEST_NO_STAGING", out)
 
 
 class SelfCheck(unittest.TestCase):

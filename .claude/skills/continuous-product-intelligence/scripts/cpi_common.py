@@ -1656,9 +1656,15 @@ def collect_research_issues(kb: Path, registry: dict, run: Optional[str], today:
         issues.extend(validate_note_frontmatter(note, registry))
     issues.extend(validate_references(notes, registry, kb))
     issues.extend(validate_entities(notes, registry, today, freshness_days))
+    import cpi_staging  # staging and merge-map checks; imported here because it imports this module
+    issues.extend(cpi_staging.check_repo_origins(notes))
     run = run or latest_run(kb)
     if run:
         issues.extend(validate_run(kb, notes, registry, run))
+        manifest = next((n for n in notes if n.type == "research-run" and n.stem == run), None)
+        step = manifest.get("current_step") if manifest else None
+        if manifest is not None and isinstance(step, str) and step.isdigit() and int(step) >= 11:
+            issues.extend(cpi_staging.check_lead_changes(kb, run, manifest))
     else:
         issues.append(Issue(posix(kb / "runs"), 1, "WARN", "RUN_NONE", "no run folder found; run-level checks skipped"))
     return issues

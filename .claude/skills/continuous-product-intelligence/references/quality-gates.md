@@ -89,7 +89,7 @@ The 19 gates a run must pass before it counts as `completed`. They are evaluated
 ## QG-08: Findings deduplicated
 
 - **Checks:** no two open notes describe the same entity; repeated reports of one original statement count once.
-- **How:** script: `RES_DUPLICATE_ORIGIN` (warning: two evidence notes share an `origin_key` without `duplicate_of`), `RES_INDEPENDENT_SOURCES` (warning: `independent_sources` exceeds the distinct origins of its evidence), `REF_TARGET_MISSING`, `REF_SUPERSEDED_STATUS`. Manual: group evidence by `origin_key` and confirm `independent_sources` counts distinct origins; scan titles of open `UP`, `FR`, `GAP`, `OPP`, `CMP` for near-duplicates (same subject, overlapping evidence).
+- **How:** script: `RES_DUPLICATE_ORIGIN` (warning: two evidence notes share an `origin_key` without `duplicate_of`), `RES_REPO_ORIGIN` (warning: a file of the own repository not keyed `repo:<path>`, or keyed with a commit), `RES_INDEPENDENT_SOURCES` (warning: `independent_sources` exceeds the distinct origins of its evidence), `REF_TARGET_MISSING`, `REF_SUPERSEDED_STATUS`. Manual: group evidence by `origin_key` and confirm `independent_sources` counts distinct origins; scan titles of open `UP`, `FR`, `GAP`, `OPP`, `CMP` for near-duplicates (same subject, overlapping evidence).
 - **Pass:** no unmerged duplicate; counts match.
 - **Typical failures:** the same complaint from two perspectives as two problems; one blog post quoted by five aggregators counted as five sources.
 - **Correction:** merge (`status: superseded`, `superseded_by`), recount.
@@ -116,7 +116,7 @@ The 19 gates a run must pass before it counts as `completed`. They are evaluated
 ## QG-11: Uncertainty explicit
 
 - **Checks:** every entity has a `confidence` per the anchors of [`evidence-policy.md`](evidence-policy.md); unknown values are `unknown`, not guessed; reports carry statement tags and a limitations section; a run with `execution: sequential-disclosed` or `mixed` discloses it in the quality report; sources with embedded instructions are listed and their evaluative claims capped.
-- **How:** script: `FM_ENUM`, `FM_MISSING_FIELD`, `FM_EMPTY_VALUE` (empty instead of `unknown`), `RUN_SEQUENTIAL_UNDISCLOSED` (the quality report of a sequential or mixed run lacks the token `sequential-disclosed`). Manual: sample statements; confidence matches the anchors and ceilings (e.g. `high` needs independent verified sources; comparative and embedded-instruction sources cap at `low`).
+- **How:** script: `FM_ENUM`, `FM_MISSING_FIELD`, `FM_EMPTY_VALUE` (empty instead of `unknown`), `RUN_SEQUENTIAL_UNDISCLOSED` (the quality report of a sequential or mixed run lacks the token `sequential-disclosed`), `RUN_LEAD_CHANGE` (warning: the merge map changes a perspective's confidence or kind without `lead: ..., cause: ...`). Manual: sample statements; confidence matches the anchors and ceilings (e.g. `high` needs independent verified sources; comparative and embedded-instruction sources cap at `low`).
 - **Pass:** no sampled overclaim; limitations section present in research and quality reports.
 - **Typical failures:** everything `medium`; empty fields instead of `unknown`.
 - **Correction:** re-grade confidence against the anchors.

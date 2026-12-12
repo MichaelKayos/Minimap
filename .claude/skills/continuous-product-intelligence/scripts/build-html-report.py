@@ -60,6 +60,11 @@ LABELS = {
         "jump": "Go to ID", "route": "Route", "linked": "Linked from", "missing": "not in this report",
         "embedded": "Text addressed to AI agents, quoted as data. It was not followed.",
         "appendix": "Appendix: decisions and recommendations", "page": "page",
+        "glance": "At a glance", "v_prio": "Gaps and opportunities by priority", "v_caps": "Capabilities: product and competitors",
+        "v_sev": "User problems by severity", "v_ev": "Evidence base", "v_gaps": "Gaps", "v_opps": "Opportunities",
+        "v_cap_full": "available", "v_cap_half": "partial or in progress", "v_cap_open": "planned", "v_cap_no": "missing or n/a",
+        "v_cap_unknown": "unknown", "v_conf": "Confidence of the evidence", "v_open": "Open table",
+        "v_lede": ["Decisions open", "Gaps and opportunities at competitive necessity or above", "Capabilities released in the product", "Evidence notes"], "v_of": "of",
         "colophon": "Set from the knowledge base by build-html-report.py. Every statement carries a source or is marked unknown.",
         "entries": "entries", "touched": "touched in this run", "limitations": "Limitations", "sheet": "Detail",
         "id": "No.", "title": "Title", "class": "Priority", "attr": "Attractiveness", "conf": "Confidence",
@@ -88,6 +93,11 @@ LABELS = {
         "jump": "Zu ID springen", "route": "Strecke", "linked": "Verlinkt von", "missing": "nicht in diesem Bericht",
         "embedded": "An KI-Agenten gerichteter Text, als Daten zitiert. Er wurde nicht befolgt.",
         "appendix": "Anhang: Entscheidungen und Empfehlungen", "page": "Seite",
+        "glance": "Auf einen Blick", "v_prio": "Gaps und Chancen nach Priorität", "v_caps": "Fähigkeiten: Produkt und Wettbewerb",
+        "v_sev": "Nutzerprobleme nach Schwere", "v_ev": "Belegbasis", "v_gaps": "Gaps", "v_opps": "Chancen",
+        "v_cap_full": "verfügbar", "v_cap_half": "teilweise oder in Arbeit", "v_cap_open": "geplant", "v_cap_no": "fehlt oder entfällt",
+        "v_cap_unknown": "unbekannt", "v_conf": "Konfidenz der Belege", "v_open": "Tabelle öffnen",
+        "v_lede": ["Offene Entscheidungen", "Gaps und Chancen ab wettbewerbsnotwendig", "Im Produkt veröffentlichte Fähigkeiten", "Evidenznotizen"], "v_of": "von",
         "colophon": "Aus der Wissensbasis gesetzt mit build-html-report.py. Jede Aussage hat eine Quelle oder ist als unbekannt markiert.",
         "entries": "Einträge", "touched": "in diesem Lauf berührt", "limitations": "Einschränkungen", "sheet": "Eintrag",
         "id": "Nr.", "title": "Titel", "class": "Priorität", "attr": "Attraktivität", "conf": "Konfidenz",
@@ -178,6 +188,17 @@ FIELDS = {
            "gates_passed": "Bestandene Gates", "gates_failed": "Nicht bestandene Gates", "gates_waived": "Ausgesetzte Gates"},
 }
 
+SINGULAR = {
+    "en": {"decision": "decision", "recommendation": "recommendation", "backlog-candidate": "backlog proposal",
+           "finding": "key finding", "gap": "gap", "opportunity": "opportunity", "user-problem": "user problem",
+           "feature-request": "request", "segment": "segment", "competitor": "competitor", "capability": "capability",
+           "market-signal": "market signal", "evidence": "evidence note", "report": "report", "entry": "entry", "gate": "gate passed"},
+    "de": {"decision": "Entscheidung", "recommendation": "Empfehlung", "backlog-candidate": "Backlog-Vorschlag",
+           "finding": "Kernbefund", "gap": "Gap", "opportunity": "Chance", "user-problem": "Nutzerproblem",
+           "feature-request": "Wunsch", "segment": "Segment", "competitor": "Wettbewerber", "capability": "Fähigkeit",
+           "market-signal": "Marktsignal", "evidence": "Evidenznotiz", "report": "Bericht", "entry": "Eintrag", "gate": "Gate bestanden"},
+}
+
 PLURAL = {
     "en": {"decision": "decisions", "recommendation": "recommendations", "backlog-candidate": "backlog proposals",
            "finding": "key findings", "gap": "gaps", "opportunity": "opportunities", "user-problem": "user problems",
@@ -265,6 +286,38 @@ main h2{font:700 13px/1.2 var(--narrow);letter-spacing:.12em;text-transform:uppe
 h3{font-size:17px;margin:30px 0 10px;font-weight:700}
 .lede{color:var(--soft);margin:0 0 14px;max-width:70ch;font-size:15px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 40px}
+:root{--v1:#16181b;--v2:#5d636c;--v3:#9aa0a8}
+@media (prefers-color-scheme:dark){:root{--v1:#e8e9eb;--v2:#a0a6ae;--v3:#656b73}}
+.glance{margin:0 0 34px}
+.vsummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 18px}
+.vsummary div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:2px 18px 2px 0}
+.vsummary div+div{padding-left:18px;border-left:1px solid var(--rule)}
+.vsummary dt{font-size:13px;color:var(--soft);line-height:1.35}
+.vsummary dd{margin:0;font:700 28px/1.1 var(--narrow);font-variant-numeric:proportional-nums;letter-spacing:-.01em}
+.vsummary dd a{text-decoration:none}.vsummary dd a:hover{color:var(--red)}
+.vgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink)}
+.vp{padding:14px 18px 16px 0;border-right:1px solid var(--rule);min-width:0}
+.vp+.vp{padding-left:18px}.vp:last-child{border-right:0;padding-right:0}
+.vp h3{font:700 12px/1.3 var(--narrow);letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px;display:flex;justify-content:space-between;gap:10px}
+.vp h3 a{font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--soft);white-space:nowrap}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:3px 0;text-decoration:none;color:inherit;border-radius:0}
+.vrow>span:first-child{font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow b{font:700 13px var(--narrow);text-align:right;min-width:2ch;white-space:nowrap}
+.vsum{margin-top:10px;padding-top:9px;border-top:1px solid var(--hair)}
+.vrow .bar{grid-column:1/-1;display:flex;gap:2px;height:8px}
+a.vrow:hover .bar i,a.vrow:focus-visible .bar i{filter:brightness(1.25)}
+a.vrow:hover>span:first-child{color:var(--red)}
+.bar i{display:block;height:100%;min-width:2px;border-radius:0}
+.bar .s1{background:var(--v1)}.bar .s2{background:var(--v2)}.bar .s3{background:var(--v3)}
+.bar .s4{background:var(--paper);box-shadow:inset 0 0 0 1px var(--v2)}
+.bar .s5{background:transparent;border:1px dashed var(--v2);box-sizing:border-box}
+.vlegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--soft)}
+.vlegend span{display:inline-flex;align-items:center;gap:5px}
+.vlegend i{display:inline-block;width:14px;height:8px}
+@media (max-width:1280px){.vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.vp:nth-child(2){border-right:0;padding-right:0}
+.vp:nth-child(3){padding-left:0}.vp:nth-child(n+3){border-top:1px solid var(--rule)}}
+@media (max-width:1280px){.mast dl{grid-template-columns:repeat(2,auto auto)}.vsummary{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.vsummary div:nth-child(3){padding-left:0;border-left:0}}
+@media (max-width:760px){.vgrid{grid-template-columns:1fr}.vp,.vp+.vp{padding:14px 0;border-right:0}.vp+.vp{border-top:1px solid var(--rule)}}
 .notice{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .notice>.id{font:700 14px/1.5 var(--narrow);letter-spacing:.02em}
 .notice>.q{font-weight:600;font-size:17px;line-height:1.4}
@@ -367,7 +420,7 @@ footer b{font:700 13px var(--narrow);color:var(--red);letter-spacing:.08em}
 .rail form{display:flex;padding:6px 0 8px;border-top:1px solid var(--hair)}
 .notice{grid-template-columns:1fr}.linked p,dl.f{grid-template-columns:110px 1fr}.notice>.route{grid-column:1}.sheet .pane{padding:0 18px 40px}.mast h1{font-size:26px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sheet .pane{transition:none}}
-@media print{@page{margin:14mm 12mm}.rail,.tools,.sheet{display:none!important}body{font-size:10pt}
+@media print{@page{margin:14mm 12mm}.bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}.vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.vp{break-inside:avoid}.rail,.tools,.sheet{display:none!important}body{font-size:10pt}
 .mast,.table,footer{grid-template-columns:1fr;padding-left:0;padding-right:0}.table>.no{border-right:0;padding:14px 0 0}
 .table>.no div{position:static;display:flex;gap:10px;align-items:baseline}.table>.no b{font-size:24px}.table>.no small{display:none}
 .cols{grid-template-columns:1fr}.tw{overflow:visible}table.t{font-size:8.5pt}.t th,.t td{padding:4px 5px}.t th{white-space:normal}
@@ -406,6 +459,8 @@ var tabs=d.querySelectorAll('.rail nav a'),secs=Array.prototype.map.call(tabs,fu
 if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){
   tabs.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id);if(a.classList.contains('on'))a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});}});},
   {rootMargin:'-70px 0px -70% 0px'});secs.forEach(function(s){if(s)io.observe(s)});}
+d.querySelectorAll('[data-chip]').forEach(function(a){a.addEventListener('click',function(){
+  var p=a.getAttribute('data-chip').split(':'),ch=d.querySelector('.tools[data-for="'+p[0]+'"] .chip[data-g="'+p[1]+'"]');if(ch)ch.click();});});
 var jf=d.getElementById('jump');if(jf)jf.addEventListener('submit',function(e){e.preventDefault();
   var v=jf.querySelector('input').value.trim().toUpperCase();if(d.getElementById(v))location.hash=v;else jf.querySelector('input').setCustomValidity('?'),jf.reportValidity(),setTimeout(function(){jf.querySelector('input').setCustomValidity('')},1200);});
 d.addEventListener('keydown',function(e){if(e.key==='Escape'&&d.querySelector('.sheet:target')){var m=location.hash.slice(1);
@@ -642,7 +697,8 @@ class Report:
 
     def counts(self, *pairs):
         P = PLURAL[self.lang]
-        return "".join("<i>%d %s</i>" % (n, esc(P[k])) for n, k in pairs)
+        S = SINGULAR[self.lang]
+        return "".join("<i>%d %s</i>" % (n, esc(S[k] if n == 1 else P[k])) for n, k in pairs)
 
     def section(self, num, key, sub, content):
         return ('<section class="table" id="t%s" aria-labelledby="h%s"><div class="no"><div><b>%s</b><span>%s</span><small>%s</small></div></div>'
@@ -754,7 +810,104 @@ class Report:
         main = '%s<p class="lede">%s</p>%s%s%s' % (self.h2("01", self.L["decide"]), esc(self.L["decide_note"]), rows, findings, rest)
         nfind = findings.count("<li>")
         sub = self.counts((len(decs), "decision"), (len(self.t("recommendation")), "recommendation"), (nfind, "finding"))
-        return self.section("01", "notices", sub, '<div class="cols"><div>%s</div>%s</div>' % (main, aside))
+        return self.section("01", "notices", sub, '%s<div class="cols"><div>%s</div>%s</div>' % (self.overview(), main, aside))
+
+    def vrow(self, label, segments, total, href, chip=None, title=None, figure=None, cls="vrow"):
+        """One labelled row: name, figure, and a bar whose segments are (count, class, word)."""
+        width = sum(n for n, _, _ in segments)
+        shown = figure if figure is not None else str(width)
+        bar = "".join('<i class="%s" style="width:%.2f%%" title="%s: %d"></i>' % (cls, 100.0 * n / total, esc(word), n)
+                      for n, cls, word in segments if n)
+        aria = ", ".join("%s %d" % (word, n) for n, _, word in segments if n)
+        return '<a class="%s" href="%s"%s aria-label="%s: %s"><span>%s</span><b>%s</b><span class="bar" aria-hidden="true">%s</span></a>' % (
+            cls, href, ' data-chip="%s"' % esc(chip) if chip else "", esc(title or label), esc(aria), esc(label), esc(shown), bar)
+
+    def legend(self, items):
+        return '<div class="vlegend" aria-hidden="true">%s</div>' % "".join(
+            '<span><i class="bar"><i class="%s" style="width:100%%"></i></i>%s</span>' % (cls, esc(word)) for cls, word in items)
+
+    def overview(self):
+        L = self.L
+        gaps, opps = self.t("gap"), self.t("opportunity")
+        # 1. priority classes
+        rows, top = [], 1
+        counts = []
+        for p in PRIORITY:
+            g = sum(1 for n in gaps if self.v(n, "priority_class") == p)
+            o = sum(1 for n in opps if self.v(n, "priority_class") == p)
+            if g or o:
+                counts.append((p, g, o))
+                top = max(top, g + o)
+        for p, g, o in counts:
+            chip = "g-gap:%s" % p if g else "g-opportunity:%s" % p
+            rows.append(self.vrow(self.say(p), [(g, "s1", L["v_gaps"]), (o, "s3", L["v_opps"])], top, "#t20" if g else "#t30", chip))
+        p1 = self.panel(L["v_prio"], "#t20", "".join(rows) + self.legend([("s1", L["v_gaps"]), ("s3", L["v_opps"])]))
+        # 2. capability states
+        group = {"full": "s1", "half": "s2", "open": "s3", "no": "s4", "unknown": "s5"}
+        def bucket(value):
+            m = MARK_OF.get(value, "unknown")
+            if value in ("planned",):
+                return "open"
+            if value in ("not-applicable", "missing", "not-available", "rejected"):
+                return "no"
+            return {"full": "full", "half": "half", "open": "open", "no": "no"}.get(m, "unknown")
+        caps, cmps = self.t("capability"), self.t("competitor")
+        states = {x.stem: {} for x in cmps}
+        for cap in caps:
+            found = c.find_section_table(cap.fm, "Competitor states")
+            if found and found[0]:
+                for cells, _ in found[1]:
+                    ids = c.cell_links(cells[0]) if cells else []
+                    if ids and ids[0] in states and len(cells) > 1:
+                        states[ids[0]][cap.stem] = cells[1].strip("` ")
+        order = ["full", "half", "open", "no", "unknown"]
+        words = {k: L["v_cap_" + k] for k in order}
+        def full(values):
+            return "%d / %d" % (sum(1 for v in values if bucket(v) == "full"), len(values))
+
+        def segs(values):
+            tally = {k: 0 for k in order}
+            for v in values:
+                tally[bucket(v)] += 1
+            return [(tally[k], group[k], words[k]) for k in order]
+        mine = [self.v(x, "product_release_status") for x in caps]
+        rows = [self.vrow(self.product, segs(mine), max(1, len(caps)), "#t50", figure=full(mine))]
+        for x in cmps:
+            name = re.sub(r"\s*\(.*?\)", "", str(x.get("title", x.stem)))
+            theirs = [states[x.stem].get(cap.stem, "unknown") for cap in caps]
+            rows.append(self.vrow(name, segs(theirs), max(1, len(caps)), "#%s" % x.stem, title="%s %s" % (x.stem, name), figure=full(theirs)))
+        p2 = self.panel(L["v_caps"], "#g-cap", "".join(rows) + self.legend([(group[k], words[k]) for k in order]))
+        # 3. severity
+        sev = ["critical", "high", "medium", "low", "unknown"]
+        ups = self.t("user-problem")
+        tally = [(k, sum(1 for n in ups if self.v(n, "severity") == k)) for k in sev]
+        top = max([n for _, n in tally] + [1])
+        shade = {"critical": "s1", "high": "s1", "medium": "s2", "low": "s3", "unknown": "s5"}
+        rows = [self.vrow(self.say(k), [(n, shade[k], self.say(k))], top, "#t40") for k, n in tally if n]
+        p3 = self.panel(L["v_sev"], "#t40", "".join(rows))
+        # 4. evidence
+        evs = self.t("evidence")
+        classes = {}
+        for n in evs:
+            classes[self.v(n, "evidence_class")] = classes.get(self.v(n, "evidence_class"), 0) + 1
+        top = max(list(classes.values()) + [1])
+        rows = [self.vrow(self.say(k), [(v, "s2", self.say(k))], top, "#t70", "g-ev:%s" % k)
+                for k, v in sorted(classes.items(), key=lambda kv: -kv[1])]
+        conf = [(sum(1 for n in evs if self.v(n, "confidence") == k), cls, self.say(k))
+                for k, cls in (("high", "s1"), ("medium", "s2"), ("low", "s3"), ("unknown", "s5"))]
+        rows.append(self.vrow(L["v_conf"], conf, max(1, len(evs)), "#t70", cls="vrow vsum"))
+        p4 = self.panel(L["v_ev"], "#t70", "".join(rows))
+        urgent = sum(g + o for p, g, o in counts if p in PRIORITY[:3])
+        released = sum(1 for x in caps if self.v(x, "product_release_status") == "released")
+        decs = sum(1 for n in self.t("decision") if n.get("status") == "proposed")
+        values = [str(decs), str(urgent), "%d %s %d" % (released, L["v_of"], len(caps)), str(len(evs))]
+        targets = ["#h01", "#t20", "#g-cap", "#t70"]
+        lede = "".join('<div><dt>%s</dt><dd><a href="%s">%s</a></dd></div>' % (esc(k), h, esc(v)) for k, v, h in zip(L["v_lede"], values, targets))
+        return '<div class="glance"><h2 id="h00">%s</h2><dl class="vsummary">%s</dl><div class="vgrid">%s%s%s%s</div></div>' % (
+            esc(L["glance"]), lede, p1, p2, p3, p4)
+
+    def panel(self, title, href, body):
+        return '<div class="vp"><h3><span>%s</span><a href="%s">%s</a></h3>%s</div>' % (esc(title), href, esc(self.L["v_open"]), body)
 
     def recommendations(self):
         L = self.L
