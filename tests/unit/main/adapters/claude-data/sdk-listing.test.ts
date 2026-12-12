@@ -23,7 +23,6 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ClaudeData, LocatedSession } from '@src/main/ports/claude-data'
-import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { sid } from '@tests/fakes/session-id'
 
@@ -173,19 +172,13 @@ describe('Agent SDK gegen das Fixture-Home', () => {
     const successor = source.replace(sessionId, after)
     writeFileSync(successor, readFileSync(source, 'utf8').replaceAll(sessionId, after))
     appendFileSync(source, JSON.stringify({ type: 'continued-in', continuedInSessionId: after }) + '\n')
-    const list = cacheSessionList(data, () => {})
-    try {
-      const before = (await list.read()).map((row) => row.sessionId)
-      expect(before).toContain(after)
-      expect(before).not.toContain(sessionId)
-      rmSync(successor)
-      list.changed({ kind: 'removed', sessionId: sid(after) })
-      const full = await data.listSessions()
-      expect(full.map((row) => row.sessionId)).toContain(sessionId)
-      expect(await list.read()).toEqual(full)
-    } finally {
-      list.close()
-    }
+    const before = (await data.listSessions()).map((row) => row.sessionId)
+    expect(before).toContain(after)
+    expect(before).not.toContain(sessionId)
+    rmSync(successor)
+    const remaining = (await data.listSessions()).map((row) => row.sessionId)
+    expect(remaining).toContain(sessionId)
+    expect(remaining).not.toContain(after)
   })
 
   it('gibt auch bei Freigabe der älteren SDK-Zeile niemals den Verlauf der jüngeren Sidechain zurück', async () => {

@@ -13,6 +13,20 @@ const renamed: LocatedSession[] = [{ ...original[0]!, lastModified: 2, summary: 
 
 afterEach(() => vi.useRealTimers())
 
+it('holt nach dem Löschen einer Fortsetzung auch deren zuvor ausgeblendete Vorgänger zurück', async () => {
+  const successor = { ...original[0]!, sessionId: sid('nachfolger') }
+  const listSessions = vi.fn(async () => original).mockResolvedValueOnce([successor])
+  const list = cacheSessionList({ listSessions, getSessionInfo: vi.fn() }, () => {})
+  try {
+    await expect(list.read()).resolves.toEqual([successor])
+    list.changed({ kind: 'removed', sessionId: successor.sessionId })
+    await expect(list.read()).resolves.toEqual(original)
+    expect(listSessions).toHaveBeenCalledTimes(2)
+  } finally {
+    list.close()
+  }
+})
+
 describe('Zugehörigkeit einer einzelnen Session', () => {
   const environment = {
     path: absolutePath(resolve('project')),
