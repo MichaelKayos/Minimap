@@ -174,8 +174,8 @@ export function createSessions({
   function transcriptChanged(change?: TranscriptChange): void {
     // Auch Metadaten und Subagents: Jede Datei von Claude kann einen Statuswechsel bedeuten.
     activity?.wake()
-    if (!change || change === 'metadata') return invalidateSessionMetadata()
-    if (change === 'append' && sessionListReuseMs > 0 && !disposed) {
+    if (!change || (change.kind !== 'append' && change.kind !== 'subagents')) return invalidateSessionMetadata()
+    if (change.kind === 'append' && sessionListReuseMs > 0 && !disposed) {
       lastAppendAt = performance.now()
       // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
       // Weitere Zeilen schieben den Termin nicht nach hinten.

@@ -21,14 +21,14 @@ it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Ti
   // Startet die Abfrage des Status und die Wächter.
   await sessions.continuationOf(sid('s1'))
   await sessions.sessionOverviews()
-  changed('append')
+  changed({ kind: 'append', sessionId: sid('s1') })
   await vi.advanceTimersByTimeAsync(0)
   // Abfrage, Melden und Titel: drei Zeitgeber.
   expect(vi.getTimerCount()).toBe(3)
 
   sessions.dispose()
   sessions.schedulePush()
-  changed('append')
+  changed({ kind: 'append', sessionId: sid('s1') })
   await vi.advanceTimersByTimeAsync(0)
 
   expect(vi.getTimerCount()).toBe(0)

@@ -57,6 +57,7 @@ export function fakeClaudeData(
   let changed: (change?: TranscriptChange) => void = () => {}
   const data: ClaudeData = {
     listSessions,
+    getSessionInfo: async () => undefined,
     renameSession: async () => {},
     archiveSession: async () => {},
     watchTranscripts: async (callback) => {

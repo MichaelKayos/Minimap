@@ -53,7 +53,7 @@ async function readModel(sessions: LocatedSession[] = listed) {
     },
     { error: vi.fn(), info: vi.fn() },
     fakeFileWatcher(),
-    { listSessions: async () => sessions, renameSession: vi.fn(), archiveSession: vi.fn() }
+    { listSessions: async () => sessions, getSessionInfo: vi.fn(), renameSession: vi.fn(), archiveSession: vi.fn() }
   )
   const all = await data.listSessions()
   const transcripts = await data.watchTranscripts(vi.fn())

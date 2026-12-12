@@ -60,7 +60,10 @@ export interface StartedSession {
   resultAt?: number | undefined
 }
 
-export type TranscriptChange = 'append' | 'metadata' | 'subagents'
+export interface TranscriptChange {
+  sessionId: SessionId
+  kind: 'append' | 'metadata' | 'removed' | 'archive' | 'subagents'
+}
 
 export interface TranscriptIndex {
   /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
@@ -110,6 +113,8 @@ export interface DesktopArchive {
 }
 
 export interface SessionMetadata {
+  /** Einzelner Eintrag der Session-Liste, wenn er sich schon lesen lässt. */
+  getSessionInfo(sessionId: SessionId): Promise<LocatedSession | undefined>
   /** Schreibt den Titel einer Session. `dir` ist ihr Arbeitsordner. */
   renameSession(sessionId: SessionId, title: string, dir: string): Promise<void>
   /** Archiviert eine Session wie die Desktop-App. `dir` ist ihr Arbeitsordner. */
