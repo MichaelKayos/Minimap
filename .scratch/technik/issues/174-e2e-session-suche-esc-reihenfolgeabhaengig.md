@@ -1,4 +1,5 @@
 ---
+stage: build
 references:
   - .scratch/technik/issues/152-zeitlimits-unter-last.md
 ---
@@ -9,7 +10,7 @@ references:
 
 **Type:** task
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Ausgangslage
 
@@ -18,6 +19,22 @@ references:
 
 ## Kriterien
 
-- [ ] Ursache gefunden und im Ticket beschrieben (Test oder App).
-- [ ] Der Fall besteht einzeln, mit `MINIMAP_E2E_GREP="Esc"` und im kompletten Lauf, je dreimal.
+- [x] Ursache gefunden und im Ticket beschrieben (Test oder App).
+- [x] Der Fall besteht einzeln, mit `MINIMAP_E2E_GREP="Esc"` und im kompletten Lauf, je dreimal.
 - [ ] `npm run check` grün.
+
+## Comments
+
+- 2026-12-12, Auf der Basis mit `MINIMAP_E2E_GREP=Esc` reproduziert. Der Fall scheiterte schon im Aufbau an der fehlenden Startseite, nachdem die Dateisuche ein Umgebungsfenster zur Wiederverwendung offen gelassen hatte. `eef0c949` startet die Test-App bei fehlender Startseite neu. Das gemeinsame Gerüst merkt sich außerdem vor dem Öffnen das tatsächliche Startfenster, damit ein Neustart keine veraltete Referenz hinterlässt. Erster Filterlauf 7/7 und Einzellauf 1/1 grün. Im zweiten Filterlauf bestand der Suchfall, zwei andere Fälle scheiterten unter Last beim Öffnen neuer Fenster. Protokolle unter `artifacts/next/`.
+
+- 2026-12-12, `npm run check` auf `8c9ba442` mit vier Vitest-Workern bestanden. 719 Dateien, 8.469 Tests bestanden, 34 übersprungen. Build, Einstiegsbudget und Qualität grün. `npm run quality:change -- --base 324d9e2c` ohne neuen Befund. Zuvor scheiterte die Gesamtprüfung an `1 boundary violation` (`sdk-listing.test.ts → session-inventory.ts`, getrennt in `674acb90`), danach an `Unused exports (1): defaultTimeout` (behoben in `8c9ba442`). Der Schnelllauf unter Last meldete `2 failed | 5116 passed` und `Timeout waiting for worker to respond`. Im vollständigen Lauf bestanden diese Tests.
+
+- 2026-12-12, Drei Einzelläufe und drei vollständige Filterläufe mit `Esc` bestanden (je 1/1 bzw. 7/7). Der Suchfall bestand auch in den ersten beiden Gesamtläufen. Erster Lauf 209/212, Fehler bei Diagnoseexport und zwei Fensterwechseln. Zweiter Lauf 206/212, Fehler beim ersten Fenster, beim Workflow-Status, bei der Rastermessung (548 statt unter 500 ms), zweimal bei vorzeitigem Attach-Ende und beim Shell-Ende (terminal/72). Beide betroffenen Testdateien zu Attach und Shell bestanden einzeln auf `324d9e2c` mit 7/7 und 4/4. Die erste Stufe der Wiederholung auf dem alten Build wurde vor dem ersten Ergebnis für die Reparatur von terminal/72 abgebrochen. Die Stufe mit echter Plattform und nachgebauter CLI bestand mit 4/4 nach dem Warten auf Eingabebereitschaft.
+
+- 2026-12-12, Nach `36f6d446` war `quality:change` gegen `324d9e2c` grün. `npm run check` mit vier Vitest-Workern unter hoher Last meldete `6 failed | 713 passed` und `7 failed | 8463 passed | 34 skipped`. Zwei ESLint-Proben überschritten 30 s, vier Fälle in Setup und Workflow 5 s. Der Explorer-Wächter meldete `expected … to have a length of 3 but got 2`. Wiederholung der betroffenen Dateien mit einem Worker 82/83, nur der Lauf über das gesamte Ticketverzeichnis überschritt erneut 5 s. Protokolle `artifacts/next/check4.log` und `retry4.log`.
+
+- 2026-12-12, Der Suchfall selbst bestand auch im dritten vollständigen Lauf (Fall 142), damit je dreimal einzeln, unter `Esc` und in der gesamten Stufe. Vollständiger Fake-Lauf auf `36f6d446` mit neuem Build 206/212. `exit 3` bestanden, kein IPC-Vertragsfehler mehr. Zwei Fälle zum frühen Attach-Ende, Trace-Export, Rechtsklick, Popup-Teilung und Inbox-Neustart fehlgeschlagen. Dieselben sechs Fälle gezielt auf `324d9e2c` (3/6) und auf `36f6d446` (4/6) wiederholt. Beide Attach-Fälle und der Inbox-Neustart mit 45 s Frist scheiterten auch auf der Basis. Auf diesem Zweig blieben das erste Attach-Szenario und der Inbox-Neustart rot. Die Fixture schreibt den Fehlertext vor dem Exit mit Code 2. Nach 150 ms Ruhe zählt er bereits als erstes Bild. Bei späterem Prozessende erscheint der Hinweis deshalb am laufenden Terminal statt am Startschritt. Keine Frist oder Erwartung gelockert. Siehe `artifacts/next/all-e2e.log`, `retest-324d9e2c.log` und `retest-current.log`.
+
+- 2026-12-12, Letzter Gesamtversuch auf `36f6d446` mit zwei Workern unter anhaltender CPU-Volllast. `6 failed | 707 passed`, `12 failed | 8409 passed | 34 skipped`, sechs weitere Dateien ohne gestarteten Worker. Die Fehler betrafen Dialog und Workspace-Umschalter, Shell-Lint, Tracker, Setup und Inbox-Prozessabbrüche. Alle 16 betroffenen Dateien aus den beiden letzten Gesamtversuchen einschließlich der sechs fehlenden Worker bestanden danach mit einem Worker (179/179, unveränderte Fristen). Das ist kein grüner Gesamtlauf. `quality:change` Exit 0, wegen fehlender Coverage mit geschätztem CRAP. Protokolle `artifacts/next/check5.log`, `units.log`, `audit5.log`.
+
+- 2026-12-12, Build und Einstiegsbudget nach der Korrektur von terminal/72 separat bestanden. `npm run quality` endete mit 0, übersprang jedoch mangels aktueller Coverage die Prüfung der CRAP-Grenze. Das Kriterium zum Gesamtlauf bleibt für den aktuellen Stand offen.

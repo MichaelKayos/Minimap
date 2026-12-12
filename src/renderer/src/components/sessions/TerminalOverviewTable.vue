@@ -5,7 +5,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
-import { shellStateWord } from '../../terminal/shell-facts'
+import { shellReopenLabel, shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
 import ShellRowMenu from '../terminal/ShellRowMenu.vue'
 import OverviewTableHead from './OverviewTableHead.vue'
@@ -101,8 +101,8 @@ function showMenu(event: MouseEvent, id: string): void {
                 v-if="shell.state === 'ended'"
                 type="button"
                 class="icon-button"
-                :aria-label="words.terminalAction(t.environment.shellClose.reopen, title)"
-                :title="t.environment.shellClose.reopen"
+                :aria-label="words.terminalAction(shellReopenLabel(shell), title)"
+                :title="shellReopenLabel(shell)"
                 @click="reopenShell(shell.id, index)"
               >
                 <AppIcon name="history" />

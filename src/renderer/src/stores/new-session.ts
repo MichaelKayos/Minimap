@@ -39,6 +39,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const startup = useStartupStore()
   const notices = useNoticesStore()
   let requestId = 0
+  /** Erst die Antwort entscheidet, ob trotz Helferverlust eine Session entstand. */
+  let blockedRequest: number | undefined
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
@@ -180,7 +182,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession(failedStart(current, result, performance.now()))
+    if (!result.ok)
+      return showNewSession(failedStart(current, result, performance.now(), blockedRequest === state.requestId))
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
     terminals.builds.set(
@@ -438,6 +441,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     nextRequestId: () => ++requestId,
     show: showNewSession,
     launch,
+    confirm: showConfirmInTerminal,
     startNow: startNewSessionNow
   })
 
@@ -487,7 +491,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
       },
       'new-session-dialog': () => openDialog()
     }),
-    api.sessions.onProgress(showProgress)
+    api.sessions.onProgress(showProgress),
+    api.newSession.onTerminalExit(({ requestId: id, exit }) => {
+      const current = terminals.newSession
+      if (current?.inTerminal && current.requestId === id && exit.kind === 'host-lost' && exit.restartBlocked)
+        blockedRequest = id
+    })
   ])
 
   /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */

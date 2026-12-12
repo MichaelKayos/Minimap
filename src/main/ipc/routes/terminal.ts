@@ -5,6 +5,7 @@ import type { AttachSessionResult, TerminalSize } from '../../../shared/terminal
 import type { ClaudeData } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
+import type { PtyPort } from '../../ports/pty'
 import { messages } from '../../../shared/i18n/current'
 import { timeOperation } from '../../../shared/util/timing'
 import type { Sessions } from '../../sessions'
@@ -66,6 +67,7 @@ function attach(
 }
 
 export interface TerminalDependencies {
+  pty: Pick<PtyPort, 'reconnect'>
   data: Pick<ClaudeData, 'liveJobAttachId'>
   sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'> &
     Partial<Pick<Sessions, 'isInboxSession'>>
@@ -89,6 +91,7 @@ export function routeTerminal(router: AppRouter, dependencies: TerminalDependenc
   const { terminals } = dependencies
   const windowFocus = terminalWindowFocus(dependencies)
   return router.area(terminal, {
+    reconnect: () => dependencies.pty.reconnect?.(),
     showElsewhere: (input, sender) =>
       typeof input === 'string'
         ? windowFocus.prepare(input, sender, false)

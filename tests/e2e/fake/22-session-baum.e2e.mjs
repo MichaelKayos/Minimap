@@ -4,6 +4,7 @@
 import { appendFile, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
+import { startTitle, windowTitles } from './support/shared.mjs'
 import {
   Key,
   ensureClaude,
@@ -47,6 +48,8 @@ test.describe('Session-Baum (sessions/42)', () => {
   test.beforeAll(async () => {
     seededAgents = await readFile(agentsFile, 'utf8')
     await rm(join(root, 'claude-fehlt'), { force: true })
+    // Bei gefilterten Läufen kann die vorige Datei eine Umgebung offen lassen (technik/174).
+    if (!(await windowTitles()).includes(startTitle)) await restartApp()
     await ensureClaude()
     await openProject()
   })

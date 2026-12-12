@@ -76,13 +76,14 @@ export function useTerminalBuilds<S extends NewSessionBuild>(
    */
   function buildProgress(
     sessionId: SessionId,
-    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string },
+    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | 'restart-blocked' | { failure: string },
     attempt: number
   ): void {
     const build = builds.get(sessionId)
     if (!build || (attempts.get(sessionId) ?? 0) !== attempt) return
     const now = performance.now()
-    if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
+    if (event === 'restart-blocked') builds.set(sessionId, { ...build, restartBlocked: true })
+    else if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
     // Weckt `claude` die Session, ist der Dienst schon da.
     else if (event === 'waking') builds.set(sessionId, { ...build, waking: true, service: false })
     else if (event === 'service') builds.set(sessionId, { ...build, service: true })

@@ -17,7 +17,8 @@ import { utilityProcess, type UtilityProcess } from 'electron'
 import { timeOperation } from '../../../../shared/util/timing'
 import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyPort, PtyProcess, PtyProcessEnd } from '../../../ports/pty'
-import { openFailedPty, ptyHandle } from '../handle'
+import { openFailedPty, ptyHandle, unstartedPty } from '../handle'
+import { helperRestarts } from './helper-restarts'
 import helperPath from './process?modulePath'
 import type { PtyMessage, PtyRequest } from './host'
 
@@ -104,6 +105,8 @@ export function jobObjectAddon(
 /** `addon`: der Pfad zum Addon des Job-Objekts (`jobObjectAddon`); ohne ihn laufen die Terminals wie vor terminal/25. */
 export function windowsPty(log: Logger, addon?: string): PtyPort {
   let helper: Helper | undefined
+  const restarts = helperRestarts()
+  const blocked: PtyExit = { kind: 'host-lost', restartBlocked: true }
   /** Offene Fragen nach Prozessen, nach ihrer Nummer. */
   const asked = new Map<number, (processes: readonly PtyProcess[] | undefined) => void>()
   let nextRequest = 0
@@ -180,6 +183,12 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
         log.error('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
       }
       const { exitCode: code, signal, beforeOutput, killed } = message
+      // node-pty kann beim Schließen der Leitung schon „exit“ melden, bevor der
+      // Prozess-Code vorliegt. Das belegt nur den Verbindungsverlust (terminal/72).
+      if (!Number.isInteger(code)) {
+        log.error('ConPTY-Helfer: Exit-Code fehlt', message.id)
+        return terminal.finish({ kind: 'host-lost' })
+      }
       if (beforeOutput && !killed && code !== 0) log.error('Terminal-Start gescheitert', `Code ${code}`)
       terminal.finish({ kind: 'exited', code, ...(signal ? { signal } : {}), beforeOutput, killed })
     }
@@ -207,9 +216,24 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
     return lost.length
   }
 
-  function runningHelper(): Helper {
+  function runningHelper(): Helper | { reason: 'blocked' } | { reason: 'fork'; error: unknown } {
+    if (stopping || restarts.blocked) return { reason: 'blocked' }
     if (helper) return helper
-    stopping = false
+    restarts.starting(Date.now())
+    try {
+      return startHelper()
+    } catch (error) {
+      restarts.lost(Date.now())
+      return restarts.blocked ? { reason: 'blocked' } : { reason: 'fork', error }
+    }
+  }
+
+  function warmUp(): void {
+    const result = runningHelper()
+    if ('reason' in result && result.reason === 'fork') log.error('ConPTY-Helfer starten', result.error)
+  }
+
+  function startHelper(): Helper {
     // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll. stdout
     // liest niemand; eine Leitung dafür könnte volllaufen und den Helfer anhalten.
     const child = utilityProcess.fork(helperPath, addon ? [addon] : [], {
@@ -225,28 +249,29 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
     })
     child.on('message', (message: PtyMessage) => handleMessage(current, message))
     child.on('exit', (code) => {
-      if (helper === current) helper = undefined
+      if (helper !== current) return
+      helper = undefined
+      const now = Date.now()
+      restarts.lost(now)
       // Wer nach Prozessen fragt, bekommt keine Antwort mehr.
       for (const answer of [...asked.values()]) answer(undefined)
+      if (now - startedAt >= RESTART_COOLDOWN_MS) warmUp()
       // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.
       // Kein Herzschlag nötig: `utilityProcess` meldet sein Ende.
-      const lost = finishAll(current, { kind: 'host-lost' }, true)
-      if (stopping) return
+      const lost = finishAll(current, restarts.blocked ? blocked : { kind: 'host-lost' }, true)
       const tail = stderr.trim()
       log.error('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost} Terminals${tail ? `, stderr: ${tail}` : ''}`)
-      if (Date.now() - startedAt >= RESTART_COOLDOWN_MS) runningHelper()
     })
     return current
   }
 
   return {
     spawn(request) {
-      let current: Helper
-      try {
-        current = runningHelper()
-      } catch (error) {
-        return openFailedPty(error, log, 'never-started')
-      }
+      const current = runningHelper()
+      if ('reason' in current)
+        return current.reason === 'blocked'
+          ? unstartedPty(blocked, log, 'never-started')
+          : openFailedPty(current.error, log, 'never-started')
       const { child, terminals } = current
       const id = ++nextId
       const data = slot<string>()
@@ -336,12 +361,16 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
       return handle
     },
     /** Die App ruft das beim Start, damit das erste Terminal nicht auf den Helfer wartet. */
-    warmUp() {
-      runningHelper()
+    warmUp,
+    reconnect() {
+      if (stopping || !restarts.blocked) return
+      restarts.reset()
+      warmUp()
     },
     waitsForExitsOnQuit: true,
-    // Ohne Wirkung: Das Job-Objekt jedes Terminals trägt die Zusage über den Prozessbaum (terminal/25).
-    beginQuit() {},
+    beginQuit() {
+      stopping = true
+    },
     /**
      * Beim Beenden der App, nachdem die Terminals geendet haben. Wer noch lebt,
      * endet hier mit `host-lost`, nicht erst mit dem Ende des Helfers. Der Helfer
@@ -349,6 +378,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
      */
     shutdown() {
       stopping = true
+      for (const answer of [...asked.values()]) answer(undefined)
       if (helper) finishAll(helper, { kind: 'host-lost' })
       helper?.child.kill()
       helper = undefined

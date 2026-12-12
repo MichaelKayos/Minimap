@@ -7,7 +7,18 @@
 // des Fixture-Homes in einem frischen Temp-Ordner, `CLAUDE_CONFIG_DIR` und das
 // Home zeigen dorthin, und eine Wache bricht vor dem ersten Aufruf des SDK ab,
 // wenn der Ordner woanders liegt.
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync } from 'node:fs'
+import {
+  appendFileSync,
+  writeFileSync,
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  utimesSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -122,6 +133,94 @@ afterEach(() => {
 describe('Agent SDK gegen das Fixture-Home', () => {
   it('listet die Sessions wie in expected/sessions.json', async () => {
     expect(await listed()).toEqual(readJson('expected', 'sessions.json'))
+  })
+
+  it('findet einzeln auch die verlegten und archivierten Sessions der vollständigen Liste', async () => {
+    guardConfigDir()
+    for (const info of await data.listSessions()) {
+      expect(await data.getSessionInfo(info.sessionId)).toEqual(info)
+    }
+  })
+
+  it('erkennt auch eine noch nicht gemeldete zweite Datei oder Fortsetzung vor der Einzelabfrage', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const index = await data.watchTranscripts(() => {})
+    const id = sid(sessionId)
+    const source = inHome(file)
+    const duplicate = join(home, 'projects', 'andere', sessionId + '.jsonl')
+    try {
+      expect(await index.canReadSingle(id)).toBe(true)
+      cpSync(source, duplicate)
+      expect(await index.canReadSingle(id)).toBe(false)
+      rmSync(duplicate)
+      expect(await index.canReadSingle(id)).toBe(true)
+      appendFileSync(source, JSON.stringify({ type: 'continued-in', continuedInSessionId: 'neu' }) + '\n')
+      expect(await index.canReadSingle(id)).toBe(false)
+      rmSync(source)
+      expect(await index.canReadSingle(id)).toBe(false)
+    } finally {
+      index.close()
+    }
+  })
+
+  it('zeigt nach dem Löschen einer Fortsetzung wieder die anfangs vom SDK ausgeblendete Session', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const after = '11111111-0000-4000-8000-000000000022'
+    const source = inHome(file)
+    const successor = source.replace(sessionId, after)
+    writeFileSync(successor, readFileSync(source, 'utf8').replaceAll(sessionId, after))
+    appendFileSync(source, JSON.stringify({ type: 'continued-in', continuedInSessionId: after }) + '\n')
+    const before = (await data.listSessions()).map((row) => row.sessionId)
+    expect(before).toContain(after)
+    expect(before).not.toContain(sessionId)
+    rmSync(successor)
+    const remaining = (await data.listSessions()).map((row) => row.sessionId)
+    expect(remaining).toContain(sessionId)
+    expect(remaining).not.toContain(after)
+  })
+
+  it('gibt auch bei Freigabe der älteren SDK-Zeile niemals den Verlauf der jüngeren Sidechain zurück', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const id = sid(sessionId)
+    const source = inHome(file)
+    const duplicate = join(home, 'projects', 'andere', sessionId + '.jsonl')
+    const original = readFileSync(source, 'utf8')
+    const foreign = original
+      .replaceAll('"isSidechain":false', '"isSidechain":true')
+      .replaceAll('/home/alice/code/shop', '/fremd')
+    const index = await data.watchTranscripts(() => {})
+    try {
+      expect(await index.historyOf(id)).not.toEqual([])
+      cpSync(source, duplicate)
+      writeFileSync(duplicate, foreign)
+      utimesSync(duplicate, new Date('2030-01-01'), new Date('2030-01-01'))
+      expect((await data.listSessions()).find((row) => row.sessionId === id)?.cwd).toBe('/home/alice/code/shop')
+      expect(await index.historyOf(id)).toEqual([])
+      const duplicateIndex = await data.watchTranscripts(() => {})
+      try {
+        expect(await duplicateIndex.historyOf(id)).toEqual([])
+        expect(await duplicateIndex.summaryOf(id)).toEqual({})
+      } finally {
+        duplicateIndex.close()
+      }
+      rmSync(duplicate)
+      expect(
+        await index.historyOf(id, async () => {
+          cpSync(source, duplicate)
+        })
+      ).toEqual([])
+      rmSync(duplicate)
+      expect(
+        await index.historyOf(id, async () => {
+          writeFileSync(source, foreign)
+        })
+      ).toEqual([])
+    } finally {
+      index.close()
+    }
   })
 
   // Der Projektordner der Fixture kodiert einen POSIX-Pfad. Unter Windows

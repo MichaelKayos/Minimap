@@ -2,8 +2,8 @@
  * Welche Sessions zu einer Umgebung gehören, der reine Teil (technik/78): der
  * Abgleich des Ordners, die laufenden ohne Transkript, die Reihenfolge, die
  * Übersicht für die Startseite und was eine Kachel aus mehreren IDs zeigt.
- * Das Lesen aus Agent SDK, Transkripten und Abfrage und der Zwischenspeicher
- * mit seiner Zeitmessung stehen in `src/main/sessions/session-list.ts`.
+ * Das Lesen aus Agent SDK, Transkripten und Abfrage steht in
+ * `src/main/sessions/session-list.ts`, der Zwischenspeicher in `session-inventory.ts`.
  */
 import type { AbsolutePath, SessionId } from '../brands'
 import { inEnvironment } from '../git/worktrees'

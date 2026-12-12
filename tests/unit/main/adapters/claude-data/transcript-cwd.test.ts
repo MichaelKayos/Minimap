@@ -51,7 +51,7 @@ describe('Arbeitsordner aus dem Transkript', () => {
     expect(await readTranscriptCwd(far, 64 * 1024)).toBeUndefined()
   })
 
-  it('sucht das Transkript unter projects/ und liest ohne Fund erst nach Wachstum erneut', async () => {
+  it('findet den Arbeitsordner auch nach dem Ergänzen eines unvollständigen Transkripts', async () => {
     const home = join(root, 'home')
     mkdirSync(join(home, 'projects', 'C--Projects-Minimap'), { recursive: true })
     const file = join(home, 'projects', 'C--Projects-Minimap', 'neu.jsonl')
@@ -62,6 +62,25 @@ describe('Arbeitsordner aus dem Transkript', () => {
     appendFileSync(file, `${withImage(windowsPath, 100 * 1024)}\n`)
     expect(await cwdOf(sid('neu'))).toBe(windowsPath)
     expect(await cwdOf(sid('fehlt'))).toBeUndefined()
+  })
+
+  it('verwirft den bisherigen Arbeitsordner bei Austausch, Verschieben oder doppelter ID', async () => {
+    const home = join(root, 'wechsel')
+    const first = join(home, 'projects', 'a', 'wechsel.jsonl')
+    const second = join(home, 'projects', 'b', 'wechsel.jsonl')
+    for (const folder of ['a', 'b']) mkdirSync(join(home, 'projects', folder), { recursive: true })
+    const id = sid('wechsel')
+    const cwdOf = transcriptCwds(home)
+    writeFileSync(first, withImage('/a', 100 * 1024))
+    expect(await cwdOf(id)).toBe('/a')
+    writeFileSync(first, withImage('/b', 100 * 1024))
+    expect(await cwdOf(id)).toBe('/b')
+    writeFileSync(second, withImage('/c', 100 * 1024))
+    expect(await cwdOf(id)).toBeUndefined()
+    rmSync(first)
+    expect(await cwdOf(id)).toBe('/c')
+    rmSync(second)
+    expect(await cwdOf(id)).toBeUndefined()
   })
 
   it('ergänzt den Arbeitsordner, wenn das SDK keinen nennt, und lässt Sessions ohne Fund weg', async () => {
@@ -81,14 +100,20 @@ describe('Arbeitsordner aus dem Transkript', () => {
           { sessionId: 'nach-clear', summary: 'Titel', lastModified: 2 },
           { sessionId: 'unbekannt', summary: '', lastModified: 3 }
         ],
+        getSessionInfo: async (sessionId) => ({ sessionId, summary: 'Titel', lastModified: 2 }),
         renameSession: vi.fn(),
         archiveSession: vi.fn()
       }
     )
 
+    expect(await data.getSessionInfo(sid('nach-clear'))).toMatchObject({ cwd: windowsPath })
+    expect(await data.getSessionInfo(sid('unbekannt'))).toBeUndefined()
     expect(await data.listSessions()).toEqual([
       { sessionId: 'mit', cwd: '/home/a', summary: '', lastModified: 1 },
       { sessionId: 'nach-clear', cwd: windowsPath, summary: 'Titel', lastModified: 2 }
     ])
+    writeFileSync(join(home, 'projects', 'p', 'nach-clear.jsonl'), withImage('/anderswo', 100 * 1024))
+    expect(await data.getSessionInfo(sid('nach-clear'))).toMatchObject({ cwd: '/anderswo' })
+    expect((await data.listSessions()).find((row) => row.sessionId === 'nach-clear')?.cwd).toBe('/anderswo')
   })
 })

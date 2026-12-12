@@ -34,7 +34,7 @@ export function sessionParts(
       listSessions: () => sessions.listSessions().then(previousValue),
       async watchTranscripts(changed) {
         const index = await sessions.metadata.watchTranscripts(changed)
-        return { ...index, historyOf: (id) => sessions.historyOf(index, id).then(previousValue) }
+        return { ...index, historyOf: (...args) => sessions.historyOf(index, ...args).then(previousValue) }
       }
     },
     attach: (id) => previousValue(sessions.attach(id))

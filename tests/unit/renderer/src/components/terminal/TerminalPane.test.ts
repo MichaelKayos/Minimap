@@ -5,6 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { AttachSessionResult, PtyExit } from '@src/shared/terminal'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { session } from '@tests/unit/builders'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { terminal } from '@src/shared/contract/terminal'
@@ -122,6 +123,32 @@ describe('TerminalPane: verspätetes Anhängen', () => {
 })
 
 describe('TerminalPane: Hinweis zum Ende', () => {
+  it.each([false, true])(
+    'wartet bei gesperrtem Helfer ohne Banner auf „Neu verbinden“ (Bild da: %s)',
+    async (shown) => {
+      const sessionId = sid('a')
+      const { wrapper, api } = mountWithApp(TerminalPane, {
+        props: { sessionId, fullscreen: true },
+        api: { terminal: { attach: () => Promise.resolve({ ok: true, attached: true }) } }
+      })
+      const store = useTerminalsStore()
+      store.follow()
+      await flushPromises()
+      if (shown) store.buildProgress(sessionId, 'settled', 0)
+      api.emitFor('terminal.exit', sessionId, { sessionId, exit: { kind: 'host-lost', restartBlocked: true } })
+      await flushPromises()
+      expect(useNoticesStore().notice).toBeUndefined()
+      expect(store.attempts.has(sessionId)).toBe(false)
+      expect(wrapper.find('.lost').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Verbindung verloren')
+      expect(wrapper.get('button').text()).toBe('Neu verbinden')
+      expect(api.terminal.reconnect).not.toHaveBeenCalled()
+      await wrapper.get('button').trigger('click')
+      expect(api.terminal.reconnect).toHaveBeenCalledOnce()
+      expect(store.attempts.get(sessionId)).toBe(1)
+    }
+  )
+
   async function mounted(language: 'de' | 'en') {
     const result = mountWithApp(TerminalPane, {
       props: { sessionId: sid('a'), fullscreen: true },

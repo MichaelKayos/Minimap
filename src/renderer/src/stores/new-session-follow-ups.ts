@@ -25,6 +25,11 @@ interface FollowUpParts {
   nextRequestId(): number
   show(state: NewSessionState): void
   launch(state: NewSessionState, terminal?: TerminalSize): Promise<void>
+  confirm(
+    request: NewSessionRequest | undefined,
+    ticket: SessionLink | undefined,
+    destination: Pick<NewSessionState, 'placement' | 'onStarted'>
+  ): void
   startNow(
     request: NewSessionRequest | undefined,
     ticket: SessionLink | undefined,
@@ -32,7 +37,15 @@ interface FollowUpParts {
   ): Promise<void>
 }
 
-export function createStartFollowUps({ terminals, dialogs, nextRequestId, show, launch, startNow }: FollowUpParts) {
+export function createStartFollowUps({
+  terminals,
+  dialogs,
+  nextRequestId,
+  show,
+  launch,
+  confirm,
+  startNow
+}: FollowUpParts) {
   /** „Entfernen“ oder „Erneut anlegen“ beim halb angelegten Worktree läuft (worktree-management/17). */
   let removingIncomplete = false
 
@@ -49,6 +62,11 @@ export function createStartFollowUps({ terminals, dialogs, nextRequestId, show, 
   function retryNewSession(): Promise<void> {
     const state = terminals.newSession
     const failed = state?.failure
+    if (state?.failure && state.build.restartBlocked) {
+      if (dialogs.busy()) return Promise.resolve()
+      api.terminal.reconnect()
+      return Promise.resolve(confirm(state.request, state.ticket, state))
+    }
     if (failed && onlyInFullscreen(failed)) return Promise.resolve(showStarting())
     if (failed && state.again) return state.again()
     return startNow(state?.request, state?.ticket, {

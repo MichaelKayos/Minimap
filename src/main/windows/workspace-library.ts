@@ -10,17 +10,12 @@ const folderKey = (environment: AbsolutePath): string => 'folder:' + environment
 /** Eine Bibliothek im Profil. Die Umgebung eines Ordnerstands kommt aus dem Fensterregister. */
 export function createWorkspaceLibrary(data: AppData, log: Pick<Logger, 'error'>) {
   function read(environment: AbsolutePath): WorkspaceLibraryRead {
-    try {
-      const read = data.readChecked(APP_FILES.workspaceLibrary)
-      if (!read.ok) return read
-      const file = asObject(read.value)
-      return {
-        ok: true,
-        library: { presets: readPresets(file['presets']), ...readFolder(asObject(file[folderKey(environment)])) }
-      }
-    } catch (error) {
-      log.error('workspace-library.read', error)
-      return { ok: false, reason: 'io' }
+    const read = data.readChecked(APP_FILES.workspaceLibrary)
+    if (!read.ok) return read
+    const file = read.value ?? {}
+    return {
+      ok: true,
+      library: { presets: readPresets(file['presets']), ...readFolder(asObject(file[folderKey(environment)])) }
     }
   }
 

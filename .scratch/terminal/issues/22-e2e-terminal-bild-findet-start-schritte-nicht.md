@@ -20,7 +20,7 @@ Der Fall läuft auf allen drei Systemen grün, oder er wartet auf die Start-Schr
 
 1. `npm run build:e2e`
 2. `node tests/e2e/run.mjs --stage=fake` unter Windows 11, oder `npm run screenshots`.
-3. Der Fall bei `tests/e2e/minimap.e2e.mjs:2119` scheitert, 125 andere sind grün.
+3. Der Fall scheiterte damals in `tests/e2e/minimap.e2e.mjs:2119`, 125 andere waren grün. Heute liegt er unter [`tests/e2e/fake/07-terminal-anhaengen.e2e.mjs`](../../../tests/e2e/fake/07-terminal-anhaengen.e2e.mjs).
 
 ## Abnahmekriterien
 
@@ -31,3 +31,4 @@ Der Fall läuft auf allen drei Systemen grün, oder er wartet auf die Start-Schr
 
 - Gesehen am 7. Dezember 2026 unter Windows 11 beim Lauf von `npm run screenshots` auf `feature/ai-workflow-board` (Stand `6e170d2`). Laut `workflow-board/09` scheitert derselbe Fall unter Linux auch auf `main` („Terminal-Bild“). Der Fall kam mit `sessions/28` (`ee6fa41`).
 - Folge: `npm run screenshots` kopiert dann keine Bilder, siehe `technik/43`.
+- 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): Der Fall verwendet jetzt Playwright. Er prüft „Claude Code wird geladen …“ und das wartende Terminal vor dem Klick auf die Start-Schritte. Ob die Schritte bei der ursprünglichen Windows-Abfolge mit Aufnahmen sichtbar bleiben, braucht einen Lauf mit der heutigen Oberfläche.

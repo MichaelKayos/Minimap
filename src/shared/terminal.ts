@@ -51,8 +51,8 @@ export type PtyExit =
   | { kind: 'open-failed'; error: string }
   /** Das Terminal stand nicht in der Zeit; der Helfer gilt als hängend. */
   | { kind: 'start-timeout' }
-  /** Der Helfer oder die Laufzeit, die die PTY hält, ist weg. */
-  | { kind: 'host-lost' }
+  /** Der Helfer ist weg. Bei `restartBlocked` wartet er auf „Neu verbinden“. */
+  | { kind: 'host-lost'; restartBlocked?: true }
 
 /**
  * Das Ende eines Prozesses als Zahl, für die Oberfläche und für Aufrufe über

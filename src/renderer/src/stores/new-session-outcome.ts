@@ -50,7 +50,8 @@ export function failedStart(
     incomplete?: string | undefined
     gitMessage?: string | undefined
   },
-  now: number
+  now: number,
+  restartBlocked = false
 ): NewSessionState {
   const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
   const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
@@ -59,6 +60,7 @@ export function failedStart(
   const build = asks
     ? withOrigins(steps.ask(from, asks, now), result.setupOrigins)
     : steps.withGitMessage(failed, result.gitMessage)
+  if (restartBlocked) build.restartBlocked = true
   return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
 }
 

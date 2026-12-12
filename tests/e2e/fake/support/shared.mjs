@@ -2,7 +2,6 @@ import { chmod, mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { projectName, sessionTitles } from '../../fixtures/fixtures.mjs'
 import {
-  defaultTimeout,
   expect,
   find,
   findAll,
@@ -178,8 +177,10 @@ export async function switchToNewWindow(known, ready) {
   // Ohne `await` dazwischen: Ein Fenster, das zwischen beiden Zeilen entstünde, meldet Playwright erst danach.
   const handle =
     windows().find(isNew) ??
-    (await host.window.next({ predicate: isNew, timeout: defaultTimeout }).catch(() => {
-      throw new Error('Es wurde kein neues Fenster geöffnet.')
+    // Ein neuer Renderer braucht unter Windows unter Last länger als eine
+    // Abfrage im offenen Fenster. Es gilt dieselbe Frist wie beim App-Start.
+    (await host.window.next({ predicate: isNew, timeout: 30_000 }).catch((cause) => {
+      throw new Error('Es wurde kein neues Fenster geöffnet.', { cause })
     }))
   await switchTo(handle)
   await expect(find(ready)).toBeVisible()

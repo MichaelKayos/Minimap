@@ -13,7 +13,7 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
-import { shellStateWord } from '../../terminal/shell-facts'
+import { shellReopenLabel, shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
 import ShellRowMenu from './ShellRowMenu.vue'
 
@@ -106,7 +106,7 @@ function close(): void {
         {{ inSidebar ? t.sidebar.inRightSidebar : t.environment.view.inLayout }}
       </p>
       <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click.stop="shells.reopen(shell.id)">
-        {{ t.environment.shellClose.reopen }}
+        {{ shellReopenLabel(shell) }}
       </button>
     </footer>
     <ShellRowMenu ref="menu" />

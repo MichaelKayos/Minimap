@@ -6,17 +6,20 @@
 
 import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
 import { failedToStart } from '../../../shared/terminal-notice'
+import { m } from '../composables/use-i18n'
 
 /**
  * Wie eine Shell endete, wenn ihre Kachel bleibt (terminal/43): `code` und
  * `signal` nur, wenn sie selbst endete; `stopped`: von Minimap beendet;
- * `lost`: Verbindung verloren; `start-failed`: Start gescheitert.
+ * `lost`: Verbindung verloren; `restart-blocked`: dazu muss der Nutzer den
+ * Helfer neu verbinden; `start-failed`: Start gescheitert.
  */
 export type ShellEnd =
   | { kind: 'code'; code: number }
   | { kind: 'signal'; signal: number }
   | { kind: 'stopped' }
   | { kind: 'lost' }
+  | { kind: 'restart-blocked' }
   | { kind: 'start-failed' }
 
 /** Was eine Shell zeigt: ihr Startordner, ob sie noch läuft und wie sie endete. */
@@ -48,12 +51,18 @@ export function folderName(folder: string | undefined): string {
  * Signal, das sie dazu schickte.
  */
 export function shellEndOf(exit: PtyExit): ShellEnd | undefined {
-  if (exit.kind === 'host-lost') return { kind: 'lost' }
+  if (exit.kind === 'host-lost') return { kind: exit.restartBlocked ? 'restart-blocked' : 'lost' }
   if (exit.kind !== 'exited') return { kind: 'start-failed' }
   if (exit.killed) return { kind: 'stopped' }
   if (failedToStart(exit)) return { kind: 'start-failed' }
   if (exitCodeOfPty(exit) === 0) return undefined
   return exit.signal ? { kind: 'signal', signal: exit.signal } : { kind: 'code', code: exit.code }
+}
+
+/** Ein verlorener Helfer braucht die ausdrückliche Wiederverbindung (terminal/39). */
+export function shellReopenLabel(shell: ShellFacts): string {
+  const words = m().environment
+  return shell.end?.kind === 'restart-blocked' ? words.terminal.reconnect : words.shellClose.reopen
 }
 
 /** Der Zustand als Wort, nie als Farbe allein (Entscheidung 8). */
@@ -67,6 +76,7 @@ export function shellStateWord(shell: ShellFacts, texts: ShellTexts): string {
     case 'stopped':
       return texts.stopped
     case 'lost':
+    case 'restart-blocked':
       return texts.lost
     case 'start-failed':
       return texts.startFailed

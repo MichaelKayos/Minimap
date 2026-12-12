@@ -38,6 +38,8 @@ export interface StartStep {
 type Step = StartStep
 
 export interface Build {
+  /** Bis zum ausdrücklichen „Neu verbinden“ bleibt der Helfer aus (terminal/39). */
+  restartBlocked?: true
   steps: Step[]
   /** Seit dem Klick oder dem Öffnen: „Das dauert länger als üblich.“ zählt ab hier. */
   startedAt: number
@@ -173,6 +175,7 @@ export function continueWith(start: Build, attach: Build | undefined, now: numbe
   if (!attach) return connecting
   const merged: Build = {
     ...connecting,
+    ...(attach.restartBlocked && { restartBlocked: true }),
     waking: attach.waking,
     ...(attach.service ? { service: true } : {}),
     typed: start.typed + attach.typed
