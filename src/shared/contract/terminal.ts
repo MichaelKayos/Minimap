@@ -8,7 +8,7 @@ import type {
   TerminalScreen,
   TerminalScreenRequest
 } from '../terminal'
-import { event, message, request, schemaOf } from './define'
+import { event, message, none, request, schemaOf } from './define'
 import { failure, index, MAX_CELLS, requestId, sessionId, size, terminalText } from './values'
 
 /** Eine Zeile des Bildschirms: höchstens so viele Zeichen, wie Zellen darin Platz haben, mit Luft für breite Zeichen. */
@@ -50,6 +50,8 @@ const terminalExit = schemaOf<TerminalExit>()(
 )
 
 export const terminal = {
+  /** Vor dem erneuten Öffnen durch den Nutzer. Der Helfer startet nur bei aktiver Neustartsperre. */
+  reconnect: message('terminal.reconnect', { in: none }),
   /** Prüft das andere Fenster, ohne es schon nach vorn zu holen. */
   showElsewhere: request('terminal.show-elsewhere', {
     in: v.union([sessionId, v.object({ sessionId, includeResuming: v.literal(true) })]),

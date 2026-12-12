@@ -6,6 +6,7 @@
 
 import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
 import { failedToStart } from '../../../shared/terminal-notice'
+import { m } from '../composables/use-i18n'
 
 /**
  * Wie eine Shell endete, wenn ihre Kachel bleibt (terminal/43): `code` und
@@ -54,6 +55,12 @@ export function shellEndOf(exit: PtyExit): ShellEnd | undefined {
   if (failedToStart(exit)) return { kind: 'start-failed' }
   if (exitCodeOfPty(exit) === 0) return undefined
   return exit.signal ? { kind: 'signal', signal: exit.signal } : { kind: 'code', code: exit.code }
+}
+
+/** Ein verlorener Helfer braucht die ausdrückliche Wiederverbindung (terminal/39). */
+export function shellReopenLabel(shell: ShellFacts): string {
+  const words = m().environment
+  return shell.end?.kind === 'lost' ? words.terminal.reconnect : words.shellClose.reopen
 }
 
 /** Der Zustand als Wort, nie als Farbe allein (Entscheidung 8). */

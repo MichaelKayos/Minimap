@@ -12,7 +12,7 @@ import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
-import { shellStateWord } from '../../terminal/shell-facts'
+import { shellReopenLabel, shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
 import PaneActions from '../frame/PaneActions.vue'
 
@@ -49,7 +49,7 @@ defineExpose({ stage })
       </div>
       <div class="end">
         <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
-          {{ t.environment.shellClose.reopen }}
+          {{ shellReopenLabel(shell) }}
         </button>
         <PaneActions ref="actions" :pane="pane" beside />
       </div>

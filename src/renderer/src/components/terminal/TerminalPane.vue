@@ -37,6 +37,7 @@ import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../te
 import TerminalLinkLayer from './TerminalLinkLayer.vue'
 import TerminalLostBanner from './TerminalLostBanner.vue'
 import TerminalPasteNotice from './TerminalPasteNotice.vue'
+import SessionReconnect from '../sessions/SessionReconnect.vue'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -328,6 +329,8 @@ function listen(sessionId: TerminalData['sessionId']): void {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
+      if (exit.exit.kind === 'host-lost' && exit.exit.restartBlocked)
+        return store.buildProgress(sessionId, 'restart-blocked', attempt)
       // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
       const notice = terminalNotice(exit.exit, m().failures.terminal)
       if (notice) terminal.write(notice)
@@ -482,8 +485,9 @@ onUnmounted(() => {
     >
       <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
       <TerminalPasteNotice v-if="pasteNotice" />
+      <SessionReconnect v-if="fullscreen && store.builds.get(sessionId)?.restartBlocked" :session-id="sessionId" />
       <TerminalLostBanner
-        v-if="(connectionLost || endedWith) && shown"
+        v-else-if="(connectionLost || endedWith) && shown"
         :message="connectionLost ? m().environment.terminal.connectionLost : endedWith!"
         :fullscreen="fullscreen"
         @reconnect="store.retryAttach(sessionId)"
