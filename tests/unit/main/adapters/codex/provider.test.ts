@@ -171,3 +171,71 @@ it('übergibt einen zitierten Beitrag getrennt vom Auftrag', async () => {
     ]
   })
 })
+it('bindet vor der Dateiantwort nur vorgeschlagene Ziele im Arbeitsordner', async () => {
+  const { provider, emit, events, latest } = setup(true)
+  await provider.open(open, emit)
+  await provider.start(v.parse(nativeStart, { ...input, config: { ...config, profile: 'approval' } }))
+  const change = (id: number, path: string) => {
+    const itemId = 'file-' + id
+    latest().send('item/started', {
+      ...bound,
+      item: { type: 'fileChange', id: itemId, changes: [{ path, diff: '+x' }] }
+    })
+    latest().send('item/fileChange/requestApproval', { ...bound, itemId }, id)
+  }
+  change(77, '../outside')
+  expect(latest().sent.at(-1)).toEqual({ id: 77, result: { decision: 'decline' } })
+  change(78, 'file')
+  expect(events.at(-1)).toMatchObject({ kind: 'requested', request: { kind: 'file', subject: 'file\n+x' } })
+})
+
+it('erkennt den Katalog und blockiert die ungeprüfte Ausführung', async () => {
+  const { provider, emit, latest } = setup()
+  expect(await provider.capabilities()).toMatchObject({
+    value: { version: '0.175.0', models: [{ id: config.model, efforts: ['low'] }], profiles: ['read-only'] }
+  })
+  await provider.open(open, emit)
+  expect(await provider.start(v.parse(nativeStart, { ...input, config: { ...config, profile: 'approval' } }))).toEqual({
+    reason: 'unsupported'
+  })
+  expect(latest().sent.some((data) => data['method'] === 'turn/start')).toBe(false)
+})
+
+it('setzt die ursprüngliche Bindung und Zählung beim Öffnen fort', async () => {
+  const { provider, emit, events, latest } = setup()
+  const first = await provider.open(open, emit)
+  if ('reason' in first) throw new Error(first.reason)
+  const threadId = first.value.threadId
+  await provider.close(open.sessionId)
+  expect(await provider.resume({ ...open, threadId, sequence: 11, lastRun: null }, emit)).toMatchObject({
+    value: { threadId }
+  })
+  await provider.start(input)
+  expect(events.at(-1)?.sequence).toBe(12)
+  latest().send('turn/completed', { threadId, turn: { id: 'turn', status: 'failed' } })
+  expect(events.at(-1)).toMatchObject({ kind: 'failed', sequence: 13 })
+})
+
+it.each(['not-installed', 'incompatible', 'not-entitled', 'signed-out', 'rate-limited', 'revoked'] as const)(
+  'verhindert einen Start bei %s trotz API-Schlüssel',
+  async (reason) => {
+    const connect = vi.fn()
+    const current = vi.fn(async () => ({ reason }))
+    const provider = createCodex({
+      access: { current, signIn: current, cancel: vi.fn(), signingIn: () => false, signOut: current },
+      server: async () =>
+        reason === 'not-installed' || reason === 'incompatible' ? { reason } : { version: '0.175.0', connect },
+      version: 'version',
+      models: vi.fn(),
+      approval: false
+    })
+    vi.stubEnv('OPENAI_API_KEY', 'synthetic')
+    try {
+      expect(await provider.connection()).toMatchObject({ subscription: false, reason })
+      expect(await provider.open(open, vi.fn())).toEqual({ reason })
+      expect(connect).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }
+)

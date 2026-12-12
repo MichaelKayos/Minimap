@@ -69,3 +69,35 @@ it.each([
   expect(result).toEqual({ reason })
   expect(request).toHaveBeenLastCalledWith(info.revocation_endpoint, expect.objectContaining({ method: 'POST' }))
 })
+it('meldet den Client erst nach geprüftem Browser-Rückweg und bestätigter Abo-Berechtigung an', async () => {
+  const realFetch = fetch
+  let nonce = ''
+  const request = vi.fn(async (url: string) => {
+    if (url === info.token_endpoint)
+      return Response.json({
+        access_token: 'access',
+        refresh_token: 'refresh',
+        id_token: jwt(nonce),
+        scope: 'openid chatgpt.tokens.use.direct',
+        expires_in: 3600
+      })
+    if (url === info.jwks_uri) return Response.json(keys)
+    return Response.json(info)
+  })
+  vi.stubGlobal('fetch', request)
+  const login = planLogin(async (address) => {
+    const auth = new URL(address)
+    const target = new URL(auth.searchParams.get('redirect_uri') ?? '')
+    nonce = auth.searchParams.get('nonce') ?? ''
+    target.search = new URLSearchParams({ state: 'invalid', client_id: 'client', code: 'code' }).toString()
+    expect((await realFetch(target)).status).toBe(400)
+    target.searchParams.set('state', auth.searchParams.get('state') ?? '')
+    await realFetch(target)
+  })
+  const result = await login.login({ host: 'host' }, new AbortController().signal)
+  expect(result).toMatchObject({
+    client: 'client',
+    account: identity(jwt(nonce), keys, 'client'),
+    grant: { access: 'access', refresh: 'refresh' }
+  })
+})
