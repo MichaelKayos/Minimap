@@ -161,6 +161,22 @@ export function useNativeChat(sessionId: SessionId) {
       busy.value = false
     }
   }
+  async function resume() {
+    if (busy.value || status.value !== 'ended') return
+    busy.value = true
+    try {
+      const result = await api.native.resume(sessionId)
+      refused.value = 'reason' in result
+      if ('value' in result) {
+        feed.reset(result.value)
+        await loadOptions()
+      }
+    } catch {
+      feed.disconnected.value = true
+    } finally {
+      busy.value = false
+    }
+  }
   async function interrupt() {
     const state = snapshot.value
     if (state?.phase !== 'active' || busy.value) return
@@ -191,6 +207,7 @@ export function useNativeChat(sessionId: SessionId) {
     canSend,
     busy,
     submit,
+    resume,
     interrupt,
     retry
   }

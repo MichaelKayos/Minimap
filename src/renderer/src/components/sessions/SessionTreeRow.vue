@@ -92,7 +92,9 @@ const entryTitle = computed(() =>
 const sessionSuffix = computed(() => {
   const shown = node.value
   const removed = shown.kind === 'session' && shown.session.worktreeRemoved ? t.value.environment.worktree.removed : ''
-  return [props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
+  const agent =
+    shown.kind === 'session' && shown.session.kind === 'native' ? t.value.sessionDialogs.newSession.native.native : ''
+  return [agent, props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
 })
 
 function ticketClicked(event: MouseEvent): void {

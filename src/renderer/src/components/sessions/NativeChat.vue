@@ -39,6 +39,7 @@ const {
   busy,
   submit,
   interrupt,
+  resume,
   retry
 } = useNativeChat(props.sessionId)
 const pointerFocus = ref(false)
@@ -98,6 +99,7 @@ async function copy(id: string, text: string) {
   <section class="native-chat" :class="{ inspecting: reviewing !== undefined }">
     <header v-bind="handle">
       <h1 class="truncate" :title="title">{{ title }}</h1>
+      <span class="truncate">{{ messages.sessionDialogs.newSession.native.native }}</span>
       <span class="state" role="status" :class="statusClass(status)">{{
         status ? messages.status.session[status] : t.loading
       }}</span>
@@ -134,6 +136,9 @@ async function copy(id: string, text: string) {
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
+        <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
+          {{ messages.sessionDialogs.resume.resume }}
+        </button>
         <NativeDecision v-if="snapshot?.phase === 'active'" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">

@@ -16,7 +16,6 @@ import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/wor
 import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useInboxStore } from '../../stores/inbox'
 import { useSessionsStore } from '../../stores/sessions'
-import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -30,8 +29,6 @@ const attention = useInboxAttentionStore()
 const board = useWorkflowStateStore()
 const boardSessions = useWorkflowSessionsStore()
 const navigation = useWorkflowNavigationStore()
-/** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
-const startup = useStartupStore()
 const mainView = useViewStore()
 const actions = useSidebarActions()
 const switcher = useWorkspaceSwitcherStore()
@@ -88,9 +85,8 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
       <button
         type="button"
         class="view-add add-session"
-        :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
-        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'new-session-dialog')"
+        :title="shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'new-session-dialog')"
         @click="actions.newSessionDialog()"
       >
         <AppIcon name="plus" />

@@ -41,15 +41,18 @@ export class NativeConversation {
   private readonly folders: NativeFolders
   private lease: Disposable | undefined
   private readonly inspection: ReturnType<typeof createReview>
+  private readonly changed: (root: NativeEntry['environment']) => void
   constructor(
     entry: NativeEntry,
     provider: NativeAgentProvider,
     save: Save,
     folders: NativeFolders,
+    changed: (root: NativeEntry['environment']) => void,
     files?: Pick<EnvironmentFiles, 'readText'>
   ) {
     this.inspection = createReview(entry.cwd, files)
     for (const turn of entry.conversation.history) for (const event of turn.events) this.inspection.note(event)
+    this.changed = changed
     this.folders = folders
     this.entry = entry
     this.provider = provider
@@ -79,7 +82,9 @@ export class NativeConversation {
     if (this.buffer.length > bufferSize) this.buffer.shift()
     if (next.phase === 'ended') this.attached = false
     if (next.phase !== 'active') this.release()
+    if (event.kind !== 'text-delta') this.entry.lastActivity = Date.now()
     this.save(event.kind === 'text-delta')
+    if (event.kind !== 'text-delta') this.changed(this.entry.environment)
     for (const listener of this.listeners) listener(event)
   }
 
@@ -160,6 +165,7 @@ export class NativeConversation {
       )
         return { reason: 'wrong-session' }
       this.attach(state)
+      this.changed(this.entry.environment)
       return this.saved()
     } finally {
       if ('value' in lease) lease.value.dispose()

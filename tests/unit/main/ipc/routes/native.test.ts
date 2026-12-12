@@ -256,3 +256,18 @@ describe('Gespeicherte Anzeigen', () => {
     })
   })
 })
+it('meldet Titel und Status nur den Übersichten der eigenen Umgebung', async () => {
+  const { a, b, other, open, call } = setup()
+  await call(native.overview, undefined, b)
+  await call(native.overview, undefined, other)
+  const draft = await open()
+  expect(await call(native.rename, { sessionId: draft.sessionId, name: 'Plan' }, a)).toEqual({ value: true })
+  await call(native.start, draft, a)
+  const list = await call(native.overview, undefined, b)
+  expect(list.sessions).toMatchObject([
+    { id: draft.sessionId, kind: 'native', title: 'Plan', status: 'running', cwd: '/root' }
+  ])
+  expect(b.send).toHaveBeenLastCalledWith('native.overview-changed', list)
+  expect(other.send).not.toHaveBeenCalled()
+  expect(await call(native.rename, { sessionId: draft.sessionId, name: 'Fremd' }, other)).toEqual({ reason: 'missing' })
+})

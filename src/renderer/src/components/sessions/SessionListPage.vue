@@ -26,7 +26,7 @@ defineSlots<{ default(props: { session: Session }): unknown }>()
 
 const store = useSessionsStore()
 const t = useMessages()
-const state = computed(() => listState(!!store.failure, props.sessions))
+const state = computed(() => listState(!!store.failure && !props.sessions?.length, props.sessions))
 </script>
 
 <template>

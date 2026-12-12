@@ -7,6 +7,7 @@ import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-pro
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AppData } from '../ports/app-data'
+import { nativeOverview } from './native-overview'
 import { NativeConversation } from './native-conversation'
 import { nativeStore, saveNative, type NativeEntry } from './native-store'
 
@@ -59,11 +60,16 @@ export function createNativeSessions(
     for (const entry of read.value)
       value.set(
         entry.conversation.snapshot.sessionId,
-        new NativeConversation(restored(entry), provider, save, folders, files)
+        new NativeConversation(restored(entry), provider, save, folders, overview.changed, files)
       )
     loaded = { value }
     return loaded
   }
+
+  const overview = nativeOverview(() => {
+    const all = registry()
+    return 'reason' in all ? [] : Array.from(all.value.values(), (item) => item.entry)
+  }, save)
 
   function list(root: AbsolutePath): NativeReply<NativeSnapshot[]> {
     const all = registry()
@@ -112,10 +118,11 @@ export function createNativeSessions(
     }
     const conversation: Current = { snapshot, history: [] }
     const item = new NativeConversation(
-      { kind: 'native', environment: root, cwd, folder, conversation },
+      { kind: 'native', environment: root, cwd, folder, conversation, lastActivity: Date.now() },
       provider,
       save,
       folders,
+      overview.changed,
       files
     )
     item.attach(snapshot)
@@ -126,6 +133,7 @@ export function createNativeSessions(
       await provider.close(id)
       return saved
     }
+    overview.changed(root)
     return { value: conversation }
   }
 
@@ -134,6 +142,6 @@ export function createNativeSessions(
     disposed = true
     if (loaded && 'value' in loaded) for (const item of loaded.value.values()) item.dispose()
   }
-  return { provider, list, find, open, dispose, folders: folders.list }
+  return { overview, provider, list, find, open, dispose, folders: folders.list }
 }
 export type NativeSessions = ReturnType<typeof createNativeSessions>

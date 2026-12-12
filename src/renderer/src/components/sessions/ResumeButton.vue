@@ -25,8 +25,8 @@ const shown = computed(() => view.value.shown)
     v-if="session && shown"
     type="button"
     class="button"
-    :disabled="resuming || !!startup.sessionBlock"
-    :title="startup.sessionBlockText"
+    :disabled="resuming || (session.kind !== 'native' && !!startup.sessionBlock)"
+    :title="session.kind === 'native' ? undefined : startup.sessionBlockText"
     @click="terminals.resume(session.id)"
   >
     <AppIcon v-if="!resuming" name="play" />
