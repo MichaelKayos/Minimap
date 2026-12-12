@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { accountId, threadId, type NativeReason } from '../../../shared/sessions/native-values'
-import type { NativeConnection } from '../../../shared/sessions/native-provider'
+import type { NativeConnection, NativeCapabilities } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import type { CodexAccess } from './access'
 import type { Pipe } from './process'
@@ -36,7 +36,7 @@ function disconnected(reason: NativeReason): NativeConnection {
   }
 }
 
-async function check(backend: Backend, login = false) {
+async function check(backend: Backend, login = false): Promise<State | Refusal> {
   const server = await backend.server()
   if ('reason' in server) return server
   if (backend.access.signingIn()) return { reason: 'busy' } as const
@@ -53,8 +53,14 @@ export async function status(backend: Backend, login = false): Promise<NativeCon
   return { state: 'ready', subscription: true, accountId: v.parse(accountId, state.account) }
 }
 
-type State = Exclude<Awaited<ReturnType<typeof check>>, { reason: unknown }>
-async function launch(state: State, backend: Backend, observe: (message: Message | null) => void) {
+type State = { server: Server; token: string; account: string; models: string[] }
+type Refusal = { reason: NativeReason }
+type Instance = { rpc: Rpc; token: string; capabilities: NativeCapabilities }
+async function launch(
+  state: State,
+  backend: Backend,
+  observe: (message: Message | null) => void
+): Promise<Instance | Refusal> {
   const { server, account, token, models } = state
   const pipe = await server.connect(account, token).catch(() => undefined)
   if (!pipe) return { reason: 'failed' } as const
@@ -90,7 +96,7 @@ export async function available(backend: Backend) {
 }
 
 const thread = v.object({ thread: v.object({ id: threadId, modelProvider: v.literal('openai_chatgpt_plan') }) })
-export async function bind(rpc: Rpc, cwd: string, id?: string) {
+export async function bind(rpc: Rpc, cwd: string, id?: string): Promise<NativeReply<v.InferOutput<typeof threadId>>> {
   const params = { sandbox: 'read-only', approvalPolicy: 'never', cwd, modelProvider: 'openai_chatgpt_plan' }
   const result = id
     ? await rpc.call('thread/resume', { ...params, threadId: id })
@@ -102,7 +108,7 @@ export async function bind(rpc: Rpc, cwd: string, id?: string) {
 }
 
 export function runtime(backend: Backend, account: string, observe: (message: Message | null) => void) {
-  let current: Exclude<Awaited<ReturnType<typeof launch>>, { reason: unknown }> | undefined
+  let current: Instance | undefined
   let closed = false
   function close() {
     closed = true
@@ -110,7 +116,7 @@ export function runtime(backend: Backend, account: string, observe: (message: Me
     current = undefined
     previous?.rpc.close()
   }
-  async function start() {
+  async function start(): Promise<(Instance & { reused: boolean }) | Refusal> {
     const state = await check(backend)
     if ('reason' in state) return state
     if (account !== state.account) return { reason: 'wrong-account' } as const

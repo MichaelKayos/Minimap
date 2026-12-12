@@ -137,7 +137,7 @@ export function planLogin(open: (url: string) => Promise<void>): PlanLogin {
           grant_type: 'refresh_token',
           refresh_token: saved.grant.refresh
         })
-        return 'reason' in result ? result : result.grant
+        return result.reason ? { reason: result.reason } : result.grant
       } catch {
         return offline
       }

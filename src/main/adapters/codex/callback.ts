@@ -35,7 +35,7 @@ function authorize(
   return url.href
 }
 
-function registration(fields: URLSearchParams, known?: string) {
+function registration(fields: URLSearchParams, known?: string): Denied | { client: string; code: string } {
   const client = fields.get('client_id') ?? known
   if (fields.has('error')) return { reason: 'canceled' } as const
   const code = fields.get('code')
