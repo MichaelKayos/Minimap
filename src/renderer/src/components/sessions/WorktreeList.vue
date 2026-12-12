@@ -9,19 +9,23 @@
  * ebenso Rechtsklick (Q30).
  */
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { menuEntries, worktreeMenuCommands, type WorktreeMenuState } from '../../../../shared/commands'
+import { menuEntries, worktreeMenuCommands } from '../../../../shared/commands'
 import { worktreeName, type WorktreeView } from '../../../../shared/git/worktrees'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { cleanable, sessionsIn, worktreeListEmpty, worktreeSections } from '../../sessions/worktree-list'
+import { ticketDone } from '../../../../shared/git/worktree-preselect'
+import { sessionsIn, worktreeListEmpty, worktreeSections } from '../../sessions/worktree-list'
+import { useWorktreeOffers } from '../../composables/use-worktree-offers'
+import { heldLabels, heldOf, worktreeMenuState } from '../../sessions/worktree-offers'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import ContextMenu from '../ui/ContextMenu.vue'
 import SidebarSearch from '../ui/SidebarSearch.vue'
 import WorktreeItem from './WorktreeItem.vue'
@@ -37,10 +41,12 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const store = useWorktreesStore()
+const preparation = useWorktreePreparationStore()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
 const view = useViewStore()
+const offersOf = useWorktreeOffers()
 const list = useTemplateRef('list')
 const search = useTemplateRef('search')
 const query = ref('')
@@ -76,8 +82,6 @@ const visibleKeys = computed(() => [
 const emptyState = computed(() => worktreeListEmpty(visibleKeys.value.length, !!wanted.value, store.worktrees.length))
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
-/** Was läuft, steht im Raster; beendete nicht. */
-const runningIn = (path: string): Session[] => sessionsIn(sessions.inRaster, path)
 const featureTitle = (id: string): string | undefined => workflow.features.find((one) => one.id === id)?.title
 
 /** Die offene Ansicht als Schlüssel; sonst keine. */
@@ -182,26 +186,30 @@ const menuItems = computed<MenuItem[]>(() => {
   const worktree = menuWorktree.value
   if (!worktree) return []
   const { path } = worktree
-  const state: WorktreeMenuState = {
-    host: api.host.id,
-    missing: worktree.state?.kind === 'missing',
-    merged: worktree.state?.kind === 'merged',
-    cleanable: cleanable(worktree, runningIn(path)),
-    removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
-    offers: store.offers
-  }
-  return toMenuItems(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), {
+  // Gesperrt mit dem Wort, warum; neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (worktree-management/18).
+  const offers = offersOf(worktree)
+  const state = worktreeMenuState(worktree, offers, store.offers, api.host.id)
+  return toMenuItems(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), {
     'worktree-open-folder': () => void store.openFolder(path),
     'worktree-open-terminal': () => store.openShell(path),
     'worktree-copy-path': () => store.copyPath(path),
     'worktree-merge': () => store.merge(path),
     'worktree-clean-up': () => store.cleanUp(path),
-    'worktree-remove-entry': () => store.removeEntry(path)
+    'worktree-remove-entry': () => store.removeEntry(path),
+    'worktree-remove': () => store.removeWorktree(path),
+    'worktree-prepare': () => void preparation.open(path)
   })
 })
 
+/** Was an jedem Worktree geht, einmal je Änderung, nicht je Zeile und Frage. */
+const rowOffers = computed(() => new Map(store.worktrees.map((worktree) => [worktree.path, offersOf(worktree)])))
+const rowOffersOf = (worktree: WorktreeView) => rowOffers.value.get(worktree.path) ?? offersOf(worktree)
 const offerCleanUp = (worktree: WorktreeView): boolean =>
-  store.offers.cleanUp && cleanable(worktree, runningIn(worktree.path))
+  store.offers.cleanUp && rowOffersOf(worktree).cleanUp === 'offered'
+/** Das Ticket des Worktrees ist erledigt (worktree-management/24). */
+const doneTicket = (worktree: WorktreeView): boolean => ticketDone(worktree.owner, workflow.tickets)
+/** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
+const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', rowOffersOf(worktree))
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -251,6 +259,8 @@ defineExpose({ focusList })
               :active="activeKey === worktree.path"
               :current="currentKey === worktree.path"
               :offer-clean-up="offerCleanUp(worktree)"
+              :clean-up-held="cleanUpHeld(worktree)"
+              :ticket-done="doneTicket(worktree)"
               @open="open(worktree.path)"
               @open-session="emit('open-session', $event)"
               @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"

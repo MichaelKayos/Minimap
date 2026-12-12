@@ -94,8 +94,9 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     drawer.revealRight()
   }
 
+  /** Wie jedes „Neues Terminal“: in der Ansicht eines Worktrees in ihm (worktree-management/22). */
   function createShell(): void {
-    showShell(shells.create())
+    showShell(shells.create(shells.startHere()))
   }
 
   async function createSession(): Promise<void> {

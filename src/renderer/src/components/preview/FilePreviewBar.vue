@@ -9,7 +9,10 @@ import FileGlyph from '../explorer/FileGlyph.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 import FilePaneMenu from './FilePaneMenu.vue'
 
-/** Die Kopfzeile der Vorschau (`FilePreview.vue`): Name, Pfad, Darstellung oder Quelltext und die Knöpfe des Feldes. */
+/**
+ * Die Kopfzeile der Vorschau (`FilePreview.vue`): Name, Pfad, Darstellung oder Quelltext und die Knöpfe des Feldes.
+ * Rahmen und Name wie in der Worktree-Kopie eines Tickets (`preview-bar`, `preview-name` in styles/components.css).
+ */
 const props = defineProps<{
   path: string
   pane: PaneId
@@ -33,7 +36,7 @@ const t = useMessages()
 </script>
 
 <template>
-  <header class="bar" :class="{ 'active-pane': split && active }" v-bind="handle">
+  <header class="bar preview-bar" :class="{ 'active-pane': split && active }" v-bind="handle">
     <button
       v-if="!sharedToolbar"
       type="button"
@@ -44,7 +47,7 @@ const t = useMessages()
       {{ t.files.preview.back }}
     </button>
     <div class="file-label">
-      <h1 class="name" :title="label">
+      <h1 class="name preview-name" :title="label">
         <FileGlyph :name="name" /><bdi>{{ label }}</bdi
         ><span
           v-if="dirty"
@@ -78,21 +81,6 @@ const t = useMessages()
 </template>
 
 <style scoped>
-.bar {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 7px 12px;
-  min-height: var(--header-height, 62px);
-  box-sizing: border-box;
-  padding: 9px 15px;
-  white-space: nowrap;
-  background: var(--sidebar);
-  border-bottom: 1px solid var(--line);
-}
-
 .back {
   flex-shrink: 0;
 }
@@ -100,15 +88,6 @@ const t = useMessages()
 .file-label {
   flex: 1 1 125px;
   min-width: 0;
-}
-
-.name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
 }
 
 .dirty {
@@ -147,12 +126,6 @@ const t = useMessages()
   .path-line {
     display: none;
   }
-}
-
-/* Aktiv, wenn mehr als ein Feld offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session. */
-.bar.active-pane {
-  background: var(--accent-bg);
-  box-shadow: inset 0 2px var(--accent);
 }
 
 .preview-actions {

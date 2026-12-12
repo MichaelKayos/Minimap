@@ -5,6 +5,7 @@
  * Funktionen; die Texte kommen in der Sprache der App.
  */
 import type { CommittedFile, UncommittedFile, WorktreeDetails } from '../../../shared/git/worktree-details'
+import { startsProgram } from '../../../shared/explorer/explorer-open'
 import { entryInside, type PathPlatform } from '../../../shared/path-containment'
 import { m } from '../composables/use-i18n'
 
@@ -19,11 +20,15 @@ export const shortHash = (hash: string): string => hash.slice(0, 8)
 
 /**
  * Wohin ein Klick auf eine Datei führt: in die Vorschau, wenn sie in der
- * Umgebung liegt (der Hauptordner, ein Worktree darin), sonst mit dem Programm
- * des Systems (ein Worktree daneben, wie Minimap sie anlegt). Eine gelöschte
- * Datei und ein ganz neuer Ordner (`name/`) öffnen nichts.
+ * Umgebung liegt (der Hauptordner, ein Worktree darin), sonst (ein Worktree
+ * daneben, wie Minimap sie anlegt) ein Dokument mit dem Programm des Systems
+ * und alles, was ein Programm starten könnte (Programmcode, `startsProgram`
+ * nach dem Namen), nur lesend in der Vorschau des Worktrees (`worktree`). Eine
+ * gelöschte Datei und ein ganz neuer Ordner (`name/`) öffnen nichts.
  */
-export type FileTarget = { kind: 'preview'; entry: string } | { kind: 'system'; worktree: string; file: string }
+export type FileTarget =
+  | { kind: 'preview'; entry: string }
+  | { kind: 'system' | 'worktree'; worktree: string; file: string }
 
 export function fileTarget(
   environmentPath: string,
@@ -34,7 +39,11 @@ export function fileTarget(
   if (file.change === 'deleted' || file.path.endsWith('/')) return undefined
   if (worktree === null) return { kind: 'preview', entry: file.path }
   const inside = entryInside(environmentPath, worktree, platform)
-  if (inside === undefined || inside === '') return { kind: 'system', worktree, file: file.path }
+  if (inside === undefined || inside === '') {
+    // Wie der Hauptprozess (`worktreeFileToOpen`): die strengste Regel, nur nach dem Namen.
+    const asDocument = { path: file.path, folder: false, executable: false }
+    return { kind: startsProgram('win32', asDocument) ? 'worktree' : 'system', worktree, file: file.path }
+  }
   return { kind: 'preview', entry: `${inside}/${file.path}` }
 }
 

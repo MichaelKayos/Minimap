@@ -51,13 +51,13 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
     wrapper.unmount()
   })
 
-  it('warnt bei ungespeicherten Änderungen im Hauptordner und startet trotzdem', async () => {
+  it('warnt bei offenen Änderungen im Hauptordner und startet trotzdem', async () => {
     const { wrapper } = await mountDialog(undefined, {
       newSession: { worktreeForm: () => Promise.resolve({ ...worktreeForm, dirty: true }) }
     })
     expect(wrapper.find('.worktree-dirty').exists()).toBe(false)
     await choice(wrapper).setValue('new')
-    expect(wrapper.get('.worktree-dirty').text()).toBe('Ungespeicherte Änderungen bleiben im Hauptordner')
+    expect(wrapper.get('.worktree-dirty').text()).toBe('Offene Änderungen bleiben im Hauptordner')
     expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')).toHaveLength(1)

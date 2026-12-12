@@ -11,6 +11,11 @@ interface GitRunOptions {
   cwd?: string
   /** Danach wird der Prozess beendet; das Ergebnis ist dann `timeout`. */
   timeoutMs: number
+  /**
+   * Bricht ab (worktree-management/19): Der Prozess wird beendet, unter
+   * Windows samt allem, was er startete; das Ergebnis ist dann `failed`.
+   */
+  signal?: AbortSignal | undefined
 }
 
 export type PlatformId = 'darwin' | 'win32' | 'linux'

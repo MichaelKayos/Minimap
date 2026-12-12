@@ -165,7 +165,9 @@ describe('Einen Worktree anlegen', () => {
 
   it('kopiert genau die Datei des Tickets, wenn sie nicht committet ist', async () => {
     const { parts, copies } = sources(repo({ status: status(`? ${ticket}`) }))
-    await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    const created = await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    // Der Start weiß, dass etwas kopiert wurde (worktree-management/25).
+    expect(created).toMatchObject({ ticket: { path: ticket, copied: true } })
     expect(copies).toEqual([
       {
         from: expect.stringMatching(/repo[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/),
@@ -181,7 +183,9 @@ describe('Einen Worktree anlegen', () => {
     expect(
       await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
     ).toMatchObject({
-      path: '/repo.worktrees/board-12'
+      path: '/repo.worktrees/board-12',
+      // Der Aufbau zeigt den Schritt als gescheitert (worktree-management/25).
+      ticket: { path: ticket, copied: false }
     })
     expect(log.error).toHaveBeenCalledWith('worktrees.copy-ticket', expect.any(Error))
   })
@@ -206,7 +210,7 @@ describe('Einen Worktree anlegen', () => {
     [
       'Git lehnt ab',
       { addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } },
-      { reason: 'exit' }
+      { reason: 'exit', gitMessage: 'fatal: invalid reference: nope' }
     ],
     ['kein freier Name', { listBranches: gitOutput('refs/heads/minimap\n') }, { reason: 'exists' }]
   ])('%s: ein Grund, nichts gemerkt', async (_name, answers, expected) => {
@@ -218,13 +222,129 @@ describe('Einen Worktree anlegen', () => {
     expect(remembered.remember).not.toHaveBeenCalled()
   })
 
-  it('die Meldung von Git geht nur ins Protokoll, nicht ins Ergebnis', async () => {
+  it('die Meldung von Git ganz ins Protokoll, ins Ergebnis nur ihre erste Zeile (worktree-management/17)', async () => {
     const { parts, log } = sources(
-      repo({ addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } })
+      repo({ addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\nhint: mehr\n', exitCode: 128 } })
     )
     expect(await createWorktree('/repo', { kind: 'new', base: 'nope', short: 'x' }, parts, memory())).toEqual({
-      reason: 'exit'
+      reason: 'exit',
+      gitMessage: 'fatal: invalid reference: nope'
     })
-    expect(log.error).toHaveBeenCalledWith('worktrees.add', new Error('128\nfatal: invalid reference: nope'))
+    expect(log.error).toHaveBeenCalledWith(
+      'worktrees.add',
+      new Error('128\nfatal: invalid reference: nope\nhint: mehr')
+    )
+  })
+})
+
+describe('Anlegen scheitert, der Worktree steht aber halb (worktree-management/17)', () => {
+  const memory = () => ({ remember: vi.fn() })
+  /** Vor `worktree add` fehlt der Worktree in der Liste, danach steht er darin. */
+  const listedAfterAdd = (cli: { calls: { command: string }[] }) => () =>
+    cli.calls.some(({ command }) => command === 'addWorktree')
+      ? list(['/repo.worktrees/session-x', 'minimap/session-x'])
+      : list()
+
+  it.each([
+    ['nach dem Zeitlimit', { reason: 'timeout' as const }, {}],
+    [
+      'nach einem Nein von Git',
+      { stdout: '', stderr: 'error: unable to create file a.txt\n', exitCode: 128 },
+      { gitMessage: 'error: unable to create file a.txt' }
+    ]
+  ])('%s: `incomplete` mit dem Ordner, als eigener gemerkt', async (_name, added, extra) => {
+    const cli = repo({ addWorktree: added })
+    const answered = cli.listWorktrees.bind(cli)
+    const next = listedAfterAdd(cli)
+    cli.listWorktrees = async (folder) => (await answered(folder), next())
+    const { parts } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: 'x' }, parts, remembered)).toEqual({
+      reason: 'incomplete',
+      worktree: '/repo.worktrees/session-x',
+      ...extra
+    })
+    expect(remembered.remember).toHaveBeenCalledWith('/repo', '/repo.worktrees/session-x', {
+      owner: { kind: 'none' },
+      base: 'main'
+    })
+  })
+
+  it('sagt Git danach zur Liste nichts Lesbares, bleibt es beim Grund', async () => {
+    const cli = repo({ addWorktree: { reason: 'timeout' } })
+    const answered = cli.listWorktrees.bind(cli)
+    cli.listWorktrees = async (folder) =>
+      cli.calls.some(({ command }) => command === 'addWorktree') ? { reason: 'timeout' } : answered(folder)
+    const { parts } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: 'x' }, parts, remembered)).toEqual({
+      reason: 'timeout'
+    })
+    expect(remembered.remember).not.toHaveBeenCalled()
+  })
+})
+
+describe('Anlegen abbrechen (worktree-management/19)', () => {
+  const memory = () => ({ remember: vi.fn() })
+  const request = { kind: 'new', base: 'main', short: 'x' } as const
+
+  it('gibt das Signal an `worktree add` weiter', async () => {
+    const cli = repo()
+    const stop = new AbortController()
+    await createWorktree('/repo', request, sources(cli).parts, memory(), stop.signal)
+    expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args[2]).toBe(stop.signal)
+  })
+
+  it('abgebrochen, bevor Git ihn führt: `cancelled`, der eben angelegte Branch ohne Commits geht mit -D', async () => {
+    const stop = new AbortController()
+    const cli = repo({
+      addWorktree: () => (stop.abort(), { reason: 'failed' }),
+      countCommits: gitOutput('0\n'),
+      forceDeleteBranch: gitOutput('')
+    })
+    const { parts, log } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', request, parts, remembered, stop.signal)).toEqual({ reason: 'cancelled' })
+    expect(cli.calls.find(({ command }) => command === 'countCommits')?.args).toEqual([
+      '/repo',
+      'main',
+      'minimap/session-x'
+    ])
+    expect(cli.calls.find(({ command }) => command === 'forceDeleteBranch')?.args).toEqual([
+      '/repo',
+      'minimap/session-x'
+    ])
+    expect(remembered.remember).not.toHaveBeenCalled()
+    // Kein Fehler: Der Nutzer wollte es so.
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('gibt es den Branch nicht (mehr) oder hat er Commits, bleibt er', async () => {
+    for (const counted of [gitOutput('', 128), gitOutput('2\n')]) {
+      const stop = new AbortController()
+      const cli = repo({ addWorktree: () => (stop.abort(), { reason: 'failed' }), countCommits: counted })
+      expect(await createWorktree('/repo', request, sources(cli).parts, memory(), stop.signal)).toEqual({
+        reason: 'cancelled'
+      })
+      expect(cli.calls.some(({ command }) => command === 'forceDeleteBranch')).toBe(false)
+    }
+  })
+
+  it('führt Git ihn schon, ist er halb angelegt und als eigener gemerkt: Der Aufrufer verwirft ihn', async () => {
+    const stop = new AbortController()
+    const cli = repo({ addWorktree: () => (stop.abort(), { reason: 'failed' }) })
+    const answered = cli.listWorktrees.bind(cli)
+    cli.listWorktrees = async (folder) => {
+      await answered(folder)
+      return cli.calls.some(({ command }) => command === 'addWorktree')
+        ? list(['/repo.worktrees/session-x', 'minimap/session-x'])
+        : list()
+    }
+    const remembered = memory()
+    expect(await createWorktree('/repo', request, sources(cli).parts, remembered, stop.signal)).toEqual({
+      reason: 'incomplete',
+      worktree: '/repo.worktrees/session-x'
+    })
+    expect(remembered.remember).toHaveBeenCalled()
   })
 })

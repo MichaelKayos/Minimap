@@ -49,6 +49,8 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
     worktreeDefault: 'Start new sessions in a worktree',
     worktreeLocation: 'Worktree location',
     worktreeLocationDefault: (folder) => `../${folder}.worktrees`,
+    setupApproval: 'Approved preparation commands',
+    revokeSetupApproval: 'Revoke',
     cancel: 'Cancel',
     save: 'Save',
     saved: 'Workflow settings saved.',

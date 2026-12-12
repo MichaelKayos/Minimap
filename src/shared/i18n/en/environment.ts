@@ -127,10 +127,17 @@ export const environment: EnvironmentMessages = {
       clean: 'clean',
       dirty: 'uncommitted changes',
       ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
+      ticketDone: (count) => (count === 1 ? 'Ticket done · 1 commit ahead' : `Ticket done · ${count} commits ahead`),
+      baseAhead: (count) => `base ${count} ahead`,
       merged: 'merged',
-      missing: 'missing'
+      mergedSquash: 'merged (squash)',
+      missing: 'missing',
+      missingLockedElsewhere: 'missing · locked elsewhere',
+      unprepared: 'not prepared'
     },
     removed: 'Worktree removed',
+    mergedElsewhere: (base, mainBranch) =>
+      `merged into ${base} · ${mainBranch === null ? 'main folder without branch' : `main folder on ${mainBranch}`}`,
     view: {
       ended: (count) => `${count} ended`
     },

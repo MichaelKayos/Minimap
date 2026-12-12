@@ -2,10 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
-import type { CleanUpReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
+import type { CleanUpReason, DeleteBranchReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
+import type { RemoveWorktreeReason } from '../../../shared/git/worktree-remove'
 import { promptForWorktree } from '../../../shared/git/worktree-agent'
 import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
-import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
+import { worktreeName, type WorktreeSupport, type WorktreeView } from '../../../shared/git/worktrees'
+import type { SessionId } from '../../../shared/brands'
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
 import { sessionLookup } from '../../../shared/workflow/board'
 import { followOnce } from '../composables/use-followers'
@@ -13,6 +15,8 @@ import { currentLanguage, m } from '../composables/use-i18n'
 import type { SessionLink } from '../sessions/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../errors/report-error'
+import { pathPlatformFor } from '../../../shared/path-containment'
+import { shellsIn } from '../sessions/worktree-list'
 import {
   NEW_WORKTREE,
   NO_WORKTREE,
@@ -27,6 +31,7 @@ import {
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useSessionsStore } from './sessions'
+import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
 
 /**
@@ -47,6 +52,12 @@ export interface WorktreeBusyQuestion {
   shown?: string | undefined
 }
 
+/** Warum Git etwas nicht entfernte, mit seiner ersten Zeile, wenn es eine gab (worktree-management/17). */
+interface GitRefusal<Reason extends string> {
+  reason: Reason
+  gitMessage?: string | undefined
+}
+
 /**
  * Wie ein Start zum Absatz für den Agenten steht (worktree-management/07, Q24):
  * `append` ohne Vorschau (Ticket, Board, Vorlagen), der Absatz kommt dazu;
@@ -59,11 +70,10 @@ type ParagraphMode = 'append' | 'shown' | 'none'
  * Was an einem Worktree geht (worktree-management/09), im Menü ⋯ und in der
  * Ansicht: Zusammenführen (worktree-management/10), Aufräumen und Eintrag
  * entfernen (worktree-management/11), Neue Session im Worktree (über den Start
- * aus worktree-management/04). Gesperrt bleibt nur die Shell im Worktree, bis
- * terminal/29 sie bringt.
+ * aus worktree-management/04) und die Shell im Worktree (worktree-management/22).
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
-  shell: false,
+  shell: true,
   merge: true,
   cleanUp: true,
   removeEntry: true,
@@ -105,6 +115,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       if (!opened.ok) notices.showNotice(m().sidebar.worktreeList.openFailed)
     } catch (error) {
       reportError('Ordner eines Worktrees öffnen', error)
+      notices.showNotice(m().sidebar.worktreeList.openFailed)
     }
   }
 
@@ -113,8 +124,25 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     api.clipboard.writeText(path).catch((error: unknown) => reportError('Pfad eines Worktrees kopieren', error))
   }
 
-  /** „Im Terminal öffnen“: eine Shell im Worktree; kommt mit der Shell (terminal/29), bis dahin gesperrt. */
-  function openShell(_path: string): void {}
+  /**
+   * „Im Terminal öffnen“ (worktree-management/22): eine Shell im Worktree oder,
+   * mit `null`, im Hauptordner.
+   */
+  function openShell(path: string | null): void {
+    useShellsStore().openNew(path === null ? undefined : { worktree: path })
+  }
+
+  /**
+   * Wie viele offene Terminals im Worktree `path` stehen (worktree-management/22):
+   * Solange eines offen ist, gibt es kein „Aufräumen“, wie bei einer laufenden Session.
+   */
+  function openShellsIn(path: string): number {
+    const open = useShellsStore().shells.filter(({ state }) => state === 'open')
+    const roots = worktrees.value.map((one) => one.path)
+    const inside = new Set(shellsIn(open, path, roots, pathPlatformFor(api.host.id)))
+    // Eine Shell aus „Im Terminal öffnen“ gehört zu ihrem Worktree, wie Git ihn nennt, auch bevor ihr Ordner kommt.
+    return open.filter((shell) => shell.worktree === path || inside.has(shell)).length
+  }
 
   /**
    * Der Worktree, für den die Auswahl der Vorlage von „Zusammenführen …“
@@ -146,6 +174,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       await start(mergeRequest(choices, path, name, prompt), undefined, {}, 'none')
     } catch (error) {
       reportError('Worktree über eine Session zusammenführen', error)
+      notices.showNotice(m().sidebar.worktreeList.mergeFailed)
     }
   }
 
@@ -164,18 +193,83 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /**
-   * Nach der Rückfrage: Worktree und Branch entfernen. `undefined`: erledigt,
-   * die Rückfrage schließt; sonst der Grund für die Rückfrage.
+   * Nach der Rückfrage: die freien Sessions `end` beenden (Q38), Worktree und
+   * Branch entfernen. `undefined`: erledigt, die Rückfrage schließt mit der
+   * Meldung „<name> aufgeräumt“ (worktree-management/18); sonst der Grund für
+   * die Rückfrage, mit Git's erster Zeile, wenn es verweigerte (worktree-management/17).
    */
-  async function confirmCleanUp(path: string): Promise<CleanUpReason | undefined> {
+  async function confirmCleanUp(
+    path: string,
+    end: readonly SessionId[] = []
+  ): Promise<GitRefusal<CleanUpReason> | undefined> {
+    return settle(
+      (error) => reportError('Worktree aufräumen', error),
+      () => api.git.cleanUp({ path, end: [...end] }),
+      () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
+    )
+  }
+
+  /**
+   * Fragt den Hauptprozess und schließt bei Erfolg mit `done`; sonst der Grund,
+   * ein Fehler unterwegs als `git` (worktree-management/18).
+   */
+  async function settle<Reason extends string>(
+    report: (error: unknown) => void,
+    ask: () => Promise<{ ok: true } | ({ ok: false } & GitRefusal<Reason>)>,
+    done: () => void
+  ): Promise<GitRefusal<Reason | 'git'> | undefined> {
     try {
-      const done = await api.git.cleanUp({ path })
-      if (done.ok) closeCleanUp()
-      return done.ok ? undefined : done.reason
+      const answer = await ask()
+      if (!answer.ok) return answer
+      done()
+      return undefined
     } catch (error) {
-      reportError('Worktree aufräumen', error)
-      return 'git'
+      report(error)
+      return { reason: 'git' }
     }
+  }
+
+  /** Schließt die Rückfrage und sagt, was geschah (worktree-management/18). */
+  function finish(close: () => void, notice: string): void {
+    close()
+    notices.showNotice(notice)
+  }
+
+  /**
+   * „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur `branch -d`.
+   * `undefined`: gelöscht, das Aufräumen ist fertig, die Rückfrage schließt mit
+   * „<name> aufgeräumt“; sonst der Grund, mit Git's erster Zeile.
+   */
+  async function deleteKeptBranch(path: string, branch: string): Promise<GitRefusal<DeleteBranchReason> | undefined> {
+    return settle(
+      (error) => reportError('Branch nach dem Aufräumen löschen', error),
+      () => api.git.deleteKeptBranch({ branch }),
+      () => finish(closeCleanUp, m().sidebar.worktreeList.cleanUpDialog.done(worktreeName(path)))
+    )
+  }
+
+  /** Der Worktree, dessen Rückfrage „Worktree entfernen …“ offen ist (worktree-management/17). */
+  const removingWorktree = ref<string>()
+
+  /** „Worktree entfernen …“ (Q36): erst die Rückfrage; der Branch bleibt. */
+  function removeWorktree(path: string): void {
+    removingWorktree.value = path
+  }
+
+  function closeRemoveWorktree(): void {
+    removingWorktree.value = undefined
+  }
+
+  /** Nach der Rückfrage: nur den Ordner entfernen. `undefined`: erledigt, „<name> entfernt“; sonst der Grund (wie `confirmCleanUp`). */
+  async function confirmRemoveWorktree(
+    path: string,
+    end: readonly SessionId[] = []
+  ): Promise<GitRefusal<RemoveWorktreeReason> | undefined> {
+    return settle(
+      (error) => reportError('Worktree entfernen', error),
+      () => api.git.removeWorktree({ path, end: [...end] }),
+      () => finish(closeRemoveWorktree, m().sidebar.worktreeList.removeWorktreeDialog.done(worktreeName(path)))
+    )
   }
 
   /** „Eintrag entfernen …“ bei „fehlt“ (Q30): Die Rückfrage nennt alle verwaisten Einträge, nicht nur diesen. */
@@ -228,13 +322,37 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   ): Promise<{ worktree?: WorktreeRequest } | undefined> {
     if (choice === NO_WORKTREE) return {}
     if (choice !== NEW_WORKTREE) return { worktree: { kind: 'existing', path: choice } }
+    const worktree = await newWorktree(subject)
+    if (typeof worktree !== 'string') return { worktree }
+    notices.showNotice(worktree)
+    return undefined
+  }
+
+  /** Basis und `<kurz>` für einen neuen Worktree vom Hauptprozess; geht keiner, der Satz, der sagt warum. */
+  async function newWorktree(subject: StartSubject): Promise<WorktreeRequest | string> {
     const form = await api.newSession.worktreeForm(subject)
     // Ohne Name und Ort (kein freier Name, Ort nicht nutzbar) scheiterte der Start erst im Hauptprozess.
-    const worktree = form.names && worktreeRequest(choice, form, form.base ?? '', subject)
-    if (worktree) return { worktree }
+    const worktree = form.names && worktreeRequest(NEW_WORKTREE, form, form.base ?? '', subject)
+    if (worktree) return worktree
     const words = m().sessionDialogs.newSession.worktree
-    notices.showNotice(words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName))
-    return undefined
+    return words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName)
+  }
+
+  /**
+   * Ein Start ohne Dialog in einem neuen Worktree (worktree-management/21): Der
+   * Aufbau zeigt ab dem Klick „Worktree wird angelegt“; darin liest er Basis und
+   * Namen und mit `rest` den übrigen Auftrag. Geht kein neuer, scheitert der Schritt.
+   */
+  function startInNew(
+    subject: StartSubject,
+    rest: () => Promise<NewSessionRequest>,
+    ticket?: SessionLink
+  ): Promise<void> {
+    return useNewSessionStore().startPrepared(async () => {
+      const worktree = await newWorktree(subject)
+      if (typeof worktree === 'string') return { failure: { kind: 'invalid-input', message: worktree } }
+      return { request: withParagraph({ ...(await rest()), worktree }, subject) }
+    }, ticket)
   }
 
   /** Der Auftrag mit dem Absatz für den Agenten, an einer Stelle für alle Einstiege (Q24). */
@@ -316,9 +434,14 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     session: { name: string; prompt: string },
     ticket?: SessionLink
   ): Promise<void> {
-    const extra = await requestFor(choiceFor(subject, preferNew), subject)
+    const choice = choiceFor(subject, preferNew)
+    if (choice === NEW_WORKTREE) {
+      const rest = async () => ({ ...(await api.newSession.choices()), folder: '', ...session })
+      return startInNew(subject, rest, ticket)
+    }
+    const extra = await requestFor(choice, subject)
     if (!extra) return
-    const { choices } = await api.newSession.form()
+    const choices = await api.newSession.choices()
     await start({ ...choices, folder: '', ...session, ...extra }, ticket, subject)
   }
 
@@ -328,6 +451,8 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    * der Ansicht eines Worktrees (Q28).
    */
   async function quickStart(choice: WorktreeChoice, subject: StartSubject = {}): Promise<void> {
+    if (choice === NEW_WORKTREE)
+      return startInNew(subject, async () => ({ ...(await api.newSession.choices()), name: '', prompt: '' }))
     try {
       const extra = await requestFor(choice, subject)
       if (!extra) return
@@ -335,6 +460,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       await start({ ...choices, name: '', prompt: '', ...extra }, undefined, subject)
     } catch (error) {
       reportError('Neue Session in einem Worktree starten', error)
+      notices.showNotice(m().environment.pane.startFailed)
     }
   }
 
@@ -381,6 +507,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     openFolder,
     copyPath,
     openShell,
+    openShellsIn,
     merging,
     merge,
     closeMerge,
@@ -389,6 +516,11 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     cleaning,
     closeCleanUp,
     confirmCleanUp,
+    deleteKeptBranch,
+    removingWorktree,
+    removeWorktree,
+    closeRemoveWorktree,
+    confirmRemoveWorktree,
     removeEntry,
     removingEntries,
     closeRemoveEntries,

@@ -27,12 +27,22 @@ describe('Wohin ein Klick auf eine Datei führt (worktree-management/16)', () =>
     expect(fileTarget('C:\\repo', 'C:/repo/wt', file, 'win32')).toEqual({ kind: 'preview', entry: 'wt/src/a b.ts' })
   })
 
-  it('in einem Worktree neben dem Ordner mit dem Programm des Systems', () => {
-    expect(fileTarget('/repo', '/repo.worktrees/x', file, 'posix')).toEqual({
+  it('in einem Worktree neben dem Ordner: ein Dokument mit dem Programm des Systems', () => {
+    expect(fileTarget('/repo', '/repo.worktrees/x', { path: 'docs/a b.md', change: 'modified' }, 'posix')).toEqual({
       kind: 'system',
       worktree: '/repo.worktrees/x',
-      file: 'src/a b.ts'
+      file: 'docs/a b.md'
     })
+  })
+
+  it('in einem Worktree neben dem Ordner: Programmcode nur lesend in der Vorschau, nie mit einem Programm', () => {
+    for (const path of ['src/a b.ts', 'App.vue', 'skript.py', 'start.cmd', 'Makefile']) {
+      expect(fileTarget('/repo', '/repo.worktrees/x', { path, change: 'modified' }, 'posix')).toEqual({
+        kind: 'worktree',
+        worktree: '/repo.worktrees/x',
+        file: path
+      })
+    }
   })
 
   it('eine gelöschte Datei und ein neuer Ordner öffnen nichts', () => {

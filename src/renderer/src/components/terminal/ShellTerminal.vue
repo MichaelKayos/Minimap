@@ -206,12 +206,15 @@ async function start(): Promise<void> {
     const entry = shells.byId(shellId)
     const retained = entry?.fromReload
     const folder = entry?.startIn
+    // Im Worktree (worktree-management/22): Den Ordner prüft der Hauptprozess gegen die Worktrees der Umgebung.
+    const worktree = entry?.worktree
     const size = { cols: terminal.cols, rows: terminal.rows }
     const result = await api.shell.open({
       shellId,
       size,
       connection,
       ...(folder ? { folder } : {}),
+      ...(worktree ? { worktree } : {}),
       ...(retained && { retained })
     })
     if (!currentMount()) return

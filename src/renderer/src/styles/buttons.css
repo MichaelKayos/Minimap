@@ -1,4 +1,4 @@
-/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`. */
 
 .button {
   display: inline-flex;
@@ -51,6 +51,17 @@
 .button.danger:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--danger-fill-hover);
   background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
 }
 
 /* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
@@ -120,6 +131,35 @@
   min-height: 28px;
   margin-left: -8px;
   padding: 0 8px;
+}
+
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
 }
 
 /* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */

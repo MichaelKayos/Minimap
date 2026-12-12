@@ -35,3 +35,17 @@ Plan: [spec.md](../spec.md), Abschnitt „Anzeige und Verwaltung“, Entscheidun
 - Gelaufen: `npm run format`; `npm run check:fast -- origin/feature/new-areas-codebase-quality-session-templates`: Typprüfung und oxlint ohne Fehler, 5593 Tests grün, 13 rot. Davon war einer meiner (`tests/unit/shared/i18n/i18n.test.ts`, „kein Eintrag ist leer“: ein leeres Wort für „nicht vorgemerkt“), behoben und danach grün. Die übrigen 12 (`main/setup/setup.test.ts`, `main/workflow/templates.test.ts`, `main/workflow/workflow.test.ts`, `main/explorer/watch.test.ts`) liefen in 5 s ab, während die CPU bei 100 % lag; einzeln wiederholt grün, „liest alle Tracker-Dateien dieses Repos ohne Fehler“ mit längerer Frist in 3,4 s, mit diesem Ticket. Dazu `vue-tsc` und `tsc` ohne Fehler; `npx eslint` auf den geänderten Dateien ohne Fehler (nur die alte Warnung `max-lines` in `SessionTree.vue`); Unit-Tests der berührten Dateien grün (u. a. `tests/unit/shared/git/worktree-details.test.ts` 21, `tests/unit/main/git/worktree-details.test.ts` 14, `tests/unit/renderer/src/components/sessions/WorktreeDetails.test.ts` 11, `tests/unit/renderer/src/sessions/worktree-details.test.ts` 10, alle unter `tests/unit/renderer/src/components/sessions` 226); Lint-Tests `feste-texte`, `gestaltung`, `komponenten-ohne-schreiben`, `fixtures-ort`, `ergebnisformen`, `unterdrueckungen` grün; `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates`: Exit 0, „No issues found“.
 - Eine Datei, deren Name oder Ziel ein Programm starten könnte (`startsProgram`, wie im Explorer), öffnet die Ansicht nicht; anders als der Explorer fragt sie nicht nach.
 - Offen beim Orchestrator: `npm run check` und der E2E-Lauf (der neue Fall in `23-worktrees` ist nicht gelaufen).
+
+**2026-12-11 (Review, Kriterium 6):**
+
+- Abweichung vom Wortlaut: Programmcode (`.ts`, `.vue`, `.py` …) in einem Worktree neben dem Ordner öffnete bisher gar nicht, weil das Programm des Systems ihn ausführen könnte (`.js`, `.py`, `.cmd` unter Windows). Jetzt öffnet ein Dokument weiter mit dem Programm des Systems, alles andere nur lesend in der Vorschau eines Feldes (`worktreeFile`, wie die Worktree-Kopie eines Tickets aus 23; neue Anfrage `git.showWorktreeFile`, der Hauptprozess prüft Worktree und Pfad). Nichts davon startet ein Programm.
+
+### Prüfung am Ende (2026-12-12, implement-feature)
+
+Geprüft auf `feature/worktree-ux` mit 16–25 zusammen und den Review-Fixes:
+- `npm run check`-Teile: Format, Typprüfung, Lint, Unit-Tests mit Coverage (690 Dateien, 8392 bestanden, 31 übersprungen), Build, Budget, Qualität (Deckel 35/35, lange Dateien 27/27) grün. Einzelne Zeitlimits unter Last (setup, ProjectSetup, MainPages, workflow) liefen allein grün.
+- `npm run quality:change -- --base d31f5749`: keine neuen Funde (Hinweis `StartSteps.vue` css-dead-surface ist falsch positiv: Klassen über `:class="step.state"`).
+- E2E fake: 170 bestanden, 20 rot; 17 davon schon auf `d31f5749` rot (Datei nach Esc öffnen, veraltete Erwartungen in 15/22, 03); 04:114 und 07:295 allein grün (Last); 25:143 (Squash) nach `update-ref` behoben und allein grün.
+- Review (Spec, Zusammenspiel, Standards): P0/P1 behoben, siehe Commits auf dem Branch. Offen (P2): laufende Vorbereitung sperrt einen Session-Start nicht; der startende Worktree erscheint im Fenster nicht als gehalten (main lehnt ab); „Abbrechen“ kurz vor `launching` kann verloren gehen.
+
+Von Hand prüfen: Aufräumen/Entfernen mit echtem `claude` und echtem Git (Windows), Abbrechen während `npm ci`, „Vorbereiten“, Squash-Aufräumen.

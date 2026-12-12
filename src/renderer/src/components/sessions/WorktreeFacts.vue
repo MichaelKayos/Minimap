@@ -50,18 +50,34 @@ const parts = computed(() => [facts.value?.behind, facts.value?.locked].filter((
       <span class="fact">{{ part }}</span>
       <span class="separator" aria-hidden="true">·</span>
     </template>
-    <bdi class="mono folder">{{ folder }}</bdi>
-    <button type="button" class="copy" @click="worktrees.copyPath(folder)">
-      {{ t.sidebar.worktreeList.menu.copyPath }}
-    </button>
+    <!-- Ordner und „Pfad kopieren“ brechen zusammen um, der Knopf nie allein. -->
+    <span class="place">
+      <bdi class="mono folder">{{ folder }}</bdi>
+      <button type="button" class="copy" @click="worktrees.copyPath(folder)">
+        {{ t.sidebar.worktreeList.menu.copyPath }}
+      </button>
+    </span>
   </p>
 </template>
 
 <style scoped>
 .worktree-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   margin: -11px 0 17px;
   color: var(--hidden);
   font-size: var(--text-s);
+}
+
+.place {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.folder {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -78,7 +94,9 @@ const parts = computed(() => [facts.value?.behind, facts.value?.locked].filter((
 }
 
 .copy {
+  flex-shrink: 0;
   margin-inline-start: 8px;
+  white-space: nowrap;
   padding: 1px 6px;
   color: var(--hidden);
   background: none;

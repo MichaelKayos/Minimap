@@ -8,6 +8,11 @@ export function childPath(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name
 }
 
+/** Der Name eines Eintrags ohne Ordner, der letzte Teil nach `/`. */
+export function entryName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
 /**
  * Die Endung eines Pfads, klein, mit Punkt (`.md`); ohne Endung `''`. Wie
  * `path.extname`, aber ohne Node und für `/` wie `\\` als Trenner: Ein Name

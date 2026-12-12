@@ -21,7 +21,7 @@ import { asObject } from '../util/as-object'
  * (terminal/48); beim Laden bleibt sie nur, wenn das Fenster sie noch hat.
  * `Id` ist gelesen die Marke `SessionId`, ungelesen ein `string` (technik/186).
  */
-type StoredContent<Id = SessionId> =
+export type StoredContent<Id = SessionId> =
   | { kind: 'file'; path: string }
   | { kind: 'session'; id: Id; reading: boolean }
   | { kind: 'shell'; shell: string }

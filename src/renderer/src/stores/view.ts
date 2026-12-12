@@ -17,6 +17,7 @@ import {
   type LayoutNode,
   type NodePath
 } from '../frame/layout'
+import { paneShowing } from '../frame/pane-showing'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../frame/layout-memory'
 import { edgeDropBox, moveToEdge, splitAtEdge, type DropTarget } from '../frame/edge-drop'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
@@ -42,7 +43,6 @@ import type { View } from '../frame/view-history'
 import { arrange, sideFor } from '../sessions/split-view'
 import { createFixedPlacement } from '../composables/use-fixed-placement'
 import { m } from '../composables/use-i18n'
-import { paneShowing } from '../frame/fixed-layout'
 import { useLeaveGuardsStore } from './leave-guards'
 import type { SessionId } from '../../../shared/brands'
 

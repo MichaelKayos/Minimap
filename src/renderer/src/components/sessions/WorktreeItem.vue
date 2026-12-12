@@ -12,7 +12,8 @@ import { worktreeName, type WorktreeView } from '../../../../shared/git/worktree
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
-import { worktreeStateWord } from '../../sessions/worktree-facts'
+import { worktreeStateText } from '../../sessions/worktree-facts'
+import { withHeld } from '../../sessions/worktree-offers'
 import { ownerParts, sessionPreview } from '../../sessions/worktree-list'
 import AppIcon from '../ui/AppIcon.vue'
 
@@ -28,6 +29,10 @@ const props = defineProps<{
   current: boolean
   /** Der Knopf „Aufräumen“ steht da (Q17, worktree-management/11). */
   offerCleanUp: boolean
+  /** Was Aufräumen sperrt, als Wort: Dann steht der Knopf gesperrt mit „Aufräumen · 1 Session läuft“ (worktree-management/18). */
+  cleanUpHeld?: string
+  /** Sein Ticket ist im Board geschlossen (worktree-management/24, Q17). */
+  ticketDone?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -39,7 +44,7 @@ const emit = defineEmits<{
 const t = useMessages()
 
 const name = computed(() => worktreeName(props.worktree.path))
-const state = computed(() => worktreeStateWord(props.worktree.state))
+const state = computed(() => worktreeStateText(props.worktree, props.ticketDone))
 const owner = computed(() => ownerParts(props.worktree.owner, props.featureTitle))
 const ownerText = computed(() =>
   owner.value
@@ -49,6 +54,12 @@ const ownerText = computed(() =>
 const branch = computed(() => props.worktree.branch ?? '')
 const base = computed(() => props.worktree.base ?? '')
 const preview = computed(() => sessionPreview(props.sessions))
+/** Der Knopf „Aufräumen“: angeboten oder gesperrt mit dem Wort, warum (worktree-management/18); sonst keiner. */
+const offer = computed(() =>
+  props.offerCleanUp || props.cleanUpHeld
+    ? { label: withHeld(t.value.sidebar.worktreeList.cleanUp, props.cleanUpHeld ?? ''), held: !props.offerCleanUp }
+    : undefined
+)
 /** Vorgelesen: Name, Zustand, Besitzer und Branch, wie das Auge sie liest. */
 const label = computed(() =>
   [name.value, state.value, ownerText.value, base.value ? `${branch.value} ← ${base.value}` : branch.value]
@@ -138,9 +149,9 @@ function menuFromPointer(event: MouseEvent): void {
         </button>
       </li>
     </ul>
-    <div v-if="offerCleanUp" class="offer">
-      <button type="button" class="button" tabindex="-1" @click.stop="emit('clean-up')">
-        {{ t.sidebar.worktreeList.cleanUp }}
+    <div v-if="offer" class="offer">
+      <button type="button" class="button" tabindex="-1" :disabled="offer.held" @click.stop="emit('clean-up')">
+        {{ offer.label }}
       </button>
     </div>
   </li>

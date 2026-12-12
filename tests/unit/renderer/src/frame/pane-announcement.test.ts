@@ -12,7 +12,8 @@ const say = (number: number, count: number, title: string, status: string): stri
 describe('Titel und Status eines Feldes (app-rahmen/41)', () => {
   const lookUp = {
     session: (id: string) => ({ title: `Session ${id}`, status: 'läuft' }),
-    shell: (id: string) => ({ title: `Terminal ${id}`, status: 'offen' })
+    shell: (id: string) => ({ title: `Terminal ${id}`, status: 'offen' }),
+    worktree: (path: string) => `im Worktree ${path.split('/').pop()}`
   }
 
   it('nennt bei einer Datei den Namen ohne Pfad und kein Statuswort', () => {
@@ -24,6 +25,11 @@ describe('Titel und Status eines Feldes (app-rahmen/41)', () => {
       title: 'README.md',
       status: ''
     })
+  })
+
+  it('nennt bei der Worktree-Kopie eines Tickets den Namen und den Worktree (worktree-management/23)', () => {
+    const copy = { kind: 'ticketCopy' as const, path: '.scratch/a/issues/23-t.md', worktree: '/repo.worktrees/alpha' }
+    expect(paneFacts(copy, lookUp, 'Leeres Feld')).toEqual({ title: '23-t.md', status: 'im Worktree alpha' })
   })
 
   it('nennt bei einer Session Titel und Status als Wort, als Terminal wie als Leseansicht', () => {

@@ -8,6 +8,7 @@ import WorktreeMergePicker from '../sessions/WorktreeMergePicker.vue'
 import AskDialog from './AskDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import WorktreeBusyDialog from './WorktreeBusyDialog.vue'
+import WorktreePrepareHost from './WorktreePrepareHost.vue'
 
 // Die Rückfragen beim Aufräumen eines Worktrees gehören nicht zum ersten Bild.
 const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
@@ -35,4 +36,12 @@ const worktrees = useWorktreesStore()
     @close="worktrees.closeCleanUp"
   />
   <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
+  <WorktreePrepareHost />
+  <WorktreeCleanUpDialog
+    v-if="worktrees.removingWorktree"
+    keeps-branch
+    :key="worktrees.removingWorktree"
+    :path="worktrees.removingWorktree"
+    @close="worktrees.closeRemoveWorktree"
+  />
 </template>

@@ -60,6 +60,8 @@ it('nur die benannten Ansichten und Aktionen für Shells lesen ihren Store', () 
     'stores/drag.ts',
     'stores/layout-memory.ts',
     'stores/right-sidebar.ts',
-    'stores/terminals.ts'
+    'stores/terminals.ts',
+    // „Im Terminal öffnen“ im Worktree und offene Shells, die das Aufräumen sperren (worktree-management/22).
+    'stores/worktrees.ts'
   ])
 })
