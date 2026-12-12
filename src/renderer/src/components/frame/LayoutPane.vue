@@ -24,8 +24,8 @@ import PaneTerminal from '../terminal/PaneTerminal.vue'
 import ShellPane from '../terminal/ShellPane.vue'
 import ReadingView from '../sessions/ReadingView.vue'
 
-/** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const NativeChat = defineAsyncComponent(() => import('../sessions/NativeChat.vue'))
+/** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 /** Die Worktree-Kopie eines Tickets (worktree-management/23) lädt erst, wenn es eine gibt. */
@@ -49,10 +49,9 @@ const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
 const ticketCopy = computed(() => ticketCopyOf(props.pane.content))
 const worktreeFile = computed(() => worktreeFileOf(props.pane.content))
-const nativeTitle = computed(() => {
-  const session = nativeSession.value
-  return session?.title ?? session?.model ?? session?.cwd ?? ''
-})
+function nativeTitle(session: Session) {
+  return session.title ?? session.model ?? session.cwd
+}
 const showPaneZones = computed(() => drag.zonesShown && drag.draggedPane !== props.pane.id)
 const showEmptyZone = computed(() => drag.centerShown && !props.pane.content && !props.pane.locked)
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
@@ -145,7 +144,7 @@ function typeAhead(event: KeyboardEvent): void {
       :session-id="nativeSession.id"
       :cwd="nativeSession.cwd"
       :pane="pane.id"
-      :title="nativeTitle"
+      :title="nativeTitle(nativeSession)"
     />
     <TicketCopyPreview
       v-else-if="ticketCopy"
