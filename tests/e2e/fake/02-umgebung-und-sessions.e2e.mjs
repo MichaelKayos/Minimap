@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { lastReply, projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import {
   Key,
+  clickClosingWindow,
   expect,
   expectOnlyWindows,
   find,
@@ -81,7 +82,7 @@ nordlicht(({ openProject, start, startPage }) => {
     await withDialogs(async ({ choose }) => {
       await pick(choose, project)
       const expectFocused = await watchFocus(projectName)
-      await openFolder().click()
+      await clickClosingWindow(openFolder())
       await expectFocused()
       await expectWindows(projectName)
     })
