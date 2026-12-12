@@ -48,3 +48,10 @@ describe('Store der Einstellungen (app-rahmen/50)', () => {
     expect(settings.values).toEqual(settingDefaults())
   })
 })
+it('übernimmt die bevorzugte Session-Art aus dem anderen Fenster', () => {
+  const settings = useSettingsStore()
+  settings.follow()
+  expect(settings.values.preferredSessionKind).toBe('terminal')
+  api.emit('settings.changed', { key: 'preferredSessionKind', value: 'native' })
+  expect(settings.values.preferredSessionKind).toBe('native')
+})

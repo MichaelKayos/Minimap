@@ -10,6 +10,7 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       rightSidebarWidth: null,
       sidebarCollapsed: false,
       sidebarTabs: {},
+      preferredSessionKind: 'terminal',
       sessionsLayout: 'cards',
       backlogCollapsed: {},
       sessionTreeCollapsed: {},
