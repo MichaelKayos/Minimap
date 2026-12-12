@@ -165,7 +165,7 @@ export function useNativeChat(sessionId: SessionId) {
     if (busy.value || status.value !== 'ended') return
     busy.value = true
     try {
-      const result = await api.native.resume(sessionId)
+      const result = await store.resume(sessionId)
       refused.value = 'reason' in result
       if ('value' in result) {
         feed.reset(result.value)
