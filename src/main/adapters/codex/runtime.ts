@@ -1,0 +1,134 @@
+import * as v from 'valibot'
+import { accountId, threadId, type NativeReason } from '../../../shared/sessions/native-values'
+import type { NativeConnection } from '../../../shared/sessions/native-provider'
+import type { NativeReply } from '../../ports/native-agent-provider'
+import type { CodexAccess } from './access'
+import type { Pipe } from './process'
+import { createRpc, type Message, type Rpc } from './rpc'
+import { capabilities } from './catalogue'
+
+type Server = { version: string; connect(account: string, token: string): Promise<Pipe> }
+export interface Backend {
+  server(): Promise<{ reason: NativeReason } | Server>
+  access: CodexAccess
+  models(token: string): Promise<NativeReply<string[]>>
+  version: string
+  approval: boolean
+}
+
+function disconnected(reason: NativeReason): NativeConnection {
+  switch (reason) {
+    case 'not-installed':
+      return { subscription: false, reason, state: 'missing' }
+    case 'incompatible':
+      return { subscription: false, reason, state: 'incompatible' }
+    case 'busy':
+      return { subscription: false, reason, state: 'signing-in' }
+    case 'expired':
+    case 'revoked':
+    case 'signed-out':
+    case 'canceled':
+    case 'not-entitled':
+    case 'wrong-account':
+      return { subscription: false, reason, state: 'sign-in-required' }
+    default:
+      return { subscription: false, reason, state: 'unavailable' }
+  }
+}
+
+async function check(backend: Backend, login = false) {
+  const server = await backend.server()
+  if ('reason' in server) return server
+  if (backend.access.signingIn()) return { reason: 'busy' } as const
+  const auth = login ? await backend.access.signIn() : await backend.access.current()
+  if ('reason' in auth) return auth
+  const models = await backend.models(auth.token)
+  if ('reason' in models) return models
+  return { server, ...auth, models: models.value }
+}
+
+export async function status(backend: Backend, login = false): Promise<NativeConnection> {
+  const state = await check(backend, login)
+  if ('reason' in state) return disconnected(state.reason)
+  return { state: 'ready', subscription: true, accountId: v.parse(accountId, state.account) }
+}
+
+type State = Exclude<Awaited<ReturnType<typeof check>>, { reason: unknown }>
+async function launch(state: State, backend: Backend, observe: (message: Message | null) => void) {
+  const { server, account, token, models } = state
+  const pipe = await server.connect(account, token).catch(() => undefined)
+  if (!pipe) return { reason: 'failed' } as const
+  const rpc = createRpc(pipe, observe)
+  const init = await rpc.call('initialize', {
+    clientInfo: { name: 'Minimap', title: 'Minimap', version: backend.version }
+  })
+  if ('reason' in init) {
+    rpc.close()
+    return init
+  }
+  rpc.send({ method: 'initialized' })
+  const data = await capabilities(rpc, server.version, models)
+  if ('reason' in data) {
+    rpc.close()
+    return data
+  }
+  if (backend.approval) {
+    data.value.profiles.push('approval')
+    data.value.features['file-approval'] = 'confirmed'
+    data.value.features['command-approval'] = 'confirmed'
+  }
+  return { rpc, token, capabilities: data.value }
+}
+
+export async function available(backend: Backend) {
+  const state = await check(backend)
+  if ('reason' in state) return state
+  const runtime = await launch(state, backend, () => undefined)
+  if ('reason' in runtime) return runtime
+  runtime.rpc.close()
+  return { value: runtime.capabilities }
+}
+
+const thread = v.object({ thread: v.object({ id: threadId, modelProvider: v.literal('openai_chatgpt_plan') }) })
+export async function bind(rpc: Rpc, cwd: string, id?: string) {
+  const params = { sandbox: 'read-only', approvalPolicy: 'never', cwd, modelProvider: 'openai_chatgpt_plan' }
+  const result = id
+    ? await rpc.call('thread/resume', { ...params, threadId: id })
+    : await rpc.call('thread/start', params)
+  if ('reason' in result) return result
+  const parsed = v.safeParse(thread, result.value)
+  if (!parsed.success || (id && parsed.output.thread.id !== id)) return { reason: 'invalid-result' } as const
+  return { value: parsed.output.thread.id }
+}
+
+export function runtime(backend: Backend, account: string, observe: (message: Message | null) => void) {
+  let current: Exclude<Awaited<ReturnType<typeof launch>>, { reason: unknown }> | undefined
+  let closed = false
+  function close() {
+    closed = true
+    const previous = current
+    current = undefined
+    previous?.rpc.close()
+  }
+  async function start() {
+    const state = await check(backend)
+    if ('reason' in state) return state
+    if (account !== state.account) return { reason: 'wrong-account' } as const
+    if (closed) return { reason: 'connection-lost' } as const
+    if (current?.token === state.token) return { ...current, reused: true }
+    const previous = current
+    current = undefined
+    previous?.rpc.close()
+    const next = await launch(state, backend, (message) => {
+      if (current) observe(message)
+    })
+    if ('reason' in next) return next
+    if (closed) {
+      next.rpc.close()
+      return { reason: 'connection-lost' } as const
+    }
+    current = next
+    return { ...next, reused: false }
+  }
+  return { start, close }
+}

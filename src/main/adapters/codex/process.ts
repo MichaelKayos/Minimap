@@ -27,6 +27,9 @@ const fields = {
 const config = {
   model_provider: provider,
   'windows.sandbox': 'unelevated',
+  'features.shell_tool': false,
+  'features.unified_exec': false,
+  'features.shell_snapshot': false,
   'shell_environment_policy.exclude': ['ACCESS_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'],
   ...Object.fromEntries(
     Object.entries(fields).map(([field, value]) => ['model_providers.' + provider + '.' + field, value])
