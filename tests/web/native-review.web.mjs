@@ -6,9 +6,9 @@ for (const width of [1080, 360]) {
     const history = page.locator('.history')
     const details = history.locator('details')
     await expect(details).toHaveCount(3)
-    for (const [index, code] of [
-      [0, 1],
-      [2, 0]
+    for (const { index, code } of [
+      { index: 0, code: 1 },
+      { index: 2, code: 0 }
     ]) {
       const run = details.nth(index)
       await run.locator('summary').click()
