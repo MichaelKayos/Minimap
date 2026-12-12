@@ -150,7 +150,7 @@ export async function watchTranscripts(
     } else if (kind === 'subagent') {
       return updateSubagent(sessionId, file, removed)
     }
-    return 'metadata'
+    return { kind: 'archive', sessionId }
   }
 
   /** Was aus der Datei gelesen war, gilt nach einer Änderung nicht mehr. */
@@ -174,25 +174,26 @@ export async function watchTranscripts(
     files.set(sessionId, file)
     if (stats) fileStats.set(file, stats)
     else fileStats.delete(file)
-    return appended ? 'append' : 'metadata'
+    return { kind: appended ? 'append' : 'metadata', sessionId }
   }
 
   function removeTranscript(sessionId: SessionId, file: string): TranscriptChange {
     forgetRead(file)
     forgetStarts(file)
     endingReaders.delete(file)
-    if (files.get(sessionId) === file) files.delete(sessionId)
+    const current = files.get(sessionId) === file
+    if (current) files.delete(sessionId)
     fileStats.delete(file)
-    return 'metadata'
+    return { kind: current ? 'removed' : 'metadata', sessionId }
   }
 
   function updateSubagent(sessionId: SessionId, file: string, removed: boolean): TranscriptChange | false {
     const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
-    if (removed) return known.delete(file) ? 'subagents' : false
+    if (removed) return known.delete(file) ? { kind: 'subagents', sessionId } : false
     const entry = known.get(file) ?? {}
     entry.read = undefined
     subagents.set(sessionId, known.set(file, entry))
-    return 'subagents'
+    return { kind: 'subagents', sessionId }
   }
 
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {

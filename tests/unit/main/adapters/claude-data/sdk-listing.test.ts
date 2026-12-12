@@ -124,6 +124,13 @@ describe('Agent SDK gegen das Fixture-Home', () => {
     expect(await listed()).toEqual(readJson('expected', 'sessions.json'))
   })
 
+  it('findet einzeln auch die verlegten und archivierten Sessions der vollständigen Liste', async () => {
+    guardConfigDir()
+    for (const info of await data.listSessions()) {
+      expect(await data.getSessionInfo(info.sessionId)).toEqual(info)
+    }
+  })
+
   // Der Projektordner der Fixture kodiert einen POSIX-Pfad. Unter Windows
   // kodierte das SDK den Arbeitsordner mit Laufwerk und fände ihn nicht.
   it.skipIf(process.platform === 'win32')('Umbenennen hängt genau eine Zeile ans Transkript', async () => {

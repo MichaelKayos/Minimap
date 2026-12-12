@@ -81,11 +81,14 @@ describe('Arbeitsordner aus dem Transkript', () => {
           { sessionId: 'nach-clear', summary: 'Titel', lastModified: 2 },
           { sessionId: 'unbekannt', summary: '', lastModified: 3 }
         ],
+        getSessionInfo: async (sessionId) => ({ sessionId, summary: 'Titel', lastModified: 2 }),
         renameSession: vi.fn(),
         archiveSession: vi.fn()
       }
     )
 
+    expect(await data.getSessionInfo(sid('nach-clear'))).toMatchObject({ cwd: windowsPath })
+    expect(await data.getSessionInfo(sid('unbekannt'))).toBeUndefined()
     expect(await data.listSessions()).toEqual([
       { sessionId: 'mit', cwd: '/home/a', summary: '', lastModified: 1 },
       { sessionId: 'nach-clear', cwd: windowsPath, summary: 'Titel', lastModified: 2 }

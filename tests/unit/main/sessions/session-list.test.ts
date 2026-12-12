@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cacheSessionList, isSessionInside, type LocatedSession } from '@src/main/sessions/session-list'
+import { isSessionInside, type LocatedSession } from '@src/main/sessions/session-list'
+import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
 import type { ActivityWatch } from '@src/main/sessions/activity'
@@ -62,42 +63,84 @@ describe('Session-Liste für die Oberfläche', () => {
   it('teilt laufende Abfragen und verwendet das Ergebnis bis zum Ablauf weiter', async () => {
     vi.useFakeTimers()
     const fetch = vi.fn(async () => original)
-    const list = cacheSessionList(2_500, fetch)
+    const list = cacheSessionList({ listSessions: fetch, getSessionInfo: vi.fn() }, vi.fn())
     const started = list.read()
 
     expect(list.read()).toBe(started)
     await expect(started).resolves.toBe(original)
-    vi.advanceTimersByTime(2_499)
+    vi.advanceTimersByTime(44_999)
     await list.read()
     expect(fetch).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(1)
     await list.read()
+    list.close()
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('erkennt nur laufende und gespeicherte Abfragen des aktuellen Stands', async () => {
+  it('übernimmt während einer Abfrage gemeldete Änderungen erst danach und hält die Reihenfolge ein', async () => {
+    const getSessionInfo = vi.fn(async () => renamed[0])
+    const fetch = vi.fn(async () => original)
+    const list = cacheSessionList({ listSessions: fetch, getSessionInfo }, vi.fn())
+    const first = list.read()
+    list.changed({ kind: 'metadata', sessionId: sid('session') })
+    const update = list.read()
+    await expect(first).resolves.toEqual(original)
+    await expect(update).resolves.toEqual(renamed)
+    list.changed({ kind: 'append', sessionId: sid('session') })
+    const last = list.read()
+    list.changed({ kind: 'removed', sessionId: sid('session') })
+    list.changed({ kind: 'archive', sessionId: sid('session') })
+    await expect(list.read()).resolves.toEqual([])
+    await expect(last).resolves.toEqual(renamed)
+    expect(getSessionInfo).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledOnce()
+    list.close()
+  })
+
+  it('behält eine vorübergehend unlesbare Session bis zum Abgleich und verlängert damit keine Zugangsfrist', async () => {
     vi.useFakeTimers()
-    const list = cacheSessionList(2_500, async () => original)
-    vi.advanceTimersByTime(10)
-    const start = performance.now()
+    const listSessions = vi.fn(async (): Promise<LocatedSession[]> => []).mockResolvedValueOnce(original)
+    const list = cacheSessionList({ listSessions, getSessionInfo: async () => undefined }, vi.fn())
+    await list.read()
+    vi.advanceTimersByTime(2_499)
+    list.changed({ kind: 'append', sessionId: sid('session') })
+    await expect(list.forAccess(2_500)).resolves.toEqual(original)
+    vi.advanceTimersByTime(1)
+    await expect(list.read()).resolves.toEqual(original)
+    await expect(list.forAccess(2_500)).resolves.toEqual([])
+    list.close()
+    expect(listSessions).toHaveBeenCalledTimes(2)
+  })
 
-    expect(list.beganSince(start)).toBe(false)
-    const pending = list.read()
-    expect(list.beganSince(start)).toBe(true)
-    expect(list.beganSince(start + 1)).toBe(false)
-    await pending
-    expect(list.beganSince(start)).toBe(true)
+  it('liest nach einer Änderung an einer mehrdeutigen ID alle Transkripte neu', async () => {
+    const listSessions = vi.fn(async () => renamed).mockResolvedValueOnce([...original, ...renamed])
+    const getSessionInfo = vi.fn()
+    const list = cacheSessionList({ listSessions, getSessionInfo }, vi.fn())
+    await list.read()
+    list.changed({ kind: 'removed', sessionId: sid('session') })
+    await expect(list.read()).resolves.toEqual(renamed)
+    list.close()
+    expect(getSessionInfo).not.toHaveBeenCalled()
+  })
 
-    list.invalidate()
-    expect(list.beganSince(start)).toBe(false)
+  it('holt den vollständigen Stand, falls eine Einzelabfrage fehlgeschlagen ist', async () => {
+    const listSessions = vi.fn(async () => renamed).mockResolvedValueOnce(original)
+    const getSessionInfo = vi.fn().mockRejectedValue(new Error('SDK'))
+    const list = cacheSessionList({ listSessions, getSessionInfo }, vi.fn())
+    await list.read()
+    list.changed({ kind: 'append', sessionId: sid('session') })
+    await expect(list.read()).rejects.toThrow('SDK')
+    await expect(list.read()).resolves.toEqual(renamed)
+    list.close()
+    expect(listSessions).toHaveBeenCalledTimes(2)
   })
 
   it('startet nach einer Änderung eine neue Abfrage und teilt sie wieder', async () => {
     let loaded!: (sessions: LocatedSession[]) => void
     const oldRequest = new Promise<LocatedSession[]>((resolve) => (loaded = resolve))
     const fetch = vi.fn(async () => renamed).mockReturnValueOnce(oldRequest)
-    const list = cacheSessionList(2_500, fetch)
+    const list = cacheSessionList({ listSessions: fetch, getSessionInfo: vi.fn() }, vi.fn())
     const first = list.read()
     const fresh = list.fresh()
     const following = list.read()
@@ -107,6 +150,7 @@ describe('Session-Liste für die Oberfläche', () => {
     await expect(first).resolves.toBe(original)
     await expect(fresh).resolves.toBe(renamed)
     await expect(following).resolves.toBe(renamed)
+    list.close()
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

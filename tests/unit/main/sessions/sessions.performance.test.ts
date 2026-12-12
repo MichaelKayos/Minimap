@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
+import { sid } from '@tests/fakes/session-id'
 import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
 
 afterEach(() => {
@@ -37,6 +38,27 @@ describe('Leistungsvertrag: Sendungen der Sessionliste je Änderung', () => {
     sent.length = 0
     return { ...fakes, sent }
   }
+
+  it('fragt geänderte IDs einmal je Sendung ab, gleicht nach 45 Sekunden und bei einem erneuten Durchgang alles ab', async () => {
+    const { sessions, data, changed } = await counted()
+    const full = vi.spyOn(data, 'listSessions')
+    const single = vi.spyOn(data, 'getSessionInfo')
+    const first = sid('erste')
+    const second = sid('zweite')
+    changed({ kind: 'metadata', sessionId: first })
+    changed({ kind: 'append', sessionId: first })
+    changed({ kind: 'archive', sessionId: second })
+    changed({ kind: 'subagents', sessionId: sid('dritte') })
+    await vi.advanceTimersByTimeAsync(34_000)
+    expect(single.mock.calls).toEqual([[first], [second]])
+    expect(full).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(full).toHaveBeenCalledOnce()
+    changed()
+    await vi.advanceTimersByTimeAsync(500)
+    sessions.dispose()
+    expect(full).toHaveBeenCalledTimes(2)
+  })
 
   it('zehn Änderungen innerhalb von 100 ms ergeben eine Sendung', async () => {
     const { sessions, sent } = await counted()
