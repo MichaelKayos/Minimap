@@ -13,16 +13,33 @@ import { useTerminalsStore } from '../../stores/terminals'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import NativeDecision from './NativeDecision.vue'
+import NativeContext from './NativeContext.vue'
+import NativeOptions from './NativeOptions.vue'
 import NativeActivity from './NativeActivity.vue'
 
-const props = defineProps<{ sessionId: SessionId; title: string; pane?: PaneId }>()
+const props = defineProps<{ sessionId: SessionId; title: string; cwd?: string; pane?: PaneId }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
 const view = useViewStore()
 const terminals = useTerminalsStore()
 const handle = usePaneHandle(() => props.pane)
-const { snapshot, draft, status, rows, texts, disconnected, refused, canSend, busy, submit, interrupt, retry } =
-  useNativeChat(props.sessionId)
+const {
+  snapshot,
+  draft,
+  capabilities,
+  profileRefused,
+  status,
+  rows,
+  texts,
+  disconnected,
+  refused,
+  canSend,
+  busy,
+  submit,
+  interrupt,
+  retry
+} = useNativeChat(props.sessionId)
+const pointerFocus = ref(false)
 const field = useTemplateRef('field')
 const history = useTemplateRef('history')
 const atEnd = ref(true)
@@ -68,6 +85,7 @@ async function copy(id: string, text: string) {
       <span class="state" role="status" :class="statusClass(status)">{{
         status ? messages.status.session[status] : t.loading
       }}</span>
+      <NativeContext v-if="snapshot" :snapshot="snapshot" :draft="draft" :cwd="cwd" />
       <MaximizeButton :pane="pane" />
       <PaneCloseButton :pane="pane" :show-close="view.isSplit" @close="terminals.closePane(pane)" />
     </header>
@@ -96,11 +114,11 @@ async function copy(id: string, text: string) {
       <div class="column">
         <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
         <div v-if="disconnected || refused" class="notice" role="alert">
-          {{ disconnected ? t.error : t.refused }}
+          {{ disconnected ? t.error : profileRefused ? messages.nativeOptions.denied : t.refused }}
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
-        <NativeDecision v-if="snapshot?.phase === 'active' && snapshot.pending.length" :snapshot="snapshot" />
+        <NativeDecision v-if="snapshot?.phase === 'active'" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">
             <span class="truncate">{{ draft.quote }}</span>
@@ -113,10 +131,18 @@ async function copy(id: string, text: string) {
             :placeholder="t.placeholder"
             rows="2"
             maxlength="100000"
+            :class="{ pointer: pointerFocus }"
+            @pointerdown="pointerFocus = true"
+            @blur="pointerFocus = false"
             @keydown.enter="enter"
           />
           <div class="actions">
-            <span class="truncate">{{ draft.options?.model }}</span>
+            <NativeOptions
+              v-if="snapshot && draft.options && capabilities"
+              v-model="draft.options"
+              :capabilities="capabilities"
+              :snapshot="snapshot"
+            />
             <button
               v-if="snapshot?.phase === 'active'"
               type="button"
@@ -215,8 +241,14 @@ p {
   justify-content: flex-end;
 }
 .tools {
+  transition: opacity 140ms ease;
   gap: 2px;
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tools {
+    transition: none;
+  }
 }
 article:is(:hover, :focus-within) .tools {
   opacity: 1;
@@ -249,8 +281,8 @@ form {
   border-radius: var(--radius-l);
   background: var(--inset);
 }
-form:focus-within {
-  border-color: var(--line-accent);
+textarea.pointer:focus {
+  outline: none;
 }
 textarea {
   display: block;
@@ -265,21 +297,19 @@ textarea {
   font: inherit;
 }
 textarea::placeholder,
-.actions span,
 .quote {
   color: var(--muted);
 }
 .actions {
   margin-top: 4px;
 }
-.actions span,
 .quote span {
   flex: 1;
   font-size: var(--text-m);
 }
 @container (max-width:340px) {
-  .actions span {
-    display: none;
+  .actions :deep(.native-options) {
+    flex-basis: 100%;
   }
   .actions,
   .quote,

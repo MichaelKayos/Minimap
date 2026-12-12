@@ -1,4 +1,5 @@
 /** Der deutsche Katalog. Er ist die Quelle: Sein Typ ist `Messages`. */
+import { nativeOptions } from './native-options'
 import { nativeChat } from './native-chat'
 import { dialogs } from './dialogs'
 import { environment } from './environment'
@@ -17,6 +18,7 @@ import { workflow } from './workflow'
 import { workspace } from './workspace'
 
 export const de = {
+  nativeOptions,
   nativeChat,
   language,
   status,

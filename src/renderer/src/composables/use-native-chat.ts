@@ -144,8 +144,11 @@ export function useNativeChat(sessionId: SessionId) {
         ]
       })
       refused.value = 'reason' in result
-      profileRefused.value = 'reason' in result && options.profile === 'approval'
-      if (profileRefused.value) draft.options.profile = snapshot.value?.lastRun?.config.profile ?? 'read-only'
+      profileRefused.value =
+        'reason' in result &&
+        (options.profile === 'approval' || options.profile !== (snapshot.value?.lastRun?.config.profile ?? 'read-only'))
+      if (profileRefused.value && draft.options === options)
+        draft.options.profile = snapshot.value?.lastRun?.config.profile ?? 'read-only'
       if ('value' in result) {
         draft.references = draft.references.filter((item) => !references.includes(item))
         feed.reset(result.value)

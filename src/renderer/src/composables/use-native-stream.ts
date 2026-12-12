@@ -70,8 +70,7 @@ export function useNativeStream(threadId: string) {
     messageId = undefined
     if (event.kind === 'started') push({ type: EventType.RUN_STARTED, threadId, runId: event.runId })
     if (event.kind === 'completed') push({ type: EventType.RUN_FINISHED, threadId, runId: event.runId })
-    if (event.kind !== 'started' && event.kind !== 'resolved')
-      rows.push({ id: 'e' + event.sequence, kind: 'event', event })
+    if (event.kind !== 'started') rows.push({ id: 'e' + event.sequence, kind: 'event', event })
   }
 
   function reset(history: InferOutput<typeof conversation>['history']) {
@@ -91,8 +90,7 @@ export function useNativeStream(threadId: string) {
             messages.push({ id, role: 'assistant', content: event.text })
             rows.push({ id, kind: 'assistant' })
           }
-        } else if (event.kind !== 'started' && event.kind !== 'resolved')
-          rows.push({ id: 'e' + event.sequence, kind: 'event', event })
+        } else if (event.kind !== 'started') rows.push({ id: 'e' + event.sequence, kind: 'event', event })
       }
     }
     push({ type: EventType.MESSAGES_SNAPSHOT, messages })

@@ -133,6 +133,7 @@ function typeAhead(event: KeyboardEvent): void {
       v-else-if="nativeSession"
       :key="nativeSession.id"
       :session-id="nativeSession.id"
+      :cwd="nativeSession.cwd"
       :pane="pane.id"
       :title="nativeSession.title ?? nativeSession.model ?? nativeSession.cwd"
     />
