@@ -27,6 +27,7 @@ export function fakeWorktreeFiles(
     links,
     copies,
     kind: async (entry) => (exists(entry) || entry in links ? 'directory' : undefined),
+    directoryId: async (entry) => (exists(entry) ? entry : undefined),
     realPath: async (entry) => links[entry] ?? (exists(entry) ? entry : undefined),
     async copyFile(from, to, root) {
       copies.push({ from, to, root })

@@ -5,6 +5,8 @@ import type { NativeAnswer, NativeInterrupt } from '../../shared/sessions/native
 import { applyNativeEvent, type NativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { runId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
+import type { Disposable } from '../ports/disposable'
+import type { NativeFolders } from '../ports/native-folders'
 import type { NativeEntry } from './native-store'
 
 type Conversation = NativeEntry['conversation']
@@ -34,7 +36,10 @@ export class NativeConversation {
   private readonly provider: NativeAgentProvider
   private readonly save: Save
 
-  constructor(entry: NativeEntry, provider: NativeAgentProvider, save: Save) {
+  private readonly folders: NativeFolders
+  private lease: Disposable | undefined
+  constructor(entry: NativeEntry, provider: NativeAgentProvider, save: Save, folders: NativeFolders) {
+    this.folders = folders
     this.entry = entry
     this.provider = provider
     this.save = save
@@ -61,7 +66,7 @@ export class NativeConversation {
     this.buffer.push(event)
     if (this.buffer.length > bufferSize) this.buffer.shift()
     if (next.phase === 'ended') this.attached = false
-    if (next.phase !== 'active') this.expected = undefined
+    if (next.phase !== 'active') this.release()
     this.save(event.kind === 'text-delta')
     for (const listener of this.listeners) listener(event)
   }
@@ -88,11 +93,27 @@ export class NativeConversation {
     this.buffer.length = 0
   }
 
+  private release() {
+    this.expected = undefined
+    this.lease?.dispose()
+    this.lease = undefined
+    this.answering.clear()
+  }
+  private async claim(writer: boolean): Promise<NativeReply<Disposable>> {
+    const { environment, folder, cwd } = this.entry
+    const claim = await this.folders.claim(environment, folder, writer)
+    if ('reason' in claim) return claim
+    if (claim.value.path === cwd) return claim
+    claim.value.dispose()
+    return { reason: 'missing-folder' }
+  }
   async resume(): Promise<NativeReply<Conversation>> {
-    if (this.attached) return { value: this.entry.conversation }
     if (this.binding) return { reason: 'busy' }
     this.binding = true
+    const lease = await this.claim(false)
     try {
+      if ('reason' in lease) return lease
+      if (this.attached) return { value: this.entry.conversation }
       const { providerId, accountId, threadId, sessionId, sequence, lastRun } = this.snapshot
       if (providerId !== this.provider.id) return { reason: 'unsupported' }
       const access = await this.provider.connection()
@@ -115,6 +136,7 @@ export class NativeConversation {
       this.attach(state)
       return this.saved()
     } finally {
+      if ('value' in lease) lease.value.dispose()
       this.binding = false
     }
   }
@@ -130,17 +152,35 @@ export class NativeConversation {
     if (history.some((turn) => turn.commandId === commandId)) return { value: this.entry.conversation }
     if (this.starting || this.expected || this.binding || this.snapshot.phase === 'active') return { reason: 'busy' }
     if (!this.attached || this.snapshot.phase !== 'free') return { reason: 'connection-lost' }
-    if (options.profile !== 'read-only' || references.some((reference) => reference.kind !== 'quote'))
-      return { reason: 'unsupported' }
+    if (references.some((reference) => reference.kind !== 'quote')) return { reason: 'unsupported' }
     // Vor Anbieteraufruf und erstem await gehört der Platz bereits diesem Auftrag.
     this.starting = true
-    this.expected = parse(runId, randomUUID())
-    history.push({ commandId, prompt, references, events: [] })
     try {
+      if (options.profile === 'approval') {
+        const data = await this.provider.capabilities()
+        if ('reason' in data) return data
+        const { profiles, features } = data.value
+        if (
+          !profiles.includes('approval') ||
+          features.sandbox !== 'confirmed' ||
+          features['file-approval'] !== 'confirmed' ||
+          features['command-approval'] !== 'confirmed'
+        )
+          return { reason: 'unsupported' }
+      }
+      const lease = await this.claim(options.profile === 'approval')
+      if ('reason' in lease) return lease
+      this.lease = lease.value
+      if (!this.attached) {
+        this.release()
+        return { reason: 'connection-lost' }
+      }
+      this.expected = parse(runId, randomUUID())
+      history.push({ commandId, prompt, references, events: [] })
       const saved = this.save()
       if ('reason' in saved) {
         history.pop()
-        this.expected = undefined
+        this.release()
         return saved
       }
       const result = await this.provider.start({
@@ -151,7 +191,7 @@ export class NativeConversation {
         references
       })
       if ('reason' in result) {
-        if (this.snapshot.phase === 'free') this.expected = undefined
+        if (this.snapshot.phase === 'free') this.release()
         return result
       }
       return this.saved()
@@ -172,15 +212,26 @@ export class NativeConversation {
     const pending = state.pending.find((item) => item.requestId === input.requestId)
     if (!pending || pending.actionId !== input.actionId || pending.subject !== input.subject)
       return { reason: 'wrong-request' }
-    if (input.decision === 'approve' || (input.decision === 'reply' && pending.kind !== 'question'))
+    if (input.decision === 'approve' && (state.config.profile !== 'approval' || pending.kind === 'question'))
       return { reason: 'unsupported' }
+    if (input.decision === 'reply' && pending.kind !== 'question') return { reason: 'unsupported' }
     if (this.answering.has(input.requestId)) return { reason: 'busy' }
     this.answering.add(input.requestId)
-    try {
-      return await this.provider.answer(input)
-    } finally {
-      this.answering.delete(input.requestId)
+    // Auch nach der RPC-Antwort bis zum bestätigten Ende nicht wiederholen.
+    if (input.decision === 'approve') {
+      const claim = await this.claim(false)
+      if ('reason' in claim) {
+        this.answering.delete(input.requestId)
+        return claim
+      }
+      claim.value.dispose()
+      const latest = this.snapshot
+      if (latest.phase !== 'active' || latest.runId !== input.runId || !latest.pending.includes(pending)) {
+        this.answering.delete(input.requestId)
+        return { reason: 'wrong-request' }
+      }
     }
+    return this.provider.answer(input)
   }
 
   async close(): Promise<NativeReply<true>> {
@@ -199,6 +250,7 @@ export class NativeConversation {
   }
 
   dispose() {
+    this.release()
     this.listeners.clear()
     this.attached = false
   }

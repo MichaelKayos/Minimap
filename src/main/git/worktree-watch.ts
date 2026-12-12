@@ -511,6 +511,10 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   return {
     rootsOf,
     reserveShellFolder: use.reserveShellFolder,
+    async linkedFolders(root: string) {
+      const list = await listOf(root, sources)
+      return typeof list === 'object' ? list.linked.map((item) => item.path) : []
+    },
     show,
     sessionsChanged,
     create,
