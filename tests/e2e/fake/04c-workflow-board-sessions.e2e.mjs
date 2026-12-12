@@ -193,7 +193,7 @@ nordlicht(({ openProject }) => {
         await expect(find('textarea', form)).toHaveValue('Bereite den Worktree vor, dann warte.')
         await expect(find('.ticket-preset', form)).not.toBeAttached()
         await expect(find('.caption=Startordner', form)).toBeVisible()
-        await expect(findAll('select', form).nth(0)).toBeVisible()
+        await expect(form.getByRole('combobox', { name: 'Modell', exact: true })).toBeVisible()
         await keys(Key.Escape)
         await expect(form).not.toBeAttached()
 
