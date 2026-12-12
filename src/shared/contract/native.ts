@@ -11,6 +11,8 @@ import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
 import { identifier, nativeReason, options, providerId, sequence, sessionId } from '../sessions/native-values'
 import { sessionList } from './sessions'
 import { name } from './values'
+import { attachments, skillId } from '../sessions/native-context'
+import { filledEntry } from './values'
 import { event, message, none, request } from './define'
 
 function reply<S extends v.GenericSchema>(value: S) {
@@ -41,7 +43,7 @@ const current = reply(conversation)
 const accepted = reply(v.literal(true))
 const access = { in: providerId, out: nativeConnection }
 // Der Arbeitsordner, das Konto und die Thread-Bindung kommen aus dem Hauptprozess.
-const draft = v.strictObject({ sessionId, commandId: identifier, options, ...nativeMessage })
+const draft = v.strictObject({ sessionId, commandId: identifier, options, attachments, ...nativeMessage })
 
 export type NativeDraft = v.InferOutput<typeof draft>
 
@@ -54,6 +56,8 @@ export const native = {
   overview: request('native.overview', { in: none, out: sessionList, reads: true }),
   overviewChanged: event('native.overview-changed', sessionList),
   rename: request('native.rename', { in: v.strictObject({ sessionId, name }), out: accepted }),
+  files: request('native.files', { in: sessionId, out: reply(v.array(filledEntry)), reads: true }),
+  skills: request('native.skills', { in: sessionId, out: reply(v.array(skillId)), reads: true }),
   list: request('native.list', { in: none, out: reply(v.array(nativeSnapshot)), reads: true }),
   folders: request('native.folders', {
     in: none,
