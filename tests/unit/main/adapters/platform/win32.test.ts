@@ -13,9 +13,12 @@ import { parseCheckoutStatus } from '@src/shared/git/checkout-status'
 import { gitVersionSuffices } from '@src/shared/git/git-version'
 import {
   ClaudeNotStarted,
+  CommandTimedOut,
   createWindowsPlatform,
+  gitFailure,
   readableWorkerFailure,
   runGitInWorker,
+  unlessCancelled,
   windowsPlatform
 } from '@src/main/adapters/platform/win32'
 import { claudeEnvironment } from '@src/main/adapters/platform/win32-launch'
@@ -295,6 +298,23 @@ describe('git unter Windows (ADR 0017)', () => {
     await platform.runGit(['--version'], { timeoutMs: 100 })
     await platform.runGit(['--version'], { timeoutMs: 100 })
     expect(deps.findGit).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Ergebnis von git im Worker (worktree-management/19)', () => {
+  it('nennt ein fehlendes git „missing“, ein Zeitlimit „timeout“, alles andere „failed“', () => {
+    expect(gitFailure(new ClaudeNotStarted('weg'))).toEqual({ reason: 'missing' })
+    expect(gitFailure(new CommandTimedOut('zu lange'))).toEqual({ reason: 'timeout' })
+    expect(gitFailure(new Error('kaputt'))).toEqual({ reason: 'failed' })
+  })
+
+  it('macht aus einem abgebrochenen Lauf „failed“, sonst bleibt das Ergebnis', () => {
+    const run: GitRun = { stdout: '', stderr: '', exitCode: 1 }
+    const stop = new AbortController()
+    expect(unlessCancelled(run)).toBe(run)
+    expect(unlessCancelled(run, stop.signal)).toBe(run)
+    stop.abort()
+    expect(unlessCancelled(run, stop.signal)).toEqual({ reason: 'failed' })
   })
 })
 

@@ -26,7 +26,7 @@ export class ClaudeNotStarted extends Error {
 }
 
 /** Der Befehl lief bis zum Zeitlimit. */
-class CommandTimedOut extends Error {}
+export class CommandTimedOut extends Error {}
 
 /** `git.exe` im PATH, wie es Git for Windows einträgt (`…\Git\cmd`). */
 function findGit(): string | undefined {
@@ -83,12 +83,21 @@ export async function runGitInWorker(
       },
       signal
     )
-    // Beendet `taskkill /F`, endet der Prozess mit Exit-Code 1: Das ist kein Ergebnis.
-    return signal?.aborted ? { reason: 'failed' } : run
+    return unlessCancelled(run, signal)
   } catch (error) {
-    if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
-    return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
+    return gitFailure(error)
   }
+}
+
+/** Beendet `taskkill /F` den Prozess, endet er mit Exit-Code 1: Das ist kein Ergebnis, sondern `failed`. */
+export function unlessCancelled(run: GitRun, signal?: AbortSignal): GitRun {
+  return signal?.aborted ? { reason: 'failed' } : run
+}
+
+/** Der Grund zu einem Fehler des Workers: git fehlt, Zeitlimit oder sonst gescheitert. */
+export function gitFailure(error: unknown): GitRun {
+  if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
+  return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
 }
 
 /** Der Fehler zu einer gescheiterten Antwort des Workers: nicht gestartet, zu lange gelaufen oder sonst gescheitert. */
