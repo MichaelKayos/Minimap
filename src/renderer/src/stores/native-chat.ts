@@ -21,11 +21,14 @@ export const useNativeChatStore = defineStore('native-chat', () => {
   function start(input: NativeDraft) {
     return api.native.start(input)
   }
+  function resume(id: SessionId) {
+    return api.native.resume(id)
+  }
   function interrupt({ sessionId, runId }: Extract<NativeSnapshot, { phase: 'active' }>) {
     return api.native.interrupt({ sessionId, runId })
   }
   function unsubscribe(id: SessionId) {
     api.native.unsubscribe(id)
   }
-  return { draftFor, start, interrupt, unsubscribe }
+  return { draftFor, start, resume, interrupt, unsubscribe }
 })
