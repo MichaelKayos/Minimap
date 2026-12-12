@@ -134,6 +134,8 @@ function quote(text: string) {
           v-if="status !== 'ended'"
           ref="field"
           :session-id="sessionId"
+          :cwd="cwd"
+          :active-pane="!pane || view.activePane === pane"
           :snapshot="snapshot"
           :capabilities="capabilities"
           :can-send="canSend"

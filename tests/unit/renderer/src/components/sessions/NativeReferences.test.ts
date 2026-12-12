@@ -6,6 +6,7 @@ import { conversation } from '@src/shared/contract/native'
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
+import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { sid } from '@tests/fakes/session-id'
 
 const sessionId = sid('75cc9116-cc41-48df-a12e-8daf5cd164a1')
@@ -27,7 +28,7 @@ afterEach(() => {
 })
 async function setup() {
   const result = mountWithApp(NativeChat, {
-    props: { sessionId, title: 'Test' },
+    props: { sessionId, title: 'Test', cwd: '/root' },
     api: {
       native: {
         snapshot: vi.fn().mockResolvedValue({ value: initial }),
@@ -45,6 +46,7 @@ async function setup() {
       }
     }
   })
+  useEnvironmentStore().environment = { name: 'Root', path: '/root' }
   mounted.push(result.wrapper)
   await flushPromises()
   const field = result.wrapper.get('textarea')
@@ -107,4 +109,14 @@ it('nimmt interne Dateien nur einmal und liest externe Texte erst beim Senden', 
   expect(api.native.start).toHaveBeenCalledWith(
     expect.objectContaining({ attachments: [{ name: 'log.txt', text: 'Text' }] })
   )
+})
+
+it('verweigert den gleichnamigen Dateipfad im anderen Worktree', async () => {
+  const { wrapper, field } = await setup()
+  await wrapper.setProps({ cwd: '/other' })
+  const data = new DataTransfer()
+  startFileDrag(data, '@src/main.ts', 'src/main.ts')
+  await field.trigger('drop', { dataTransfer: data })
+  expect(wrapper.find('.remove-reference').exists()).toBe(false)
+  expect(wrapper.get('[role=alert]').text()).toContain('anderen Arbeitsordner')
 })

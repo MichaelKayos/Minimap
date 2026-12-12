@@ -12,6 +12,8 @@ import NativeReferencePicker from './NativeReferencePicker.vue'
 
 const props = defineProps<{
   sessionId: SessionId
+  cwd: string | undefined
+  activePane: boolean
   snapshot: NativeSnapshot | undefined
   capabilities: NativeCapabilities | undefined
   canSend: boolean

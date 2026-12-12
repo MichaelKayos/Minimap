@@ -4,6 +4,7 @@ import type { SessionId } from '../../../shared/brands'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { attachmentName, maxContextBytes } from '../../../shared/sessions/native-context'
 import { relativePath } from '../../../shared/workflow/paths'
+import { useEnvironmentStore } from '../stores/environment'
 import { api } from '../app/api'
 import { droppedPath, isFileDrag } from '../explorer/file-drag'
 import { addReference, queryAt, type Query, type Tab } from '../sessions/native-references'
@@ -11,13 +12,16 @@ import type { Draft } from '../stores/native-chat'
 
 interface Input {
   sessionId: SessionId
+  cwd: string | undefined
+  activePane: boolean
   capabilities: NativeCapabilities | undefined
 }
 export function useNativeReferences(props: Input, draft: Draft, field: Readonly<Ref<HTMLTextAreaElement | null>>) {
+  const environment = useEnvironmentStore()
   const query = ref<Query>()
   const files = shallowRef<string[]>()
   const skills = shallowRef<string[]>()
-  const problem = ref<'unsupported' | 'invalid' | 'outside' | 'limit'>()
+  const problem = ref<'unsupported' | 'invalid' | 'outside' | 'limit' | 'worktree'>()
   const active = ref(0)
   const matches = computed(() => {
     const value = query.value
@@ -119,9 +123,13 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
   }
   function drop(event: DragEvent) {
     const data = event.dataTransfer
-    if (!data) return
+    if (!data || !props.activePane) return
     show()
     if (isFileDrag(data)) {
+      if (!props.cwd || props.cwd !== environment.environment?.path) {
+        problem.value = 'worktree'
+        return
+      }
       const path = droppedPath(data)
       if (!path || props.capabilities?.features.references !== 'confirmed') problem.value = 'unsupported'
       else if (!file(path)) problem.value ??= 'limit'
