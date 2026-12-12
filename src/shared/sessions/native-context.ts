@@ -4,7 +4,8 @@ export const maxContextBytes = 65536
 export const attachmentName = v.pipe(
   v.string(),
   v.maxLength(200),
-  v.regex(/^[^\\/:*?"<>|\u0000-\u001f]+\.(?:txt|md|log|csv|json|xml|html|css|js|ts|vue|py|rs|go|java|yaml|yml|toml)$/i)
+  v.check((name) => Array.from(name).every((char) => char.charCodeAt(0) >= 32)),
+  v.regex(/^[^\\/:*?"<>|]+\.(?:txt|md|log|csv|json|xml|html|css|js|ts|vue|py|rs|go|java|yaml|yml|toml)$/i)
 )
 const text = v.pipe(v.string(), v.maxLength(maxContextBytes))
 export const attachments = v.optional(v.pipe(v.array(v.strictObject({ name: attachmentName, text })), v.maxLength(8)))

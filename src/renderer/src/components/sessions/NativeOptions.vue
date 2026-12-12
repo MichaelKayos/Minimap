@@ -15,6 +15,8 @@ const t = computed(() => messages.value.nativeOptions)
 const dialog = ref<'selection' | 'access'>()
 const active = computed(() => (props.snapshot.phase === 'active' ? props.snapshot.config : undefined))
 const allowed = computed(() => canApprove(props.capabilities))
+const accessChoices = computed(() => ({ approval: !!active.value || !allowed.value, 'read-only': !!active.value }))
+const modelName = computed(() => [options.value.model, options.value.effort].filter(Boolean).join(' · '))
 const profile = computed(() => active.value?.profile ?? options.value.profile)
 function changeProfile(value: NativeDraft['options']['profile']) {
   if (props.snapshot.phase !== 'free' || (value === 'approval' && !allowed.value)) return
@@ -30,9 +32,7 @@ function changeProfile(value: NativeDraft['options']['profile']) {
       aria-haspopup="dialog"
       @click="dialog = 'selection'"
     >
-      <span class="truncate"
-        >{{ options.model }}<template v-if="options.effort"> · {{ options.effort }}</template></span
-      >
+      <span class="truncate">{{ modelName }}</span>
     </button>
     <button
       type="button"
@@ -52,8 +52,7 @@ function changeProfile(value: NativeDraft['options']['profile']) {
     >
       <h1>{{ t[dialog] }}</h1>
       <template v-if="dialog === 'selection'">
-        <p v-if="active">{{ t.pending }}</p>
-        <NativeModel v-model="options" :capabilities="capabilities" />
+        <NativeModel :pending="!!active" v-model="options" :capabilities="capabilities" />
       </template>
       <template v-else>
         <p v-if="active">{{ t.locked }}</p>
@@ -62,7 +61,7 @@ function changeProfile(value: NativeDraft['options']['profile']) {
             type="radio"
             name="profile"
             :checked="profile === key"
-            :disabled="!!active || (key === 'approval' && !allowed)"
+            :disabled="accessChoices[key]"
             @change="changeProfile(key)"
           />
           {{ label }}</label

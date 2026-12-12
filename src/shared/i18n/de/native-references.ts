@@ -1,4 +1,5 @@
 export const nativeReferences = {
+  worktree: 'Die Datei stammt aus einem anderen Arbeitsordner. Wähle die Datei hier mit @ aus.',
   files: 'Dateien',
   skills: 'Skills',
   add: 'Datei hinzufügen',

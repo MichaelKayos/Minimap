@@ -3,7 +3,7 @@ import { computed, ref, useId, useTemplateRef } from 'vue'
 import type { SessionId } from '../../../../shared/brands'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
-import type { Draft } from '../../stores/native-chat'
+import { useNativeChatStore, type Draft } from '../../stores/native-chat'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeReferences } from '../../composables/use-native-references'
 import { referenceLabel } from '../../sessions/native-options'
@@ -12,12 +12,14 @@ import NativeReferencePicker from './NativeReferencePicker.vue'
 
 const props = defineProps<{
   sessionId: SessionId
-  draft: Draft
+  cwd: string | undefined
+  activePane: boolean
   snapshot: NativeSnapshot | undefined
   capabilities: NativeCapabilities | undefined
   canSend: boolean
   busy: boolean
 }>()
+const draft = useNativeChatStore().draftFor(props.sessionId)
 const emit = defineEmits<{ submit: []; interrupt: [] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeReferences)
@@ -26,6 +28,7 @@ const pointerFocus = ref(false)
 const listId = useId()
 const { query, active, matches, loading, problem, open, update, choose, key, remove, drop } = useNativeReferences(
   props,
+  draft,
   field
 )
 const waiting = computed(() => props.snapshot?.phase === 'active' && props.snapshot.pending.length > 0)
@@ -42,7 +45,7 @@ function enter(event: KeyboardEvent) {
   emit('submit')
 }
 function clearQuote() {
-  props.draft.quote = ''
+  draft.quote = ''
   focus()
 }
 function label(item: Draft['references'][number]) {

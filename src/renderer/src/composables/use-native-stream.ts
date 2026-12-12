@@ -6,7 +6,7 @@ import type { conversation } from '../../../shared/contract/native'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string }
-type Row = { id: string; kind: 'user' | 'assistant' } | { id: string; kind: 'event'; event: NativeEvent }
+export type NativeRow = { id: string; kind: 'user' | 'assistant' } | { id: string; kind: 'event'; event: NativeEvent }
 
 // Nur die Anzeige hört mit. Das Schließen der Verbindung darf keinen Auftrag unterbrechen.
 function displayConnection() {
@@ -54,7 +54,7 @@ export function useNativeStream(threadId: string) {
         ])
       )
   )
-  const rows = shallowReactive<Row[]>([])
+  const rows = shallowReactive<NativeRow[]>([])
   let messageId: string | undefined
   let cwd: Extract<NativeEvent, { kind: 'started' }>['config']['cwd'] | undefined
   function activity(event: NativeEvent) {
