@@ -31,5 +31,15 @@ export const en: Messages = {
   setup,
   inbox,
   inboxProfile,
-  sidebar
+  sidebar,
+  nativeDecision: {
+    command: 'Run command?',
+    file: 'Allow file change?',
+    question: 'Question',
+    approve: 'Allow once',
+    deny: 'Decline',
+    reply: 'Reply',
+    waiting: 'Waiting for confirmation…',
+    failed: 'Response unconfirmed. Check the run.'
+  }
 }

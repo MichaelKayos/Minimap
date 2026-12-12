@@ -30,7 +30,17 @@ export const de = {
   setup,
   inbox,
   inboxProfile,
-  sidebar
+  sidebar,
+  nativeDecision: {
+    command: 'Befehl ausführen?',
+    file: 'Dateiänderung erlauben?',
+    question: 'Rückfrage',
+    approve: 'Einmal erlauben',
+    deny: 'Ablehnen',
+    reply: 'Antworten',
+    waiting: 'Warte auf Bestätigung …',
+    failed: 'Antwort nicht bestätigt. Bitte prüfe den Lauf.'
+  }
 }
 
 export type Messages = typeof de
