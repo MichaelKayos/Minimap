@@ -206,8 +206,13 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
       pty.onError(() => {
+        if (running.get(id) !== terminal) return
         terminal.swallowed.socket = (terminal.swallowed.socket ?? 0) + 1
-        killOnce(id, terminal)
+        try {
+          killOnce(id, terminal)
+        } catch {
+          terminal.swallowed.kill = (terminal.swallowed.kill ?? 0) + 1
+        }
       })
       pty.onExit((exit) => {
         running.delete(id)
