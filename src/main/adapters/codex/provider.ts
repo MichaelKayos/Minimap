@@ -122,8 +122,13 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
 
 export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
   const conversations = new Map<SessionId, Conversation>()
-  function disconnect() {
+  let login = 0
+  function cancel() {
+    login++
     backend.access.cancel()
+  }
+  function disconnect() {
+    cancel()
     for (const entry of conversations.values()) entry.close('closed')
   }
   async function open(input: NativeOpen | NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
@@ -141,9 +146,12 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
     resume: open,
     dispose: disconnect,
     connection: () => status(backend),
-    signIn: () => status(backend, true),
+    signIn: () => {
+      const current = login
+      return status(backend, () => current === login)
+    },
     async cancelSignIn() {
-      backend.access.cancel()
+      cancel()
       return { state: 'sign-in-required', subscription: false, reason: 'canceled' }
     },
     async signOut() {

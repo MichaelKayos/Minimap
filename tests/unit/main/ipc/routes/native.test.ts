@@ -272,3 +272,22 @@ it('meldet Titel und Status nur den Übersichten der eigenen Umgebung', async ()
   expect(other.send).not.toHaveBeenCalled()
   expect(await call(native.rename, { sessionId: draft.sessionId, name: 'Fremd' }, other)).toEqual({ reason: 'missing' })
 })
+it('lässt nur das anfragende Fenster die Anmeldung abbrechen', async () => {
+  const { a, b, call, provider } = setup()
+  let done!: () => void
+  const finish = new Promise<void>((resolve) => {
+    done = resolve
+  })
+  provider.signIn = async () => {
+    await finish
+    return provider.connection()
+  }
+  const cancel = vi.spyOn(provider, 'cancelSignIn')
+  const signing = call(native.signIn, 'fake', a)
+  await call(native.cancelSignIn, 'fake', b)
+  expect(cancel).not.toHaveBeenCalled()
+  await call(native.cancelSignIn, 'fake', a)
+  expect(cancel).toHaveBeenCalledOnce()
+  done()
+  await signing
+})

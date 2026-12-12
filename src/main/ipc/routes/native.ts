@@ -41,14 +41,30 @@ export function routeNative(
   const rootOf = (page: Page) => (page.isDestroyed() ? undefined : registry.environmentOf(page)?.path)
   const allowed = (page: Page, id: ProviderId) => rootOf(page) && sessions.provider.id === id
 
+  let owner: ReturnType<ScopeOf> | undefined
   function access(
     page: Page,
     id: ProviderId,
     method: 'connection' | 'signIn' | 'signOut' | 'cancelSignIn'
   ): NativeConnection | Promise<NativeConnection> {
-    return allowed(page, id)
-      ? sessions.provider[method]()
-      : { state: 'unavailable', subscription: false, reason: 'unsupported' }
+    if (!allowed(page, id)) return { state: 'unavailable', subscription: false, reason: 'unsupported' }
+    if (method === 'connection') return sessions.provider.connection()
+    const scope = scopeOf(page)
+    if (owner && owner !== scope) return { state: 'signing-in', subscription: false, reason: 'busy' }
+    if (method === 'cancelSignIn' && !owner)
+      return { state: 'sign-in-required', subscription: false, reason: 'canceled' }
+    if (method !== 'signIn') return sessions.provider[method]()
+    if (owner) return { state: 'signing-in', subscription: false, reason: 'busy' }
+    owner = scope
+    const cancel = scope.own({
+      dispose: () => {
+        if (owner === scope) void sessions.provider.cancelSignIn()
+      }
+    })
+    return sessions.provider.signIn().finally(() => {
+      scope.disown(cancel)
+      if (owner === scope) owner = undefined
+    })
   }
 
   async function within<T>(

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useNativeStart } from '../../composables/use-native-start'
 const props = defineProps<{ initialFolder?: string | undefined }>()
-const { words, connection, models, model, folders, folder, status, pending, error, check, start, canStart } =
+const { words, ownsLogin, connection, models, model, folders, folder, status, pending, error, check, start, canStart } =
   useNativeStart(props.initialFolder)
 defineExpose({ start, canStart, pending })
 </script>
@@ -16,7 +16,7 @@ defineExpose({ start, canStart, pending })
       <button v-if="connection === 'sign-in-required'" class="button sign-in" type="button" @click="check('signIn')">
         {{ words.signIn }}
       </button>
-      <button v-else-if="connection === 'signing-in'" class="button" type="button" @click="check('cancelSignIn')">
+      <button v-else-if="ownsLogin" class="button" type="button" @click="check('cancelSignIn')">
         {{ words.cancel }}
       </button>
       <button v-else-if="connection && connection !== 'ready'" class="button" type="button" @click="check()">

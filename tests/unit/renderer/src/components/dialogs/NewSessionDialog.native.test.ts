@@ -1,4 +1,4 @@
-import { native } from '@src/shared/contract/native'
+import { native, conversation } from '@src/shared/contract/native'
 import { parse } from 'valibot'
 import { accountId } from '@src/shared/sessions/native-values'
 import { flushPromises } from '@vue/test-utils'
@@ -45,5 +45,123 @@ it('bietet die bevorzugte Agenten-Session auch bei fehlendem Claude an', async (
   const { wrapper } = await mountDialog(undefined, {}, pinia)
   expect(wrapper.get<HTMLSelectElement>('select.session-kind').element.value).toBe('native')
   expect(wrapper.text()).toContain('Codex')
+  wrapper.unmount()
+})
+
+it.each(['rename', 'start'])('bindet nach abgelehntem %s den neuen Ordner an eine neue Session', async (step) => {
+  const { wrapper, api } = await mountDialog()
+  api.answer(native.connection, () => ({ state: 'ready', subscription: true, accountId: parse(accountId, 'one') }))
+  api.answer(native.capabilities, () => ({
+    value: {
+      version: '1',
+      features: { stream: 'confirmed' },
+      profiles: ['read-only'],
+      models: [{ id: 'm', efforts: [], defaultEffort: null }]
+    }
+  }))
+  api.answer(native.folders, () => ({
+    value: [
+      { key: 'a', path: '/a', busy: false },
+      { key: 'b', path: '/b', busy: false }
+    ]
+  }))
+  const a = 'b26ed63f-8ae6-4daa-9320-9e234eacb754'
+  const b = '0b2bcfa8-161a-4896-ae95-df56a14b722f'
+  api.answer(native.open, (input) => {
+    const sessionId = typeof input !== 'string' && input.folder === 'b' ? b : a
+    return {
+      value: parse(conversation, {
+        snapshot: {
+          sessionId,
+          phase: 'free',
+          accountId: 'one',
+          providerId: 'codex',
+          threadId: sessionId,
+          sequence: 0,
+          lastRun: null
+        },
+        history: []
+      })
+    }
+  })
+  api.answer(native.rename, ({ sessionId }) =>
+    step === 'rename' && sessionId === a ? { reason: 'storage' } : { value: true }
+  )
+  api.answer(native.start, () => ({ reason: 'rate-limited' }))
+  await wrapper.get('select.session-kind').setValue('native')
+  await flushPromises()
+  await wrapper.get('input[type=text]').setValue('Plan')
+  await wrapper.get('textarea').setValue('Test')
+  await startButton(wrapper).trigger('click')
+  await flushPromises()
+  await wrapper.findAll('.agent-options select').at(-1)!.setValue('b')
+  await startButton(wrapper).trigger('click')
+  await flushPromises()
+  expect(api.native.open).toHaveBeenLastCalledWith({ providerId: 'codex', folder: 'b' })
+  expect(api.native.start).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: b }))
+  wrapper.unmount()
+})
+it('bricht beim Schließen keine Anmeldung aus einem anderen Fenster ab', async () => {
+  const { wrapper, api } = await mountDialog()
+  api.answer(native.connection, () => ({ state: 'signing-in', subscription: false, reason: 'busy' }))
+  await wrapper.get('select.session-kind').setValue('native')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Anmeldung')
+  wrapper.unmount()
+  expect(api.native.cancelSignIn).not.toHaveBeenCalled()
+})
+it('wiederholt nach fehlender Übersicht keinen angenommenen Auftrag', async () => {
+  const { wrapper, api } = await mountDialog()
+  const sessionId = '0b2bcfa8-161a-4896-ae95-df56a14b722f'
+  const value = parse(conversation, {
+    snapshot: {
+      sessionId,
+      phase: 'free',
+      accountId: 'one',
+      providerId: 'codex',
+      threadId: sessionId,
+      sequence: 0,
+      lastRun: null
+    },
+    history: []
+  })
+  api.answer(native.connection, () => ({ state: 'ready', subscription: true, accountId: value.snapshot.accountId }))
+  api.answer(native.capabilities, () => ({
+    value: {
+      version: '1',
+      features: { stream: 'confirmed' },
+      profiles: ['read-only'],
+      models: [{ id: 'm', efforts: [], defaultEffort: null }]
+    }
+  }))
+  api.answer(native.folders, () => ({ value: [{ key: 'a', path: '/a', busy: false }] }))
+  api.answer(native.open, () => ({ value }))
+  api.answer(native.start, () => ({ value }))
+  api.native.overview.mockRejectedValue(new Error('IPC'))
+  await wrapper.get('select.session-kind').setValue('native')
+  await flushPromises()
+  await wrapper.get('textarea').setValue('Test')
+  await startButton(wrapper).trigger('click')
+  await flushPromises()
+  await startButton(wrapper).trigger('click')
+  await flushPromises()
+  expect(api.native.start).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})
+it.each([
+  ['rate-limited', 'Kontingent'],
+  ['not-entitled', 'keinen Codex-Zugang'],
+  ['revoked', 'widerrufen'],
+  ['expired', 'abgelaufen']
+] as const)('erklärt %s im Startdialog', async (reason, expected) => {
+  const { wrapper, api } = await mountDialog()
+  api.answer(native.connection, () => ({
+    state: reason === 'rate-limited' ? 'unavailable' : 'sign-in-required',
+    subscription: false,
+    reason
+  }))
+  await wrapper.get('select.session-kind').setValue('native')
+  await flushPromises()
+  expect(wrapper.text()).toContain(expected)
   wrapper.unmount()
 })

@@ -1,5 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import * as v from 'valibot'
+import { threadId } from '@src/shared/sessions/native-values'
 import { nativeStart, nativeAnswer } from '@src/shared/sessions/native-provider'
 import { applyNativeEvent } from '@src/shared/sessions/native-session'
 import { createCodex } from '@src/main/adapters/codex/provider'
@@ -251,4 +252,31 @@ it('aktiviert nur den geprüften Skill im expliziten Auftrag und belässt das Le
       { type: 'skill', name: 'example', path: 'C:/code/.agents/skills/example/SKILL.md' }
     ]
   })
+})
+it('öffnet bei Abbruch während der Serverprüfung keine verspätete Anmeldung', async () => {
+  let finish!: () => void
+  const signIn = vi.fn(async () => ({ reason: 'signed-out' as const }))
+  const provider = createCodex({
+    server: () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ version: '0.175.0', connect: vi.fn() })
+      }),
+    access: { signIn, current: signIn, signingIn: () => false, cancel: vi.fn(), signOut: signIn },
+    models: vi.fn(),
+    version: 'test',
+    approval: false
+  })
+  const result = provider.signIn()
+  await provider.cancelSignIn()
+  finish()
+  expect(await result).toMatchObject({ reason: 'canceled' })
+  expect(signIn).not.toHaveBeenCalled()
+})
+it('verweigert den Wechsel auf eine abweichende Thread-ID beim Fortsetzen', async () => {
+  const { provider, emit } = setup()
+  const result = await provider.resume(
+    { ...open, threadId: v.parse(threadId, 'anderer'), sequence: 0, lastRun: null },
+    emit
+  )
+  expect(result).toEqual({ reason: 'wrong-session' })
 })

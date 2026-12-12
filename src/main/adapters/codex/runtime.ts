@@ -23,8 +23,9 @@ function disconnected(reason: NativeReason): NativeConnection {
   const login = ['expired', 'revoked', 'signed-out', 'canceled', 'not-entitled', 'wrong-account'].includes(reason)
   return { subscription: false, reason, state: login ? 'sign-in-required' : 'unavailable' }
 }
-async function check(backend: Backend, login = false): Promise<State | Refusal> {
+async function check(backend: Backend, login?: () => boolean): Promise<State | Refusal> {
   const server = await backend.server()
+  if (login && !login()) return { reason: 'canceled' } as const
   if ('reason' in server) return server
   if (backend.access.signingIn()) return { reason: 'busy' } as const
   const auth = login ? await backend.access.signIn() : await backend.access.current()
@@ -34,7 +35,7 @@ async function check(backend: Backend, login = false): Promise<State | Refusal> 
   return { server, ...auth, models: models.value }
 }
 
-export async function status(backend: Backend, login = false): Promise<NativeConnection> {
+export async function status(backend: Backend, login?: () => boolean): Promise<NativeConnection> {
   const state = await check(backend, login)
   if ('reason' in state) return disconnected(state.reason)
   return { state: 'ready', subscription: true, accountId: v.parse(accountId, state.account) }
@@ -90,7 +91,8 @@ export async function bind(rpc: Rpc, cwd: string, id?: string): Promise<NativeRe
     : await rpc.call('thread/start', params)
   if ('reason' in result) return result
   const parsed = v.safeParse(thread, result.value)
-  if (!parsed.success || (id && parsed.output.thread.id !== id)) return { reason: 'invalid-result' } as const
+  if (!parsed.success) return { reason: 'invalid-result' } as const
+  if (id && parsed.output.thread.id !== id) return { reason: 'wrong-session' } as const
   return { value: parsed.output.thread.id }
 }
 
