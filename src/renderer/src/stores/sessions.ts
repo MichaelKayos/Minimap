@@ -4,6 +4,7 @@ import type { Session } from '../../../shared/session'
 import { followValue } from '../../../shared/contract/follow-value'
 import { rasterRank } from '../sessions/raster-tiles'
 import { readableError, type ReadableError } from '../errors/readable-error'
+import { m } from '../composables/use-i18n'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import type { SessionId } from '../../../shared/brands'
@@ -35,13 +36,28 @@ export const useSessionsStore = defineStore('sessions', () => {
   const ended = computed(() => sessions.value && newestFirst(sessions.value.filter((s) => !s.archived && isEnded(s))))
   const archived = computed(() => sessions.value && newestFirst(sessions.value.filter(({ archived }) => archived)))
 
+  let terminalRows: Session[] | undefined
+  let nativeRows: Session[] | undefined
+  function combine() {
+    if (!nativeRows || (!terminalRows && !nativeRows.length)) return
+    sessions.value = [...nativeRows, ...(terminalRows ?? [])]
+  }
+  function applyNative(rows: Session[]) {
+    nativeRows = rows
+    combine()
+  }
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
   const follow = followOnce(() => [
+    followValue(api.native.onOverviewChanged, api.native.overview, (list) => applyNative(list.sessions), {
+      revision: (list) => list.revision,
+      onError: () => applyNative([])
+    }),
     followValue(
       api.sessions.onChanged,
       api.sessions.list,
       (list) => {
-        sessions.value = list.sessions
+        terminalRows = list.sessions
+        combine()
         failure.value = undefined
       },
       // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
@@ -56,6 +72,16 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   /** Benennt eine Session um; Fehler und Hinweis behandelt der Aufrufer. */
   function rename(request: Parameters<typeof api.sessions.rename>[0]): ReturnType<typeof api.sessions.rename> {
+    if (sessions.value?.some((item) => item.id === request.sessionId && item.kind === 'native')) {
+      return api.native.rename(request).then((result) =>
+        'reason' in result
+          ? {
+              ok: false as const,
+              failure: { kind: 'unexpected' as const, message: m().sessionDialogs.newSession.native.failed }
+            }
+          : { ok: true as const }
+      )
+    }
     return api.sessions.rename(request)
   }
 

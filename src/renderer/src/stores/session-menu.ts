@@ -93,7 +93,11 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       ended: session.location === 'nowhere',
       resuming: terminals.resuming.has(session.id),
       // Aus einem entfernten Worktree nur lesbar (worktree-management/11).
-      startBlocked: session.worktreeRemoved ? m().environment.worktree.removed : startup.sessionBlockText,
+      startBlocked: session.worktreeRemoved
+        ? m().environment.worktree.removed
+        : session.kind === 'native'
+          ? undefined
+          : startup.sessionBlockText,
       stop: stopOption(session),
       stopping: notices.pendingStops.has(session.id),
       ticket: !!ticketOf(session),

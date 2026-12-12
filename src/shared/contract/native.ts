@@ -8,6 +8,8 @@ import {
 } from '../sessions/native-provider'
 import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
 import { identifier, nativeReason, options, providerId, sequence, sessionId } from '../sessions/native-values'
+import { sessionList } from './sessions'
+import { name } from './values'
 import { event, message, none, request } from './define'
 
 function reply<S extends v.GenericSchema>(value: S) {
@@ -48,6 +50,9 @@ export const native = {
   cancelSignIn: request('native.cancel-sign-in', access),
   signOut: request('native.sign-out', access),
   capabilities: request('native.capabilities', { in: providerId, out: reply(nativeCapabilities), reads: true }),
+  overview: request('native.overview', { in: none, out: sessionList, reads: true }),
+  overviewChanged: event('native.overview-changed', sessionList),
+  rename: request('native.rename', { in: v.strictObject({ sessionId, name }), out: accepted }),
   list: request('native.list', { in: none, out: reply(v.array(nativeSnapshot)), reads: true }),
   folders: request('native.folders', {
     in: none,

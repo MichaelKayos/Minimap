@@ -31,6 +31,9 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
+import { useSettingsStore } from '../../stores/settings'
+import SessionKindChoice from './SessionKindChoice.vue'
+import NewAgentOptions from './NewAgentOptions.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
@@ -43,6 +46,9 @@ import { useNewSessionWorktree } from '../../composables/use-new-session-worktre
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
+const kind = ref(useSettingsStore().values.preferredSessionKind)
+const agent = useTemplateRef('agent')
+const native = computed(() => kind.value === 'native')
 const folderSearch = useTemplateRef('folderSearch')
 const linkSearch = useTemplateRef('linkSearch')
 
@@ -127,7 +133,7 @@ const summaryToggle = computed(() =>
 const pickedMode = computed(() => options.value.permissionModes.find((option) => option.value === input.permissionMode))
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
 /** Starten erst, wenn die Vorgaben gelesen sind und Claude Code bereitsteht. */
-const startBlocked = computed(() => !ready.value || !!startup.sessionBlock)
+const startBlocked = computed(() => (native.value ? !agent.value?.canStart : !ready.value || !!startup.sessionBlock))
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
@@ -151,7 +157,17 @@ async function reset(): Promise<void> {
     .catch((error: unknown) => (failure.value = readableError(error)))
 }
 
+async function startAgent() {
+  if (!agent.value || !agent.value.canStart || linkSearch.value?.settle() === false) return
+  const started = await agent.value.start(input.name, input.prompt)
+  if (started && agent.value)
+    useNewSessionStore().showAgent(started, ticketLinkFor(props.preset, moveTicket.value, link.value))
+}
 function submit(): void {
+  if (native.value) {
+    void startAgent()
+    return
+  }
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
     return
   }
@@ -202,7 +218,7 @@ function keydown(event: KeyboardEvent): void {
     </header>
     <div class="fields">
       <TicketPreset v-if="preset?.ticket" :ticket="preset.ticket" />
-      <div v-if="failure" class="failure" role="alert">
+      <div v-if="failure && !native" class="failure" role="alert">
         {{ failure.text }}
         <ErrorDetails :error="failure" />
       </div>
@@ -237,48 +253,57 @@ function keydown(event: KeyboardEvent): void {
 
       <hr class="divider" />
 
-      <button
-        v-if="preset?.ticket"
-        type="button"
-        class="options-summary"
-        aria-controls="new-session-options"
-        :aria-expanded="optionsOpen"
-        @click="optionsOpen = !optionsOpen"
-      >
-        <span
-          v-for="item in optionSummary"
-          :key="item.key"
-          class="summary-item"
-          :class="{ danger: item.key === 'permissionMode' && bypass }"
-        >
-          <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
-          <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{ item.value }}</span
-          >{{ ' ' }}</span
-        >
-        <span class="summary-toggle">{{ summaryToggle }}</span>
-      </button>
-
-      <NewSessionSettings
-        v-show="optionsOpen"
-        v-model:model="input.model"
-        v-model:effort="input.effort"
-        v-model:permission-mode="input.permissionMode"
-        :options="options"
-        :picked-mode="pickedMode"
-        :bypass="bypass"
-      />
-
       <div class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
-        <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
+        <span class="caption">{{ t.sessionDialogs.newSession.native.options }}</span>
+        <SessionKindChoice v-model="kind" :disabled="agent?.pending ?? false" />
       </div>
+      <NewAgentOptions v-if="native" ref="agent" :initial-folder="preset?.worktree" />
+      <template v-else>
+        <button
+          v-if="preset?.ticket"
+          type="button"
+          class="options-summary"
+          aria-controls="new-session-options"
+          :aria-expanded="optionsOpen"
+          @click="optionsOpen = !optionsOpen"
+        >
+          <span
+            v-for="item in optionSummary"
+            :key="item.key"
+            class="summary-item"
+            :class="{ danger: item.key === 'permissionMode' && bypass }"
+          >
+            <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
+            <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{
+              item.value
+            }}</span
+            >{{ ' ' }}</span
+          >
+          <span class="summary-toggle">{{ summaryToggle }}</span>
+        </button>
 
-      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
-      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
+        <NewSessionSettings
+          v-show="optionsOpen"
+          v-model:model="input.model"
+          v-model:effort="input.effort"
+          v-model:permission-mode="input.permissionMode"
+          :options="options"
+          :picked-mode="pickedMode"
+          :bypass="bypass"
+        />
+
+        <div class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
+          <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
+        </div>
+
+        <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+        <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
+      </template>
     </div>
 
     <div class="actions">
-      <template v-if="changed">
+      <template v-if="changed && !native">
         <button
           type="button"
           class="button quiet reset"
@@ -297,7 +322,7 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button primary start"
         :disabled="startBlocked"
-        :title="startup.sessionBlockText"
+        :title="native ? undefined : startup.sessionBlockText"
         @click="submit"
       >
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>

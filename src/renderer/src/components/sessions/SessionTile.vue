@@ -138,7 +138,11 @@ const placedText = computed(() =>
   inSidebar.value ? t.value.sidebar.inRightSidebar : t.value.environment.view.inLayout
 )
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
-const origin = computed(() => tileOrigin(props.session, !!props.provisional))
+const origin = computed(() =>
+  props.session.kind === 'native'
+    ? t.value.sessionDialogs.newSession.native.native
+    : tileOrigin(props.session, !!props.provisional)
+)
 /** Nur der Name des Worktrees, direkt nach dem Status (Q27), oder „Worktree entfernt“; leer im Hauptordner und ohne Git. */
 const worktree = computed(() => (props.withoutWorktree ? '' : tileWorktree(props.session)))
 
@@ -190,7 +194,7 @@ function retry(): void {
       <!-- Läuft sie außerhalb der App, bedient man sie dort: kein ✎, kein ■. -->
       <div v-if="isSettled(session, provisional) && !runsElsewhere(session.location)" class="heading-actions">
         <RenameButton :session="session" />
-        <StopButton :session="session" />
+        <StopButton v-if="session.kind !== 'native'" :session="session" />
       </div>
     </div>
     <TileFacts

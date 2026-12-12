@@ -17,6 +17,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { choiceSummary } from '../../sessions/new-session-options'
 import { measureAfterPaint } from '../../util/performance'
 import { reportError } from '../../errors/report-error'
+import { useSettingsStore } from '../../stores/settings'
 import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
@@ -45,11 +46,13 @@ const worktrees = useWorktreesStore()
 const freeSession = {}
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
+const settings = useSettingsStore()
+const agent = computed(() => settings.values.preferredSessionKind === 'native')
 const t = useMessages()
 
 /** Aus: Claude Code ist nicht bereit, oder der Worktree der Ansicht fehlt oder nimmt keine Session. */
 const disabled = computed(() => {
-  if (startup.sessionBlock) return true
+  if (!agent.value && startup.sessionBlock) return true
   if (props.worktree === undefined || props.worktree === NO_WORKTREE) return false
   const state = worktrees.worktrees.find(({ path }) => path === props.worktree)?.state
   return state?.kind === 'missing' || !worktrees.offers.startIn
@@ -67,7 +70,7 @@ function openDialog(prompt?: string): void {
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) return openDialog()
+  if (event.altKey || agent.value) return openDialog()
   // Im Worktree der Ansicht, oder mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (05).
   if (worktrees.quickStartIn(props.worktree, workflowState.config?.worktreeDefault ?? false)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
@@ -104,8 +107,10 @@ onBeforeUnmount(() => stopChoices?.())
       :class="{ button: compact, primary: compact }"
       :disabled="disabled"
       :title="
-        startup.sessionBlockText ??
-        t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
+        agent
+          ? t.sessionDialogs.newSession.native.native
+          : (startup.sessionBlockText ??
+            t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')))
       "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
@@ -113,14 +118,15 @@ onBeforeUnmount(() => stopChoices?.())
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
-      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{
+      <small v-if="agent" class="quick-choices">{{ t.sessionDialogs.newSession.native.native }}</small>
+      <small v-else-if="startup.claudeUnavailable" class="claude-unavailable">{{
         t.environment.background.claudeUnavailable
       }}</small>
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
       <small v-else-if="quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
     </button>
     <WorktreeSwitch
-      v-if="worktree === undefined"
+      v-if="worktree === undefined && !agent"
       class="new-worktree"
       checkbox
       :subject="freeSession"
@@ -128,7 +134,12 @@ onBeforeUnmount(() => stopChoices?.())
     />
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button type="button" class="button quiet new-options" :disabled="disabled" @click="openDialog()">
+      <button
+        type="button"
+        class="button quiet new-options"
+        :disabled="disabled && !startup.claudeUnavailable"
+        @click="openDialog()"
+      >
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton
