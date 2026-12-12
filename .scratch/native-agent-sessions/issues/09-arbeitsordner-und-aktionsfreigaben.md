@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 09: Arbeitsordner binden und Aktionsfreigaben durchsetzen
 
 **What to build:** Codex-Codeaufträge an einen geprüften Hauptordner oder vorhandenen Worktree binden und Dateiänderungen sowie Befehle mit getrennten einmaligen Freigaben ausführen. Die Freigabe hängt an der konkreten Aktion und dem beim Laufstart bestätigten Rechteprofil.
@@ -21,3 +25,4 @@ Umsetzung im Hauptprozess und überprüfbare Ausgabe über den Vertrag aus 03. A
 - [ ] Zwei Fenster, doppelte Antworten, ein fremder Lauf, eine alte Anfrage und eine Rückmeldung nach bestätigtem Abbruch liefern im Test höchstens eine wirksame Antwort. Die UI erhält die bestätigte Auflösung und die Laufzeit den ursprünglichen Anbieterbezug. Aktionseffekt, begrenzte Ausgabe und Exit-Code werden separat aus bestätigten Laufzeitereignissen ableitbar, wenn diese sie liefern.
 
 ## Comments
+- 6f54bf05, 385cd32a, 38f7464b: gebaut in Welle 4, Prüfung am Ende.
