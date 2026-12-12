@@ -2,10 +2,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import { shell as shellContract } from '@src/shared/contract/shell'
-import type { Content } from '@src/renderer/src/frame/layout'
+import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
+import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 
 // Shells im Ordner eines Worktrees (worktree-management/22); die übrigen Fälle in shells.test.ts.
 
@@ -84,10 +85,20 @@ describe('„Neues Terminal“ für die gezeigte Ansicht (worktree-management/22
   it('leeres Feld und Auswahl „Daneben“ nehmen dieselbe Regel', async () => {
     fakeApi()
     await view.navigate({ type: 'worktree', path: worktree })
-    // Ohne Anordnung entsteht daneben keine Shell; ins Feld geht sie mit dem Worktree.
+    // Ohne Anordnung entsteht daneben keine Shell.
     shells.openAt({ pane: 'root', edge: 'left' })
     expect(starts()).toEqual([])
-    shells.openInto('p1')
+    // Das leere Feld eines Workspace gibt es nur im Hauptordner: Die Shell startet dort.
+    await view.navigate({ type: 'worktree', path: null })
+    await view.switchWorkspace({ ...split(single('p1', shell('x')), 'p1', 'right', 'p2'), fixed: true })
+    shells.openInto(view.panes[1]!.id)
+    expect(starts()).toEqual([undefined])
+  })
+
+  it('„Neues Terminal“ in der rechten Seitenleiste startet im gezeigten Worktree', async () => {
+    fakeApi()
+    await view.navigate({ type: 'worktree', path: worktree })
+    useRightSidebarStore().createShell()
     expect(starts()).toEqual([worktree])
   })
 })
