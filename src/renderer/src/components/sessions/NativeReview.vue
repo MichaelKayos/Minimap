@@ -125,11 +125,15 @@ onMounted(() => {
   back.value?.focus()
   void refresh()
 })
+// Auch in WebKit muss Escape nach einem Klick noch die Prüfung erreichen.
+function focusReviewButton(event: MouseEvent) {
+  if (event.target instanceof HTMLButtonElement) event.target.focus()
+}
 useDomEvent('window', 'focus', () => void refresh())
 </script>
 
 <template>
-  <aside class="review" :aria-label="t.title" @keydown.esc.stop="emit('close')">
+  <aside class="review" :aria-label="t.title" @click.capture="focusReviewButton" @keydown.esc.stop="emit('close')">
     <div class="bar">
       <button ref="back" class="button" type="button" @click="emit('close')">{{ t.back }}</button>
       <strong>{{ review?.entry }}</strong>

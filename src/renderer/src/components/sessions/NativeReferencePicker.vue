@@ -15,7 +15,8 @@ watch(
 </script>
 <template>
   <section class="picker" @keydown.esc.stop.prevent="$emit('dismiss')">
-    <div class="tabs">
+    <!-- Beim Wechsel der Liste bleibt die Schreibmarke auch in WebKit im Eingabefeld. -->
+    <div class="tabs" @mousedown.prevent>
       <button type="button" class="button quiet" :aria-pressed="tab === 'files'" @click="$emit('open', 'files')">
         {{ t.files }}
       </button>
