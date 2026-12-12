@@ -68,5 +68,7 @@ it('lehnt zu große oder binäre Anhänge ab und lässt keine Systempfade zu', a
   const ref = { kind: 'attachment', name: 'log.txt' }
   for (const text of ['\0', 'ü'.repeat(40000)])
     expect(await prepare([ref], [{ name: ref.name, text }])).toHaveProperty('reason')
-  expect(() => prepare([{ ...ref, name: '/etc/file' }])).toThrow()
+  for (const name of ['/etc/file.txt', 'bad\nname.txt', 'file.exe']) expect(() => prepare([{ ...ref, name }])).toThrow()
+  const name = 'Protokoll.TxT'
+  expect(await prepare([{ ...ref, name }], [{ name, text: 'Test' }])).toEqual({ value: [{ index: 0, text: 'Test' }] })
 })
