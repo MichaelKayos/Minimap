@@ -7,7 +7,7 @@ import { toolEvents } from './tool-event'
 import { approvals } from './approvals'
 import { classify, type Message, type Rpc } from './rpc'
 
-export function policy(approval: boolean) {
+function policy(approval: boolean) {
   return {
     approvalPolicy: approval ? 'on-request' : 'never',
     sandboxPolicy: { type: 'readOnly', networkAccess: false }
