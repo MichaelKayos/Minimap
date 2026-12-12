@@ -4,14 +4,11 @@
 //   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc), dazu dasselbe mit .fallowrc.main.jsonc (Ordner
 //   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; codebase-quality/77); ein Befund beendet das
 //   Skript mit Exit 1.
-//   gegen einen Deckel: `fallow health` (Komplexität und CRAP). Mehr Funktionen über einer Schwelle als
-//   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger meldet nur, dass der Deckel sinken soll. Kein Fehler,
-//   weil die Coverage je System verschieden ist (übersprungene Tests unter Windows, macOS, Linux).
-//   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
-//   (codebase-quality/62); mit CI=true ist das ein Fehler (codebase-quality/91).
-//   gegen einen zweiten Deckel: Dateien über der Zeilengrenze (`max-lines`), MAX_LONG_FILES, gezählt aus dem Bericht
-//   von `npm run lint` (codebase-quality/89); fehlt der Bericht, wird nicht geprüft (mit CI=true: Fehler; codebase-quality/91).
-//   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).
+//   `fallow dupes` (Duplikate), blockierend, seit es keine mehr gibt.
+//   `fallow health` (Komplexität und CRAP): jede Funktion über einer Schwelle beendet das Skript mit Exit 1
+//   (MAX_HEALTH_FINDINGS ist 0). Geprüft wird nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript
+//   es und prüft nicht (codebase-quality/62); mit CI=true ist das ein Fehler (codebase-quality/91).
+//   Die Zeilengrenze je Datei prüft ESLint (`max-lines` als Fehler in eslint.config.js).
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
 //   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
 //   .fallowrc.jsonc, und dort steht heute kein Befund). Weitere Argumente dahinter gehen an fallow audit, auch ein
@@ -28,28 +25,18 @@
 // und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
 // health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { judgeHealth } from '../lib/health-ceiling.mjs'
-import { judgeMaxLines, judgeMissingMaxLinesReport } from '../lib/max-lines-ceiling.mjs'
 
 /**
- * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
- * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026 nach Welle 6: 37 (größtes Ergebnis der drei CI-Läufe: 37, 34, 37; Linux lokal 37; nach Welle 5: 39).
- * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
+ * Erlaubte Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
+ * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Am 12. Dezember 2026 auf 0 abgebaut (zuvor ein Deckel,
+ * der nur fallen durfte; codebase-quality/62): Jeder Befund ist ein Fehler (Entscheidung vom 10. Dezember 2026).
+ * Wer eine Funktion über die Schwelle bringt, teilt sie oder testet sie.
  */
-const MAX_HEALTH_FINDINGS = 37
-
-/**
- * Deckel für Dateien über der Zeilengrenze (ESLint `max-lines`: 400 Codezeilen unter src/, 450 unter tests/;
- * codebase-quality/85, 89). Stand vom 10. Dezember 2026: 30 nach dem Teilen des Workflow-Katalogs, 29 nach technik/186, 28 nach codebase-quality/92, 27 nach dem Review von Welle 6.
- * Die Zahl darf nur fallen und wird von Hand gesenkt. Eine Datei über der Grenze wächst nicht; wer sie ändert, teilt sie,
- * wo es sich anbietet. Bei 0 wird `max-lines` in eslint.config.js ein Fehler und der Deckel entfällt (Entscheidung vom 10. Dezember 2026).
- * Gezählt werden die Warnungen des letzten `npm run lint` (reports/eslint-max-lines.json, vom Formatter
- * scripts/quality/lint-formatter.mjs), damit ESLint nicht ein zweites Mal läuft.
- */
-const MAX_LONG_FILES = 27
+const MAX_HEALTH_FINDINGS = 0
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
@@ -102,9 +89,9 @@ function reporting(fallowArgs) {
   return status
 }
 
-// Komplexität und CRAP gegen den Deckel. Gibt den Exit-Status zurück.
+// Komplexität und CRAP: jeder Befund über MAX_HEALTH_FINDINGS ist ein Fehler. Gibt den Exit-Status zurück.
 function healthCeiling() {
-  console.error('\n> fallow health (Deckel)')
+  console.error('\n> fallow health')
   const result = spawnSync(process.execPath, [bin, 'health', '--format', 'json', '--report-only'], {
     env,
     encoding: 'utf8',
@@ -119,30 +106,6 @@ function healthCeiling() {
     return 2
   }
   const verdict = judgeHealth(report, MAX_HEALTH_FINDINGS, ci)
-  console.error(verdict.message)
-  return verdict.exit
-}
-
-// Dateien über der Zeilengrenze gegen den Deckel. Gibt den Exit-Status zurück.
-function maxLinesCeiling() {
-  console.error('\n> max-lines (Deckel)')
-  const report = fileURLToPath(new URL('../../reports/eslint-max-lines.json', import.meta.url))
-  if (!existsSync(report)) {
-    const missing = judgeMissingMaxLinesReport(ci)
-    console.error(missing.message)
-    return missing.exit
-  }
-  let files
-  try {
-    files = JSON.parse(readFileSync(report, 'utf8')).files
-  } catch {
-    files = undefined
-  }
-  if (!Array.isArray(files)) {
-    console.error('reports/eslint-max-lines.json ist nicht lesbar; `npm run lint` erneut ausführen.')
-    return 2
-  }
-  const verdict = judgeMaxLines(files, MAX_LONG_FILES)
   console.error(verdict.message)
   return verdict.exit
 }
@@ -169,10 +132,15 @@ if (args[0] === '--change') {
 }
 if (args.length > 0) process.exit(reporting(args))
 
-// Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
-// dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
-for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries'], mainFolders]) {
+// Blockierend: erster Befund oder Fehler beendet den Lauf.
+for (const blocking of [
+  ['dead-code'],
+  ['architecture', '--cycles'],
+  ['architecture', '--boundaries'],
+  mainFolders,
+  ['dupes']
+]) {
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }
-process.exit(Math.max(reporting(['dupes']), healthCeiling(), maxLinesCeiling()))
+process.exit(healthCeiling())
