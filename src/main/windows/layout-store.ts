@@ -42,9 +42,9 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
 
   /** `null` nur bei einem nachweislich fehlenden Eintrag. */
   function remembered(environmentPath: AbsolutePath): StoredLayout | null | 'unavailable' {
-    const data = appData.inspect(APP_FILES.layouts)
-    if (data.kind !== 'read') return data.kind === 'missing' ? null : 'unavailable'
-    if (!Object.hasOwn(data.value, environmentPath)) return null
+    const data = appData.readChecked(APP_FILES.layouts)
+    if (!data.ok) return 'unavailable'
+    if (!data.value || !Object.hasOwn(data.value, environmentPath)) return null
     const parsed = v.safeParse(storedLayout, data.value[environmentPath])
     return parsed.success ? parsed.output : 'unavailable'
   }
