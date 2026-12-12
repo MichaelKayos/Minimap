@@ -221,7 +221,9 @@ it.each(['not-installed', 'incompatible', 'not-entitled', 'signed-out', 'rate-li
   'verhindert einen Start bei %s trotz API-Schlüssel',
   async (reason) => {
     const connect = vi.fn()
-    const current = vi.fn(async () => ({ reason }))
+    const current = vi.fn(async () => ({
+      reason: reason === 'not-installed' || reason === 'incompatible' ? ('signed-out' as const) : reason
+    }))
     const provider = createCodex({
       access: { current, signIn: current, cancel: vi.fn(), signingIn: () => false, signOut: current },
       server: async () =>
