@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { conversation } from '@src/shared/contract/native'
 import { nativeEvent } from '@src/shared/sessions/native-session'
+import { nativeReview } from '@src/shared/sessions/native-review'
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 
 const sessionId = '0b2bcfa8-161a-4896-ae95-df56a14b722f'
@@ -198,4 +199,52 @@ it('kennzeichnet auch einen gespeicherten Dateivorschlag ohne Patch im eingeklap
   )
   await flushPromises()
   expect(wrapper.get('summary').text()).toContain('Vorschlag')
+})
+
+it('kehrt mit Escape zur Dateiprüfung zurück und übernimmt eine gewählte Zeile in den fokussierten Entwurf', async () => {
+  const { wrapper, api } = await open(running)
+  const file = {
+    ...tool,
+    tool: { action: 'file', actionId: 'read', provenance: 'observed', target: 'a.ts', status: 'completed' }
+  }
+  api.emitFor('native.updated', sessionId, v.parse(nativeEvent, file))
+  api.emitFor('native.updated', sessionId, v.parse(nativeEvent, end))
+  await flushPromises()
+  api.native.review.mockResolvedValue({
+    value: v.parse(nativeReview, {
+      entry: 'a.ts',
+      cwd: '/repo',
+      source: 'eins\nzwei',
+      state: 'text',
+      version: 'v1',
+      base: null,
+      diff: null,
+      patch: null,
+      partial: false
+    })
+  })
+  const field = wrapper.get('textarea')
+  await field.setValue('Bitte prüfen')
+  await wrapper.get('summary').trigger('click')
+  const trigger = wrapper.get('details button')
+  await trigger.trigger('click')
+  await flushPromises()
+  expect(api.native.review).toHaveBeenCalledWith({ sessionId, sequence: file.sequence })
+  const back = wrapper.get('.review button')
+  expect(document.activeElement).toBe(back.element)
+  await back.trigger('keydown', { key: 'Escape' })
+  await flushPromises()
+  expect(wrapper.find('.review').exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger.element)
+  expect(wrapper.find('.remove-reference').exists()).toBe(false)
+
+  await trigger.trigger('click')
+  await flushPromises()
+  await wrapper.get('.review input').setValue('2')
+  await wrapper.get('.review button.reference').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('.review').exists()).toBe(false)
+  expect(wrapper.get('.remove-reference').text()).toContain('a.ts:2')
+  expect(field.element.value).toBe('Bitte prüfen')
+  expect(document.activeElement).toBe(field.element)
 })
