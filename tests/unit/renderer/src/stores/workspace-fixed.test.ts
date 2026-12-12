@@ -232,6 +232,31 @@ describe('Start mit neuem Worktree im festen Workspace', () => {
     expect(api.newSession.start).not.toHaveBeenCalled()
   })
 
+  it('„Erneut versuchen“ nach gescheitertem Schnellstart im Worktree behält den Platz und fragt nicht noch einmal', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const second = view.panes[1]!.id
+    const dialogs = useDialogsStore()
+    const prepare = vi
+      .fn<() => Promise<{ request: NewSessionRequest } | { failure: { kind: 'invalid-input'; message: string } }>>()
+      .mockResolvedValueOnce({ failure: { kind: 'invalid-input', message: 'kein Worktree' } })
+      .mockResolvedValueOnce({ request: worktree })
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'kaputt' } })
+    const newSessions = useNewSessionStore()
+    const pending = newSessions.startPrepared(prepare)
+    expect(dialogs.open?.kind).toBe('workspace-capacity')
+    dialogs.answerCapacity({ mode: 'replace', pane: second })
+    await pending
+    expect(useTerminalsStore().newSession?.placement?.pane).toBe(second)
+    const retried = newSessions.retryNewSession()
+    expect(dialogs.open).toBeUndefined()
+    await retried
+    expect(prepare).toHaveBeenCalledTimes(2)
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+    expect(useTerminalsStore().newSession?.placement?.pane).toBe(second)
+  })
+
   it('fragt vor einem neuen Worktree und erhält den Entwurf bei Abbruch der Ersetzung', async () => {
     const api = fakeApi()
     const view = useViewStore()

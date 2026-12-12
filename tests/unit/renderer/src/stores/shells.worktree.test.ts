@@ -84,11 +84,15 @@ describe('„Neues Terminal“ für die gezeigte Ansicht (worktree-management/22
 
   it('leeres Feld und Auswahl „Daneben“ nehmen dieselbe Regel', async () => {
     fakeApi()
+    await view.switchWorkspace({ ...split(single('p1', shell('x')), 'p1', 'right', 'p2'), fixed: true })
+    const empty = view.panes[1]!.id
     await view.navigate({ type: 'worktree', path: worktree })
-    // Ohne Anordnung entsteht daneben keine Shell.
+    // In der Ansicht eines Worktrees gibt es keine Anordnung: weder daneben noch ins leere Feld eine Shell.
+    expect(view.arrangementPanes).toEqual([])
     shells.openAt({ pane: 'root', edge: 'left' })
+    shells.openInto(empty)
     expect(starts()).toEqual([])
-    // Das leere Feld eines Workspace gibt es nur im Hauptordner: Die Shell startet dort.
+    // Das leere Feld gibt es nur im Hauptordner: Die Shell startet dort.
     await view.navigate({ type: 'worktree', path: null })
     await view.switchWorkspace({ ...split(single('p1', shell('x')), 'p1', 'right', 'p2'), fixed: true })
     shells.openInto(view.panes[1]!.id)

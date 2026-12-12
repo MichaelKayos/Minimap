@@ -21,7 +21,7 @@ export function workspaceReferences(layout: StoredLayout) {
 
 export function workspaceUsage(geometry: StoredLayout, current: Layout | undefined) {
   const capacity = savedPanes(geometry.root).length
-  const used = current ? panes(current).filter(({ content }) => content).length : 0
+  const used = current ? panes(current).filter(({ content }) => storable(content)).length : 0
   return { capacity, used, fits: used <= capacity }
 }
 

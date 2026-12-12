@@ -120,14 +120,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   async function startPrepared(
     prepare: () => Promise<{ request: NewSessionRequest } | { failure: Failure }>,
-    ticket?: SessionLink
+    ticket?: SessionLink,
+    reserved?: SessionPlacement
   ): Promise<void> {
     if (!startup.requireClaude() || dialogs.busy()) return
     dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
-    // Wie `startNewSessionNow` bei einem neuen Worktree: im festen Workspace erst ein Platz.
+    // Wie `startNewSessionNow` bei einem neuen Worktree: im festen Workspace erst ein Platz; „Erneut versuchen“ behält ihn.
     const reserve = view.arrangement?.fixed
-    const placement = reserve ? await reserveFixed() : undefined
+    const placement = reserved && slotAvailable(reserved) ? reserved : reserve ? await reserveFixed() : undefined
     if (reserve && !placement) return
     const startedAt = performance.now()
     const state: NewSessionState = {
@@ -135,7 +136,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       ticket,
       placement,
       build: steps.startBuild(startedAt, { worktree: { kind: 'new' } }),
-      again: () => startPrepared(prepare, ticket)
+      again: () => startPrepared(prepare, ticket, placement)
     }
     showNewSession(state)
     const prepared = await prepare().catch((error: unknown) => ({ failure: readableFailure(error) }))
