@@ -105,7 +105,7 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     if (item?.kind === 'attachment') draft.attachments = draft.attachments.filter((entry) => entry.name !== item.name)
   }
   function attach(item: File) {
-    const { attachments, references } = props.draft
+    const { attachments, references } = draft
     if (!is(attachmentName, item.name) || item.size > maxContextBytes) {
       problem.value = 'invalid'
       return

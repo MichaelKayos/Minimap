@@ -18,6 +18,7 @@ import { addReference } from '../../sessions/native-references'
 import { useDragStore } from '../../stores/drag'
 import SplitSessionButton from './SplitSessionButton.vue'
 import NativeTranscript from './NativeTranscript.vue'
+import NativeRunStatus from './NativeRunStatus.vue'
 import NativeReview from './NativeReview.vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
 
@@ -32,6 +33,7 @@ const {
   draft,
   capabilities,
   profileRefused,
+  reason,
   contextProblem,
   status,
   rows,
@@ -117,15 +119,16 @@ function quote(text: string) {
     <footer>
       <div class="column">
         <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
-        <div v-if="disconnected || refused" class="notice" role="alert">
-          {{ problem }}
-          <button type="button" class="button" @click="retry">{{ t.retry }}</button>
-        </div>
-        <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
-          {{ messages.sessionDialogs.resume.resume }}
-        </button>
-        <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>
-        <p v-if="snapshot?.lastRun?.result.kind === 'unknown' && status === 'ended'" role="status">{{ t.lost }}</p>
+        <NativeRunStatus
+          :snapshot="snapshot"
+          :reason="reason"
+          :busy="busy"
+          :disconnected="disconnected"
+          :refused="refused"
+          :fallback="problem"
+          @retry="retry"
+          @resume="resume"
+        />
         <NativeDecision v-if="snapshot?.phase === 'active' && !snapshot.control" :snapshot="snapshot" />
         <NativeComposer
           v-if="status !== 'ended'"
@@ -190,8 +193,7 @@ function quote(text: string) {
     visibility: hidden;
   }
 }
-header,
-.notice {
+header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -237,18 +239,10 @@ footer {
   display: flex;
   margin: 0 auto 6px;
 }
-.notice {
-  color: var(--red);
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
 .native-chat.receiving {
   z-index: 21;
 }
 @container (max-width:340px) {
-  .notice {
-    flex-wrap: wrap;
-  }
   .history {
     scrollbar-gutter: auto;
   }

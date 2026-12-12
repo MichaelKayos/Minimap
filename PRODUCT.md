@@ -38,7 +38,9 @@ What a terminal or VS Code with Claude Code beside it does not give you:
 - Long working days with several Claude Code sessions running in parallel in one folder, some started in the app, some in other terminals or in VS Code.
 - The developer switches between watching tiles, typing into a session in full screen, reading Markdown specs, dragging files from the explorer into a session's chat, and moving tickets on the board.
 - The backlog is plain Markdown in the repository (`.scratch/<feature>/spec.md`, `issues/NN-*.md`) and is also edited by agents and by hand outside the app. The app must read what others wrote and must not overwrite changes it did not see.
-- Closing a window or the app leaves attached sessions running in the background.
+- Closing a window or the app leaves attached terminal sessions running in the background unless the user chooses to stop them.
+- Native agent tasks belong to the main process. Switching panes, reloading the renderer, or closing one of several windows for the same environment leaves a task running. Closing the last window for that environment or quitting Minimap asks before interrupting active tasks. Cancel keeps the window and tasks open.
+- After forced shutdown, Minimap shows the last saved history. An unconfirmed outcome remains unknown. Minimap never resends work automatically. Following an existing run requires provider confirmation of the original account, thread and run.
 
 ## Capabilities and Constraints
 

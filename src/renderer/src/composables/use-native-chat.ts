@@ -8,6 +8,7 @@ import {
   type NativeEvent,
   type NativeSnapshot
 } from '../../../shared/sessions/native-session'
+import type { NativeReason } from '../../../shared/sessions/native-values'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { contextFailure, readAttachments } from '../sessions/native-references'
 import { nextOptions } from '../sessions/native-options'
@@ -99,6 +100,7 @@ export function useNativeChat(sessionId: SessionId) {
   const profileRefused = ref(false)
   const busy = ref(false)
   const refused = ref(false)
+  const reason = ref<NativeReason>()
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
   const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
   const canSend = computed(
@@ -133,13 +135,11 @@ export function useNativeChat(sessionId: SessionId) {
   }
   watch(snapshot, () => void loadOptions(), { once: true })
 
-  function rejected(
-    reason: import('../../../shared/sessions/native-values').NativeReason,
-    requested: NonNullable<typeof draft.options>
-  ) {
+  function rejected(cause: NativeReason, requested: NonNullable<typeof draft.options>) {
+    reason.value = cause
     refused.value = true
     const confirmed = snapshot.value?.lastRun?.config.profile ?? 'read-only'
-    contextProblem.value = draft.references.length ? contextFailure(reason) : undefined
+    contextProblem.value = draft.references.length ? contextFailure(cause) : undefined
     profileRefused.value =
       !contextProblem.value && (requested.profile === 'approval' || requested.profile !== confirmed)
     if (profileRefused.value && draft.options === requested) requested.profile = confirmed
@@ -168,6 +168,7 @@ export function useNativeChat(sessionId: SessionId) {
           ...(quote ? [{ kind: 'quote' as const, text: quote }] : [])
         ]
       })
+      reason.value = 'reason' in result ? result.reason : undefined
       if ('reason' in result) return rejected(result.reason, options)
       refused.value = false
       draft.attachments = draft.attachments.filter((file) => !files.includes(file))
@@ -185,6 +186,7 @@ export function useNativeChat(sessionId: SessionId) {
     busy.value = true
     try {
       const result = await store.resume(sessionId)
+      reason.value = 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       if ('value' in result) {
         feed.reset(result.value)
@@ -209,6 +211,7 @@ export function useNativeChat(sessionId: SessionId) {
     }
   }
   async function retry() {
+    reason.value = undefined
     refused.value = false
     await feed.sync()
     await loadOptions()
@@ -218,6 +221,7 @@ export function useNativeChat(sessionId: SessionId) {
     draft,
     capabilities,
     profileRefused,
+    reason,
     contextProblem,
     status,
     rows: feed.rows,
