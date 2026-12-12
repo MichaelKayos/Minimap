@@ -62,10 +62,12 @@ export interface StartedSession {
 
 export interface TranscriptChange {
   sessionId: SessionId
-  kind: 'append' | 'metadata' | 'removed' | 'archive' | 'subagents'
+  kind: 'append' | 'metadata' | 'removed' | 'archive' | 'subagents' | 'ambiguous'
 }
 
 export interface TranscriptIndex {
+  /** Frische Gegenprobe: Für den Zugang genügt die Einzelabfrage des SDK. */
+  canReadSingle(sessionId: SessionId): Promise<boolean>
   /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: SessionId): Promise<TranscriptSummary>
   /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */

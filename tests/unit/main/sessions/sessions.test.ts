@@ -173,3 +173,31 @@ it('liest nach dem ersten Durchgang des Wächters neu und verbindet die Fortsetz
     sessions.dispose()
   }
 })
+
+it('prüft den Ordner der Leseansicht bei jeder Änderung frisch und fällt bei Unklarheit auf die ganze Liste zurück', async () => {
+  const path = absolutePath(resolve('demo'))
+  const outside = absolutePath(resolve('fremd'))
+  const id = sid('gelesen')
+  const row = { sessionId: id, cwd: path, summary: 'Titel', lastModified: 1 }
+  const moved = { ...row, cwd: outside }
+  const list = vi.fn(async () => [moved]).mockResolvedValueOnce([row])
+  const { sessions, data, transcripts } = sessionsWithFakes(undefined, list)
+  try {
+    await sessions.environmentList(path)
+    transcripts.canReadSingle = async () => true
+    data.getSessionInfo = async () => row
+    expect(await sessions.cwdInEnvironment(path, id)).toBe(path)
+    data.getSessionInfo = async () => moved
+    expect(await sessions.cwdInEnvironment(path, id)).toBeUndefined()
+    expect(list).toHaveBeenCalledOnce()
+    transcripts.canReadSingle = async () => false
+    data.getSessionInfo = async () => row
+    expect(await sessions.cwdInEnvironment(path, id)).toBeUndefined()
+    transcripts.canReadSingle = async () => true
+    data.getSessionInfo = async () => undefined
+    expect(await sessions.cwdInEnvironment(path, id)).toBeUndefined()
+    expect(list).toHaveBeenCalledTimes(3)
+  } finally {
+    sessions.dispose()
+  }
+})

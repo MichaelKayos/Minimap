@@ -7,7 +7,17 @@
 // des Fixture-Homes in einem frischen Temp-Ordner, `CLAUDE_CONFIG_DIR` und das
 // Home zeigen dorthin, und eine Wache bricht vor dem ersten Aufruf des SDK ab,
 // wenn der Ordner woanders liegt.
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync } from 'node:fs'
+import {
+  appendFileSync,
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  utimesSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -128,6 +138,28 @@ describe('Agent SDK gegen das Fixture-Home', () => {
     guardConfigDir()
     for (const info of await data.listSessions()) {
       expect(await data.getSessionInfo(info.sessionId)).toEqual(info)
+    }
+  })
+
+  it('erkennt auch eine noch nicht gemeldete zweite Datei oder Fortsetzung vor der Einzelabfrage', async () => {
+    guardConfigDir()
+    const { sessionId, file } = readJson<RenameCase>('expected', 'rename.json')
+    const index = await data.watchTranscripts(() => {})
+    const id = sid(sessionId)
+    const source = inHome(file)
+    const duplicate = join(home, 'projects', 'andere', sessionId + '.jsonl')
+    try {
+      expect(await index.canReadSingle(id)).toBe(true)
+      cpSync(source, duplicate)
+      expect(await index.canReadSingle(id)).toBe(false)
+      rmSync(duplicate)
+      expect(await index.canReadSingle(id)).toBe(true)
+      appendFileSync(source, JSON.stringify({ type: 'continued-in', continuedInSessionId: 'neu' }) + '\n')
+      expect(await index.canReadSingle(id)).toBe(false)
+      rmSync(source)
+      expect(await index.canReadSingle(id)).toBe(false)
+    } finally {
+      index.close()
     }
   })
 

@@ -7,6 +7,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
+import { transcriptPaths } from './transcript-paths'
 import { readHistoryFile } from './history'
 import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
@@ -104,7 +105,8 @@ export async function watchTranscripts(
   watcher: FileWatcher
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
-  const files = new Map<SessionId, string>()
+  const paths = transcriptPaths(join(claudeDir, 'projects'))
+  const files = paths.current
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
@@ -150,7 +152,7 @@ export async function watchTranscripts(
     } else if (kind === 'subagent') {
       return updateSubagent(sessionId, file, removed)
     }
-    return { kind: 'archive', sessionId }
+    return { kind: paths.ambiguous(sessionId) ? 'ambiguous' : 'archive', sessionId }
   }
 
   /** Was aus der Datei gelesen war, gilt nach einer Änderung nicht mehr. */
@@ -171,9 +173,10 @@ export async function watchTranscripts(
     const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
     forgetRead(file)
     if (previous && stats && rewritten(previous, stats)) forgetStarts(file)
-    files.set(sessionId, file)
+    paths.record(sessionId, file, Number(stats?.mtimeMs ?? 0))
     if (stats) fileStats.set(file, stats)
     else fileStats.delete(file)
+    if (paths.ambiguous(sessionId)) return { kind: 'ambiguous', sessionId }
     return { kind: appended ? 'append' : 'metadata', sessionId }
   }
 
@@ -181,10 +184,9 @@ export async function watchTranscripts(
     forgetRead(file)
     forgetStarts(file)
     endingReaders.delete(file)
-    const current = files.get(sessionId) === file
-    if (current) files.delete(sessionId)
+    paths.remove(sessionId, file)
     fileStats.delete(file)
-    return { kind: current ? 'removed' : 'metadata', sessionId }
+    return { kind: files.has(sessionId) ? 'ambiguous' : 'removed', sessionId }
   }
 
   function updateSubagent(sessionId: SessionId, file: string, removed: boolean): TranscriptChange | false {
@@ -235,6 +237,7 @@ export async function watchTranscripts(
 
   return {
     close: () => watching.close(),
+    canReadSingle: paths.canReadSingle,
     modifiedAt(sessionId) {
       const file = files.get(sessionId)
       const stats = file ? fileStats.get(file) : undefined

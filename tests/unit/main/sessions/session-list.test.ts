@@ -136,6 +136,17 @@ describe('Session-Liste für die Oberfläche', () => {
     expect(listSessions).toHaveBeenCalledTimes(2)
   })
 
+  it('gleicht bei zwei gemeldeten Dateien auch dann vollständig ab, wenn das SDK nur eine nennt', async () => {
+    const listSessions = vi.fn(async () => renamed).mockResolvedValueOnce(original)
+    const getSessionInfo = vi.fn()
+    const list = cacheSessionList({ listSessions, getSessionInfo }, vi.fn())
+    await list.read()
+    list.changed({ kind: 'ambiguous', sessionId: sid('session') })
+    await expect(list.read()).resolves.toEqual(renamed)
+    list.close()
+    expect(getSessionInfo).not.toHaveBeenCalled()
+  })
+
   it('startet nach einer Änderung eine neue Abfrage und teilt sie wieder', async () => {
     let loaded!: (sessions: LocatedSession[]) => void
     const oldRequest = new Promise<LocatedSession[]>((resolve) => (loaded = resolve))

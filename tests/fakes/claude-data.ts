@@ -16,6 +16,7 @@ import type {
 /** Ein Index ohne Transkripte: Alles ist leer, `close` zählt. */
 export function fakeTranscriptIndex(): TranscriptIndex {
   return {
+    canReadSingle: async () => false,
     summaryOf: async () => ({}),
     modifiedAt: () => undefined,
     subagentsOf: async () => undefined,

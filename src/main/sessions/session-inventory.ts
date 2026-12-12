@@ -37,7 +37,10 @@ async function update(data: Inventory, all: LocatedSession[], changes: Changes):
       replacements.delete(entry.sessionId)
       return replacement ?? entry
     })
-  return [...next, ...replacements.values()].sort((a, b) => b.lastModified - a.lastModified)
+  // Wie im SDK bei gleicher Änderungszeit nach absteigender ID.
+  return [...next, ...replacements.values()].sort(
+    (a, b) => b.lastModified - a.lastModified || b.sessionId.localeCompare(a.sessionId)
+  )
 }
 
 /**
@@ -62,6 +65,7 @@ export function cacheSessionList(data: Inventory, schedulePush: () => void) {
 
   function changed({ sessionId, kind }: TranscriptChange): void {
     if (kind === 'subagents') return
+    if (kind === 'ambiguous') return invalidate()
     // Beim Löschen des Projektordners kann auch die Archiv-Marke zuletzt verschwinden.
     if (kind === 'archive' && changes.get(sessionId) === 'removed') return
     changes.set(sessionId, kind === 'removed' ? 'removed' : 'read')
