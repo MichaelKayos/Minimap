@@ -63,7 +63,8 @@ export function createWorktreeRemoval(
     try {
       const result = await work()
       held = !result.ok && result.uncertain === true
-      if (held && result.reason === 'timeout') timedOut.note(environmentPath, path, result.pending ?? null, reservation)
+      if (!result.ok && held && result.reason === 'timeout')
+        timedOut.note(environmentPath, path, result.pending ?? null, reservation)
       return result
     } finally {
       if (!held) reservation.dispose()
