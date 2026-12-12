@@ -20,7 +20,7 @@ import {
   summaryAcrossIds
 } from '../../shared/sessions/session-list'
 import { withStartedFrom, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
-import { worktreeRootOf } from '../../shared/git/worktrees'
+import { inEnvironment, worktreeRootOf } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import type { DesktopArchive, LocatedSession, TranscriptIndex, TranscriptSummary } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
@@ -114,9 +114,15 @@ export function isSessionInside(
   environment: EnvironmentFolders,
   sessionId: SessionId,
   all: LocatedSession[],
-  activity: ActivityWatch
+  activity: Pick<ActivityWatch, 'inBackground'>
 ): boolean {
-  return sessionsInside(environment, all, activity).some((info) => info.sessionId === sessionId)
+  if (environment.inboxSessionIds?.has(sessionId)) return false
+  const roots = allRoots(environment)
+  const recorded = all.filter((info) => info.sessionId === sessionId)
+  // Ein vorhandenes Transkript hat auch dann Vorrang, wenn sein Ordner außerhalb liegt.
+  if (recorded.length) return recorded.some(({ cwd }) => inEnvironment(environment.path, cwd, roots, pathPlatform))
+  const background = activity.inBackground().filter(([id]) => id === sessionId)
+  return listedInside(environment.path, [], background, pathPlatform, roots).length > 0
 }
 
 /**
