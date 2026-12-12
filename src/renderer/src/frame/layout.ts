@@ -117,35 +117,6 @@ export function paneOfShell(layout: Layout, shellId: string): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'shell' && content.shell === shellId)
 }
 
-/** Das Feld mit der Kopie des Tickets `path` aus dem Worktree `worktree`. */
-export function paneOfTicketCopy(layout: Layout, path: string, worktree: string): Pane | undefined {
-  return findPane(
-    layout,
-    (content) => content.kind === 'ticketCopy' && content.path === path && content.worktree === worktree
-  )
-}
-
-/** Das Feld mit der Datei `path` des Worktrees `worktree` (worktree-management/16). */
-export function paneOfWorktreeFile(layout: Layout, path: string, worktree: string): Pane | undefined {
-  return findPane(
-    layout,
-    (content) => content.kind === 'worktreeFile' && content.path === path && content.worktree === worktree
-  )
-}
-
-/**
- * Das Feld, in dem `content` schon steht: dieselbe Datei, dieselbe Shell, dieselbe
- * Worktree-Datei oder dieselbe Session, als Terminal oder Leseansicht. Jede steht
- * in höchstens einem Feld (app-rahmen/39, terminal/42).
- */
-export function paneShowing(layout: Layout, content: Content): Pane | undefined {
-  if (content.kind === 'file') return paneOfFile(layout, content.path)
-  if (content.kind === 'shell') return paneOfShell(layout, content.shell)
-  if (content.kind === 'ticketCopy') return paneOfTicketCopy(layout, content.path, content.worktree)
-  if (content.kind === 'worktreeFile') return paneOfWorktreeFile(layout, content.path, content.worktree)
-  return paneOfSession(layout, content.id)
-}
-
 /** Das Feld mit der Datei, relativ zur Umgebung. */
 export function paneOfFile(layout: Layout, path: string): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'file' && content.path === path)

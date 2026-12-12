@@ -11,7 +11,7 @@
  */
 import type { Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
-import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
+import type { PathPlatform } from '../../shared/path-containment'
 import type { StopSessionResult } from '../../shared/session'
 import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
 import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
@@ -39,13 +39,14 @@ import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import { attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
 import { createScreenRequests } from './screen-requests'
+import { createOpenStarts } from './open-starts'
+import { accessPerformers } from './access-performers'
+import { createBackgroundLeases } from './background-leases'
 import {
   forgetUnknown,
-  lifecyclePerformers,
   openAttachPty,
   trackPty,
   type AttachTarget,
-  type Performers,
   type PtyParts,
   type Runtime,
   type RuntimeParts,
@@ -102,20 +103,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   const stops = new Map<string, Promise<StopSessionResult>>()
   const screens = createScreenRequests()
 
-  const perform: Performers<AccessEffect> = {
-    ...lifecyclePerformers(runtimes, (exitedId) => changed(exitedId)),
-    'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
-    check: (effect) => attempts.get(effect.attempt)?.check(effect),
-    ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
-    denied: (effect) => attempts.get(effect.attempt)?.denied(effect),
-    'resume-run': ({ sessionId }) => resumes.get(sessionId)?.run(),
-    // Diese liest, wer das Ereignis schickte.
-    'resume-joined'() {},
-    'resume-refused'() {},
-    'stop-run'() {},
-    'stop-joined'() {},
-    'rename-refused'() {}
-  }
+  const perform = accessPerformers(runtimes, attempts, resumes, (exitedId) => changed(exitedId))
 
   /** Gilt das Ereignis und führt aus, was daraus folgt. Danach vergessene PTYs fallen heraus. */
   function dispatch(event: AccessEvent, spawn?: Spawn): readonly AccessEffect[] {
@@ -153,7 +141,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   }
 
   const isAttached = (sessionId: SessionId): boolean => sessionId in state.terminals.attached
-  const backgroundLeases = new Set<SessionId>()
+  const backgroundLeases = createBackgroundLeases()
   const hasTerminalWork = (sessionId: SessionId): boolean =>
     isAttached(sessionId) || endingOf(state.terminals, sessionId).length > 0
 
@@ -218,19 +206,15 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     return result
   }
 
+  /** Die offenen Starts mit den Ordnern aus `also` (worktree-management/11, `open-starts.ts`). */
+  const openStarts = createOpenStarts()
+
   /**
    * Ein Start einer neuen Session beginnt. Das Ergebnis beendet ihn; mit
    * `session` ist die neue Session dem Fenster reserviert, bis es sie anhängt.
    * `also`: Ordner, in denen sie arbeiten wird, die die Worktrees der Umgebung
    * noch nicht nennen, etwa der Ort eines neuen Worktrees (worktree-management/04).
    */
-  /**
-   * Die offenen Starts mit den Ordnern aus `also` (worktree-management/11):
-   * Ein Start in einem vorhandenen Worktree nennt dessen Pfad, ein neuer
-   * Worktree nur den Ordner, in dem er entsteht.
-   */
-  const openStarts = new Map<number, { folders: readonly string[]; platform: PathPlatform }>()
-
   function beginStart(
     owner: Page,
     environment: string,
@@ -238,7 +222,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     also: readonly string[] = []
   ): StartEnd {
     const start = ++lastId
-    openStarts.set(start, { folders: also, platform: pathPlatform })
+    openStarts.add(start, also, pathPlatform)
     dispatch({
       type: 'start-begin',
       start,
@@ -248,16 +232,12 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       platform: pathPlatform
     })
     const end = (session?: StartedSession): void => {
-      openStarts.delete(start)
+      openStarts.end(start)
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
     }
-    const hold = (folder: string): void => {
-      const open = openStarts.get(start)
-      if (open) openStarts.set(start, { ...open, folders: [...open.folders, folder] })
-    }
-    return Object.assign(end, { hold })
+    return Object.assign(end, { hold: (folder: string) => openStarts.hold(start, folder) })
   }
 
   /**
@@ -326,15 +306,8 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   }
 
   // Nur im unbenutzten Hintergrund. Reserviert vor dem ersten Warten auch gegen lokales Anhängen.
-  async function withBackgroundLease<T>(id: SessionId, work: () => Promise<T>): Promise<T | undefined> {
-    if (backgroundLeases.has(id) || hasTerminalWork(id) || isChanging(state, id)) return undefined
-    backgroundLeases.add(id)
-    try {
-      return await work()
-    } finally {
-      backgroundLeases.delete(id)
-    }
-  }
+  const withBackgroundLease = <T>(id: SessionId, work: () => Promise<T>): Promise<T | undefined> =>
+    backgroundLeases.run(id, () => !hasTerminalWork(id) && !isChanging(state, id), work)
 
   const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
 
@@ -368,8 +341,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
      * Ob gerade eine neue Session in `folder` oder darunter startet, etwa in
      * einem vorhandenen Worktree (worktree-management/11: Aufräumen wartet darauf).
      */
-    isStartingIn: (folder: string): boolean =>
-      [...openStarts.values()].some((open) => open.folders.some((one) => cwdMatches(folder, one, open.platform))),
+    isStartingIn: openStarts.isStartingIn,
     /** Die Session wird gerade fortgesetzt, oder ihr Fenster hängt sie gleich an. */
     isResuming: (sessionId: SessionId): boolean => isResuming(state, sessionId),
     /** Das Fenster (seine `id`), das die Session fortsetzt und noch nicht angehängt hat. */

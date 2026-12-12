@@ -1,18 +1,18 @@
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
-import type { DiscardIncompleteReason } from '../../../shared/git/incomplete-worktree'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { confirmsInTerminal, startsAnyway, type Failure } from '../../../shared/failure'
+import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
-import { reportError } from '../errors/report-error'
 import * as steps from '../sessions/start-steps'
 import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
+import { failedStart, progressed, type BackgroundStart } from './new-session-outcome'
+import { createStartFollowUps } from './new-session-follow-ups'
 import { useDialogsStore } from './dialogs'
 import { useDrawerStore } from './drawer'
 import { useNoticesStore } from './notices'
@@ -22,78 +22,9 @@ import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
 import type { SessionId } from '../../../shared/brands'
-import { retryRequest, withSetup } from '../sessions/new-session-form'
-import { cancelled, cancelling, settled } from '../sessions/start-cancel'
-import type { SetupOrigin } from '../../../shared/git/worktree-setup'
-
-/** Ergebnis von `startInBackground`. */
-type BackgroundStart =
-  | { kind: 'started'; sessionId: SessionId }
-  | { kind: 'failed'; message: string }
-  /** Claude Code will eine Bestätigung: Der Start ist im Vollbild, dort fragt es. */
-  | { kind: 'confirm' }
-  /** Ein Dialog ist offen oder ein anderer Start läuft im Vollbild: Nichts gestartet. */
-  | { kind: 'busy' }
-  /** Der Worktree steht halb (worktree-management/17): Der Start ist im Vollbild, mit „Entfernen“ und „Erneut anlegen“. */
-  | { kind: 'incomplete' }
-
-/**
- * Was „Erneut versuchen“ nur im Vollbild zeigt, statt es zu versuchen: „Trotzdem
- * starten“ nach der Vorbereitung, und beim halb angelegten Worktree „Entfernen“
- * und „Erneut anlegen“ (worktree-management/17).
- */
-const onlyInFullscreen = (failure: Failure): boolean => startsAnyway(failure) || failure.kind === 'worktree-incomplete'
+import { retryRequest } from '../sessions/new-session-form'
 
 type StartDestination = Pick<NewSessionState, 'placement' | 'onStarted'>
-
-/**
- * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
- * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung
- * laufen, oder der halb angelegte Worktree (worktree-management/17); dazu
- * Git's erste Zeile, wenn Anlegen scheiterte.
- */
-function failedStart(
-  current: NewSessionState,
-  result: {
-    failure: Failure
-    setup?: string[] | undefined
-    setupOrigins?: SetupOrigin[] | undefined
-    incomplete?: string | undefined
-    gitMessage?: string | undefined
-  },
-  now: number
-): NewSessionState {
-  const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
-  const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
-  const from = settled(current.build)
-  const failed = incomplete ? steps.incomplete(from, result.failure.message, now) : stopped(from, result.failure, now)
-  const build = asks
-    ? withOrigins(steps.ask(from, asks, now), result.setupOrigins)
-    : steps.withGitMessage(failed, result.gitMessage)
-  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
-}
-
-/**
- * Abgebrochen (worktree-management/19) heißt der Schritt „abgebrochen“, sonst
- * scheitert er. Bei der Vorbereitung steht der Worktree: Kam der Abbruch, als
- * er gerade fertig war, gilt das Kopieren als abgebrochen.
- */
-function stopped(build: steps.Build, failure: Failure, now: number): steps.Build {
-  if (failure.kind === 'worktree-cancelled') return cancelled(build, failure.message, now)
-  if (failure.kind !== 'preparation-cancelled') return steps.fail(build, failure.message, now)
-  return cancelled(steps.reach(build, 'copying', now), failure.message, now)
-}
-
-/** Ein Fortschritt aus dem Hauptprozess im Aufbau: Ausgabe, Meldung zum Kopieren (worktree-management/25) oder Schritt. */
-function progressed(build: steps.Build, progress: Exclude<SessionProgress, { kind: 'stop' }>, now: number) {
-  if (progress.kind === 'output') return steps.addOutput(build, progress.text)
-  if (progress.kind === 'copy') return steps.noteCopy(build, progress.note, now)
-  return steps.reach(build, steps.stepOfPhase[progress.phase], now)
-}
-
-/** Woher die Befehle der Rückfrage kommen (worktree-management/19); ohne Angabe bleibt alles. */
-const withOrigins = (build: steps.Build, setupOrigins: SetupOrigin[] | undefined): steps.Build =>
-  setupOrigins ? { ...build, setupOrigins } : build
 
 /**
  * Der Start einer neuen Session: aus dem Dialog, als Schnellstart oder aus dem
@@ -108,8 +39,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const startup = useStartupStore()
   const notices = useNoticesStore()
   let requestId = 0
-  /** „Entfernen“ oder „Erneut anlegen“ beim halb angelegten Worktree läuft (worktree-management/17). */
-  let removingIncomplete = false
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
@@ -196,10 +125,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (!startup.requireClaude() || dialogs.busy()) return
     dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
+    // Wie `startNewSessionNow` bei einem neuen Worktree: im festen Workspace erst ein Platz.
+    const reserve = view.arrangement?.fixed
+    const placement = reserve ? await reserveFixed() : undefined
+    if (reserve && !placement) return
     const startedAt = performance.now()
     const state: NewSessionState = {
       requestId: ++requestId,
       ticket,
+      placement,
       build: steps.startBuild(startedAt, { worktree: { kind: 'new' } }),
       again: () => startPrepared(prepare, ticket)
     }
@@ -218,6 +152,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       requestId: state.requestId,
       request,
       ticket,
+      placement,
       build: steps.startBuild(startedAt, request)
     }
     terminals.newSession = launched
@@ -496,133 +431,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
     return { kind: 'incomplete' }
   }
 
-  /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
-  function showStarting(): void {
-    if (terminals.newSession) showNewSession(terminals.newSession)
-  }
-
-  /**
-   * „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. Nach
-   * einer gescheiterten Vorbereitung (etwa von der Kachel) erst ins Vollbild: Dort
-   * entscheidet der Nutzer zwischen „Trotzdem starten“ und „Abbrechen“ (worktree-management/06).
-   */
-  function retryNewSession(): Promise<void> {
-    const state = terminals.newSession
-    const failed = state?.failure
-    if (failed && onlyInFullscreen(failed)) return Promise.resolve(showStarting())
-    if (failed && state.again) return state.again()
-    return startNewSessionNow(state?.request, state?.ticket, {
-      placement: state?.placement,
-      onStarted: state?.onStarted
-    })
-  }
-
-  /**
-   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
-   * und „Ohne Vorbereitung starten“ (Q34): derselbe Start im angelegten
-   * Worktree, ohne Vorbereitung, auch ohne eine eben zugelassene. Die Schritte
-   * bleiben stehen, der gescheiterte als übergangen.
-   */
-  function startAnyway(): Promise<void> {
-    return relaunch(undefined, steps.startAnyway)
-  }
-
-  /** „Ausführen“ (Q34): derselbe Start im Worktree, mit genau den Befehlen, die der Aufbau zeigt. */
-  function runSetup(): Promise<void> {
-    const setup = terminals.newSession?.setup
-    return setup ? relaunch(setup, steps.runSetup) : Promise.resolve()
-  }
-
-  /** Startet nach der Frage oder dem Scheitern der Vorbereitung neu, im Vollbild mit den Schritten von eben. */
-  async function relaunch(setup: string[] | undefined, next: (build: steps.Build, now: number) => steps.Build) {
-    const failed = terminals.newSession
-    if (!failed?.failure || !startsAnyway(failed.failure) || dialogs.busy()) return
-    const state: NewSessionState = {
-      requestId: ++requestId,
-      request: withSetup(failed.request, setup),
-      ticket: failed.ticket,
-      placement: failed.placement,
-      ...(failed.onStarted && { onStarted: failed.onStarted }),
-      build: next(failed.build, performance.now())
-    }
-    showNewSession(state)
-    await launch(state)
-  }
-
-  /**
-   * „Entfernen“ (`recreate: false`) und „Erneut anlegen“ beim halb angelegten
-   * Worktree (worktree-management/17): erst der halbe weg, mit `--force` und
-   * samt Branch, wenn der Hauptprozess frisch bestätigt, dass er ihn eben selbst
-   * halb angelegt hat und der Branch keine Commits hat (Q42); dann zurück oder
-   * derselbe Start noch einmal, mit demselben Namen. So entsteht nie ein
-   * zweiter neben ihm. Bleibt nur der Branch, ist der Ordner trotzdem weg.
-   * Verweigert es, steht der Grund mit Git's Zeile unter dem Schritt.
-   */
-  async function removeIncomplete(recreate: boolean): Promise<void> {
-    const failed = incompleteStart()
-    if (!failed) return
-    removingIncomplete = true
-    const removed = await removeWorktreeAt(failed.incomplete)
-    removingIncomplete = false
-    if (terminals.newSession?.requestId !== failed.requestId) return
-    if (!removed?.ok && removed?.reason !== 'branch-kept') return refusedRemoval(failed, removed)
-    if (recreate) return startNewSessionNow(failed.request, failed.ticket)
-    terminals.newSession = undefined
-    void terminals.back()
-  }
-
-  /** Der gescheiterte Start mit halbem Worktree, wenn gerade nichts anderes läuft. */
-  function incompleteStart(): (NewSessionState & { incomplete: string }) | undefined {
-    const failed = terminals.newSession
-    if (failed?.incomplete === undefined || removingIncomplete || dialogs.busy()) return undefined
-    return { ...failed, incomplete: failed.incomplete }
-  }
-
-  /** Git entfernte den halben Worktree nicht: der Grund, dazu Git's Zeile vom Entfernen statt der vom Anlegen. */
-  function refusedRemoval(
-    failed: NewSessionState,
-    removed: { reason: DiscardIncompleteReason; gitMessage?: string } | undefined
-  ) {
-    const reason = m().start.steps.discardFailed[removed?.reason ?? 'git']
-    const { gitMessage: _added, ...build } = failed.build
-    terminals.newSession = {
-      ...failed,
-      build: steps.withGitMessage({ ...build, failure: reason }, removed?.gitMessage)
-    }
-  }
-
-  /** Die Anfrage „halben Worktree verwerfen“; wirft sie, nichts. */
-  async function removeWorktreeAt(path: string) {
-    try {
-      return await api.git.discardIncomplete({ path })
-    } catch (error) {
-      reportError('Halb angelegten Worktree entfernen', error)
-      return undefined
-    }
-  }
-
-  /**
-   * „Abbrechen“ am laufenden Schritt „Worktree anlegen“, „Dateien kopieren“
-   * oder „Vorbereiten“ (worktree-management/19): Der Hauptprozess bricht den
-   * Start ab; sein Ergebnis zeigt den Schritt als „abgebrochen“, danach ist der
-   * Start frei. Entsteht der Auftrag erst (`startPrepared`), sieht es der Store selbst.
-   */
-  function cancelStart(): void {
-    const state = terminals.newSession
-    if (!state || state.failure !== undefined || state.build.cancelling) return
-    terminals.newSession = { ...state, build: cancelling(state.build) }
-    if (state.again && !state.request) return
-    api.newSession
-      .cancel({ requestId: state.requestId })
-      .catch((error: unknown) => reportError('Start abbrechen', error))
-  }
-
-  /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
-  function cancelNewSession(): void {
-    if (terminals.newSession?.failure === undefined) return
-    terminals.newSession = undefined
-    void terminals.back()
-  }
+  const followUps = createStartFollowUps({
+    terminals,
+    dialogs,
+    nextRequestId: () => ++requestId,
+    show: showNewSession,
+    launch,
+    startNow: startNewSessionNow
+  })
 
   /**
    * Öffnet den Dialog über dem Raster. Während eines Starts zeigt die App nur
@@ -674,21 +490,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   return {
+    ...followUps,
     startingPanes,
     startInPane,
     startForSidebar,
     startAt,
     startNewSession,
     startPrepared,
-    retryNewSession,
     confirmNewSession,
-    startAnyway,
-    runSetup,
-    cancelNewSession,
-    cancelStart,
-    removeIncomplete,
     startInTerminal,
-    showStarting,
     onTicketSessionStarted,
     onQuickStart,
     openDialog,

@@ -219,6 +219,19 @@ describe('Start mit neuem Worktree im festen Workspace', () => {
     expect(view.layout).toBe(original)
   })
 
+  it('Schnellstart in neuem Worktree (worktree-management/21) fragt erst nach dem Platz; Abbruch startet nichts', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const prepare = vi.fn(async () => ({ request: worktree }))
+    const pending = useNewSessionStore().startPrepared(prepare)
+    expect(useDialogsStore().open?.kind).toBe('workspace-capacity')
+    useDialogsStore().answerCapacity()
+    await pending
+    expect(prepare).not.toHaveBeenCalled()
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
   it('fragt vor einem neuen Worktree und erhält den Entwurf bei Abbruch der Ersetzung', async () => {
     const api = fakeApi()
     const view = useViewStore()

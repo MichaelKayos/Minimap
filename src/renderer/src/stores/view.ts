@@ -7,7 +7,6 @@ import {
   paneById,
   paneOfFile as findFilePane,
   paneOfSession as findSessionPane,
-  paneShowing,
   panes as panesOf,
   setShare,
   setShares,
@@ -18,6 +17,7 @@ import {
   type LayoutNode,
   type NodePath
 } from '../frame/layout'
+import { paneShowing } from '../frame/pane-showing'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../frame/layout-memory'
 import { edgeDropBox, moveToEdge, splitAtEdge, type DropTarget } from '../frame/edge-drop'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'

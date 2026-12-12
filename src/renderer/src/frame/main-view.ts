@@ -10,6 +10,7 @@
 import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
+import { paneShowing } from './pane-showing'
 import type { SimplePage } from './pages'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
@@ -126,7 +127,7 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
  * leeres neues Feld) keines.
  */
 function paneWith(layout: Layout, content: Content | undefined): Pane | undefined {
-  return content && layouts.paneShowing(layout, content)
+  return content && paneShowing(layout, content)
 }
 
 /** Das Feld der offenen Ansicht, in dem `content` schon steht. */

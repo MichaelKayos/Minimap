@@ -1,7 +1,6 @@
 import type { PaneId } from '../../../shared/pane'
 import {
   activate,
-  paneShowing,
   panes,
   placePane,
   replace,
@@ -12,6 +11,7 @@ import {
   type Layout,
   type Pane
 } from './layout'
+import { paneShowing } from './pane-showing'
 
 /** Platzwahl in Lesereihenfolge, vom Ausgangsfeld bis zum Ende und dann ab dem Anfang. */
 export function freeSlot(layout: Layout, anchor = layout.active): Pane | undefined {
