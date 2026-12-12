@@ -49,7 +49,15 @@ export const native = {
   signOut: request('native.sign-out', access),
   capabilities: request('native.capabilities', { in: providerId, out: reply(nativeCapabilities), reads: true }),
   list: request('native.list', { in: none, out: reply(v.array(nativeSnapshot)), reads: true }),
-  open: request('native.open', { in: providerId, out: current }),
+  folders: request('native.folders', {
+    in: none,
+    out: reply(v.array(v.strictObject({ key: identifier, path: v.string(), busy: v.boolean() }))),
+    reads: true
+  }),
+  open: request('native.open', {
+    in: v.union([providerId, v.strictObject({ providerId, folder: identifier })]),
+    out: current
+  }),
   resume: request('native.resume', { in: sessionId, out: current }),
   start: request('native.start', { in: draft, out: current }),
   interrupt: request('native.interrupt', { in: nativeInterrupt, out: accepted }),

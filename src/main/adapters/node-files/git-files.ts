@@ -65,6 +65,15 @@ export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
       return undefined
     }
   },
+  async directoryId(entry) {
+    try {
+      const info = await lstat(entry, { bigint: true })
+      if (!info.isDirectory() || info.isSymbolicLink()) return undefined
+      return [info.dev, info.ino, info.birthtimeNs].join(':')
+    } catch {
+      return undefined
+    }
+  },
   async realPath(entry) {
     try {
       return await realpath(entry)

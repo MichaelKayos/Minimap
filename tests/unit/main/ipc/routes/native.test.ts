@@ -5,6 +5,7 @@ import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
 import { routeNative } from '@src/main/ipc/routes/native'
 import { createWindowScopes } from '@src/main/page/window-scope'
+import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { createNativeSessions } from '@src/main/sessions'
 import type { Page } from '@src/main/ports/page'
 import type { AppData } from '@src/main/ports/app-data'
@@ -34,7 +35,7 @@ function setup(mode: 'wait' | 'complete' | 'question' = 'wait', data = memory())
   }
   const scopes = createWindowScopes(vi.fn())
   const provider = fakeNativeProvider(mode)
-  const sessions = createNativeSessions(data, provider)
+  const sessions = createNativeSessions(data, provider, fakeNativeFolders())
   const { call, send } = routeHarness<Page>((router) => routeNative(router, sessions, registry, scopes.scopeOf))
   async function open() {
     const result = await call(native.open, 'fake', a)
@@ -51,6 +52,17 @@ function setup(mode: 'wait' | 'complete' | 'question' = 'wait', data = memory())
   return { a, b, other, data, provider, open, call, send, scopes, sessions }
 }
 describe('Native Sessions am Router', () => {
+  it('lässt nur bestätigte Ordner und Profile zu', async () => {
+    const { a, open, call, provider } = setup()
+    expect(await call(native.folders, undefined, a)).toEqual({ value: [{ key: 'root', path: '/root', busy: false }] })
+    expect(await call(native.open, { providerId: 'fake', folder: '/other' }, a)).toEqual({ reason: 'missing-folder' })
+    const start = vi.spyOn(provider, 'start')
+    const draft = await open()
+    expect(await call(native.start, { ...draft, options: { ...draft.options, profile: 'approval' } }, a)).toEqual({
+      reason: 'unsupported'
+    })
+    expect(start).not.toHaveBeenCalled()
+  })
   it('reserviert vor dem ersten Warten, auch über Fenster hinweg', async () => {
     const { a, b, provider, open, call } = setup('complete')
     const draft = await open()
