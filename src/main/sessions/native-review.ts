@@ -29,7 +29,9 @@ function stateOf(file: ReadTextResult): NativeReview['state'] {
       return 'binary'
     case 'too-large':
       return 'large'
-    default:
+    case 'outside':
+    case 'failed':
+    case 'not-a-file':
       return 'unavailable'
   }
 }
