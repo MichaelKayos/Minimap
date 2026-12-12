@@ -326,12 +326,12 @@ it('wartet bei schneller nativer Übersicht mit dem Wiederherstellen auf die Ter
   const store = useSessionsStore()
   const view = useViewStore()
   store.follow()
-  useLayoutMemoryStore().follow()
+  const restored = useLayoutMemoryStore().follow()
   await flushPromises()
   expect(store.sessions).toEqual([agent])
   expect(view.parked).toBeUndefined()
   finish()
-  await flushPromises()
+  await restored
   expect(view.arrangementPanes.map((pane) => pane.content)).toEqual([
     { kind: 'session', id: agent.id, reading: true },
     { kind: 'session', id: terminal.id, reading: false }
