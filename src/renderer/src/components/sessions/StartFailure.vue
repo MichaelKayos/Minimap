@@ -26,13 +26,13 @@ const t = useMessages()
       <h2 id="confirm-title">{{ t.start.steps.confirmTitle }}</h2>
       <p>{{ t.start.steps.confirmText }}</p>
     </section>
-    <div v-if="anyway" class="actions">
+    <div v-if="anyway" class="actions control-row">
       <button type="button" class="button" @click="emit('cancel')">{{ t.start.steps.cancel }}</button>
       <button type="button" class="button primary" @click="emit('anyway')">
         {{ t.start.steps.startAnyway }}
       </button>
     </div>
-    <div v-else class="actions">
+    <div v-else class="actions control-row">
       <button v-if="confirms" type="button" class="button primary" @click="emit('confirm')">
         {{ t.start.steps.confirmTitle }}
       </button>
@@ -62,11 +62,5 @@ const t = useMessages()
   margin: 14px 0 0;
   color: var(--text);
   font-size: var(--text-base);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 </style>

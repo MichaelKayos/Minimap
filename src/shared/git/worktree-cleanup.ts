@@ -7,14 +7,16 @@
  */
 import { parseIgnoredEntries } from './worktree-include'
 import type { WorktreeEntry } from './worktree-output'
-import type { WorktreeState } from './worktrees'
+import type { WorktreeState, WorktreeView } from './worktrees'
 
 /**
  * Warum Aufräumen nicht geschah oder nur halb. Vor dem ersten Schritt:
  * `unknown` kein Worktree dieses Fensters, `changed` nicht mehr
- * zusammengeführt und sauber, `running` eine Session läuft darin, `locked`
- * fremd gesperrt (Minimap löst nur die eigene Sperre), `unmerged`
- * nicht im HEAD des Hauptordners enthalten (daran misst `branch -d`), `git`
+ * zusammengeführt und sauber, `running` eine Session läuft darin, `stop-failed` eine freie Session ließ
+ * sich nicht beenden (oder lief nach der Frist noch), `locked`
+ * fremd gesperrt (Minimap löst nur die eigene Sperre), `base-elsewhere` die
+ * Basis ist nicht im Hauptordner ausgecheckt (Q39), `unmerged` nicht im HEAD
+ * des Hauptordners enthalten (daran misst `branch -d`), `git`
  * Git sagte nichts Lesbares oder verweigerte das Entsperren. Danach:
  * `remove-refused` Git verweigerte `worktree remove` (der Worktree bleibt und
  * ist wieder gesperrt), `timeout` es lief zu lange (der Ordner kann halb
@@ -24,7 +26,9 @@ export const CLEAN_UP_REASONS = [
   'unknown',
   'changed',
   'running',
+  'stop-failed',
   'locked',
+  'base-elsewhere',
   'unmerged',
   'git',
   'remove-refused',
@@ -32,6 +36,15 @@ export const CLEAN_UP_REASONS = [
   'branch-kept'
 ] as const
 export type CleanUpReason = (typeof CLEAN_UP_REASONS)[number]
+
+/**
+ * Warum „Branch löschen …“ nach `branch-kept` nicht geschah
+ * (worktree-management/18): `unknown` kein Branch, den Aufräumen in diesem Lauf
+ * stehen ließ, `refused` `branch -d` verweigerte (Git's erste Zeile dazu),
+ * `git` Git sagte nichts Lesbares.
+ */
+export const DELETE_BRANCH_REASONS = ['unknown', 'refused', 'git'] as const
+export type DeleteBranchReason = (typeof DELETE_BRANCH_REASONS)[number]
 
 /**
  * Warum „Eintrag entfernen …“ nicht oder nur halb geschah: `unknown` die
@@ -47,20 +60,59 @@ export const REMOVE_ENTRIES_REASONS = ['unknown', 'changed', 'git', 'kept', 'unc
 export type RemoveEntriesReason = (typeof REMOVE_ENTRIES_REASONS)[number]
 
 /**
- * „Aufräumen“ anbieten (Q4, Q17): zusammengeführt und keine Session läuft
- * darin. „Zusammengeführt“ heißt schon sauber: Ungespeicherte Änderungen gehen
- * im Zustand vor (`worktreeState`).
+ * Ein Maßstab für Zustand und Prüfung (Q39): Ist die Basis des Worktrees der
+ * Branch, der im Hauptordner ausgecheckt ist? Nur dann misst `branch -d` am
+ * HEAD des Hauptordners dasselbe wie der Zustand an der Basis. Unbekannt
+ * (`null`, etwa ein Hauptordner ohne Branch) zählt nie als gleich.
  */
-export function cleanUpOffered(state: WorktreeState | null | undefined, running: number): boolean {
-  return state?.kind === 'merged' && running === 0
+export function baseCheckedOut(base: string | null, mainBranch: string | null): boolean {
+  return base !== null && base === mainBranch
+}
+
+/**
+ * Steht der Hauptordner nicht auf der Basis, sagt die Sicht es mit seinem Branch
+ * (`offBase`); derselbe Maßstab wie die Prüfung beim Aufräumen (Q39,
+ * worktree-management/18).
+ */
+export function withOffBase(view: WorktreeView, main: { branch: string | null } | undefined): WorktreeView {
+  const mainBranch = main?.branch ?? null
+  if (!baseCheckedOut(view.base, mainBranch)) view.offBase = { mainBranch }
+  return view
+}
+
+/** Was neben dem Zustand über das Angebot entscheidet; die Zahlen aus `WorktreeHolds`. */
+export interface OfferFacts {
+  baseCheckedOut: boolean
+  /** Sessions, die sperren (freie nicht: Die Rückfrage beendet sie, Q38). */
+  sessions: number
+  /** Offene Terminals im Worktree (worktree-management/22). */
+  terminals: number
+}
+
+/**
+ * Wie „Aufräumen“ dasteht (Q4, Q17, Q38, Q39): `offered` als Knopf;
+ * `blocked` gesperrt, mit dem Wort, warum; `elsewhere` zusammengeführt, aber
+ * die Basis ist nicht im Hauptordner ausgecheckt, statt „Aufräumen“ gibt es
+ * „Worktree entfernen …“; `none` nicht zusammengeführt. „Zusammengeführt“
+ * heißt schon sauber: Offene Änderungen gehen im Zustand vor (`worktreeState`).
+ */
+export function cleanUpOffer(
+  state: WorktreeState | null | undefined,
+  { baseCheckedOut, sessions, terminals }: OfferFacts
+): 'offered' | 'blocked' | 'elsewhere' | 'none' {
+  if (state?.kind !== 'merged') return 'none'
+  if (!baseCheckedOut) return 'elsewhere'
+  return sessions > 0 || terminals > 0 ? 'blocked' : 'offered'
 }
 
 /** Was der Hauptprozess unmittelbar vor dem ersten Schritt feststellt. */
 export interface CleanUpFacts {
   /** Der Zustand, frisch aus Ordner, `git status` und `rev-list --count`. */
   state: WorktreeState | null
-  /** Läuft eine Session darin? */
+  /** Hält ihn etwas, das Minimap nicht beendet (`heldBack`)? */
   running: boolean
+  /** Ist die Basis im Hauptordner ausgecheckt (`baseCheckedOut`, Q39)? */
+  baseCheckedOut: boolean
   /** Meldet Git ihn als gesperrt (ab 2.31)? */
   locked: boolean
   /** Hat Minimap ihn angelegt (und mit `--lock` gesperrt)? Nur dann löst sie seine Sperre. */
@@ -72,21 +124,38 @@ export interface CleanUpFacts {
 /**
  * Warum nicht aufgeräumt werden darf; `undefined`: darf. Geprüft wird alles,
  * bevor sich etwas ändert: Scheitert ein Schritt erst danach, ist schon etwas
- * weg. Eine fremde Sperre löst Minimap nie (`locked`). Darum auch `unmerged`: `branch -d` misst am HEAD des Hauptordners (die
- * Branches haben keinen Upstream), nicht an der gemerkten Basis.
+ * weg. Eine fremde Sperre löst Minimap nie (`locked`). Derselbe Maßstab wie
+ * beim Angebot (`base-elsewhere`, Q39): Steht der Hauptordner auf der Basis,
+ * misst `branch -d` am selben Branch wie der Zustand; `unmerged` bleibt als
+ * Rückhalt, falls Git es anders sieht. Nach einem
+ * Squash-Merge (Q37) enthält kein HEAD die Commits des Branches; dann zählt der
+ * frische Vergleich der Dateien, und Minimap löscht ihn nur auf dem geprüften
+ * Commit (`branchDeletion`).
  */
 export function cleanUpRefusal({
   state,
   running,
   locked,
   own,
-  mergedIntoMain
+  mergedIntoMain,
+  baseCheckedOut
 }: CleanUpFacts): CleanUpReason | undefined {
   if (state?.kind !== 'merged') return 'changed'
+  if (!baseCheckedOut) return 'base-elsewhere'
   if (running) return 'running'
   if (locked && !own) return 'locked'
+  if (state.squash) return undefined
   if (mergedIntoMain === undefined) return 'git'
   return mergedIntoMain ? undefined : 'unmerged'
+}
+
+/**
+ * Wie Aufräumen den Branch löscht: `safe` mit `branch -d` (Git löscht nur einen
+ * zusammengeführten), `force` ohne diese Prüfung (`update-ref -d` auf dem geprüften Commit) nur, wenn der frische Zustand den
+ * Squash-Merge bestätigt (Q37, ADR 0016). Nie nach dem, was die Seite meint.
+ */
+export function branchDeletion(fresh: WorktreeState): 'safe' | 'force' {
+  return fresh.kind === 'merged' && fresh.squash ? 'force' : 'safe'
 }
 
 /** Ein Eintrag aus `git worktree list` mit dem, was Minimap dazu weiß. */

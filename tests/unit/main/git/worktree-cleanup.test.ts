@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sid } from '@tests/fakes/session-id'
-import {
-  cleanUpPreview,
-  cleanUpWorktree,
-  removeEntries,
-  removeEntriesPreview,
-  sessionRunningIn
-} from '@src/main/git/worktree-cleanup'
+import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from '@src/main/git/worktree-cleanup'
+import type { WorktreeGuard } from '@src/main/git/worktree-holds'
+import type { EndFree, WorktreeHolds } from '@src/shared/git/worktree-holds'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
 import type { AppData } from '@src/main/ports/app-data'
@@ -69,7 +65,18 @@ function mergedGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
   })
 }
 
-const notRunning = async () => false
+const NOTHING: WorktreeHolds = { ending: [], sessions: 0, terminals: 0 }
+/** Was den Worktree hält: frisch gelesen nacheinander `holds` (der letzte bleibt), beendet mit `end`. */
+function guardOf(holds: WorktreeHolds[] = [NOTHING], confirmed: string[] = [], ends: EndFree = 'ended') {
+  const answers = [...holds]
+  return {
+    holds: vi.fn(async (_path: string) => (answers.length > 1 ? answers.shift()! : answers[0]!)),
+    end: vi.fn(async () => ends),
+    wait: vi.fn(async () => {}),
+    confirmed: confirmed.map(sid)
+  } satisfies WorktreeGuard
+}
+const notRunning = guardOf()
 /** Die Befehle, die etwas ändern, in ihrer Reihenfolge. */
 const changes = (cli: ReturnType<typeof fakeGitCli>) =>
   cli.calls
@@ -125,7 +132,7 @@ describe('Aufräumen: Reihenfolge der Schritte', () => {
 
 describe('Aufräumen: vorher geprüft, nichts geändert', () => {
   it.each([
-    ['inzwischen ungespeicherte Änderungen', { status: DIRTY }, 'changed'],
+    ['inzwischen offene Änderungen', { status: DIRTY }, 'changed'],
     ['inzwischen wieder Commits voraus', { countCommits: gitOutput('2\n') }, 'changed'],
     ['nicht im HEAD des Hauptordners', { isMerged: gitOutput('', 1) }, 'unmerged'],
     ['Git sagt zu merge-base nichts Lesbares', { isMerged: { reason: 'failed' } as GitRun }, 'git'],
@@ -149,14 +156,25 @@ describe('Aufräumen: vorher geprüft, nichts geändert', () => {
     expect(changes(cli)).toEqual([])
   })
 
-  it('eine Session läuft darin', async () => {
+  it('eine Session arbeitet darin', async () => {
     const cli = mergedGit()
-    const running = vi.fn(async () => true)
-    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), running)).toEqual({
+    const guard = guardOf([{ ...NOTHING, sessions: 1 }])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({
       ok: false,
       reason: 'running'
     })
-    expect(running).toHaveBeenCalledWith(WORKTREE)
+    expect(guard.holds).toHaveBeenCalledWith(WORKTREE)
+    expect(guard.end).not.toHaveBeenCalled()
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('der Hauptordner steht nicht auf der Basis (Q39): kein `unmerged` erst nach dem Klick', async () => {
+    const cli = mergedGit()
+    const memory = memoryOf({ [WORKTREE]: { owner: { kind: 'none' }, base: 'develop', commitsOn: BRANCH } })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
+      ok: false,
+      reason: 'base-elsewhere'
+    })
     expect(changes(cli)).toEqual([])
   })
 
@@ -194,11 +212,14 @@ describe('Aufräumen: ein Schritt scheitert', () => {
     expect(memory.removedOf('/repo')).toEqual([])
   })
 
-  it('nach dem Zeitlimit kein branch -d: Der Ordner kann halb gelöscht sein', async () => {
+  it('nach dem Zeitlimit kein branch -d: Der Ordner kann halb gelöscht sein; der Plan bleibt für „Erneut versuchen“', async () => {
     const cli = mergedGit({ removeWorktree: { reason: 'timeout' } })
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
       ok: false,
-      reason: 'timeout'
+      reason: 'timeout',
+      pending: { branch: BRANCH, squash: false, tip: MAIN_HEAD },
+      // Ohne Ergebnis von Git bleibt die Reservierung des Ordners (worktree-management/15).
+      uncertain: true
     })
     expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'lockWorktree'])
   })
@@ -218,9 +239,82 @@ describe('Aufräumen: ein Schritt scheitert', () => {
     const memory = memoryOf()
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
       ok: false,
-      reason: 'branch-kept'
+      reason: 'branch-kept',
+      keptBranch: { branch: BRANCH, squash: false, tip: MAIN_HEAD }
     })
     expect(memory.removedOf('/repo')).toEqual([WORKTREE])
+  })
+
+  it("verweigert branch -d mit einer Zeile, nennt es Git's erste Zeile", async () => {
+    const cli = mergedGit({
+      deleteBranch: { stdout: '', stderr: "error: the branch 'x' is not fully merged\nhint: …", exitCode: 1 }
+    })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toMatchObject({
+      reason: 'branch-kept',
+      gitMessage: "error: the branch 'x' is not fully merged"
+    })
+  })
+})
+
+describe('Aufräumen: freie Sessions (Q38)', () => {
+  const FREE: WorktreeHolds = { ending: [sid('frei')], sessions: 0, terminals: 0 }
+
+  it('beendet die bestätigten freien Sessions vor dem ersten Schritt, sieht frisch nach und räumt auf', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE, NOTHING], ['frei'])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({ ok: true })
+    expect(guard.end).toHaveBeenCalledWith(sid('frei'))
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'deleteBranch'])
+  })
+
+  it('eine freie Session, die die Rückfrage nicht nannte, beendet es nicht: `running`', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE], [])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(guard.end).not.toHaveBeenCalled()
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('arbeitet die Session inzwischen, endet sie nicht: `running`, nichts entfernt', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE], ['frei'], 'working')
+    const memory = memoryOf()
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, guard)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(changes(cli)).toEqual([])
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('scheitert das Beenden, sagt es das: `stop-failed`, nichts entfernt', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE], ['frei'], 'failed')
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({
+      ok: false,
+      reason: 'stop-failed'
+    })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('wartet, bis die beendete Session nicht mehr läuft, erst dann `worktree remove`', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE, FREE, FREE, NOTHING], ['frei'])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({ ok: true })
+    expect(guard.wait).toHaveBeenCalledTimes(2)
+  })
+
+  it('hält nach dem Beenden wieder etwas, bleibt alles stehen', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE, { ...NOTHING, sessions: 1 }], ['frei'])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(changes(cli)).toEqual([])
   })
 })
 
@@ -378,33 +472,5 @@ describe('Eintrag entfernen (Q30)', () => {
       await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(pruningGit(gitOutput('', 1))), remembered)
     ).toEqual({ ok: false, reason: 'git' })
     expect(remembered.removedOf('/repo')).toEqual([])
-  })
-})
-
-describe('Läuft eine Session im Worktree? (Q17)', () => {
-  const activity = (worktree: string, location: 'nowhere' | 'background' = 'background') => ({
-    sessions: { environmentSessions: vi.fn(async () => [{ id: sid('1'), worktree, location }]) },
-    terminals: { isStartingIn: vi.fn(() => false), isResuming: vi.fn(() => false) }
-  })
-
-  it('derselbe Ordner, wie Git und die Session ihn verschieden schreiben', async () => {
-    const running = sessionRunningIn('C:\\repo', activity('C:/repo.worktrees/a'), 'win32')
-    expect(await running('c:\\Repo.worktrees\\A')).toBe(true)
-    expect(await running('C:\\repo.worktrees\\b')).toBe(false)
-  })
-
-  it('fragt frisch; eine beendete läuft nur, solange sie fortgesetzt wird', async () => {
-    const sources = activity('/repo.worktrees/a', 'nowhere')
-    const running = sessionRunningIn('/repo', sources, 'posix')
-    expect(await running('/repo.worktrees/a')).toBe(false)
-    expect(sources.sessions.environmentSessions).toHaveBeenCalledWith('/repo', { fresh: true })
-    sources.terminals.isResuming.mockReturnValue(true)
-    expect(await running('/repo.worktrees/a')).toBe(true)
-  })
-
-  it('eine Session, die dort gerade startet, läuft auch', async () => {
-    const sources = activity('/anderswo')
-    sources.terminals.isStartingIn.mockReturnValue(true)
-    expect(await sessionRunningIn('/repo', sources, 'posix')('/repo.worktrees/a')).toBe(true)
   })
 })

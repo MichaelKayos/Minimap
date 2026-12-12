@@ -3,6 +3,7 @@ import type { StoredLayout, StoredNode } from '../../../shared/contract/stored-l
 import { filledEntry } from '../../../shared/contract/values'
 import type { WorkspaceDraft } from '../../../shared/contract/workspace-library'
 import { panes, type Layout } from './layout'
+import { storable } from './layout-memory'
 
 function savedPanes(at: StoredNode): Extract<StoredNode, { kind: 'pane' }>[] {
   return at.kind === 'pane' ? [at] : at.children.flatMap(savedPanes)
@@ -20,7 +21,7 @@ export function workspaceReferences(layout: StoredLayout) {
 
 export function workspaceUsage(geometry: StoredLayout, current: Layout | undefined) {
   const capacity = savedPanes(geometry.root).length
-  const used = current ? panes(current).filter(({ content }) => content).length : 0
+  const used = current ? panes(current).filter(({ content }) => storable(content)).length : 0
   return { capacity, used, fits: used <= capacity }
 }
 
@@ -35,14 +36,16 @@ export function draftChanged(draft: WorkspaceDraft): boolean {
 
 /** Verteilt die bisher sichtbaren Inhalte in stabiler Baumreihenfolge. */
 export function fillWorkspace(geometry: StoredLayout, source: Layout): StoredLayout | undefined {
-  const filled = panes(source).filter(({ content }) => content)
+  // Worktree-Kopien und Dateien eines Worktrees merkt sich keine Vorlage (`toStored`).
+  const filled = panes(source).filter(({ content }) => storable(content))
   if (filled.length > savedPanes(geometry.root).length) return undefined
   const active = filled.findIndex(({ id }) => id === source.active)
   let at = 0
   function fill(node: StoredNode): StoredNode {
     if (node.kind === 'split') return { ...node, children: node.children.map(fill) }
     const pane = filled[at++]
-    return { kind: 'pane', ...(pane?.content && { content: pane.content }), ...(pane?.locked && { locked: true }) }
+    const content = storable(pane?.content) ? pane.content : undefined
+    return { kind: 'pane', ...(content && { content }), ...(pane?.locked && { locked: true }) }
   }
   return { root: fill(geometry.root), active: active < 0 ? geometry.active : active, fixed: true }
 }

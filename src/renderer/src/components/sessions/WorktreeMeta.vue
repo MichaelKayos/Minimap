@@ -2,11 +2,13 @@
 /**
  * Die Zeile unter dem Namen in der Ansicht eines Worktrees (WorktreeTop.vue, Q28):
  * Zustand · Besitzer · `Branch ← Basis`. Beim Hauptordner (Q29) nur der Branch.
+ * Der Zustand wie im Reiter, mit erledigtem Ticket (worktree-management/24).
  */
 import { computed } from 'vue'
 import type { WorktreeView } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
-import { worktreeStateWord } from '../../sessions/worktree-facts'
+import { worktreeStateText } from '../../sessions/worktree-facts'
+import { ticketDone } from '../../../../shared/git/worktree-preselect'
 import { ownerParts } from '../../sessions/worktree-list'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 
@@ -19,7 +21,15 @@ const props = defineProps<{
 const t = useMessages()
 const workflow = useWorkflowStateStore()
 
-const state = computed(() => worktreeStateWord(props.worktree?.state))
+/**
+ * Ohne „Basis n neuer“: Den Abstand zur Basis nennt die Zeile darunter als
+ * „n Commits zurück“ (WorktreeFacts.vue, worktree-management/16).
+ */
+const state = computed(() => {
+  if (!props.worktree) return ''
+  const { behind: _behind, ...worktree } = props.worktree
+  return worktreeStateText(worktree, ticketDone(worktree.owner, workflow.tickets))
+})
 const missing = computed(() => props.worktree?.state?.kind === 'missing')
 const owner = computed(() =>
   props.worktree

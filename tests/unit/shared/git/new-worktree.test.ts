@@ -88,7 +88,7 @@ describe('Basis (fixtures/git/new-worktree.json)', () => {
   })
 })
 
-describe('Warnung bei ungespeicherten Änderungen (fixtures/git/new-worktree.json)', () => {
+describe('Warnung bei offenen Änderungen (fixtures/git/new-worktree.json)', () => {
   it.each(table.warning)('$name', ({ choice, changes, expected }) => {
     expect(showsDirtyWarning(choice as 'none' | 'new' | 'existing', changes)).toBe(expected)
   })

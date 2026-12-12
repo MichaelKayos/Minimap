@@ -58,7 +58,7 @@ async function act(action: QuestionAction['action']): Promise<void> {
   <section v-if="!finished" class="inbox-question">
     <header class="ask-head">
       <strong>{{ heading }}</strong>
-      <span class="status-needs-you status-word">
+      <span class="status-needs-you status-word status-label">
         <span class="status-dot" aria-hidden="true" />
         {{ t.inbox.states.needs }}
       </span>
@@ -119,11 +119,6 @@ async function act(action: QuestionAction['action']): Promise<void> {
 }
 .ask-head {
   justify-content: space-between;
-}
-.ask-head .status-word {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 .options {
   display: grid;

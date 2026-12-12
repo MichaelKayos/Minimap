@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import PaneMenu from '@src/renderer/src/components/frame/PaneMenu.vue'
-import { single, split } from '@src/renderer/src/frame/layout'
+import { setPaneLocked, single, split } from '@src/renderer/src/frame/layout'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { mountWithApp } from '@tests/unit/mount'
@@ -11,7 +11,7 @@ const file = (path: string) => ({ kind: 'file' as const, path })
 async function mountPane(fixed = false) {
   const { wrapper } = mountWithApp(PaneMenu, { props: { pane: 'p1' }, attach: true })
   const view = useViewStore()
-  const layout = split(single('a', file('eins.md'), true), 'a', 'right', 'b', file('zwei.md'))
+  const layout = setPaneLocked(split(single('a', file('eins.md')), 'a', 'right', 'b', file('zwei.md')), 'b', true)
   await view.switchWorkspace(fixed ? { ...layout, fixed: true } : layout)
   await wrapper.setProps({ pane: view.panes[0]!.id })
   return { wrapper, view }

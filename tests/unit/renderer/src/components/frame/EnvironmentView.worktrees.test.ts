@@ -162,7 +162,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(wrapper.findAll('.raster > article')).toHaveLength(2)
   })
 
-  it('Aktionen im Kopf: Explorer öffnet den Worktree; Terminal wartet auf sein Ticket', async () => {
+  it('Aktionen im Kopf: Explorer öffnet den Worktree, Terminal eine Shell darin (worktree-management/22)', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
     api.git.openFolder.mockResolvedValue({ ok: true })
@@ -172,9 +172,102 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
       'Im Explorer öffnen',
       'Im Terminal öffnen'
     ])
-    expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([false, false, true])
+    expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([false, false, false])
     await buttons[1]!.trigger('click')
     expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
+    await buttons[2]!.trigger('click')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path])
+  })
+
+  it('„Im Terminal öffnen“ im Kopf des Hauptordners öffnet die Shell im Hauptordner', async () => {
+    const { wrapper, open } = await view()
+    await open(null)
+    const terminal = wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text() === 'Im Terminal öffnen')!
+    await terminal.trigger('click')
+    expect(useShellsStore().shells).toEqual([{ id: '1', state: 'open', connected: false }])
+  })
+
+  it('„Neues Terminal“ an der Karte startet im Worktree der Ansicht, im Hauptordner dort (worktree-management/22)', async () => {
+    const { wrapper, open } = await view()
+    await open(board.path)
+    await wrapper.get('.raster .new-card .new-terminal').trigger('click')
+    await open(null)
+    await wrapper.get('.raster .new-card .new-terminal').trigger('click')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path, undefined])
+  })
+
+  it('Kürzel und App-Menü starten das Terminal im gezeigten Worktree (worktree-management/22)', async () => {
+    const { api, open } = await view()
+    await open(board.path)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, cancelable: true }))
+    await open(board.path)
+    api.emit('app.commandRequested', 'new-terminal')
+    await open(null)
+    api.emit('app.commandRequested', 'new-terminal')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path, board.path, undefined])
+  })
+
+  it('fehlt der Ordner, sind „Im Terminal öffnen“ und „Neues Terminal“ gesperrt', async () => {
+    const { wrapper, api, open } = await view()
+    api.emit('git.worktrees', [{ ...board, state: { kind: 'missing' } }])
+    await open(board.path)
+    const terminal = wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text() === 'Im Terminal öffnen')!
+    expect(terminal.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.raster .new-card .new-terminal').attributes('disabled')).toBeDefined()
+  })
+
+  it('„Aufräumen“ im Kopf ist gesperrt und sagt warum, solange ein Terminal im Worktree offen ist (worktree-management/18, 22)', async () => {
+    const { wrapper, api, open } = await view()
+    const merged: WorktreeView = { ...board, path: '/projekte/demo.worktrees/fertig', state: { kind: 'merged' } }
+    api.emit('git.worktrees', [board, merged])
+    await open(merged.path)
+    const buttons = () => wrapper.findAll('.worktree-top .list-buttons button').map((button) => button.text())
+    expect(buttons()).toContain('Aufräumen')
+    await wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text() === 'Im Terminal öffnen')!
+      .trigger('click')
+    await open(merged.path)
+    expect(buttons()).toContain('Aufräumen · 1 Terminal offen')
+    const held = wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text().startsWith('Aufräumen'))!
+    expect(held.attributes('disabled')).toBeDefined()
+  })
+
+  it('steht der Hauptordner nicht auf der Basis: Wort im Kopf und „Worktree entfernen …“ statt „Aufräumen“ (Q39)', async () => {
+    const { wrapper, api, open } = await view()
+    const off: WorktreeView = {
+      ...board,
+      path: '/projekte/demo.worktrees/daneben',
+      state: { kind: 'merged' },
+      offBase: { mainBranch: 'feature-x' }
+    }
+    api.emit('git.worktrees', [board, off])
+    await open(off.path)
+    const top = wrapper.get('.worktree-top')
+    expect(top.get('.meta .state').text()).toBe('zusammengeführt in main · Hauptordner auf feature-x')
+    const buttons = top.findAll('.list-buttons button').map((button) => button.text())
+    expect(buttons).not.toContain('Aufräumen')
+    expect(buttons).toContain('Worktree entfernen …')
+  })
+
+  it('der Pfad „Alle Sessions › Name“ im Kopf führt über „Alle Sessions“ zurück ins ganze Raster (worktree-management/22)', async () => {
+    const { wrapper, open, visibleTiles } = await view()
+    await open(board.path)
+    const trail = wrapper.get('.worktree-top .trail')
+    const parts = () => wrapper.findAll('.worktree-top .trail > *').map((part) => part.text())
+    expect(parts()).toEqual(['Alle Sessions', '›', 'board-12'])
+    await trail.get('button').trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toEqual({ kind: 'grid' })
+    expect(visibleTiles()).toEqual(['Im Worktree', 'Im Hauptordner'])
+    await open(null)
+    expect(parts()).toEqual(['Alle Sessions', '›', 'Hauptordner'])
   })
 
   it('zusammengeführt oder ohne Ordner: kein „Zusammenführen …“, wie im Clickdummy', async () => {
@@ -185,7 +278,8 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(buttons()).not.toContain('Zusammenführen …')
     api.emit('git.worktrees', [{ ...board, state: { kind: 'missing' } }])
     await flushPromises()
-    expect(buttons()).toEqual(['Im Explorer öffnen', 'Im Terminal öffnen'])
+    // Dafür der nächste Schritt „Eintrag entfernen …“ (worktree-management/24).
+    expect(buttons()).toEqual(['Im Explorer öffnen', 'Im Terminal öffnen', 'Eintrag entfernen …'])
   })
 
   it('„Zusammenführen …“ im Kopf öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ (worktree-management/10)', async () => {

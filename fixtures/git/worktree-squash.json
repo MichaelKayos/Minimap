@@ -1,0 +1,13 @@
+{
+  "comment": "Squash-Merge erkennen (worktree-management/17, Q37). `paths`: welche Pfade aus `git diff --name-only -z --no-renames <basis>...<branch>` der Vergleich `git diff --quiet <basis> <branch> -- <pfade>` bekommt; `expected: null`: kein Vergleich, kein Squash (zu viele Zeichen prüft der Test). `sameContent`: was sein Exit-Code sagt, `null`: nichts Lesbares.",
+  "paths": [
+    { "name": "die geänderten Dateien des Branches, beide Seiten einer Umbenennung", "paths": ["a.txt", "docs/neu.md", "docs/alt.md"], "expected": ["a.txt", "docs/neu.md", "docs/alt.md"] },
+    { "name": "ohne geänderte Datei kein Vergleich: Git verglich sonst ganze Bäume", "paths": [], "expected": null }
+  ],
+  "sameContent": [
+    { "name": "Exit 0: gleich", "run": { "stdout": "", "exitCode": 0 }, "expected": true },
+    { "name": "Exit 1: verschieden", "run": { "stdout": "", "exitCode": 1 }, "expected": false },
+    { "name": "Exit 128: etwa eine unbekannte Basis", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
+    { "name": "Zeitlimit", "run": { "reason": "timeout" }, "expected": null }
+  ]
+}

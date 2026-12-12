@@ -6,6 +6,12 @@ import type { SessionId } from './brands'
  * der Vorbereitung aus (worktree-management/06).
  */
 export type StartPhase = 'worktree' | 'copying' | 'setup' | 'preparing' | 'launching' | 'discovering'
+/**
+ * Was beim Kopieren in einen neuen Worktree herauskam (worktree-management/25):
+ * `nothing` – `.worktreeinclude` traf keine Datei; `notCopied` – die Datei des Tickets (relativ zur Umgebung) ließ sich
+ * nicht kopieren, der Start geht trotzdem weiter.
+ */
+export type CopyNote = 'nothing' | { notCopied: string }
 export type StopPhase = 'checking' | 'confirming' | 'disconnecting' | 'verifying' | 'stopping'
 
 export type SessionProgress =
@@ -13,3 +19,5 @@ export type SessionProgress =
   | { kind: 'stop'; requestId: number; sessionId: SessionId; phase: StopPhase }
   /** Ausgabe der Befehle, die einen neuen Worktree vorbereiten (worktree-management/06), in Stücken. */
   | { kind: 'output'; requestId: number; text: string }
+  /** Was beim Kopieren herauskam (worktree-management/25). */
+  | { kind: 'copy'; requestId: number; note: CopyNote }

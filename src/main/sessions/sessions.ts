@@ -81,7 +81,7 @@ interface SessionSources {
    * Sessions gehören weiter dazu, nur lesbar, als „Worktree entfernt“.
    */
   removedWorktreesOf?(environmentPath: string): readonly string[]
-  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere. */
+  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere, oder eine Session in einem Worktree hat einen anderen Status. */
   sessionCwdsChanged?(environmentPath: string): void
   log: Pick<Logger, 'error' | 'info'>
 }
@@ -289,7 +289,8 @@ export function createSessions({
 
   /**
    * Die Arbeitsordner der Sessions je Umgebung aus der letzten Meldung an ihre
-   * Fenster (worktree-management/08): Ändern sie sich, sehen die Worktrees gleich nach.
+   * Fenster (worktree-management/08), in einem Worktree mit Status (worktree-management/21):
+   * Ändern sie sich, sehen die Worktrees gleich nach.
    */
   let pushedCwds = new Map<string, readonly string[]>()
 
@@ -411,9 +412,10 @@ export function createSessions({
     if (!state) return
     const cwds = new Map<string, readonly string[]>()
     for (const { page, path, name, sessions } of state.windows) {
+      // In einem Worktree zählt auch der Status: Wechselt er, hat der Agent wohl committet (worktree-management/21).
       cwds.set(
         path,
-        sessions.map((session) => session.cwd)
+        sessions.map((session) => (session.worktree ? `${session.cwd}\n${session.status ?? ''}` : session.cwd))
       )
       // Das Fenster kann inzwischen zu sein.
       if (page.isDestroyed()) continue

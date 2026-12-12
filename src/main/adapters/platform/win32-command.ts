@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parentPort, workerData } from 'node:worker_threads'
 import type { TimedOperation } from '../../../shared/util/timing'
@@ -16,7 +16,12 @@ export interface WindowsCommand {
   timeoutMs?: number | undefined
   /** Meldungen in der Sprache der App: Der Worker kennt sie nicht. */
   texts: { timeout: string; ended: string }
+  /** Lässt sich abbrechen (worktree-management/19): Der Worker hört dann auf `WindowsCommandCancel`. */
+  cancellable?: boolean | undefined
 }
+
+/** Die Nachricht an den Worker: Prozess samt allem, was er startete, beenden; das Ergebnis kommt mit `close`. */
+export type WindowsCommandCancel = 'minimap.windows-command.cancel'
 
 /**
  * `notStarted`: Der Prozess kam nie zustande; ein zweiter Versuch startet nichts doppelt.
@@ -37,8 +42,16 @@ class TimedOut extends Error {}
 
 const CLAUDE_TIMEOUT_MS = 30_000
 
+/** Beendet den Prozess samt allem, was er startete (`taskkill /T`), wie die Befehle der Vorbereitung. */
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return
+  spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () =>
+    child.kill()
+  )
+}
+
 function run(
-  { file, args, cwd, env, timing, timeoutMs = CLAUDE_TIMEOUT_MS, texts }: WindowsCommand,
+  { file, args, cwd, env, timing, timeoutMs = CLAUDE_TIMEOUT_MS, texts, cancellable }: WindowsCommand,
   timings: TimedOperation[]
 ): Promise<ShellResult> {
   function record(phase: string, start: number, end: number, failed = false): void {
@@ -70,6 +83,15 @@ function run(
       child.stderr.destroy()
       reject(new TimedOut(texts.timeout))
     }, timeoutMs)
+
+    // Nur solange der Prozess läuft: Ein Zuhörer an `parentPort` hielte den Worker sonst am Leben.
+    const cancel = (message: unknown): void => {
+      if (message === ('minimap.windows-command.cancel' satisfies WindowsCommandCancel)) killTree(child)
+    }
+    if (cancellable) parentPort?.on('message', cancel)
+    const stopListening = (): void => void parentPort?.off('message', cancel)
+    child.on('close', stopListening)
+    child.on('error', stopListening)
 
     let started = false
     child.on('spawn', () => (started = true))

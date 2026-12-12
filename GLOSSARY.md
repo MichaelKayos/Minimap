@@ -57,7 +57,7 @@ Aus welcher Oberfläche eine Session gestartet wurde: *App* (Claude Desktop), *V
 _Avoid_: Quelle, Client
 
 **Worktree**:
-Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>/feature`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *ungespeicherte Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
+Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>/feature`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *offene Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
 _Avoid_: Arbeitsbereich, Workspace, Sandbox, Kopie (allein; das ist eine Umsetzung)
 _English_: Worktree
 
@@ -80,6 +80,11 @@ _English_: Preparation
 Worktree und Branch entfernen, nur wenn er zusammengeführt und sauber ist und keine Session oder Shell in ihm läuft. Ignorierte Dateien darin nennt Minimap vorher in einer Rückfrage; einen fremd gesperrten Worktree räumt sie nicht auf. Minimap merged nie selbst.
 _Avoid_: Löschen, Entfernen (allein)
 _English_: Clean up
+
+**Worktree entfernen**:
+Nur den Ordner eines Worktrees entfernen, der Branch bleibt; bei *sauber* und *n Commits voraus*, wenn nichts offen ist und keine Session in ihm läuft. Für Worktrees, die nie *zusammengeführt* werden. Steckt der Inhalt eines Branches mit Commits voraus schon in der Basis (Squash-Merge), heißt sein Zustand *zusammengeführt (Squash)*, und *Aufräumen* löscht dann auch den Branch.
+_Avoid_: Aufräumen (das löscht auch den Branch), Löschen
+_English_: Remove worktree
 
 **Übernehmen**:
 Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.

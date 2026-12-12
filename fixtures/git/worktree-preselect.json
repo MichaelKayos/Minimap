@@ -13,6 +13,38 @@
       "expected": "/r.worktrees/board-12"
     },
     {
+      "name": "zusammengeführter Worktree des Tickets: nicht er, sondern der des Features (worktree-management/20)",
+      "subject": { "ticket": { "feature": "board", "number": "12" }, "feature": "board" },
+      "worktrees": [
+        { "path": "/r.worktrees/board", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 1 },
+        { "path": "/r.worktrees/board-12", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "merged" }, "since": 2 }
+      ],
+      "preferNew": false,
+      "available": true,
+      "expected": "/r.worktrees/board"
+    },
+    {
+      "name": "zusammengeführt mit Squash: ebenso nicht, ohne anderen ein neuer (worktree-management/20)",
+      "subject": { "ticket": { "feature": "board", "number": "12" }, "feature": "board" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "merged", "squash": true }, "since": 2 }
+      ],
+      "preferNew": true,
+      "available": true,
+      "expected": "new"
+    },
+    {
+      "name": "zwei des Tickets, der neuere zusammengeführt: der ältere (worktree-management/20)",
+      "subject": { "ticket": { "feature": "board", "number": "12" }, "feature": "board" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "ahead", "commits": 2 }, "since": 1 },
+        { "path": "/r.worktrees/board-12-2", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "merged" }, "since": 3 }
+      ],
+      "preferNew": false,
+      "available": true,
+      "expected": "/r.worktrees/board-12"
+    },
+    {
       "name": "Ticket ohne eigenen: der des Features",
       "subject": { "ticket": { "feature": "board", "number": "13" }, "feature": "board" },
       "worktrees": [

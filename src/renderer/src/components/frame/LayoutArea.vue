@@ -15,6 +15,7 @@
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
+import { worktreeName } from '../../../../shared/git/worktrees'
 import { announce } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
@@ -136,7 +137,8 @@ const factsOf = ({ content }: Pane): PaneFacts =>
       shell: (id) => {
         const shell = shells.byId(id) ?? { state: 'ended' as const }
         return { title: shells.titleOf(id), status: shellStateWord(shell, t.value.environment.shell) }
-      }
+      },
+      worktree: (path) => t.value.workflow.board.inWorktreeLabel(worktreeName(path))
     },
     t.value.environment.pane.empty
   )

@@ -8,8 +8,13 @@
  * bevor sich die Ordner der Umgebung ändern: Seine Sessions bleiben so in der
  * Umgebung, als „Worktree entfernt“.
  */
+import type { GitRunReason } from '../../shared/git/git-availability'
+import { gitMessageOf } from '../../shared/git/git-message'
 import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { heldBack } from '../../shared/git/worktree-holds'
 import {
+  baseCheckedOut,
+  branchDeletion,
   cleanUpRefusal,
   ignoredFilesOf,
   pruneCandidates,
@@ -20,13 +25,13 @@ import {
 } from '../../shared/git/worktree-cleanup'
 import type { WorktreeState } from '../../shared/git/worktrees'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
-import type { Session } from '../../shared/session'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
+import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
+import { deletePlanned, type BranchPlan } from './squash-branch'
 import type { WorktreeMemory } from './worktree-memory'
-import type { Disposable } from '../ports/disposable'
 
 export interface CleanUpSources {
   cli: GitCli
@@ -40,7 +45,31 @@ type CleanUpPreview =
   | { ok: true; path: string; branch: string | null; ignored: string[] }
   | { ok: false; reason: 'unknown' | 'git' }
 
-type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason }
+/**
+ * `gitMessage`: Git's erste Zeile, wenn es `worktree remove` oder `branch -d`
+ * verweigerte (worktree-management/17, 18). `keptBranch`: der Branch, der bei
+ * `branch-kept` blieb; nur im Hauptprozess, „Branch löschen …“ darf nur ihn löschen.
+ * `pending`: nach `timeout` der Plan für den Branch, für „Erneut versuchen“.
+ */
+type CleanUpResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason: CleanUpReason
+      gitMessage?: string
+      keptBranch?: BranchPlan
+      pending?: BranchPlan
+      uncertain?: true
+    }
+
+/**
+ * Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“.
+ * `uncertain`: Git endete ohne Ergebnis (Zeitlimit, kein Exit-Code), der Ordner kann halb gelöscht sein;
+ * die Reservierung des Ordners bleibt dann (worktree-management/15, `worktree-removal.ts`).
+ */
+type RemoveFolderResult =
+  | { ok: true }
+  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout'; gitMessage?: string; uncertain?: true }
 
 /** Was die Rückfrage bei „Eintrag entfernen …“ nennt: die Einträge, die verschwinden, mit ihren Branches. */
 type RemoveEntriesPreview =
@@ -50,7 +79,7 @@ type RemoveEntriesPreview =
 type RemoveEntriesResult = { ok: true } | { ok: false; reason: RemoveEntriesReason }
 
 /** Ist der Lauf gelungen? Nur der Exit-Code zählt, nie der Text einer Meldung (ADR 0016). */
-const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
+export const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
 
 /** Der Hauptordner und der verknüpfte Worktree `path`, frisch von Git; sonst der Grund. */
 export async function findWorktree(
@@ -63,37 +92,6 @@ export async function findWorktree(
   if (list === NOT_MAIN) return { reason: 'unknown' }
   const entry = list.linked.find((linked) => sameFolder(linked.path, path, sources.platform))
   return entry ? { main: list.main, entry } : { reason: 'unknown' }
-}
-
-/** Was „läuft eine Session darin?“ braucht: die Sessions der Umgebung und was die Terminals gerade starten oder fortsetzen. */
-export interface SessionActivity {
-  sessions: {
-    environmentSessions(
-      environmentPath: string,
-      options: { fresh: boolean }
-    ): Promise<readonly Pick<Session, 'id' | 'worktree' | 'location'>[]>
-  }
-  terminals: { isStartingIn(folder: string): boolean; isResuming(sessionId: string): boolean }
-}
-
-/**
- * Läuft gerade eine Session im Worktree `path`? Frisch gelesen, kurz vor dem
- * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
- * Derselbe Ordner zählt, wie Git und die Session ihn auch schreiben (`sameFolder`).
- */
-export function sessionRunningIn(
-  environmentPath: string,
-  { sessions, terminals }: SessionActivity,
-  platform: PathPlatform
-): (path: string) => Promise<boolean> {
-  return async (path) =>
-    terminals.isStartingIn(path) ||
-    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
-      (session) =>
-        session.worktree !== undefined &&
-        sameFolder(session.worktree, path, platform) &&
-        (session.location !== 'nowhere' || terminals.isResuming(session.id))
-    )
 }
 
 /** Die Rückfrage beim Aufräumen: Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen. */
@@ -110,15 +108,36 @@ export async function cleanUpPreview(
   return { ok: true, path: found.entry.path, branch: found.entry.branch, ignored: ignoredFilesOf(run.stdout) }
 }
 
+/** Die Basis wie im Beobachter: gemerkt, sonst der Branch des Hauptordners. */
+function baseOf(
+  environmentPath: string,
+  { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
+  memory: WorktreeMemory
+): string | null {
+  return memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+}
+
+/**
+ * Ist die Basis im Hauptordner ausgecheckt (Q39)? Derselbe Maßstab wie das
+ * Angebot in der Oberfläche, frisch aus der Liste von Git.
+ */
+export function onBase(
+  environmentPath: string,
+  found: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
+  memory: WorktreeMemory
+): boolean {
+  return baseCheckedOut(baseOf(environmentPath, found, memory), found.main?.branch ?? null)
+}
+
 /** Der Zustand des Worktrees wie im Beobachter (`stateOf`), aber frisch gezählt: ohne gemerkte Zahlen. */
-async function freshState(
+export async function freshState(
   environmentPath: string,
   { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
   sources: CleanUpSources,
   memory: WorktreeMemory
 ): Promise<WorktreeState | null> {
   const folder = (await sources.files.kind(entry.path)) === 'directory'
-  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+  const base = baseOf(environmentPath, { main, entry }, memory)
   const inputs = { environmentPath, main, cli: sources.cli, memory, cache: new Map() }
   return (await stateOf(entry, folder, base, inputs)).state
 }
@@ -135,18 +154,19 @@ async function mergedIntoMain(
 }
 
 /**
- * Räumt den Worktree `path` auf (Q17, Q25): prüfen, Sperre lösen,
- * `worktree remove` ohne `--force`, dann `branch -d`. Verweigert Git das
- * Entfernen, sperrt Minimap wieder, was sie entsperrt hat. Nach einem
- * Zeitlimit kann der Ordner halb gelöscht sein; dann folgt kein `branch -d`.
- * Die letzte Prüfung und die Reservierung gelten vor dem ersten Git-Schreibschritt.
+ * Räumt den Worktree `path` auf (Q17, Q25, Q38, Q39): prüfen, die freien
+ * Sessions der Rückfrage beenden, Sperre lösen, `worktree remove` ohne
+ * `--force`, dann `branch -d`. Verweigert Git das Entfernen, sperrt Minimap
+ * wieder, was sie entsperrt hat. Nach einem Zeitlimit kann der Ordner halb
+ * gelöscht sein; dann folgt kein `branch -d`. `guard` liest erst nach allen
+ * Blicken in Git, so nah wie möglich am ersten Schritt.
  */
 export async function cleanUpWorktree(
   environmentPath: string,
   path: string,
-  sources: CleanUpSources & { reserveCleanup(path: string): Disposable | undefined },
+  sources: CleanUpSources,
   memory: WorktreeMemory,
-  running: (path: string) => Promise<boolean>
+  guard: WorktreeGuard
 ): Promise<CleanUpResult> {
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
@@ -154,49 +174,79 @@ export async function cleanUpWorktree(
   const { cli } = sources
   const own = memory.isOwn(environmentPath, entry.path)
   const state = await freshState(environmentPath, found, sources, memory)
-  const mergedIntoMainHead = await mergedIntoMain(environmentPath, entry.branch, main, cli)
-  const folder = state?.kind === 'merged' ? await sources.files.realPath(entry.path) : undefined
+  const merged = await mergedIntoMain(environmentPath, entry.branch, main, cli)
+  const holds = await guard.holds(entry.path)
   const refusal = cleanUpRefusal({
     state,
-    mergedIntoMain: mergedIntoMainHead,
+    mergedIntoMain: merged,
+    baseCheckedOut: onBase(environmentPath, found, memory),
     locked: entry.locked,
     own,
-    running: await running(entry.path)
+    running: heldBack(holds, guard.confirmed)
   })
-  if (refusal) return { ok: false, reason: refusal }
-  if (folder === undefined) return { ok: false, reason: 'git' }
-  const reservation = sources.reserveCleanup(folder)
-  if (!reservation) return { ok: false, reason: 'running' }
-  return removeReservedWorktree(environmentPath, { entry, own }, sources, memory, reservation)
+  if (refusal || !state) return { ok: false, reason: refusal ?? 'changed' }
+  const ended = await endFreeSessions(entry.path, guard, holds.ending)
+  if (ended !== 'ended') return { ok: false, reason: ended }
+  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
+  // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
+  const plan = { branch: entry.branch!, squash: branchDeletion(state) === 'force', tip: entry.head }
+  const removed = await removeFolder(environmentPath, entry, own, sources)
+  if (!removed.ok) return removed.reason === 'timeout' ? { ...removed, pending: plan } : removed
+  memory.markRemoved(environmentPath, [entry.path])
+  return deleteBranchOf(environmentPath, plan, sources)
 }
 
-/** Hält die bestätigte Nutzungssperre bis zum letzten Git-Schritt. */
-async function removeReservedWorktree(
+/** Der letzte Schritt des Aufräumens: den Branch nach Plan löschen; bleibt er, `branch-kept` mit dem Plan. */
+export async function deleteBranchOf(
   environmentPath: string,
-  { entry, own }: { entry: WorktreeEntry; own: boolean },
-  sources: CleanUpSources,
-  memory: WorktreeMemory,
-  reservation: Disposable
+  plan: BranchPlan,
+  sources: CleanUpSources
 ): Promise<CleanUpResult> {
-  const { cli } = sources
-  let uncertain = false
-  try {
-    const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
-    if (unlocked === 'failed') return { ok: false, reason: 'git' }
-    const removed = await cli.removeWorktree(environmentPath, entry.path)
-    if (!succeeded(removed)) {
-      // Der Git-Port belegt bei Zeitlimit oder fehlendem Ergebnis kein Ende des Löschvorgangs.
-      uncertain = 'reason' in removed && (removed.reason === 'timeout' || removed.reason === 'failed')
-      if (unlocked) await lockAgain(environmentPath, entry.path, sources)
-      return { ok: false, reason: 'reason' in removed && removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }
-    }
-    memory.markRemoved(environmentPath, [entry.path])
-    // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“.
-    const deleted = await cli.deleteBranch(environmentPath, entry.branch!)
-    return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
-  } finally {
-    if (!uncertain) reservation.dispose()
+  const deleted = await deletePlanned(environmentPath, plan, sources)
+  if (deleted && succeeded(deleted)) return { ok: true }
+  const gitMessage = deleted && gitMessageOf(deleted)
+  const kept = { ok: false as const, reason: 'branch-kept' as const, keptBranch: plan }
+  return gitMessage === undefined ? kept : { ...kept, gitMessage }
+}
+
+/**
+ * Entfernt den Ordner eines geprüften Worktrees: die eigene Sperre lösen,
+ * `worktree remove` ohne `--force`. Verweigert Git, sperrt Minimap wieder, was
+ * sie entsperrt hat, und nennt Git's erste Zeile. Nach einem Zeitlimit kann der
+ * Ordner halb gelöscht sein. Das Gedächtnis ändert, wer ihn ruft. `force`
+ * nur für den halb angelegten Worktree (`discardIncomplete`, Q42) und nach einem
+ * Zeitlimit (`retryRemoval`).
+ */
+export async function removeFolder(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  own: boolean,
+  sources: CleanUpSources,
+  force = false
+): Promise<RemoveFolderResult> {
+  const unlocked = own ? await unlockOwn(environmentPath, entry, sources.cli) : false
+  if (unlocked === 'failed') return { ok: false, reason: 'git' }
+  const removed = await (force ? sources.cli.forceRemoveWorktree : sources.cli.removeWorktree)(
+    environmentPath,
+    entry.path
+  )
+  if (succeeded(removed)) return { ok: true }
+  if (unlocked) await lockAgain(environmentPath, entry.path, sources)
+  if ('reason' in removed) return withoutResult(removed.reason)
+  const gitMessage = gitMessageOf(removed)
+  return gitMessage === undefined
+    ? { ok: false, reason: 'remove-refused' }
+    : { ok: false, reason: 'remove-refused', gitMessage }
+}
+
+/** Git lief ohne Ergebnis: Bei Zeitlimit oder fehlendem Ergebnis belegt der Port kein Ende des Löschvorgangs. */
+function withoutResult(reason: GitRunReason): RemoveFolderResult {
+  const uncertain = reason === 'timeout' || reason === 'failed'
+  const refused = {
+    ok: false as const,
+    reason: reason === 'timeout' ? ('timeout' as const) : ('remove-refused' as const)
   }
+  return uncertain ? { ...refused, uncertain: true } : refused
 }
 
 /**

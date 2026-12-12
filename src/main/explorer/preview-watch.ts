@@ -104,6 +104,8 @@ export function framedUpdates(
  */
 class PreviewsOfWindow implements Disposable {
   readonly slots = new Map<PaneId, () => void>()
+  /** Je Feld die Zahl seiner Meldungen; `begin` erkennt daran eine überholte Anfrage. */
+  readonly turns = new Map<PaneId, number>()
 
   dispose(): void {
     for (const close of this.slots.values()) close()
@@ -135,7 +137,7 @@ export function createPreviewWatch({ files, scopeOf, log, tickets }: PreviewWatc
     entry: EntryPath | undefined,
     contents: Page
   ): void {
-    const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
+    const { slots } = nextTurn(contents, slot).window
     slots.get(slot)?.()
     slots.delete(slot)
     if (entry === undefined) return
@@ -151,7 +153,26 @@ export function createPreviewWatch({ files, scopeOf, log, tickets }: PreviewWatc
     })
   }
 
-  return { showPreview }
+  /** Zählt eine Meldung des Feldes; gibt den Bereich des Fensters und die neue Zahl. */
+  function nextTurn(contents: Page, slot: PaneId): { window: PreviewsOfWindow; turn: number } {
+    const window = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
+    const turn = (window.turns.get(slot) ?? 0) + 1
+    window.turns.set(slot, turn)
+    return { window, turn }
+  }
+
+  /**
+   * Eine Anfrage, die erst sucht und dann `showPreview` ruft (die Worktree-Kopie
+   * eines Tickets, worktree-management/23). Die Funktion sagt nach dem Warten, ob
+   * die Anfrage noch gilt: Hat das Feld inzwischen anderes gemeldet (geschlossen,
+   * andere Datei, eine neuere Anfrage), startet sie keinen Wächter mehr.
+   */
+  function begin(contents: Page, slot: PaneId): () => boolean {
+    const { window, turn } = nextTurn(contents, slot)
+    return () => window.turns.get(slot) === turn
+  }
+
+  return { showPreview, begin }
 }
 
 export type PreviewWatch = ReturnType<typeof createPreviewWatch>

@@ -183,7 +183,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (!menu.movePane || menu.restoreCount !== view.restorations) return
     const layout = filePaneLayout(path, menu.pane)
     if (action === 'balance' && layout) view.balancePanes()
-    if (action === 'move' && layout === 'free') menu.movePane()
+    if (action === 'move' && layout === 'free' && !view.isPaneLocked(menu.pane)) menu.movePane()
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */

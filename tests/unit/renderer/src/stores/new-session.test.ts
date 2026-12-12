@@ -206,6 +206,19 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
     expect(terminals.newSession?.inTerminal).toBe(true)
   })
 
+  it('steht der Worktree halb, geht der Start ins Vollbild mit „Worktree unvollständig“, ohne Meldung im Feld (worktree-management/17)', async () => {
+    api.newSession.start.mockResolvedValue({
+      ok: false,
+      failure: { kind: 'worktree-incomplete', message: 'Git hat den Worktree nicht fertig angelegt.' },
+      incomplete: '/repo.worktrees/session-7f3a'
+    })
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.incomplete).toBe('/repo.worktrees/session-7f3a')
+    expect(terminals.newSession?.failure?.kind).toBe('worktree-incomplete')
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+  })
+
   it('auch dann bleibt die Anordnung behalten und kommt mit „Workspace öffnen“ zurück', async () => {
     api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
     const before = mainView.panes.map(({ id }) => id)

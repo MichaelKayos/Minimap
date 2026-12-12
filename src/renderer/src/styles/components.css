@@ -1,5 +1,40 @@
 /* Gemeinsame Bausteine mehrerer Ansichten. */
 
+/*
+ * Die Kopfzeile einer Vorschau im Feld: Datei und Worktree-Kopie eines Tickets
+ * (`FilePreview.vue`, `TicketCopyPreview.vue`). Aktiv, wenn mehr als ein Feld
+ * offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session.
+ */
+.preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  min-height: var(--header-height, 62px);
+  box-sizing: border-box;
+  padding: 9px 15px;
+  white-space: nowrap;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+/* Der Name der Datei in dieser Kopfzeile, mit ihrem Zeichen davor. */
+.preview-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
 /* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
 .notice-banner {
   display: flex;

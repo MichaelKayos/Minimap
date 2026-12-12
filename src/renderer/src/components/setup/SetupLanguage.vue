@@ -34,42 +34,14 @@ const t = useMessages()
   line-height: 1.45;
 }
 
-/* Wie die Segmente im Ticket (Übersicht | Markdown), hier so hoch wie das Feld daneben. */
+/* Die Rille: `.segmented` in styles/buttons.css. Außen so hoch wie das Feld daneben (36 px). */
 .segmented {
   display: inline-flex;
   align-self: flex-start;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
-  overflow: hidden;
 }
 
 .segmented button {
-  min-height: 34px;
-  padding: 4px 14px;
-  font: inherit;
-  color: var(--muted);
-  background: var(--inset);
-  border: 0;
-  cursor: pointer;
-  outline-offset: -2px;
-}
-
-.segmented button + button {
-  border-left: 1px solid var(--field-line);
-}
-
-.segmented button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.segmented button[aria-pressed='true'] {
-  color: var(--text);
-  font-weight: 600;
-  background: var(--selected);
-}
-
-.segmented button:disabled {
-  cursor: default;
+  min-height: 30px;
+  padding: 0 14px;
 }
 </style>

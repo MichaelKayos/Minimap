@@ -53,6 +53,9 @@ export const settings = {
     worktreeLocation: 'Ort der Worktrees',
     /** Der Ort ab Werk, als Platzhalter des leeren Felds. */
     worktreeLocationDefault: (folder: string) => `../${folder}.worktrees`,
+    /** Erteilte Zustimmungen zur Vorbereitung (Q34), entziehbar (worktree-management/19). */
+    setupApproval: 'Zugelassene Befehle der Vorbereitung',
+    revokeSetupApproval: 'Zustimmung entziehen',
     cancel: 'Abbrechen',
     save: 'Speichern',
     saved: 'Workflow-Einstellungen gespeichert.',

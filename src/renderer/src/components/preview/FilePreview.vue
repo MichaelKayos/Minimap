@@ -10,10 +10,10 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
-import { isHtmlFile, PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
+import { entryName, isHtmlFile, PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../frame/pane-slots'
-import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { visibleName } from '../../terminal/mention'
 import type { CanvasMode } from '../../canvas/notice'
 import { createEditorSession } from '../../composables/use-editor-session'
@@ -22,22 +22,18 @@ import { handlesEscape, leaveKind } from '../../preview/escape'
 import {
   canvasBannerKey,
   clampSelection,
-  htmlFor,
   isCanvasUsable,
   isMarkdownName,
   isOwnUpdate,
-  isRenderPending,
   isTruncated,
   megabytes,
-  renderJobOf,
   savesOnRequest,
   shownText,
   showsCanvas,
-  showsModeSwitch,
-  type Rendered
+  showsModeSwitch
 } from '../../preview/file-view'
 import { jumpScroll, type CaretSpot } from '../../preview/line-target'
-import { createRenderer } from '../../preview/renderer'
+import { useRenderedPreview } from '../../composables/use-rendered-preview'
 import { htmlModeOf } from '../../preview/html-mode'
 import { useEditingStore } from '../../stores/editing'
 import { useViewStore } from '../../stores/view'
@@ -77,7 +73,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 const t = useMessages()
 const mainView = useViewStore()
 const edits = useEditingStore()
-const name = props.path.slice(props.path.lastIndexOf('/') + 1)
+const name = entryName(props.path)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
 const isMarkdown = isMarkdownName(name)
@@ -205,35 +201,8 @@ async function jumpToLine(): Promise<void> {
 }
 watch([jump, preview], () => void jumpToLine(), { immediate: true })
 
-/** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
-const job = computed(() =>
-  showsText.value
-    ? renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName: name, uiLanguage: currentLanguage() })
-    : undefined
-)
-
-/**
- * Das letzte Ergebnis. Ändert sich die Datei, bleibt es stehen, bis das neue da
- * ist. So springt die Ansicht nicht.
- */
-const rendered = shallowRef<Rendered>()
-const renderedHtml = computed(() => htmlFor(rendered.value, job.value))
-/** Die Darstellung steht noch aus. Beim Code ist so lange der reine Text zu sehen. */
-const pending = computed(() => isRenderPending(rendered.value, job.value))
-
-const renderer = createRenderer(({ kind }, result) => {
-  if (text.value !== undefined) rendered.value = { kind, ...result }
-})
-watch(
-  // Auch die Sprache: Die Darstellung fügt eigenen Text ein (Eigenschaften, Bild).
-  // Bei HTML auch der Wechsel zum Quelltext: Erst dann gibt es Code einzufärben.
-  () => [text.value, asMarkdown.value, showsText.value, currentLanguage()],
-  () => {
-    // Ist die Datei weg oder kein Text mehr, gilt auch das Dargestellte nicht mehr.
-    if (text.value === undefined) rendered.value = undefined
-    if (job.value) renderer.render(job.value)
-  }
-)
+// Bei HTML erst mit dem Quelltext: Erst dann gibt es Code einzufärben.
+const { html: renderedHtml, pending } = useRenderedPreview(text, asMarkdown, name, showsText)
 
 // Der Rahmen zeigt die ganze Datei, „zu groß“ sagt selbst warum.
 const truncated = computed(() => showsText.value && isTruncated(preview.value))
@@ -293,7 +262,6 @@ onBeforeUnmount(() => {
   edits.unregister(props.pane, guard)
   // Hat eine neue Ansicht desselben Feldes den Slot schon genommen, bleibt ihr Wächter (`pane-slots.ts`).
   if (previewSlots.release(props.pane, guard)) api.preview.show({ slot: props.pane })
-  renderer.close()
 })
 </script>
 
@@ -397,48 +365,18 @@ onBeforeUnmount(() => {
   padding: 16px;
 }
 
-.nothing {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 28px 22px;
-}
-
 .banner .button {
   white-space: normal;
-}
-
-.image {
-  padding: 16px;
-}
-
-/* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
-.numbered {
-  display: flex;
-  width: max-content;
-  min-width: 100%;
-  min-height: 100%;
-  background: var(--base);
 }
 
 .banner.failure {
   color: var(--red);
 }
 
-.markdown {
-  padding: 16px clamp(16px, 4vw, 40px) 24px;
-}
-
 @container (max-width: 280px) {
   .banner {
     margin-inline: 8px;
     padding-inline: 8px;
-  }
-
-  .nothing {
-    padding-inline: 8px;
-    overflow-wrap: anywhere;
   }
 }
 </style>

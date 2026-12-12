@@ -3,6 +3,8 @@
  * Q34): lokal in `userData/worktree-setup.json`, nie im Repo, ein Schlüssel je
  * Umgebung mit genau der zugelassenen Liste. Ändert sich die Liste, gilt sie
  * nicht mehr (`sameCommands`). Ungültige Teile gelten als nicht zugelassen.
+ * „Workflow konfigurieren › Worktrees“ zeigt die Liste und entzieht sie
+ * (worktree-management/19).
  */
 import * as v from 'valibot'
 import { sameCommands } from '../../shared/git/worktree-setup'
@@ -33,6 +35,21 @@ export function createSetupApprovals(appData: AppData, log: Pick<Logger, 'error'
     /** Hat der Nutzer genau diese Befehle für den Ordner zugelassen? */
     approved: (environmentPath: string, commands: readonly string[]): boolean =>
       sameCommands(approvedOf(environmentPath), commands),
+    /** Die zugelassene Liste des Ordners, für „Workflow konfigurieren › Worktrees“ (worktree-management/19). */
+    commandsOf: approvedOf,
+    /**
+     * „Zustimmung entziehen“ (worktree-management/19): Der Eintrag des Ordners
+     * geht; danach fragt Minimap wieder. `false`, wenn das Schreiben scheiterte.
+     */
+    revoke(environmentPath: string): boolean {
+      try {
+        appData.setKey(APP_FILES.worktreeSetup, folderKey(environmentPath, platform), undefined)
+        return true
+      } catch (error) {
+        log.error('worktree-setup.write', error)
+        return false
+      }
+    },
     /** Merkt die Zustimmung; scheitert das Schreiben, fragt Minimap beim nächsten Mal wieder. */
     approve(environmentPath: string, commands: readonly string[]): void {
       try {

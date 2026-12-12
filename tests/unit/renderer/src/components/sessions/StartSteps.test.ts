@@ -231,14 +231,14 @@ describe('StartSteps: Vorbereitung eines neuen Worktrees (worktree-management/06
     wrapper.unmount()
   })
 
-  it('vor nicht zugelassenen Befehlen: die Befehle, „Ohne Vorbereitung starten“ und „Ausführen“ (Q34)', async () => {
+  it('vor nicht zugelassenen Befehlen: die Befehle, „Abbrechen“ (worktree-management/19), „Ohne Vorbereitung starten“ und „Ausführen“ (Q34)', async () => {
     const failure = { kind: 'setup-approval', message: 'npm ci\nnpm run gen' } as const
     const { wrapper } = mountSteps(ask(preparing(), ['npm ci', 'npm run gen'], clock), { failure })
     await nextTick()
     expect(wrapper.get('.asking .label').text()).toContain('Befehle der Vorbereitung ausführen?')
     expect(wrapper.get('.asking .visually-hidden').text()).toBe('wartet auf dich:')
     expect(wrapper.get('.approval .commands').text()).toBe('npm ci\nnpm run gen')
-    const [without, run] = wrapper.findAll('.approval button')
+    const [, without, run] = wrapper.findAll('.approval button')
     expect(without!.text()).toBe('Ohne Vorbereitung starten')
     expect(run!.text()).toBe('Ausführen')
     expect(run!.classes()).toContain('primary')

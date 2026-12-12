@@ -2,7 +2,7 @@
  * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
  *
  * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
- * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * (`.dialog-heading` mit `h1`, darunter wahlweise `.subtitle`, und `.close`) und Knopfleiste (`.actions` oder
  * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
  * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
  * `form-dialog` in forms.css.
@@ -48,6 +48,13 @@
 .modal-dialog .dialog-heading h1 {
   margin: 0;
   font-size: var(--text-l);
+}
+
+/* Eine Zeile unter dem Titel, etwa der Name oder der Zweck. Leicht: Ein Dialog darf sie anders setzen. */
+:where(.modal-dialog .dialog-heading) .subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 
 .modal-dialog .dialog-heading .close {

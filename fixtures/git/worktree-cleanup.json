@@ -1,104 +1,55 @@
 {
-  "comment": "Aufräumen und Eintrag entfernen (worktree-management/11, Spec Q4, Q17, Q18, Q25, Q30). `offer`: ob „Aufräumen“ angeboten wird, aus dem Zustand und der Zahl laufender Sessions. `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `mergedIntoMain` sagt `merge-base --is-ancestor` gegen den HEAD des Hauptordners, an dem `branch -d` misst, `null`: Git sagte nichts Lesbares; `expected: null` heißt: darf. `prune`: welche Einträge `worktree prune` entfernt, nachdem Minimap die eigenen Sperren gelöst hat (`unlock`: versuchen, bei einem eigenen auch ohne gemeldete Sperre; `locked`: ein Nein beim Entsperren hält auf). `ignored`: die Ausgabe von `ls-files … -z`, NUL als `\\u0000`.",
+  "comment": "Aufräumen und Eintrag entfernen (worktree-management/11, Spec Q4, Q17, Q18, Q25, Q30). `offer`: wie „Aufräumen“ dasteht (worktree-management/18, Q38, Q39): `offered` als Knopf, `blocked` gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals; freie Sessions sperren nicht, die Rückfrage beendet sie), `elsewhere` zusammengeführt, aber die Basis ist nicht im Hauptordner ausgecheckt (dann „Worktree entfernen …“), `none` nicht zusammengeführt. `base`: ob die Basis der im Hauptordner ausgecheckte Branch ist (`null`: unbekannt bzw. ohne Branch). `refusal`: was der Hauptprozess frisch vor dem ersten Schritt prüft; `baseCheckedOut`: derselbe Maßstab wie beim Angebot (Q39); `locked` meldet Git (ab 2.31), `own`: Minimap hat ihn angelegt; `mergedIntoMain` sagt `merge-base --is-ancestor` gegen den HEAD des Hauptordners, an dem `branch -d` misst, `null`: Git sagte nichts Lesbares; `expected: null` heißt: darf. `deletion`: wie Aufräumen den Branch löscht, aus dem frischen Zustand (`force`: `branch -D` nur nach bestätigtem Squash-Merge, Q37). `prune`: welche Einträge `worktree prune` entfernt, nachdem Minimap die eigenen Sperren gelöst hat (`unlock`: versuchen, bei einem eigenen auch ohne gemeldete Sperre; `locked`: ein Nein beim Entsperren hält auf). `ignored`: die Ausgabe von `ls-files … -z`, NUL als `\\u0000`.",
   "offer": [
-    { "name": "zusammengeführt, keine läuft", "state": { "kind": "merged" }, "running": 0, "expected": true },
-    { "name": "zusammengeführt, aber eine Session läuft", "state": { "kind": "merged" }, "running": 1, "expected": false },
-    { "name": "sauber, aber nie voraus: kein Angebot", "state": { "kind": "clean" }, "running": 0, "expected": false },
-    { "name": "ungespeicherte Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
-    { "name": "Commits voraus", "state": { "kind": "ahead", "commits": 2 }, "running": 0, "expected": false },
-    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "running": 0, "expected": false },
-    { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false }
+    { "name": "zusammengeführt, nichts hält", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "zusammengeführt, eine Session arbeitet: gesperrt mit Wort", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 1, "terminals": 0, "expected": "blocked" },
+    { "name": "zusammengeführt, ein Terminal offen: gesperrt mit Wort", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 1, "expected": "blocked" },
+    { "name": "zusammengeführt, aber der Hauptordner steht auf einem anderen Branch", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "elsewhere" },
+    { "name": "anderer Branch im Hauptordner geht vor laufenden Sessions: dafür gibt es „Worktree entfernen …“", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 1, "terminals": 0, "expected": "elsewhere" },
+    { "name": "per Squash zusammengeführt, nichts hält", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "offered" },
+    { "name": "per Squash zusammengeführt, Hauptordner auf anderem Branch", "state": { "kind": "merged", "squash": true }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "elsewhere" },
+    { "name": "sauber, aber nie voraus: kein Angebot", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "Commits voraus", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" },
+    { "name": "Zustand unbekannt", "state": null, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "none" }
+  ],
+  "base": [
+    { "name": "Basis ist im Hauptordner ausgecheckt", "base": "main", "mainBranch": "main", "expected": true },
+    { "name": "Hauptordner auf anderem Branch", "base": "main", "mainBranch": "feature-x", "expected": false },
+    { "name": "Hauptordner ohne Branch (detached)", "base": "main", "mainBranch": null, "expected": false },
+    { "name": "Basis unbekannt", "base": null, "mainBranch": "main", "expected": false },
+    { "name": "beides unbekannt zählt nicht als gleich", "base": null, "mainBranch": null, "expected": false }
   ],
   "refusal": [
-    {
-      "name": "zusammengeführt, ohne laufende Session, im HEAD des Hauptordners enthalten",
-      "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true },
-      "expected": null
-    },
-    {
-      "name": "inzwischen ungespeicherte Änderungen",
-      "facts": { "state": { "kind": "dirty" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true },
-      "expected": "changed"
-    },
-    {
-      "name": "inzwischen wieder Commits voraus",
-      "facts": { "state": { "kind": "ahead", "commits": 1 }, "locked": true, "own": true, "running": false, "mergedIntoMain": false },
-      "expected": "changed"
-    },
-    {
-      "name": "Ordner inzwischen weg",
-      "facts": { "state": { "kind": "missing" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null },
-      "expected": "changed"
-    },
-    {
-      "name": "Zustand nicht festzustellen",
-      "facts": { "state": null, "locked": true, "own": true, "running": false, "mergedIntoMain": true },
-      "expected": "changed"
-    },
-    {
-      "name": "eine Session läuft darin",
-      "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": true, "mergedIntoMain": true },
-      "expected": "running"
-    },
-    {
-      "name": "in die Basis, aber nicht in den HEAD des Hauptordners: `branch -d` verweigerte",
-      "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": false },
-      "expected": "unmerged"
-    },
-    {
-      "name": "fremd gesperrt: Minimap löst keine fremde Sperre",
-      "facts": { "state": { "kind": "merged" }, "locked": true, "own": false, "running": false, "mergedIntoMain": true },
-      "expected": "locked"
-    },
-    {
-      "name": "fremd, aber nicht gesperrt (oder Git vor 2.31 meldet keine Sperre)",
-      "facts": { "state": { "kind": "merged" }, "locked": false, "own": false, "running": false, "mergedIntoMain": true },
-      "expected": null
-    },
-    {
-      "name": "`merge-base` sagte nichts Lesbares",
-      "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null },
-      "expected": "git"
-    }
+    { "name": "zusammengeführt, ohne laufende Session, im HEAD des Hauptordners enthalten", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": null },
+    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "inzwischen wieder Commits voraus", "facts": { "state": { "kind": "ahead", "commits": 1 }, "locked": true, "own": true, "running": false, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "Ordner inzwischen weg", "facts": { "state": { "kind": "missing" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "Zustand nicht festzustellen", "facts": { "state": null, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "eine Session läuft darin", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": true, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "running" },
+    { "name": "Hauptordner inzwischen auf anderem Branch (Q39): kein `unmerged` nach angebotenem Knopf", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": false, "baseCheckedOut": false }, "expected": "base-elsewhere" },
+    { "name": "in die Basis, aber nicht in den HEAD des Hauptordners: `branch -d` verweigerte", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": "unmerged" },
+    { "name": "fremd gesperrt: Minimap löst keine fremde Sperre", "facts": { "state": { "kind": "merged" }, "locked": true, "own": false, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "locked" },
+    { "name": "fremd, aber nicht gesperrt (oder Git vor 2.31 meldet keine Sperre)", "facts": { "state": { "kind": "merged" }, "locked": false, "own": false, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": null },
+    { "name": "`merge-base` sagte nichts Lesbares", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null, "baseCheckedOut": true }, "expected": "git" },
+    { "name": "per Squash zusammengeführt (Q37): kein HEAD enthält die Commits, aufräumen darf trotzdem", "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": true, "running": false, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": null },
+    { "name": "per Squash zusammengeführt, aber eine Session läuft", "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": true, "running": true, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": "running" },
+    { "name": "per Squash zusammengeführt, fremd gesperrt", "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": false, "running": false, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": "locked" },
+    { "name": "per Squash, aber Hauptordner auf anderem Branch", "facts": { "state": { "kind": "merged", "squash": true }, "locked": true, "own": true, "running": false, "mergedIntoMain": null, "baseCheckedOut": false }, "expected": "base-elsewhere" },
+    { "name": "Hauptordner auf anderem Branch und eine Session läuft: erst der Maßstab", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": true, "mergedIntoMain": true, "baseCheckedOut": false }, "expected": "base-elsewhere" }
+  ],
+  "deletion": [
+    { "name": "zusammengeführt: branch -d", "state": { "kind": "merged" }, "expected": "safe" },
+    { "name": "per Squash zusammengeführt: branch -D (Q37)", "state": { "kind": "merged", "squash": true }, "expected": "force" },
+    { "name": "voraus (die Seite meinte Squash, frisch nicht): nie -D", "state": { "kind": "ahead", "commits": 2 }, "expected": "safe" }
   ],
   "prune": [
-    {
-      "name": "ein fehlender, eigener, gesperrter: entsperren und entfernen",
-      "entries": [
-        { "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "locked": true, "folder": false, "own": true }
-      ],
-      "expected": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "unlock": true, "locked": true }]
-    },
-    {
-      "name": "ein fehlender, fremder, gesperrter bleibt: Minimap löst keine fremde Sperre",
-      "entries": [
-        { "path": "/repos/app.worktrees/fremd", "branch": "fremd", "locked": true, "folder": false, "own": false }
-      ],
-      "expected": []
-    },
-    {
-      "name": "ein fehlender, ungesperrter, auch fremd: `prune` entfernt ihn ohnehin",
-      "entries": [
-        { "path": "/repos/app.worktrees/fremd", "branch": "fremd", "locked": false, "folder": false, "own": false }
-      ],
-      "expected": [{ "path": "/repos/app.worktrees/fremd", "branch": "fremd", "unlock": false, "locked": false }]
-    },
-    {
-      "name": "ein fehlender, eigener, den die Liste nicht gesperrt nennt (Git vor 2.31): trotzdem entsperren versuchen",
-      "entries": [
-        { "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "locked": false, "folder": false, "own": true }
-      ],
-      "expected": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "unlock": true, "locked": false }]
-    },
-    {
-      "name": "vorhandene Ordner bleiben, gesperrt oder nicht",
-      "entries": [
-        { "path": "/repos/app.worktrees/a", "branch": "minimap/a", "locked": true, "folder": true, "own": true },
-        { "path": "/repos/app.worktrees/b", "branch": "b", "locked": false, "folder": true, "own": false },
-        { "path": "/repos/app.worktrees/c", "branch": null, "locked": false, "folder": false, "own": false }
-      ],
-      "expected": [{ "path": "/repos/app.worktrees/c", "branch": null, "unlock": false, "locked": false }]
-    }
+    { "name": "ein fehlender, eigener, gesperrter: entsperren und entfernen", "entries": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "locked": true, "folder": false, "own": true }], "expected": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "unlock": true, "locked": true }] },
+    { "name": "ein fehlender, fremder, gesperrter bleibt: Minimap löst keine fremde Sperre", "entries": [{ "path": "/repos/app.worktrees/fremd", "branch": "fremd", "locked": true, "folder": false, "own": false }], "expected": [] },
+    { "name": "ein fehlender, ungesperrter, auch fremd: `prune` entfernt ihn ohnehin", "entries": [{ "path": "/repos/app.worktrees/fremd", "branch": "fremd", "locked": false, "folder": false, "own": false }], "expected": [{ "path": "/repos/app.worktrees/fremd", "branch": "fremd", "unlock": false, "locked": false }] },
+    { "name": "ein fehlender, eigener, den die Liste nicht gesperrt nennt (Git vor 2.31): trotzdem entsperren versuchen", "entries": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "locked": false, "folder": false, "own": true }], "expected": [{ "path": "/repos/app.worktrees/board-09", "branch": "minimap/board/09-x", "unlock": true, "locked": false }] },
+    { "name": "vorhandene Ordner bleiben, gesperrt oder nicht", "entries": [{ "path": "/repos/app.worktrees/a", "branch": "minimap/a", "locked": true, "folder": true, "own": true }, { "path": "/repos/app.worktrees/b", "branch": "b", "locked": false, "folder": true, "own": false }, { "path": "/repos/app.worktrees/c", "branch": null, "locked": false, "folder": false, "own": false }], "expected": [{ "path": "/repos/app.worktrees/c", "branch": null, "unlock": false, "locked": false }] }
   ],
   "ignored": [
     { "name": "Dateien und ganz ignorierte Ordner", "output": ".env\u0000node_modules/\u0000dist/\u0000", "expected": [".env", "node_modules/", "dist/"] },

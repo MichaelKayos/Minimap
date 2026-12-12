@@ -16,11 +16,20 @@ import type { SessionId } from '../../../shared/brands'
  * `shell`: die Nummer einer Shell dieses Fensters (terminal/42); sie lebt so
  * lange wie das Fenster, über ein Neuladen hinweg (terminal/48). Gemerkt wird
  * sie fürs Neuladen; nach einem Neustart fällt ihr Feld weg (`layout-memory.ts`).
+ * `ticketCopy`: die Kopie eines Tickets in einem Worktree, nur zum Lesen
+ * (worktree-management/23). `path` ist der Pfad des Tickets relativ zur
+ * Umgebung, `worktree` nur für den Titel; welche Datei gilt, bestimmt der
+ * Hauptprozess. Keine Datei der Umgebung: Gemerkt wird sie nicht.
+ * `worktreeFile`: eine Datei eines Worktrees neben dem Ordner, nur zum Lesen
+ * (worktree-management/16), etwa Programmcode, den das Programm des Systems nie
+ * öffnet; `path` relativ zum Worktree `worktree`. Gemerkt wird sie auch nicht.
  */
 export type Content =
   | { kind: 'file'; path: string }
   | { kind: 'session'; id: SessionId; reading: boolean }
   | { kind: 'shell'; shell: string }
+  | { kind: 'ticketCopy'; path: string; worktree: string }
+  | { kind: 'worktreeFile'; path: string; worktree: string }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -323,11 +332,12 @@ function arrangementOf(node: LayoutNode): string {
  * Rand. Es bleibt dasselbe Feld, mit derselben ID und demselben Inhalt, und
  * wird aktiv. `target` kann auch die Teilung sein, aus der es kommt. Ein Feld
  * auf sich selbst, ein unbekanntes Feld, das einzige Feld und ein Ziel, an dem
- * es ohnehin liegt, ändern nichts (dieselbe Anordnung).
+ * es ohnehin liegt, ändern nichts (dieselbe Anordnung). Ein gesperrtes Feld
+ * bleibt, wo es ist; als Ziel taugt es weiter.
  */
 export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: Edge): Layout {
   const pane = paneById(layout, id)
-  if (!pane || target === id || (target !== 'root' && !paneById(layout, target))) return layout
+  if (!pane || pane.locked || target === id || (target !== 'root' && !paneById(layout, target))) return layout
   const rest = close(layout, id)
   if (!rest) return layout
   const moved =

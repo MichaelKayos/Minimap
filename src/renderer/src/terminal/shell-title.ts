@@ -32,17 +32,19 @@ interface TitleFacts {
   title?: string | undefined
   /** „Terminal hier öffnen“: der Ordner relativ zur Umgebung; ohne die Wurzel. */
   startIn?: string | undefined
+  /** „Im Terminal öffnen“: der Ordner eines Worktrees, absolut (worktree-management/22). */
+  worktree?: string | undefined
   /** Der Startordner als absoluter Pfad, sobald der Hauptprozess ihn nennt. */
   folder?: string | undefined
 }
 
 /**
  * Der Ordnername im Titel: der letzte Teil des Ordners aus „Terminal hier
- * öffnen“, sonst der Name der Umgebung (`rootName`), bis er bekannt ist der
- * des Startordners vom Hauptprozess.
+ * öffnen“, sonst der Name des Worktrees, sonst der Name der Umgebung
+ * (`rootName`), bis er bekannt ist der des Startordners vom Hauptprozess.
  */
-function shownFolder({ startIn, folder }: TitleFacts, rootName: string | undefined): string {
-  return folderName(startIn) || rootName || folderName(folder)
+function shownFolder({ startIn, worktree, folder }: TitleFacts, rootName: string | undefined): string {
+  return folderName(startIn) || folderName(worktree) || rootName || folderName(folder)
 }
 
 /**

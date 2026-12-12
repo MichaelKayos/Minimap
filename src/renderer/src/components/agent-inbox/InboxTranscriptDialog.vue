@@ -72,12 +72,6 @@ onMounted(async () => {
   flex-direction: column;
 }
 
-.subtitle {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
 .transcript {
   min-height: 0;
   overflow: auto;
