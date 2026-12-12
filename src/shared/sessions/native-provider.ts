@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { filledEntry, MAX_PROMPT } from '../contract/values'
+import { attachmentName, contents, skillId } from './native-context'
 import { lastRun } from './native-session'
 import {
   accountId,
@@ -75,7 +76,8 @@ const reference = v.variant('kind', [
     line,
     text: v.pipe(v.string(), v.maxLength(4096))
   }),
-  v.strictObject({ kind: v.literal('skill'), id: identifier })
+  v.strictObject({ kind: v.literal('attachment'), name: attachmentName }),
+  v.strictObject({ kind: v.literal('skill'), id: skillId })
 ])
 export const message = {
   prompt: v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PROMPT)),
@@ -87,7 +89,7 @@ export const message = {
 }
 export const nativeInterrupt = v.strictObject({ sessionId, runId })
 export type NativeInterrupt = v.InferOutput<typeof nativeInterrupt>
-export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, ...message })
+export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, contents, ...message })
 export type NativeStart = v.InferOutput<typeof nativeStart>
 
 const target = { ...nativeInterrupt.entries, requestId, actionId, subject }

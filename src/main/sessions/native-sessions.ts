@@ -31,7 +31,7 @@ export function createNativeSessions(
   data: Pick<AppData, 'readChecked' | 'update'>,
   provider: NativeAgentProvider,
   folders: NativeFolders,
-  files?: Pick<EnvironmentFiles, 'readText'>
+  files?: Pick<EnvironmentFiles, 'readText'> & Partial<Pick<EnvironmentFiles, 'list'>>
 ) {
   let loaded: NativeReply<Registry> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined

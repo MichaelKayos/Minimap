@@ -23,6 +23,7 @@ export interface NativeAgentProvider {
   signIn(): Promise<NativeConnection>
   cancelSignIn(): Promise<NativeConnection>
   signOut(): Promise<NativeConnection>
+  skills?(sessionId: SessionId): Promise<NativeReply<string[]>>
   capabilities(): Promise<NativeReply<NativeCapabilities>>
   open(input: NativeOpen, emit: Emit): Promise<NativeReply<NativeSnapshot>>
   resume(input: NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>>
