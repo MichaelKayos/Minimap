@@ -4,6 +4,7 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { sessionId } from '../../shared/sessions/native-values'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
+import type { NativeFolders } from '../ports/native-folders'
 import type { AppData } from '../ports/app-data'
 import { nativeOverview } from './native-overview'
 import { NativeConversation } from './native-conversation'
@@ -25,7 +26,11 @@ function restored(entry: NativeEntry) {
   return entry
 }
 
-export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update'>, provider: NativeAgentProvider) {
+export function createNativeSessions(
+  data: Pick<AppData, 'readChecked' | 'update'>,
+  provider: NativeAgentProvider,
+  folders: NativeFolders
+) {
   let loaded: NativeReply<Registry> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
@@ -53,7 +58,7 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     for (const entry of read.value)
       value.set(
         entry.conversation.snapshot.sessionId,
-        new NativeConversation(restored(entry), provider, save, overview.changed)
+        new NativeConversation(restored(entry), provider, save, folders, overview.changed)
       )
     loaded = { value }
     return loaded
@@ -78,14 +83,24 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     return found?.entry.environment === root ? { value: found } : { reason: 'missing' }
   }
 
-  async function open(root: AbsolutePath): Promise<NativeReply<Current>> {
+  async function open(root: AbsolutePath, key?: string): Promise<NativeReply<Current>> {
+    const claim = await folders.claim(root, key, false)
+    if ('reason' in claim) return claim
+    try {
+      return await openBound(root, claim.value.path, claim.value.key)
+    } finally {
+      claim.value.dispose()
+    }
+  }
+
+  async function openBound(root: AbsolutePath, cwd: AbsolutePath, folder: string): Promise<NativeReply<Current>> {
     const all = registry()
     if ('reason' in all) return all
     const access = await provider.connection()
     if (access.state !== 'ready') return { reason: access.reason }
     if (disposed) return { reason: 'unavailable' }
     const id = parse(sessionId, randomUUID())
-    const reply = await provider.open({ sessionId: id, accountId: access.accountId, cwd: root }, (event) =>
+    const reply = await provider.open({ sessionId: id, accountId: access.accountId, cwd }, (event) =>
       all.value.get(id)?.receive(event)
     )
     if ('reason' in reply) return reply
@@ -101,9 +116,10 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     }
     const conversation: Current = { snapshot, history: [] }
     const item = new NativeConversation(
-      { kind: 'native', environment: root, cwd: root, conversation, lastActivity: Date.now() },
+      { kind: 'native', environment: root, cwd, folder, conversation, lastActivity: Date.now() },
       provider,
       save,
+      folders,
       overview.changed
     )
     item.attach(snapshot)
@@ -123,6 +139,6 @@ export function createNativeSessions(data: Pick<AppData, 'readChecked' | 'update
     disposed = true
     if (loaded && 'value' in loaded) for (const item of loaded.value.values()) item.dispose()
   }
-  return { overview, provider, list, find, open, dispose }
+  return { overview, provider, list, find, open, dispose, folders: folders.list }
 }
 export type NativeSessions = ReturnType<typeof createNativeSessions>

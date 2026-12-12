@@ -101,8 +101,14 @@ export function routeNative(
     },
     rename: ({ sessionId, name }, page) => within(page, (root) => sessions.overview.rename(root, sessionId, name)),
     list: (_, page) => within(page, sessions.list),
-    open: (id, page) =>
-      within(page, (root) => (sessions.provider.id === id ? sessions.open(root) : { reason: 'unsupported' })),
+    folders: (_, page) => within(page, sessions.folders),
+    open: (input, page) => {
+      const id = typeof input === 'string' ? input : input.providerId
+      const folder = typeof input === 'string' ? undefined : input.folder
+      return within(page, (root) =>
+        sessions.provider.id === id ? sessions.open(root, folder) : { reason: 'unsupported' }
+      )
+    },
     resume: (id, page) => run(page, id, (item) => item.resume()),
     start: (draft, page) => run(page, draft.sessionId, (item) => item.start(draft)),
     interrupt: (input, page) => run(page, input.sessionId, (item) => item.interrupt(input)),

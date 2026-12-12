@@ -10,6 +10,7 @@ const entry = v.strictObject({
   environment: cwd,
   title: v.optional(name),
   lastActivity: v.optional(v.number()),
+  folder: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
   cwd,
   conversation
 })
@@ -21,7 +22,7 @@ function consistent(entries: NativeEntry[]) {
   const ids = new Set<string>()
   for (const item of entries) {
     const { snapshot, history } = item.conversation
-    if (ids.has(snapshot.sessionId) || item.environment !== item.cwd) return false
+    if (ids.has(snapshot.sessionId) || (!item.folder && item.environment !== item.cwd)) return false
     ids.add(snapshot.sessionId)
     if (
       history.some((turn) =>
