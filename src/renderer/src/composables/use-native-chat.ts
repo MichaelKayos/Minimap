@@ -9,6 +9,7 @@ import {
   type NativeSnapshot
 } from '../../../shared/sessions/native-session'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
+import { contextFailure, readAttachments } from '../sessions/native-references'
 import { nextOptions } from '../sessions/native-options'
 import { api } from '../app/api'
 import { useNativeChatStore } from '../stores/native-chat'
@@ -90,6 +91,7 @@ export function useNativeChat(sessionId: SessionId) {
   const store = useNativeChatStore()
   const draft = store.draftFor(sessionId)
   const capabilities = shallowRef<NativeCapabilities>()
+  const contextProblem = ref<ReturnType<typeof contextFailure>>()
   const profileRefused = ref(false)
   const busy = ref(false)
   const refused = ref(false)
@@ -127,13 +129,28 @@ export function useNativeChat(sessionId: SessionId) {
   }
   watch(snapshot, () => void loadOptions(), { once: true })
 
+  function rejected(
+    reason: import('../../../shared/sessions/native-values').NativeReason,
+    requested: NonNullable<typeof draft.options>
+  ) {
+    refused.value = true
+    const confirmed = snapshot.value?.lastRun?.config.profile ?? 'read-only'
+    contextProblem.value = draft.references.length ? contextFailure(reason) : undefined
+    profileRefused.value =
+      !contextProblem.value && (requested.profile === 'approval' || requested.profile !== confirmed)
+    if (profileRefused.value && draft.options === requested) requested.profile = confirmed
+  }
   async function submit() {
     if (!canSend.value || !draft.options) return
     busy.value = true
     const { text, quote, options } = draft
     const references = [...draft.references]
+    const files = [...draft.attachments]
     try {
+      const contents = await readAttachments(files)
+      if ('reason' in contents) return rejected(contents.reason, options)
       const result = await store.start({
+        ...(files.length ? { attachments: contents.value } : {}),
         sessionId,
         commandId: crypto.randomUUID(),
         prompt: text,
@@ -143,18 +160,13 @@ export function useNativeChat(sessionId: SessionId) {
           ...(quote ? [{ kind: 'quote' as const, text: quote }] : [])
         ]
       })
-      refused.value = 'reason' in result
-      profileRefused.value =
-        'reason' in result &&
-        (options.profile === 'approval' || options.profile !== (snapshot.value?.lastRun?.config.profile ?? 'read-only'))
-      if (profileRefused.value && draft.options === options)
-        draft.options.profile = snapshot.value?.lastRun?.config.profile ?? 'read-only'
-      if ('value' in result) {
-        draft.references = draft.references.filter((item) => !references.includes(item))
-        feed.reset(result.value)
-        if (draft.text === text) draft.text = ''
-        if (draft.quote === quote) draft.quote = ''
-      }
+      if ('reason' in result) return rejected(result.reason, options)
+      refused.value = false
+      draft.attachments = draft.attachments.filter((file) => !files.includes(file))
+      draft.references = draft.references.filter((item) => !references.includes(item))
+      feed.reset(result.value)
+      if (draft.text === text) draft.text = ''
+      if (draft.quote === quote) draft.quote = ''
     } catch {
       feed.disconnected.value = true
     } finally {
@@ -199,6 +211,7 @@ export function useNativeChat(sessionId: SessionId) {
     draft,
     capabilities,
     profileRefused,
+    contextProblem,
     status,
     rows: feed.rows,
     texts: feed.texts,

@@ -14,7 +14,9 @@ import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import NativeDecision from './NativeDecision.vue'
 import NativeContext from './NativeContext.vue'
-import NativeOptions from './NativeOptions.vue'
+import NativeComposer from './NativeComposer.vue'
+import { addReference } from '../../sessions/native-references'
+import { useDragStore } from '../../stores/drag'
 import NativeActivity from './NativeActivity.vue'
 import NativeReview from './NativeReview.vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
@@ -30,6 +32,7 @@ const {
   draft,
   capabilities,
   profileRefused,
+  contextProblem,
   status,
   rows,
   texts,
@@ -42,7 +45,12 @@ const {
   resume,
   retry
 } = useNativeChat(props.sessionId)
-const pointerFocus = ref(false)
+const drag = useDragStore()
+const problem = computed(() => {
+  if (disconnected.value) return t.value.error
+  if (contextProblem.value) return messages.value.nativeReferences[contextProblem.value]
+  return profileRefused.value ? messages.value.nativeOptions.denied : t.value.refused
+})
 const field = useTemplateRef('field')
 const history = useTemplateRef('history')
 const reviewing = ref<number>()
@@ -52,7 +60,7 @@ function inspect(sequence: number, trigger: HTMLElement) {
   reviewing.value = sequence
 }
 async function leaveReview(line?: NativeDraft['references'][number]) {
-  if (line && draft.references.length < 49) draft.references.push(line)
+  if (line) addReference(draft.references, line)
   reviewing.value = undefined
   await nextTick()
   if (line) field.value?.focus()
@@ -76,11 +84,7 @@ watch(
   },
   { flush: 'post' }
 )
-function enter(event: KeyboardEvent) {
-  if (event.isComposing || event.shiftKey) return
-  event.preventDefault()
-  void submit()
-}
+
 function quote(text: string) {
   draft.quote = text.slice(0, 4096)
   field.value?.focus()
@@ -96,7 +100,10 @@ async function copy(id: string, text: string) {
 }
 </script>
 <template>
-  <section class="native-chat" :class="{ inspecting: reviewing !== undefined }">
+  <section
+    class="native-chat"
+    :class="{ inspecting: reviewing !== undefined, receiving: drag.dragging === 'file' && view.activePane === pane }"
+  >
     <header v-bind="handle">
       <h1 class="truncate" :title="title">{{ title }}</h1>
       <span class="truncate">{{ messages.sessionDialogs.newSession.native.native }}</span>
@@ -132,7 +139,7 @@ async function copy(id: string, text: string) {
       <div class="column">
         <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
         <div v-if="disconnected || refused" class="notice" role="alert">
-          {{ disconnected ? t.error : profileRefused ? messages.nativeOptions.denied : t.refused }}
+          {{ problem }}
           <button type="button" class="button" @click="retry">{{ t.retry }}</button>
         </div>
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
@@ -140,44 +147,18 @@ async function copy(id: string, text: string) {
           {{ messages.sessionDialogs.resume.resume }}
         </button>
         <NativeDecision v-if="snapshot?.phase === 'active'" :snapshot="snapshot" />
-        <form v-if="status !== 'ended'" @submit.prevent="submit">
-          <div v-if="draft.quote" class="quote">
-            <span class="truncate">{{ draft.quote }}</span>
-            <button type="button" class="button quiet" @click="quote('')">{{ t.remove }}</button>
-          </div>
-          <textarea
-            ref="field"
-            v-model="draft.text"
-            :aria-label="t.message"
-            :placeholder="t.placeholder"
-            rows="2"
-            maxlength="100000"
-            :class="{ pointer: pointerFocus }"
-            @pointerdown="pointerFocus = true"
-            @blur="pointerFocus = false"
-            @keydown.enter="enter"
-          />
-          <div class="actions">
-            <NativeOptions
-              v-if="snapshot && draft.options && capabilities"
-              v-model="draft.options"
-              :capabilities="capabilities"
-              :snapshot="snapshot"
-            />
-            <button
-              v-if="snapshot?.phase === 'active'"
-              type="button"
-              class="button interrupt"
-              :disabled="busy"
-              @click="interrupt"
-            >
-              {{ t.interrupt }}
-            </button>
-            <button type="submit" class="button" :class="{ primary: status !== 'needs-you' }" :disabled="!canSend">
-              {{ t.send }}
-            </button>
-          </div>
-        </form>
+        <NativeComposer
+          v-if="status !== 'ended'"
+          ref="field"
+          :session-id="sessionId"
+          :snapshot="snapshot"
+          :draft="draft"
+          :capabilities="capabilities"
+          :can-send="canSend"
+          :busy="busy"
+          @submit="submit"
+          @interrupt="interrupt"
+        />
       </div>
     </footer>
     <NativeReview
@@ -231,8 +212,6 @@ async function copy(id: string, text: string) {
   }
 }
 header,
-.actions,
-.quote,
 .notice,
 .tools {
   display: flex;
@@ -315,8 +294,7 @@ p {
 article:is(:hover, :focus-within) .tools {
   opacity: 1;
 }
-.tools .button,
-.quote .button {
+.tools .button {
   min-height: 28px;
   padding: 3px 6px;
   font-size: var(--text-s);
@@ -337,50 +315,12 @@ footer {
   justify-content: space-between;
   margin-bottom: 8px;
 }
-form {
-  padding: 8px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-l);
-  background: var(--inset);
-}
-textarea.pointer:focus {
-  outline: none;
-}
-textarea {
-  display: block;
-  width: 100%;
-  padding: 4px;
-  box-sizing: border-box;
-  resize: none;
-  line-height: 1.5;
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  font: inherit;
-}
-textarea::placeholder,
-.quote {
-  color: var(--muted);
-}
-.actions {
-  margin-top: 4px;
-}
-.quote span {
-  flex: 1;
-  font-size: var(--text-m);
+.native-chat.receiving {
+  z-index: 21;
 }
 @container (max-width:340px) {
-  .actions :deep(.native-options) {
-    flex-basis: 100%;
-  }
-  .actions,
-  .quote,
   .notice {
     flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .actions .button {
-    padding-inline: 7px;
   }
   .history {
     scrollbar-gutter: auto;
