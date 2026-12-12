@@ -194,7 +194,6 @@ export const environment: EnvironmentMessages = {
     close: 'Close',
     noneAvailable: 'No session or terminal available to open.',
     create: 'Create new',
-    selected: (title) => `Selected: ${title}`,
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,

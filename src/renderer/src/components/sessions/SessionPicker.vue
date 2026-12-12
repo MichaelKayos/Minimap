@@ -17,7 +17,6 @@ import {
   isNewBlocked,
   isUnavailable,
   openHereIds,
-  selectionLine,
   type NewKind,
   type PickerChoice,
   type PickerSessionRow
@@ -132,12 +131,6 @@ const pressed = computed(() => {
   return next && (next.kind === 'new' ? `new:${next.what}` : `${next.kind}:${next.id}`)
 })
 const hasGrid = computed(() => ordered.value.length > 0 || shellRows.value.length > 0 || noItems.value)
-const selectedTitle = computed(() => {
-  if (chosenNew.value) return chosenNew.value.label
-  if (selected.value) return titleOf(selected.value)
-  if (selectedShell.value) return shells.titleOf(selectedShell.value.id)
-  return undefined
-})
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
@@ -213,17 +206,7 @@ const sideChoices = computed(() =>
     name: t.value.environment.picker[name]
   }))
 )
-const selection = computed(() =>
-  selectionLine(
-    {
-      selectedTitle: selectedTitle.value,
-      cannotChoose: cannotChoose.value,
-      nothingToChoose: nothingToChoose.value,
-      noItems: noItems.value
-    },
-    words.value
-  )
-)
+const notice = computed(() => (nothingToChoose.value && !noItems.value ? words.value.noneAvailable : ''))
 /** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
 const cannotChoose = computed(() => {
   if (chosenNew.value) return chosenNew.value.blocked
@@ -333,8 +316,7 @@ onMounted(() => {
         <p v-if="noItems" class="empty">{{ words.none }}</p>
       </div>
       <PickerPlacement
-        :selection="selection"
-        :selected-title="selectedTitle"
+        :notice="notice"
         :nothing-to-choose="nothingToChoose"
         :cannot-choose="cannotChoose"
         :into="into"

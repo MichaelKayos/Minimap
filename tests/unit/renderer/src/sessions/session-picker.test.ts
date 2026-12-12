@@ -5,8 +5,7 @@ import {
   cardTitle,
   isNewBlocked,
   isUnavailable,
-  openHereIds,
-  selectionLine
+  openHereIds
 } from '@src/renderer/src/sessions/session-picker'
 
 describe('Welche Sessions hier offen sind', () => {
@@ -82,19 +81,5 @@ describe('Grund einer gesperrten Karte', () => {
     expect(blockReason({ openHere: true, unavailable: true })).toBe('alreadyOpen')
     expect(blockReason({ openHere: false, unavailable: true })).toBe('locationUnknown')
     expect(blockReason({ openHere: false, unavailable: false })).toBeUndefined()
-  })
-})
-
-describe('Zeile über den Seiten-Knöpfen', () => {
-  const words = { selected: (title: string) => `Gewählt: ${title}`, noneAvailable: 'Nichts frei' }
-  const state = { selectedTitle: undefined, cannotChoose: true, nothingToChoose: false, noItems: false }
-
-  it('nennt das Gewählte, wenn es sich wählen lässt, und bleibt sonst leer', () => {
-    expect(selectionLine({ ...state, selectedTitle: 'A', cannotChoose: false }, words)).toBe('Gewählt: A')
-    expect(selectionLine({ ...state, selectedTitle: 'A' }, words)).toBe('')
-  })
-  it('sagt ohne freie Einträge „nichts frei“ und ohne Einträge nichts', () => {
-    expect(selectionLine({ ...state, nothingToChoose: true }, words)).toBe('Nichts frei')
-    expect(selectionLine({ ...state, nothingToChoose: true, noItems: true }, words)).toBe('')
   })
 })
