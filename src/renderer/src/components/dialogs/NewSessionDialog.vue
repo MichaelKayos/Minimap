@@ -181,6 +181,11 @@ function submit(): void {
 
 const terminalFailure = computed(() => (native.value ? undefined : failure.value))
 const showReset = computed(() => !native.value && changed.value)
+const locked = computed(() => agent.value?.locked ?? false)
+const startLabel = computed(() => {
+  const labels = t.value.sessionDialogs.newSession
+  return agent.value?.accepted ? labels.native.openSession : labels.start
+})
 const startHint = computed(() => (native.value ? undefined : startup.sessionBlockText))
 
 function keydown(event: KeyboardEvent): void {
@@ -233,14 +238,14 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption"
           >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <input v-model="input.name" :readonly="agent?.locked" type="text" autocomplete="off" />
+        <input v-model="input.name" :readonly="locked" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
         <span class="caption"
           >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
         >
-        <textarea v-model="input.prompt" :readonly="agent?.locked" :rows="preset ? 9 : 4" autofocus></textarea>
+        <textarea v-model="input.prompt" :readonly="locked" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
 
       <div v-if="linkField" class="field">
@@ -261,7 +266,7 @@ function keydown(event: KeyboardEvent): void {
       <h2>{{ t.sessionDialogs.newSession.native.options }}</h2>
       <label class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.native.kind }}</span>
-        <select v-model="kind" class="session-kind" :disabled="agent?.locked">
+        <select v-model="kind" class="session-kind" :disabled="locked">
           <option value="native">{{ t.sessionDialogs.newSession.native.native }}</option>
           <option value="terminal">{{ t.sessionDialogs.newSession.native.terminal }}</option>
         </select>
@@ -314,7 +319,7 @@ function keydown(event: KeyboardEvent): void {
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
       <button type="button" class="button primary start" :disabled="startBlocked" :title="startHint" @click="submit">
-        {{ agent?.accepted ? t.sessionDialogs.newSession.native.openSession : t.sessionDialogs.newSession.start }}
+        {{ startLabel }}
         <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>

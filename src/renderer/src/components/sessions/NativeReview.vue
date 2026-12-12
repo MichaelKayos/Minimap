@@ -31,7 +31,13 @@ const revision = computed(() =>
 )
 const check = computed(() => store.checked.get(key.value))
 const stale = computed(() => !!check.value && check.value !== revision.value)
-const canReview = computed(() => text.value != null && side.value !== 'patch' && !!review.value?.version)
+const marked = computed(() => check.value === revision.value)
+const markLabel = computed(() => (marked.value ? t.value.checked : t.value.mark))
+const emptyLabel = computed(() => (side.value === 'diff' ? t.value.unchanged : t.value.empty))
+const initialLoad = computed(() => loading.value && !review.value)
+const canReview = computed(
+  () => !failed.value && text.value != null && side.value !== 'patch' && !!review.value?.version
+)
 const count = computed(() => lineCount(text.value ?? ''))
 const validLine = computed(() => Number.isInteger(line.value) && line.value >= 1 && line.value <= count.value)
 const highlight = computed(() =>
@@ -75,6 +81,13 @@ async function refresh() {
     loading.value = false
   }
 }
+const reviewHints = computed(() => {
+  const hints: string[] = []
+  if (stale.value) hints.push(t.value.stale)
+  if (validLine.value && selected.value === undefined) hints.push(t.value.longLine)
+  return hints
+})
+const canReference = computed(() => !loading.value && selected.value !== undefined)
 function select() {
   if (!scroll.value || !validLine.value) return
   scroll.value.scrollTop = Math.max(0, lineTop(line.value) - scroll.value.clientHeight / 4)
@@ -87,7 +100,7 @@ function pickLine(event: MouseEvent) {
   if (number >= 1 && number <= count.value) line.value = number
 }
 function toggleCheck() {
-  if (check.value === revision.value) store.checked.delete(key.value)
+  if (marked.value) store.checked.delete(key.value)
   else store.checked.set(key.value, revision.value)
 }
 function reference() {
@@ -122,7 +135,7 @@ useDomEvent('window', 'focus', () => void refresh())
       <strong>{{ review?.entry }}</strong>
       <button class="button refresh" type="button" :disabled="loading" @click="refresh">{{ t.refresh }}</button>
     </div>
-    <p v-if="loading && !review" role="status">{{ t.loading }}</p>
+    <p v-if="initialLoad" role="status">{{ t.loading }}</p>
     <p v-else-if="failed" role="alert">{{ t.unavailable }}</p>
     <template v-else-if="review">
       <p>{{ review.cwd }}</p>
@@ -140,7 +153,7 @@ useDomEvent('window', 'focus', () => void refresh())
         </button>
       </div>
       <p>{{ basis }}</p>
-      <p v-if="text === ''" role="status">{{ side === 'diff' ? t.unchanged : t.empty }}</p>
+      <p v-if="text === ''" role="status">{{ emptyLabel }}</p>
       <div v-else-if="text" ref="scroll" class="scroll" tabindex="0" @click="pickLine">
         <FilePreviewCode
           :class="{ highlighted: !!highlight }"
@@ -150,8 +163,10 @@ useDomEvent('window', 'focus', () => void refresh())
           :editable="false"
         />
       </div>
-      <div v-if="canReview" class="bar">
-        <label v-if="count"
+    </template>
+    <div v-if="canReview" class="bar">
+      <template v-if="count">
+        <label
           >{{ t.line }}
           <input
             v-model.number="line"
@@ -162,28 +177,15 @@ useDomEvent('window', 'focus', () => void refresh())
             @change="select"
             @keydown.enter.prevent="select"
         /></label>
-        <button
-          v-if="count"
-          class="button reference"
-          type="button"
-          :disabled="loading || selected === undefined"
-          @click="reference"
-        >
+        <button class="button reference" type="button" :disabled="!canReference" @click="reference">
           {{ t.reference }}
         </button>
-        <button
-          class="button mark"
-          type="button"
-          :aria-pressed="check === revision"
-          :disabled="loading"
-          @click="toggleCheck"
-        >
-          {{ check === revision ? t.checked : t.mark }}
-        </button>
-        <span v-if="stale" role="status">{{ t.stale }}</span>
-        <span v-if="validLine && selected === undefined" role="status">{{ t.longLine }}</span>
-      </div>
-    </template>
+      </template>
+      <button class="button mark" type="button" :aria-pressed="marked" :disabled="loading" @click="toggleCheck">
+        {{ markLabel }}
+      </button>
+      <span v-for="hint in reviewHints" :key="hint" role="status">{{ hint }}</span>
+    </div>
   </aside>
 </template>
 

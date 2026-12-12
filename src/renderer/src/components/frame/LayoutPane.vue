@@ -49,6 +49,12 @@ const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
 const ticketCopy = computed(() => ticketCopyOf(props.pane.content))
 const worktreeFile = computed(() => worktreeFileOf(props.pane.content))
+const nativeTitle = computed(() => {
+  const session = nativeSession.value
+  return session?.title ?? session?.model ?? session?.cwd ?? ''
+})
+const showPaneZones = computed(() => drag.zonesShown && drag.draggedPane !== props.pane.id)
+const showEmptyZone = computed(() => drag.centerShown && !props.pane.content && !props.pane.locked)
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
@@ -139,7 +145,7 @@ function typeAhead(event: KeyboardEvent): void {
       :session-id="nativeSession.id"
       :cwd="nativeSession.cwd"
       :pane="pane.id"
-      :title="nativeSession.title ?? nativeSession.model ?? nativeSession.cwd"
+      :title="nativeTitle"
     />
     <TicketCopyPreview
       v-else-if="ticketCopy"
@@ -199,12 +205,8 @@ function typeAhead(event: KeyboardEvent): void {
       @back="emit('back')"
     />
     <EmptyPane v-else :pane="pane.id" :unresolved="pane.unresolved" :class="{ current }" />
-    <PaneDropZones v-if="drag.zonesShown && drag.draggedPane !== pane.id" :pane="pane.id" />
-    <EmptyDropZone
-      v-if="drag.centerShown && !pane.content && !pane.locked"
-      :pane="pane.id"
-      :fixed="!!mainView.arrangement?.fixed"
-    />
+    <PaneDropZones v-if="showPaneZones" :pane="pane.id" />
+    <EmptyDropZone v-if="showEmptyZone" :pane="pane.id" :fixed="!!mainView.arrangement?.fixed" />
   </section>
 </template>
 

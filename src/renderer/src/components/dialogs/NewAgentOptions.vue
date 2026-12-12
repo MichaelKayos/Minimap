@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useNativeStart } from '../../composables/use-native-start'
 const props = defineProps<{ initialFolder?: string | undefined }>()
 const {
@@ -17,6 +18,11 @@ const {
   start,
   canStart
 } = useNativeStart(props.initialFolder)
+const locationChoices = computed(() =>
+  folders.value.map(({ key, path, busy }) => ({ key, label: busy ? path + ' · ' + words.value.busy : path }))
+)
+const folderHint = computed(() => (folder.value ? undefined : 'missing-location'))
+const retryable = computed(() => connection.value && connection.value !== 'ready')
 defineExpose({ start, canStart, locked, accepted })
 </script>
 <template>
@@ -33,7 +39,7 @@ defineExpose({ start, canStart, locked, accepted })
       <button v-else-if="ownsLogin" class="button" type="button" @click="check('cancelSignIn')">
         {{ words.cancel }}
       </button>
-      <button v-else-if="connection && connection !== 'ready'" class="button" type="button" @click="check()">
+      <button v-else-if="retryable" class="button" type="button" @click="check()">
         {{ words.retry }}
       </button>
     </div>
@@ -46,16 +52,9 @@ defineExpose({ start, canStart, locked, accepted })
       </label>
       <label class="field">
         <span class="caption">{{ words.folder }}</span>
-        <select
-          v-model="folder"
-          :disabled="locked"
-          :aria-invalid="!folder"
-          :aria-describedby="!folder ? 'missing-location' : undefined"
-        >
+        <select v-model="folder" :disabled="locked" :aria-invalid="!folder" :aria-describedby="folderHint">
           <option v-if="!folder" disabled value="">{{ words.chooseFolder }}</option>
-          <option v-for="item in folders" :key="item.key" :value="item.key">
-            {{ item.path }}{{ item.busy ? ' · ' + words.busy : '' }}
-          </option>
+          <option v-for="item in locationChoices" :key="item.key" :value="item.key">{{ item.label }}</option>
         </select>
       </label>
       <p v-if="!folder" id="missing-location" role="alert">{{ words.missingFolder }}</p>

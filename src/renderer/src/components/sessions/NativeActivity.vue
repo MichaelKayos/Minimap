@@ -41,6 +41,16 @@ const facts = computed(() => {
   if (item.output?.truncated) lines.push(labels.truncated)
   return lines
 })
+const patchDetails = computed(() => {
+  const item = tool.value
+  if (!item?.diff) return []
+  const labels = t.value.review
+  const lines = item.action === 'file' ? [] : [origin.value]
+  lines.push(labels.providerBase + ' · ' + (item.diff.base ?? t.value.activity.unknown))
+  if (item.diff.coverage === 'partial') lines.push(labels.partial)
+  if (item.diff.coverage === 'unknown') lines.push(labels.unknownCoverage)
+  return lines
+})
 const notice = computed(() => {
   const event = props.event
   if (event.kind === 'requested') return event.request.subject
@@ -61,13 +71,8 @@ const notice = computed(() => {
     </button>
     <pre v-if="tool.output">{{ tool.output.text }}</pre>
 
-    <template v-if="tool.diff">
-      <p v-if="tool.action !== 'file'">{{ origin }}</p>
-      <p>{{ t.review.providerBase }} · {{ tool.diff.base ?? t.activity.unknown }}</p>
-      <p v-if="tool.diff.coverage === 'partial'">{{ t.review.partial }}</p>
-      <p v-else-if="tool.diff.coverage === 'unknown'">{{ t.review.unknownCoverage }}</p>
-      <pre>{{ tool.diff.text }}</pre>
-    </template>
+    <p v-for="detail in patchDetails" :key="detail">{{ detail }}</p>
+    <pre v-if="tool.diff">{{ tool.diff.text }}</pre>
   </details>
   <p v-else-if="notice" role="status">{{ notice }}</p>
 </template>
