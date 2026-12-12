@@ -23,7 +23,7 @@ it('behält Name und Auftrag bei der Anmeldung und wechselt nur für diesen Star
   api.answer(native.folders, () => ({ value: [{ key: 'root', path: '/repo', busy: false }] }))
   await wrapper.get('input[type=text]').setValue('Plan')
   await wrapper.get('textarea').setValue('Prüfen')
-  await wrapper.get('button[data-kind=native]').trigger('click')
+  await wrapper.get('select.session-kind').setValue('native')
   await flushPromises()
   expect(startButton(wrapper).attributes('disabled')).toBeDefined()
   await wrapper.get('button.sign-in').trigger('click')
@@ -32,7 +32,7 @@ it('behält Name und Auftrag bei der Anmeldung und wechselt nur für diesen Star
   expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
   expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Prüfen')
   expect((wrapper.get('input[type=text]').element as HTMLInputElement).value).toBe('Plan')
-  await wrapper.get('button[data-kind=terminal]').trigger('click')
+  await wrapper.get('select.session-kind').setValue('terminal')
   await startButton(wrapper).trigger('click')
   expect(wrapper.emitted('start')).toHaveLength(1)
   expect(api.settings.set).not.toHaveBeenCalled()
@@ -43,7 +43,7 @@ it('bietet die bevorzugte Agenten-Session auch bei fehlendem Claude an', async (
   useSettingsStore(pinia).values.preferredSessionKind = 'native'
   useStartupStore(pinia).problem = { missing: 'CLI', fix: { kind: 'install', command: '' }, details: '' }
   const { wrapper } = await mountDialog(undefined, {}, pinia)
-  expect(wrapper.get('button[data-kind=native]').attributes('aria-pressed')).toBe('true')
+  expect(wrapper.get<HTMLSelectElement>('select.session-kind').element.value).toBe('native')
   expect(wrapper.text()).toContain('Codex')
   wrapper.unmount()
 })

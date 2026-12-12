@@ -32,7 +32,6 @@ import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
 import { useSettingsStore } from '../../stores/settings'
-import SessionKindChoice from './SessionKindChoice.vue'
 import NewAgentOptions from './NewAgentOptions.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionWorktree from './NewSessionWorktree.vue'
@@ -253,10 +252,14 @@ function keydown(event: KeyboardEvent): void {
 
       <hr class="divider" />
 
-      <div class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.native.options }}</span>
-        <SessionKindChoice v-model="kind" :disabled="agent?.pending ?? false" />
-      </div>
+      <h2>{{ t.sessionDialogs.newSession.native.options }}</h2>
+      <label class="field">
+        <span class="caption">{{ t.sessionDialogs.newSession.native.kind }}</span>
+        <select v-model="kind" class="session-kind" :disabled="agent?.pending">
+          <option value="native">{{ t.sessionDialogs.newSession.native.native }}</option>
+          <option value="terminal">{{ t.sessionDialogs.newSession.native.terminal }}</option>
+        </select>
+      </label>
       <NewAgentOptions v-if="native" ref="agent" :initial-folder="preset?.worktree" />
       <template v-else>
         <button
@@ -335,7 +338,7 @@ function keydown(event: KeyboardEvent): void {
 /* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
-  overflow: auto;
+  overflow: hidden;
 }
 
 .new-session-dialog[open] {
@@ -346,8 +349,9 @@ function keydown(event: KeyboardEvent): void {
 .fields {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  gap: 11px;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
   padding: 14px 16px;
 }
 
