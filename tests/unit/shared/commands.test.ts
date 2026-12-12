@@ -171,6 +171,23 @@ describe('Befehls-Register (technik/140)', () => {
     expect(locked.find(({ id }) => id === 'pane-close')).toMatchObject({ enabled: false })
   })
 
+  it('ein gesperrtes Feld lässt sich nicht verschieben: „Verschieben“ steht da, ist aber aus', () => {
+    const shown = { inPane: true, session: false, shell: false, popup: false, closable: true, maximized: false }
+    const pane = { ...shown, renameBlocked: undefined, stoppable: false, stopping: false }
+    const paneMenu = (locked: boolean) => menuEntries(paneMenuCommands, de, { ...pane, locked }, 'win32')
+    expect(paneMenu(false).find(({ id }) => id === 'pane-move')).toMatchObject({ enabled: true })
+    expect(paneMenu(true).find(({ id }) => id === 'pane-move')).toMatchObject({ enabled: false })
+    // Teilen bleibt: Neben, über und unter einem gesperrten Feld entsteht weiter ein neues.
+    const splits = paneMenu(true).filter(({ id }) => id.startsWith('pane-split-'))
+    expect(splits.map(({ enabled }) => enabled)).toEqual([true, true])
+    const offer = { canInsert: false, canOpenBeside: true, newSession: false, newSessionFiles: 1, canOpenDefault: true }
+    const file = { ...offer, inPane: true, paneLayout: 'free' as const, host: 'win32' as const }
+    const entry = (paneLocked: boolean) =>
+      menuEntries(entryMenuCommands, de, { ...file, paneLocked }, 'win32').find(({ id }) => id === 'entry-move-pane')
+    expect(entry(false)).toMatchObject({ enabled: true })
+    expect(entry(true)).toMatchObject({ enabled: false })
+  })
+
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {
     const ended = menuEntries(
       sessionMenuCommands,

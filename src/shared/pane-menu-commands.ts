@@ -70,6 +70,7 @@ export const paneMenuCommands = {
   'pane-move': {
     title: (m) => m.environment.pane.move.action,
     visible: (s) => s.inPane && s.closable && !s.fixed,
+    enabled: (s) => !s.locked,
     section: 'layout'
   },
   'pane-balance': {
