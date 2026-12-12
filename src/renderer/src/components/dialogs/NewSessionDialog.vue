@@ -175,6 +175,10 @@ function submit(): void {
   )
 }
 
+const terminalFailure = computed(() => (native.value ? undefined : failure.value))
+const showReset = computed(() => !native.value && changed.value)
+const startHint = computed(() => (native.value ? undefined : startup.sessionBlockText))
+
 function keydown(event: KeyboardEvent): void {
   const { matches, start } = isStartShortcut(event, shortcut.modifier)
   if (!matches) return
@@ -214,9 +218,9 @@ function keydown(event: KeyboardEvent): void {
     </header>
     <div class="fields">
       <TicketPreset v-if="preset?.ticket" :ticket="preset.ticket" />
-      <div v-if="failure && !native" class="failure" role="alert">
-        {{ failure.text }}
-        <ErrorDetails :error="failure" />
+      <div v-if="terminalFailure" class="failure" role="alert">
+        {{ terminalFailure.text }}
+        <ErrorDetails :error="terminalFailure" />
       </div>
 
       <!-- Immer: erst Name und Auftrag, dann ein Trenner, dann Modell, Rechte und zuletzt der Startordner. -->
@@ -286,7 +290,7 @@ function keydown(event: KeyboardEvent): void {
     </div>
 
     <div class="actions">
-      <template v-if="changed && !native">
+      <template v-if="showReset">
         <button
           type="button"
           class="button quiet reset"
@@ -301,13 +305,7 @@ function keydown(event: KeyboardEvent): void {
       <button type="button" class="button quiet" @click="$emit('cancel')">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button
-        type="button"
-        class="button primary start"
-        :disabled="startBlocked"
-        :title="native ? undefined : startup.sessionBlockText"
-        @click="submit"
-      >
+      <button type="button" class="button primary start" :disabled="startBlocked" :title="startHint" @click="submit">
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>

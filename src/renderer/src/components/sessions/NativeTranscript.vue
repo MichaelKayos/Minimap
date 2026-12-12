@@ -44,6 +44,18 @@ const answers = computed<Answers>((previous) => {
 })
 const copied = ref<string>()
 const copyFailed = ref(false)
+const displayRows = computed(() =>
+  props.rows.map((row) => {
+    if (row.kind === 'event') return row
+    return {
+      ...row,
+      text: props.texts.get(row.id),
+      html: answers.value.get(row.id)?.html,
+      author: row.kind === 'user' ? t.value.you : props.provider,
+      copyLabel: copied.value === row.id ? t.value.copied : t.value.copy
+    }
+  })
+)
 async function copy(id: string, text: string) {
   copied.value = undefined
   try {
@@ -57,20 +69,20 @@ async function copy(id: string, text: string) {
 <template>
   <div class="column transcript">
     <p v-if="!rows.length && ready" class="empty">{{ t.empty }}</p>
-    <template v-for="row in rows" :key="row.id">
+    <template v-for="row in displayRows" :key="row.id">
       <NativeActivity
         v-if="row.kind === 'event'"
         :event="row.event"
         @review="(sequence, trigger) => $emit('review', sequence, trigger)"
       />
-      <article v-else-if="texts.has(row.id)" :class="row.kind" :aria-label="row.kind === 'user' ? t.you : provider">
-        <MarkdownView v-if="answers.get(row.id)?.html" class="answer" dir="auto" :html="answers.get(row.id)!.html!" />
-        <p v-else dir="auto">{{ texts.get(row.id) }}</p>
+      <article v-else-if="row.text !== undefined" :class="row.kind" :aria-label="row.author">
+        <MarkdownView v-if="row.html" class="answer" dir="auto" :html="row.html" />
+        <p v-else dir="auto">{{ row.text }}</p>
         <div class="tools">
-          <button class="button quiet" type="button" @click="copy(row.id, texts.get(row.id) ?? '')">
-            {{ copied === row.id ? t.copied : t.copy }}
+          <button class="button quiet" type="button" @click="copy(row.id, row.text!)">
+            {{ row.copyLabel }}
           </button>
-          <button class="button quiet" type="button" @click="$emit('quote', texts.get(row.id) ?? '')">
+          <button class="button quiet" type="button" @click="$emit('quote', row.text!)">
             {{ t.reply }}
           </button>
         </div>

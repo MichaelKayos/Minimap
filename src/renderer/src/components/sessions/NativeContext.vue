@@ -26,7 +26,8 @@ const branch = computed(
     worktrees.worktrees.find((item) => item.path === folder.value)?.branch ??
     (folder.value && folder.value === environment.environment?.path ? git.branch : null)
 )
-function summary(config: NativeDraft['options']) {
+function summary(config: NativeDraft['options'] | undefined | null) {
+  if (!config) return t.value.unknown
   return [config.model, config.effort ?? t.value.unknown, t.value.profiles[config.profile]].join(' · ')
 }
 </script>
@@ -52,9 +53,9 @@ function summary(config: NativeDraft['options']) {
       <dt>{{ t.phase }}</dt>
       <dd role="status">{{ messages.status.session[nativeStatus(snapshot)] }}</dd>
       <dt>{{ snapshot.phase === 'active' ? t.current : t.previous }}</dt>
-      <dd>{{ current ? summary(current) : t.unknown }}</dd>
+      <dd>{{ summary(current) }}</dd>
       <dt>{{ t.next }}</dt>
-      <dd>{{ draft.options ? summary(draft.options) : t.unknown }}</dd>
+      <dd>{{ summary(draft.options) }}</dd>
     </dl>
     <h2>{{ t.references }}</h2>
     <p v-if="draft.quote">{{ draft.quote }}</p>
