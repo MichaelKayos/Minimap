@@ -8,6 +8,7 @@ import {
   type NativeEvent,
   type NativeSnapshot
 } from '../../../shared/sessions/native-session'
+import type { NativeReason } from '../../../shared/sessions/native-values'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { nextOptions } from '../sessions/native-options'
 import { api } from '../app/api'
@@ -97,6 +98,7 @@ export function useNativeChat(sessionId: SessionId) {
   const profileRefused = ref(false)
   const busy = ref(false)
   const refused = ref(false)
+  const reason = ref<NativeReason>()
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
   const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
   const canSend = computed(
@@ -147,6 +149,7 @@ export function useNativeChat(sessionId: SessionId) {
           ...(quote ? [{ kind: 'quote' as const, text: quote }] : [])
         ]
       })
+      reason.value = 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       profileRefused.value =
         'reason' in result &&
@@ -170,6 +173,7 @@ export function useNativeChat(sessionId: SessionId) {
     busy.value = true
     try {
       const result = await store.resume(sessionId)
+      reason.value = 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       if ('value' in result) {
         feed.reset(result.value)
@@ -194,6 +198,7 @@ export function useNativeChat(sessionId: SessionId) {
     }
   }
   async function retry() {
+    reason.value = undefined
     refused.value = false
     await feed.sync()
     await loadOptions()
@@ -203,6 +208,7 @@ export function useNativeChat(sessionId: SessionId) {
     draft,
     capabilities,
     profileRefused,
+    reason,
     status,
     rows: feed.rows,
     texts: feed.texts,

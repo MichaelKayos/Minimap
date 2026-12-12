@@ -150,3 +150,12 @@ it('zeigt den unbekannten Ausgang nach Verlust der Verbindung und bewahrt den En
   expect(next.wrapper.get('textarea').element.value).toBe('Entwurf')
   expect(next.wrapper.text()).toContain('Hallo')
 })
+it('zeigt den Kontowechsel beim Fortsetzen und bewahrt den Verlauf', async () => {
+  const ended = v.parse(conversation, { ...initial, snapshot: { ...base, phase: 'ended' } })
+  const { wrapper, api } = await open(ended)
+  api.native.resume.mockResolvedValue({ reason: 'wrong-account' })
+  await wrapper.get('footer button').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('ursprünglichen Konto')
+  expect(api.native.start).not.toHaveBeenCalled()
+})

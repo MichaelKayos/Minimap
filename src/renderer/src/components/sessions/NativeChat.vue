@@ -16,6 +16,7 @@ import NativeDecision from './NativeDecision.vue'
 import NativeContext from './NativeContext.vue'
 import NativeOptions from './NativeOptions.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import NativeRunStatus from './NativeRunStatus.vue'
 import NativeActivity from './NativeActivity.vue'
 import NativeReview from './NativeReview.vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
@@ -31,6 +32,7 @@ const {
   draft,
   capabilities,
   profileRefused,
+  reason,
   status,
   rows,
   texts,
@@ -133,16 +135,17 @@ async function copy(id: string, text: string) {
     <footer>
       <div class="column">
         <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
-        <div v-if="disconnected || refused" class="notice" role="alert">
-          {{ disconnected ? t.error : profileRefused ? messages.nativeOptions.denied : t.refused }}
-          <button type="button" class="button" @click="retry">{{ t.retry }}</button>
-        </div>
+        <NativeRunStatus
+          :snapshot="snapshot"
+          :reason="reason"
+          :busy="busy"
+          :disconnected="disconnected"
+          :refused="refused"
+          :profile-refused="profileRefused"
+          @retry="retry"
+          @resume="resume"
+        />
         <p v-if="copyFailed" role="alert">{{ t.copyFailed }}</p>
-        <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
-          {{ messages.sessionDialogs.resume.resume }}
-        </button>
-        <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>
-        <p v-if="snapshot?.lastRun?.result.kind === 'unknown' && status === 'ended'" role="status">{{ t.lost }}</p>
         <NativeDecision v-if="snapshot?.phase === 'active' && !snapshot.control" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">
@@ -237,7 +240,6 @@ async function copy(id: string, text: string) {
 header,
 .actions,
 .quote,
-.notice,
 .tools {
   display: flex;
   align-items: center;
@@ -336,11 +338,6 @@ footer {
   display: flex;
   margin: 0 auto 6px;
 }
-.notice {
-  color: var(--red);
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
 form {
   padding: 8px;
   border: 1px solid var(--field-line);
@@ -378,8 +375,7 @@ textarea::placeholder,
     flex-basis: 100%;
   }
   .actions,
-  .quote,
-  .notice {
+  .quote {
     flex-wrap: wrap;
     justify-content: flex-end;
   }

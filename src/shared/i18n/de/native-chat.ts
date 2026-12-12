@@ -1,6 +1,10 @@
 export const nativeChat = {
   interrupting: 'Auftrag wird unterbrochen …',
   reconnecting: 'Verbindung wird geprüft …',
+  accountChanged: 'Melde dich zum Fortsetzen mit dem ursprünglichen Konto an.',
+  threadMissing: 'Der Anbieter findet die ursprüngliche Session nicht. Der gespeicherte Verlauf bleibt lesbar.',
+  folderMissing: 'Der ursprüngliche Arbeitsordner fehlt oder wurde ersetzt.',
+  occupied: 'Der Arbeitsordner oder die Session ist gerade belegt.',
   history: 'Gespräch',
   review: {
     title: 'Datei prüfen',

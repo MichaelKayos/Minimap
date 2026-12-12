@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { parse } from 'valibot'
+import { accountId, actionId, threadId } from '@src/shared/sessions/native-values'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
@@ -118,4 +120,59 @@ it('bindet nach Neustart eine freie Session vor der nächsten Eingabe genau einm
   expect(first).toMatchObject({ value: { snapshot: { phase: 'free', lastRun: { result: { kind: 'completed' } } } } })
   expect(second).toEqual({ reason: 'busy' })
   expect(resume).toHaveBeenCalledOnce()
+})
+it.each(['wrong-account', 'missing-folder', 'session-not-found', 'busy'] as const)(
+  'lässt den Verlauf bei %s lesbar und startet nichts',
+  async (reason) => {
+    const { data, sessionId, draft } = await setup()
+    const provider = fakeNativeProvider('complete')
+    const folders = fakeNativeFolders()
+    if (reason === 'wrong-account')
+      provider.connection = async () => ({ state: 'ready', subscription: true, accountId: parse(accountId, 'another') })
+    else if (reason === 'session-not-found') provider.resume = async () => ({ reason })
+    else folders.claim = async () => ({ reason })
+    const start = vi.spyOn(provider, 'start')
+    const registry = createNativeSessions(data, provider, folders)
+    const found = registry.find(root, sessionId)
+    if ('reason' in found) throw Error(found.reason)
+    expect(await found.value.start(draft)).toEqual({ reason })
+    expect(start).not.toHaveBeenCalled()
+    expect(registry.list(root)).toMatchObject({ value: [{ sessionId }] })
+  }
+)
+it('verwirft nach einer Dateiänderung einen Nachweis zum falschen Thread', async () => {
+  const { provider, item, send, sessionId, start, emit } = await setup()
+  const runId = await send()
+  provider.recover = async (snapshot) => ({ value: { ...snapshot, threadId: parse(threadId, 'wrong') } })
+  emit({
+    kind: 'tool',
+    sessionId,
+    runId,
+    sequence: 3,
+    tool: {
+      actionId: parse(actionId, 'write'),
+      action: 'file',
+      target: 'src/a.ts',
+      provenance: 'observed',
+      status: 'completed'
+    }
+  })
+  emit({ kind: 'connection-lost', sessionId, sequence: 4 })
+  await vi.waitFor(() => expect(item.snapshot.phase).toBe('ended'))
+  expect(item.snapshot.lastRun?.result.kind).toBe('unknown')
+  expect(item.entry.conversation.history.at(-1)?.events.at(-2)).toMatchObject({ tool: { target: 'src/a.ts' } })
+  expect(start).toHaveBeenCalledOnce()
+})
+it('hält den letzten bestätigten Stand auch beim erzwungenen Abbau und lässt alte Quellen stumm', async () => {
+  const { data, registry, emit, send, sessionId } = await setup()
+  const runId = await send()
+  emit({ kind: 'text-delta', sessionId, runId, sequence: 3, text: 'angefangen' })
+  registry.dispose()
+  emit({ kind: 'completed', sessionId, runId, sequence: 4 })
+  const found = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
+  if ('reason' in found) throw Error(found.reason)
+  expect(found.value.snapshot.lastRun?.result.kind).toBe('unknown')
+  expect(found.value.entry.conversation.history[0]?.events).toContainEqual(
+    expect.objectContaining({ text: 'angefangen' })
+  )
 })

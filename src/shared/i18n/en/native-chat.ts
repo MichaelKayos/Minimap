@@ -1,6 +1,10 @@
 export const nativeChat = {
   interrupting: 'Interrupting task …',
   reconnecting: 'Checking connection …',
+  accountChanged: 'Sign in with the original account to resume.',
+  threadMissing: 'The provider cannot find the original session. You can still read its saved history.',
+  folderMissing: 'The original working folder is missing or has been replaced.',
+  occupied: 'The working folder or session is currently in use.',
   history: 'Conversation',
   review: {
     title: 'Review file',

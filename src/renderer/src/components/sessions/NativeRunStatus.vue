@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
+import type { NativeReason } from '../../../../shared/sessions/native-values'
+import { useMessages } from '../../composables/use-i18n'
+
+const props = defineProps<{
+  snapshot: NativeSnapshot | undefined
+  reason: NativeReason | undefined
+  busy: boolean
+  disconnected: boolean
+  refused: boolean
+  profileRefused: boolean
+}>()
+const emit = defineEmits<{ resume: []; retry: [] }>()
+const messages = useMessages()
+const t = computed(() => messages.value.nativeChat)
+const problem = computed(() => {
+  const text = t.value
+  if (props.disconnected) return text.error
+  if (!props.refused) return
+  if (props.reason === 'wrong-account' || props.reason === 'signed-out') return text.accountChanged
+  if (props.reason === 'missing-folder') return text.folderMissing
+  if (props.reason === 'session-not-found' || props.reason === 'wrong-session') return text.threadMissing
+  if (props.reason === 'busy') return text.occupied
+  return props.profileRefused ? messages.value.nativeOptions.denied : text.refused
+})
+</script>
+<template>
+  <div v-if="problem" class="notice" role="alert">
+    {{ problem }}
+    <button type="button" class="button" @click="emit('retry')">{{ t.retry }}</button>
+  </div>
+  <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>
+  <template v-if="snapshot?.phase === 'ended'">
+    <p v-if="snapshot.lastRun?.result.kind === 'unknown'" role="status">{{ t.lost }}</p>
+    <button class="button resume" type="button" :disabled="busy" @click="emit('resume')">
+      {{ messages.sessionDialogs.resume.resume }}
+    </button>
+  </template>
+</template>
+<style scoped>
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--red);
+}
+p {
+  color: var(--muted);
+  margin: 4px 0;
+}
+</style>
