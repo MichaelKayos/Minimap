@@ -8,7 +8,7 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AppData } from '../ports/app-data'
 import { nativeOverview } from './native-overview'
-import { NativeConversation } from './native-conversation'
+import { createNativeConversation, type NativeConversation } from './native-conversation'
 import { nativeStore, saveNative, type NativeEntry } from './native-store'
 
 type Current = NativeEntry['conversation']
@@ -60,7 +60,7 @@ export function createNativeSessions(
     for (const entry of read.value)
       value.set(
         entry.conversation.snapshot.sessionId,
-        new NativeConversation(restored(entry), provider, save, folders, overview.changed, files)
+        createNativeConversation(restored(entry), provider, save, folders, overview.changed, files)
       )
     loaded = { value }
     return loaded
@@ -117,7 +117,7 @@ export function createNativeSessions(
       return { reason: 'wrong-session' }
     }
     const conversation: Current = { snapshot, history: [] }
-    const item = new NativeConversation(
+    const item = createNativeConversation(
       { kind: 'native', environment: root, cwd, folder, conversation, lastActivity: Date.now() },
       provider,
       save,
@@ -137,11 +137,36 @@ export function createNativeSessions(
     return { value: conversation }
   }
 
+  function active(root?: AbsolutePath) {
+    if (!loaded || 'reason' in loaded) return []
+    return [...loaded.value.values()].filter((item) => item.running() && (!root || root === item.entry.environment))
+  }
+  function runningCount(root?: AbsolutePath) {
+    return active(root).length
+  }
+  async function stop(root?: AbsolutePath) {
+    await Promise.allSettled(active(root).map((item) => item.stop()))
+  }
+  function shutdown() {
+    if (runningCount()) return stop()
+  }
   function dispose() {
     if (timer) save()
     disposed = true
     if (loaded && 'value' in loaded) for (const item of loaded.value.values()) item.dispose()
   }
-  return { overview, provider, list, find, open, dispose, folders: folders.list }
+  return {
+    name: 'native.stop',
+    shutdown,
+    stop,
+    runningCount,
+    overview,
+    provider,
+    list,
+    find,
+    open,
+    dispose,
+    folders: folders.list
+  }
 }
 export type NativeSessions = ReturnType<typeof createNativeSessions>

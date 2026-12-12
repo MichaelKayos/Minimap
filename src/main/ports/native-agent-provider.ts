@@ -26,6 +26,8 @@ export interface NativeAgentProvider {
   skills?(sessionId: SessionId): Promise<NativeReply<string[]>>
   capabilities(): Promise<NativeReply<NativeCapabilities>>
   open(input: NativeOpen, emit: Emit): Promise<NativeReply<NativeSnapshot>>
+  /** Nur zum Nachweis des noch lebenden Laufs. Sendet keinen neuen Auftrag. */
+  recover?(state: Extract<NativeSnapshot, { phase: 'active' }>, emit: Emit): Promise<NativeReply<NativeSnapshot>>
   resume(input: NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>>
   start(input: NativeStart): Acknowledgement
   interrupt(input: NativeInterrupt): Acknowledgement

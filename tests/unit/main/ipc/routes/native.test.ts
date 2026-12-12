@@ -118,7 +118,8 @@ describe('Native Sessions am Router', () => {
     const interrupt = vi.spyOn(provider, 'interrupt')
     await call(native.interrupt, { sessionId, runId: started.value.snapshot.runId }, a)
     expect(interrupt).toHaveBeenCalledOnce()
-    expect(a.send).toHaveBeenCalledTimes(1)
+    expect(a.send).toHaveBeenCalledWith('native.resynced', expect.objectContaining({ control: 'interrupting' }))
+    expect(a.send).toHaveBeenCalledTimes(2)
     expect(b.send).toHaveBeenCalledTimes(2)
     expect(await call(native.replay, { sessionId, after: 3 }, a)).toEqual({ value: { events: [] } })
     expect(await call(native.replay, { sessionId, after: 4 }, a)).toMatchObject({

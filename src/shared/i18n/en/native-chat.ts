@@ -1,4 +1,6 @@
 export const nativeChat = {
+  interrupting: 'Interrupting task …',
+  reconnecting: 'Checking connection …',
   history: 'Conversation',
   review: {
     title: 'Review file',

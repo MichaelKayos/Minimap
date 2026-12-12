@@ -25,305 +25,374 @@ function display(event: NativeEvent): NativeEvent {
   return { ...event, tool: { ...tool, output: { text, truncated: output.truncated || text !== output.text } } }
 }
 
-export class NativeConversation {
-  private readonly listeners = new Set<Listener>()
-  private readonly buffer: NativeEvent[] = []
-  private readonly answering = new Set<string>()
-  private starting = false
-  private expected: NativeInterrupt['runId'] | undefined
-  private attached = false
-  private binding = false
+import { approvalAllowed, bounded, checkedAnswer, recoverActive, sameThread } from './native-recovery'
 
-  readonly entry: NativeEntry
-  private readonly provider: NativeAgentProvider
-  private readonly save: Save
-
-  private readonly contextFiles: ContextFiles | undefined
-  private readonly folders: NativeFolders
-  private lease: Disposable | undefined
-  private readonly inspection: ReturnType<typeof createReview>
-  private readonly changed: (root: NativeEntry['environment']) => void
-  constructor(
-    entry: NativeEntry,
-    provider: NativeAgentProvider,
-    save: Save,
-    folders: NativeFolders,
-    changed: (root: NativeEntry['environment']) => void,
-    contextFiles?: ContextFiles
-  ) {
-    this.contextFiles = contextFiles
-    this.inspection = createReview(entry.cwd, contextFiles)
-    for (const turn of entry.conversation.history) for (const event of turn.events) this.inspection.note(event)
-    this.changed = changed
-    this.folders = folders
-    this.entry = entry
-    this.provider = provider
-    this.save = save
+export type NativeConversation = ReturnType<typeof createNativeConversation>
+export function createNativeConversation(
+  entry: NativeEntry,
+  provider: NativeAgentProvider,
+  save: Save,
+  folders: NativeFolders,
+  changed: (root: NativeEntry['environment']) => void,
+  contextFiles?: ContextFiles
+) {
+  const listeners = new Set<Listener>()
+  const resets = new Set<(state: NativeSnapshot) => void>()
+  const buffer: NativeEvent[] = []
+  const answering = new Set<string>()
+  const inspection = createReview(entry.cwd, contextFiles)
+  for (const turn of entry.conversation.history) for (const event of turn.events) inspection.note(event)
+  let starting = false
+  let expected: NativeInterrupt['runId'] | undefined
+  let attached = false
+  let binding = false
+  let lease: Disposable | undefined
+  let generation = 0
+  let closing = false
+  let finished: (() => void) | undefined
+  const current = () => entry.conversation.snapshot
+  function subscribe(listener: Listener, reset?: (state: NativeSnapshot) => void) {
+    listeners.add(listener)
+    if (reset) resets.add(reset)
+    return {
+      dispose() {
+        listeners.delete(listener)
+        if (reset) resets.delete(reset)
+      }
+    }
   }
-  get snapshot() {
-    return this.entry.conversation.snapshot
+  function refresh(snapshot: NativeSnapshot) {
+    entry.conversation.snapshot = snapshot
+    for (const listener of resets) listener(snapshot)
   }
-
-  subscribe(listener: Listener) {
-    this.listeners.add(listener)
-    return { dispose: () => void this.listeners.delete(listener) }
-  }
-
-  replay(after: number) {
-    const events = this.buffer.filter((event) => event.sequence > after)
-    if (this.snapshot.sequence - after !== events.length) return this.entry.conversation
+  function replay(after: number) {
+    const events = buffer.filter((event) => event.sequence > after)
+    if (entry.conversation.snapshot.sequence - after !== events.length) return entry.conversation
     return { events }
   }
 
-  private advance(event: NativeEvent, next: NativeSnapshot) {
-    this.entry.conversation.snapshot = next
-    const turn = this.entry.conversation.history.at(-1)
+  function advance(event: NativeEvent, next: NativeSnapshot) {
+    entry.conversation.snapshot = next
+    const turn = entry.conversation.history.at(-1)
     turn?.events.push(display(event))
-    this.inspection.note(event)
-    this.buffer.push(event)
-    if (this.buffer.length > bufferSize) this.buffer.shift()
-    if (next.phase === 'ended') this.attached = false
-    if (next.phase !== 'active') this.release()
-    if (event.kind !== 'text-delta') this.entry.lastActivity = Date.now()
-    this.save(event.kind === 'text-delta')
-    if (event.kind !== 'text-delta') this.changed(this.entry.environment)
-    for (const listener of this.listeners) listener(event)
+    inspection.note(event)
+    buffer.push(event)
+    if (buffer.length > bufferSize) buffer.shift()
+    if (next.phase === 'ended') attached = false
+    if (next.phase !== 'active') release()
+    if (event.kind !== 'text-delta') entry.lastActivity = Date.now()
+    save(event.kind === 'text-delta')
+    if (event.kind !== 'text-delta') changed(entry.environment)
+    for (const listener of listeners) listener(event)
   }
 
-  receive = (event: NativeEvent): void => {
-    if (!this.attached) return
-    if (event.kind === 'started' && event.runId !== this.expected) return
-    const next = applyNativeEvent(this.snapshot, event)
-    if ('reason' in next) {
-      if (next.reason === 'gap') this.lost()
+  function lost() {
+    const state = current()
+    const event = { kind: 'connection-lost' as const, sessionId: state.sessionId, sequence: state.sequence + 1 }
+    const next = applyNativeEvent(state, event)
+    if (!('reason' in next)) advance(event, next)
+  }
+
+  async function reconnect(before: Extract<NativeSnapshot, { phase: 'active' }>) {
+    const version = ++generation
+    refresh({ ...before, control: 'reconnecting', pending: [] })
+    const restored = await recoverActive(provider, before, (event) => receive(event, version))
+    if (version !== generation || !attached) return
+    if (!restored) {
+      lost()
       return
     }
-    this.advance(event, next)
+    answering.clear()
+    refresh(restored)
+    changed(entry.environment)
   }
 
-  private lost() {
-    const { sessionId, sequence } = this.snapshot
-    this.receive({ kind: 'connection-lost', sessionId, sequence: sequence + 1 })
+  function receive(event: NativeEvent, source = 0): void {
+    if (!attached || source !== generation) return
+    const state = current()
+    if (event.kind === 'started' && event.runId !== expected) return
+    if ('runId' in event && state.phase === 'active' && event.runId !== state.runId) return
+    if (state.phase === 'active' && state.control === 'reconnecting') return
+    const next = applyNativeEvent(state, event)
+    if ('reason' in next) {
+      if (next.reason === 'gap') lost()
+      return
+    }
+    if (
+      state.phase === 'active' &&
+      event.kind === 'connection-lost' &&
+      provider.recover &&
+      !state.control &&
+      !closing
+    ) {
+      void reconnect(state)
+      return
+    }
+    if (state.phase === 'active' && state.control === 'interrupting' && event.kind === 'completed') {
+      lost()
+      return
+    }
+    advance(event, next)
+  }
+  function attach(snapshot: NativeSnapshot) {
+    attached = true
+    entry.conversation.snapshot = snapshot
+    buffer.length = 0
   }
 
-  attach(snapshot: NativeSnapshot) {
-    this.attached = true
-    this.entry.conversation.snapshot = snapshot
-    this.buffer.length = 0
+  function release() {
+    finished?.()
+    finished = undefined
+    expected = undefined
+    lease?.dispose()
+    lease = undefined
+    answering.clear()
   }
-
-  private release() {
-    this.expected = undefined
-    this.lease?.dispose()
-    this.lease = undefined
-    this.answering.clear()
-  }
-  private async claim(writer: boolean): Promise<NativeReply<Disposable>> {
-    const { environment, folder, cwd } = this.entry
-    const claim = await this.folders.claim(environment, folder, writer)
+  async function claim(writer: boolean): Promise<NativeReply<Disposable>> {
+    const { environment, folder, cwd } = entry
+    const claim = await folders.claim(environment, folder, writer)
     if ('reason' in claim) return claim
     if (claim.value.path === cwd) return claim
     claim.value.dispose()
     return { reason: 'missing-folder' }
   }
-  async files() {
-    const lease = await this.claim(false)
+  async function files() {
+    const lease = await claim(false)
     if ('reason' in lease) return lease
     try {
-      return await workspaceFiles(this.entry.cwd, this.contextFiles)
+      return await workspaceFiles(entry.cwd, contextFiles)
     } finally {
       lease.value.dispose()
     }
   }
-  async skills(): Promise<NativeReply<string[]>> {
-    if (!this.attached || !this.provider.skills) return { reason: 'unsupported' }
-    const lease = await this.claim(false)
+  async function skills(): Promise<NativeReply<string[]>> {
+    if (!attached || !provider.skills) return { reason: 'unsupported' }
+    const lease = await claim(false)
     if ('reason' in lease) return lease
     try {
-      return await this.provider.skills(this.snapshot.sessionId)
+      return await provider.skills(entry.conversation.snapshot.sessionId)
     } finally {
       lease.value.dispose()
     }
   }
-  async review(sequence: number) {
-    const event = this.entry.conversation.history
-      .flatMap((turn) => turn.events)
-      .find((item) => item.sequence === sequence)
+  async function review(sequence: number) {
+    const event = entry.conversation.history.flatMap((turn) => turn.events).find((item) => item.sequence === sequence)
     if (!event) return { reason: 'missing' } as const
-    const lease = await this.claim(false)
+    const lease = await claim(false)
     if ('reason' in lease) return lease
     try {
-      return await this.inspection.read(event)
+      return await inspection.read(event)
     } finally {
       lease.value.dispose()
     }
   }
 
-  async resume(): Promise<NativeReply<Conversation>> {
-    if (this.binding) return { reason: 'busy' }
-    this.binding = true
-    const lease = await this.claim(false)
+  async function reconnectThread(): Promise<NativeReply<Conversation>> {
+    const before = current()
+    const { providerId, accountId, threadId, sessionId, sequence, lastRun } = before
+    if (providerId !== provider.id) return { reason: 'unsupported' }
+    const access = await provider.connection()
+    if (access.state !== 'ready') return { reason: access.reason }
+    if (accountId !== access.accountId) return { reason: 'wrong-account' }
+    const version = ++generation
+    const reply = await provider.resume(
+      { accountId, threadId, sessionId, sequence, lastRun, cwd: entry.cwd },
+      (event) => receive(event, version)
+    )
+    if ('reason' in reply) return reply
+    if (version !== generation || !sameThread(before, reply.value) || reply.value.phase !== 'free') {
+      await provider.close(sessionId)
+      return { reason: 'wrong-session' }
+    }
+    attach(reply.value)
+    refresh(reply.value)
+    changed(entry.environment)
+    return persist()
+  }
+  async function resume(): Promise<NativeReply<Conversation>> {
+    if (binding || closing) return { reason: 'busy' }
+    binding = true
+    const checked = await claim(false)
     try {
-      if ('reason' in lease) return lease
-      if (this.attached) return { value: this.entry.conversation }
-      const { providerId, accountId, threadId, sessionId, sequence, lastRun } = this.snapshot
-      if (providerId !== this.provider.id) return { reason: 'unsupported' }
-      const access = await this.provider.connection()
-      if (access.state !== 'ready') return { reason: access.reason }
-      if (accountId !== access.accountId) return { reason: 'wrong-account' }
-      const reply = await this.provider.resume(
-        { accountId, threadId, sessionId, sequence, lastRun, cwd: this.entry.cwd },
-        this.receive
-      )
-      if ('reason' in reply) return reply
-      const state = reply.value
-      if (
-        state.sessionId !== sessionId ||
-        state.threadId !== threadId ||
-        state.accountId !== accountId ||
-        state.providerId !== providerId ||
-        state.sequence < sequence
-      )
-        return { reason: 'wrong-session' }
-      this.attach(state)
-      this.changed(this.entry.environment)
-      return this.saved()
+      if ('reason' in checked) return checked
+      if (attached) return { value: entry.conversation }
+      return await reconnectThread()
     } finally {
-      if ('value' in lease) lease.value.dispose()
-      this.binding = false
+      if ('value' in checked) checked.value.dispose()
+      binding = false
     }
   }
-
-  private saved(): NativeReply<Conversation> {
-    const saved = this.save()
-    return 'reason' in saved ? saved : { value: this.entry.conversation }
+  function persist(): NativeReply<Conversation> {
+    const result = save()
+    return 'reason' in result ? result : { value: entry.conversation }
+  }
+  function running() {
+    return starting || !!expected || current().phase === 'active'
   }
 
-  async start(draft: NativeDraft): Promise<NativeReply<Conversation>> {
-    const { sessionId, commandId, prompt, options, references } = draft
-    const { history } = this.entry.conversation
-    if (history.some((turn) => turn.commandId === commandId)) return { value: this.entry.conversation }
-    if (this.starting || this.expected || this.binding || this.snapshot.phase === 'active') return { reason: 'busy' }
-    if (!this.attached || this.snapshot.phase !== 'free') return { reason: 'connection-lost' }
-
-    // Vor Anbieteraufruf und erstem await gehört der Platz bereits diesem Auftrag.
-    this.starting = true
+  async function start(draft: NativeDraft): Promise<NativeReply<Conversation>> {
+    const { history } = entry.conversation
+    if (history.some((turn) => turn.commandId === draft.commandId)) return { value: entry.conversation }
+    if (running() || binding || closing) return { reason: 'busy' }
+    if (current().phase !== 'free') return { reason: 'connection-lost' }
+    // Die Reservierung beginnt vor der ersten Prüfung der Laufzeit.
+    starting = true
     try {
-      if (options.profile === 'approval') {
-        const data = await this.provider.capabilities()
-        if ('reason' in data) return data
-        const { profiles, features } = data.value
-        if (
-          !profiles.includes('approval') ||
-          features.sandbox !== 'confirmed' ||
-          features['file-approval'] !== 'confirmed' ||
-          features['command-approval'] !== 'confirmed'
-        )
-          return { reason: 'unsupported' }
+      if (!attached) {
+        const result = await resume()
+        if ('reason' in result) return result
       }
-      const lease = await this.claim(options.profile === 'approval')
-      if ('reason' in lease) return lease
-      this.lease = lease.value
-      const context = await prepareContext(
-        this.provider,
-        this.entry.cwd,
-        this.contextFiles,
-        draft,
-        this.inspection.valid
-      )
-      if ('reason' in context) {
-        this.release()
-        return context
+      if (draft.options.profile === 'approval') {
+        const result = await approvalAllowed(provider)
+        if ('reason' in result) return result
       }
-      if (!this.attached) {
-        this.release()
-        return { reason: 'connection-lost' }
-      }
-      this.expected = parse(runId, randomUUID())
-      history.push({ commandId, prompt, references, events: [] })
-      const saved = this.save()
-      if ('reason' in saved) {
-        history.pop()
-        this.release()
-        return saved
-      }
-      const result = await this.provider.start({
-        sessionId,
-        runId: this.expected,
-        config: { ...options, cwd: this.entry.cwd },
-        prompt,
-        references,
-        ...(context.value.length ? { contents: context.value } : {})
-      })
-      if ('reason' in result) {
-        if (this.snapshot.phase === 'free') this.release()
-        return result
-      }
-      return this.saved()
+      const checked = await claim(draft.options.profile === 'approval')
+      if ('reason' in checked) return checked
+      lease = checked.value
+      return await send(draft)
     } finally {
-      this.starting = false
+      starting = false
     }
   }
-
-  interrupt(input: NativeInterrupt): Promise<NativeReply<true>> | NativeReply<true> {
-    const state = this.snapshot
+  async function send(draft: NativeDraft): Promise<NativeReply<Conversation>> {
+    const { commandId, sessionId, options, references, prompt } = draft
+    const { history } = entry.conversation
+    const context = await prepareContext(provider, entry.cwd, contextFiles, draft, inspection.valid)
+    if ('reason' in context) {
+      release()
+      return context
+    }
+    if (!attached || closing) {
+      release()
+      return { reason: 'connection-lost' }
+    }
+    expected = parse(runId, randomUUID())
+    history.push({ commandId, prompt, references, events: [] })
+    const saved = save()
+    if ('reason' in saved) {
+      history.pop()
+      release()
+      return saved
+    }
+    const result = await provider.start({
+      sessionId,
+      runId: expected,
+      config: { ...options, cwd: entry.cwd },
+      prompt,
+      references,
+      ...(context.value.length ? { contents: context.value } : {})
+    })
+    if ('reason' in result) {
+      if (current().phase === 'free') release()
+      return result
+    }
+    return persist()
+  }
+  async function interrupt(input: NativeInterrupt): Promise<NativeReply<true>> {
+    const state = current()
     if (state.phase !== 'active' || input.runId !== state.runId) return { reason: 'wrong-run' }
-    return this.provider.interrupt(input)
+    if (state.control) return { reason: 'busy' }
+    refresh({ ...state, control: 'interrupting' })
+    const result = await provider.interrupt(input)
+    const latest = current()
+    if ('reason' in result && latest.phase === 'active' && latest.runId === state.runId) {
+      if (result.reason === 'connection-lost') lost()
+      else refresh({ ...latest, control: undefined })
+    }
+    return result
   }
 
-  async answer(input: NativeAnswer): Promise<NativeReply<true>> {
-    const state = this.snapshot
-    if (state.phase !== 'active' || input.runId !== state.runId) return { reason: 'wrong-run' }
-    const pending = state.pending.find((item) => item.requestId === input.requestId)
-    if (!pending || pending.actionId !== input.actionId || pending.subject !== input.subject)
-      return { reason: 'wrong-request' }
-    if (pending.deadline !== undefined && pending.deadline <= Date.now()) return { reason: 'expired' }
-    if (input.decision === 'reply' && pending.choices && !pending.choices.includes(input.text))
-      return { reason: 'invalid-input' }
-    if (input.decision === 'approve' && (state.config.profile !== 'approval' || pending.kind === 'question'))
-      return { reason: 'unsupported' }
-    if (input.decision === 'reply' && pending.kind !== 'question') return { reason: 'unsupported' }
-    if (this.answering.has(input.requestId)) return { reason: 'busy' }
-    this.answering.add(input.requestId)
+  async function answer(input: NativeAnswer): Promise<NativeReply<true>> {
+    const checked = checkedAnswer(current(), input)
+    if ('reason' in checked) return checked
+    const pending = checked.value
+    if (answering.has(input.requestId)) return { reason: 'busy' }
+    answering.add(input.requestId)
     // Auch nach der RPC-Antwort bis zum bestätigten Ende nicht wiederholen.
     if (input.decision === 'approve') {
-      const claim = await this.claim(false)
-      if ('reason' in claim) {
-        this.answering.delete(input.requestId)
-        return claim
+      const checkedFolder = await claim(false)
+      if ('reason' in checkedFolder) {
+        answering.delete(input.requestId)
+        return checkedFolder
       }
       try {
-        if (pending.kind === 'file') await this.inspection.before(input.runId, input.actionId)
+        if (pending.kind === 'file') await inspection.before(input.runId, input.actionId)
       } finally {
-        claim.value.dispose()
+        checkedFolder.value.dispose()
       }
-      const latest = this.snapshot
-      if (latest.phase !== 'active' || latest.runId !== input.runId || !latest.pending.includes(pending)) {
-        this.answering.delete(input.requestId)
+      const latest = entry.conversation.snapshot
+      if (
+        latest.phase !== 'active' ||
+        latest.control ||
+        latest.runId !== input.runId ||
+        !latest.pending.includes(pending)
+      ) {
+        answering.delete(input.requestId)
         return { reason: 'wrong-request' }
       }
     }
-    return this.provider.answer(input)
+    return provider.answer(input)
   }
 
-  async close(): Promise<NativeReply<true>> {
-    if (this.starting || this.expected || this.binding || this.snapshot.phase === 'active') return { reason: 'busy' }
-    if (!this.attached) return { reason: 'connection-lost' }
-    this.binding = true
+  async function close(): Promise<NativeReply<true>> {
+    if (starting || expected || binding || entry.conversation.snapshot.phase === 'active') return { reason: 'busy' }
+    if (!attached) return { reason: 'connection-lost' }
+    binding = true
     try {
-      const { sessionId } = this.snapshot
-      const result = await this.provider.close(sessionId)
-      if ('value' in result && this.attached)
-        this.receive({ kind: 'closed', sessionId, sequence: this.snapshot.sequence + 1 })
+      const { sessionId } = entry.conversation.snapshot
+      const result = await provider.close(sessionId)
+      if ('value' in result && attached)
+        receive({ kind: 'closed', sessionId, sequence: current().sequence + 1 }, generation)
       return result
     } finally {
-      this.binding = false
+      binding = false
     }
   }
 
-  dispose() {
-    this.release()
-    this.listeners.clear()
-    this.attached = false
+  async function stop() {
+    closing = true
+    const state = current()
+    if (state.phase === 'active') {
+      const end = new Promise<void>((resolve) => {
+        finished = resolve
+      })
+      if (!state.control) void interrupt({ sessionId: state.sessionId, runId: state.runId }).catch(() => lost())
+      await bounded(end)
+    }
+    if (running()) {
+      generation++
+      lost()
+      await bounded(provider.close(state.sessionId))
+    }
+    closing = false
+  }
+  function dispose() {
+    generation++
+    closing = true
+    release()
+    listeners.clear()
+    resets.clear()
+    attached = false
+  }
+  return {
+    entry,
+    get snapshot() {
+      return current()
+    },
+    attach,
+    receive,
+    subscribe,
+    replay,
+    review,
+    skills,
+    files,
+    start,
+    resume,
+    answer,
+    interrupt,
+    close,
+    dispose,
+    running,
+    stop
   }
 }

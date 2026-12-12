@@ -141,7 +141,9 @@ async function copy(id: string, text: string) {
         <button v-if="status === 'ended'" class="button" type="button" :disabled="busy" @click="resume">
           {{ messages.sessionDialogs.resume.resume }}
         </button>
-        <NativeDecision v-if="snapshot?.phase === 'active'" :snapshot="snapshot" />
+        <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>
+        <p v-if="snapshot?.lastRun?.result.kind === 'unknown' && status === 'ended'" role="status">{{ t.lost }}</p>
+        <NativeDecision v-if="snapshot?.phase === 'active' && !snapshot.control" :snapshot="snapshot" />
         <form v-if="status !== 'ended'" @submit.prevent="submit">
           <div v-if="draft.quote" class="quote">
             <span class="truncate">{{ draft.quote }}</span>
@@ -170,7 +172,7 @@ async function copy(id: string, text: string) {
               v-if="snapshot?.phase === 'active'"
               type="button"
               class="button interrupt"
-              :disabled="busy"
+              :disabled="busy || !!snapshot.control"
               @click="interrupt"
             >
               {{ t.interrupt }}

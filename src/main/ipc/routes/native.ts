@@ -76,9 +76,14 @@ export function routeNative(
     if (!listeners.has(sessionId))
       listeners.set(
         sessionId,
-        item.subscribe((event) => {
-          if (scope.alive && rootOf(page) === item.entry.environment) publish(page, native.updated, event)
-        })
+        item.subscribe(
+          (event) => {
+            if (scope.alive && rootOf(page) === item.entry.environment) publish(page, native.updated, event)
+          },
+          (state) => {
+            if (scope.alive && rootOf(page) === item.entry.environment) publish(page, native.resynced, state)
+          }
+        )
       )
   }
 
