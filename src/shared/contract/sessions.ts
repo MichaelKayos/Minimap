@@ -34,6 +34,7 @@ const menuEntries = schemaOf<SessionMenuEntry[]>()(
   )
 )
 
+const uuid = v.pipe(v.string(), v.uuid())
 const status = v.picklist(sessionStatuses)
 
 const session = schemaOf<Session>()(
@@ -67,7 +68,7 @@ const session = schemaOf<Session>()(
         )
       )
     }),
-    v.check((item) => item.kind !== 'native' || v.is(v.pipe(v.string(), v.uuid()), item.id))
+    v.check((item) => item.kind !== 'native' || v.is(uuid, item.id))
   )
 )
 

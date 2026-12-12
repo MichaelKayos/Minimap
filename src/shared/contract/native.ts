@@ -14,7 +14,17 @@ function reply<S extends v.GenericSchema>(value: S) {
   return v.union([v.strictObject({ value }), v.strictObject({ reason: nativeReason })])
 }
 
-const events = v.array(nativeEvent)
+const events = v.pipe(
+  v.array(nativeEvent),
+  v.check((items) =>
+    items.every((item, index) => {
+      const previous = items[index - 1]
+      return (
+        previous === undefined || (item.sessionId === previous.sessionId && item.sequence === previous.sequence + 1)
+      )
+    })
+  )
+)
 const history = v.array(v.strictObject({ commandId: identifier, prompt: nativeMessage.prompt, events }))
 export const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
 const current = reply(conversation)
