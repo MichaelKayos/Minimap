@@ -6,7 +6,7 @@
 import { fileProblemMessage } from '../errors/readable-error'
 import type { Messages } from '../../../shared/i18n'
 import { nextNumber } from '../../../shared/workflow/board'
-import { folderSlug } from '../../../shared/workflow/markdown'
+import { folderSlug } from '../../../shared/workflow/new-markdown'
 import type { CreateResult, TicketImage } from '../../../shared/workflow/model'
 
 /** Ein Bild für die Anfrage: die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer. */

@@ -5,7 +5,7 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { useTerminalTypeahead } from '../composables/use-terminal-typeahead'
+import { useTerminalBuilds } from '../composables/use-terminal-builds'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { useSessionWindowFocus } from './session-window-focus'
@@ -89,13 +89,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * fehlt sie.
    */
   const newSession = shallowRef<NewSessionState>()
-  /**
-   * Nach der ID der Session ihr Aufbau bis zum ersten ruhigen Bild. Das
-   * Terminal trägt ihn ein, solange es lebt (`start-steps.ts`).
-   */
-  const builds = shallowReactive(new Map<SessionId, steps.Build>())
-  /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
-  const attempts = shallowReactive(new Map<SessionId, number>())
   /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
   const movedTo = new Map<SessionId, SessionId>()
 
@@ -126,6 +119,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * verlässt oder die Session nicht mehr hier läuft.
    */
   const failed = new Set<SessionId>()
+  /** Aufbau, vorab Getipptes und Versuche je Terminal; „Erneut versuchen“ verwirft die Meldung. */
+  const { builds, attempts, typeAhead, typeEarly, buildStarted, buildProgress, takeTyped, buildEnded, retryAttach } =
+    useTerminalBuilds(newSession, (sessionId) => failed.delete(sessionId))
   /** Sessions, die gerade fortgesetzt werden. */
   const resuming = shallowReactive(new Set<SessionId>())
   /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (technik/164). */
@@ -502,94 +498,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function showStopped(sessionId: SessionId): void {
     readIn(view.paneOfTerminal(sessionId), sessionId)
     remove(sessionId)
-  }
-
-  /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
-  function changeTyped(sessionId: SessionId | undefined, change: (typed: string) => string): void {
-    if (sessionId === undefined) changeNewTyped(change)
-    else changeBuildTyped(sessionId, change)
-  }
-
-  function changeNewTyped(change: (typed: string) => string): void {
-    const state = newSession.value
-    if (!state || state.failure) return
-    const typed = change(state.build.typed)
-    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
-  }
-
-  function changeBuildTyped(sessionId: SessionId, change: (typed: string) => string): void {
-    const build = builds.get(sessionId)
-    if (!build || build.failure !== undefined) return
-    const typed = change(build.typed)
-    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
-  }
-
-  const typeAhead = useTerminalTypeahead(
-    () => newSession.value?.requestId,
-    (sessionId) => attempts.get(sessionId),
-    changeTyped
-  )
-
-  /**
-   * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten
-   * des Terminals gibt es zurück, sie gehen gleich an die Session.
-   */
-  function typeEarly(sessionId: SessionId, data: string, shown: boolean): string | undefined {
-    const build = builds.get(sessionId)
-    if (!build) return data
-    const { typed, send } = steps.routeInput(shown, build.typed, data)
-    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
-    return send
-  }
-
-  /** Das Terminal beginnt: ohne Aufbau vom Start sind es nur seine beiden Schritte. */
-  function buildStarted(sessionId: SessionId): void {
-    if (!builds.has(sessionId)) builds.set(sessionId, steps.attachBuild(performance.now()))
-  }
-
-  /**
-   * Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht,
-   * gescheitert. Nur das Terminal des laufenden Versuchs: Das eines älteren
-   * endet womöglich erst nach `retryAttach` und träfe sonst den neuen Aufbau.
-   */
-  function buildProgress(
-    sessionId: SessionId,
-    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string },
-    attempt: number
-  ): void {
-    const build = builds.get(sessionId)
-    if (!build || (attempts.get(sessionId) ?? 0) !== attempt) return
-    const now = performance.now()
-    if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
-    // Weckt `claude` die Session, ist der Dienst schon da.
-    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true, service: false })
-    else if (event === 'service') builds.set(sessionId, { ...build, service: true })
-    // Die Session ist an der Reihe: Erst jetzt läuft die Uhr von „Terminal wird verbunden“ (T15).
-    else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
-    else if (event === 'settled') {
-      builds.set(sessionId, steps.finish(build, now))
-    } else builds.set(sessionId, steps.fail(build, event.failure, now))
-  }
-
-  /** Was vor dem ersten Bild getippt wurde, einmal. */
-  function takeTyped(sessionId: SessionId): string {
-    const build = builds.get(sessionId)
-    if (!build?.typed) return ''
-    builds.set(sessionId, { ...build, typed: '' })
-    return build.typed
-  }
-
-  /** Das Terminal ist weg: Sein Aufbau gilt nicht mehr. */
-  function buildEnded(sessionId: SessionId, attempt: number): void {
-    // Das Terminal eines älteren Versuchs geht erst, wenn der neue schon da ist (T2).
-    if ((attempts.get(sessionId) ?? 0) === attempt) builds.delete(sessionId)
-  }
-
-  /** „Erneut versuchen“ am Terminal: Es entsteht neu und verbindet sich noch einmal. */
-  function retryAttach(sessionId: SessionId): void {
-    failed.delete(sessionId)
-    builds.set(sessionId, steps.attachBuild(performance.now()))
-    attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
   }
 
   /**

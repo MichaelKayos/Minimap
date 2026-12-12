@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { imageTypeOfPath, sniffImageType, ticketImageName, ticketImageProblem } from '@src/shared/workflow/images'
+import {
+  imageTypeOfPath,
+  markdownImages,
+  sniffImageType,
+  ticketAssetPath,
+  ticketImageName,
+  ticketImageProblem
+} from '@src/shared/workflow/images'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES } from '@src/shared/workflow/model'
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])
@@ -27,5 +34,31 @@ describe('Bilder am Bug (workflow-board/42)', () => {
     expect(ticketImageName('03', 'knopf-fehlt', 2, 'image/jpeg')).toBe('03-knopf-fehlt-2.jpg')
     expect(imageTypeOfPath('a/B.JPEG')).toBe('image/jpeg')
     expect(imageTypeOfPath('a/b.svg')).toBeUndefined()
+  })
+})
+
+describe('Bilder in Tickets (workflow-board/42)', () => {
+  it('findet Markdown-Bilder, nicht in Code-Blöcken', () => {
+    expect(
+      markdownImages(
+        'Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'
+      )
+    ).toEqual([
+      { alt: 'Screenshot 1', src: 'assets/03-x-1.png' },
+      { alt: '', src: 'assets/mit leer.png' }
+    ])
+  })
+
+  it.each([
+    ['assets/03-x-1.png', '.scratch/f/issues/assets/03-x-1.png'],
+    ['./assets/a%20b.png', '.scratch/f/issues/assets/a b.png'],
+    ['../../../docs/bild.png', 'docs/bild.png'],
+    ['../../../../draussen.png', undefined],
+    ['/etc/bild.png', undefined],
+    ['https://example.com/a.png', undefined],
+    ['data:image/png;base64,AAAA', undefined],
+    ['C:/bild.png', undefined]
+  ])('löst %s relativ zum Ticket auf', (src, expected) => {
+    expect(ticketAssetPath('.scratch/f/issues/03-x.md', src)).toBe(expected)
   })
 })

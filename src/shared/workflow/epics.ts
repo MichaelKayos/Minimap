@@ -4,7 +4,8 @@
  * Beschreibung und Reihenfolge stehen unter `epics` in der Workflow-Konfiguration.
  * Hier: das Epic eines Features auflösen, neue IDs und die Zeile `epic:` schreiben.
  */
-import { featureMarkdown, folderSlug, removeField, setField } from './markdown'
+import { removeField, setField } from './markdown'
+import { featureMarkdown, folderSlug } from './new-markdown'
 import type { Feature, WorkflowEpic } from './model'
 
 /**

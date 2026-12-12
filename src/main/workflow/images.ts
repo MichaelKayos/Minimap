@@ -4,8 +4,8 @@
  * Umgebung liegt, die eine erlaubte Endung hat und deren Inhalt dazu passt.
  */
 import type { AbsolutePath } from '../../shared/brands'
-import { imageTypeOfPath, sniffImageType } from '../../shared/workflow/images'
-import { ticketAssetPath, ticketLocation } from '../../shared/workflow/markdown'
+import { imageTypeOfPath, sniffImageType, ticketAssetPath } from '../../shared/workflow/images'
+import { ticketLocation } from '../../shared/workflow/markdown'
 import { MAX_TICKET_IMAGE_BYTES, type TicketImageFile } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
 import type { EnvironmentFiles } from '../ports/environment-files'

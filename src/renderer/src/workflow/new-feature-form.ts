@@ -5,7 +5,7 @@
  * Anfragen aussehen.
  */
 import { fileProblemMessage } from '../errors/readable-error'
-import { folderSlug } from '../../../shared/workflow/markdown'
+import { folderSlug } from '../../../shared/workflow/new-markdown'
 import type { CreateResult } from '../../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName } from '../../../shared/workflow/paths'
 import type { PromptSubject } from '../../../shared/workflow/prompt'

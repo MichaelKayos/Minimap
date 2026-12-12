@@ -7,7 +7,9 @@
  */
 import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
-import { sessionIdsIn, type Criterion, type Feature, type Ticket, type TicketSection } from './model'
+import { sessionIdsIn, type Feature, type Ticket } from './model'
+import { headingText } from './new-markdown'
+import { COMMENTS_HEADING, criteriaOf, criterionMatches, replaceCriterion, sectionsOf, ticketPart } from './ticket-body'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
@@ -89,59 +91,6 @@ function legacyField(body: string, label: string): string | undefined {
     ?.trim()
 }
 
-/** Ein Abschnitt für Kommentare: Was darin steht, gehört nicht zu den Angaben des Tickets. */
-const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
-
-/**
- * Der Text ohne Code-Blöcke und ohne den Abschnitt „Comments“: Diese Teile
- * werden zu Leerzeichen, Zeilen und Stellen bleiben gleich. Nur im Rest
- * stehen Status, Abhängigkeiten und Kriterien; dieselben Zeilen in einem
- * Kommentar oder Beispiel sind Text.
- */
-function ticketPart(body: string): string {
-  let masked = body
-  for (const [from, to] of skippedRanges(body)) {
-    masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
-  }
-  return masked
-}
-
-/** Wo ein offener Code-Block und ein offener Abschnitt „Comments“ beginnen, beim Lesen Zeile für Zeile. */
-interface SkipScan {
-  skipped: [number, number][]
-  fence?: number | undefined
-  comments?: number | undefined
-}
-
-/** Eine Zaun-Zeile öffnet einen Code-Block oder schließt den offenen samt dieser Zeile. */
-function onFence(scan: SkipScan, offset: number, end: number): void {
-  if (scan.fence === undefined) scan.fence = offset
-  else {
-    scan.skipped.push([scan.fence, end])
-    scan.fence = undefined
-  }
-}
-
-/** Eine Überschrift (`#` oder `##`) schließt einen offenen Abschnitt „Comments“ und öffnet vielleicht einen neuen. */
-function onHeading(scan: SkipScan, line: string, offset: number): void {
-  if (scan.comments !== undefined) scan.skipped.push([scan.comments, offset])
-  scan.comments = COMMENTS_HEADING.test(line) ? offset : undefined
-}
-
-/** Die Bereiche, die `ticketPart` ausblendet: Code-Blöcke und Abschnitte „Comments“, beide bis zum Ende, wenn nichts sie schließt. */
-function skippedRanges(body: string): [number, number][] {
-  const scan: SkipScan = { skipped: [] }
-  let offset = 0
-  for (const line of body.split('\n')) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) onFence(scan, offset, offset + line.length)
-    else if (scan.fence === undefined && /^#{1,2}[ \t]/.test(line)) onHeading(scan, line, offset)
-    offset += line.length + 1
-  }
-  if (scan.fence !== undefined) scan.skipped.push([scan.fence, body.length])
-  if (scan.comments !== undefined) scan.skipped.push([scan.comments, body.length])
-  return scan.skipped
-}
-
 /** Höchstens so viele Nummern ergibt ein Bereich. */
 const MAX_RANGE = 200
 
@@ -195,24 +144,6 @@ export function legacyBlockers(line = ''): string[] {
   return [...ids]
 }
 
-/** Checklisten-Zeilen, in der Reihenfolge der Datei. */
-const CRITERION = /^([ \t]*[-*] \[)([ xX])(\] )(.*)$/gm
-/** Die Checklisten-Zeilen, die Kriterien sind (siehe `ticketPart`), mit ihrer Stelle im Text. */
-function criterionMatches(body: string): RegExpMatchArray[] {
-  return [...ticketPart(body).matchAll(CRITERION)]
-}
-
-function criteriaOf(body: string): Criterion[] {
-  return criterionMatches(body).map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
-}
-
-/** Ersetzt die Zeile des Kriteriums `index`; `line` bekommt die gefundene Zeile. */
-function replaceCriterion(body: string, index: number, line: (match: RegExpMatchArray) => string): string {
-  const match = criterionMatches(body)[index]
-  if (match?.index === undefined) return body
-  return body.slice(0, match.index) + line(match) + body.slice(match.index + match[0].length)
-}
-
 /** Das Statuswort vorn, ohne Formatierung: „resolved — siehe unten“ ergibt `resolved`. */
 export function statusLineWord(text: string): string {
   return /^[`*_]*([\w-]+)/.exec(text)?.[1]?.toLowerCase() ?? ''
@@ -227,61 +158,6 @@ export function ticketLocation(path: string): { feature: string; file: string; n
   const number = ISSUE_FILE.exec(file)?.[1]
   if (!feature || issues !== 'issues' || number === undefined) return undefined
   return { feature, file, number: pad(number) }
-}
-
-/** Eine Überschrift `## …` außerhalb von Code-Blöcken, mit ihrer Zeile. */
-interface Heading {
-  level: number
-  text: string
-  /** Stelle des Zeilenanfangs und des Endes der Zeile im Text. */
-  start: number
-  end: number
-}
-
-function headingsOf(body: string): Heading[] {
-  const found: Heading[] = []
-  let fence = false
-  let offset = 0
-  for (const line of body.split('\n')) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence
-    else if (!fence) {
-      const match = /^(#{1,6})[ \t]+(.+?)[ \t#]*$/.exec(line)
-      if (match)
-        found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
-    }
-    offset += line.length + 1
-  }
-  return found
-}
-
-/**
- * Die `##`-Abschnitte vor den Kriterien und der Text unter „Comments“. Ein
- * Abschnitt endet an der nächsten Überschrift der Ebene 1 oder 2. Die Kriterien
- * beginnen mit dem ersten Abschnitt, der eine Checkliste enthält; ohne ihn
- * zählen alle Abschnitte vor „Comments“.
- */
-function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
-  const headings = headingsOf(body).filter(({ level }) => level <= 2)
-  const criteriaAt = criterionMatches(body)[0]?.index ?? Infinity
-  const sections: TicketSection[] = []
-  let comments = ''
-  let criteriaReached = false
-  headings.forEach((heading, index) => {
-    const next = headings[index + 1]?.start ?? body.length
-    const text = body.slice(heading.end, next).replace(/^\n+|\s+$/g, '')
-    if (COMMENTS_HEADING.test(body.slice(heading.start, heading.end))) {
-      if (!comments) comments = text
-      criteriaReached = true
-      return
-    }
-    if (heading.level !== 2 || criteriaReached) return
-    if (criteriaAt >= heading.start && criteriaAt < next) {
-      criteriaReached = true
-      return
-    }
-    sections.push({ heading: heading.text, body: text })
-  })
-  return { sections, comments }
 }
 
 /** Liest ein Ticket. `path` relativ zur Umgebung, `hash` vom Leser. */
@@ -586,147 +462,4 @@ export function appendComment(markdown: string, note: string): string {
     const gap = before.length === start ? '\n\n' : '\n'
     return head + before + gap + line + '\n' + (after ? `\n${after}` : '')
   })
-}
-
-/** Eine Überschrift, die Markdown-Zeichen im Namen nicht auswertet. */
-function headingText(title: string): string {
-  return title
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[\\`*_[\]<>!#]/g, '\\$&')
-}
-
-/** Der Text einer neuen `spec.md`. */
-export function featureMarkdown(title: string, description: string, ticketsHeading: string): string {
-  title = title.replace(/\s+/g, ' ').trim()
-  const header = [
-    '---',
-    `title: ${JSON.stringify(title)}`,
-    ...(description ? [`description: ${JSON.stringify(description)}`] : []),
-    '---',
-    ''
-  ]
-  // Die Beschreibung nur im Frontmatter.
-  return [...header, `# ${headingText(title)}`, '', `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
-}
-
-/**
- * Freier Text für einen Abschnitt eines neuen Tickets. Zeilen, die das Board
- * als Kriterium, Status oder Überschrift lesen würde, werden entschärft.
- */
-function sectionBody(text: string): string {
-  return toLf(text)
-    .split('\n')
-    .map((line) =>
-      line
-        .trimEnd()
-        .replace(/^(\s*[-*+]\s+)\[([ xX])\]/, '$1\\[$2]')
-        .replace(/^(\s*)(#{1,6}\s)/, '$1\\$2')
-        .replace(/^(\s*)(\*\*)?(Status|Type|Blocked by|What to build):/i, '$1\\$2$3:')
-    )
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-/** Der Text eines neuen Tickets im Format des Trackers. */
-export function ticketMarkdown(input: {
-  number: string
-  title: string
-  type: string
-  description: string
-  status: string
-  criteriaHeading: string
-  criteria?: readonly string[] | undefined
-  /** Abschnitte vor den Kriterien, etwa die eines Bugs. Leere fallen weg. */
-  sections?: readonly { heading: string; body: string }[] | undefined
-}): string {
-  const description = input.description.replace(/\s*\n\s*/g, ' ').trim()
-  const sections = (input.sections ?? [])
-    .map(({ heading, body }) => ({ heading, body: sectionBody(body) }))
-    .filter(({ body }) => body)
-  return [
-    `# ${input.number}: ${headingText(input.title.trim())}`,
-    '',
-    `**What to build:** ${description}`,
-    '',
-    `**Type:** ${input.type}`,
-    '',
-    `**Status:** ${input.status}`,
-    '',
-    ...sections.flatMap(({ heading, body }) => [`## ${heading}`, '', body, '']),
-    `## ${input.criteriaHeading}`,
-    '',
-    ...(input.criteria?.length
-      ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), '']
-      : []),
-    '## Comments',
-    ''
-  ].join('\n')
-}
-
-/** Ein Ordnername aus einem Namen: klein, ohne Umlaute und Sonderzeichen. */
-export function folderSlug(title: string, length = 40): string {
-  return title
-    .toLowerCase()
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, length)
-    .replace(/^-+|-+$/g, '')
-}
-
-/** Ein Bild im Markdown: `![alt](src)`. */
-interface MarkdownImage {
-  alt: string
-  src: string
-}
-
-/**
- * Die Bilder in einem Stück Markdown, etwa im Abschnitt „Was passiert“
- * (workflow-board/42), in ihrer Folge. Ohne Bilder in Code-Blöcken.
- */
-export function markdownImages(text: string): MarkdownImage[] {
-  const found: MarkdownImage[] = []
-  let fence = false
-  for (const line of normalize(text).split('\n')) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) {
-      fence = !fence
-      continue
-    }
-    if (fence) continue
-    for (const match of line.matchAll(/!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)/g)) {
-      found.push({ alt: match[1]!.trim(), src: (match[2] ?? match[3])!.trim() })
-    }
-  }
-  return found
-}
-
-/**
- * Der Pfad eines Bildes aus einem Ticket, relativ zur Umgebung: `src` gilt
- * relativ zum Ordner des Tickets (`assets/03-x-1.png` → `<root>/<feature>/issues/assets/03-x-1.png`).
- * `undefined` für Adressen (`https:`, `data:`), absolute Pfade und Wege aus
- * der Umgebung hinaus.
- */
-export function ticketAssetPath(ticketPath: string, src: string): string | undefined {
-  let value = src.trim().replace(/[?#].*$/, '')
-  try {
-    value = decodeURI(value)
-  } catch {
-    return undefined
-  }
-  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.startsWith('\\')) return undefined
-  const parts = ticketPath.split('/').slice(0, -1)
-  for (const part of value.replace(/\\/g, '/').split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') {
-      if (!parts.length) return undefined
-      parts.pop()
-    } else parts.push(part)
-  }
-  return parts.length ? parts.join('/') : undefined
 }

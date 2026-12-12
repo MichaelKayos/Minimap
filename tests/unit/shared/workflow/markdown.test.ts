@@ -6,10 +6,7 @@ import {
   changeStatus,
   editFeatureSpec,
   featureInfo,
-  featureMarkdown,
-  folderSlug,
   legacyBlockers,
-  markdownImages,
   readTicket,
   removeCriterion,
   removeField,
@@ -21,11 +18,9 @@ import {
   setField,
   setStatus,
   setSunset,
-  splitMarkdown,
-  sunsetTicket,
-  ticketAssetPath,
-  ticketMarkdown
+  sunsetTicket
 } from '@src/shared/workflow/markdown'
+import { featureMarkdown, ticketMarkdown } from '@src/shared/workflow/new-markdown'
 import { entryPath } from '@src/shared/brands'
 
 const legacy = `# 03: Feature-Übersicht anzeigen
@@ -225,70 +220,7 @@ describe('Was nur Text ist', () => {
   })
 })
 
-describe('Neue Dateien', () => {
-  it('schreibt die Abschnitte eines Bugs vor die Kriterien und entschärft, was das Board lesen würde', () => {
-    const text = ticketMarkdown({
-      number: '05',
-      title: 'Absturz',
-      type: 'bug',
-      description: 'Die App\nstürzt ab.',
-      status: 'needs-triage',
-      criteriaHeading: 'Abnahmekriterien',
-      criteria: ['Ein Test stellt den Fehler nach.'],
-      sections: [
-        { heading: 'Was passiert', body: 'Die App\r\nstürzt ab.' },
-        { heading: 'Was passieren sollte', body: '  ' },
-        {
-          heading: 'Schritte zum Nachstellen',
-          body: '1. Öffnen\n- [ ] kein Kriterium\n**Status:** resolved\n## Comments\n\n\n\n2. Klicken'
-        }
-      ]
-    })
-    expect(text).toContain('## Was passiert\n\nDie App\nstürzt ab.\n\n## Schritte zum Nachstellen\n\n1. Öffnen\n')
-    // Leere Abschnitte fallen weg, mehrere Leerzeilen werden eine.
-    expect(text).not.toContain('Was passieren sollte')
-    expect(text).toContain('\n\n2. Klicken\n\n## Abnahmekriterien')
-    expect(text.indexOf('## Schritte zum Nachstellen')).toBeLessThan(text.indexOf('## Abnahmekriterien'))
-    expect(readTicket(entryPath('r/f/issues/05-absturz.md'), text, 'h')).toMatchObject({
-      type: 'bug',
-      status: 'needs-triage',
-      description: 'Die App stürzt ab.',
-      criteria: [{ label: 'Ein Test stellt den Fehler nach.', checked: false }]
-    })
-  })
-
-  it('schreibt ein Ticket, das sich selbst wieder liest', () => {
-    const text = ticketMarkdown({
-      number: '04',
-      title: 'Spalten *ändern*',
-      type: 'task',
-      description: 'Mehrere\nZeilen',
-      status: 'needs-triage',
-      criteriaHeading: 'Abnahmekriterien'
-    })
-    expect(readTicket(entryPath('r/f/issues/04-spalten.md'), text, 'h')).toMatchObject({
-      title: 'Spalten \\*ändern\\*',
-      description: 'Mehrere Zeilen',
-      status: 'needs-triage',
-      type: 'task'
-    })
-  })
-
-  it('schreibt eine spec.md mit Name und Beschreibung', () => {
-    const text = featureMarkdown('Mein "Feature"', 'Kurz gesagt.', 'Tickets')
-    expect(featureInfo('mein-feature', text)).toEqual({
-      title: 'Mein "Feature"',
-      description: 'Kurz gesagt.',
-      sunset: false,
-      sunsetReason: '',
-      epic: '',
-      sessions: []
-    })
-    expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
-    // Die Beschreibung steht nur im Frontmatter.
-    expect(splitMarkdown(text).body).not.toContain('Kurz gesagt.')
-  })
-
+describe('Feature lesen', () => {
   it('nimmt sonst die Überschrift oder den Ordnernamen; die Beschreibung nur aus dem Frontmatter', () => {
     expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({
       title: 'Titel',
@@ -315,11 +247,6 @@ describe('Neue Dateien', () => {
     expect(featureInfo('x', '---\nsessions: ["a", "b", "a"]\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
     expect(featureInfo('x', '---\nsessions:\n  - a\n  - b\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
     expect(featureInfo('x', '# Titel\n\nsessions: ["a"]\n').sessions).toEqual([])
-  })
-
-  it('macht aus einem Namen einen Ordnernamen', () => {
-    expect(folderSlug('Größere Übersicht für Ärger!')).toBe('groessere-uebersicht-fuer-aerger')
-    expect(folderSlug('  --Café--  ')).toBe('cafe')
   })
 })
 
@@ -466,31 +393,5 @@ describe('Status von Hand (workflow-board/43)', () => {
     const next = changeStatus(text, 'needs-triage', 'ready-for-agent')
     expect(next).toBe('---\r\nstatus: ready-for-agent\r\n---\r\n# 01: Eins\r\n')
     expect(changeStatus('# 01: Eins\n', '', 'wontfix')).toContain('**Status:** wontfix')
-  })
-})
-
-describe('Bilder in Tickets (workflow-board/42)', () => {
-  it('findet Markdown-Bilder, nicht in Code-Blöcken', () => {
-    expect(
-      markdownImages(
-        'Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'
-      )
-    ).toEqual([
-      { alt: 'Screenshot 1', src: 'assets/03-x-1.png' },
-      { alt: '', src: 'assets/mit leer.png' }
-    ])
-  })
-
-  it.each([
-    ['assets/03-x-1.png', '.scratch/f/issues/assets/03-x-1.png'],
-    ['./assets/a%20b.png', '.scratch/f/issues/assets/a b.png'],
-    ['../../../docs/bild.png', 'docs/bild.png'],
-    ['../../../../draussen.png', undefined],
-    ['/etc/bild.png', undefined],
-    ['https://example.com/a.png', undefined],
-    ['data:image/png;base64,AAAA', undefined],
-    ['C:/bild.png', undefined]
-  ])('löst %s relativ zum Ticket auf', (src, expected) => {
-    expect(ticketAssetPath('.scratch/f/issues/03-x.md', src)).toBe(expected)
   })
 })

@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import type { IBufferRange } from '@xterm/xterm'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
 import { exitCodeOfPty, type PtyExit, type TerminalData } from '../../../../shared/terminal'
 import { pathPlatformFor } from '../../../../shared/path-containment'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
-import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
 import { m } from '../../composables/use-i18n'
 import { errorText } from '../../errors/readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -21,8 +19,10 @@ import { useOverlaysStore } from '../../stores/overlays'
 import { useOpenFile } from '../../composables/use-open-file'
 import { useSessionTerminalFit, waitForStableLayout } from '../../composables/use-session-terminal-fit'
 import { holdsFocus, useTerminalFocus } from '../../composables/use-terminal-intent'
+import { useTerminalDrop } from '../../composables/use-terminal-drop'
+import { useTerminalLinks } from '../../composables/use-terminal-links'
 import { useXterm } from '../../composables/use-xterm'
-import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
+import { pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
@@ -31,11 +31,12 @@ import {
   type TerminalAction
 } from '../../terminal/terminal-keys'
 import { isComplete } from '../../sessions/start-steps'
-import { fileLinkProvider, openFileUri, type FileLinkSetup } from '../../terminal/file-links'
-import { linkKindOf, linkNamesTarget, textInRange } from '../../terminal/terminal-links'
-import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
+import { fileLinkProvider, type FileLinkSetup } from '../../terminal/file-links'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
+import TerminalLinkLayer from './TerminalLinkLayer.vue'
+import TerminalLostBanner from './TerminalLostBanner.vue'
+import TerminalPasteNotice from './TerminalPasteNotice.vue'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -69,12 +70,6 @@ const overlays = useOverlaysStore()
 const hasKeys = computed(() => props.sidebarActive ?? mainView.hasKeys(props.sessionId))
 const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
-const dragOverTerminal = ref(false)
-
-/** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
-function openLink(_event: MouseEvent, uri: string): void {
-  api.app.openExternal({ url: uri })
-}
 
 /**
  * Dateipfade als Links (terminal/59): nur im Vollbild, relativ zum
@@ -92,34 +87,12 @@ const fileLinks: FileLinkSetup = {
   open: useOpenFile()
 }
 
-/** Das echte Ziel des Links unter der Maus (A2). */
-const linkTip = ref<{ uri: string; x: number; y: number }>()
-/** Ein Link, dessen Text ein anderes Ziel nennt, wartet auf die Rückfrage. */
-const linkQuestion = ref<{ uri: string; text: string }>()
-
-/**
- * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
- * Ziel nennen; dann fragt die App mit der vollen Adresse (A2). Eine Datei
- * (`file://`) öffnet wie ein Dateipfad in der App oder gar nicht, nie im
- * System; jede andere Art von Adresse tut nichts (terminal/59).
- */
-function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
-  linkTip.value = undefined
-  const kind = linkKindOf(uri)
-  if (kind === 'file') return void openFileUri(fileLinks, uri)
-  if (kind !== 'web') return
-  const text = textInRange(terminal.buffer.active, range)
-  if (linkNamesTarget(text, uri)) openLink(event, uri)
-  else linkQuestion.value = { uri, text }
-}
-
-function answerLink(open: boolean): void {
-  const question = linkQuestion.value
-  linkQuestion.value = undefined
-  if (open && question) api.app.openExternal({ url: question.uri })
+const { linkTip, linkQuestion, openLink, activateLink, hoverLink, leaveLink, answerLink } = useTerminalLinks(
+  () => terminal.buffer.active,
+  fileLinks,
   // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
-  void focus.afterMove()
-}
+  () => void focus.afterMove()
+)
 
 const {
   terminal,
@@ -136,11 +109,8 @@ const {
     linkHandler: {
       allowNonHttpProtocols: true,
       activate: activateLink,
-      hover: (event, uri) => {
-        // Nur Web-Links nennen ihr Ziel; ein Dateilink zeigt keinen Tooltip.
-        if (linkKindOf(uri) === 'web') linkTip.value = { uri, x: event.clientX, y: event.clientY }
-      },
-      leave: () => (linkTip.value = undefined)
+      hover: hoverLink,
+      leave: leaveLink
     }
   },
   addons: () => [new WebLinksAddon(openLink)],
@@ -148,6 +118,12 @@ const {
 })
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
 const keys = terminalKeysFor(api.host)
+/** Dateien aufs Terminal ziehen; es fügt sie ein wie aus der Zwischenablage. */
+const { dragOverTerminal, dragOver, dragLeave, drop } = useTerminalDrop(
+  () => ({ fullscreen: props.fullscreen, attachState: attachState.value }),
+  keys,
+  paste
+)
 const cleanups: (() => void)[] = []
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
@@ -454,50 +430,6 @@ function activate(): void {
   if (!holdsKeys.value && !drag.pickerOpen && !overlays.covered) terminal.focus()
 }
 
-/**
- * Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an, unter Windows
- * auch Dateien und Ordner aus dem Explorer.
- */
-function takes(event: DragEvent): boolean {
-  return terminalTakesDrop(
-    { fullscreen: props.fullscreen, attachState: attachState.value, windowsDrops: !!keys },
-    event.dataTransfer
-  )
-}
-
-/** Erst das Abfangen erlaubt das Loslassen. */
-function dragOver(event: DragEvent): void {
-  if (!takes(event)) return
-  event.preventDefault()
-  event.dataTransfer!.dropEffect = 'copy'
-  dragOverTerminal.value = true
-}
-
-function dragLeave(event: DragEvent): void {
-  const surface = event.currentTarget
-  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
-    return
-  dragOverTerminal.value = false
-}
-
-/**
- * Fügt die Datei in die Eingabe der Session ein, ohne abzuschicken. Wie beim
- * Einfügen aus der Zwischenablage: So sieht claude den Text als Eingefügtes und
- * nicht als einzelne Tasten. Das Leerzeichen dahinter trennt, was folgt.
- */
-function drop(event: DragEvent): void {
-  dragOverTerminal.value = false
-  if (!takes(event)) return
-  event.preventDefault()
-  const transfer = event.dataTransfer
-  const text = droppedInput(droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
-  if (text) paste(text)
-}
-
-/** Die Pfade der gezogenen Dateien, erst auf Nachfrage gelesen. */
-const droppedFiles = (transfer: DataTransfer | null) =>
-  transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
-
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
   bindTerminalKeys(keys, (action) => void perform(action), operable)
@@ -523,12 +455,6 @@ onMounted(async () => {
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(
-  () => drag.dragging,
-  (dragging) => {
-    if (!dragging) dragOverTerminal.value = false
-  }
-)
 
 onUnmounted(() => {
   unmounted = true
@@ -555,78 +481,19 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
-      <p v-if="pasteNotice" class="paste-notice" role="status">{{ m().environment.terminal.nothingToPaste }}</p>
-      <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
-        <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
-        <button v-if="fullscreen" type="button" class="button" @click="store.retryAttach(sessionId)">
-          {{ m().environment.terminal.reconnect }}
-        </button>
-      </div>
+      <TerminalPasteNotice v-if="pasteNotice" />
+      <TerminalLostBanner
+        v-if="(connectionLost || endedWith) && shown"
+        :message="connectionLost ? m().environment.terminal.connectionLost : endedWith!"
+        :fullscreen="fullscreen"
+        @reconnect="store.retryAttach(sessionId)"
+      />
     </div>
   </Teleport>
-  <Teleport to="body">
-    <p
-      v-if="linkTip"
-      class="link-tip"
-      role="tooltip"
-      :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }"
-    >
-      {{ linkTip.uri }}
-    </p>
-  </Teleport>
-  <!-- An body: Der Platz dieser Komponente kann unsichtbar sein, das Terminal wandert per Teleport. -->
-  <Teleport to="body">
-    <LinkQuestionDialog v-if="linkQuestion" :uri="linkQuestion.uri" :text="linkQuestion.text" @answer="answerLink" />
-  </Teleport>
+  <TerminalLinkLayer :tip="linkTip" :question="linkQuestion" @answer="answerLink" />
 </template>
 
 <style scoped>
-/* Über dem letzten Bild: Die Verbindung ist weg, die Session läuft weiter. */
-.lost {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  left: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-.lost p {
-  margin: 0;
-  font-size: var(--text-m);
-}
-
-.preview .lost {
-  padding: 6px 8px;
-}
-
-.preview .lost p {
-  font-size: var(--text-s);
-}
-
-/* Oben, damit er die Eingabezeile unten nicht verdeckt. */
-.paste-notice {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
-  max-width: calc(100% - 24px);
-  margin: 0;
-  padding: 6px 10px;
-  font-size: var(--text-m);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  pointer-events: none;
-}
-
 /* Lage, Abstand und Vorschau in der Kachel: `.terminal-surface` in styles/components.css. */
 
 /* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
@@ -647,22 +514,5 @@ onUnmounted(() => {
   .host :deep(.xterm .xterm-scrollable-element > .scrollbar) {
     transition: none;
   }
-}
-
-/* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
-.link-tip {
-  position: fixed;
-  -webkit-app-region: no-drag;
-  z-index: 20;
-  max-width: min(560px, calc(100vw - 24px));
-  margin: 0;
-  padding: 4px 8px;
-  color: var(--text);
-  font: var(--text-s) var(--mono);
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
 }
 </style>

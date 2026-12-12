@@ -10,6 +10,7 @@ import {
   ticketImageTypes,
   type TicketImageType
 } from './model'
+import { normalize } from './markdown'
 
 /**
  * Warum ein Bild nicht ans Ticket kann, sonst `undefined`: `type` kein PNG,
@@ -54,3 +55,54 @@ export function ticketImageName(number: string, slug: string, index: number, typ
 
 /** Der Ordner der Bilder, neben den Tickets. */
 export const TICKET_ASSETS = 'assets'
+
+/** Ein Bild im Markdown: `![alt](src)`. */
+interface MarkdownImage {
+  alt: string
+  src: string
+}
+
+/**
+ * Die Bilder in einem Stück Markdown, etwa im Abschnitt „Was passiert“
+ * (workflow-board/42), in ihrer Folge. Ohne Bilder in Code-Blöcken.
+ */
+export function markdownImages(text: string): MarkdownImage[] {
+  const found: MarkdownImage[] = []
+  let fence = false
+  for (const line of normalize(text).split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) {
+      fence = !fence
+      continue
+    }
+    if (fence) continue
+    for (const match of line.matchAll(/!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)/g)) {
+      found.push({ alt: match[1]!.trim(), src: (match[2] ?? match[3])!.trim() })
+    }
+  }
+  return found
+}
+
+/**
+ * Der Pfad eines Bildes aus einem Ticket, relativ zur Umgebung: `src` gilt
+ * relativ zum Ordner des Tickets (`assets/03-x-1.png` → `<root>/<feature>/issues/assets/03-x-1.png`).
+ * `undefined` für Adressen (`https:`, `data:`), absolute Pfade und Wege aus
+ * der Umgebung hinaus.
+ */
+export function ticketAssetPath(ticketPath: string, src: string): string | undefined {
+  let value = src.trim().replace(/[?#].*$/, '')
+  try {
+    value = decodeURI(value)
+  } catch {
+    return undefined
+  }
+  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.startsWith('\\')) return undefined
+  const parts = ticketPath.split('/').slice(0, -1)
+  for (const part of value.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return undefined
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.length ? parts.join('/') : undefined
+}

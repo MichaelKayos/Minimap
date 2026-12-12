@@ -1,46 +1,35 @@
 <script setup lang="ts">
 import { api } from '../../app/api'
+import { useExplorerSelection } from '../../composables/use-explorer-selection'
 import { useMessages } from '../../composables/use-i18n'
 import { measureAfterPaint } from '../../util/performance'
-import { shortcutsFor } from '../../menus/shortcuts'
-import LoadingNotice from '../ui/LoadingNotice.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../../explorer/file-drag'
+import { isDeleteKey, nextSelectable, pageSize, scrollTopToShow, TypeAhead } from '../../explorer/explorer-navigation'
 import {
-  isDeleteKey,
-  isMoveKey,
-  nextSelectable,
-  pageSize,
-  scrollTopToShow,
-  TypeAhead
-} from '../../explorer/explorer-navigation'
-import {
-  anchorWhenExtending,
   clickOutcome,
   cursorRowIndex,
   deleteTargets,
   firstRendered,
-  inTreeOrder,
   isHighlighted,
   isHiddenPath,
   menuTargets,
   renderedCount,
   revealScrollTop,
   ROW_HEIGHT,
-  rowTitle,
-  stillShown
+  rowTitle
 } from '../../explorer/explorer-view'
 import { entryMention, sessionFiles } from '../../terminal/mention'
-import { isWithin, nextFocus, rangeOf } from '../../../../shared/explorer-delete'
+import { isWithin, nextFocus } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
 import { useStartReportStore } from '../../stores/start-report'
-import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
 import { siblingPlaces, treeMove } from '../../explorer/explorer-keys'
 import ExplorerEntryRow from './ExplorerEntryRow.vue'
+import ExplorerSearchHeader from './ExplorerSearchHeader.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
@@ -48,7 +37,6 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const startReport = useStartReportStore()
-const dialogs = useDialogsStore()
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
@@ -56,7 +44,6 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
-const searchShortcut = shortcutsFor(api.host).command('file-search')
 const activeFile = computed(() => mainView.activeFile)
 
 const scroller = useTemplateRef('scroller')
@@ -64,20 +51,11 @@ const tree = useTemplateRef('tree')
 const scrollTop = ref(0)
 const height = ref(0)
 const cursorPath = ref<string>()
-/**
- * Die Mehrfachauswahl (dateien/24), in der Reihenfolge, in der sie entstand.
- * Leer heißt: wie bisher, nur die Datei in der Vorschau ist hervorgehoben.
- */
-const selection = ref<string[]>([])
-/** Von hier aus wählen Umschalt-Klick und Umschalt+Pfeil einen Bereich. */
-const anchorPath = ref<string>()
-const selected = computed(() => new Set(selection.value))
 /** Stelle und Zahl der Geschwister je Zeile, aus dem ganzen Baum und nicht aus dem Ausschnitt. */
 const places = computed(() => siblingPlaces(store.rows))
 /** Die Pfade aller Einträge in der Reihenfolge des Baums. */
 const entryPaths = computed(() => store.rows.flatMap((row) => (row.kind === 'note' ? [] : [row.path])))
-/** Die Auswahl in der Reihenfolge des Baums. */
-const orderedSelection = (): string[] => inTreeOrder(entryPaths.value, selected.value)
+const { selection, anchorPath, selected, orderedSelection, beforeMove, selectTo } = useExplorerSelection(entryPaths)
 const isSelected = (row: EntryRow): boolean => isHighlighted(selected.value, activeFile.value, row.path)
 
 // Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
@@ -97,13 +75,6 @@ watch(
   () => (scrollTop.value = scroller.value?.scrollTop ?? 0),
   { flush: 'post' }
 )
-
-// Was im Baum nicht mehr zu sehen ist, etwa unter einem zugeklappten Ordner, löscht Entf nicht.
-watch(entryPaths, (paths) => {
-  if (!selection.value.length) return
-  const remaining = stillShown(selection.value, new Set(paths))
-  if (remaining !== selection.value) selection.value = [...remaining]
-})
 
 // Nach dem Löschen: Auswahl leeren, Fokus auf den nächsten Eintrag, der bleibt.
 let rowsBeforeDelete: string[] = []
@@ -296,32 +267,11 @@ function navigate(event: KeyboardEvent): void {
   }
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (index === undefined || !row || row.kind === 'note') return
-  const extending = beforeMove(event, row)
+  const extending = beforeMove(event, row.path)
   if (!keyUsed(event, index, row)) return
-  if (extending) selectToCursor()
+  if (extending) selectTo(cursorPath.value)
   event.preventDefault()
   store.endReveal()
-}
-
-/**
- * Vor einer Bewegung: Mit Umschalt beginnt der Bereich an der Zeile (oder bleibt am Anker einer
- * Auswahl), ohne Umschalt ist die Auswahl weg. Gibt zurück, ob die Bewegung die Auswahl erweitert.
- */
-function beforeMove(event: KeyboardEvent, row: EntryRow): boolean {
-  if (!isMoveKey(event.key)) return false
-  if (event.shiftKey) {
-    anchorPath.value = anchorWhenExtending(selection.value, anchorPath.value, row.path)
-    return true
-  }
-  selection.value = []
-  anchorPath.value = undefined
-  return false
-}
-
-/** Wählt vom Anker bis zum Cursor. */
-function selectToCursor(): void {
-  if (anchorPath.value === undefined || cursorPath.value === undefined) return
-  selection.value = rangeOf(entryPaths.value, anchorPath.value, cursorPath.value)
 }
 
 /** Führt die Taste an der Zeile unter dem Cursor aus. `false`: Sie gehört jemand anderem. */
@@ -380,28 +330,9 @@ function showMenu(row: EntryRow): void {
 </script>
 
 <template>
-  <header>
-    <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
-    <div class="search-row">
-      <button
-        class="search-trigger"
-        type="button"
-        :aria-label="t.files.explorer.searchFile"
-        :title="t.files.explorer.searchFileShortcut(searchShortcut)"
-        @click="dialogs.openSearch"
-      >
-        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="8.5" cy="8.5" r="4.7" />
-          <path d="m12 12 4 4" />
-        </svg>
-        <span class="truncate">{{ t.files.explorer.searchFile }}</span>
-        <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
-      </button>
-      <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
-      <slot name="beside-search" />
-    </div>
-    <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
-  </header>
+  <ExplorerSearchHeader>
+    <template #beside-search><slot name="beside-search" /></template>
+  </ExplorerSearchHeader>
   <div
     ref="scroller"
     class="scroller"
@@ -466,59 +397,10 @@ function showMenu(row: EntryRow): void {
 </template>
 
 <style scoped>
-header {
-  flex-shrink: 0;
-}
-
-/* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
-.search-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 12px 12px;
-}
-
-.search-trigger {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 35px;
-  margin: 0;
-  padding: 0 8px;
-  color: var(--muted);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.search-trigger:hover {
-  border-color: var(--line-hover);
-}
-
-.search-trigger:focus-visible {
-  border-color: var(--line-accent);
-  outline: none;
-}
-
-.search-trigger span {
-  flex: 1;
-  min-width: 0;
-}
-
 .scroller {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.tree-loading {
-  padding: 3px 8px;
-  font-size: var(--text-s);
 }
 
 .all-rows {
