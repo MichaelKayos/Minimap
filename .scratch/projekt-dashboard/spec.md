@@ -50,3 +50,7 @@ Story proposals and experiments are proposals and require product-owner review.
 
 Full dossier: [research/projekt-dashboard/dossier.md](research/projekt-dashboard/dossier.md)
 <!-- feature-discovery-research:end -->
+
+## Comments
+
+- Clickdummy Runde 1: [prototype/dashboard/clickdummy.html](prototype/dashboard/clickdummy.html), Anleitung und Hash-Links im [README](prototype/dashboard/README.md).
