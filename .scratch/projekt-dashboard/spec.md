@@ -12,9 +12,18 @@ Wunsch des Nutzers (14. Dezember 2026): ein Projekt-Dashboard als neue Homepage,
 
 Offen ist die Informationsarchitektur: welche Inhalte auf welche Ebene gehören, in welcher Rangfolge, und wie sie sich zu Workspace, Sessions-Übersicht, Board und Seitenleiste verhalten, ohne sie zu verdoppeln. Diese Frage klären ein Feature-Research (`research/projekt-dashboard/`) und ein Clickdummy (`prototype/`).
 
+## Entscheidungen
+
+1. Das Dashboard ist die erste Ansicht im Ordnerfenster. Das Raster bleibt als eigene Ansicht „Alle Sessions“ in der Seitenleiste.
+2. Name der Ansicht: „Dashboard“ (DE und EN).
+3. Tickets in der Prüfspalte stehen in einem eigenen Block „Zur Prüfung“, ohne Amber; „braucht dich“ bleibt Sessions vorbehalten.
+4. Git-Angaben (Commits, geänderte Dateien) sind gewollt; ADR 0016/0017 werden durch ein neues ADR nachgezogen.
+5. „Seit deinem Besuch“ vergleicht mit dem Zeitpunkt, an dem der Ordner zuletzt verlassen wurde (Fenster geschlossen oder länger im Hintergrund); der Vergleichspunkt steht sichtbar da, „Alles gesehen“ rückt ihn nach.
+6. Der erste Clickdummy zeigt nur das Dashboard im Ordnerfenster, mit echten Bereichen dieses Repos; die Startseite folgt in einer späteren Runde.
+
 ## Pläne
 
-- Noch keiner; folgt aus Research und Clickdummy.
+- Noch keiner; folgt aus Clickdummy und den Experimenten im Research.
 
 <!-- feature-discovery-research:start ITER-01 -->
 ## Discovery research (ITER-01, 2026-12-14)
