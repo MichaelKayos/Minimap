@@ -6,6 +6,8 @@ status: proposed
 assumptions:
   - A-01
   - A-02
+  - A-13
+  - A-15
 assumption_kind: desirability
 method: prototype-test
 success_criterion: "Mindestens 4 von 5 Teilnehmenden beantworten mit dem Dashboard-Clickdummy die drei Rückkehrfragen (was braucht dich, was ist seit gestern fertig, welche Tickets warten auf Prüfung) in höchstens 60 Sekunden vollständig richtig und nennen ungefragt mindestens einen Block, den sie im Alltag nutzen würden"
@@ -24,6 +26,8 @@ tags: []
 
 - A-01 [hypothesis] Wer zurückkommt, setzt den Stand heute aus mehreren Ansichten zusammen. — importance high, evidence level some
 - A-02 [hypothesis] Der Mehrwert liegt bei Rückkehr-Orientierung und Tickets zur Prüfung, nicht bei „wer braucht mich“ für Sessions. — importance high, evidence level some
+- A-13 [hypothesis] Tickets in der Prüfspalte außerhalb des Boards zu sehen, spart Zeit. — importance high, evidence level some
+- A-15 [hypothesis] Ein Gesehen-seit-Zustand je Session ist der kleinste Baustein für die Rückkehr. — importance medium, evidence level some
 
 ## Method
 

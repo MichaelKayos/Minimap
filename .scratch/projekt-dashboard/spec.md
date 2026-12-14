@@ -15,3 +15,29 @@ Offen ist die Informationsarchitektur: welche Inhalte auf welche Ebene gehören,
 ## Pläne
 
 - Noch keiner; folgt aus Research und Clickdummy.
+
+<!-- feature-discovery-research:start ITER-01 -->
+## Discovery research (ITER-01, 2026-12-14)
+
+**Recommendation:** reshape — **confidence:** low
+
+Das Problem ist belegt, aber an anderer Stelle als im Wunsch: Wer viele Agenten parallel führt, übersieht wartende Sessions und verliert nach Pausen die Orientierung, auch mit eingebauter Übersicht. „Wer braucht mich“ für Sessions zeigt Minimap schon an vier Stellen; offen sind Tickets in der Prüfspalte und „was ist seit meinem letzten Blick passiert“. Das Dashboard wird erste Ansicht (Entscheidung des Nutzers), sein Kern sind „Zur Prüfung“ und „Seit deinem Besuch“; Session-Status, Board und Inbox nur als kurze Listen mit Sprung; die Startseite zeigt je Ordner nur Zahlen.
+
+**Key findings**
+- [signal] Wartende Agenten bleiben bei paralleler Arbeit unbemerkt; das gilt auch für Nutzer, die schon eine Übersicht haben, wenn ein Gesehen-Zustand fehlt oder der Status unzuverlässig ist (F-001, F-070, F-071)
+- [observation] Minimap zeigt „braucht dich“ für Sessions schon im Raster, in der Seitenleiste, auf der Startseite und in der Inbox (F-024)
+- [observation] Tickets in der Prüfspalte zählt keine Ansicht außerhalb des Boards, und einen Zeitpunkt „zuletzt gesehen“ gibt es nicht (F-026, F-027)
+- [signal] Nutzer verlangen kleine Zustände an der Liste, kein eigenes Dashboard, und wollen die erste Ansicht selbst wählen (F-072, F-019)
+- [observation] Commits im Hauptordner brauchen ein neues ADR, ein Kostenmodul widerspricht PRODUCT.md (F-031, F-032)
+
+**Riskiest assumptions and proposed experiments**
+- Der Mehrwert liegt in Rückkehr und Prüfspalte (A-02, A-13) → EXP-01: Aufgabentest mit Clickdummy, 4 von 5 beantworten drei Rückkehrfragen in 60 s richtig
+- Dashboard als erste Ansicht verlängert den Weg zur Arbeit nicht (A-03, A-06) → EXP-02: T1 und T4 mit höchstens so vielen Klicks wie heute
+- Erste Ansicht ohne Bruch von Raster, Zurück/Vor, Workspace baubar (A-11) → EXP-07: Spike, 1 Tag
+
+**Proposed first slice:** Dashboard als erste Ansicht mit Braucht dich, Zur Prüfung, Seit deinem Besuch (Sessions, Worktrees, Ticketspalten), Läuft, Stand je Feature; Raster bleibt als „Alle Sessions“; Bau erst nach EXP-01.
+
+Story proposals and experiments are proposals and require product-owner review.
+
+Full dossier: [research/projekt-dashboard/dossier.md](research/projekt-dashboard/dossier.md)
+<!-- feature-discovery-research:end -->

@@ -5,7 +5,7 @@ title: "Staging ITER-01: review"
 status: complete
 agent: review
 iteration: ITER-01
-attempt: 1
+attempt: 2
 tags: []
 ---
 
@@ -259,3 +259,91 @@ tags: []
 ## Approval
 - approval: approved
 - Kein Verdikt ist needs-follow-up; alle revise lassen sich ohne neue Recherche anwenden. Bedingung für die Freigabe des Dossiers: Limitations (R06) und die fehlenden Widersprüche (Q-review-04) eintragen, bevor die Empfehlung geschrieben wird.
+
+## Follow-up round 1
+
+- Questions: Verdikte auf die geänderten Befunde (14 revidierte Befunde: F-001, F-002, F-006, F-008, F-009, F-013, F-015, F-019, F-030, F-034, F-046, F-049, F-052, F-054; das Paket nennt „15“, die Liste hat 14), F-065 bis F-069 (REVIEW-F01 bis F05), F-070 bis F-074 (PROBLEM-F15 bis F19) mit E-212 bis E-223, neue Einträge unter Contradictions, neuer Baumkandidat, Leading-candidate-Satz, E-206.
+- Queries:
+  - FU-01-Prüfung | Staging, Entwürfe | staging/problem.md `## Follow-up round 1`; dossier.md (ganz, zweimal: der Lead schrieb währenddessen Summary, Recommendation, Limitations, Open questions); evidence-register.md E-206 bis E-223; opportunity-tree.md; experiments/EXP-01.md | 2026-12-14 | read 5, relevant 5 | answered
+  - R03 | evidence-register.md | Konfidenz von E-010, E-012, E-029, E-030, E-031, E-042, E-043, E-044, E-054, E-068, E-070, E-071, E-158, E-170, E-201 | 2026-12-14 | read 15, relevant 15 | answered
+  - R03 | github.com (gh issue view, Autor gekürzt, Datum, Zustand) | anthropics/claude-code #61533, #58215, #115640, #51831, #70006, #73760 | 2026-12-14 | read 6, relevant 6 | answered
+  - R03 | github.com (gh issue view --json comments) | anthropics/claude-code #58215 Kommentare | 2026-12-14 | read 1, relevant 1 | answered
+  - R03 | github.com (gh issue view --json body, Zitatsuche) | #61533 „opening every one in turn“, #115640 „moved since I last looked“, #73760 „nothing actually pending“, #51831 „no UI to manually clear the unread state“ | 2026-12-14 | read 4, relevant 4 | answered
+  - R03 | skill references | discovery-methods.md Regel „Leading candidate“ | 2026-12-14 | read 1, relevant 1 | answered
+- Sources read: die genannten Entwürfe und Registerblöcke; sechs GitHub-Issues per `gh`; discovery-methods.md.
+- Negative results: Cursor-Forum-Threads E-217 bis E-219 und VS-Code-Doku E-222 nicht erneut geöffnet (Budget; drei der vier Ursprünge von F-071 sind laut limitations nur über zusammenfassende Abrufe gelesen).
+- Stop: answered, 0 Websuchen, 12 `gh`-Abrufe, ca. 15 Minuten.
+
+### REVIEW-F06 Die „drei Zustimmungen“ in #58215 stammen von einem Konto
+- kind: other
+- statement: [observation] Die vier zustimmenden Kommentare in #58215 („running 4+ parallel sessions“, „5–10 parallel agent sessions“, „a pattern I'm seeing across several teams running Claude Code at scale“) stammen alle von demselben Konto innerhalb einer Woche und lesen sich generisch; E-213 führt sie als „drei Zustimmungen“ und `repeated-signal`. Es ist eine Stimme (`direct-user-statement`). Die Zahl der Ursprünge von F-070 ändert das nicht (fünf verschiedene Autoren bestätigt), wohl aber die Klasse von E-213.
+- evidence: REVIEW-E06, E-213
+- confidence: high
+- notes: answers: R03; related: F-070, F-072; bias: duplicate evidence, inflated count
+
+### REVIEW-E06
+- title: #58215 und die fünf Issues von F-070, Autoren und Kommentare geprüft
+- source_url: https://github.com/anthropics/claude-code/issues/58215
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-05-12
+- retrieved: 2026-12-14
+- evidence_class: research-observation
+- origin_key: https://github.com/anthropics/claude-code/issues/58215
+- duplicate_of: E-213
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: per `gh issue view 58215 --json comments`: nach dem Bot-Hinweis und der Antwort des Autors vier Kommentare vom 2026-05-30, 06-01, 06-03, 06-06, alle von einem Konto, u. a. „This hits a pattern I'm seeing across several teams running Claude Code at scale“, „especially for anyone running 4+ parallel sessions“, „when you're running 5–10 par…“; danach Bot-Schließung 2026-07-12. Autoren von #61533, #58215, #115640, #51831, #70006 sind fünf verschiedene Konten (Handles nicht übernommen); #51831 ist vom 2026-04-22. Zitate „opening every one in turn just to check“ (#61533), „moved since I last looked“ (#115640), „nothing actually pending“ (#73760), „no UI to manually clear the unread state“ und „Mark all as read“ (#51831) im Text gefunden.
+- interpretation: Zitate von E-212, E-214, E-215, E-220 stimmen; F-070 hat fünf unabhängige Autoren, die Zustimmung in E-213 ist eine Stimme, kein wiederholtes Signal.
+- limitations: Kommentare nur in #58215 gelesen; Identität des kommentierenden Kontos nicht weiter geprüft.
+
+### Verdicts round 1
+- F-001 (PROBLEM-F01, SOLUTIONS-F25, SOLUTIONS-F29): revise - Befund selbst wie verlangt umgesetzt (E-018 und E-041 raus, Herstellerbefangenheit der Kostenzahlen, „ohne gemeinsame Übersicht“ genannt). Nicht nachgezogen: (1) die Belegliste hat sieben eigene Ursprünge (E-010, E-011, E-012, E-015, E-016, E-017, E-060), der Text sagt sechs; zählen nach `origin_key` und angleichen; (2) Users and problem sagt noch „sieben unabhängige Ursprünge in drei Kanälen“; (3) E-010 und E-012 stehen im Register weiter auf `repeated-signal` (REVIEW-E01 verlangte `direct-user-statement`); (4) O-03 im Baum sagt noch „alle ohne gemeinsame Übersicht“, seit F-071 überholt - checks: register E-010, E-012 erneut gelesen; dossier Zeile „Frequency and severity“
+- F-002 (PROBLEM-F02, VALUE-F01): approve - E-017 und E-025 entfernt, Vorbehalte (Prüfaufwand statt Überblick, Übertrag der IDE-Studien ungeprüft) stehen im Text. Kleinigkeit: O-02 im Baum nennt den Übertrag auf Nutzer mit Übersicht noch „ungeprüft, E-207“, seit F-070 teilweise belegt (für Claude-Code-Übersichten, nicht für Minimap) - checks: dossier, opportunity-tree
+- F-006 (PROBLEM-F07, MARKET-F02, VALUE-F04): approve - Stimmen und Herstellerangebote getrennt, E-013, E-201, E-202 raus, Extremfall und Betriebskontext genannt - checks: none needed
+- F-008 (PROBLEM-F09, SOLUTIONS-F21, SOLUTIONS-F28): approve - low, Analogie, Alter und GitHub-Feed-Vorbehalt stehen drin - checks: none needed
+- F-009 (PROBLEM-F12): approve - auf die vier gelesenen Anfragen begrenzt und in Summary sowie Reasons sichtbar; der Schlusssatz „wichtigste Gegenbeleg“ ist ein Schluss, Tag nach dem schwächsten Teil wäre [inference]; nicht blockierend - checks: tag
+- F-013 (SOLUTIONS-F01, MARKET-F03): approve - wie verlangt geteilt, E-071 als Duplikat entfernt, medium - checks: none needed
+- F-015 (SOLUTIONS-F02, SOLUTIONS-F03, MARKET-F04, MARKET-F12, PROBLEM-F06, VALUE-F21): approve - [inference], low, „ein Ursprung“. Nachziehen: Market and trends führt „Mindeststandard (F-013, F-015)“ weiter ohne Tag; mit [inference] markieren - checks: none needed
+- F-019 (SOLUTIONS-F23, SOLUTIONS-F15, VALUE-F06): approve - als Wählbarkeit formuliert, „seit 2018“ sichtbar - checks: none needed
+- F-030 (PRODUCT-FIT-F08, VALUE-F18): approve - Vorbehalt und „Absicht des Eigentümers, nicht Nutzerbeleg“ stehen drin - checks: none needed
+- F-034 (PRODUCT-FIT-F11, F20, UX-F23): approve - Widerspruch in F-069 und Contradictions ausgelagert, Entscheidung des Nutzers als E-206 gekennzeichnet - checks: none needed
+- F-046 (UX-F09, UX-F10, SOLUTIONS-F27): approve - low, „im Clickdummy zu prüfen“, F-004 zitiert - checks: none needed
+- F-049 (UX-F16, F18, F19): approve - in [observation] und [recommendation] geteilt - checks: none needed
+- F-052 (UX-F20 bis F22, F25, F14): revise - UX-Position und T3-Teilung wie verlangt; aber die Konfidenz steht auf medium, UX hatte low, und hinzugekommen ist nur E-206, eine Stakeholder-Entscheidung, die nach evidence-policy §4a keine Belegstärke hebt; zurück auf low - checks: stakeholder statement counted as evidence
+- F-054 (RISK-F03, F06): approve - [inference], 30 Tage als low gekennzeichnet - checks: none needed
+- F-065 (REVIEW-F01): approve - getreu übernommen; ergänzen, dass F-070 und F-071 die Lücke für Claude-Code- und Cursor-Übersichten teilweise schließen, für Minimap nicht - checks: none needed
+- F-066 (REVIEW-F02): approve - checks: none needed
+- F-067 (REVIEW-F03): revise - „einheitlich auf low gekappt“ stimmt nicht: E-070 (claude-projects, dieselbe Seite wie E-031 low) steht auf high, E-223 (agent-view, `duplicate_of: E-029` low) auf high, und E-223 trägt F-070 und F-073 mit; beide auf low setzen oder die Ausnahme begründen; dieselbe Aussage in Limitations („daraufhin einheitlich gekappt“) erst danach stehen lassen - checks: register E-029, E-031, E-070, E-071, E-201, E-223 erneut gelesen
+- F-068 (REVIEW-F04): approve - und als A-12 mit low abgeteilt - checks: none needed
+- F-069 (REVIEW-F05): approve - high hält für den Widerspruch (E-002, E-086 Repository); die Auflösung ist eine Entscheidung (E-206, low) und wird als solche geführt - checks: none needed
+- F-070 (PROBLEM-F15): revise - Zählung „fünf Ursprünge, ein Kanal“ hält (fünf verschiedene Autoren, REVIEW-E06), [signal] medium ebenso. Aber: (1) nur E-212, E-213, E-214 (alle agent view) tragen „ein Gesehen- oder Zuletzt-geändert-Zustand fehlt“; E-215 und E-216 sind Fehlerberichte über einen vorhandenen, hängenden Ungelesen-Zustand (Desktop, VS-Code-Erweiterung), also eher Status-Verlässlichkeit wie F-071; im Text 3 + 2 trennen; (2) „seit Mai 2026“ falsch, E-215 ist vom 2026-04-22; (3) E-213 auf `direct-user-statement` (REVIEW-F06); (4) E-223 ist Herstellerdoku, belegt nur das fehlende Merkmal, keinen Schmerz, und steht nach F-067 auf low; (5) ein Kanal (GitHub-Tracker des Herstellers, Power-User, englisch) gehört als Grenze in Limitations - checks: duplicate evidence, selection (ein Kanal), Zitate per gh re-opened (E-212, E-214, E-215)
+- F-071 (PROBLEM-F16): approve - vier Ursprünge in zwei Kanälen, medium passt; E-220 per gh bestätigt; Gegenstimme in E-217 („If I didn't pin an agent, it means I don't want to see it yet“) sollte in den Text oder unter Contradictions - checks: re-opened E-220; not re-checked: E-217 bis E-219 (Cursor-Forum, nur über zusammenfassende Abrufe, Budget)
+- F-072 (PROBLEM-F17): revise - Sachaussage gedeckt, aber Auswahlverzerrung nicht genannt: Anfragen im Issue-Tracker eines Listenwerkzeugs verlangen naturgemäß Merkmale der Liste; „keine gelesene Anfrage verlangt ein eigenes Dashboard“ ist darum ein schwacher Gegenbeleg gegen die Form, nicht ein starker; so im Text und in A-02 einschränken. E-213 Klasse wie REVIEW-F06 - checks: selection, overgeneralization
+- F-073 (PROBLEM-F18): revise - „rüsten nach“ ist eine kausale Lesart von Doku, die nur Existenz zeigt; Tag [inference] oder Satz auf „bieten Aufmerksamkeits-Eingänge an“ zurücknehmen. E-219 steht noch in der Belegliste, obwohl der Cursor-Satz nicht mehr im Text ist; streichen oder den Satz wieder aufnehmen. Release-Stand VS Code Inbox-Modus partially-available (experimentell, per Einstellung) vertretbar - checks: tag, released vs planned
+- F-074 (PROBLEM-F19): approve - [unknown] mit Suchlinien; wichtig, dass „keine Stimme sagt, eine Übersicht habe es gelöst“ als fehlender Gegenbeleg geführt wird, nicht als Beleg, dass es ungelöst sei - checks: missing evidence is not absence
+- E-206 (Stakeholder-Entscheidungen): richtig behandelt: `hypothesis`, low, „kein Problembeleg“, in Limitations als Stakeholder geführt. Die interpretation „Git-Informationen (Commits, geänderte Dateien) sind gewollt“ geht über das Zitat hinaus („überholt, da wir bereits einige Git Informationen anzeigen“); als Lesart kennzeichnen. Einziger Missbrauch als Belegstärke: F-052 (oben)
+
+### Assumptions round 1
+- A-02 (Wortlaut im Assumptions-Table): revise - folgt nur teilweise: F-070 stützt „seit deinem Besuch“ für Sessions; der Teil „Tickets zur Prüfung“ ruht allein auf der Code-Beobachtung F-026 (F-004: keine Quelle nennt Tickets); im Satz trennen. „Gegen die Form spricht … (F-072)“ wegen der Auswahlverzerrung abschwächen („die Anfragen aus Listenwerkzeugen verlangen Listenmerkmale“). Evidence level some hält.
+- A-01: F-070 nachtragen und den Vorbehalt anpassen: Übertrag für Claude-Code-Übersichten belegt, für Minimap ungeprüft (EXP-03).
+- Fehlend: die von mir (R05) und PROBLEM-F16 genannte Annahme „Eine Übersicht ist nur so viel wert wie die Verlässlichkeit der vier Statuswörter“ hat weiter keine eigene Zeile und keinen Test; sie steht nur als Halbsatz in A-02 und als offene Frage. Als eigene Annahme (usability oder feasibility, high, some: F-053, F-071) mit Test (Fixture-Test der Statusableitung, sichtbarer Status „unbekannt“) führen.
+- Fehlend: PROBLEM-Annahme „kleinster Baustein ist ein Gesehen-seit-Zustand je Session“ (desirability, high, some) hat keine Zeile, obwohl der neue Baumkandidat darauf ruht.
+
+### Contradictions round 1
+- Neue Einträge (Release-Stand, „braucht dich“ für Tickets, erste Ansicht, A-07, Ebene (b), Querverweise) decken meine Liste aus Q-review-04 bis auf „Amp stellt Laufende voran gegen braucht dich zuerst“ (explained, fehlt, nicht blockierend).
+- F-001 gegen F-024: revise - „FU-01 spricht für die zweite Erklärung“ ist falsch bezogen: die zweite Erklärung lautet „man ist in einer anderen Ansicht oder einem anderen Ordner, dann hilft die Startseite“. FU-01 zeigt eine dritte Ursache: unverlässlicher Status und fehlender Gesehen-Zustand (F-070, F-071). Das stützt weder die erste noch die zweite Lesart allein und spricht eher für Merkmale an der vorhandenen Übersicht als für eine neue Fläche; so formulieren.
+- Fehlend: F-072 (Nutzer verlangen Listenzustände) gegen E-206 (Dashboard als erste Ansicht) - offen, EXP-01 mit Vergleichsvariante Gesehen-Zustand würde unterscheiden.
+
+### Opportunity tree round 1
+- Neuer Kandidat „Gesehen-Zustand an Sessions im Raster“: revise - (1) Belege: E-221 (Subagenten-Diffs) belegt keinen Gesehen-Zustand; E-212 (viewed vs unviewed) fehlt, gehört an erste Stelle; E-215, E-216 als Warnung (hängender Ungelesen-Zähler wird Rauschen, „143“) dazu. (2) Er braucht einen gespeicherten Zeitpunkt je Session wie F-027/F-040, also A-09 und EXP-05; nur EXP-01 ist angehängt, und EXP-01 vergleicht ihn nicht (Varianten dort: Dashboard gegen heutigen Stand; Next steps: Dashboard gegen Rückkehrleiste). Entweder als dritte Variante in EXP-01 oder ohne Experiment ausweisen. (3) Effort „s [unknown]“: ohne Vergleichs-Commit nur `unknown`. (4) Fehlt im Mermaid-Graph und in der Zusammenfassung des Baums im Dossier.
+- O-02 und O-03: Frequenzzeilen mit F-070 und F-071 aktualisieren (Übertrag auf Nutzer mit Übersicht für Claude Code und Cursor belegt, Minimap offen).
+- Leading-candidate-Satz: approve mit Ergänzung - nach der Regel in discovery-methods.md korrekt: Rückkehrleiste und Dashboard senken die zitierten Kosten von O-01 (1 + n Schritte, E-149), die Leiste mit weniger ungeprüften Annahmen hoher Bedeutung; die Nutzerentscheidung E-206 ist sichtbar getrennt, und Summary, Recommendation (Decision row, Reshape (3)) und Proposed scope nennen die Spannung. Ergänzen: warum der Gesehen-Zustand nicht führt (er bedient nur O-02, dessen Baseline-Kosten in Minimap [unknown] sind; als Kosten aus vergleichbaren Werkzeugen ließe sich „jede Session einzeln öffnen“, E-212, zitieren), und dass O-01, an dem die Führung hängt, keine Nutzerstimme hat (frequency unknown).
+
+### Coverage round 1
+- Limitations ist jetzt geschrieben und nennt Stakeholder, gekappte Herstellerseiten und zusammenfassende Abrufe. Fehlt: dass der neue Problembeleg mit Übersicht (F-070) aus einem Kanal stammt (Herstellertracker, englischsprachige Power-User) und F-071 überwiegend über zusammenfassende Abrufe gelesen ist; einen Satz ergänzen.
+
+### Approval round 1
+- approval: approved
+- Kein Verdikt ist needs-follow-up; alle revise (F-001-Nachzüge, F-052, F-067, F-070, F-072, F-073, A-02, A-01, zwei fehlende Annahmezeilen, Contradiction F-001/F-024, Baumkandidat, Limitations-Satz zum einen Kanal) lassen sich ohne neue Recherche anwenden. Die Empfehlung reshape mit low bleibt davon unberührt; keine der Korrekturen hebt oder senkt die Belegstufe einer Annahme über „some“ hinaus.

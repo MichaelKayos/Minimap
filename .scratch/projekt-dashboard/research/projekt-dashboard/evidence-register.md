@@ -1191,12 +1191,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/claude-projects
 - duplicate_of: E-031
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "Projects are in public beta on Pro, Max, Ultra, Team, and Enterprise plans."; "While the pane is closed, the button shows a dot when a thread is waiting on you."; Gruppen "Ready for review", "Waiting on you", "Working", "Landing", "Idle", "Resolved"; "Walk away and come back to finished work"
 - interpretation: Anthropic liefert eine Übersicht mit Wartet-auf-dich- und Prüfzustand; partially-available (Public Beta, Pro/Max/Ultra teils Warteliste), Stand 2026-12-14.
-- limitations: Cloud-Threads mit Pull Requests, nicht lokale Sessions; Beta.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Cloud-Threads mit Pull Requests, nicht lokale Sessions; Beta.
 
 ### E-071
 - title: Claude Code Docs: Agent view
@@ -3507,7 +3507,7 @@ iteration: ITER-01
 - status: current
 - iteration: ITER-01
 - observed: Erste Ansicht: "Das Dashboard soll die neue Homepage werden, das Raster bleibt weiterhin als eigenständige Ansicht"; Prüfspalte: "Eigener Block „Zur Prüfung“"; Git: "Die git Entscheidungen ist mittlerweile überholt da wir bereits einige Git Informationen anzeigen"; Name: "Dashboard".
-- interpretation: Stakeholder-Entscheidung: Dashboard ersetzt das Raster als erste Ansicht im Ordnerfenster, Tickets der Prüfspalte als eigener Block ohne Amber, Git-Informationen (Commits, geänderte Dateien) sind gewollt, ADR 0016/0017 sollen nachgezogen werden; Arbeitsname „Dashboard“.
+- interpretation: Stakeholder-Entscheidung: Dashboard ersetzt das Raster als erste Ansicht im Ordnerfenster, Tickets der Prüfspalte als eigener Block ohne Amber, die Git-Entscheidungen hält der Nutzer für überholt; ob und wie Commits und geänderte Dateien gezeigt werden, folgt daraus nicht wörtlich; Arbeitsname „Dashboard“.
 - limitations: Produktentscheidung, kein Problembeleg; ADR 0016/0017 sind im Repository noch gültig, bis ein neues ADR sie ablöst.
 
 ### E-207
@@ -3594,3 +3594,224 @@ iteration: ITER-01
 - observed: Red Hat: „A flaw was found in the git functionality of TruffleHog“, „with a malicious core.fsmonitor configuration option specified in the .git/config file can cause arbitrary code execution“, nur bei dateiweise kopierten Repositories. arXiv 2609.33113 „ParallelPilot“ (27 Sep 2026): „14 of 16 participants preferred it over their current setup“, „These gains were not accompanied by significant improvements in perceived control“. GitHub-Changelog 2026-10-01: „now the default view for everyone“, „switch back at any time by clicking the dropdown next to “Preview.”“, „up to 12 items in each list“, „separate Feed tab“.
 - interpretation: F-056, F-003 (Teil Markt) und F-018 sind durch ihre Quellen gedeckt.
 - limitations: drei Quellen in einem Kandidaten nur als Stichprobenprotokoll; jede hat im Register ihren eigenen Eintrag (E-175, E-076, E-048).
+
+### E-212
+- title: Track viewed vs unviewed state for completed sessions in Agent View (#61533)
+- source_url: https://github.com/anthropics/claude-code/issues/61533
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-05-22
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/61533
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "When running many background sessions in parallel, the Completed section fills up quickly. With a long Completed list, there is no way to tell at a glance which sessions have already been opened and read, and which still need attention." und "A session I read this morning and a session that just finished look identical in the list." und "I cannot reliably pick up where I left off across a batch of completed sessions, and I end up opening every one in turn just to check." Workarounds: Pinnen (Ctrl+T), Umbenennen; "in practice the marker rarely gets applied consistently". 1 Daumen hoch; geschlossen NOT_PLANNED (Stale-Bot), Stand 2026-12-14 per `gh issue view`.
+- interpretation: Rückkehrorientierung bleibt trotz Agent View ein Problem; es fehlt der Gesehen-Zustand.
+- limitations: Einzelner Autor; Publikum: Power-User auf GitHub; Bot verwies auf #51831 und #34054 als mögliche Duplikate, Autor widersprach (andere Oberflächen).
+
+### E-213
+- title: Agent view should not auto-complete sessions (#58215)
+- source_url: https://github.com/anthropics/claude-code/issues/58215
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-05-12
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/58215
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "this makes it impossible to tell which sessions are truly finished versus which ones I just haven't responded to yet." und "When running several sessions in parallel, I lose track of which ones I'm still mid-conversation with." Workaround "Peeking (`Space`) at each Completed session ... but that doesn't scale". 3 Daumen hoch, 8 Kommentare, davon drei Zustimmungen ("running 4+ parallel sessions", "5–10 parallel agent sessions"); geschlossen NOT_PLANNED (Stale-Bot), Stand 2026-12-14. Bot nennt #49574, #57939, #53042 als verwandt, nicht gelesen.
+- interpretation: Einen Tag nach dem Start der Agent View meldet ein Nutzer, dass "Completed" Erledigt und Ungesehen vermischt.
+- limitations: Die zustimmenden Kommentare stammen von einem Konto (E-224), zählen als eine Stimme. Einige Zustimmungskommentare lesen sich generisch und könnten von Werkzeuganbietern stammen; als ein Ursprung gezählt.
+
+### E-214
+- title: Agent view: last-updated column and automatic session colors (#115640)
+- source_url: https://github.com/anthropics/claude-code/issues/115640
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-12-09
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/115640
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "With many sessions open, what I want to know is which ones changed recently, and age doesn't tell me that." und "I dispatch several background sessions across worktrees, step away, and come back to a list of 10 or more rows. I want to scan the list and see at once which sessions moved since I last looked". Workaround: Änderungszeit der Transkriptdatei in einer eigenen Statuszeile, "only one session at a time, which defeats the purpose of the list". Claude Code 2.1.340, WSL2. Offen, keine Kommentare.
+- interpretation: Aktuellster Beleg (Dezember 2026), dass Rückkehrorientierung ("since I last looked") mit Agent View offen bleibt.
+- limitations: Einzelner Autor, keine Reaktionen; Publikum: Power-User.
+
+### E-215
+- title: Sessions stay marked unread in Desktop app after being viewed (#51831)
+- source_url: https://github.com/anthropics/claude-code/issues/51831
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-04-22
+- retrieved: 2026-12-14
+- evidence_class: repeated-signal
+- origin_key: https://github.com/anthropics/claude-code/issues/51831
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "In the Claude Code Desktop app on macOS, sessions continue to show as unread after I've opened and read them." und "There is no UI to manually clear the unread state." Wunsch: "Mark all as read". App-Version Claude 1.3883.0 (2026-04-21). 4 Daumen hoch; offen, Stand 2026-12-14.
+- interpretation: Die Desktop-App hat einen Ungelesen-Zustand; ist er falsch, verliert er seinen Wert für die Rückkehr.
+- limitations: Fehlerbericht, keine Problembeschreibung der Rückkehr selbst; Text nur bis zu den Reproduktionsschritten gelesen.
+
+### E-216
+- title: VSCode: Claude Code sessions stay unread (#70006)
+- source_url: https://github.com/anthropics/claude-code/issues/70006
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-06-22
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/70006
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "AI sessions that I actively worked in keep showing up as unread in the AI sessions list, and the unread count grows large (143 in my case)." und "The result is a large backlog of unread sessions that I cannot clear in a natural way." Verweist auf #34054 (Gelesen-Anzeige, NOT_PLANNED). Claude Code 2.1.185, Windows 11. Geschlossen NOT_PLANNED (Stale-Bot).
+- interpretation: Ein Ungelesen-Zähler, der nicht dem tatsächlichen Lesen folgt, wird zu Rauschen.
+- limitations: Einzelner Autor; Gefunden über claudeissues.com (Aggregator), Ursprung auf GitHub gelesen.
+
+### E-217
+- title: Agent completion notifications are difficult to find when the workspace is collapsed (Cursor-Forum 163553)
+- source_url: https://forum.cursor.com/t/agent-completion-notifications-are-difficult-to-find-when-the-workspace-containing-the-agent-is-collapsed-or-not-pinned/163553
+- source_type: community-discussion
+- publisher: Cursor Community Forum
+- published: 2026-06-18
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://forum.cursor.com/t/agent-completion-notifications-are-difficult-to-find-when-the-workspace-containing-the-agent-is-collapsed-or-not-pinned/163553
+- duplicate_of: none
+- confidence: medium
+- status: current
+- iteration: ITER-01
+- observed: "When an agent completes a task, Cursor shows the completed agent count in the taskbar." und "there is no easy way to identify where the completed agent is located." und "I currently have to manually expand and check workspaces one by one until I find it." Mitarbeiter: "We're planning to ship a fix in 3.8 to show the active agent even when the workspace section is collapsed." Ein weiterer Nutzer: "If I didn't pin an agent, it means I don't want to see it yet."
+- interpretation: Zähler ohne Ort lässt den Nutzer suchen; ein zweiter Nutzer will Ungepinntes ausdrücklich nicht sehen (Gegenstimme zu mehr Anzeige).
+- limitations: Zitate über Zusammenfassung des Abrufs (.md-Fassung); Publikum: Cursor-Nutzer, die Fehler melden; Auslieferung von 3.8 nicht geprüft.
+
+### E-218
+- title: Cursor Agents UI: unreliable task switching, ambiguous message submission, and unclear completion alerts (Cursor-Forum 170506)
+- source_url: https://forum.cursor.com/t/cursor-agents-ui-unreliable-task-switching-ambiguous-message-submission-and-unclear-completion-alerts/170506
+- source_type: community-discussion
+- publisher: Cursor Community Forum
+- published: 2026-09-03
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://forum.cursor.com/t/cursor-agents-ui-unreliable-task-switching-ambiguous-message-submission-and-unclear-completion-alerts/170506
+- duplicate_of: none
+- confidence: medium
+- status: current
+- iteration: ITER-01
+- observed: Nutzer mit "several agent tasks across separate Git worktrees": "Completion chimes do not clearly identify which task completed or whether it succeeded, failed, or needs input." und "the Cursor Agents interface frequently makes it difficult to confirm which task and workspace are active." Antwort (Rolle unklar): "Completion notifications put the agent name in the title."
+- interpretation: Auch im Agents-Fenster fehlt dem Nutzer die Zuordnung von Abschluss zu Aufgabe und Ergebnis.
+- limitations: Zitate über Zusammenfassung des Abrufs; das Abrufwerkzeug meldete eine "eingebettete Anweisung", die wörtlich meiner eigenen Abfrage entsprach, also ein Artefakt des Werkzeugs und kein Injektionsversuch der Seite; Rolle des Antwortenden nicht bestätigt.
+
+### E-219
+- title: Display count of waiting chats (Cursor-Forum 156263)
+- source_url: https://forum.cursor.com/t/display-count-of-waiting-chats/156263
+- source_type: community-discussion
+- publisher: Cursor Community Forum
+- published: 2026-03-30
+- retrieved: 2026-12-14
+- evidence_class: repeated-signal
+- origin_key: https://forum.cursor.com/t/display-count-of-waiting-chats/156263
+- duplicate_of: none
+- confidence: medium
+- status: current
+- iteration: ITER-01
+- observed: "When I work without sound it is tricky to track when Cursor is finished its jobs." und "Now it forces me to switch periodically back." Support: "Right now, we have a menu bar icon that shows how many unread agents are waiting for you to review." Nutzer: "Yes, that is separate feature and it does not work." Weiterer Nutzer: "I have the same issue."
+- interpretation: Selbst mit vorhandenem Zähler wechseln Nutzer periodisch zurück, wenn der Zähler nicht verlässlich ist.
+- limitations: Kurzer Thread; Zitate über Zusammenfassung des Abrufs; Wirksamkeit des Menüleisten-Symbols nicht geprüft.
+
+### E-220
+- title: Agents View shows wrong status (#73760)
+- source_url: https://github.com/anthropics/claude-code/issues/73760
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-07-03
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/73760
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "the Agents View status dot / category shown for a session is frequently wrong or ambiguous — a session can show \"needs input\" (yellow) with nothing actually pending, can render red/failed for a job that's actually fine, or can look green/active while stalled." und "If the \"needs input\" tab in Agents View is driven by `state === \"blocked\"`, users will see sessions listed there that aren't waiting on anything." Claude Code 2.1.199, macOS. 2 Daumen hoch; offen.
+- interpretation: Eine Übersicht hilft nur so weit, wie ihr Status stimmt; falsches "needs input" erzeugt Fehlalarme und Misstrauen.
+- limitations: Technische Forensik eines Nutzers, keine Messung der Häufigkeit; betrifft Hintergrund-Sessions.
+
+### E-221
+- title: Display subagent diffs in diff view and subagent activity in agents view (#92189)
+- source_url: https://github.com/anthropics/claude-code/issues/92189
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-09-04
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/92189
+- duplicate_of: none
+- confidence: medium
+- status: current
+- iteration: ITER-01
+- observed: "im not actually seeing the diff that the subagents are making, which would be more valueable because thats where most of the cahgnes are happening." und "when i go to agents view i want to see my various subagents working." Claude Code 2.1.260. 1 Daumen hoch; offen, als stale markiert. Ein Kommentar ist Eigenwerbung eines Anbieters (Bellows), nicht gezählt.
+- interpretation: Nutzer wollen in der Übersicht sehen, was sich geändert hat (Diffs), nicht nur Status.
+- limitations: Einzelner Autor; betrifft Subagenten innerhalb einer Session, nicht Rückkehr nach Pause.
+
+### E-222
+- title: Organize and triage agent sessions (VS-Code-Doku)
+- source_url: https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions
+- source_type: first-party-docs
+- publisher: Microsoft (Visual Studio Code)
+- published: 2026-12-09
+- retrieved: 2026-12-14
+- evidence_class: verified-fact
+- origin_key: https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions
+- duplicate_of: none
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: "Use Inbox mode in the Agents window when you want to decide what needs your attention next." Inbox enthält "Work needing attention, such as questions, approval requests, errors"; Einstellung `sessions.list.inboxEnabled`; "Sessions list Inbox mode is experimental and might change or be removed." Ferner: "Opening or reading a conversation doesn't acknowledge its activity." und "Acknowledging, holding, or snoozing a session doesn't stop its agent, mark it as read, or archive it."
+- interpretation: Der Hersteller trennt Gesehen, Bestätigen und Archivieren als eigene Gesten und baut einen Eingang für Aufmerksamkeit in die Übersicht.
+- limitations: Herstellerdoku belegt Existenz, nicht Nutzen; Datum auf der Seite nicht ausdrücklich als Änderungsdatum beschriftet; Zitate über Zusammenfassung des Abrufs.
+
+### E-223
+- title: Agent view (Claude-Code-Doku)
+- source_url: https://code.claude.com/docs/en/agent-view
+- source_type: first-party-docs
+- publisher: Anthropic
+- published: unknown
+- retrieved: 2026-12-14
+- evidence_class: verified-fact
+- origin_key: https://code.claude.com/docs/en/agent-view
+- duplicate_of: E-029
+- confidence: low
+- status: current
+- iteration: ITER-01
+- observed: "Agent view groups sessions so the ones that need input are at the top, with `Ready for review` and `Needs input` above `Working` and `Completed`." und "`Completed` collects finished, failed, and stopped sessions together." Zeile zeigt "its age, counted from when the session was created". "By default the list shows every background session you've started, across all your projects." "Agent view is in research preview." Kein Gelesen- oder Zuletzt-geändert-Merkmal und keine Diffs auf den ersten 100.000 Zeichen beschrieben.
+- interpretation: Die eingebaute Übersicht zeigt Agentenzustand projektübergreifend, aber keinen Nutzerzustand (gesehen, seit wann geändert); das deckt sich mit E-212 und E-214.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Letzte 42.339 Zeichen der Seite nicht gelesen; Abwesenheit eines Gelesen-Merkmals gilt nur für den gelesenen Teil; Zitate über Zusammenfassung des Abrufs.
+
+### E-224
+- title: #58215 und die fünf Issues von F-070, Autoren und Kommentare geprüft
+- source_url: https://github.com/anthropics/claude-code/issues/58215
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-05-12
+- retrieved: 2026-12-14
+- evidence_class: research-observation
+- origin_key: https://github.com/anthropics/claude-code/issues/58215
+- duplicate_of: E-213
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: per `gh issue view 58215 --json comments`: nach dem Bot-Hinweis und der Antwort des Autors vier Kommentare vom 2026-05-30, 06-01, 06-03, 06-06, alle von einem Konto, u. a. „This hits a pattern I'm seeing across several teams running Claude Code at scale“, „especially for anyone running 4+ parallel sessions“, „when you're running 5–10 par…“; danach Bot-Schließung 2026-07-12. Autoren von #61533, #58215, #115640, #51831, #70006 sind fünf verschiedene Konten (Handles nicht übernommen); #51831 ist vom 2026-04-22. Zitate „opening every one in turn just to check“ (#61533), „moved since I last looked“ (#115640), „nothing actually pending“ (#73760), „no UI to manually clear the unread state“ und „Mark all as read“ (#51831) im Text gefunden.
+- interpretation: Zitate von E-212, E-214, E-215, E-220 stimmen; F-070 hat fünf unabhängige Autoren, die Zustimmung in E-213 ist eine Stimme, kein wiederholtes Signal.
+- limitations: Kommentare nur in #58215 gelesen; Identität des kommentierenden Kontos nicht weiter geprüft.
