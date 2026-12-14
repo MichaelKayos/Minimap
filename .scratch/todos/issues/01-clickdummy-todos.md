@@ -18,3 +18,4 @@
 - [ ] Zwei Datensätze (dieses Repo, Stress) und Hash-Links für jeden Zustand.
 
 ## Comments
+- 2026-12-14, Clickdummy gebaut: [prototype/todos/clickdummy.html](../prototype/todos/clickdummy.html), Anleitung und Hash-Links in der [README](../prototype/todos/README.md). Kriterien noch nicht abgehakt; Prüfung durch den Nutzer offen.

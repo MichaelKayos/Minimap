@@ -34,3 +34,29 @@ Herleitung im [Dossier](../../docs/research/feature-research/todos/dossier.md). 
 ## Tickets
 
 [issues/](issues/)
+
+<!-- feature-discovery-research:start ITER-01 -->
+## Discovery research (ITER-01, 2026-12-14)
+
+**Recommendation:** research-more — **confidence:** medium
+
+Belegt sind bisher nur Übergaben von Agenten an den Menschen (`ready-for-human`), verstreut über viele Tickets und von Hand in Sammeltickets gebündelt, bei einem Nutzer in einem Repository. Für eigene Folgeaufgaben ohne Ticketbezug, das Kernproblem der Todo-Liste, gibt es keinen Beleg, und ob Folgeaufgaben verloren gehen, ist unbekannt. Eine Woche Tagebuch mit Interviews und ein Clickdummy-Vergleich entscheiden, ob eine kombinierte Seite (eigene Todos plus wartende Tickets), eine reine Sicht „Bei dir“ oder nichts davon gebaut wird.
+
+**Key findings** (three to five)
+- [inference] Die 42 `ready-for-human`-Tickets sind Übergaben des Agenten-Ablaufs, kein selbst gewählter Umweg des Nutzers (F-096)
+- [unknown] Eigene Merkposten ohne Ticketbezug sind weder öffentlich noch im Projekt belegt (F-005)
+- [inference] Die Schritte standen über zehn Tickets verteilt und wurden je Plattform in Sammeltickets gebündelt; das deutet auf fehlenden Überblick (F-089)
+- [observation] Der Backlog ist mit einem zweiten Mitwirkenden geteilt, Schritte sind namentlich zugewiesen (F-097)
+- [inference] Verknüpfungen auf Tickets und Features brechen bei Umbenennen außerhalb der App; ein Worktree braucht den Schlüssel des Hauptordners (F-040, F-075)
+
+**Riskiest assumptions and proposed experiments**
+- Eigene Folgeaufgaben ohne Ticketbezug entstehen beim Nutzer selbst (A-12, A-29) → EXP-01: Tagebuch und Interviews, mindestens 5 solche Einträge in einer Woche, ein berichteter Verlust, 3 von 5 Externen
+- Ticketbezogene Schritte brauchen eine Sammelsicht (A-02, A-11) → EXP-02: Clickdummy, mindestens 3 von 5 ziehen eine Sammelsicht dem Ticketkommentar vor
+- Verknüpfungen überstehen Umbenennen (A-28) → EXP-03: Spike, 9 von 10 echten Umbenennungen richtig, keine falsch
+
+**Proposed first slice:** keine; bedingte Form (kombinierte Seite „Todos“) siehe Dossier
+
+Story proposals and experiments are proposals and require product-owner review.
+
+Full dossier: docs/research/feature-research/todos/dossier.md
+<!-- feature-discovery-research:end -->

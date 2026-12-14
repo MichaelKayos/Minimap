@@ -1,0 +1,5107 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todos – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* ==== App-CSS: wörtlich kopiert aus src/renderer/src (per Skript eingefügt; ändert sich die App, neu kopieren statt hier anpassen) ====
+ * Vue-Komponenten mit <style scoped>: Jeder Selektor bekommt :is(.v-<name>, .v-<name> *) statt [data-v-…] (gleiche Spezifität);
+ * die Wurzel der Komponente trägt die Klasse .v-<name>. :deep()/:slotted() aufgelöst, Kommentare dort entfernt. */
+
+/* ---- styles/tokens.css ---- */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* ---- styles/base.css ---- */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* ---- styles/layout.css ---- */
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}
+
+/* ---- styles/buttons.css ---- */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * Ein Umschalter aus Segmenten (`.segmented` mit role="group"), etwa Karten | Tabelle:
+ * eine Rille, das gedrückte Segment (`aria-pressed="true"`) liegt ruhig getönt darin.
+ * Größe, Abstände und Schrift der Segmente setzt jede Ansicht selbst.
+ */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+:where(.segmented) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--muted);
+  font: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.segmented > button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.segmented > button:disabled {
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .segmented > button[aria-pressed='true'] {
+    color: Highlight;
+    border-color: Highlight;
+  }
+}
+
+/* ---- styles/fields.css ---- */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* ---- styles/forms.css ---- */
+/*
+ * Felder in Dialogen mit Formular (`form-dialog`): WorkflowDialog.vue und
+ * „Neue Session“. Ein Feld (`.field`) ist Beschriftung (`.caption`, „optional“
+ * als `small` leise dahinter), Eingabe und Hinweis (`.hint`). Unter der Klasse
+ * des Dialogs, damit die Namen nicht in andere Ansichten greifen; was ein Dialog
+ * darüber hinaus braucht, bleibt bei ihm.
+ */
+.form-dialog h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+}
+
+.form-dialog .field {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-dialog .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-dialog .caption small {
+  font-weight: 400;
+}
+
+.form-dialog .hint,
+.form-dialog small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .error {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
+.form-dialog .dialog-note {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
+.form-dialog .error-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-dialog .error-row .error {
+  flex: 1 1 16em;
+}
+
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form-dialog .toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- styles/utilities.css ---- */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt: 14 px, klein (`.small`) 12 px; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+.spinner.small {
+  width: 12px;
+  height: 12px;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* Abstände und Ausrichtung gemeinsamer Listen und Reihen aus Steuerelementen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ---- styles/components.css ---- */
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/*
+ * Die Kopfzeile einer Vorschau im Feld: Datei und Worktree-Kopie eines Tickets
+ * (`FilePreview.vue`, `TicketCopyPreview.vue`). Aktiv, wenn mehr als ein Feld
+ * offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session.
+ */
+.preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  min-height: var(--header-height, 62px);
+  box-sizing: border-box;
+  padding: 9px 15px;
+  white-space: nowrap;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+/* Der Name der Datei in dieser Kopfzeile, mit ihrem Zeichen davor. */
+.preview-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/*
+ * Zustände einer Zeile der Seitenleiste, die man wählt und mit der Tastatur
+ * erreicht: Sessions (SessionTreeRow.vue) und Worktrees (WorktreeMainRow.vue,
+ * WorktreeItem.vue). Gewählt heißt `.current`.
+ */
+.side-row:hover {
+  background: var(--hover);
+}
+
+.side-row.current {
+  background: var(--selected);
+}
+
+.side-row:focus {
+  outline: none;
+}
+
+.side-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .side-row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .side-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Ohne Wort daneben ist der Punkt das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
+  .side-row .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/*
+ * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
+ * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.
+ */
+.combobox-results {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.combobox-results > ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/*
+ * Rahmen eines Suchfelds mit der Taste rechts darin (Board, Feature Backlog, Inbox-Reiter);
+ * die Breite setzt jede Seite selbst.
+ */
+.search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+/*
+ * Die Taste rechts in einem leeren Suchfeld (Board, Feature Backlog, Inbox-Reiter); bei Fokus
+ * verschwindet sie. Das Feld steht mit ihr in einem Rahmen mit `position: relative`.
+ */
+.field-key {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:focus + .field-key {
+  display: none;
+}
+
+/* Das Symbol vorn in einer Zeile der Suche: Treffer (SearchHitRow.vue) und Kopf einer Datei (SearchGroupHead.vue). */
+.search-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  color: var(--muted);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+/* ---- styles/pages.css ---- */
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+/* ---- styles/dialogs.css ---- */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1`, darunter wahlweise `.subtitle`, und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+/* Eine Zeile unter dem Titel, etwa der Name oder der Zweck. Leicht: Ein Dialog darf sie anders setzen. */
+:where(.modal-dialog .dialog-heading) .subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+
+/* ---- components/workflow/row-more.css ---- */
+/*
+ * Der ⋯-Knopf neben einer Zeile des Boards (`EpicRow`, `FeatureRows`): neben
+ * der Zeile, nicht darin (kein Knopf im Knopf). Die Höhe setzt die Komponente.
+ */
+.row-more {
+  position: absolute;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.row-more:hover,
+.row-more.open {
+  color: var(--text);
+  background: var(--selected);
+}
+
+/* ---- components/workflow/epic-card-list.css ---- */
+/* Karten der Epics: Abstand statt Trennlinien, wie die Liste der Features. */
+.card-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- components/workflow/ticket-sections.css ---- */
+/*
+ * Gemeinsam für die Teile der Ticket-Details (Auftrag, Kriterien, Dateien,
+ * Kommentare): Abschnitt, Kopf, Zeilen. TicketDetails.vue lädt die Datei; die
+ * Teile sind eigene Komponenten, deshalb nicht `scoped`.
+ */
+.ticket-details .section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ticket-details .section:last-child {
+  padding-bottom: 0;
+}
+
+.ticket-details .section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Leiser Text in den Teilen: fehlt, unbekannt, ohne Wert. */
+.ticket-details .muted {
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.ticket-details h3 {
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.ticket-details .count {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ticket-details .mono {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+/* Zeilen: Kriterien und Dateien. Hover hebt die ganze Zeile. */
+.ticket-details .rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket-details .rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+}
+
+.ticket-details .rows li:hover,
+.ticket-details .rows li:focus-within {
+  background: var(--hover);
+}
+
+.ticket-details .rows li > .row-action {
+  color: var(--hidden);
+}
+
+.ticket-details .rows li:hover > .row-action,
+.ticket-details .rows li:focus-within > .row-action {
+  color: var(--muted);
+}
+
+.ticket-details .rows li > .row-action:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--line);
+}
+
+.ticket-details .rows .reference {
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 20px;
+}
+
+.ticket-details .rows .reference .ui-icon {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.ticket-details .manual {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ticket-details .manual input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- components/workflow/choice-list.css ---- */
+/*
+ * Listen zum Wählen in den Dialogen zu Epics (workflow-board/50): „Epic …“ mit
+ * Optionsfeldern und „Features zuordnen“ mit Kästchen, Suche, fester Höhe und
+ * Gruppen nach Herkunft. Aus dem Clickdummy übernommen.
+ */
+.workflow-dialog .choice-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.workflow-dialog .choice {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: start;
+  padding: 7px 8px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.workflow-dialog .choice:hover {
+  background: var(--hover);
+}
+
+.workflow-dialog .choice:has(:focus-visible) {
+  background: var(--hover);
+  outline: 2px solid var(--line-accent);
+  outline-offset: -2px;
+}
+
+.workflow-dialog .choice input {
+  margin: 3px 0 0;
+}
+
+.workflow-dialog .choice .choice-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.workflow-dialog .choice .choice-sub {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.workflow-dialog .choice .current-note {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+/* Zuordnen mit vielen Features: Suche oben, Liste scrollt, Gruppen nach Herkunft, „n ausgewählt“ unten. */
+.workflow-dialog .assign-search {
+  width: 100%;
+}
+
+.workflow-dialog .choice-list.scroll {
+  align-content: start;
+  height: min(46vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.workflow-dialog .choice-group {
+  margin: 6px 8px 2px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.workflow-dialog .choice-group-wrap:first-child .choice-group {
+  margin-top: 2px;
+}
+
+.workflow-dialog details.choice-group-wrap > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  list-style: none;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.workflow-dialog details.choice-group-wrap > summary::-webkit-details-marker {
+  display: none;
+}
+
+.workflow-dialog details.choice-group-wrap > summary:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.workflow-dialog details.choice-group-wrap > summary .chev {
+  transition: transform 120ms ease;
+}
+
+.workflow-dialog details.choice-group-wrap[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-dialog details.choice-group-wrap > summary .chev {
+    transition: none;
+  }
+}
+
+.workflow-dialog .choice.line {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 5px 8px;
+}
+
+.workflow-dialog .choice.line input {
+  margin: 0;
+}
+
+.workflow-dialog .choice.line .choice-title {
+  overflow: hidden;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.workflow-dialog .choice.line .choice-sub {
+  grid-column: 3;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.workflow-dialog .choice-empty {
+  margin: 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.workflow-dialog .assign-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.workflow-dialog .assign-foot [role='status'] {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- components/frame/TitleBar.vue ---- */
+.title-attention:is(.v-title-bar, .v-title-bar *) {
+  font-size: var(--text-s);
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.title-bar:is(.v-title-bar, .v-title-bar *) {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--title-bar-height);
+  
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  color: var(--muted);
+  background: var(--sidebar);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+.title-bar :is(button, a, input, select, [tabindex]):is(.v-title-bar, .v-title-bar *) {
+  -webkit-app-region: no-drag;
+}
+.side:is(.v-title-bar, .v-title-bar *) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: 6px;
+}
+.mac .side:is(.v-title-bar, .v-title-bar *) {
+  padding-left: 80px;
+}
+.bar-button:is(.v-title-bar, .v-title-bar *) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.bar-button:hover:not(:disabled):is(.v-title-bar, .v-title-bar *) {
+  color: var(--text);
+  background: var(--hover);
+}
+.bar-button:disabled:is(.v-title-bar, .v-title-bar *) {
+  opacity: 0.38;
+  cursor: default;
+}
+.main:is(.v-title-bar, .v-title-bar *) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: 10px 8px;
+}
+.app-search-toggle:is(.v-title-bar, .v-title-bar *) {
+  align-self: center;
+}
+.app-search-toggle.alone:is(.v-title-bar, .v-title-bar *) {
+  margin-inline: auto 8px;
+}
+.right-sidebar-toggle:is(.v-title-bar, .v-title-bar *) {
+  align-self: center;
+  margin-inline-end: 8px;
+}
+.right-sidebar-toggle .ui-icon:is(.v-title-bar, .v-title-bar *) {
+  transform: scaleX(-1);
+}
+.app-search-toggle[aria-expanded='true']:is(.v-title-bar, .v-title-bar *),
+.right-sidebar-toggle[aria-expanded='true']:is(.v-title-bar, .v-title-bar *) {
+  background: var(--hover);
+}
+.space:is(.v-title-bar, .v-title-bar *) {
+  flex: 1;
+  align-self: stretch;
+  min-width: 16px;
+}
+.main .setup-hint .button:is(.v-title-bar, .v-title-bar *) {
+  min-height: 28px;
+  padding-block: 0;
+}
+.inactive:is(.v-title-bar, .v-title-bar *),
+.inactive .setup-hint:is(.v-title-bar, .v-title-bar *),
+.inactive .setup-hint .button:is(.v-title-bar, .v-title-bar *) {
+  color: var(--hidden);
+}
+.inactive .bar-button:hover:not(:disabled):is(.v-title-bar, .v-title-bar *) {
+  color: var(--muted);
+}
+@media (max-width: 760px) {.main .setup-hint:is(.v-title-bar, .v-title-bar *) {
+    display: none;
+  }
+
+}
+
+
+/* ---- components/frame/SidePanel.vue ---- */
+.side-panel:is(.v-side-panel, .v-side-panel *) {
+  display: contents;
+}
+.panel-head:is(.v-side-panel, .v-side-panel *) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  
+  padding: 0 12px 10px;
+}
+.switch:is(.v-side-panel, .v-side-panel *) {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.switch [role='tab']:is(.v-side-panel, .v-side-panel *) {
+  flex: 1;
+  min-height: 26px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+.switch [role='tab']:hover:is(.v-side-panel, .v-side-panel *) {
+  color: var(--text);
+}
+.switch [role='tab'][aria-selected='true']:is(.v-side-panel, .v-side-panel *) {
+  color: var(--text);
+  background: var(--hover);
+  font-weight: 600;
+}
+.switch [role='tab']:focus-visible:is(.v-side-panel, .v-side-panel *) {
+  outline-offset: -2px;
+}
+.collapse:is(.v-side-panel, .v-side-panel *) {
+  border-radius: var(--radius-m);
+}
+.collapse:focus-visible:is(.v-side-panel, .v-side-panel *) {
+  outline-offset: -2px;
+}
+.views-end:is(.v-side-panel, .v-side-panel *) {
+  margin-inline-end: -4px;
+}
+.tab-panel:is(.v-side-panel, .v-side-panel *) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+@media (forced-colors: active) {.switch [role='tab'][aria-selected='true']:is(.v-side-panel, .v-side-panel *) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+}
+
+
+/* ---- components/frame/SidebarViews.vue ---- */
+.views:is(.v-sidebar-views, .v-sidebar-views *) {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 var(--sidebar-row-end) 8px 8px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.view-line:is(.v-sidebar-views, .v-sidebar-views *) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 1px;
+  padding-inline-end: var(--sidebar-action-inset);
+  border-radius: var(--radius-s);
+}
+.view-line:hover:is(.v-sidebar-views, .v-sidebar-views *) {
+  background: var(--hover);
+}
+.view-line:has(> .view-row[aria-current='page']):is(.v-sidebar-views, .v-sidebar-views *) {
+  background: var(--selected);
+}
+.view-add:is(.v-sidebar-views, .v-sidebar-views *) {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.view-add:hover:not(:disabled):is(.v-sidebar-views, .v-sidebar-views *) {
+  color: var(--text);
+}
+.view-add:disabled:is(.v-sidebar-views, .v-sidebar-views *) {
+  opacity: 0.5;
+  cursor: default;
+}
+.view-add:focus-visible:is(.v-sidebar-views, .v-sidebar-views *) {
+  outline-offset: -2px;
+}
+.view-row:is(.v-sidebar-views, .v-sidebar-views *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+.view-row:focus-visible:is(.v-sidebar-views, .v-sidebar-views *) {
+  outline-offset: -2px;
+}
+.view-row .name:is(.v-sidebar-views, .v-sidebar-views *) {
+  flex: 1;
+  min-width: 0;
+}
+.view-row .count:is(.v-sidebar-views, .v-sidebar-views *) {
+  flex: none;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.view-row .count.status-needs-you:is(.v-sidebar-views, .v-sidebar-views *) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-color);
+}
+
+
+/* ---- components/ui/ContextMenu.vue ---- */
+.context-menu:is(.v-context-menu, .v-context-menu *) {
+  position: fixed;
+  -webkit-app-region: no-drag;
+  z-index: 60;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+.context-menu:focus:is(.v-context-menu, .v-context-menu *) {
+  outline: none;
+}
+[role='menuitem']:is(.v-context-menu, .v-context-menu *) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+[role='menuitem']:hover:not([aria-disabled='true']):is(.v-context-menu, .v-context-menu *),
+[role='menuitem']:focus-visible:is(.v-context-menu, .v-context-menu *),
+[role='menuitem']:focus:is(.v-context-menu, .v-context-menu *) {
+  background: var(--hover);
+  outline: none;
+}
+[role='menuitem'][aria-disabled='true']:is(.v-context-menu, .v-context-menu *) {
+  color: var(--hidden);
+  cursor: default;
+}
+[role='menuitem'].danger:not([aria-disabled='true']):is(.v-context-menu, .v-context-menu *) {
+  color: var(--red);
+}
+.separator:is(.v-context-menu, .v-context-menu *) {
+  margin: 4px 0;
+  border-top: 1px solid var(--line);
+}
+@media (forced-colors: active) {[role='menuitem']:focus:is(.v-context-menu, .v-context-menu *) {
+    outline: 2px solid Highlight;
+  }
+[role='menuitem'][aria-disabled='true']:is(.v-context-menu, .v-context-menu *) {
+    color: GrayText;
+  }
+
+}
+
+
+/* ---- components/workflow/WorkflowView.vue ---- */
+.workflow:is(.v-workflow-view, .v-workflow-view *) {
+  container: workflow / inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.workflow.with-details:is(.v-workflow-view, .v-workflow-view *) {
+  
+  grid-template-columns: minmax(0, 1fr) minmax(380px, clamp(440px, 40cqw, 640px));
+}
+@container workflow (max-width: 820px) {.workflow.with-details:is(.v-workflow-view, .v-workflow-view *) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+.workflow.with-details > .ticket-details:is(.v-workflow-view, .v-workflow-view *) {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-left: 0;
+  }
+
+}
+
+
+/* ---- components/workflow/WorkflowBoard.vue ---- */
+.board-page:is(.v-workflow-board, .v-workflow-board *) {
+  --page-x: var(--page-inline);
+  container: board / inline-size;
+  min-width: 0;
+}
+.board-page .board-notice:is(.v-workflow-board, .v-workflow-board *) {
+  margin: 0 var(--page-x) 12px;
+}
+.board-page .board-notice.result:is(.v-workflow-board, .v-workflow-board *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--text);
+}
+.board-page .board-notice.error:is(.v-workflow-board, .v-workflow-board *) {
+  color: var(--red);
+}
+.board-page .board-notice.no-match:is(.v-workflow-board, .v-workflow-board *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.board-page .board-notice .reset:is(.v-workflow-board, .v-workflow-board *) {
+  color: var(--accent);
+}
+.list-wrap:is(.v-workflow-board, .v-workflow-board *) {
+  flex: 1;
+  min-height: 0;
+  
+  padding: 0 var(--page-x) 16px;
+  overflow: auto;
+  
+  container: ticket-list / inline-size;
+}
+.list-wrap > :first-child:is(.v-workflow-board, .v-workflow-board *) {
+  margin-top: 4px;
+}
+
+
+/* ---- components/workflow/BoardHeading.vue ---- */
+.heading:is(.v-board-heading, .v-board-heading *) {
+  flex: 1 1 0;
+  min-width: 120px;
+}
+.name:is(.v-board-heading, .v-board-heading *) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.name .edit .ui-icon:is(.v-board-heading, .v-board-heading *) {
+  width: 16px;
+  height: 16px;
+}
+.path:is(.v-board-heading, .v-board-heading *) {
+  display: inline-block;
+  max-width: 100%;
+  margin: 2px 0 0;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  color: var(--muted);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.path:hover:is(.v-board-heading, .v-board-heading *) {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-hover);
+  text-underline-offset: 3px;
+}
+
+
+/* ---- components/workflow/BoardSummary.vue ---- */
+.summary-row:is(.v-board-summary, .v-board-summary *) {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+.summary:is(.v-board-summary, .v-board-summary *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.summary li:is(.v-board-summary, .v-board-summary *) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.summary strong:is(.v-board-summary, .v-board-summary *) {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.count-filter .status-word:is(.v-board-summary, .v-board-summary *) {
+  font-variant-numeric: tabular-nums;
+}
+.result-count:is(.v-board-summary, .v-board-summary *) {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---- components/workflow/BoardActions.vue ---- */
+.board-page .actions:is(.v-board-actions, .v-board-actions *) {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 2px;
+}
+.board-page .actions .button:is(.v-board-actions, .v-board-actions *) {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding-block: 0;
+}
+.new-session .label:is(.v-board-actions, .v-board-actions *) {
+  white-space: nowrap;
+}
+@container board (max-width: 520px) {.new-session .label:is(.v-board-actions, .v-board-actions *) {
+    display: none;
+  }
+.new-session:is(.v-board-actions, .v-board-actions *) {
+    width: 34px;
+    padding: 0;
+  }
+
+}
+
+
+/* ---- components/workflow/BoardColumns.vue ---- */
+.columns:is(.v-board-columns, .v-board-columns *) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(232px, 82cqi), 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-x) 16px;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--page-x);
+  scroll-snap-type: x proximity;
+}
+.columns.more-right:is(.v-board-columns, .v-board-columns *) {
+  mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+}
+.column:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  scroll-snap-align: start;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+.column.refused:is(.v-board-columns, .v-board-columns *) {
+  opacity: 0.6;
+}
+.column.droppable:is(.v-board-columns, .v-board-columns *) {
+  border-style: dashed;
+  border-color: var(--line-accent);
+}
+.column.over:is(.v-board-columns, .v-board-columns *) {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+.column.archive:is(.v-board-columns, .v-board-columns *) {
+  border-style: dashed;
+}
+.column-head:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 10px 10px 6px 12px;
+}
+.column-head h2:is(.v-board-columns, .v-board-columns *) {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.column-head .info:is(.v-board-columns, .v-board-columns *) {
+  width: 24px;
+  height: 24px;
+  color: var(--hidden);
+}
+.column-head .info[aria-expanded='true']:is(.v-board-columns, .v-board-columns *) {
+  color: var(--text);
+  background: var(--hover);
+}
+.column-head .info svg:is(.v-board-columns, .v-board-columns *) {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+}
+.count:is(.v-board-columns, .v-board-columns *) {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-round);
+}
+.column-info:is(.v-board-columns, .v-board-columns *),
+.column-refusal:is(.v-board-columns, .v-board-columns *) {
+  margin: 0 12px 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.45;
+}
+.column-refusal:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.column-refusal .ui-icon:is(.v-board-columns, .v-board-columns *) {
+  flex-shrink: 0;
+}
+.cards:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  overflow: auto;
+}
+.add-ticket:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--muted);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.add-ticket:hover:is(.v-board-columns, .v-board-columns *) {
+  color: var(--text);
+  background: var(--hover);
+  border-color: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {.add-ticket:is(.v-board-columns, .v-board-columns *) {
+    transition: none;
+  }
+
+}
+.cards > .empty:is(.v-board-columns, .v-board-columns *) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  margin: 0;
+  padding: 12px;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-m);
+}
+.column.droppable .cards > .empty:is(.v-board-columns, .v-board-columns *) {
+  color: var(--accent);
+  border-color: var(--line-accent);
+}
+@media (prefers-reduced-motion: reduce) {.column:is(.v-board-columns, .v-board-columns *) {
+    transition: none;
+  }
+
+}
+
+
+/* ---- components/workflow/BoardCard.vue ---- */
+.card:is(.v-board-card, .v-board-card *) {
+  container: card / inline-size;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+.card:hover:is(.v-board-card, .v-board-card *) {
+  border-color: var(--line-hover);
+}
+.card[draggable='true']:is(.v-board-card, .v-board-card *) {
+  cursor: grab;
+}
+.card[draggable='true']:active:is(.v-board-card, .v-board-card *) {
+  cursor: grabbing;
+}
+.card:has(.card-title:focus-visible):is(.v-board-card, .v-board-card *) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.card.selected:is(.v-board-card, .v-board-card *) {
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+.card.needs-you:is(.v-board-card, .v-board-card *) {
+  background: var(--amber-bg);
+  border-color: var(--amber-line-strong);
+}
+.card.selected .card-top .hint:is(.v-board-card, .v-board-card *),
+.card.needs-you .card-top .hint:is(.v-board-card, .v-board-card *) {
+  color: var(--muted);
+}
+.card.needs-you.selected:is(.v-board-card, .v-board-card *) {
+  background: var(--selected);
+}
+.card.dragging:is(.v-board-card, .v-board-card *) {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.card-top:is(.v-board-card, .v-board-card *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.card-top-end:is(.v-board-card, .v-board-card *) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.grip:is(.v-board-card, .v-board-card *) {
+  width: 12px;
+  height: 12px;
+  fill: var(--hidden);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.card:hover .grip:is(.v-board-card, .v-board-card *),
+.card:focus-within .grip:is(.v-board-card, .v-board-card *) {
+  opacity: 1;
+}
+.card h3:is(.v-board-card, .v-board-card *) {
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.4;
+}
+.card-footer:is(.v-board-card, .v-board-card *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+@container card (max-width: 320px) {.card-footer .state-actions:is(.v-board-card, .v-board-card *) {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+.card-footer .state-actions .template-split:is(.v-board-card, .v-board-card *) {
+    flex: 1;
+  }
+.card-footer .state-actions .template-split > .main:is(.v-board-card, .v-board-card *) {
+    flex: 1;
+    min-width: 0;
+  }
+
+}
+.card.needs-you .card-footer:is(.v-board-card, .v-board-card *) {
+  border-top-color: var(--amber-line);
+}
+@media (prefers-reduced-motion: reduce) {.card:is(.v-board-card, .v-board-card *),
+.grip:is(.v-board-card, .v-board-card *) {
+    transition: none;
+  }
+
+}
+@media (forced-colors: active) {.grip:is(.v-board-card, .v-board-card *) {
+    fill: CanvasText;
+  }
+
+}
+
+
+/* ---- components/workflow/BoardTicketNumber.vue ---- */
+.ticket-id:is(.v-board-ticket-number, .v-board-ticket-number *) {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---- components/workflow/TicketState.vue ---- */
+.ticket-state:is(.v-ticket-state, .v-ticket-state *) {
+  display: inline-flex;
+  min-width: 0;
+}
+.state:is(.v-ticket-state, .v-ticket-state *) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.state .ui-icon:is(.v-ticket-state, .v-ticket-state *) {
+  flex-shrink: 0;
+}
+.state.archived:is(.v-ticket-state, .v-ticket-state *) {
+  color: var(--hidden);
+}
+.state.status:is(.v-ticket-state, .v-ticket-state *),
+.state.none:is(.v-ticket-state, .v-ticket-state *) {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-round);
+  white-space: nowrap;
+}
+.state.session:is(.v-ticket-state, .v-ticket-state *) {
+  color: var(--status-color, var(--muted));
+  font-weight: 600;
+}
+.state .status-dot:is(.v-ticket-state, .v-ticket-state *) {
+  width: 8px;
+  height: 8px;
+}
+.state.none:is(.v-ticket-state, .v-ticket-state *) {
+  color: var(--hidden);
+  border-style: dashed;
+}
+.blocker:is(.v-ticket-state, .v-ticket-state *) {
+  padding: 0;
+  font: inherit;
+  font-family: var(--mono);
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-hover);
+  text-underline-offset: 3px;
+}
+.blocker:hover:is(.v-ticket-state, .v-ticket-state *) {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+.blocker.missing:is(.v-ticket-state, .v-ticket-state *) {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+
+/* ---- components/workflow/TicketDetails.vue ---- */
+.ticket-details:is(.v-ticket-details, .v-ticket-details *) {
+  container: details / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+.head:is(.v-ticket-details, .v-ticket-details *) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 12px;
+}
+.head.gone:is(.v-ticket-details, .v-ticket-details *) {
+  align-items: center;
+}
+.head.gone .close:is(.v-ticket-details, .v-ticket-details *) {
+  margin: -4px -4px 0 0;
+}
+.heading:is(.v-ticket-details, .v-ticket-details *) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.meta:is(.v-ticket-details, .v-ticket-details *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.5;
+}
+.feature-name:is(.v-ticket-details, .v-ticket-details *) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kind:is(.v-ticket-details, .v-ticket-details *) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-round);
+  white-space: nowrap;
+}
+.kind .ui-icon:is(.v-ticket-details, .v-ticket-details *) {
+  width: 12px;
+  height: 12px;
+}
+.kind.bug:is(.v-ticket-details, .v-ticket-details *) {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red-line);
+}
+.saving:empty:is(.v-ticket-details, .v-ticket-details *) {
+  display: none;
+}
+h2:is(.v-ticket-details, .v-ticket-details *) {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.number:is(.v-ticket-details, .v-ticket-details *) {
+  margin-right: 2px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.875em;
+}
+.head-actions:is(.v-ticket-details, .v-ticket-details *) {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  margin: -4px -4px 0 0;
+}
+h2:focus:is(.v-ticket-details, .v-ticket-details *) {
+  outline: none;
+}
+.read-only:is(.v-ticket-details, .v-ticket-details *) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 20px 12px;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.5;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+.read-only .ui-icon:is(.v-ticket-details, .v-ticket-details *) {
+  margin-top: 1px;
+}
+.read-only strong:is(.v-ticket-details, .v-ticket-details *) {
+  color: var(--text);
+  font-weight: 600;
+}
+.tools:is(.v-ticket-details, .v-ticket-details *) {
+  padding: 0 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tools .open-file:is(.v-ticket-details, .v-ticket-details *) {
+  margin-left: -12px;
+}
+.panel-body:is(.v-ticket-details, .v-ticket-details *) {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+
+/* ---- components/workflow/TicketFields.vue ---- */
+.fields:is(.v-ticket-fields, .v-ticket-fields *) {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px 16px;
+  margin: 0 0 16px;
+  padding: 12px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.fields > div:is(.v-ticket-fields, .v-ticket-fields *) {
+  display: contents;
+}
+.fields dt:is(.v-ticket-fields, .v-ticket-fields *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.fields dd:is(.v-ticket-fields, .v-ticket-fields *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+}
+.fields select:is(.v-ticket-fields, .v-ticket-fields *) {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.fields .value:is(.v-ticket-fields, .v-ticket-fields *) {
+  overflow-wrap: anywhere;
+}
+.status-comment:is(.v-ticket-fields, .v-ticket-fields *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+.status-word:is(.v-ticket-fields, .v-ticket-fields *) {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.token:is(.v-ticket-fields, .v-ticket-fields *) {
+  padding: 0 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  line-height: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+}
+.plain:is(.v-ticket-fields, .v-ticket-fields *) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain li:is(.v-ticket-fields, .v-ticket-fields *) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.sessions li:is(.v-ticket-fields, .v-ticket-fields *) {
+  align-items: center;
+  justify-content: space-between;
+}
+
+
+/* ---- components/workflow/TicketCriteria.vue ---- */
+.progress:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  height: 4px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: var(--radius-round);
+}
+.progress span:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {.progress span:is(.v-ticket-criteria, .v-ticket-criteria *) {
+    transition: none;
+  }
+
+}
+.criteria label:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.criteria input:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 4px 0 0;
+  cursor: pointer;
+}
+.criteria input:disabled:is(.v-ticket-criteria, .v-ticket-criteria *),
+.criteria input:disabled + span:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  cursor: default;
+}
+.criteria .done label span:is(.v-ticket-criteria, .v-ticket-criteria *) {
+  color: var(--muted);
+}
+
+
+/* ---- components/workflow/FeatureBacklogHeader.vue (./feature-list-heading.css) ---- */
+.heading:is(.v-feature-backlog-header, .v-feature-backlog-header *) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.meta:is(.v-feature-backlog-header, .v-feature-backlog-header *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+
+/* ---- components/workflow/FeatureBacklogHeader.vue ---- */
+.meta .root:is(.v-feature-backlog-header, .v-feature-backlog-header *) {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+
+/* ---- components/workflow/FeatureFilters.vue ---- */
+.filters:is(.v-feature-filters, .v-feature-filters *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.search-field:is(.v-feature-filters, .v-feature-filters *) {
+  flex: 0 1 360px;
+}
+.search:is(.v-feature-filters, .v-feature-filters *) {
+  min-width: 0;
+  width: 100%;
+  padding-inline-end: 64px;
+}
+.search:hover:not(:focus):is(.v-feature-filters, .v-feature-filters *) {
+  border-color: var(--line-hover);
+}
+.search:focus-visible:is(.v-feature-filters, .v-feature-filters *) {
+  border-color: var(--line-accent);
+}
+.toggle:is(.v-feature-filters, .v-feature-filters *) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-inline-start: -8px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.toggle:hover:is(.v-feature-filters, .v-feature-filters *) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+
+/* ---- components/workflow/BacklogSection.vue ---- */
+.section + .section:is(.v-backlog-section, .v-backlog-section *) {
+  margin-top: 28px;
+}
+.section.collapsed + .section:is(.v-backlog-section, .v-backlog-section *) {
+  margin-top: 8px;
+}
+.section-head:is(.v-backlog-section, .v-backlog-section *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 4px;
+}
+.section-head h2:is(.v-backlog-section, .v-backlog-section *) {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+.section-toggle:is(.v-backlog-section, .v-backlog-section *) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -8px;
+  padding: 2px 10px 2px 6px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.section-toggle:hover:is(.v-backlog-section, .v-backlog-section *) {
+  background: var(--hover);
+}
+.chev:is(.v-backlog-section, .v-backlog-section *) {
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+.section-toggle[aria-expanded='true'] .chev:is(.v-backlog-section, .v-backlog-section *) {
+  transform: rotate(90deg);
+}
+.section-toggle:hover .chev:is(.v-backlog-section, .v-backlog-section *) {
+  color: var(--text);
+}
+.count:is(.v-backlog-section, .v-backlog-section *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+.section-head .head-chips:is(.v-backlog-section, .v-backlog-section *) {
+  justify-content: flex-start;
+}
+@media (prefers-reduced-motion: reduce) {.chev:is(.v-backlog-section, .v-backlog-section *) {
+    transition: none;
+  }
+
+}
+
+
+/* ---- components/workflow/FeatureRow.vue ---- */
+.feature-row:is(.v-feature-row, .v-feature-row *) {
+  --meta: clamp(240px, 30%, 300px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--meta) 16px;
+  align-items: center;
+  gap: 12px 16px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 48px 12px 16px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.feature-row:hover:is(.v-feature-row, .v-feature-row *),
+.feature-row.menu-open:is(.v-feature-row, .v-feature-row *) {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+.feature-row.needs-you:is(.v-feature-row, .v-feature-row *) {
+  background: var(--amber-bg);
+  border-color: var(--amber-line-strong);
+}
+.feature-row.needs-you:hover:is(.v-feature-row, .v-feature-row *) {
+  background: var(--amber-bg-strong);
+}
+.label:is(.v-feature-row, .v-feature-row *) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.name:is(.v-feature-row, .v-feature-row *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.name strong:is(.v-feature-row, .v-feature-row *) {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.badge:is(.v-feature-row, .v-feature-row *) {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.5;
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-round);
+}
+.description:is(.v-feature-row, .v-feature-row *) {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.path:is(.v-feature-row, .v-feature-row *) {
+  color: var(--hidden);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+.in-epic:is(.v-feature-row, .v-feature-row *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.in-epic b:is(.v-feature-row, .v-feature-row *) {
+  color: var(--text);
+  font-weight: 600;
+}
+.feature-row:hover .path:is(.v-feature-row, .v-feature-row *),
+.feature-row.needs-you .path:is(.v-feature-row, .v-feature-row *) {
+  color: var(--muted);
+}
+.progress:is(.v-feature-row, .v-feature-row *) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.go:is(.v-feature-row, .v-feature-row *) {
+  color: var(--hidden);
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
+}
+.feature-row:hover .go:is(.v-feature-row, .v-feature-row *),
+.feature-row:focus-visible .go:is(.v-feature-row, .v-feature-row *) {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+.feature-row.sunset .name strong:is(.v-feature-row, .v-feature-row *) {
+  color: var(--muted);
+}
+.feature-row.sunset .bar .done:is(.v-feature-row, .v-feature-row *),
+.feature-row.sunset .bar .stuck:is(.v-feature-row, .v-feature-row *) {
+  background: var(--hidden);
+}
+@container workflow (max-width: 720px) {.feature-row:is(.v-feature-row, .v-feature-row *) {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    padding: 12px 44px 12px 12px;
+  }
+.go:is(.v-feature-row, .v-feature-row *) {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    margin-top: 2px;
+  }
+.progress:is(.v-feature-row, .v-feature-row *) {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+.progress .attention:is(.v-feature-row, .v-feature-row *) {
+    justify-content: flex-start;
+  }
+.progress .bar:is(.v-feature-row, .v-feature-row *) {
+    flex: 0 1 120px;
+    min-width: 48px;
+  }
+.progress .counts:is(.v-feature-row, .v-feature-row *) {
+    justify-content: flex-start;
+  }
+.progress .none:is(.v-feature-row, .v-feature-row *) {
+    text-align: start;
+  }
+
+}
+@media (prefers-reduced-motion: reduce) {.feature-row:is(.v-feature-row, .v-feature-row *),
+.go:is(.v-feature-row, .v-feature-row *) {
+    transition: none;
+  }
+.feature-row:hover .go:is(.v-feature-row, .v-feature-row *),
+.feature-row:focus-visible .go:is(.v-feature-row, .v-feature-row *) {
+    transform: none;
+  }
+
+}
+
+
+/* ---- components/workflow/EpicStand.vue ---- */
+.bar:is(.v-epic-stand, .v-epic-stand *) {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: var(--radius-round);
+}
+.bar > span:is(.v-epic-stand, .v-epic-stand *) {
+  height: 100%;
+}
+.bar .done:is(.v-epic-stand, .v-epic-stand *) {
+  background: var(--muted);
+}
+.bar .stuck:is(.v-epic-stand, .v-epic-stand *) {
+  background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 4px);
+}
+.counts:is(.v-epic-stand, .v-epic-stand *) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.count-group:is(.v-epic-stand, .v-epic-stand *),
+.counts .blocked:is(.v-epic-stand, .v-epic-stand *) {
+  white-space: nowrap;
+}
+.counts strong:is(.v-epic-stand, .v-epic-stand *) {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.counts .zero:is(.v-epic-stand, .v-epic-stand *),
+.counts .zero strong:is(.v-epic-stand, .v-epic-stand *) {
+  color: var(--hidden);
+}
+.counts .blocked .ui-icon:is(.v-epic-stand, .v-epic-stand *) {
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 2px;
+  vertical-align: -1px;
+}
+.separator:is(.v-epic-stand, .v-epic-stand *) {
+  color: var(--hidden);
+}
+.none:is(.v-epic-stand, .v-epic-stand *) {
+  color: var(--hidden);
+  font-size: var(--text-s);
+  text-align: end;
+}
+
+
+/* ---- components/workflow/EpicCard.vue ---- */
+.epic-card:is(.v-epic-card, .v-epic-card *) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 48px 12px 16px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.epic-card:hover:is(.v-epic-card, .v-epic-card *) {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+.epic-card.needs-you:is(.v-epic-card, .v-epic-card *) {
+  border-color: var(--amber-line-strong);
+}
+.epic-card.needs-you:hover:is(.v-epic-card, .v-epic-card *) {
+  background: var(--amber-bg);
+}
+.epic-head:is(.v-epic-card, .v-epic-card *) {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) clamp(240px, 30%, 300px) 16px;
+  align-items: center;
+  gap: 12px 16px;
+}
+.epic-glyph:is(.v-epic-card, .v-epic-card *) {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+.epic-glyph .ui-icon:is(.v-epic-card, .v-epic-card *) {
+  width: 18px;
+  height: 18px;
+}
+.epic-glyph.unknown:is(.v-epic-card, .v-epic-card *) {
+  color: var(--muted);
+  background: transparent;
+}
+.label:is(.v-epic-card, .v-epic-card *) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.epic-title:is(.v-epic-card, .v-epic-card *) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.epic-title strong:is(.v-epic-card, .v-epic-card *) {
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.epic-title strong.id:is(.v-epic-card, .v-epic-card *) {
+  font-family: var(--mono);
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+.kind:is(.v-epic-card, .v-epic-card *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+.description:is(.v-epic-card, .v-epic-card *) {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+.progress:is(.v-epic-card, .v-epic-card *) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.epic-state:is(.v-epic-card, .v-epic-card *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-align: end;
+}
+.go:is(.v-epic-card, .v-epic-card *) {
+  color: var(--hidden);
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
+}
+.epic-card:hover .go:is(.v-epic-card, .v-epic-card *),
+.epic-card:focus-visible .go:is(.v-epic-card, .v-epic-card *) {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+@container workflow (max-width: 720px) {.epic-head:is(.v-epic-card, .v-epic-card *) {
+    grid-template-columns: 36px minmax(0, 1fr) 16px;
+  }
+.progress:is(.v-epic-card, .v-epic-card *) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+.epic-card:is(.v-epic-card, .v-epic-card *) {
+    padding-right: 44px;
+    padding-left: 12px;
+  }
+.epic-state:is(.v-epic-card, .v-epic-card *) {
+    text-align: start;
+  }
+
+}
+@media (prefers-reduced-motion: reduce) {.epic-card:is(.v-epic-card, .v-epic-card *),
+.go:is(.v-epic-card, .v-epic-card *) {
+    transition: none;
+  }
+.epic-card:hover .go:is(.v-epic-card, .v-epic-card *),
+.epic-card:focus-visible .go:is(.v-epic-card, .v-epic-card *) {
+    transform: none;
+  }
+
+}
+
+
+/* ---- components/workflow/WorkflowDialog.vue ---- */
+:where(.workflow-dialog):is(.v-workflow-dialog, .v-workflow-dialog *) {
+  width: min(528px, calc(100vw - 24px));
+  overflow: hidden;
+}
+:where(.workflow-dialog).wide:is(.v-workflow-dialog, .v-workflow-dialog *) {
+  width: min(620px, calc(100vw - 24px));
+}
+:where(.workflow-dialog)[open]:is(.v-workflow-dialog, .v-workflow-dialog *) {
+  display: flex;
+  flex-direction: column;
+}
+:where(.workflow-dialog) > form:is(.v-workflow-dialog, .v-workflow-dialog *) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+:where(.workflow-dialog) .fields:is(.v-workflow-dialog, .v-workflow-dialog *) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 11px;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+
+/* ---- components/workflow/LinkTicketDialog.vue ---- */
+.filter:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  width: 100%;
+}
+.current:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  margin: 0;
+}
+.unlink:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  margin-right: auto;
+}
+.empty:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  margin: 0;
+  color: var(--muted);
+}
+.group h2:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+ul:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.pick:hover:not(:disabled):is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  background: var(--inset);
+  border-color: var(--line);
+}
+.pick:focus-visible:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  outline-offset: -2px;
+}
+.pick:disabled:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  opacity: 0.5;
+  cursor: default;
+}
+.number:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pick.feature:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 600;
+}
+.feature-title:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  display: block;
+  padding: 0 9px;
+}
+.status:is(.v-link-ticket-dialog, .v-link-ticket-dialog *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+
+/* ---- components/search/SearchDialog.vue ---- */
+dialog:is(.v-search-dialog, .v-search-dialog *) {
+  --offset-top: min(15dvh, 110px);
+  max-height: calc(100dvh - var(--offset-top) - 12px);
+  margin: var(--offset-top) auto auto;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+dialog:is(.v-search-dialog, .v-search-dialog *)::backdrop {
+  background: var(--backdrop);
+}
+.search-input-line:is(.v-search-dialog, .v-search-dialog *) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+}
+.search-input-line:has(input:focus-visible):is(.v-search-dialog, .v-search-dialog *) {
+  border-bottom-color: var(--line-hover);
+}
+input:is(.v-search-dialog, .v-search-dialog *) {
+  flex: 1;
+  min-width: 0;
+  
+  min-height: 0;
+  padding: 7px 0;
+  border-radius: 0;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+input:is(.v-search-dialog, .v-search-dialog *)::placeholder {
+  color: var(--muted);
+}
+.close:is(.v-search-dialog, .v-search-dialog *) {
+  border-radius: var(--radius-m);
+}
+.results:is(.v-search-dialog, .v-search-dialog *) {
+  
+  position: relative;
+  padding: 5px;
+  overflow: auto;
+}
+.results ul:is(.v-search-dialog, .v-search-dialog *) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hit:is(.v-search-dialog, .v-search-dialog *) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.hit:hover:is(.v-search-dialog, .v-search-dialog *) {
+  background: var(--hover);
+}
+.hit.highlighted:is(.v-search-dialog, .v-search-dialog *) {
+  background: var(--selected);
+}
+.hint:is(.v-search-dialog, .v-search-dialog *) {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.search-footer:is(.v-search-dialog, .v-search-dialog *) {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+
+
+/* ---- components/search/AppSearch.vue ---- */
+.app-search:is(.v-app-search, .v-app-search *) {
+  width: min(640px, calc(100vw - 22px));
+}
+.app-search .box:is(.v-app-search, .v-app-search *) {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.results:is(.v-app-search, .v-app-search *) {
+  flex: 1;
+  min-height: 0;
+  max-height: min(420px, 56vh);
+  scrollbar-width: thin;
+}
+.hit:is(.v-app-search, .v-app-search *) {
+  min-height: 22px;
+  padding: 6px 9px;
+}
+.hit.faded .name:is(.v-app-search, .v-app-search *),
+.hit.more:is(.v-app-search, .v-app-search *) {
+  color: var(--muted);
+}
+.hit.more:is(.v-app-search, .v-app-search *) {
+  font-size: var(--text-s);
+}
+.hit.more.highlighted:is(.v-app-search, .v-app-search *) {
+  color: var(--text);
+}
+.hint:is(.v-app-search, .v-app-search *) {
+  padding: 8px 13px 10px;
+}
+.hint.failure:is(.v-app-search, .v-app-search *) {
+  color: var(--red);
+}
+.search-footer:is(.v-app-search, .v-app-search *) {
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.search-footer [role='tab']:is(.v-app-search, .v-app-search *) {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+.search-footer [role='tab']:hover:is(.v-app-search, .v-app-search *),
+.search-footer [role='tab'][aria-selected='true']:is(.v-app-search, .v-app-search *) {
+  color: var(--text);
+  background: var(--hover);
+}
+.search-footer [role='tab'][aria-selected='true']:is(.v-app-search, .v-app-search *) {
+  font-weight: 600;
+}
+.search-footer [role='tab']:focus-visible:is(.v-app-search, .v-app-search *) {
+  outline-offset: -2px;
+}
+
+
+/* ---- components/search/SearchGroupHead.vue ---- */
+.group-head:is(.v-search-group-head, .v-search-group-head *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px 3px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.group-head.file:is(.v-search-group-head, .v-search-group-head *) {
+  gap: 9px;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-m);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.group-head.file .head-name:is(.v-search-group-head, .v-search-group-head *),
+.group-head.file .folder:is(.v-search-group-head, .v-search-group-head *) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-head.file .folder:is(.v-search-group-head, .v-search-group-head *) {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+
+/* ---- components/search/SearchHitRow.vue ---- */
+.label:is(.v-search-hit-row, .v-search-hit-row *) {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.name:is(.v-search-hit-row, .v-search-hit-row *) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.number:is(.v-search-hit-row, .v-search-hit-row *) {
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.state:is(.v-search-hit-row, .v-search-hit-row *) {
+  flex: none;
+  font-size: var(--text-s);
+}
+.context:is(.v-search-hit-row, .v-search-hit-row *) {
+  flex: none;
+  max-width: 40%;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.key-hint:is(.v-search-hit-row, .v-search-hit-row *) {
+  flex: none;
+  margin-inline-start: auto;
+}
+.line-number:is(.v-search-hit-row, .v-search-hit-row *) {
+  flex: none;
+  width: 40px;
+  color: var(--hidden);
+  font: var(--text-s) / 1.5 var(--mono);
+  text-align: right;
+}
+.snippet:is(.v-search-hit-row, .v-search-hit-row *) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--text-m) / 1.5 var(--mono);
+}
+
+
+/* ==== Ende App-CSS ==== */
+
+/* ---------- Rahmen der Umgebung: EnvironmentView.vue (vereinfacht: ohne rechte Seitenleiste und Schublade) ---------- */
+.environment {
+  --side-width: 252px;
+  position: relative; display: grid; overflow: clip; height: 100%;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 30px;
+  grid-template-areas: 'explorer workspace' 'status status';
+}
+.explorer { grid-area: explorer; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.workspace > .workflow { flex: 1; }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); font-size: var(--text-s); background: var(--sidebar); border-top: 1px solid var(--line); }
+.status-bar .mono { font-family: var(--mono); }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+/* Umschalter des Ordners: FolderSwitcher.vue (vereinfacht) */
+.folder-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-m); font-size: var(--text-m); }
+.folder-switch .logo { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--logo-line); background: var(--logo-ground); border-radius: var(--radius-s); font-size: var(--text-s); font-weight: 700; color: var(--accent); }
+.folder-switch .branch { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-s); }
+/* Session-Baum unter den Ansichtszeilen: SessionTree.vue (stark vereinfacht) */
+.tree-head { margin: 12px 16px 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.tree-row { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 0 4px 1px 8px; padding: 0 8px; color: var(--text); font-size: var(--text-m); border-radius: var(--radius-s); }
+.tree-row .name { flex: 1; min-width: 0; }
+.tree-row .word { flex: none; font-size: var(--text-s); color: var(--status-color, var(--muted)); }
+.tree-row .status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--status-color, var(--hidden)); }
+.status-running { --status-color: var(--blue); }
+.status-ready { --status-color: var(--green); }
+.tab-panel .views { padding-top: 2px; }
+
+/* Platzhalter-Seiten (Workspace, Sessions, Inbox): nur Titel, nicht Teil des Clickdummys */
+.placeholder-page .meta { margin: 0; color: var(--muted); font-size: var(--text-s); }
+
+/* ---------- Neu: Seite „Todos“ ----------
+ * Kopf wie das Feature Backlog (FeatureBacklogHeader.vue, FeatureFilters.vue), Abschnitte wie
+ * BacklogSection.vue. Zeilen mit Kästchen wie die Abnahmekriterien (TicketCriteria.vue).
+ * Keine Status-Farbe: Todos sind nie „braucht dich“.
+ */
+.todos-page .filters .filter-chip { gap: 6px; min-height: 28px; padding: 0 4px 0 8px; font-size: var(--text-m); }
+.todos-page .filters .filter-chip .ui-icon { width: 14px; height: 14px; }
+.todos-page .filters .filter-chip:hover { color: var(--text); border-color: var(--line-hover); }
+.notice-slot .notice { margin: 0 var(--page-inline) 10px; }
+.page .notice.undo-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--text); }
+.undo-notice .text-button { color: var(--accent); }
+
+/* Tickets bei dir: nur lesend, eine Zeile je Ticket mit dem Schritt darunter */
+.bei-dir-list { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
+.bei-dir-row {
+  display: grid; grid-template-columns: 36px minmax(0, max-content) minmax(0, 1fr) auto; align-items: baseline; gap: 12px;
+  width: 100%; min-height: 32px; padding: 5px 8px; font: inherit; color: inherit; text-align: left;
+  background: none; border: 1px solid transparent; border-radius: var(--radius-m); cursor: pointer;
+}
+.bei-dir-row:hover { background: var(--hover); border-color: var(--line); }
+.bei-dir-row:focus-visible { outline-offset: -2px; }
+.bei-dir-row .ticket-id { font-family: var(--mono); font-size: var(--text-s); color: var(--muted); font-variant-numeric: tabular-nums; }
+.bei-dir-row :is(.t-title, .t-step) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bei-dir-row .t-title { max-width: 46ch; font-size: var(--text-m); font-weight: 600; }
+.bei-dir-row .t-step { color: var(--muted); font-size: var(--text-s); }
+.bei-dir-row .t-feature { color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+@container (max-width: 640px) { .bei-dir-row { grid-template-columns: 36px minmax(0, 1fr) auto; } .bei-dir-row .t-step { grid-column: 2 / -1; grid-row: 2; } .bei-dir-row .t-title { max-width: none; } }
+
+/* Gruppen nach Verknüpfung */
+.own-head { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 4px; }
+.own-head h2 { margin: 0; font-size: var(--text-l); font-weight: 700; }
+.own-head .count { color: var(--muted); font-size: var(--text-s); }
+.todo-group { margin-top: 18px; }
+.todo-group:first-child { margin-top: 8px; }
+.group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 2px; font-size: var(--text-m); font-weight: 600; }
+.group-head .kind { color: var(--muted); font-size: var(--text-s); font-weight: 400; }
+.group-head .target { padding: 0; font: inherit; color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; overflow-wrap: anywhere; }
+.group-head .target:hover { text-decoration: underline; text-decoration-color: var(--line-hover); text-underline-offset: 3px; }
+.group-head .target.gone { color: var(--muted); cursor: default; text-decoration: none; }
+.group-head .number { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: var(--text-s); }
+.group-head .in { color: var(--muted); font-size: var(--text-s); font-weight: 400; }
+.group-head .badge, .link-chip .badge { padding: 0 8px; color: var(--muted); font-size: var(--text-s); font-weight: 400; line-height: 1.5; white-space: nowrap; border: 1px solid var(--line-strong); border-radius: var(--radius-round); }
+
+.todo-list, .sub-list { margin: 0; padding: 0; list-style: none; }
+.todo-list { margin: 0 -6px; }
+.sub-list { margin-left: 24px; }
+.todo { position: relative; border-radius: var(--radius-s); }
+.todo-line { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; padding: 0 6px; border-block: 2px solid transparent; border-radius: var(--radius-s); }
+.todo-line:hover, .todo-line:focus-within { background: var(--hover); }
+.todo-line input[type='checkbox'] { flex: none; width: 14px; height: 14px; margin: 7px 0 0; cursor: pointer; }
+.todo-title { flex: 1; min-width: 0; padding: 4px 0; line-height: 20px; overflow-wrap: anywhere; cursor: text; }
+.todo.done > .todo-line .todo-title { color: var(--muted); }
+.todo-line .todo-context { flex: 0 1 auto; max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.todo-progress, .todo-context { flex: none; padding: 4px 0; color: var(--muted); font-size: var(--text-s); line-height: 20px; font-variant-numeric: tabular-nums; }
+.todo-line .row-more { position: static; flex: none; margin-top: 0; color: var(--muted); opacity: 0; }
+.todo-line:hover .row-more, .todo-line:focus-within .row-more, .todo-line .row-more.open { opacity: 1; }
+.todo-line .row-more:hover, .todo-line .row-more.open { color: var(--text); background: var(--selected); }
+.todo-line .grip { flex: none; width: 12px; height: 12px; margin: 8px -4px 0 -6px; fill: var(--hidden); opacity: 0; cursor: grab; transition: opacity 120ms ease; }
+.todo-line:hover .grip, .todo-line:focus-within .grip { opacity: 1; }
+.todo-edit { flex: 1; min-width: 0; margin: 2px 0; }
+.todo-add-sub { display: flex; gap: 8px; margin: 2px 0 6px 30px; padding-right: 6px; }
+.todo-add-sub input { flex: 1; min-width: 0; }
+.todo.dragging { opacity: .45; }
+.todo.drop-before > .todo-line { border-top-color: var(--line-accent); }
+.todo.drop-after > .todo-line { border-bottom-color: var(--line-accent); }
+.done-section { margin-top: 24px; }
+.todos-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px 0; }
+.todos-empty p { margin: 0; color: var(--muted); }
+.no-match { margin: 8px 0; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .todo-line .grip { transition: none; } }
+@media (forced-colors: active) { .todo-line .grip { fill: CanvasText; } }
+
+/* ---------- Neu: Todos am Board, an der Karte, im Ticket und an der Epic-Karte ---------- */
+.todo-count { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.todo-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.todo-count:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-hover); text-underline-offset: 3px; }
+.card-todos { color: var(--muted); font-size: var(--text-s); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ticket-details .todo-rows li.sub { padding-left: 28px; }
+.ticket-details .todo-rows .todo-progress { padding: 6px 0; }
+.epic-todos { color: var(--muted); font-size: var(--text-s); }
+.card-wrap { position: relative; }
+.card .card-more { width: 24px; height: 24px; margin: -4px -6px -4px 0; opacity: 0; }
+.card:hover .card-more, .card:focus-within .card-more, .card-more.open { opacity: 1; }
+.card h3 .card-title { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.card h3 .card-title:focus-visible { outline: none; }
+
+/* ---------- Neu: Verknüpfen und Schnellerfassung ----------
+ * Liste wie LinkTicketDialog.vue (`.group h2`, `.pick`), mit fester Höhe wie „Features zuordnen“
+ * (choice-list.css `.scroll`). Die markierte Zeile wie ein Treffer der Suche (`.highlighted`).
+ */
+.link-list { height: min(46vh, 380px); margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.link-list .group + .group { margin-top: 8px; }
+.link-list .group h2 { margin: 4px 8px 2px; }
+.v-link-ticket-dialog .pick.highlighted { background: var(--selected); border-color: transparent; }
+.v-link-ticket-dialog .pick .current-note { color: var(--muted); font-size: var(--text-s); font-weight: 400; }
+.v-link-ticket-dialog .pick .kind-word { color: var(--muted); font-size: var(--text-s); }
+.link-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.link-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: 100%; padding: 0 4px 0 8px; color: var(--text); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--text-m); }
+.link-chip .kind { color: var(--muted); font-size: var(--text-s); }
+.link-chip .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.link-chip button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.link-chip button:hover { color: var(--text); background: var(--hover); }
+.link-chip button .ui-icon { width: 14px; height: 14px; }
+.link-change { min-height: 28px; }
+.quick-dialog { width: min(480px, calc(100vw - 24px)); }
+.quick-dialog .title-input { width: 100%; }
+
+/* ---------- Prototyp-Leiste: gehört nicht zur App ---------- */
+.proto-toggle.button { position: fixed; right: 12px; bottom: 3px; z-index: 30; min-height: 24px; padding: 0 10px; font-size: var(--text-s); border: 1px dashed var(--line-strong); }
+.proto-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 31; display: flex; flex-direction: column; width: 340px; max-width: 100vw; background: var(--surface); border-left: 1px dashed var(--line-strong); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px dashed var(--line); font-weight: 600; }
+.proto-panel section { display: grid; gap: 4px; padding: 10px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel label { display: flex; align-items: center; gap: 8px; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.proto-panel h2 { margin: 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.proto-panel .log { flex: 1; display: grid; align-content: start; gap: 6px; padding: 10px 12px; overflow: auto; }
+.proto-panel .log-entry { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.proto-panel .log-entry .file { color: var(--muted); font: var(--text-s)/1.45 var(--mono); }
+.proto-panel .log-entry pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+.proto-panel .del { color: var(--red); }
+.proto-panel .add { color: var(--green); }
+.proto-panel .links { display: flex; flex-wrap: wrap; gap: 2px 10px; font: var(--text-s)/1.6 var(--mono); }
+.proto-panel .links a { min-width: 0; color: var(--accent); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><path d="M8.5 3.8a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4ZM12 12l4 4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 20 20"><path d="M4.5 3.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM7 4v12"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 20 20"><path d="m10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4"/></symbol>
+    <symbol id="i-right" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></symbol>
+    <symbol id="i-rename" viewBox="0 0 20 20"><path d="M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 20 20"><path d="M7 8.5h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM7 8.5V6a3 3 0 0 1 6 0v2.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></symbol>
+    <symbol id="i-checklist" viewBox="0 0 20 20"><path d="M3.5 4.5h4v4h-4zM3.5 11.5h4v4h-4zM10 6.5h6.5M10 13.5h6.5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4M7.5 10h5m-5 3h5"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 20 20"><path d="M3 4.5h14v3H3zM4.5 7.5v8h11v-8M8 10.5h4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 20 20"><path d="m7 4 8.5 6L7 16z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 20 20"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 20 20"><path d="M8 3.5 6.5 16.5m7-13L12 16.5M4 7.5h13M3 12.5h13"/></symbol>
+    <symbol id="i-board" viewBox="0 0 20 20"><path d="M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <header class="title-bar in-environment v-title-bar" id="title-bar"></header>
+  <main class="app-view fixed">
+    <div class="environment">
+      <aside class="explorer" aria-label="Seitenleiste">
+        <div class="side-panel v-side-panel">
+          <div class="panel-head">
+            <div class="switch" role="tablist" aria-label="Seitenleiste">
+              <button type="button" role="tab" aria-selected="true" tabindex="0">Work</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1">Dateien</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1">Worktrees</button>
+            </div>
+          </div>
+          <div class="tab-panel" role="tabpanel" id="sidebar-work"></div>
+        </div>
+      </aside>
+      <section class="workspace" id="main" aria-label="Arbeitsbereich"></section>
+      <footer class="status-bar"><svg class="ui-icon small" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-branch"/></svg><span id="status-branch">main</span><span aria-hidden="true">·</span><span class="mono">C:\Projects\Minimap</span></footer>
+    </div>
+  </main>
+</div>
+
+<button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>Prototyp Todos <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><use href="#i-close"/></svg></button></header>
+  <section>
+    <label><input type="checkbox" id="opt-beidir"> Tickets bei dir (EXP-02)</label>
+    <label><input type="checkbox" id="opt-cardcount"> Zahl an der Karte</label>
+    <label><input type="checkbox" id="opt-epictodos"> Todos an der Epic-Karte</label>
+    <label><input type="checkbox" id="opt-stress"> Stress: 60 Todos, eine Gruppe mit 15</label>
+    <label><input type="checkbox" id="opt-empty"> Leer</label>
+    <label><input type="checkbox" id="opt-alldone"> Alles erledigt</label>
+    <label><input type="checkbox" id="opt-worktree"> Worktree-Fenster</label>
+    <p style="margin-top:6px"><button type="button" class="button" id="proto-reset">Zurücksetzen</button></p>
+  </section>
+  <section>
+    <p>Neues Todo: Strg+Umschalt+J (fängt Chrome ab, im Dummy auch Alt+J) · Strg+K App-Suche · Alt+↑/↓ verschiebt das Todo mit dem Fokus · Doppelklick oder F2 auf einem Todo bearbeitet · Rechtsklick auf Karte, Feature oder Epic: „Neues Todo …“</p>
+    <p class="links" id="proto-links"></p>
+  </section>
+  <section style="border-bottom:0"><h2>Was in userData/todos.json geschrieben würde</h2></section>
+  <div class="log" id="proto-log" aria-live="polite"></div>
+</aside>
+
+<div id="menu-root"></div>
+<div id="dialog-root"></div>
+
+<script>
+'use strict'
+
+/* ===================== Daten ===================== */
+// Echt: Epics aus .minimap/workflow.json, Bereiche aus .scratch/*/spec.md (epic:), Ticketzahlen und -titel (Stand 14.12.2026).
+const EPICS = [
+  { id: 'agentic-development', title: 'Agentic Development', description: 'watching agents, managing worktrees, session live scrolling' },
+  { id: 'early-access-release', title: 'Early-Access-Release', description: 'Der erste öffentliche Release: Release-Stand, Pakete, Abnahme, aktuelle Doku, Sicherheit, Meldeweg und eine Einrichtung, die Fremde ohne Hilfe schaffen.' },
+  { id: 'feature-backlog', title: 'Feature Backlog', description: 'A place to plan, track, and document work' },
+  { id: 'integrations', title: 'Integrations', description: 'All integrations Minimap provides' },
+  { id: 'releasing-and-publishing', title: 'Releasing and publishing', description: 'Release Workflow and distributing updated' }
+]
+// [offen, geschlossen] je Bereich; `sunset` bei „Kosten und Analytics“ ist erfunden.
+const FEATURES = [
+  { id: 'agent-inbox', title: 'Agent Inbox', epic: 'agentic-development', open: 34, closed: 14, description: 'Persistente, dateibasierte Chats für Menschen und Agenten mit gezielter Aktivierung, Delegation und Rückfragen.' },
+  { id: 'always-on-agents', title: 'Always on Agents', epic: 'agentic-development', open: 8, closed: 1, description: 'Let an agent loop automatically implement your ready tickets.' },
+  { id: 'design-studio', title: 'Design Studio', epic: 'agentic-development', open: 22, closed: 3, description: 'Weboberflächen in Minimap öffnen, Stellen markieren und kommentieren und das Feedback als prüfbaren Auftrag an eine Session übergeben.' },
+  { id: 'worktree-management', title: 'Worktree Management', epic: 'agentic-development', open: 23, closed: 3, description: 'Create and manage dedicated worktrees for your agents and their tickets' },
+  { id: 'release', title: 'Early-Access-Release', epic: 'early-access-release', open: 7, closed: 0, description: 'Was vor dem ersten öffentlichen Release stehen muss: Release-Stand, Pakete, Abnahme, aktuelle Doku, Sicherheit und ein Weg, Fehler zu melden.' },
+  { id: 'setup-onboarding', title: 'Setup & Onboarding', epic: 'early-access-release', open: 5, closed: 0, description: 'Einen Ordner für die Arbeit mit Agenten einrichten und neue Nutzer durch die ersten Schritte mit Minimap führen.' },
+  { id: 'workflow-board', title: 'Workflow-Board', epic: 'feature-backlog', open: 16, closed: 41, description: 'Das Workflow-Board zeigt die Features und Tickets eines Ordners als Kanban-Board und startet aus einer Karte eine Session.' },
+  { id: 'git', title: 'Git', epic: 'integrations', open: 4, closed: 1, description: 'Was Minimap von Git liest oder an Git gibt.' },
+  { id: 'updates', title: 'Updates', epic: 'releasing-and-publishing', open: 6, closed: 1, description: 'Minimap erkennt ein neues Release auf GitHub und aktualisiert sich selbst, ohne laufende Sessions zu gefährden.' },
+  { id: 'app-rahmen', title: 'App-Rahmen', epic: null, open: 35, closed: 23, description: 'Startseite, Fenster, Menüs, Tastaturbedienung, Sprache, Barrierefreiheit und Statusleiste.' },
+  { id: 'kosten', title: 'Kosten und Analytics', epic: null, open: 10, closed: 0, sunset: true, description: 'Tokens und geschätzte Kosten aus den Sessions eines Ordners, aufgeschlüsselt nach Ordner, Feature, Ticket, Session und Modell.' },
+  { id: 'sessions', title: 'Sessions', epic: null, open: 24, closed: 36, description: 'Sessions finden, starten, im Raster und im Vollbild bedienen, fortsetzen, übernehmen, umbenennen und beenden.' },
+  { id: 'suche', title: 'Suche', epic: null, open: 9, closed: 1, description: 'Eine Suche für die ganze App: Sessions, Tickets, Dateien, Aktionen, Chats und Text in einem Overlay.' },
+  { id: 'technik', title: 'Technik', epic: null, open: 113, closed: 85, description: 'Architektur, Tests, CI, Paket und Robustheit des Hauptprozesses: was den Rest trägt.' },
+  { id: 'terminal', title: 'Terminal', epic: null, open: 55, closed: 13, description: 'Das eingebettete Terminal: PTY, Tastatur, Zwischenablage, Schrift, Größe und Tempo auf macOS und Windows.' },
+  { id: 'todos', title: 'Todos', epic: null, open: 1, closed: 0, description: 'Eine eigene Todo-Liste des Nutzers mit Unteraufgaben, die sich mit Epics, Features und Tickets verknüpfen lässt.' }
+]
+// Spalten und Zuordnung aus .minimap/workflow.json
+const COLUMNS = [
+  { id: 'inbox', title: 'Inbox', color: 'slate' }, { id: 'clarify', title: 'Clarify', color: 'violet' }, { id: 'ready', title: 'Ready', color: 'orchid' },
+  { id: 'build', title: 'Build', color: 'moss' }, { id: 'verify', title: 'Verify', color: 'teal' }, { id: 'closed', title: 'Closed', color: 'stone' }
+]
+const MAPPING = { 'needs-triage': 'inbox', 'needs-info': 'clarify', 'ready-for-agent': 'ready', 'ready-for-human': 'verify', claimed: 'build', resolved: 'closed' }
+const STATUS_WORD = { 'needs-triage': 'ungeklärt', 'needs-info': 'wartet auf Angaben', 'ready-for-agent': 'bereit für Agent', 'ready-for-human': 'für Menschen', claimed: 'in Arbeit', resolved: 'geschlossen' }
+// Echte Tickets (Titel, Status, bei ready-for-human der Schritt aus der Status-Zeile). `archived`/`missing` sind erfunden.
+const T = (feature, n, title, status, extra = {}) => ({ feature, n, title, status, ...extra })
+const TICKETS = [
+  T('sessions', 28, 'Start-Ansicht aus einem Guss', 'ready-for-human', { step: 'Luis: auf einem Mac die Start-Ansicht ansehen (Schnellstart kalt und warm) und prüfen, dass PTY, Tastatur und Aussehen des Terminals wie vorher sind (`terminal/12`, Abschnitt macOS).' }),
+  T('sessions', 34, 'Merken, wenn eine Session dich braucht', 'ready-for-human', { step: 'Luis entscheidet, ob der Punkt schon beim Wechsel zu Minimap gehen soll (heute: erst, wenn keine Session mehr wartet, wie Punkt 3 sagt).' }),
+  T('sessions', 36, 'Herkunft im Raster anzeigen', 'resolved'),
+  T('sessions', 38, 'Anhängen ab der kurzen ID', 'needs-triage'),
+  T('sessions', 39, 'E2E „graut die offene Session aus und lässt sie nicht ziehen“ schwankt auf macOS', 'needs-triage'),
+  T('sessions', 40, 'Session-Raster überarbeitet: Tastatur über die Kacheln, ruhigeres Model, Archiv wie Beendet', 'ready-for-agent'),
+  T('sessions', 42, 'Session-Baum in der Seitenleiste', 'ready-for-agent', {
+    description: 'Die Seitenleiste zeigt die Sessions als Baum nach Feature und Ticket, neben dem Explorer.',
+    criteria: [['Der Kopf der Seitenleiste ist eine Zeile mit Umschalter und „Alle einklappen“.', true], ['Der zuletzt gewählte Reiter gilt je Ordner und bleibt nach Neustart erhalten.', true], ['Strg+Umschalt+E öffnet den Explorer, Strg+Umschalt+S den Reiter „Sessions“.', false], ['Überschriften: Feature, darunter Ticket; Sessions ohne Ticket unter „Ohne Ticket“.', false]]
+  }),
+  T('sessions', 43, 'Status aus `state` und `waitingFor` von `claude agents --json`', 'ready-for-agent'),
+  T('sessions', 44, 'Session-Liste gezielt aktualisieren (getSessionInfo statt listSessions)', 'ready-for-agent'),
+  T('sessions', 47, 'Die Status-Abfrage ruht nie', 'ready-for-agent'),
+  T('sessions', 54, 'Sessions auch an Features verknüpfen', 'ready-for-agent'),
+  T('sessions', 55, 'Verknüpfung einer Session ändern', 'ready-for-agent'),
+  T('sessions', 60, 'Im Dialog „Neue Session“ mit Ticket oder Feature verknüpfen', 'ready-for-agent'),
+  T('workflow-board', 9, 'Workflow-Board in Minimap abnehmen', 'ready-for-human', { step: 'manuelle Prüfung auf Windows und macOS' }),
+  T('workflow-board', 22, 'Parallele Änderung im Test ohne Rennen', 'needs-triage', { archived: true }),
+  T('workflow-board', 33, 'Was dich braucht, im ganzen Workflow', 'ready-for-agent'),
+  T('workflow-board', 46, 'Liste rollt neben den Ticket-Details seitlich', 'ready-for-agent'),
+  T('workflow-board', 51, 'Epics in der Oberfläche auf macOS und Windows prüfen', 'ready-for-human'),
+  T('workflow-board', 52, 'Board über alle Tickets eines Epics', 'needs-triage'),
+  T('technik', 19, 'Umgebung einmal auflösen, dann direkt starten (Arbeitspaket 2.2)', 'ready-for-human', { step: 'Luis: auf einem Mac `time zsh -l -i -c true` mehrmals und die CPU-Last von Minimap mit offener Umgebung messen und in ADR 0007 nachtragen.' }),
+  T('technik', 29, 'Paket schlanker und vollständig', 'ready-for-human', { step: 'Luis startet `dist\\win-unpacked\\Minimap.exe` per Doppelklick im Explorer und öffnet eine Session' }),
+  T('technik', 36, 'macOS-Abnahme in einer Sitzung', 'ready-for-human', { step: 'Luis, an einem Mac.' }),
+  T('terminal', 7, 'Einfügen, Kopieren und Umschalt+Enter', 'ready-for-human', { step: 'Luis: in einer Session mit deutscher Tastatur `@ { } [ ] \\ | ~ €` und `´` + Buchstabe tippen und prüfen, dass sie so ankommen.' }),
+  T('terminal', 11, 'Schrift und Kacheln bei 125 % und 150 %', 'ready-for-human', { step: 'Luis: in den Anzeigeeinstellungen von Windows 125 % und 150 % einstellen, Kacheln und Vollbild ansehen und das Fenster zwischen zwei Bildschirmen mit verschiedener Skalierung verschieben.' }),
+  T('terminal', 12, 'Abnahme auf beiden Systemen', 'ready-for-human', { step: 'Luis: die Abnahme unter Windows machen und auf einem Mac die zehn Punkte unter „macOS“ prüfen.' }),
+  T('app-rahmen', 20, 'Startseite überarbeitet: was dich braucht zuerst, Fehler ohne Sackgasse, Tastatur', 'ready-for-human', { step: 'Luis prüft die Startseite im Fenster unter macOS und Windows' }),
+  T('release', 1, 'Release-Stand festlegen', 'needs-triage'),
+  T('release', 2, 'Pakete veröffentlichen', 'needs-triage'),
+  T('release', 4, 'Doku am Release-Stand', 'needs-triage'),
+  T('suche', 2, 'Overlay der Suche mit Aktionen', 'ready-for-agent'),
+  T('suche', 5, 'Zuletzt verwendet je Ordner', 'ready-for-agent'),
+  T('todos', 1, 'Clickdummy Todos', 'claimed'),
+  T('updates', 5, 'Update-Eintrag im Kopf und Details mit Release-Notes', 'needs-triage')
+]
+const BEI_DIR = ['sessions/28', 'sessions/34', 'workflow-board/9', 'technik/19', 'technik/29', 'technik/36', 'terminal/7', 'terminal/11', 'terminal/12', 'app-rahmen/20']
+
+// Erfunden: eigene Todos. link: { kind, id, title } – `title` ist der zuletzt bekannte Titel.
+const L = (kind, id, title) => ({ kind, id, title })
+const TODOS_REAL = [
+  { id: 1, title: 'Release-Notiz für 0.3 schreiben', link: L('epic', 'early-access-release', 'Early-Access-Release') },
+  { id: 2, parent: 1, title: 'Änderungen seit 0.2 sammeln', done: true },
+  { id: 3, parent: 1, title: 'Bekannte Probleme aufschreiben' },
+  { id: 4, parent: 1, title: 'Text von Michael gegenlesen lassen' },
+  { id: 5, title: 'Mit Michael über Inbox-Grenzen sprechen', link: L('feature', 'agent-inbox', 'Agent Inbox') },
+  { id: 6, title: 'Mac-Build selbst anklicken', link: L('ticket', 'technik/36', 'macOS-Abnahme in einer Sitzung') },
+  { id: 7, parent: 6, title: 'Paket aus dem Release-Ordner laden', done: true },
+  { id: 8, parent: 6, title: 'Session starten und übernehmen' },
+  { id: 9, title: 'Reihenfolge der Worktrees im Baum mit Michael klären', link: L('ticket', 'sessions/42', 'Session-Baum in der Seitenleiste') },
+  { id: 10, title: 'Screenshots für die Sessions-Doku erneuern', link: L('feature', 'sessions', 'Sessions') },
+  { id: 21, title: 'Anhängen ab der kurzen ID mit Claude Code 2.2 nachtesten', link: L('ticket', 'sessions/38', 'Anhängen ab der kurzen ID') },
+  { id: 11, title: 'Notizen aus dem Kosten-Spike aufräumen', link: L('feature', 'kosten', 'Kosten und Analytics') },
+  { id: 12, title: 'Testfall für parallele Änderung aufschreiben', link: L('ticket', 'workflow-board/22', 'Parallele Änderung im Test ohne Rennen') },
+  { id: 13, title: 'Idee aus dem Call zur Suche nachtragen', link: L('ticket', 'suche/11', 'Suche merkt sich den letzten Reiter') },
+  { id: 17, title: 'Windows-Rechner für die Epics-Prüfung vorbereiten', link: L('ticket', 'workflow-board/51', 'Epics in der Oberfläche auf macOS und Windows prüfen') },
+  { id: 14, title: 'Node 24 auf dem Laptop aktualisieren' },
+  { id: 15, title: 'Zugang zum Apple-Developer-Konto prüfen' },
+  { id: 16, parent: 15, title: 'Zwei-Faktor-Gerät umstellen' },
+  { id: 18, title: 'Dossier zu Todos lesen', link: L('feature', 'todos', 'Todos'), done: true },
+  { id: 19, title: 'Review-Kommentare zu PR 58 beantworten', done: true },
+  { id: 20, title: 'Spaltennamen im Board mit dem Team abstimmen', link: L('feature', 'workflow-board', 'Workflow-Board'), done: true }
+]
+
+function stressTodos() {
+  const words = ['Logs der Nacht durchsehen', 'Abnahme vorbereiten', 'Fragen an Michael sammeln', 'Release-Checkliste ergänzen', 'Screenshot erneuern', 'Benennung im Glossar prüfen', 'Messung wiederholen', 'Kommentar im Ticket beantworten', 'Notiz aus dem Standup übertragen', 'Fehlerbild unter macOS nachstellen']
+  const targets = [L('feature', 'terminal', 'Terminal'), L('feature', 'technik', 'Technik'), L('ticket', 'technik/29', 'Paket schlanker und vollständig'), L('epic', 'agentic-development', 'Agentic Development'), L('feature', 'app-rahmen', 'App-Rahmen'), null, L('ticket', 'terminal/11', 'Schrift und Kacheln'), L('feature', 'release', 'Early-Access-Release')]
+  const list = []
+  let id = 100
+  // Eine Gruppe mit 15 Todos (Ticket sessions/42), dazu Unter-Todos und lange Titel.
+  for (let i = 0; i < 15; i++) {
+    const long = i % 4 === 1
+    list.push({ id: ++id, title: long ? `${words[i % words.length]}, dabei auch prüfen, ob der Baum bei vielen Worktrees und sehr langen Branch-Namen wie feature/session-baum-in-der-seitenleiste-mit-worktrees noch lesbar bleibt` : `${words[i % words.length]} (${i + 1})`, link: L('ticket', 'sessions/42', 'Session-Baum in der Seitenleiste') })
+    if (i === 2) { const p = id; list.push({ id: ++id, parent: p, title: 'Teil A', done: true }, { id: ++id, parent: p, title: 'Teil B' }, { id: ++id, parent: p, title: 'Teil C' }) }
+  }
+  let k = 0
+  while (list.filter((t) => !t.parent).length < 60) {
+    const tg = targets[k % targets.length]
+    list.push({ id: ++id, title: `${words[(k * 3) % words.length]}${k % 6 === 0 ? ' – mit einem sehr langen Titel, der in einer schmalen Spalte umbrechen muss und trotzdem ruhig bleiben soll' : ''}`, link: tg, done: k % 3 === 0 })
+    k++
+  }
+  return list
+}
+
+/* ===================== Zustand ===================== */
+const MAIN_FOLDER = 'C:/Projects/Minimap'
+const UI_KEY = 'minimap.todos.ui'
+const clone = (v) => JSON.parse(JSON.stringify(v))
+let S
+
+function loadUi() {
+  try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') } catch { return {} }
+}
+function saveUi() {
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ beiDirCollapsed: S.beiDirCollapsed, doneOpen: S.doneOpen })) } catch { /* nur bis zum Neuladen */ }
+}
+
+function freshTodos(opts) {
+  let list = opts.empty ? [] : clone(opts.stress ? stressTodos() : TODOS_REAL)
+  if (opts.allDone) list = list.map((t) => ({ ...t, done: true }))
+  list.forEach((t, i) => { t.order = i; t.done = !!t.done })
+  return list
+}
+
+function reset(opts = {}) {
+  const ui = loadUi()
+  S = {
+    stress: !!opts.stress, empty: !!opts.empty, allDone: !!opts.allDone, worktree: !!opts.worktree,
+    beiDir: opts.beiDir ?? true, cardCount: !!opts.cardCount, epicTodos: !!opts.epicTodos,
+    todos: freshTodos(opts),
+    page: 'todos', feature: null, ticket: null, // board: feature, Details: ticket key "feature/n"
+    filter: null, query: '',
+    beiDirCollapsed: !!ui.beiDirCollapsed, doneOpen: !!ui.doneOpen,
+    editing: null, addingSub: null,
+    notice: null, undo: null,
+    menu: null, dialog: null, search: null,
+    log: [], nextId: 1000
+  }
+}
+
+/* ===================== Hilfen ===================== */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const icon = (name, cls = '') => `<svg class="ui-icon ${cls}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`
+const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+const GRIP = '<svg class="grip" viewBox="0 0 12 12" aria-hidden="true"><circle cx="4" cy="2.5" r="1"/><circle cx="8" cy="2.5" r="1"/><circle cx="4" cy="6" r="1"/><circle cx="8" cy="6" r="1"/><circle cx="4" cy="9.5" r="1"/><circle cx="8" cy="9.5" r="1"/></svg>'
+const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+const MOD = IS_MAC ? 'Cmd' : 'Strg'
+const NEW_KEY = `${MOD}+Umschalt+J`
+
+const feature = (id) => FEATURES.find((f) => f.id === id)
+const epic = (id) => EPICS.find((e) => e.id === id)
+const ticketKey = (t) => `${t.feature}/${t.n}`
+const ticket = (key) => TICKETS.find((t) => ticketKey(t) === key)
+const byId = (id) => S.todos.find((t) => t.id === id)
+const childrenOf = (id) => S.todos.filter((t) => t.parent === id).sort((a, b) => a.order - b.order)
+const tops = () => S.todos.filter((t) => !t.parent).sort((a, b) => a.order - b.order)
+const openTops = () => tops().filter((t) => !t.done)
+
+/** Löst eine Verknüpfung auf: Name zum Anzeigen und Zustandswort, wenn sie nicht mehr gilt. */
+function resolve(link) {
+  if (!link) return null
+  if (link.kind === 'epic') {
+    const e = epic(link.id)
+    return e ? { kind: 'Epic', name: e.title, state: null } : { kind: 'Epic', name: link.title, state: 'fehlt' }
+  }
+  if (link.kind === 'feature') {
+    const f = feature(link.id)
+    if (!f) return { kind: 'Feature', name: link.title, state: 'fehlt' }
+    return { kind: 'Feature', name: f.title, state: f.sunset ? 'eingestellt' : null, feature: f.id }
+  }
+  const t = ticket(link.id)
+  const [fid, n] = link.id.split('/')
+  if (!t) return { kind: 'Ticket', name: link.title, number: n, state: 'fehlt', in: feature(fid)?.title }
+  return { kind: 'Ticket', name: t.title, number: t.n, state: t.archived ? 'archiviert' : null, in: feature(t.feature)?.title, feature: t.feature }
+}
+const linkKey = (link) => (link ? `${link.kind}:${link.id}` : 'none')
+const KIND_ORDER = { epic: 0, feature: 1, ticket: 2 }
+
+/** Offene Todos einer Seite: am Feature selbst oder an einem seiner Tickets. */
+function todosForFeature(fid) {
+  return openTops().filter((t) => t.link && ((t.link.kind === 'feature' && t.link.id === fid) || (t.link.kind === 'ticket' && t.link.id.startsWith(`${fid}/`))))
+}
+const todosForTicket = (key) => tops().filter((t) => t.link?.kind === 'ticket' && t.link.id === key)
+const openForTicket = (key) => todosForTicket(key).filter((t) => !t.done).length
+const todosForEpic = (eid) => openTops().filter((t) => t.link && ((t.link.kind === 'epic' && t.link.id === eid) || (t.link.kind === 'feature' && feature(t.link.id)?.epic === eid) || (t.link.kind === 'ticket' && feature(t.link.id.split('/')[0])?.epic === eid)))
+
+/* ===================== Schreiben (Protokoll) ===================== */
+const jsonOf = (t) => {
+  const o = { id: t.id, title: t.title, done: t.done, order: t.order }
+  if (t.parent) o.parent = t.parent
+  if (t.link) o.link = { kind: t.link.kind, id: t.link.id, title: t.link.title }
+  return o
+}
+function logWrite(action, lines) {
+  S.log.unshift({ action, lines })
+}
+const field = (id, key, before, after) => [`todos[id=${id}].${key}`, `- ${JSON.stringify(before)}`, `+ ${JSON.stringify(after)}`]
+
+/* ===================== Änderungen (reine Funktionen auf S) ===================== */
+function setDone(id, done) {
+  const t = byId(id)
+  if (!t || t.done === done) return
+  const before = t.done
+  t.done = done
+  const lines = field(id, 'done', before, done)
+  S.undo = null
+  S.notice = null
+  if (!t.parent && done) {
+    const open = childrenOf(id).filter((c) => !c.done)
+    open.forEach((c) => { c.done = true; lines.push(...field(c.id, 'done', false, true)) })
+    if (open.length) {
+      S.undo = { kind: 'done', id, children: open.map((c) => c.id) }
+      S.notice = `„${t.title}“ erledigt, mit ${plural(open.length, 'Unter-Todo', 'Unter-Todos')}.`
+    }
+  }
+  // Das letzte Unter-Todo schließt das Eltern-Todo nicht.
+  logWrite(done ? 'Abhaken' : 'Wieder öffnen', lines)
+}
+function undo() {
+  const u = S.undo
+  if (!u) return
+  const lines = []
+  if (u.kind === 'done') {
+    const t = byId(u.id)
+    if (t) { t.done = false; lines.push(...field(t.id, 'done', true, false)) }
+    u.children.forEach((cid) => { const c = byId(cid); if (c) { c.done = false; lines.push(...field(cid, 'done', true, false)) } })
+  } else if (u.kind === 'delete') {
+    S.todos.push(...u.items)
+    u.items.forEach((t) => lines.push(`+ todos[id=${t.id}] ${JSON.stringify(jsonOf(t))}`))
+  }
+  S.undo = null
+  S.notice = null
+  logWrite('Rückgängig', lines)
+}
+function addTodo({ title, parent = null, link = null }) {
+  const text = String(title || '').trim()
+  if (!text) return null
+  const t = { id: ++S.nextId, title: text, done: false, order: (Math.max(-1, ...S.todos.map((x) => x.order)) + 1) }
+  if (parent) t.parent = parent
+  else if (link) t.link = link
+  S.todos.push(t)
+  logWrite(parent ? 'Unter-Todo anlegen' : 'Todo anlegen', [`+ todos[id=${t.id}] ${JSON.stringify(jsonOf(t))}`])
+  return t
+}
+function rename(id, title) {
+  const t = byId(id)
+  const text = String(title || '').trim()
+  if (!t || !text || text === t.title) return
+  logWrite('Umbenennen', field(id, 'title', t.title, text))
+  t.title = text
+}
+function setLink(id, link) {
+  const t = byId(id)
+  if (!t || t.parent) return
+  const before = t.link ? { kind: t.link.kind, id: t.link.id, title: t.link.title } : null
+  if (link) t.link = link
+  else delete t.link
+  logWrite(link ? (before ? 'Verknüpfung ändern' : 'Verknüpfen') : 'Verknüpfung lösen', field(id, 'link', before, link))
+}
+/** Geschwister im selben Block: Unter-Todos desselben Eltern-Todos, sonst offene/erledigte Todos derselben Gruppe. */
+function siblings(t) {
+  if (t.parent) return childrenOf(t.parent)
+  return tops().filter((x) => x.done === t.done && (t.done || linkKey(x.link) === linkKey(t.link)))
+}
+function move(id, dir) {
+  const t = byId(id)
+  if (!t) return false
+  const list = siblings(t)
+  const i = list.indexOf(t)
+  const j = i + dir
+  if (j < 0 || j >= list.length) return false
+  return moveTo(id, list[j].id, dir > 0 ? 'after' : 'before')
+}
+function moveTo(id, targetId, where) {
+  const t = byId(id), target = byId(targetId)
+  if (!t || !target || t === target) return false
+  const list = siblings(t)
+  if (!list.includes(target)) return false
+  const rest = list.filter((x) => x !== t)
+  const at = rest.indexOf(target) + (where === 'after' ? 1 : 0)
+  rest.splice(at, 0, t)
+  const orders = list.map((x) => x.order).sort((a, b) => a - b)
+  const lines = []
+  rest.forEach((x, i) => { if (x.order !== orders[i]) { lines.push(...field(x.id, 'order', x.order, orders[i])); x.order = orders[i] } })
+  if (lines.length) logWrite('Umsortieren', lines)
+  return lines.length > 0
+}
+function removeTodo(id) {
+  const t = byId(id)
+  if (!t) return
+  const items = [t, ...childrenOf(id)]
+  S.todos = S.todos.filter((x) => !items.includes(x))
+  S.undo = { kind: 'delete', items }
+  S.notice = `„${t.title}“ gelöscht${items.length > 1 ? `, mit ${plural(items.length - 1, 'Unter-Todo', 'Unter-Todos')}` : ''}.`
+  logWrite('Löschen', items.map((x) => `- todos[id=${x.id}] ${JSON.stringify(jsonOf(x))}`))
+}
+
+/* ===================== Gruppen der Seite ===================== */
+function matchQuery(t, q) {
+  if (!q) return true
+  const r = resolve(t.link)
+  const hay = [t.title, ...childrenOf(t.id).map((c) => c.title), r?.name ?? '', r?.in ?? ''].join(' ').toLowerCase()
+  return hay.includes(q)
+}
+function matchFilter(t) {
+  if (!S.filter) return true
+  if (!t.link) return false
+  const [kind, id] = S.filter.split(':')
+  if (kind === 'feature') return (t.link.kind === 'feature' && t.link.id === id) || (t.link.kind === 'ticket' && t.link.id.startsWith(`${id}/`))
+  return linkKey(t.link) === S.filter
+}
+function groups() {
+  const q = S.query.trim().toLowerCase()
+  const open = openTops().filter((t) => matchFilter(t) && matchQuery(t, q))
+  const map = new Map()
+  for (const t of open) {
+    const key = linkKey(t.link)
+    if (!map.has(key)) map.set(key, { key, link: t.link, todos: [] })
+    map.get(key).todos.push(t)
+  }
+  const list = [...map.values()]
+  const linked = list.filter((g) => g.link).sort((a, b) => KIND_ORDER[a.link.kind] - KIND_ORDER[b.link.kind] || a.todos[0].order - b.todos[0].order)
+  const none = list.filter((g) => !g.link)
+  const done = tops().filter((t) => t.done && matchFilter(t) && matchQuery(t, q))
+  return { linked, none, done, count: open.length }
+}
+
+/* ===================== Bausteine ===================== */
+function todoRow(t, { showContext = false } = {}) {
+  const kids = childrenOf(t.id)
+  const doneKids = kids.filter((c) => c.done).length
+  const editing = S.editing?.id === t.id
+  const r = showContext ? resolve(t.link) : null
+  const title = editing
+    ? `<input type="text" class="todo-edit" data-edit="${t.id}" data-fk="edit-${t.id}" value="${esc(S.editing.value)}" aria-label="Titel des Todos" maxlength="300">`
+    : `<span class="todo-title" data-title="${t.id}">${esc(t.title)}</span>`
+  return `<li class="todo ${t.done ? 'done' : ''}" data-todo="${t.id}" draggable="${editing ? 'false' : 'true'}">
+    <div class="todo-line">
+      ${GRIP}
+      <input type="checkbox" data-check="${t.id}" data-fk="cb-${t.id}" ${t.done ? 'checked' : ''} aria-label="${esc(t.title)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown F2">
+      ${title}
+      ${kids.length ? `<span class="todo-progress" title="${doneKids} von ${kids.length} Unter-Todos erledigt">${doneKids}/${kids.length}</span>` : ''}
+      ${r ? `<span class="todo-context">${esc(r.kind)} ${r.number ? `#${esc(r.number)} ` : ''}${esc(r.name)}${r.state ? ` · ${r.state}` : ''}</span>` : ''}
+      <button type="button" class="row-more ${S.menu?.todo === t.id ? 'open' : ''}" data-more="${t.id}" data-fk="more-${t.id}" aria-haspopup="menu" aria-label="Aktionen für „${esc(t.title)}“" title="Aktionen">${icon('more')}</button>
+    </div>
+    ${kids.length || S.addingSub === t.id ? `<ul class="sub-list">${kids.map((c) => todoRow(c)).join('')}</ul>` : ''}
+    ${S.addingSub === t.id ? `<form class="todo-add-sub" data-form="sub" data-parent="${t.id}"><input type="text" data-fk="sub-${t.id}" placeholder="Neues Unter-Todo" aria-label="Neues Unter-Todo" maxlength="300"><button type="submit" class="button">${icon('plus')} Hinzufügen</button></form>` : ''}
+  </li>`
+}
+
+function groupHead(link) {
+  const r = resolve(link)
+  const gone = r.state === 'fehlt'
+  const name = `${r.number ? `<span class="number">#${esc(r.number)}</span> ` : ''}${esc(r.name)}`
+  return `<h3 class="group-head">
+    <span class="kind">${r.kind}</span>
+    <button type="button" class="target ${gone ? 'gone' : ''}" ${gone ? 'aria-disabled="true"' : `data-open-link="${esc(linkKey(link))}"`}>${name}</button>
+    ${r.state ? `<span class="badge">${r.state}</span>` : ''}
+    ${r.in ? `<span class="in">in ${esc(r.in)}</span>` : ''}
+  </h3>`
+}
+
+function backlogSection(id, title, count, open, body) {
+  return `<section class="section v-backlog-section ${open ? '' : 'collapsed'}" aria-labelledby="section-${id}">
+    <div class="section-head">
+      <h2 id="section-${id}"><button type="button" class="section-toggle" data-toggle-section="${id}" aria-expanded="${open}" aria-controls="section-body-${id}">
+        ${icon('right', 'chev')}<span>${title}</span><span class="count">${count}</span></button></h2>
+    </div>
+    <div id="section-body-${id}" ${open ? '' : 'hidden'}>${body}</div>
+  </section>`
+}
+
+function notice() {
+  if (!S.notice) return '<p class="visually-hidden" role="status"></p>'
+  return `<p class="notice undo-notice" role="status"><span>${esc(S.notice)}</span>${S.undo ? '<button type="button" class="text-button" data-action="undo">Rückgängig</button>' : ''}</p>`
+}
+
+/* ===================== Seiten ===================== */
+function todosPage() {
+  const g = groups()
+  const all = tops()
+  const openCount = all.filter((t) => !t.done).length
+  const doneCount = all.length - openCount
+  const empty = !all.length
+  const f = S.filter ? S.filter.split(':') : null
+  const filterName = f ? (f[0] === 'feature' ? feature(f[1])?.title : resolve({ kind: f[0], id: f[1], title: f[1] })?.name) : ''
+  const beiDir = S.beiDir ? BEI_DIR.map(ticket).filter(Boolean) : []
+  const q = S.query.trim()
+
+  const beiDirBody = `<ul class="bei-dir-list">${beiDir.map((t) => `<li><button type="button" class="bei-dir-row" data-open-ticket="${ticketKey(t)}">
+      <span class="ticket-id">#${t.n}</span><span class="t-title">${esc(t.title)}</span><span class="t-step" title="${esc(t.step)}">${esc(t.step)}</span><span class="t-feature">${esc(feature(t.feature).title)}</span></button></li>`).join('')}</ul>`
+
+  const groupHtml = (grp) => `<section class="todo-group" aria-label="${esc(grp.link ? resolve(grp.link).name : 'Ohne Verknüpfung')}">
+      ${grp.link ? groupHead(grp.link) : '<h3 class="group-head"><span>Ohne Verknüpfung</span></h3>'}
+      <ul class="todo-list">${grp.todos.map((t) => todoRow(t)).join('')}</ul>
+    </section>`
+
+  let list
+  if (empty) {
+    list = `<div class="todos-empty"><p>Keine Todos</p><button type="button" class="button primary" data-action="new-todo">${icon('plus')} Neues Todo</button></div>`
+  } else {
+    const ownBody = `${g.linked.map(groupHtml).join('')}${g.none.map(groupHtml).join('')}
+      ${!g.count && !g.done.length ? `<p class="no-match">${q ? `Kein Todo passt zu „${esc(q)}“.` : 'Keine offenen Todos'}</p>` : ''}
+      ${!g.count && g.done.length && !q ? '<p class="no-match">Keine offenen Todos</p>' : ''}
+      ${g.done.length ? `<div class="done-section">${backlogSection('done', `${g.done.length} erledigt`, '', S.doneOpen, `<ul class="todo-list">${g.done.map((t) => todoRow(t, { showContext: true })).join('')}</ul>`)}</div>` : ''}`
+    list = `${S.beiDir && !S.filter && !q ? backlogSection('bei-dir', 'Tickets bei dir', beiDir.length, !S.beiDirCollapsed, beiDirBody) : ''}
+      ${S.beiDir && !S.filter && !q ? `<div class="own-head"><h2>Eigene Todos</h2><span class="count">${openCount} offen</span></div>` : ''}
+      ${ownBody}`
+  }
+
+  return `<div class="workflow v-workflow-view"><section class="page todos-page" aria-labelledby="todos-title">
+    <header class="v-feature-backlog-header">
+      <div class="title-row">
+        <div class="heading">
+          <h1 id="todos-title" tabindex="-1" class="page-title">Todos</h1>
+          <p class="meta"><span>${openCount} offen</span><span aria-hidden="true">·</span><span>${doneCount} erledigt</span></p>
+        </div>
+        ${empty ? '' : `<div class="actions"><button type="button" class="button" data-action="new-todo" title="Neues Todo (${NEW_KEY})">${icon('plus')} Neues Todo</button></div>`}
+      </div>
+    </header>
+    <div class="notice-slot">${notice()}</div>
+    <div class="body">
+      ${empty ? '' : `<div class="filters v-feature-filters">
+        <span class="search-field"><input type="search" class="search" id="todo-search" data-fk="search" placeholder="Todos filtern" aria-label="Todos filtern" value="${esc(S.query)}"><kbd class="key-hint field-key" aria-hidden="true">${MOD}+F</kbd></span>
+        ${f ? `<button type="button" class="chip-button filter-chip" data-action="clear-filter" aria-label="Filter ${esc(filterName)} entfernen">${f[0] === 'feature' ? 'Feature' : ''} ${esc(filterName)} ${icon('close')}</button>` : ''}
+      </div>`}
+      ${list}
+    </div>
+  </section></div>`
+}
+
+function featuresPage() {
+  const epicCards = EPICS.map((e) => {
+    const members = FEATURES.filter((f) => f.epic === e.id)
+    const open = members.reduce((s, f) => s + f.open, 0)
+    const closed = members.reduce((s, f) => s + f.closed, 0)
+    const done = open + closed ? Math.round((closed / (open + closed)) * 100) : 0
+    const todoN = todosForEpic(e.id).length
+    return `<li class="card-li" style="position:relative"><button type="button" class="epic-card v-epic-card" data-open-epic="${e.id}" data-ctx="epic:${e.id}">
+      <span class="epic-head">
+        <span class="epic-glyph" aria-hidden="true">${icon('layers')}</span>
+        <span class="label"><span class="epic-title"><strong>${esc(e.title)}</strong><span class="kind">Epic · ${plural(members.length, 'Feature', 'Features')}</span></span>
+          <span class="description">${esc(e.description)}</span>
+          ${S.epicTodos && todoN ? `<span class="epic-todos">${plural(todoN, 'Todo', 'Todos')}</span>` : ''}</span>
+        <span class="progress">${stand(open, closed, done)}</span>
+        ${icon('arrow', 'go')}
+      </span></button>
+      <button type="button" class="row-more" style="top:14px" data-ctx-btn="epic:${e.id}" aria-haspopup="menu" aria-label="Aktionen für Epic ${esc(e.title)}" title="Aktionen">${icon('more')}</button></li>`
+  }).join('')
+  const loose = FEATURES.filter((f) => !f.epic)
+  const rows = loose.map((f) => {
+    const done = Math.round((f.closed / (f.open + f.closed)) * 100)
+    return `<li style="position:relative"><button type="button" class="feature-row v-feature-row ${f.sunset ? 'sunset' : ''}" data-open-feature="${f.id}" data-ctx="feature:${f.id}">
+      <span class="label"><span class="name"><strong>${esc(f.title)}</strong>${f.sunset ? '<span class="badge">Eingestellt</span>' : ''}</span>
+        <span class="description">${esc(f.description)}</span><span class="path truncate">.scratch/${f.id}/</span></span>
+      <span class="progress">${stand(f.open, f.closed, done)}</span>
+      ${icon('arrow', 'go')}</button>
+      <button type="button" class="row-more" style="top:50%;transform:translateY(-50%)" data-ctx-btn="feature:${f.id}" aria-haspopup="menu" aria-label="Aktionen für ${esc(f.title)}" title="Aktionen">${icon('more')}</button></li>`
+  }).join('')
+  const openTotal = FEATURES.reduce((s, f) => s + f.open, 0)
+  return `<div class="workflow v-workflow-view"><section class="page" aria-labelledby="features-title">
+    <header class="v-feature-backlog-header">
+      <div class="title-row">
+        <div class="heading">
+          <h1 id="features-title" tabindex="-1" class="page-title">Feature Backlog</h1>
+          <p class="meta"><code class="root">.scratch/</code><span aria-hidden="true">·</span><span>${EPICS.length} Epics</span><span aria-hidden="true">·</span><span>${FEATURES.length} Features</span><span aria-hidden="true">·</span><span>${openTotal} offene Tickets</span></p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button quiet">${icon('settings')} Workflow konfigurieren</button>
+          <button type="button" class="button">${icon('plus')} Neues Epic</button>
+          <button type="button" class="button">${icon('plus')} Neues Feature</button>
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      <div class="filters v-feature-filters"><span class="search-field"><input type="search" class="search" placeholder="Features und Epics suchen" aria-label="Features und Epics suchen"><kbd class="key-hint field-key" aria-hidden="true">${MOD}+F</kbd></span>
+        <label class="toggle"><input type="checkbox" checked> Eingestellte zeigen (1)</label></div>
+      ${backlogSection('epics', 'Epics', EPICS.length, true, `<ul class="card-list">${epicCards}</ul>`)}
+      ${backlogSection('loose', 'Weitere Features', loose.length, true, `<ul class="card-list">${rows}</ul>`)}
+    </div>
+  </section></div>`
+}
+
+function stand(open, closed, done) {
+  return `<span class="bar v-epic-stand" aria-hidden="true"><span class="done" style="width:${done}%"></span></span>
+    <span class="counts v-epic-stand"><span class="count-group"><span class="${open ? '' : 'zero'}"><strong>${open}</strong> offen</span></span><span class="separator" aria-hidden="true">·</span><span class="${closed ? '' : 'zero'}"><strong>${closed}</strong> geschlossen</span></span>`
+}
+
+function boardPage() {
+  const f = feature(S.feature)
+  const tickets = TICKETS.filter((t) => t.feature === f.id && !t.archived)
+  const openN = tickets.filter((t) => t.status !== 'resolved').length
+  const closedN = tickets.length - openN
+  const todoN = todosForFeature(f.id).length
+  const card = (t) => {
+    const key = ticketKey(t)
+    const n = openForTicket(key)
+    const crit = t.criteria ? `<span class="hint">${icon('check', 'small')} ${t.criteria.filter((c) => c[1]).length}/${t.criteria.length}</span>` : ''
+    return `<article class="card v-board-card ${S.ticket === key ? 'selected' : ''}" draggable="true" data-ctx="ticket:${key}">
+      <div class="card-top"><span class="ticket-id v-board-ticket-number">#${t.n}</span>${crit}
+        <span class="card-top-end">${S.cardCount && n ? `<span class="card-todos">${plural(n, 'Todo', 'Todos')}</span>` : ''}<button type="button" class="icon-button card-more ${S.menu?.ctx === `ticket:${key}` ? 'open' : ''}" data-ctx-btn="ticket:${key}" aria-haspopup="menu" aria-label="Aktionen für #${t.n}" title="Aktionen">${icon('more')}</button></span></div>
+      <h3><button type="button" class="card-title" data-open-ticket="${key}">${esc(t.title)}</button></h3>
+      <div class="card-footer"><span class="ticket-state v-ticket-state"><span class="state status">${STATUS_WORD[t.status]}</span></span></div>
+    </article>`
+  }
+  const cols = COLUMNS.map((c) => {
+    const cards = tickets.filter((t) => MAPPING[t.status] === c.id)
+    return `<section class="column" aria-labelledby="column-${c.id}">
+      <div class="column-head"><span class="stage-dot" style="width:7px;height:7px;border-radius:50%;background:var(--stage-${c.color})" aria-hidden="true"></span><h2 id="column-${c.id}">${c.title}</h2><span class="count">${cards.length}</span></div>
+      <div class="cards">${cards.map(card).join('')}${cards.length ? '' : '<p class="empty">Keine Tickets</p>'}</div>
+    </section>`
+  }).join('')
+  const backEpic = f.epic ? epic(f.epic) : null
+  return `<div class="workflow v-workflow-view ${S.ticket ? 'with-details' : ''}">
+    <section class="page board-page has-back v-workflow-board" aria-labelledby="board-title">
+      <header>
+        <button type="button" class="button quiet back back-link" data-nav="features">${icon('back')} ${backEpic ? esc(backEpic.title) : 'Feature Backlog'}</button>
+        <div class="title-row">
+          <div class="heading v-board-heading"><div class="name"><h1 id="board-title" tabindex="-1" class="page-title">${esc(f.title)}</h1>
+            <button type="button" class="icon-button square edit" aria-label="Feature bearbeiten" title="Feature bearbeiten">${icon('rename')}</button></div>
+            <button type="button" class="path">.scratch/${f.id}/issues/</button></div>
+          <div class="actions v-board-actions">
+            <button type="button" class="button new-session">${icon('terminal')}<span class="label">Neue Session</span></button>
+            <button type="button" class="button ${S.ticket ? '' : 'primary'}">${icon('plus')} Neues Ticket</button>
+          </div>
+        </div>
+        <div class="summary-row v-board-summary">
+          <ul class="summary" aria-label="Zähler">
+            <li><strong>${openN}</strong> offen</li>
+            ${closedN ? `<li>${icon('check', 'small')}<strong>${closedN}</strong> geschlossen</li>` : ''}
+            ${todoN ? `<li><button type="button" class="todo-count" data-filter-feature="${f.id}" title="Todos zu ${esc(f.title)}">${icon('checklist', 'small')}<strong>${todoN}</strong> ${todoN === 1 ? 'Todo' : 'Todos'}</button></li>` : ''}
+          </ul>
+          <span class="result-count" role="status">${tickets.length} von ${tickets.length} Tickets</span>
+        </div>
+      </header>
+      <div class="board-notices notice-slot">${notice()}</div>
+      <div class="columns v-board-columns" role="group" aria-label="Spalten">${cols}</div>
+    </section>
+    ${S.ticket ? ticketDetails() : ''}
+  </div>`
+}
+
+function ticketDetails() {
+  const t = ticket(S.ticket)
+  const key = S.ticket
+  const f = feature(t.feature)
+  const todos = todosForTicket(key)
+  const rowsHtml = todos.map((td) => {
+    const kids = childrenOf(td.id)
+    const doneKids = kids.filter((c) => c.done).length
+    return `<li class="${td.done ? 'done' : ''}"><label><input type="checkbox" data-check="${td.id}" data-fk="dcb-${td.id}" ${td.done ? 'checked' : ''}><span>${esc(td.title)}</span></label>${kids.length ? `<span class="todo-progress">${doneKids}/${kids.length}</span>` : ''}</li>
+      ${kids.map((c) => `<li class="sub ${c.done ? 'done' : ''}"><label><input type="checkbox" data-check="${c.id}" data-fk="dcb-${c.id}" ${c.done ? 'checked' : ''}><span>${esc(c.title)}</span></label></li>`).join('')}`
+  }).join('')
+  const doneN = todos.filter((x) => x.done).length
+  const crit = t.criteria || []
+  return `<aside class="ticket-details v-ticket-details" aria-label="Ticket">
+    <header class="head">
+      <div class="heading">
+        <p class="meta"><span class="feature-name">${esc(f.title)}</span><span class="kind">Bau-Ticket</span></p>
+        <h2 tabindex="-1"><span class="number">#${t.n}</span> ${esc(t.title)}</h2>
+      </div>
+      <div class="head-actions"><button type="button" class="icon-button" data-action="close-ticket" aria-label="Details schließen" title="Details schließen">${icon('close')}</button></div>
+    </header>
+    <div class="tools"><button type="button" class="button quiet open-file">${icon('file')} Als Datei öffnen</button></div>
+    <div class="panel-body">
+      <dl class="fields v-ticket-fields">
+        <div><dt><label for="ticket-column">Workflow-Spalte</label></dt><dd><span class="value">${COLUMNS.find((c) => c.id === MAPPING[t.status]).title}</span></dd></div>
+        <div><dt>Status</dt><dd><span class="status-word">${STATUS_WORD[t.status]}</span><span class="token">${t.status}</span></dd></div>
+        <div><dt>Sessions</dt><dd><span class="value">Noch keine Session zu diesem Ticket.</span></dd></div>
+      </dl>
+      ${t.description || t.step ? `<section class="section"><div class="section-head"><h3>Auftrag</h3></div><p style="margin:0">${esc(t.description || t.step)}</p></section>` : ''}
+      <section class="section v-ticket-criteria" aria-labelledby="ticket-criteria">
+        <div class="section-head"><h3 id="ticket-criteria">Abnahmekriterien</h3>${crit.length ? `<small class="count">${crit.filter((c) => c[1]).length} von ${crit.length} geprüft</small>` : ''}</div>
+        ${crit.length ? `<div class="progress" aria-hidden="true"><span style="width:${Math.round((crit.filter((c) => c[1]).length / crit.length) * 100)}%"></span></div>` : ''}
+        <ul class="rows criteria">${crit.map((c) => `<li class="${c[1] ? 'done' : ''}"><label><input type="checkbox" ${c[1] ? 'checked' : ''}><span>${esc(c[0])}</span></label><button type="button" class="icon-button row-action" aria-label="Kriterium entfernen">${icon('close')}</button></li>`).join('')}</ul>
+        <form class="manual" onsubmit="return false"><input type="text" placeholder="Neues Kriterium" aria-label="Neues Kriterium"><button type="button" class="button" disabled>${icon('plus')} Kriterium hinzufügen</button></form>
+      </section>
+      <section class="section v-ticket-criteria" aria-labelledby="ticket-todos">
+        <div class="section-head"><h3 id="ticket-todos">Todos</h3>${todos.length ? `<small class="count">${doneN} von ${todos.length} erledigt</small>` : ''}</div>
+        ${todos.length ? `<ul class="rows criteria todo-rows">${rowsHtml}</ul>` : ''}
+        <form class="manual" data-form="ticket-todo" data-ticket="${key}"><input type="text" data-fk="ticket-todo" placeholder="Neues Todo" aria-label="Neues Todo" maxlength="300"><button type="submit" class="button">${icon('plus')} Todo hinzufügen</button></form>
+      </section>
+    </div>
+    <footer style="display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--line)">
+      <button type="button" class="button quiet" style="margin-right:auto">${icon('archive', 'small')} Archivieren</button>
+      <button type="button" class="button">Ticket schließen …</button>
+      <button type="button" class="button primary">${icon('play', 'small')} Umsetzen …</button>
+    </footer>
+  </aside>`
+}
+
+function placeholderPage(title, meta) {
+  return `<div class="workflow v-workflow-view"><section class="page placeholder-page"><header><div class="title-row"><div class="heading"><h1 class="page-title" tabindex="-1">${title}</h1><p class="meta">${meta}</p></div></div></header><div class="body"></div></section></div>`
+}
+
+/* ===================== Rahmen ===================== */
+function renderTitleBar() {
+  document.getElementById('title-bar').innerHTML = `
+    <div class="side">
+      <button type="button" class="bar-button" aria-label="Menü">${icon('menu')}</button>
+      <button type="button" class="bar-button sidebar-toggle" aria-label="Seitenleiste" aria-expanded="true">${icon('panel')}</button>
+      <button type="button" class="bar-button history-back" aria-label="Zurück" disabled>${icon('back')}</button>
+      <button type="button" class="bar-button history-forward" aria-label="Vor" disabled>${icon('arrow')}</button>
+    </div>
+    <div class="main">
+      <span class="folder-switch"><span class="logo" aria-hidden="true">M</span><span>Minimap</span>${S.worktree ? `<span class="branch">${icon('branch', 'small')} worktree-user-tasks</span>` : ''}</span>
+      <span class="space"></span>
+    </div>
+    <button type="button" class="bar-button app-search-toggle" data-action="search" aria-label="Suchen" title="Suchen (${MOD}+K)" aria-haspopup="dialog" aria-expanded="${!!S.search}">${icon('search')}</button>
+    <button type="button" class="bar-button right-sidebar-toggle" aria-label="Rechte Seitenleiste" aria-expanded="false">${icon('panel')}</button>`
+  document.getElementById('status-branch').textContent = S.worktree ? 'worktree-user-tasks' : 'main'
+}
+
+function renderSidebar() {
+  const cur = S.page === 'board' ? 'features' : S.page
+  const row = (id, name, count, add) => `<div class="view-line">
+      <button type="button" class="view-row" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}><span class="name truncate">${name}</span><span class="count">${count}</span></button>
+      ${add ? `<button type="button" class="view-add" ${add}>${icon('plus')}</button>` : ''}</div>`
+  document.getElementById('sidebar-work').innerHTML = `<nav class="views v-sidebar-views" aria-label="Ansichten">
+      ${row('workspace', 'Workspace', 2, 'aria-label="Workspace wechseln" title="Workspace wechseln"')}
+      ${row('sessions', 'Alle Sessions', 8, `aria-label="Neue Session mit Optionen …" title="Neue Session mit Optionen … (${MOD}+Umschalt+N)"`)}
+      ${row('features', 'Feature Backlog', FEATURES.length, 'aria-label="Neues Feature …" title="Neues Feature …"')}
+      ${row('inbox', 'Inbox', 3, '')}
+      ${row('todos', 'Todos', openTops().length, `data-action="new-todo" aria-label="Neues Todo …" title="Neues Todo … (${NEW_KEY})"`)}
+    </nav>
+    <p class="tree-head">Sessions</p>
+    <div class="tree-row status-running"><span class="status-dot" aria-hidden="true"></span><span class="name truncate">Session-Baum in der Seitenleiste</span><span class="word">läuft</span></div>
+    <div class="tree-row status-ready"><span class="status-dot" aria-hidden="true"></span><span class="name truncate">Grilling Todos</span><span class="word">bereit</span></div>
+    <div class="tree-row"><span class="status-dot" aria-hidden="true"></span><span class="name truncate">Epics prüfen</span><span class="word">beendet</span></div>`
+}
+
+const SCROLLERS = ['.page > .body', '.columns', '.cards', '.panel-body']
+function renderMain() {
+  const main = document.getElementById('main')
+  const saved = SCROLLERS.map((sel) => [...main.querySelectorAll(sel)].map((n) => [n.scrollTop, n.scrollLeft]))
+  let html
+  if (S.page === 'todos') html = todosPage()
+  else if (S.page === 'features') html = featuresPage()
+  else if (S.page === 'board') html = boardPage()
+  else if (S.page === 'workspace') html = placeholderPage('Workspace', '2 Felder')
+  else if (S.page === 'sessions') html = placeholderPage('Alle Sessions', '8 Sessions')
+  else html = placeholderPage('Inbox', '3 Chats')
+  main.innerHTML = html
+  SCROLLERS.forEach((sel, i) => [...main.querySelectorAll(sel)].forEach((n, j) => { const s = saved[i][j]; if (s) { n.scrollTop = s[0]; n.scrollLeft = s[1] } }))
+}
+
+/* ===================== Menüs ===================== */
+function menuItems() {
+  const m = S.menu
+  if (m.todo) {
+    const t = byId(m.todo)
+    if (!t) return []
+    const sib = siblings(t)
+    const i = sib.indexOf(t)
+    const items = [['Bearbeiten', 'edit', 'F2']]
+    if (!t.parent) items.push(['Unter-Todo hinzufügen', 'add-sub'])
+    items.push('-')
+    if (!t.parent) {
+      if (t.link) items.push(['Verknüpfung ändern …', 'link'], ['Verknüpfung lösen', 'unlink'])
+      else items.push(['Verknüpfen …', 'link'])
+      items.push('-')
+    }
+    items.push(['Nach oben', 'up', 'Alt+↑', i <= 0], ['Nach unten', 'down', 'Alt+↓', i >= sib.length - 1], '-', ['Löschen', 'delete', '', false, true])
+    return items
+  }
+  const [kind] = m.ctx.split(':')
+  if (kind === 'ticket') return [['Details öffnen', 'open-ctx'], ['Neues Todo …', 'new-ctx', NEW_KEY], '-', ['Umsetzen …', 'noop'], ['Archivieren', 'noop']]
+  if (kind === 'feature') return [['Board öffnen', 'open-ctx'], ['Neues Todo …', 'new-ctx', NEW_KEY], '-', ['Bearbeiten …', 'noop'], ['Epic …', 'noop']]
+  return [['Epic öffnen', 'open-ctx'], ['Neues Todo …', 'new-ctx', NEW_KEY], '-', ['Epic bearbeiten …', 'noop']]
+}
+function renderMenu() {
+  const root = document.getElementById('menu-root')
+  if (!S.menu) { root.innerHTML = ''; return }
+  const items = menuItems()
+  root.innerHTML = `<div class="context-menu v-context-menu" role="menu" tabindex="-1" style="left:0;top:${S.menu.y}px;visibility:hidden">
+    ${items.map((it) => it === '-' ? '<div class="separator" role="separator"></div>'
+      : `<button type="button" role="menuitem" class="${it[4] ? 'danger' : ''}" data-menu-act="${it[1]}" ${it[3] ? 'aria-disabled="true"' : ''}><span>${it[0]}</span>${it[2] ? `<span class="menu-shortcut">${it[2]}</span>` : ''}</button>`).join('')}
+  </div>`
+  const menu = root.querySelector('.context-menu')
+  const r = menu.getBoundingClientRect()
+  const left = S.menu.right != null ? S.menu.right - r.width : S.menu.x
+  menu.style.left = `${Math.max(8, Math.min(left, innerWidth - r.width - 8))}px`
+  menu.style.visibility = ''
+  if (r.bottom > innerHeight - 8) menu.style.top = `${Math.max(8, innerHeight - r.height - 8)}px`
+  menu.querySelector('[role="menuitem"]:not([aria-disabled="true"])')?.focus()
+}
+function openMenu(anchor, data) {
+  const r = anchor.getBoundingClientRect()
+  S.menu = { ...data, right: Math.round(r.right), y: Math.round(r.bottom + 4) }
+  render()
+}
+
+/* ===================== Dialoge ===================== */
+/** Alle möglichen Ziele für den Dialog: Epics, Features, Tickets (ohne archivierte). */
+function linkTargets(q) {
+  const m = (s) => !q || s.toLowerCase().includes(q)
+  return [
+    { title: 'Epics', items: EPICS.filter((e) => m(e.title)).map((e) => ({ link: L('epic', e.id, e.title), label: e.title, sub: '' })) },
+    { title: 'Features', items: FEATURES.filter((f) => !f.sunset && m(f.title)).map((f) => ({ link: L('feature', f.id, f.title), label: f.title, sub: f.epic ? epic(f.epic).title : '' })) },
+    { title: 'Tickets', items: TICKETS.filter((t) => !t.archived && t.status !== 'resolved' && m(`#${t.n} ${t.title} ${feature(t.feature).title}`)).map((t) => ({ link: L('ticket', ticketKey(t), t.title), number: t.n, label: t.title, sub: feature(t.feature).title })) }
+  ].filter((g) => g.items.length)
+}
+
+function linkListHtml() {
+  const d = S.dialog
+  const groupsList = linkTargets(d.query.trim().toLowerCase())
+  const flat = groupsList.flatMap((g) => g.items)
+  d.flat = flat
+  if (d.hi >= flat.length) d.hi = flat.length - 1
+  if (d.hi < 0 && flat.length) d.hi = 0
+  const cur = linkKey(d.current)
+  let idx = -1
+  if (!flat.length) return `<p class="empty" style="margin:8px">Nichts passt zu „${esc(d.query.trim())}“.</p>`
+  return groupsList.map((g) => `<section class="group" aria-label="${g.title}"><h2>${g.title}</h2><ul role="listbox" aria-label="${g.title}">
+    ${g.items.map((it) => { idx++; return `<li><button type="button" class="pick ${idx === d.hi ? 'highlighted' : ''}" id="pick-${idx}" data-pick="${idx}" role="option" aria-selected="${idx === d.hi}" tabindex="-1">
+      <span class="number">${it.number ? `#${it.number}` : ''}</span><span class="title truncate">${esc(it.label)}${linkKey(it.link) === cur ? ' <span class="current-note">· aktuell</span>' : ''}</span><span class="status">${esc(it.sub)}</span></button></li>` }).join('')}
+  </ul></section>`).join('')
+}
+
+function linkDialogHtml() {
+  const d = S.dialog
+  const title = d.current ? 'Verknüpfung ändern' : 'Verknüpfen'
+  return `<dialog class="modal-dialog workflow-dialog form-dialog v-workflow-dialog v-link-ticket-dialog" aria-labelledby="link-title">
+    <form data-form="link" method="dialog">
+      <header class="dialog-heading"><div><h1 id="link-title">${title}</h1>${d.mode !== 'quick' && byId(d.todo) ? `<p class="subtitle">${esc(byId(d.todo).title)}</p>` : ''}</div><button type="button" class="button quiet close" data-action="close-dialog" aria-label="Dialog schließen">${icon('close')}</button></header>
+      <div class="fields">
+        <input type="text" class="filter" id="link-query" data-fk="link-query" autocomplete="off" placeholder="Epics, Features und Tickets filtern" aria-label="Epics, Features und Tickets filtern" aria-controls="link-list" value="${esc(d.query)}">
+        <div class="link-list" id="link-list">${linkListHtml()}</div>
+      </div>
+      <div class="dialog-actions">
+        ${d.current && d.mode !== 'quick' ? '<button type="button" class="button quiet unlink" data-action="unlink-dialog" style="margin-right:auto">Verknüpfung lösen</button>' : ''}
+        <button type="button" class="button quiet" data-action="close-dialog">Abbrechen <kbd>Esc</kbd></button>
+      </div>
+    </form>
+  </dialog>`
+}
+
+function quickDialogHtml() {
+  const d = S.dialog
+  const r = resolve(d.link)
+  const chip = r
+    ? `<span class="link-chip"><span class="kind">${r.kind}</span><span class="chip-name">${r.number ? `#${esc(r.number)} ` : ''}${esc(r.name)}</span><button type="button" data-action="quick-unlink" aria-label="Verknüpfung entfernen" title="Verknüpfung entfernen">${icon('close')}</button></span>
+       <button type="button" class="button quiet link-change" data-action="quick-link">Ändern …</button>`
+    : '<button type="button" class="button quiet link-change" data-action="quick-link">Verknüpfen …</button>'
+  return `<dialog class="modal-dialog workflow-dialog form-dialog quick-dialog v-workflow-dialog" aria-labelledby="quick-title">
+    <form data-form="quick" method="dialog">
+      <header class="dialog-heading"><h1 id="quick-title">Neues Todo</h1><button type="button" class="button quiet close" data-action="close-dialog" aria-label="Dialog schließen">${icon('close')}</button></header>
+      <div class="fields">
+        <div class="field"><label class="caption" for="quick-title-input">Titel</label><input type="text" class="title-input" id="quick-title-input" data-fk="quick-title" value="${esc(d.title)}" maxlength="300" autocomplete="off"></div>
+        <div class="field"><span class="caption">Verknüpft mit</span><div class="link-field">${chip}</div></div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" data-action="close-dialog">Abbrechen <kbd>Esc</kbd></button>
+        <button type="submit" class="button primary">Speichern <kbd>Enter</kbd></button>
+      </div>
+    </form>
+  </dialog>`
+}
+
+function renderDialog() {
+  const root = document.getElementById('dialog-root')
+  const d = S.dialog
+  const sig = d ? `${d.kind}:${d.mode || ''}:${d.todo || ''}` : ''
+  if (root.dataset.sig === sig && d) return
+  root.dataset.sig = sig
+  if (!d) { root.innerHTML = ''; return }
+  root.innerHTML = d.kind === 'link' ? linkDialogHtml() : quickDialogHtml()
+  const dlg = root.querySelector('dialog')
+  dlg.showModal()
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDialog() })
+  const focus = d.kind === 'link' ? '#link-query' : '#quick-title-input'
+  root.querySelector(focus)?.focus()
+}
+
+function openQuick(ctx) {
+  S.menu = null
+  S.search = null
+  S.dialog = { kind: 'quick', title: '', link: ctx || contextLink() }
+  render()
+}
+/** Kontext für die Vorbelegung: offenes Ticket, sonst das Board, sonst der Filter der Todos-Seite. */
+function contextLink() {
+  if (S.page === 'board' && S.ticket) return L('ticket', S.ticket, ticket(S.ticket).title)
+  if (S.page === 'board' && S.feature) return L('feature', S.feature, feature(S.feature).title)
+  if (S.page === 'todos' && S.filter) { const [k, id] = S.filter.split(':'); if (k === 'feature') return L('feature', id, feature(id).title) }
+  return null
+}
+function openLinkDialog(todoId) {
+  if (byId(todoId)?.parent) todoId = byId(todoId).parent
+  const t = byId(todoId)
+  S.menu = null
+  S.dialog = { kind: 'link', todo: todoId, current: t?.link || null, query: '', hi: 0 }
+  linkTargets('').flatMap((g) => g.items).forEach((it, i) => { if (t?.link && linkKey(it.link) === linkKey(t.link)) S.dialog.hi = i })
+  render()
+  document.getElementById(`pick-${S.dialog.hi}`)?.scrollIntoView({ block: 'center' })
+}
+function closeDialog() {
+  const d = S.dialog
+  if (d?.kind === 'link' && d.mode === 'quick') { S.dialog = d.back; render(); return }
+  S.dialog = null
+  render()
+}
+function pick(i) {
+  const d = S.dialog
+  const it = d.flat?.[i]
+  if (!it) return
+  if (d.mode === 'quick') { S.dialog = { ...d.back, link: it.link }; render(); return }
+  setLink(d.todo, it.link)
+  S.dialog = null
+  render()
+}
+
+/* ===================== App-Suche (Mod+K) ===================== */
+const ACTIONS = [
+  { label: 'Neues Todo …', key: NEW_KEY, act: 'new-todo' },
+  { label: 'Todos', key: '', act: 'nav-todos' },
+  { label: 'Neue Session …', key: `${MOD}+Umschalt+N`, act: 'noop' },
+  { label: 'Neues Ticket …', key: 'N', act: 'noop' },
+  { label: 'Neues Feature …', key: '', act: 'noop' },
+  { label: 'Feature Backlog', key: '', act: 'nav-features' },
+  { label: 'Inbox', key: '', act: 'nav-inbox' }
+]
+function searchHits() {
+  const q = S.search.query.trim().toLowerCase()
+  if (!q) return [{ head: 'Schnellaktionen', items: ACTIONS.slice(0, 4) }]
+  const acts = ACTIONS.filter((a) => a.label.toLowerCase().includes(q))
+  const tks = TICKETS.filter((t) => t.title.toLowerCase().includes(q)).slice(0, 5)
+  const out = []
+  if (acts.length) out.push({ head: 'Aktionen', items: acts })
+  if (tks.length) out.push({ head: 'Tickets', items: tks.map((t) => ({ label: t.title, number: t.n, ctx: feature(t.feature).title, act: `ticket:${ticketKey(t)}` })) })
+  return out
+}
+function searchResultsHtml() {
+  const groupsList = searchHits()
+  const flat = groupsList.flatMap((g) => g.items)
+  S.search.flat = flat
+  if (S.search.hi >= flat.length) S.search.hi = Math.max(0, flat.length - 1)
+  let i = -1
+  if (!flat.length) return `<p class="hint">Nichts passt zu „${esc(S.search.query.trim())}“.</p>`
+  return `<ul>${groupsList.map((g) => `<li role="presentation"><div class="group-head">${g.head}</div><ul role="group" aria-label="${g.head}">
+    ${g.items.map((it) => { i++; return `<li class="hit ${i === S.search.hi ? 'highlighted' : ''}" role="option" id="hit-${i}" data-hit="${i}" aria-selected="${i === S.search.hi}">
+      <span class="search-glyph">${icon(it.number ? 'ticket' : 'right')}</span>
+      <span class="label">${it.number ? `<span class="number">#${it.number}</span>` : ''}<span class="name">${esc(it.label)}</span></span>
+      ${it.ctx ? `<span class="context">${esc(it.ctx)}</span>` : ''}${it.key ? `<kbd class="key-hint">${it.key}</kbd>` : ''}</li>` }).join('')}
+  </ul></li>`).join('')}</ul>`
+}
+function renderSearch() {
+  let root = document.getElementById('search-root')
+  if (!root) { root = document.createElement('div'); root.id = 'search-root'; document.body.appendChild(root) }
+  if (!S.search) { root.innerHTML = ''; root.dataset.open = ''; return }
+  if (root.dataset.open === '1') { root.querySelector('.results').innerHTML = searchResultsHtml(); return }
+  root.dataset.open = '1'
+  root.innerHTML = `<dialog class="app-search v-search-dialog v-app-search v-search-group-head v-search-hit-row" aria-label="Suche">
+    <div class="box">
+      <div class="search-input-line">${icon('search')}<input type="text" id="app-search-input" role="combobox" aria-label="Suchen" aria-expanded="true" aria-controls="app-search-results" autocomplete="off" spellcheck="false" placeholder="In „Minimap“ suchen" value="${esc(S.search.query)}">
+        <button class="icon-button square close" type="button" data-action="close-search" aria-label="Suche schließen">${icon('close')}</button></div>
+      <div class="results" id="app-search-results" role="listbox">${searchResultsHtml()}</div>
+      <div class="search-footer" role="tablist" aria-label="Filter">${['Alle', 'Sessions', 'Aktionen', 'Tickets', 'Dateien', 'Chats', 'Text'].map((x, i) => `<button type="button" role="tab" aria-selected="${i === 0}">${x}</button>`).join('')}</div>
+    </div></dialog>`
+  const dlg = root.querySelector('dialog')
+  dlg.showModal()
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); S.search = null; render() })
+  const input = root.querySelector('#app-search-input')
+  input.focus()
+  input.setSelectionRange(input.value.length, input.value.length)
+}
+function runHit(i) {
+  const it = S.search.flat?.[i]
+  if (!it) return
+  S.search = null
+  if (it.act === 'new-todo') { renderSearch(); openQuick(); return }
+  if (it.act.startsWith('nav-')) { S.page = it.act.slice(4); S.ticket = null }
+  else if (it.act.startsWith('ticket:')) openTicket(it.act.slice(7))
+  render()
+}
+
+/* ===================== Prototyp-Leiste ===================== */
+function renderLog() {
+  const log = document.getElementById('proto-log')
+  if (!S.log.length) { log.innerHTML = '<p style="color:var(--muted);font-size:var(--text-s)">Noch nichts. Hake ein Todo ab, lege eines an oder verknüpfe es.</p>'; return }
+  log.innerHTML = S.log.map((e) => `<div class="log-entry"><div class="file">userData/todos.json · "${MAIN_FOLDER}" · ${esc(e.action)}</div><pre>${e.lines.map((l) => `<span class="${l.startsWith('-') ? 'del' : l.startsWith('+') ? 'add' : ''}">${esc(l)}</span>`).join('\n')}</pre></div>`).join('')
+}
+function syncPanel() {
+  const set = (id, v) => { document.getElementById(id).checked = v }
+  set('opt-beidir', S.beiDir); set('opt-cardcount', S.cardCount); set('opt-epictodos', S.epicTodos)
+  set('opt-stress', S.stress); set('opt-empty', S.empty); set('opt-alldone', S.allDone); set('opt-worktree', S.worktree)
+}
+const HASHES = ['page=todos', 'page=todos&bei-dir=off', 'page=todos&filter=feature:sessions', 'page=todos&done=open', 'page=todos&menu=6', 'page=todos&edit=9', 'page=todos&notice=undo',
+  'page=board&feature=sessions', 'page=board&feature=sessions&card-count', 'ticket=sessions/42', 'page=board&feature=sessions&cardmenu=sessions/42',
+  'page=features', 'page=features&epic-todos', 'page=features&ctxmenu=epic:early-access-release',
+  'dialog=new', 'dialog=new&context=ticket:sessions/42', 'ticket=sessions/42&dialog=new', 'page=features&dialog=new&context=epic:early-access-release', 'dialog=link&todo=9', 'dialog=link&todo=14', 'search', 'search=neues',
+  'stress', 'empty', 'alldone', 'worktree']
+function renderLinks() {
+  document.getElementById('proto-links').innerHTML = HASHES.map((h) => `<a href="#${esc(h)}&amp;panel">#${esc(h)}</a>`).join('')
+}
+
+/* ===================== Rendern ===================== */
+let lastFocus = null
+function render() {
+  const a = document.activeElement
+  lastFocus = a?.dataset?.fk || null
+  renderTitleBar()
+  renderSidebar()
+  renderMain()
+  renderMenu()
+  renderDialog()
+  renderSearch()
+  renderLog()
+  syncPanel()
+  if (!S.menu && !S.dialog && !S.search) restoreFocus()
+}
+function restoreFocus(fk = lastFocus) {
+  if (!fk) return
+  const el = document.querySelector(`#main [data-fk="${CSS.escape(fk)}"]`)
+  if (el) { el.focus({ preventScroll: true }); if (el.tagName === 'INPUT' && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length) }
+}
+
+function openTicket(key) {
+  const t = ticket(key)
+  if (!t) return
+  S.page = 'board'
+  S.feature = t.feature
+  S.ticket = key
+}
+function openLink(key) {
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
+  if (kind === 'ticket') openTicket(id)
+  else if (kind === 'feature') { S.page = 'board'; S.feature = id; S.ticket = null }
+  else { S.page = 'features'; S.ticket = null }
+}
+
+/* ===================== Ereignisse ===================== */
+function onClick(e) {
+  const el = (sel) => e.target.closest(sel)
+  if (S.menu && !el('.context-menu') && !el('[data-more]') && !el('[data-ctx-btn]')) { S.menu = null; render() }
+  let x
+  if ((x = el('[data-menu-act]'))) {
+    if (x.getAttribute('aria-disabled') === 'true') return
+    return menuAction(x.dataset.menuAct)
+  }
+  if ((x = el('[data-more]'))) {
+    const id = +x.dataset.more
+    if (S.menu?.todo === id) { S.menu = null; render(); return }
+    return openMenu(x, { todo: id })
+  }
+  if ((x = el('[data-ctx-btn]'))) {
+    e.stopPropagation()
+    if (S.menu?.ctx === x.dataset.ctxBtn) { S.menu = null; render(); return }
+    return openMenu(x, { ctx: x.dataset.ctxBtn })
+  }
+  if ((x = el('[data-nav]'))) { S.page = x.dataset.nav; S.ticket = null; S.filter = S.page === 'todos' ? S.filter : null; S.notice = null; render(); document.querySelector('#main .page-title')?.focus(); return }
+  if ((x = el('[data-toggle-section]'))) {
+    const id = x.dataset.toggleSection
+    if (id === 'bei-dir') S.beiDirCollapsed = !S.beiDirCollapsed
+    if (id === 'done') S.doneOpen = !S.doneOpen
+    saveUi(); render(); return
+  }
+  if ((x = el('[data-open-ticket]'))) { openTicket(x.dataset.openTicket); render(); return }
+  if ((x = el('[data-open-link]'))) { openLink(x.dataset.openLink); render(); return }
+  if ((x = el('[data-open-feature]'))) { S.page = 'board'; S.feature = x.dataset.openFeature; S.ticket = null; render(); return }
+  if ((x = el('[data-open-epic]'))) return
+  if ((x = el('[data-filter-feature]'))) { S.page = 'todos'; S.filter = `feature:${x.dataset.filterFeature}`; S.ticket = null; S.query = ''; render(); return }
+  if ((x = el('[data-pick]'))) return pick(+x.dataset.pick)
+  if ((x = el('[data-hit]'))) return runHit(+x.dataset.hit)
+  if ((x = el('[data-action]'))) return action(x.dataset.action)
+}
+function action(a) {
+  if (a === 'new-todo') return openQuick()
+  if (a === 'undo') { undo(); render(); return }
+  if (a === 'clear-filter') { S.filter = null; render(); return }
+  if (a === 'close-ticket') { S.ticket = null; render(); return }
+  if (a === 'close-dialog') return closeDialog()
+  if (a === 'unlink-dialog') { setLink(S.dialog.todo, null); S.dialog = null; render(); return }
+  if (a === 'quick-unlink') { S.dialog.link = null; S.dialog.title = document.getElementById('quick-title-input').value; document.getElementById('dialog-root').dataset.sig = ''; render(); return }
+  if (a === 'quick-link') {
+    const back = { ...S.dialog, title: document.getElementById('quick-title-input').value }
+    S.dialog = { kind: 'link', mode: 'quick', back, current: back.link, query: '', hi: 0 }
+    render(); return
+  }
+  if (a === 'search') { S.search = { query: '', hi: 0 }; render(); return }
+  if (a === 'close-search') { S.search = null; render() }
+}
+function menuAction(act) {
+  const m = S.menu
+  S.menu = null
+  if (m.todo) {
+    const id = m.todo
+    if (act === 'edit') { S.editing = { id, value: byId(id).title }; render(); restoreFocus(`edit-${id}`); return }
+    if (act === 'add-sub') { S.addingSub = id; render(); restoreFocus(`sub-${id}`); return }
+    if (act === 'link') return openLinkDialog(id)
+    if (act === 'unlink') { setLink(id, null); render(); return }
+    if (act === 'up' || act === 'down') { move(id, act === 'up' ? -1 : 1); render(); restoreFocus(`cb-${id}`); return }
+    if (act === 'delete') { removeTodo(id); render(); return }
+  }
+  if (m.ctx) {
+    const [kind, id] = [m.ctx.slice(0, m.ctx.indexOf(':')), m.ctx.slice(m.ctx.indexOf(':') + 1)]
+    if (act === 'open-ctx') { openLink(m.ctx); render(); return }
+    if (act === 'new-ctx') {
+      const link = kind === 'ticket' ? L('ticket', id, ticket(id).title) : kind === 'feature' ? L('feature', id, feature(id).title) : L('epic', id, epic(id).title)
+      return openQuick(link)
+    }
+  }
+  render()
+}
+function onChange(e) {
+  const t = e.target
+  if (t.dataset.check) { setDone(+t.dataset.check, t.checked); render(); return }
+  const opt = t.id
+  if (!opt?.startsWith('opt-')) return
+  if (opt === 'opt-beidir') S.beiDir = t.checked
+  else if (opt === 'opt-cardcount') { S.cardCount = t.checked; if (t.checked && S.page !== 'board') { S.page = 'board'; S.feature = 'sessions' } }
+  else if (opt === 'opt-epictodos') { S.epicTodos = t.checked; if (t.checked) { S.page = 'features'; S.ticket = null } }
+  else if (opt === 'opt-worktree') S.worktree = t.checked
+  else {
+    const keep = { beiDir: S.beiDir, cardCount: S.cardCount, epicTodos: S.epicTodos, worktree: S.worktree, page: S.page, feature: S.feature }
+    const o = { ...keep, stress: opt === 'opt-stress' ? t.checked : S.stress, empty: opt === 'opt-empty' ? t.checked : false, allDone: opt === 'opt-alldone' ? t.checked : false }
+    if (opt !== 'opt-stress' && t.checked) o.stress = S.stress
+    const log = S.log
+    reset(o); S.log = log; S.page = keep.page; S.feature = keep.feature
+  }
+  render()
+}
+function onInput(e) {
+  const t = e.target
+  if (t.id === 'todo-search') { S.query = t.value; renderMain(); restoreFocus('search'); return }
+  if (t.dataset.edit) { S.editing.value = t.value; return }
+  if (t.id === 'link-query') { S.dialog.query = t.value; S.dialog.hi = 0; document.getElementById('link-list').innerHTML = linkListHtml(); return }
+  if (t.id === 'quick-title-input') { S.dialog.title = t.value; return }
+  if (t.id === 'app-search-input') { S.search.query = t.value; S.search.hi = 0; renderSearch() }
+}
+function onSubmit(e) {
+  const f = e.target
+  e.preventDefault()
+  if (f.dataset.form === 'quick') {
+    const title = document.getElementById('quick-title-input').value
+    if (!title.trim()) { document.getElementById('quick-title-input').setAttribute('aria-invalid', 'true'); return }
+    addTodo({ title, link: S.dialog.link })
+    S.dialog = null
+    render(); return
+  }
+  if (f.dataset.form === 'sub') {
+    const input = f.querySelector('input')
+    if (addTodo({ title: input.value, parent: +f.dataset.parent })) { render(); restoreFocus(`sub-${f.dataset.parent}`) }
+    return
+  }
+  if (f.dataset.form === 'ticket-todo') {
+    const input = f.querySelector('input')
+    if (addTodo({ title: input.value, link: L('ticket', f.dataset.ticket, ticket(f.dataset.ticket).title) })) { render(); restoreFocus('ticket-todo') }
+    return
+  }
+  if (f.dataset.form === 'link') pick(S.dialog.hi)
+}
+function onKeydown(e) {
+  const mod = e.ctrlKey || e.metaKey
+  // Neues Todo: Mod+Umschalt+J; Chrome fängt Strg+Umschalt+J ab, daher im Dummy auch Alt+J.
+  if ((mod && e.shiftKey && e.code === 'KeyJ') || (e.altKey && !mod && e.code === 'KeyJ')) { e.preventDefault(); if (!S.dialog) openQuick(); return }
+  if (mod && e.code === 'KeyK') { e.preventDefault(); S.search = S.search ? null : { query: '', hi: 0 }; render(); return }
+  if (S.search && document.getElementById('app-search-input') === e.target) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = S.search.flat.length; S.search.hi = (S.search.hi + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; renderSearch(); return }
+    if (e.key === 'Enter') { e.preventDefault(); runHit(S.search.hi); return }
+    return
+  }
+  if (S.dialog?.kind === 'link' && e.target.id === 'link-query') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const n = S.dialog.flat.length
+      if (!n) return
+      S.dialog.hi = (S.dialog.hi + (e.key === 'ArrowDown' ? 1 : -1) + n) % n
+      document.getElementById('link-list').innerHTML = linkListHtml()
+      document.getElementById(`pick-${S.dialog.hi}`)?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+  }
+  if (S.menu) {
+    if (e.key === 'Escape') { S.menu = null; render(); return }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const items = [...document.querySelectorAll('.context-menu [role="menuitem"]:not([aria-disabled="true"])')]
+      const i = items.indexOf(document.activeElement)
+      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+      return
+    }
+  }
+  if (mod && e.code === 'KeyF' && S.page === 'todos') { e.preventDefault(); document.getElementById('todo-search')?.focus(); return }
+  // Inline bearbeiten: Enter speichert, Esc bricht ab.
+  if (e.target.dataset?.edit) {
+    const id = +e.target.dataset.edit
+    if (e.key === 'Enter') { e.preventDefault(); rename(id, e.target.value); S.editing = null; render(); restoreFocus(`cb-${id}`) }
+    else if (e.key === 'Escape') { e.preventDefault(); S.editing = null; render(); restoreFocus(`cb-${id}`) }
+    return
+  }
+  if (e.key === 'Escape' && e.target.closest?.('.todo-add-sub')) { const p = S.addingSub; S.addingSub = null; render(); restoreFocus(`cb-${p}`); return }
+  const row = e.target.closest?.('#main .todo')
+  if (row && e.target.matches('input[type="checkbox"]')) {
+    const id = +row.dataset.todo
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(id, e.key === 'ArrowUp' ? -1 : 1); render(); restoreFocus(`cb-${id}`); return }
+    if (e.key === 'F2') { e.preventDefault(); S.editing = { id, value: byId(id).title }; render(); restoreFocus(`edit-${id}`) }
+  }
+}
+function onDblClick(e) {
+  const x = e.target.closest('[data-title]')
+  if (!x) return
+  const id = +x.dataset.title
+  S.editing = { id, value: byId(id).title }
+  render(); restoreFocus(`edit-${id}`)
+}
+function onContextMenu(e) {
+  const x = e.target.closest('[data-ctx]')
+  if (x) { e.preventDefault(); S.menu = { ctx: x.dataset.ctx, x: e.clientX, y: e.clientY }; render(); return }
+  const row = e.target.closest('#main .todo')
+  if (row) { e.preventDefault(); S.menu = { todo: +row.dataset.todo, x: e.clientX, y: e.clientY }; render() }
+}
+function onFocusOut(e) {
+  // Bearbeiten verlassen ohne Enter: wie Esc, nichts wird geschrieben.
+  if (e.target.dataset?.edit && S.editing && !e.relatedTarget?.closest?.('.context-menu')) {
+    setTimeout(() => { if (S.editing && document.activeElement?.dataset?.edit !== String(S.editing.id)) { S.editing = null; render() } }, 0)
+  }
+}
+let dragId = null
+function onDragStart(e) {
+  const li = e.target.closest?.('#main .todo')
+  if (!li) return
+  e.stopPropagation()
+  dragId = +li.dataset.todo
+  li.classList.add('dragging')
+  e.dataTransfer.effectAllowed = 'move'
+  e.dataTransfer.setData('text/plain', String(dragId))
+}
+function onDragOver(e) {
+  if (dragId == null) return
+  const li = e.target.closest?.('#main .todo')
+  document.querySelectorAll('.drop-before, .drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after'))
+  if (!li) return
+  const target = byId(+li.dataset.todo)
+  if (!siblings(byId(dragId)).includes(target) || target.id === dragId) return
+  e.preventDefault()
+  const r = li.querySelector('.todo-line').getBoundingClientRect()
+  li.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after')
+}
+function onDrop(e) {
+  const li = e.target.closest?.('#main .todo.drop-before, #main .todo.drop-after')
+  if (li && dragId != null) { e.preventDefault(); moveTo(dragId, +li.dataset.todo, li.classList.contains('drop-before') ? 'before' : 'after') }
+  dragId = null
+  render()
+}
+
+/* ===================== Hash ===================== */
+function applyHash() {
+  const p = new URLSearchParams(location.hash.slice(1))
+  const has = (k) => p.has(k)
+  reset({ stress: has('stress'), empty: has('empty'), allDone: has('alldone'), worktree: has('worktree'), beiDir: p.get('bei-dir') !== 'off', cardCount: has('card-count'), epicTodos: has('epic-todos') })
+  if (has('done')) S.doneOpen = p.get('done') === 'open'
+  if (p.get('page')) S.page = p.get('page')
+  if (p.get('feature')) S.feature = p.get('feature')
+  if (S.page === 'board' && !S.feature) S.feature = 'sessions'
+  if (p.get('ticket')) openTicket(p.get('ticket'))
+  if (p.get('filter')) { S.page = 'todos'; S.filter = p.get('filter') }
+  if (p.get('edit')) S.editing = { id: +p.get('edit'), value: byId(+p.get('edit'))?.title ?? '' }
+  if (p.get('notice') === 'undo') { setDone(1, true); S.log = [] }
+  document.getElementById('proto-panel').hidden = !has('panel')
+  document.getElementById('proto-toggle').setAttribute('aria-expanded', String(has('panel')))
+  render()
+  if (p.get('menu')) { const b = document.querySelector(`[data-more="${p.get('menu')}"]`); if (b) { b.scrollIntoView({ block: 'center' }); openMenu(b, { todo: +p.get('menu') }) } }
+  if (p.get('cardmenu')) { const b = document.querySelector(`[data-ctx-btn="ticket:${p.get('cardmenu')}"]`); if (b) openMenu(b, { ctx: `ticket:${p.get('cardmenu')}` }) }
+  if (p.get('ctxmenu')) { const b = document.querySelector(`[data-ctx-btn="${p.get('ctxmenu')}"]`); if (b) openMenu(b, { ctx: p.get('ctxmenu') }) }
+  if (p.get('dialog') === 'new') {
+    const c = p.get('context')
+    let link = null
+    if (c) { const k = c.slice(0, c.indexOf(':')), id = c.slice(c.indexOf(':') + 1); link = k === 'ticket' ? L('ticket', id, ticket(id)?.title ?? id) : k === 'feature' ? L('feature', id, feature(id)?.title ?? id) : L('epic', id, epic(id)?.title ?? id) }
+    openQuick(link)
+  }
+  if (p.get('dialog') === 'link') openLinkDialog(+(p.get('todo') || 14))
+  if (has('search')) { S.search = { query: p.get('search') || '', hi: 0 }; render() }
+  if (p.get('edit')) restoreFocus(`edit-${p.get('edit')}`)
+}
+
+function boot() {
+  document.addEventListener('click', onClick)
+  document.addEventListener('change', onChange)
+  document.addEventListener('input', onInput)
+  document.addEventListener('submit', onSubmit)
+  document.addEventListener('keydown', onKeydown)
+  document.addEventListener('dblclick', onDblClick)
+  document.addEventListener('contextmenu', onContextMenu)
+  document.addEventListener('focusout', onFocusOut)
+  document.addEventListener('dragstart', onDragStart)
+  document.addEventListener('dragover', onDragOver)
+  document.addEventListener('drop', onDrop)
+  document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((n) => n.classList.remove('dragging', 'drop-before', 'drop-after')) })
+  const toggle = document.getElementById('proto-toggle')
+  toggle.addEventListener('click', () => { const pnl = document.getElementById('proto-panel'); pnl.hidden = !pnl.hidden; toggle.setAttribute('aria-expanded', String(!pnl.hidden)) })
+  document.getElementById('proto-close').addEventListener('click', () => { document.getElementById('proto-panel').hidden = true; toggle.setAttribute('aria-expanded', 'false') })
+  document.getElementById('proto-reset').addEventListener('click', () => { try { localStorage.removeItem(UI_KEY) } catch { /* egal */ } location.hash = 'panel'; applyHash() })
+  addEventListener('hashchange', applyHash)
+  renderLinks()
+  applyHash()
+}
+if (typeof document !== 'undefined') boot()
+</script>
+</body>
+</html>
