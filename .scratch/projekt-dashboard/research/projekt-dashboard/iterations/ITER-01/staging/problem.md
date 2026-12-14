@@ -2,10 +2,10 @@
 id: STG-ITER-01-problem
 type: staging
 title: "Staging ITER-01: problem"
-status: complete
+status: draft
 agent: problem
 iteration: ITER-01
-attempt: 1
+attempt: 2
 tags: []
 ---
 

@@ -494,12 +494,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/agent-view
 - duplicate_of: none
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "Agent view is in research preview. The interface and keyboard shortcuts may change as the feature evolves." / "Agent view groups sessions so the ones that need input are at the top, with `Ready for review` and `Needs input` above `Working` and `Completed`." / list shows "every background session you've started, across all your projects"; `claude agents --cwd` narrows; `Ctrl+S` groups by directory; `Space` opens a peek panel with "the session's most recent output, or the question it's waiting on, rather than the full transcript"; completed sessions fold into "… N more".
 - interpretation: Referenzlösung für eine projektübergreifende, nach Zustand gruppierte Agenten-Übersicht mit Peek.
-- limitations: Nur die ersten 100k von 142k Zeichen gelesen; research preview; Terminal-Oberfläche, keine Desktop-Seite.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Nur die ersten 100k von 142k Zeichen gelesen; research preview; Terminal-Oberfläche, keine Desktop-Seite.
 
 ### E-030
 - title: Claude Code docs: Desktop (sessions, sidebar, archive)
@@ -511,12 +511,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/desktop
 - duplicate_of: none
-- confidence: medium
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "hover over a heading in the session list to show the **Group and sort** icon"; "To have sessions archive themselves when their pull request merges or closes, turn on **Auto-archive after PR merge or close** … Cloud sessions and sessions that are still running don't archive themselves."; Split view and New window options.
 - interpretation: Desktop-Seitenleiste als Sitzungsliste mit Aufräum-Automatik; kein eigenes Dashboard im gelesenen Teil.
-- limitations: Nur 100k von 274k Zeichen gelesen; Gruppierungsoptionen nicht genannt.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Nur 100k von 274k Zeichen gelesen; Gruppierungsoptionen nicht genannt.
 
 ### E-031
 - title: Claude Code docs: Let Claude coordinate ongoing work with Projects (Overview pane)
@@ -715,12 +715,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://linear.app/docs/inbox
 - duplicate_of: none
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "The **Priority** tab separates notifications that need your attention from other updates." Priority is the default view; "Snoozing hides a notification from your Inbox until the selected time."; display options can show unread first; "You cannot choose which notifications go to your Inbox."; at most 2,000 open notifications.
 - interpretation: Rauschtrennung durch Prioritätstab, Snooze und Obergrenze.
-- limitations: Auswahlkriterien für Priority nicht beschrieben.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Auswahlkriterien für Priority nicht beschrieben.
 
 ### E-043
 - title: Linear changelog: Priority inbox
@@ -1157,12 +1157,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/desktop
 - duplicate_of: E-030
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "The sidebar lists your sessions and lets you run several in parallel."; "The desktop app sends an OS notification when a Code session finishes a task and you aren't currently viewing that session."
 - interpretation: Claude-Code-Desktop bietet Session-Liste und Fertig-Benachrichtigung; available, Stand Doku 2026-12-14.
-- limitations: Nur die ersten 100.000 Zeichen der Seite gelesen; Statusanzeigen im gelesenen Teil nicht beschrieben.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Nur die ersten 100.000 Zeichen der Seite gelesen; Statusanzeigen im gelesenen Teil nicht beschrieben.
 
 ### E-069
 - title: MacRumors: Anthropic Rebuilds Claude Code Desktop App Around Parallel Sessions
@@ -1208,12 +1208,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/agent-view
 - duplicate_of: E-029
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "Agent view, opened with `claude agents`, is one screen for all your background sessions: what's running, what needs your input, and what's done."; "Agent view is in research preview."; Zustände Working, Needs input, Idle, Completed, Failed, Stopped
 - interpretation: Terminal-Übersicht lokaler Hintergrund-Sessions in Claude Code; Research Preview, daher als partially-available gewertet, Stand 2026-12-14 (Versionen bis v2.1.323 erwähnt).
-- limitations: Nur erste 100.000 Zeichen gelesen; kein Datum der Einführung auf der Seite.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Nur erste 100.000 Zeichen gelesen; kein Datum der Einführung auf der Seite.
 
 ### E-072
 - title: Warp Docs: Agent Notifications
@@ -3418,12 +3418,12 @@ iteration: ITER-01
 - evidence_class: verified-fact
 - origin_key: https://code.claude.com/docs/en/agent-view
 - duplicate_of: E-029
-- confidence: high
+- confidence: low
 - status: current
 - iteration: ITER-01
 - observed: "Agent view, opened with `claude agents`, is one screen for all your background sessions: what's running, what needs your input, and what's done."; "By default the list shows every background session you've started, across all your projects."; "Agent view is in research preview."; "The one-line summary in each row is generated by a Haiku-class model".
 - interpretation: Claude Code deckt „was braucht mich, über alle Projekte“ für Hintergrund-Sessions selbst ab (available, Research Preview, Stand 2026-12-14); Minimap kann das nicht übernehmen, weil es ohne Modellaufrufe und Hooks arbeitet, muss sich aber davon abheben.
-- limitations: Nur Zeichen 0 bis 100000 der Seite gelesen; kein Datum auf der Seite; nur Hintergrund-Sessions, interaktive Sessions in anderen Terminals erscheinen nicht.
+- limitations: Seite trägt einen an Agenten gerichteten Kopfblock; nach Regel einheitlich auf low gekappt (Review). Nur Zeichen 0 bis 100000 der Seite gelesen; kein Datum auf der Seite; nur Hintergrund-Sessions, interaktive Sessions in anderen Terminals erscheinen nicht.
 
 ### E-202
 - title: Praktikerbeitrag, Dashboard für KI-Coding-Agenten
@@ -3492,3 +3492,105 @@ iteration: ITER-01
 - observed: Je Ticket erste Zeile `**Status:**` und `stage:` ausgezählt. agent-inbox 48: ready-for-agent/verify 28, ready-for-agent/build 2, ready-for-agent ohne stage 3, resolved 14, needs-triage 1. suche 10: ready-for-agent/verify 8, resolved 1, needs-info 1. worktree-management 26: ready-for-agent/verify 22, resolved 3, needs-triage 1.
 - interpretation: Der größte Teil der laufenden Arbeit ist gebaut und wartet auf Prüfung; neue Bereiche konkurrieren um diese Prüfkapazität.
 - limitations: Laut issue-tracker.md hat resolved Vorrang vor stage; Aufwand je Prüfung unbekannt.
+
+### E-206
+- title: Entscheidungen des Nutzers zur Informationsarchitektur
+- source_url: doc:session-2026-12-14-ia-entscheidungen
+- source_type: internal-doc
+- publisher: Minimap (Produktverantwortlicher)
+- published: 2026-12-14
+- retrieved: 2026-12-14
+- evidence_class: hypothesis
+- origin_key: doc:session-2026-12-14-ia-entscheidungen
+- duplicate_of: none
+- confidence: low
+- status: current
+- iteration: ITER-01
+- observed: Erste Ansicht: "Das Dashboard soll die neue Homepage werden, das Raster bleibt weiterhin als eigenständige Ansicht"; Prüfspalte: "Eigener Block „Zur Prüfung“"; Git: "Die git Entscheidungen ist mittlerweile überholt da wir bereits einige Git Informationen anzeigen"; Name: "Dashboard".
+- interpretation: Stakeholder-Entscheidung: Dashboard ersetzt das Raster als erste Ansicht im Ordnerfenster, Tickets der Prüfspalte als eigener Block ohne Amber, Git-Informationen (Commits, geänderte Dateien) sind gewollt, ADR 0016/0017 sollen nachgezogen werden; Arbeitsname „Dashboard“.
+- limitations: Produktentscheidung, kein Problembeleg; ADR 0016/0017 sind im Repository noch gültig, bis ein neues ADR sie ablöst.
+
+### E-207
+- title: Notification when Claude Code is waiting for user input (#36885), erneut geprüft
+- source_url: https://github.com/anthropics/claude-code/issues/36885
+- source_type: issue-tracker
+- publisher: GitHub, anthropics/claude-code
+- published: 2026-03-21
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://github.com/anthropics/claude-code/issues/36885
+- duplicate_of: E-010
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: per `gh issue view`: „there's no way to know which session is blocked waiting for user input — permission approvals, questions, etc. You have to manually check each tab/window.“; Use Case „Running 3-4 Claude Code sessions across different projects“; 5 Daumen hoch; CLOSED, NOT_PLANNED.
+- interpretation: Zitate in E-010 stimmen. Es ist eine Stimme mit 5 Zustimmungen, die Klasse `repeated-signal` in E-010 ist zu hoch, `direct-user-statement` passt.
+- limitations: Kommentare nicht gelesen.
+
+### E-208
+- title: Product-Hunt-Diskussionen (E-015, E-016), erneut geprüft
+- source_url: https://www.producthunt.com/p/wrangler/how-many-coding-agents-do-you-run-in-parallel-and-what-breaks-first
+- source_type: community-discussion
+- publisher: Product Hunt
+- published: unknown
+- retrieved: 2026-12-14
+- evidence_class: direct-user-statement
+- origin_key: https://producthunt.com/p/wrangler/how-many-coding-agents-do-you-run-in-parallel-and-what-breaks-first
+- duplicate_of: E-016
+- confidence: low
+- status: current
+- iteration: ITER-01
+- observed: Wrangler-Seite: „eleven tabs, an agent silently waiting 40 minutes for an approval“, Autor „I'm Roman, maker of Wrangler“, Datum nur „4mo ago“. vibecoding-Seite (E-015): „I still miss prompts for 10+ minutes sometimes.“ und „I'm building a small macOS tool in this space (PMDesk.dev).“, „2mo ago“.
+- interpretation: Die beiden Kostenzahlen im Dossier (F-001) stimmen wörtlich, stammen aber beide von Herstellern eines Werkzeugs in diesem Feld.
+- limitations: Abruf über eine Zusammenfassung, Zitate vom Abrufwerkzeug als wörtlich bestätigt.
+
+### E-209
+- title: PRODUCT.md, Operating Context und Erfolgssatz
+- source_url: repo:PRODUCT.md@1686c0ebeb815553756e73f4fd8f6945ad6ed982
+- source_type: internal-doc
+- publisher: Minimap
+- published: unknown
+- retrieved: 2026-12-14
+- evidence_class: verified-fact
+- origin_key: repo:PRODUCT.md@1686c0ebeb815553756e73f4fd8f6945ad6ed982
+- duplicate_of: E-001
+- confidence: high
+- status: current
+- iteration: ITER-01
+- observed: Zeilen 36–40: „Long working days with several Claude Code sessions running in parallel in one folder, some started in the app, some in other terminals or in VS Code.“ und „Closing a window or the app leaves attached sessions running in the background.“ Zeile 25 Erfolgssatz wie in E-001; kein Satz zu mehreren Ordnern oder zur Rückkehr nach Abwesenheit.
+- interpretation: Rückkehr ist nur implizit (Sessions laufen nach dem Schließen weiter), mehrere Ordner gar nicht im Kontext.
+- limitations: gelesen auf HEAD 10bbe05b7, PRODUCT.md unverändert gegenüber 1686c0eb.
+
+### E-210
+- title: Claude Code docs Agent view, erneut geprüft
+- source_url: https://code.claude.com/docs/en/agent-view
+- source_type: first-party-docs
+- publisher: Anthropic
+- published: unknown
+- retrieved: 2026-12-14
+- evidence_class: verified-fact
+- origin_key: https://code.claude.com/docs/en/agent-view
+- duplicate_of: E-029
+- confidence: low
+- status: current
+- iteration: ITER-01
+- observed: „Agent view is in research preview. The interface and keyboard shortcuts may change as the feature evolves.“; „By default the list shows every background session you've started, across all your projects.“; „Agent view groups sessions so the ones that need input are at the top, with `Ready for review` and `Needs input` above `Working` and `Completed`.“ Seitenkopf mit YAML-Block `agent:` und `instructions` (Such-API statt Crawlen) sowie Hinweis auf llms.txt.
+- interpretation: Inhalt des Befunds der Vorbilder und F-013 (für agent view) stimmt; wegen des an Agenten gerichteten Blocks nach Brief höchstens low.
+- limitations: nur Zeichen 0–100000 gelesen; Kopfblock wirkt harmlos.
+
+### E-211
+- title: Weitere Stichproben (CVE, arXiv, GitHub-Changelog)
+- source_url: https://access.redhat.com/security/cve/CVE-2025-41390
+- source_type: first-party-docs
+- publisher: Red Hat
+- published: unknown
+- retrieved: 2026-12-14
+- evidence_class: verified-fact
+- origin_key: https://access.redhat.com/security/cve/CVE-2025-41390
+- duplicate_of: E-175
+- confidence: medium
+- status: current
+- iteration: ITER-01
+- observed: Red Hat: „A flaw was found in the git functionality of TruffleHog“, „with a malicious core.fsmonitor configuration option specified in the .git/config file can cause arbitrary code execution“, nur bei dateiweise kopierten Repositories. arXiv 2609.33113 „ParallelPilot“ (27 Sep 2026): „14 of 16 participants preferred it over their current setup“, „These gains were not accompanied by significant improvements in perceived control“. GitHub-Changelog 2026-10-01: „now the default view for everyone“, „switch back at any time by clicking the dropdown next to “Preview.”“, „up to 12 items in each list“, „separate Feed tab“.
+- interpretation: F-056, F-003 (Teil Markt) und F-018 sind durch ihre Quellen gedeckt.
+- limitations: drei Quellen in einem Kandidaten nur als Stichprobenprotokoll; jede hat im Register ihren eigenen Eintrag (E-175, E-076, E-048).
