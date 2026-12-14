@@ -3968,12 +3968,12 @@ const TODOS_REAL = [
   { id: 1, title: 'Release-Notiz für 0.3 schreiben', link: L('epic', 'early-access-release', 'Early-Access-Release') },
   { id: 2, parent: 1, title: 'Änderungen seit 0.2 sammeln', done: true },
   { id: 3, parent: 1, title: 'Bekannte Probleme aufschreiben' },
-  { id: 4, parent: 1, title: 'Text von Michael gegenlesen lassen' },
-  { id: 5, title: 'Mit Michael über Inbox-Grenzen sprechen', link: L('feature', 'agent-inbox', 'Agent Inbox') },
+  { id: 4, parent: 1, title: 'Text von Jana gegenlesen lassen' },
+  { id: 5, title: 'Mit Jana über Inbox-Grenzen sprechen', link: L('feature', 'agent-inbox', 'Agent Inbox') },
   { id: 6, title: 'Mac-Build selbst anklicken', link: L('ticket', 'technik/36', 'macOS-Abnahme in einer Sitzung') },
   { id: 7, parent: 6, title: 'Paket aus dem Release-Ordner laden', done: true },
   { id: 8, parent: 6, title: 'Session starten und übernehmen' },
-  { id: 9, title: 'Reihenfolge der Worktrees im Baum mit Michael klären', link: L('ticket', 'sessions/42', 'Session-Baum in der Seitenleiste') },
+  { id: 9, title: 'Reihenfolge der Worktrees im Baum mit Jana klären', link: L('ticket', 'sessions/42', 'Session-Baum in der Seitenleiste') },
   { id: 10, title: 'Screenshots für die Sessions-Doku erneuern', link: L('feature', 'sessions', 'Sessions') },
   { id: 21, title: 'Anhängen ab der kurzen ID mit Claude Code 2.2 nachtesten', link: L('ticket', 'sessions/38', 'Anhängen ab der kurzen ID') },
   { id: 11, title: 'Notizen aus dem Kosten-Spike aufräumen', link: L('feature', 'kosten', 'Kosten und Analytics') },
@@ -3989,7 +3989,7 @@ const TODOS_REAL = [
 ]
 
 function stressTodos() {
-  const words = ['Logs der Nacht durchsehen', 'Abnahme vorbereiten', 'Fragen an Michael sammeln', 'Release-Checkliste ergänzen', 'Screenshot erneuern', 'Benennung im Glossar prüfen', 'Messung wiederholen', 'Kommentar im Ticket beantworten', 'Notiz aus dem Standup übertragen', 'Fehlerbild unter macOS nachstellen']
+  const words = ['Logs der Nacht durchsehen', 'Abnahme vorbereiten', 'Fragen an Jana sammeln', 'Release-Checkliste ergänzen', 'Screenshot erneuern', 'Benennung im Glossar prüfen', 'Messung wiederholen', 'Kommentar im Ticket beantworten', 'Notiz aus dem Standup übertragen', 'Fehlerbild unter macOS nachstellen']
   const targets = [L('feature', 'terminal', 'Terminal'), L('feature', 'technik', 'Technik'), L('ticket', 'technik/29', 'Paket schlanker und vollständig'), L('epic', 'agentic-development', 'Agentic Development'), L('feature', 'app-rahmen', 'App-Rahmen'), null, L('ticket', 'terminal/11', 'Schrift und Kacheln'), L('feature', 'release', 'Early-Access-Release')]
   const list = []
   let id = 100

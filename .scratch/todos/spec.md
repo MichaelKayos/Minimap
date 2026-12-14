@@ -1,6 +1,6 @@
 ---
 title: "Todos"
-description: "Eine eigene Todo-Liste des Nutzers mit Unteraufgaben, die sich mit Epics, Features und Tickets verknüpfen lässt."
+description: "Eine eigene Todo-Liste des Nutzers mit Unter-Todos, die sich mit Epics, Features und Tickets verknüpfen lässt."
 ---
 
 # Todos
