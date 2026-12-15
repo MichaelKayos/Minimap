@@ -71,6 +71,11 @@
       "id": "releasing-and-publishing",
       "title": "Releasing and publishing",
       "description": "Release Workflow and distributing updated"
+    },
+    {
+      "id": "minimap-multiplayer",
+      "title": "Minimap Multiplayer",
+      "description": "Minimap bleibt kostenlos, quelloffen und lokal nutzbar, während Teams mit einem optionalen SaaS-Abo für gemeinsame Arbeit das Projekt finanzieren."
     }
   ],
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",
