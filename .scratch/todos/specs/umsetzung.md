@@ -2,6 +2,8 @@
 
 Gültig für die Tickets 02 bis 35. Maßgeblich sind die Abnahme von [01](../issues/01-clickdummy-todos.md) auf PR 61, Stand `0589ed18f`, und die drei nachfolgenden Entscheidungen zum echten Inbox-Betrieb (Q21–Q23). Ältere Discovery-Hypothesen sind keine Umsetzungssperren. Bei Abweichungen des simulierten Chats gelten Q20–Q23.
 
+Der [Abgleich mit dem Clickdummy](abdeckung.md) ordnet die Bedienwege ihren Tickets zu und grenzt die Simulation ab. Die Beispiele dort sind Prüfdaten. Für die Baufolge gilt die Tabelle am Ende dieses Plans.
+
 ## Entscheidungen
 
 ### Q01 · Produkt und Referenz
@@ -100,6 +102,15 @@ Vor dem Löschen eines Todos mit gesendeten Nachrichten zusätzlich fragen, ob d
 
 Bestehende Minimap-Schichten, Ergebnisgründe, Valibot, Kataloge und Komponenten wiederverwenden. Der abgenommene Prototyp ist eine Bedienreferenz, kein Produktionsmodul. Bedienung mit Tastatur, sichtbarer Fokus, keine ungewollte Änderung bei Abbruch. Automatisierte Fälle mit isoliertem Profil, temporären Ordnern, Fakes und festem Datum, nie echte Nutzersessions oder Anbieter. Nur eigene Abnahmekriterien abhaken und nach den Projektprüfungen in Verify übergeben.
 
+## Grenzen zwischen den Arbeitsschritten
+
+- **02–06** liefern Modell, Befehle, Speicher und Fensterzugriff. 02 legt IDs und Hierarchie an, 03 ergänzt Zeitregeln, 04 Spalten und Rücknahme. Gemeinsame Kalenderfunktionen erhalten das Bezugsdatum als Eingabe. Vorgaben aus Q18 gelten bereits vor der Einstellungsoberfläche. 05 speichert unter `userData/todos.json`. Die Ermittlung des Hauptordners darf keine eingerichtete Inbox voraussetzen.
+- **07–12** bauen den Einstieg, einen schlichten Kartenbestand mit Titelaktion, Detailentwurf und Schnellerfassung. 09 prüft beide Öffnungsarten eines Schritts direkt an der Detailkomponente. 11 liefert die Zielsuche mit einem Ergebnis für den Aufrufer. Erst 17 verbindet sie mit dem Zeilenmenü. Die Schritte brauchen keine noch ausstehenden Reiter.
+- **13–19** bauen die Bedienung auf diesen Einstiegen auf. 13 braucht die Spaltenvorbelegung aus 12. 15 stellt die Vorratsspalte aus der Suche erreichbar dar. 16 ergänzt die Stapelbedienung. 17 stellt den Featurefilter und die Zeilenaktionen bereit, 18 die Textsuche und Facetten, 19 den Einsprung aus dem Projekt-Board.
+- **20–25** verwenden die Karten aus 13, die Zeilen aus 17 und die Schnellerfassung aus 12. 20 liefert das Planungsziel als Zeitraum und Todo-ID sowie die wiederverwendbaren Aktionen. Die Reiter registrieren in 21–25 ihre jeweiligen Ziele. „Anzeigen“ bringt die betroffene Zeile in den sichtbaren Bereich und setzt den Fokus. Vor Integration eines Zielreiters wird die Ausgabe am Komponentenrand getestet.
+- **26–28** vervollständigen Einstellungen und integrierte Prüfungen für den lokalen Umfang. Jede Oberfläche benötigt ihre Tests bereits im jeweiligen Ticket. 28 testet das Zusammenspiel ohne eingerichtete Inbox.
+- **29–35** integrieren die Inbox. 29 liefert Profile und Empfängerauswahl, 30 Zuordnung und Wiederanlauf mit einer kontrollierten Testgegenstelle. 31 prüft den Versand am Inbox-Vertrag ohne Detailkomponente. 32 bindet ihn an das Todo, 33 verbindet die Navigation, 34 ergänzt den gemeinsamen Löschweg. 35 prüft den vollständigen Ablauf mit der verwalteten Ersatzausführung aus `agent-inbox/32`. Der Nutzer entscheidet über eine Archivierung ausschließlich beim späteren Gebrauch der Funktion.
+
 ## Baufolge und Prüfung
 
 Die Nummern ordnen abholbare Tickets innerhalb von Todos. Maßgeblich ist jeweils **Blocked by** im Ticket. Die Inbox-Funktionen 29–35 bauen auf dem bestehenden [Inbox-Vertrag](../../agent-inbox/specs/inbox-v2-vertrag.md) auf. Ein externer Blocker in Verify bleibt offen, bis die geprüfte Fassung im Hauptordner als erledigt gilt. Die Planung bis einschließlich 28 ist davon unabhängig.
@@ -117,14 +128,14 @@ Die Nummern ordnen abholbare Tickets innerhalb von Todos. Maßgeblich ist jeweil
 | [10](../issues/10-dateikontext.md) | Projektdateien als Kontext referenzieren | 09 |
 | [11](../issues/11-verknuepfung.md) | Epic, Feature oder Ticket auswählen | 08 |
 | [12](../issues/12-schnellerfassung.md) | Schnellerfassung aus Suche und Projektkontext | 11 |
-| [13](../issues/13-kanban.md) | Kanban als primäre Arbeitsansicht ausbauen | 09, 11 |
+| [13](../issues/13-kanban.md) | Kanban als primäre Arbeitsansicht ausbauen | 09, 12 |
 | [14](../issues/14-karten-bewegen.md) | Karten verschieben und Änderungen zurücknehmen | 13 |
 | [15](../issues/15-board-suche.md) | Board durchsuchen und Vorrat finden | 10, 13 |
 | [16](../issues/16-planungsmodus.md) | Kanban aus dem Vorrat befüllen | 14, 15 |
 | [17](../issues/17-alle-todos.md) | Eigene Todos und wartende Tickets gruppieren | 09, 11 |
 | [18](../issues/18-suche-alle.md) | Suchtreffer über beide Bereiche sichtbar machen | 15, 17 |
 | [19](../issues/19-workflow-sicht.md) | Persönliche Todos im Workflow anzeigen | 12, 17 |
-| [20](../issues/20-planen.md) | Zeitraum ändern und Vorschläge einplanen | 09, 12 |
+| [20](../issues/20-planen.md) | Zeitraum ändern und Vorschläge einplanen | 13, 17 |
 | [21](../issues/21-tag.md) | Tagesplan mit Fokus, Zeitbudget und Fortschritt | 20 |
 | [22](../issues/22-wochenliste.md) | Woche als chronologische Liste planen | 21 |
 | [23](../issues/23-wochenkalender.md) | Zeitblöcke im Wochenkalender verteilen | 22 |
@@ -139,6 +150,6 @@ Die Nummern ordnen abholbare Tickets innerhalb von Todos. Maßgeblich ist jeweil
 | [32](../issues/32-chat-im-detail.md) | Inbox-Chat in die Detailansicht einbetten | 31, agent-inbox/36 |
 | [33](../issues/33-inbox-navigation.md) | Chats zwischen Inbox und Todo fortsetzen | 32, agent-inbox/35 |
 | [34](../issues/34-chat-archivierung.md) | Beim Löschen über Chatarchivierung entscheiden | 33 |
-| [35](../issues/35-inbox-e2e.md) | Asynchrone Todo-Chats durchgängig prüfen | 28, 34 |
+| [35](../issues/35-inbox-e2e.md) | Asynchrone Todo-Chats durchgängig prüfen | 28, 34, agent-inbox/32 |
 
 Jedes Ticket enthält seine eigenen automatisierbaren Kriterien. Bei UI-Arbeit sind die Hash-Ziele relativ zum [Clickdummy](../prototype/todos/clickdummy.html). Layout und Zustandswechsel in der echten App nur mit isolierten Daten prüfen. Die Bewertung des persönlichen Eindrucks erfolgt erst in der Review. Verbindlich bleiben AGENTS.md und [Tracker](../../../docs/agents/issue-tracker.md), insbesondere die Prüfungen vor dem Abhaken. Ein Orchestrator schließt sein Implementierungsticket nicht selbst.

@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-Plan: [Persönliche Todos](../specs/umsetzung.md), Q01, Q05, Q13, Q14, Q16, Q24.
+Plan: [Persönliche Todos](../specs/umsetzung.md), Q01, Q05, Q06, Q13, Q14, Q15, Q16, Q24.
 
 Einstieg über #view=week&layout=list, #view=week&layout=list&stress. [Abgenommene Abläufe](../prototype/todos/README.md).
 
@@ -18,6 +18,8 @@ Einstieg über #view=week&layout=list, #view=week&layout=list&stress. [Abgenomme
 - [ ] Acht Wochenvorhaben ohne Tag erscheinen unter Einplanen mit Tag wählen. Auf schmalen Fenstern öffnet der Wochenkopf das Panel. Zur Woche übernimmt weitere Vorschläge.
 - [ ] Titel und Quelle stehen untereinander. Fortschritt klappt Schritte ohne eigenen Zeitraum auf. Heute fokussiert die Tagesgruppe, Verschieben per Dialog und Ziehen erhält einen erreichbaren Fokus und bietet Anzeigen und Rückgängig.
 - [ ] Tests prüfen Wochenwechsel über Neujahr, Zeitkonflikte, Leertage, lange Titel und Tastaturbedienung.
+- [ ] „Tag wählen“ öffnet den Datumsdialog im Tagesmodus. Plus unter „Ohne Tag“ erzeugt einen Wochenentwurf, Plus am Wochentag einen Tagesentwurf. Tageskopf öffnet den passenden Tag. Pro Gruppe zeigt die Liste Dauer und ggf. Budgetüberschreitung und Überschneidung.
+- [ ] Ziehe eine Wochenaufgabe auf einen Tag und einen Termin auf einen anderen Tag. Die Startzeit bleibt beim Tageswechsel erhalten. Prüfe Ziehen zurück nach „Ohne Tag“, die gleichwertige Dialogaktion, Fokus nach dem Speichern und „Anzeigen“ auch nach Wochenwechsel.
 
 ## Comments
 
