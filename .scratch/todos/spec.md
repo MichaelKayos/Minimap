@@ -1,11 +1,13 @@
 ---
 title: "Todos"
-description: "Eine eigene Todo-Liste des Nutzers mit Unter-Todos, die sich mit Epics, Features und Tickets verknüpfen lässt."
+description: "Persönliche Projektplanung mit Kanban, Kalender, Unter-Todos, Projektdateien und asynchronen Inbox-Chats."
 ---
 
 # Todos
 
 Der Nutzer hat den [Clickdummy](prototype/todos/README.md) am 15. Dezember 2026 abgenommen ([Ticket 01](issues/01-clickdummy-todos.md)). Die folgenden Abschnitte halten den Entwurf und seine Entwicklung fest. Die Abnahme gilt für den Prototyp.
+
+Für die Implementierung gelten die [Entscheidungen Q01–Q24 und die Baufolge](specs/umsetzung.md). Die älteren Entwürfe und die Discovery dokumentieren die Entwicklung.
 
 ## Ziel
 
@@ -45,7 +47,7 @@ In der Wochenliste stehen Wochenaufgaben ohne Termin im Abschnitt „Ohne Tag“
 
 Unter-Todos erhalten eigene Zeiträume, Startzeiten, Dauer und eine eigene Zuordnung zum persönlichen Kanban. Die Hierarchie bleibt einstufig. Die Planung des Haupt-Todos verändert diese Werte nicht. Separat terminierte Schritte erscheinen im Plan genau einmal. Im Entwurf bleiben Schritte mit Zeitraum oder aktiver Kanban-Spalte beim Abhaken des Haupt-Todos offen.
 
-Der Assistent ist in beiden Detailansichten direkt schreibbereit. Die erste Nachricht eröffnet eine Unterhaltung in der [Inbox](../agent-inbox/spec.md). Spätere Nachrichten aus beiden Ansichten gehen an dieselbe Unterhaltung. Die Zuordnung erfolgt nach Todo-ID, unabhängig vom Titel. Nachrichten werden je Unterhaltung nacheinander bearbeitet. Das Schließen oder Abbrechen eines Formulars nimmt gesendete Nachrichten nicht zurück. Der Prototyp simuliert die Zustellung nur innerhalb der geöffneten Seite. Für die spätere Integration bleibt die Übergabe privater Todo-Daten an die projektbezogene Inbox zu klären.
+Der Assistent ist in beiden Detailansichten direkt schreibbereit. Die erste Nachricht eröffnet eine Unterhaltung in der [Inbox](../agent-inbox/spec.md). Spätere Nachrichten aus beiden Ansichten gehen an dieselbe Unterhaltung. Die Zuordnung erfolgt nach Todo-ID, unabhängig vom Titel. Nachrichten werden je Unterhaltung nacheinander bearbeitet. Das Schließen oder Abbrechen eines Formulars nimmt gesendete Nachrichten nicht zurück. Der Prototyp simuliert die Zustellung nur innerhalb der geöffneten Seite. Für den Betrieb gelten Q20–Q23 im Umsetzungsplan. Der Nutzer hat Kontextumfang, Einrichtung mit Leserechten und die Archivierungsfrage beim Löschen festgelegt.
 
 ## Persönliche Arbeitsabläufe (Clickdummy 3, 2026-12-15)
 
@@ -54,7 +56,7 @@ Der Nutzer möchte zusätzlich eine Kalenderansicht der Woche, sein eigenes Kanb
 - **Wann arbeite ich daran?** Ein Tag kann eine Startzeit haben. Dauer und Zeitbudget helfen beim Verteilen. Der Kalender und die Wochenliste greifen auf dieselben Todos zu.
 - **Wie weit bin ich?** Persönliche Spalten sind unabhängig von der Terminplanung und den Ticketspalten. Ein Todo im Vorrat darf bereits einen Termin haben. Nur „Erledigt“ und das Häkchen bedeuten dasselbe. Der Planungsmodus verteilt eine Auswahl und kann dabei einen gemeinsamen Zeitraum setzen.
 - **Was gehört zusammen?** Der Entwurf erprobt je Haupt-Todo eine freie Gruppe, eine Kategorie und mehrere Tags. Unter-Todos sind Schritte des Haupt-Todos. Die Verknüpfung zum Projekt bleibt unabhängig.
-- **Was darf der Assistent sehen?** Im dritten Entwurf öffnete ein ausdrücklicher Start den Chat. Inzwischen ist die Eingabe direkt verfügbar. Der Kontext beschränkt sich auf das gewählte Todo. Die Übernahme eines Textvorschlags ist eine eigene Aktion. Für eine echte Integration sind Kontextfreigabe, Fortsetzen und Schutz vor parallelen Schreibzugriffen noch zu klären. Der Clickdummy startet keine echte Session.
+- **Was darf der Assistent sehen?** Im dritten Entwurf öffnete ein ausdrücklicher Start den Chat. Inzwischen ist die Eingabe direkt verfügbar. Der Kontext beschränkt sich auf das gewählte Todo. Die Übernahme eines Textvorschlags ist eine eigene Aktion. Die Inbox übernimmt Fortsetzung und Schutz vor parallelen Schreibzugriffen gemäß Q20–Q22. Der Clickdummy startet keine echte Session.
 
 ## Persönliche Projektplanung (Clickdummy 2, 2026-12-15)
 
@@ -65,7 +67,7 @@ Der Nutzer möchte seinen Tag, seine Woche und seinen Monat im Projekt selbst pl
 - Der Stern setzt eine persönliche Priorität. Innerhalb derselben Priorität lässt sich die Reihenfolge ändern. Diese Variante erweitert die ursprüngliche Annahme „keine Priorität“.
 - Ein vergangener Plan ist keine verpasste Frist. Die Übernahme bleibt freiwillig. Ticketstatus und Agentenabläufe bleiben unberührt.
 
-## Entwurf der Informationsarchitektur (Discovery 2026-12-14, noch nicht entschieden)
+## Historische Annahmen der Discovery vom 14.12.2026
 
 Herleitung im [Dossier](../../docs/research/feature-research/todos/dossier.md). Empfehlung der Discovery: `research-more`. Die Punkte sind Hypothesen für den Clickdummy ([01](issues/01-clickdummy-todos.md)) und die Experimente EXP-02 und EXP-05; nummerierte Entscheidungen erst danach.
 
@@ -78,6 +80,8 @@ Herleitung im [Dossier](../../docs/research/feature-research/todos/dossier.md). 
 - **Später/nicht:** Todos an der Epic-Karte, mehr Ebenen, „In Ticket umwandeln“ später; Fälligkeiten, Erinnerungen, Benachrichtigungen nicht.
 
 ## Pläne
+
+- [Persönliche Todos umsetzen](specs/umsetzung.md) · Q01–Q24, Tickets 02–35
 
 - Discovery-Research: [docs/research/feature-research/todos/](../../docs/research/feature-research/todos/dossier.md)
 
