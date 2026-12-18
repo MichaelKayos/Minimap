@@ -55,6 +55,7 @@ const {
   chooseEnvironmentBeside,
   forgetRecentEnvironment,
   openEnvironment,
+  openForDraft,
   openRecentEnvironment,
   openRecentEnvironmentBeside,
   recentEnvironments,
@@ -457,6 +458,22 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const origin = createFakeWindow()
     await chooseEnvironmentBeside(pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })
+    expect(origin.close).not.toHaveBeenCalled()
+  })
+})
+
+describe('Ziel für einen Auftrag', () => {
+  it('lässt nur bekannte Ordner oder eine Systemauswahl zu und behält die Startseite', async () => {
+    const origin = createFakeWindow()
+    const page = pageOf(origin)
+    const path = folder('ziel')
+    expect(await openForDraft(path, page)).toBeUndefined()
+    chooseFolder.mockResolvedValueOnce(null)
+    expect(await openForDraft(null, page)).toBeNull()
+    expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
+    chooseFolder.mockResolvedValueOnce(path)
+    expect(await openForDraft(null, page)).toEqual({ path, page: target.webContents })
+    expect(await openForDraft(path, page)).toEqual({ path, page: target.webContents })
     expect(origin.close).not.toHaveBeenCalled()
   })
 })

@@ -447,8 +447,16 @@ export const useNewSessionStore = defineStore('newSession', () => {
 
   /** Startet mit der Eingabe aus dem Dialog, für ein Ticket mit `ticket`. */
   function submitDialog(request: LaunchRequest, ticket?: SessionLink): void {
+    const accepted = dialogs.open?.kind === 'new-session' ? dialogs.open.preset?.onAccepted : undefined
     dialogs.close('new-session')
-    void startNewSession(request, ticket)
+    if (!accepted || view.layout) return void startNewSession(request, ticket)
+    if (startup.requireClaude())
+      void startNewSessionNow(request, ticket, {
+        onStarted(id) {
+          accepted()
+          showStartedSession(id, {})
+        }
+      })
   }
 
   /** Die Übergabe gilt erst mit der ID der gestarteten Session, auch nach einer Rückfrage. */

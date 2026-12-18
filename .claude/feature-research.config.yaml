@@ -1,0 +1,73 @@
+# Konfiguration des Skills feature-discovery-research für Minimap.
+# Schlüssel und Vorgaben: .claude/skills/feature-discovery-research/config/feature-research.config.example.yaml
+
+product:
+  name: Minimap
+  description: "Open-Source-Desktop-App (Electron, Vue) für Entwickler und Teams, die mit Claude-Code-Agenten bauen: ein Fenster je Projektordner mit Sessions, Dateien und Workflow-Board für Markdown-Tickets."
+  vision_docs:
+    - PRODUCT.md
+    - README.md
+    - GLOSSARY.md
+  audiences:
+    - Entwickler, die mehrere Claude-Code-Sessions parallel in einem Projektordner führen
+    - Teams, die ihren Backlog als Markdown-Tickets im Repository halten
+
+repository:
+  url: https://github.com/MichaelKayos/Minimap
+  local_path: .
+  default_branch: main
+
+docs:
+  paths:
+    - README.md
+    - PRODUCT.md
+    - GLOSSARY.md
+    - docs/
+
+tracker:
+  kind: markdown-file
+  location: ".scratch/<area>/spec.md und .scratch/<area>/issues/*.md"
+  read_via: file
+  connector: none
+
+existing_research:
+  paths:
+    - .scratch/
+  urls: []
+
+competitors:
+  known: []
+  discovery: true
+
+sources:
+  preferred: []
+  excluded: []
+  require_public_or_authorized: true
+
+research:
+  default_mode: standard
+  time_window_days: 365
+  budget_per_agent:
+    max_searches: 25
+    max_sources_read: 30
+    max_minutes: 20
+  max_research_more_iterations: 2
+
+execution:
+  subagents: auto
+  max_parallel_agents: 8
+  retry_failed_once: true
+  max_review_rounds: 2
+
+writeback:
+  mode: ask
+  target: linked-file
+  allow_create_stories_in_tracker: false
+
+output:
+  research_dir: ".scratch/<area>/research"
+  language: de
+
+quality:
+  allow_waivers: true
+  min_independent_sources_for_confirmed: 2

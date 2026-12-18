@@ -5,6 +5,7 @@ import { projectName } from '../../fixtures/fixtures.mjs'
 import { byRole, e2eRoot, expect, expectOnlyWindows, page, test } from '../../support/harness.mjs'
 import {
   environmentReady,
+  showProjectGrid,
   expectWindows,
   pick,
   project,
@@ -36,7 +37,7 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
           await pick(choose, project)
           await openFolderButton().click()
           await switchToProjectWindow()
-          await expect(byRole('button', /^Beendet \(/)).toBeVisible()
+          await expect(byRole('heading', `${projectName} · Dashboard`)).toBeVisible()
         })
 
         let first
@@ -50,6 +51,7 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
           await pick(choose, folder(otherName))
           await switchFolder().click()
           await switchToNewWindow([first, start.window], environmentReady)
+          await showProjectGrid()
           await expect(byRole('heading', 'Noch keine Sessions')).toBeVisible()
         })
 

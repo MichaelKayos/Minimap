@@ -25,9 +25,9 @@ Datei: `ordner-oeffnen.e2e.mjs`
 ### Journey: Der gewählte Ordner öffnet sich im eigenen Fenster und ersetzt das bisherige
 
 1. Startseite → „Ordner öffnen“ sichtbar.
-2. „Ordner öffnen“, Nordlicht wählen → Umgebung Nordlicht.
+2. „Ordner öffnen“, Nordlicht wählen → Dashboard von Nordlicht.
 3. Fenster → nur Nordlicht, die Startseite hat sich geschlossen.
-4. Datei → „Ordner öffnen …“, den leeren Ordner `Suedlicht` wählen → neues Fenster mit „Noch keine Sessions“.
+4. Datei → „Ordner öffnen …“, den leeren Ordner `Suedlicht` wählen → neues Fenster, im Raster „Noch keine Sessions“.
 5. Fenster → nur `Suedlicht`, keine Meldung des Systems.
 
 ### Journey (Abzweig, Fehler aus dem Dateisystem): Ein fehlender Ordner meldet sich im Fenster, ohne Dialog des Systems, und nichts öffnet sich
@@ -91,3 +91,18 @@ Datei: `offene-umgebung-nach-vorn.e2e.mjs` (übernommen von testing/44 aus `02-u
 3. „Ordner öffnen“, Nordlicht wählen → die App holt das Fenster von Nordlicht nach vorn.
 4. Fenster → nur Nordlicht, dasselbe Fenster wie vorher.
 5. → im Fenster weiter das Raster von Nordlicht.
+
+## Auftrag im Dashboard vorbereiten
+
+Datei: `auftrag-im-dashboard-vorbereiten.e2e.mjs`
+
+- **Auslöser:** Auf der Startseite einen Auftrag für Nordlicht entwerfen und übergeben.
+- **Ergebnis:** Nach dem Blick auf alle Sessions steht der ungesendete Auftrag wieder im Dashboard.
+- **Grenzen:** Wechsel vom Startfenster ins Projektfenster und Sessionliste aus dem Hauptprozess.
+
+### Journey: Nach dem Blick ins Raster steht der Auftrag unverändert im Dashboard
+
+1. Nordlicht wählen und einen Auftrag schreiben → Ziel und Text sind sichtbar.
+2. Übergeben → der Entwurf steht im Dashboard des Projekts.
+3. „Alle Sessions“ wählen → das Raster zeigt die geladenen Sessions.
+4. „Zurück“ wählen → der Entwurf steht wieder im Dashboard desselben Fensters.

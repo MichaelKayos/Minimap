@@ -26,6 +26,7 @@ import {
   expectWindows,
   switchToNewWindow,
   environmentReady,
+  showProjectGrid,
   showStartPage
 } from './shared.mjs'
 
@@ -193,7 +194,8 @@ export function nordlicht(define) {
       return projectWindow
     }
 
-    async function openProject() {
+    /** Das Projekt zunächst so öffnen, wie der Nutzer es sieht. */
+    async function openDashboard() {
       const kept = keptWindow
       keptWindow = undefined
       if (kept && !kept.isClosed()) {
@@ -211,6 +213,13 @@ export function nordlicht(define) {
       // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
       await clickClosingWindow(projectCard())
       return switchToProjectWindow()
+    }
+
+    /** Die bestehenden Journeys beginnen mit geladenen Sessions im Raster. */
+    async function openProject() {
+      const projectWindow = await openDashboard()
+      await showProjectGrid()
+      return projectWindow
     }
 
     /** Startet Electron mit demselben Profil neu und öffnet Nordlicht von der frischen Startseite aus. */

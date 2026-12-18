@@ -245,7 +245,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeInboxExchange(router, parts),
       routeInboxJobs(router, parts),
       routeClipboard(router, system.clipboard, registry, log),
-      routeEnvironments(router, parts.opener, log),
+      routeEnvironments(router, parts.opener, log, registry, scopeOf),
       jobs,
       routeNative(
         router,

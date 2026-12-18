@@ -1,3 +1,4 @@
+import { useProjectVisit } from './use-project-visit'
 import { useProjectStart } from './use-project-start'
 import { useDragStore } from '../stores/drag'
 import { useNewSessionStore } from '../stores/new-session'
@@ -23,6 +24,7 @@ export function useEnvironmentLifecycle(path: () => string) {
   const drag = useDragStore()
 
   // Zurück und Vor in der Titelzeile (app-rahmen/30).
+  useProjectVisit(path)
   useViewHistory()
   useWorkspaceSwitcherKey()
   useNewTerminalKey(() => shells.openHere())

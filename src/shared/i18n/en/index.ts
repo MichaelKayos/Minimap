@@ -1,5 +1,6 @@
 /** Der englische Katalog. Fehlt ein Eintrag aus `de`, scheitert die Typprüfung. */
 import type { Messages } from '../de'
+import { dashboard } from './dashboard'
 import { providerSettings } from './provider-settings'
 import { documents } from './documents'
 import { autopilot } from './autopilot'
@@ -43,6 +44,7 @@ import { settingsPage } from './settings-page'
 import { sessionFilters } from './session-filters'
 import { sidebar } from './sidebar'
 import { start } from './start'
+import { composer } from './composer'
 import { studio } from './studio'
 import { status } from './status'
 import { workflow } from './workflow'
@@ -97,6 +99,8 @@ export const en: Messages = {
   language,
   status,
   start,
+  composer,
+  dashboard,
   menu,
   dialogs,
   ...inboxMessages,

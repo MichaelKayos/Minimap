@@ -53,7 +53,11 @@ const WorkflowsView = defineAsyncComponent({
   delay: PAGE_LOADING_DELAY_MS
 })
 
-const props = defineProps<{ environmentPath: string; hidden: boolean }>()
+const props = defineProps<{
+  environmentPath: string
+  hidden: boolean
+  showPanel: (area: 'workspace' | 'worktrees' | 'explorer') => void
+}>()
 const emit = defineEmits<{ back: [] }>()
 
 const mainView = useViewStore()
@@ -61,6 +65,7 @@ const current = useTemplateRef<ComponentPublicInstance>('current')
 
 /** Je Seite ihre Komponente. Eine neue Seite ohne Angaben bekommt hier ihre Zeile. */
 const components: Record<PageKind, Component> = {
+  dashboard: defineAsyncComponent(() => import('../start/ProjectDashboard.vue')),
   review: defineAsyncComponent({
     loader: () => import('../workflow/ReviewPage.vue'),
     loadingComponent: PageLoading,
@@ -84,6 +89,7 @@ const page = computed<PageKind | undefined>(() => mainView.page ?? viaOf(mainVie
  * nur sichtbar), ob sie verdeckt sind; die anderen Seiten nichts.
  */
 const pageProps = computed(() => {
+  if (page.value === 'dashboard') return { showPanel: props.showPanel }
   if (page.value === 'features' || page.value === 'board' || page.value === 'workflows')
     return { environmentPath: props.environmentPath }
   return page.value === 'studio' || page.value === 'monitor' ? { hidden: props.hidden } : {}

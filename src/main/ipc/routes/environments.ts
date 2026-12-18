@@ -1,6 +1,8 @@
 /** Anfragen des Bereichs Umgebungen. */
 import { environments } from '../../../shared/contract/environments'
-import type { EnvironmentOpener } from '../../environment'
+import type { ScopeOf } from '../../page/window-scope'
+import type { WindowRegistry } from '../../ports/window-registry'
+import { createDraftHandoff, type EnvironmentOpener } from '../../environment'
 import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -8,7 +10,9 @@ import type { Disposable } from '../../ports/disposable'
 export function routeEnvironments(
   router: AppRouter,
   opener: EnvironmentOpener,
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error'>,
+  registry: WindowRegistry,
+  scopeOf: ScopeOf
 ): Disposable {
   const {
     chooseEnvironment,
@@ -21,6 +25,7 @@ export function routeEnvironments(
     restoreRecentEnvironment
   } = opener
   return router.area(environments, {
+    ...createDraftHandoff(opener.openForDraft, registry, scopeOf),
     recent: () => {
       // Die Liste kommt sofort; fehlende Ordner meldet `refreshMissing` danach.
       void refreshMissing().catch((error: unknown) => log.error('Ordner der Umgebungen prüfen', error))

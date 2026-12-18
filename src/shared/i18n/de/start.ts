@@ -5,6 +5,11 @@ export const start = {
   title: 'Startseite',
   /** Unter dem Titel, für den ersten Start (L8, U4). */
   intro: 'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.',
+  draftProject: 'Projekt für den Auftrag',
+  chooseProject: 'Ordner auswählen …',
+  draftHint: 'Der Auftrag wird im Projekt geöffnet. Dort kannst du ihn bearbeiten und die Session starten.',
+  draftBusy: 'Im Projekt liegt bereits ein Auftrag. Dein Text bleibt hier erhalten.',
+  draftFailed: 'Der Auftrag konnte nicht übergeben werden. Prüfe den Ordner und versuche es erneut.',
   openFolder: 'Ordner öffnen',
   recent: 'Zuletzt geöffnet',
   listFailed: (error: string) => `Die Liste ließ sich nicht laden: ${error}`,

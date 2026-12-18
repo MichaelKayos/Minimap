@@ -1,4 +1,5 @@
 /** Der deutsche Katalog. Er ist die Quelle: Sein Typ ist `Messages`. */
+import { dashboard } from './dashboard'
 import { providerSettings } from './provider-settings'
 import { documents } from './documents'
 import { autopilot } from './autopilot'
@@ -42,6 +43,7 @@ import { settingsPage } from './settings-page'
 import { sessionFilters } from './session-filters'
 import { sidebar } from './sidebar'
 import { start } from './start'
+import { composer } from './composer'
 import { studio } from './studio'
 import { status } from './status'
 import { workflow } from './workflow'
@@ -96,6 +98,8 @@ export const de = {
   language,
   status,
   start,
+  composer,
+  dashboard,
   menu,
   dialogs,
   ...inboxMessages,

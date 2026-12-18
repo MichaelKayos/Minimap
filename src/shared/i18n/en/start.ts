@@ -4,6 +4,11 @@ import { branchKept, removalFailed } from './worktree-removal'
 export const start: StartMessages = {
   title: 'Home',
   intro: 'Minimap shows all Claude Code sessions in a folder. Open a folder to begin.',
+  draftProject: 'Project for this task',
+  chooseProject: 'Choose folder…',
+  draftHint: 'Your task opens in the project. You can edit it there and start the session.',
+  draftBusy: 'This project already has a task. Your text is still here.',
+  draftFailed: 'Could not transfer the task. Check the folder and try again.',
   openFolder: 'Open folder',
   recent: 'Recently opened',
   listFailed: (error) => `Could not load the list: ${error}`,

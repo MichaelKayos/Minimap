@@ -73,6 +73,7 @@ export function useNewSessionSubmit(inputs: SubmitInputs, services: SubmitServic
       }
     }
     const started = await agent.start(input.name, input.prompt)
+    if (started || agent.accepted) inputs.preset?.onAccepted?.()
     const target = inputs.selected()
     if (started && inputs.agent() && target) {
       services.remember(target)
@@ -95,8 +96,10 @@ export function useNewSessionSubmit(inputs: SubmitInputs, services: SubmitServic
         return false
       }
     })
-    if (started) services.close()
-    else if (started !== undefined) directFailed.value = true
+    if (started) {
+      inputs.preset?.onAccepted?.()
+      services.close()
+    } else if (started !== undefined) directFailed.value = true
   }
 
   function submit(): void {

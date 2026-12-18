@@ -26,10 +26,14 @@ import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import StartupChecklist from '../frame/StartupChecklist.vue'
 import { loadPlan, type LoadRow } from '../../composables/use-load-plan'
+import { useComposerDraftsStore } from '../../stores/composer-drafts'
+import { useStartDraft } from '../../composables/use-start-draft'
+import SessionComposer from './SessionComposer.vue'
 import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
 
 defineProps<{ initialSteps?: LoadRow[] }>()
+const drafts = useComposerDraftsStore()
 const recent = loadPlan(['recent'])
 
 /** Die Zahlen der Karten; eine spätere Anfrage oder Meldung kann schneller gewesen sein. */
@@ -87,8 +91,8 @@ const {
   takeFocusAfterForget,
   dispose
 } = useStartActions({
-  choose: () => api.environments.choose(),
-  open: (path) => api.environments.open(path),
+  choose: () => (drafts.hasOther() ? api.environments.chooseBeside() : api.environments.choose()),
+  open: (path) => (drafts.hasOther() ? api.environments.openBeside(path) : api.environments.open(path)),
   forget: (path) => useEnvironmentStore().forget(path),
   restore: (path) => useEnvironmentStore().restore({ path }),
   setTimer: (run, ms) => {
@@ -98,6 +102,17 @@ const {
   listHasFocus: () => list.value?.contains(document.activeElement) ?? false
 })
 
+const {
+  destination,
+  destinations,
+  target,
+  problem,
+  busy: transferring,
+  transfer
+} = useStartDraft(cards, () => busy.value)
+const draftLocked = computed(() => busy.value || transferring.value)
+const draftNote = computed(() => (problem.value ? t.value.start[problem.value] : t.value.start.draftHint))
+const cardOpening = computed(() => (transferring.value ? '' : opening.value))
 onMounted(() => {
   unsubscribe.push(
     api.sessions.onOverviewsChanged(receiveOverviews),
@@ -141,10 +156,10 @@ function moveFocus(event: KeyboardEvent): void {
       <h1 class="page-title">{{ t.start.title }}</h1>
       <button
         type="button"
-        class="button primary open"
+        class="button open"
         :title="shortcut.titled(t.start.openFolder, 'open-folder')"
         :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
-        :disabled="choosing"
+        :disabled="choosing || transferring"
         :aria-busy="choosing || undefined"
         @click="chooseEnvironment()"
       >
@@ -155,6 +170,16 @@ function moveFocus(event: KeyboardEvent): void {
       <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
       <p class="intro">{{ t.start.intro }}</p>
     </header>
+
+    <SessionComposer class="draft" :project="target" choose-on-submit :busy="draftLocked" @start="transfer">
+      <select class="button" v-model="destination" :aria-label="t.start.draftProject" :disabled="draftLocked">
+        <option value="">{{ t.start.chooseProject }}</option>
+        <option v-for="option in destinations" :key="option.path" :value="option.path" :disabled="option.missing">
+          {{ option.label }}
+        </option>
+      </select>
+    </SessionComposer>
+    <p class="draft-note" role="status">{{ draftNote }}</p>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
     <StartNotices
@@ -201,7 +226,7 @@ function moveFocus(event: KeyboardEvent): void {
         :key="environment.path"
         :environment="environment"
         :overview="overview"
-        :opening="opening"
+        :opening="cardOpening"
         @open="openRecent(environment.path)"
         @forget="forget(environment, index)"
       />
@@ -211,8 +236,8 @@ function moveFocus(event: KeyboardEvent): void {
 
 <style scoped>
 .start {
-  width: min(660px, calc(100% - 36px));
-  margin: clamp(24px, 8vh, 85px) auto;
+  width: min(820px, calc(100% - 36px));
+  margin: clamp(24px, 5vh, 60px) auto;
 }
 
 /* Kopf: Zeichen, Titel und der eine Knopf in einer Zeile, auf die Mitte des
@@ -276,6 +301,22 @@ h1 {
   }
 }
 
+.draft {
+  margin-top: 24px;
+}
+.draft select {
+  width: min(320px, 100%);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draft-note {
+  margin: 8px 0 0;
+  font-size: var(--text-s);
+  color: var(--muted);
+  line-height: 1.5;
+}
 .section-head {
   display: flex;
   flex-wrap: wrap;

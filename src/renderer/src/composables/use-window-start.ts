@@ -1,6 +1,7 @@
 import { computed, onMounted, onScopeDispose } from 'vue'
 import { loadPlan, windowSteps } from './use-load-plan'
 import { useEnvironmentStore } from '../stores/environment'
+import { useViewStore } from '../stores/view'
 import { useSettingsStore } from '../stores/settings'
 import { reportError } from '../errors/report-error'
 
@@ -8,6 +9,7 @@ import { reportError } from '../errors/report-error'
 export function useWindowStart() {
   const settings = useSettingsStore()
   const environments = useEnvironmentStore()
+  const view = useViewStore()
   const plan = loadPlan(windowSteps)
   let alive = true
   onScopeDispose(() => {
@@ -16,7 +18,9 @@ export function useWindowStart() {
   async function identify() {
     plan.begin('environment')
     try {
-      await environments.load()
+      const project = await environments.load()
+      // Nur beim tatsächlichen Fensterstart, vor dem ersten Verlaufseintrag der Umgebung.
+      if (alive && project && view.view.kind === 'grid') void view.navigate({ type: 'page', kind: 'dashboard' })
       if (alive) plan.end('environment')
     } catch (error) {
       if (!alive) return
