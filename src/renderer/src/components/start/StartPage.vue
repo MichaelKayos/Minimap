@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../../frame/window-notices'
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import type { WindowNotice } from '../../../../shared/contract/app'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -24,8 +24,13 @@ import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
+import StartupChecklist from '../frame/StartupChecklist.vue'
+import { loadPlan, type LoadRow } from '../../composables/use-load-plan'
 import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
+
+defineProps<{ initialSteps?: LoadRow[] }>()
+const recent = loadPlan(['recent'])
 
 /** Die Zahlen der Karten; eine spätere Anfrage oder Meldung kann schneller gewesen sein. */
 const {
@@ -42,10 +47,16 @@ const {
   dispose: stopEnvironments
 } = useStartEnvironments({
   subscribe: (listener) => api.environments.onRecentChanged(listener),
-  request: () => api.environments.recent(),
+  request: () => {
+    recent.begin('recent')
+    return api.environments.recent()
+  },
   usable: () => useStartReportStore().markUsable(),
   loadOverviews: () => loadOverviews(),
   changed: () => void restoreFocus()
+})
+watch([environments, failure], ([list, error]) => {
+  if (recent.current.value?.state === 'running' && (list || error)) recent.end('recent', error ? 'failed' : 'done')
 })
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() => startCards(environments.value, overviews.value))
@@ -177,6 +188,12 @@ function moveFocus(event: KeyboardEvent): void {
       <p class="empty-title">{{ t.start.noEnvironments }}</p>
       <p>{{ t.start.emptyHint(shortcut.command('open-folder')) }}</p>
     </div>
+    <StartupChecklist
+      v-else-if="!environments && initialSteps"
+      inline
+      :label="t.start.loadingEnvironments"
+      :rows="[...initialSteps, ...recent.rows.value]"
+    />
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else ref="list" class="cards" aria-labelledby="recent-heading" @keydown="moveFocus">
       <RecentCard

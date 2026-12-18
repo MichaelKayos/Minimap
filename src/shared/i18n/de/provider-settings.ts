@@ -1,4 +1,20 @@
 export const providerSettings = {
+  quotaPanel: {
+    title: 'Kontingente',
+    refresh: 'Aktualisieren',
+    unknown: 'Keine Kontodaten verfügbar',
+    loading: 'Konto wird abgefragt …',
+    account: 'CLI-Konto',
+    chat: 'Letzte Chatmeldung',
+    antigravity: 'Antigravity',
+    failed: 'Kontingente nicht verfügbar',
+    weekly: 'Wöchentlich',
+    hours: (n: number) => `${n} Stunden`,
+    minutes: (n: number) => `${n} min`,
+    used: (value: string) => `${value} verbraucht`,
+    reset: (time: string) => `Reset ${time}`,
+    reported: (time: string) => `Gemeldet ${time}`
+  },
   stale:
     'Die Einstellungen wurden in einem anderen Fenster geändert. Lade sie neu, um die aktuellen Regeln zu sehen; deine Änderungen hier gehen dabei verloren.',
   title: 'Anbieter',

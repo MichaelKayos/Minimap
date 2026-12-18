@@ -167,15 +167,6 @@
   font-weight: 600;
 }
 
-.checking {
-  justify-content: center;
-  min-height: 100%;
-  padding: 0 24px;
-  overflow-wrap: anywhere;
-  text-align: center;
-  color: var(--muted);
-}
-
 /*
  * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
  * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.

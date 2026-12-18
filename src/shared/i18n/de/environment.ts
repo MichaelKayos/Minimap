@@ -46,6 +46,22 @@ export const environment = {
     forwardTitle: (shortcut: string) => `Vor (${shortcut})`
   },
   app: {
+    steps: {
+      settings: 'Einstellungen laden',
+      environment: 'Fenster zuordnen',
+      recent: 'Zuletzt geöffnete Projekte laden',
+      view: 'Projektansicht laden',
+      shells: 'Terminals wiederherstellen',
+      sessions: 'Sessions einlesen',
+      workspace: 'Arbeitsbereich wiederherstellen',
+      files: 'Dateibaum einlesen',
+      waiting: 'Wartet',
+      running: 'Läuft',
+      done: 'Fertig',
+      limited: 'Eingeschränkt',
+      failed: 'Fehlgeschlagen',
+      background: 'Im Hintergrund weiterladen'
+    },
     opening: 'Minimap wird geöffnet …',
     loadingProject: (name: string) => `Projektansicht für „${name}“ wird geladen …`
   },

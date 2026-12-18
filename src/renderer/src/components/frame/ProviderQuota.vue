@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { computed, useId } from 'vue'
+import type { QuotaWindow } from '../../../../shared/provider-quota'
+import { currentLocale, useMessages } from '../../composables/use-i18n'
+import { useProviderQuota } from '../../composables/use-provider-quota'
+import ProviderQuotaDetails from './ProviderQuotaDetails.vue'
+import NativeProviderMark from '../sessions/NativeProviderMark.vue'
+
+const { data, failed, pending, refresh } = useProviderQuota()
+const messages = useMessages()
+const words = computed(() => messages.value.providerSettings)
+const t = computed(() => words.value.quotaPanel)
+const id = useId()
+function period(minutes: number) {
+  if (minutes === 10080) return t.value.weekly
+  return minutes % 60 ? t.value.minutes(minutes) : t.value.hours(minutes / 60)
+}
+function percent(item: QuotaWindow) {
+  return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(item.used / 100)
+}
+function date(time: number) {
+  return new Intl.DateTimeFormat(currentLocale(), {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(time)
+}
+function detail(item: QuotaWindow) {
+  return {
+    ...item,
+    period: period(item.minutes),
+    reset: item.resetsAt ? t.value.reset(date(item.resetsAt)) : '',
+    reported: t.value.reported(date(item.reportedAt)),
+    consumption: t.value.used(percent(item))
+  }
+}
+function indicator(highest: QuotaWindow | undefined, loading: boolean) {
+  if (highest) return percent(highest)
+  return loading ? '…' : '—'
+}
+const providerNames = computed(
+  () =>
+    new Map([
+      ['claude', words.value.claude],
+      ['codex', words.value.codex],
+      ['gemini', words.value.gemini],
+      ['antigravity', t.value.antigravity]
+    ])
+)
+const providers = computed(() =>
+  data.value.map(({ instanceId, windows, source }) => {
+    const name = providerNames.value.get(instanceId) ?? instanceId
+    const status = source === 'unavailable' ? t.value.unknown : t.value[source]
+    const highest = failed.value ? undefined : [...windows].sort((a, b) => b.used - a.used)[0]
+    const summary = highest
+      ? [
+          highest.group,
+          period(highest.minutes),
+          t.value.used(percent(highest)),
+          t.value.reported(date(highest.reportedAt))
+        ]
+      : [failed.value ? t.value.failed : status]
+    return {
+      instanceId,
+      name,
+      windows: windows.map(detail),
+      warn: !!highest && highest.used >= 80,
+      status,
+      indicator: indicator(highest, source === 'loading'),
+      label: [t.value.title, name, ...summary].filter(Boolean).join(' · ')
+    }
+  })
+)
+const details = computed(() => (failed.value ? [] : providers.value))
+</script>
+<template>
+  <div v-if="providers.length || failed" class="indicators">
+    <button
+      v-for="p in providers"
+      :key="p.instanceId"
+      type="button"
+      :popovertarget="id"
+      :title="p.label"
+      :aria-label="p.label"
+      :class="{ warn: p.warn }"
+      @click="refresh()"
+    >
+      <NativeProviderMark :provider="p.instanceId" /><span v-if="p.instanceId === 'antigravity'">{{ p.name }}</span
+      >{{ p.indicator }}
+    </button>
+    <button v-if="!providers.length" type="button" :popovertarget="id" @click="refresh()">{{ t.title }} —</button>
+    <section :id="id" popover="auto" :aria-label="t.title">
+      <header>
+        {{ t.title }}<i /><button type="button" :disabled="pending" @click="refresh(true)">{{ t.refresh }}</button>
+      </header>
+      <p v-if="failed" role="status">{{ t.failed }}</p>
+      <ProviderQuotaDetails v-for="p in details" :key="p.instanceId" :provider="p" />
+    </section>
+  </div>
+</template>
+<style scoped>
+.indicators,
+button,
+header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.indicators {
+  flex: none;
+  border-inline-start: 1px solid var(--line);
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+button {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: var(--radius-s);
+}
+button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+section {
+  position: fixed;
+  inset: auto 12px 34px auto;
+  margin: 0;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 54px);
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--sidebar);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 12px 16px 16px;
+  font-size: var(--text-s);
+  box-shadow: var(--shadow-m);
+}
+header {
+  color: var(--amber);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+header i {
+  flex: 1;
+  background: var(--line);
+  height: 1px;
+}
+header button,
+p {
+  color: var(--muted);
+  font-weight: 400;
+}
+button.warn {
+  color: var(--amber);
+}
+</style>

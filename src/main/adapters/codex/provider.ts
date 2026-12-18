@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { quotaReports } from '../provider-quota'
 import { imageFile } from '../../../shared/sessions/native-context'
 import type { NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
 import type { Disposable } from '../../ports/disposable'
@@ -17,7 +18,13 @@ const id = v.parse(providerId, 'codex')
 type Emit = (event: NativeEvent) => void
 type Conversation = ReturnType<typeof conversation>
 
-function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: Emit, remove: () => void) {
+function conversation(
+  backend: Backend,
+  input: NativeOpen | NativeResume,
+  emit: Emit,
+  remove: () => void,
+  quota: (data: unknown) => void
+) {
   const { sessionId, cwd, accountId } = input
   let sequence = 'sequence' in input ? input.sequence : 0
   let threadId = 'threadId' in input ? input.threadId : undefined
@@ -28,6 +35,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
   let closed: Promise<void> | undefined
   const server = runtime(backend, accountId, (message) => {
     if (!message) void close('connection-lost')
+    else if (message.method === 'account/rateLimits/updated' && message.id === undefined) quota(message.params)
     else return active?.receive(message)
   })
 
@@ -185,6 +193,7 @@ function conversation(backend: Backend, input: NativeOpen | NativeResume, emit: 
 
 export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
   const conversations = new Map<SessionId, Conversation>()
+  const reports = quotaReports()
   let login = 0
   function cancel() {
     login++
@@ -192,12 +201,13 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
   }
   function disconnect() {
     cancel()
+    reports.clear()
     for (const entry of conversations.values()) void entry.close('closed')
   }
   async function open(input: NativeOpen | NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
     const key = input.sessionId
     if (conversations.has(key)) return { reason: 'busy' }
-    const entry = conversation(backend, input, emit, () => conversations.delete(key))
+    const entry = conversation(backend, input, emit, () => conversations.delete(key), reports.fromCodex)
     conversations.set(key, entry)
     const result = await entry.open()
     if ('reason' in result) void entry.close('closed')
@@ -210,6 +220,7 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
     async discover(key, query, known) {
       return conversations.get(key)?.discover(query, known) ?? { reason: 'connection-lost' }
     },
+    quota: reports.read,
     dispose: disconnect,
     inspectRuntime: () => inspectRuntime(backend),
     connection: () => status(backend),

@@ -32,6 +32,22 @@ export const environment: EnvironmentMessages = {
     forwardTitle: (shortcut: string) => `Forward (${shortcut})`
   },
   app: {
+    steps: {
+      settings: 'Load settings',
+      environment: 'Identify window',
+      recent: 'Load recent projects',
+      view: 'Load project view',
+      shells: 'Restore terminals',
+      sessions: 'Read sessions',
+      workspace: 'Restore workspace',
+      files: 'Read file tree',
+      waiting: 'Waiting',
+      running: 'In progress',
+      done: 'Done',
+      limited: 'Limited',
+      failed: 'Failed',
+      background: 'Continue in background'
+    },
     opening: 'Opening Minimap …',
     loadingProject: (name: string) => `Loading the project view for “${name}” …`
   },

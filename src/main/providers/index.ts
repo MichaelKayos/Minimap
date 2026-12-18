@@ -1,4 +1,6 @@
 import * as v from 'valibot'
+import type { AccountQuota } from '../ports/account-quota'
+import { createQuotaService } from './quota'
 export { createProviderPreferences, type ProviderPreferencesPort, type ResolveExecutable } from './preferences'
 export { createProviderPolicy, type ProviderPolicy } from './policy'
 import { nativeCapabilities, permittedNativeProfiles } from '../../shared/sessions/native-provider'
@@ -60,7 +62,10 @@ async function bounded(read: () => Promise<ProviderOffer>): Promise<ProviderOffe
   }
 }
 
-export function createProviderRegistry(active: (id: string) => boolean = () => true) {
+export function createProviderRegistry(
+  active: (id: string) => boolean = () => true,
+  sources: readonly AccountQuota[] = []
+) {
   const instances = new Map<ProviderTarget['instanceId'], ProviderInstance>()
   function register(instance: ProviderInstance) {
     const parsed = v.safeParse(instanceId, instance.instanceId)
@@ -103,7 +108,13 @@ export function createProviderRegistry(active: (id: string) => boolean = () => t
   function agents() {
     return [...instances.keys()].flatMap((id) => agent(id, 'existing') ?? [])
   }
-  return { register, targets, offer, resolve, agent, agents }
+  const quota = createQuotaService(
+    sources,
+    active,
+    () => targets().map((t) => t.instanceId),
+    (id) => resolve(id)?.native?.quota?.() ?? []
+  )
+  return { register, targets, offer, resolve, agent, agents, quota }
 }
 export type ProviderRegistry = ReturnType<typeof createProviderRegistry>
 export { readOnlyReply, type ReplyPorts } from './read-only-reply'

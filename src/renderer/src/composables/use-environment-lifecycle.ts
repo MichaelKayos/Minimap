@@ -1,4 +1,4 @@
-import { onMounted } from 'vue'
+import { useProjectStart } from './use-project-start'
 import { useDragStore } from '../stores/drag'
 import { useNewSessionStore } from '../stores/new-session'
 import { useShellsStore } from '../stores/shells'
@@ -16,7 +16,7 @@ import { useWorkspaceSwitcherKey } from './use-workspace-switcher'
  * Tasten am Fenster, das Ende von Epic, Umschalter und Ziehen mit der Umgebung, die Shells vom
  * Neuladen und der Weg von „Neue Session“. In dieser Reihenfolge, wie zuvor in der Komponente.
  */
-export function useEnvironmentLifecycle(path: () => string): void {
+export function useEnvironmentLifecycle(path: () => string) {
   const shells = useShellsStore()
   const navigation = useWorkflowNavigationStore()
   const workspaceSwitcher = useWorkspaceSwitcherStore()
@@ -35,8 +35,8 @@ export function useEnvironmentLifecycle(path: () => string): void {
     dragEnded: () => drag.fileDragEnded()
   })
 
-  // Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
-  onMounted(() => void shells.restore())
+  const startup = useProjectStart(async () => !!(await shells.restore()))
   // Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
   useNewSessionStore().onQuickStart(useQuickStartHere())
+  return startup
 }

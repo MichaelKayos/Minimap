@@ -7,6 +7,7 @@ export interface OutputHooks {
   profile: NativeProfile
   shell?: boolean
   initialized(): void
+  quota?(data: unknown): void
   control(data: unknown): void
   activity(item: Tool): void
   usage?(value: { used: number; limit: number } | null): void

@@ -32,6 +32,7 @@ export const useSettingsStore = defineStore('settings', () => {
    */
   const pending = new Map<FolderKey, Record<string, unknown>>()
   let loading = false
+  let initial = Promise.resolve(false)
 
   function take(change: SettingChange): void {
     known.add(change.key)
@@ -42,13 +43,17 @@ export const useSettingsStore = defineStore('settings', () => {
   const follow = followOnce(() => {
     const stop = api.settings.onChanged(take)
     loading = true
-    api.settings
+    initial = api.settings
       .all()
       .then((stored) => {
         const now = values.value
         values.value = { ...stored, ...Object.fromEntries([...known].map((key) => [key, now[key]])) }
+        return true
       })
-      .catch((error: unknown) => reportError('Einstellungen lesen', error))
+      .catch((error: unknown) => {
+        reportError('Einstellungen lesen', error)
+        return false
+      })
       .finally(writePending)
     return [stop]
   })
@@ -90,5 +95,5 @@ export const useSettingsStore = defineStore('settings', () => {
     api.app.setLanguage(value)
   }
 
-  return { values, follow, set, setEntry, setLanguage }
+  return { values, initialRead: () => initial, follow, set, setEntry, setLanguage }
 })

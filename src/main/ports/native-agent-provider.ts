@@ -22,6 +22,7 @@ type Acknowledgement = Promise<NativeReply<true>>
 
 /** Pro Gespräch genau eine Quelle. Erst das bestätigte Ereignis beendet einen Lauf. */
 export interface NativeAgentProvider {
+  quota?(): import('../../shared/provider-quota').QuotaWindow[]
   /** Ausschließlich über eine vorhandene Verbindung im isolierten Profil. */
   discover?(sessionId: SessionId, query: HistoryQuery, known: ReadonlySet<string>): Promise<NativeReply<HistoryPage>>
   readonly id: NativeSnapshot['providerId']

@@ -2,7 +2,9 @@
 import { computed, defineAsyncComponent, onMounted, shallowRef } from 'vue'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
 import BackgroundStatus from './components/sessions/BackgroundStatus.vue'
-import LoadingNotice from './components/ui/LoadingNotice.vue'
+import StartupChecklist from './components/frame/StartupChecklist.vue'
+import { useProjectStartStore } from './stores/project-start'
+import { useWindowStart } from './composables/use-window-start'
 import EnvironmentLoading from './components/frame/EnvironmentLoading.vue'
 import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
@@ -25,9 +27,16 @@ import { questionMarkOpens } from './util/typing-target'
 // Die Umgebung lädt nach (performance/04): Sie bringt xterm.js mit, rund 1 MB. Die Startseite bleibt im Einstieg,
 // ein eigener Teil kostete beim Start rund 70 ms (performance/04, Nachmessung, Paket 6.18).
 const GitRequirement = defineAsyncComponent(() => import('./components/setup/GitRequirement.vue'))
+const project = useProjectStartStore()
 const EnvironmentView = defineAsyncComponent({
-  loader: () => import('./components/frame/EnvironmentView.vue'),
+  loader: () => {
+    project.begin('view')
+    return import('./components/frame/EnvironmentView.vue')
+  },
   loadingComponent: EnvironmentLoading,
+  onError(_error, retry) {
+    project.unavailable(retry)
+  },
   delay: 0
 })
 // Die Suche erst beim ersten Öffnen (Budget des Einstiegs).
@@ -75,10 +84,10 @@ const searchTab = computed(() => (dialogs.open?.kind === 'app-search' ? dialogs.
 
 // Das erste Bild nach dem Einhängen: User Timing für Traces und der Zeitpunkt für die Zeile `start` (performance/03).
 const startReport = useStartReportStore()
-onMounted(async () => {
+onMounted(() => {
   measureStartup('minimap.start.first-paint', () => startReport.markFirstPaint())
-  await environments.load()
 })
+const { rows, retry } = useWindowStart()
 </script>
 
 <template>
@@ -89,9 +98,9 @@ onMounted(async () => {
     <GitRequirement v-if="view !== 'loading'" :key="environment?.path ?? 'start'" :project="!!environment" />
     <!-- `lined`: die eine Linie unter der Titelzeile, in jeder Ansicht über die ganze Breite (app-rahmen/67). -->
     <div class="app-view lined" :class="{ fixed: view === 'environment' }">
-      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app.opening" />
+      <StartupChecklist v-if="view === 'loading'" :label="t.environment.app.opening" :rows="rows" :retry="retry" />
       <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
-      <StartPage v-else />
+      <StartPage v-else :initial-steps="rows" />
     </div>
   </div>
   <BackgroundStatus />

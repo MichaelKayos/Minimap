@@ -93,6 +93,7 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
       policy: null
     }
   }))
+  fake.answer(contract.providers.quotaIds, () => [])
   fake.answer(contract.providers.targets, () => [targets.background, targets.chat, targets.gemini])
   fake.answer(contract.providers.offer, (target) => ({
     value: {

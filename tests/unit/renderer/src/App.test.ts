@@ -70,11 +70,11 @@ describe('App', () => {
         }
       }
     })
-    // Davor nur der ruhige Ladeindikator.
-    expect(wrapper.get('.checking').text()).toContain(de.environment.app.opening)
+    // Die Schrittliste bleibt sichtbar, bis das Fenster zugeordnet ist.
+    expect(wrapper.get('.startup-checklist').text()).toContain(de.environment.app.opening)
     expect(wrapper.find('.background-status').exists()).toBe(false)
     await flushPromises()
-    expect(wrapper.find('.checking').exists()).toBe(false)
+    expect(wrapper.find('.startup-checklist').exists()).toBe(false)
     expect(wrapper.get('.environment-view').text()).toBe('Nordlicht')
   })
 
@@ -172,8 +172,9 @@ describe('App', () => {
       }
     })
     const bar = () => loading.wrapper.get('.app-frame > header.title-bar')
-    expect(loading.wrapper.find('.checking').exists()).toBe(true)
+    expect(loading.wrapper.find('.startup-checklist').exists()).toBe(true)
     expect(bar().find('.folder-switcher').exists()).toBe(false)
+    await flushPromises()
     release(folder)
     await flushPromises()
     expect(bar().get('.folder-switcher .name').text()).toBe('Nordlicht')

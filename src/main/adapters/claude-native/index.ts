@@ -19,6 +19,7 @@ import { claudeTurnSettings } from '../claude-provider/turn-settings'
 import { inspectClaude, probeClaude, type ClaudeRuntime } from './protocol'
 import { checkAccess, type Print } from './access'
 import { readOutput } from './output'
+import { quotaReports } from '../provider-quota'
 import { decisions } from './decisions'
 import { capabilities, printArgs, promptText } from './request'
 import { projectSkills, type SkillFiles } from './project-skills'
@@ -82,6 +83,7 @@ async function run(
   active: NonNullable<Session['active']>,
   stdin: string,
   accept: () => void,
+  quota: (data: unknown) => void,
   owners?: CheckoutOwners
 ) {
   const { input, answers, stop } = active
@@ -111,6 +113,7 @@ async function run(
         sequence: ++session.state.sequence
       })
     },
+    quota,
     usage(usage) {
       session.emit({ kind: 'context-usage', usage, runId, sessionId, sequence: ++session.state.sequence })
     },
@@ -152,6 +155,7 @@ export function nativeClaudeProvider(
   owners?: CheckoutOwners
 ): NativeAgentProvider & Disposable {
   const print = platform.printClaude?.bind(platform)
+  const reports = quotaReports()
   const sessions = new Map<SessionId, Session>()
   const lifetime = new AbortController()
   const signal = lifetime.signal
@@ -205,7 +209,7 @@ export function nativeClaudeProvider(
     const active = { input, stop, answers, done: Promise.resolve() }
     session.active = active
     active.done = Promise.resolve()
-      .then(() => run(print, session, active, stdin, accept, owners))
+      .then(() => run(print, session, active, stdin, accept, reports.fromClaude, owners))
       .catch(() => ({ kind: 'connection-lost' }) as const)
       .then((outcome) => {
         session.active = undefined
@@ -277,6 +281,7 @@ export function nativeClaudeProvider(
   }
   return {
     id,
+    quota: reports.read,
     inspectRuntime,
     connection,
     open,

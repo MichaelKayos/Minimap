@@ -29,6 +29,21 @@ function startFailure(stdout: { mock: { calls: unknown[][] } }): unknown {
 }
 
 describe('compose', () => {
+  it('fragt Kontingente nach den Einstellungen ohne Chat ab und lässt den Fensterstart weiterlaufen', async () => {
+    const { shell } = fakeShell()
+    const read = vi.fn(async () => [])
+    const composed = compose(
+      { ...parts(), accountQuotas: () => [{ id: 'antigravity', installed: async () => true, read }] },
+      shell
+    )
+    try {
+      await settle()
+      expect(started.order).toContain('fenster.start')
+      expect(read).toHaveBeenCalledTimes(1)
+    } finally {
+      composed.dispose()
+    }
+  })
   it('startet in fester Reihenfolge: erst die Instanz, dann Ordner und Ereignisse, nach „bereit“ Rechte, Routen, Menü und Fenster', async () => {
     const { shell } = fakeShell()
 

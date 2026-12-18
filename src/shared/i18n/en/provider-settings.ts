@@ -1,4 +1,20 @@
 export const providerSettings = {
+  quotaPanel: {
+    title: 'Quota',
+    refresh: 'Refresh',
+    unknown: 'No account data available',
+    loading: 'Checking account…',
+    account: 'CLI account',
+    chat: 'Last chat report',
+    antigravity: 'Antigravity',
+    failed: 'Quota unavailable',
+    weekly: 'Weekly',
+    hours: (n: number) => `${n} hours`,
+    minutes: (n: number) => `${n} min`,
+    used: (value: string) => `${value} used`,
+    reset: (time: string) => `Resets ${time}`,
+    reported: (time: string) => `Reported ${time}`
+  },
   stale: 'Settings changed in another window. Reload to see the current rules; your changes here will be discarded.',
   title: 'Providers',
   worktreeUnavailable:

@@ -178,6 +178,24 @@ Der Hauptprozess prüft den Modelltext in `studio/ideation.ts`. Die Skriptprüfu
 
 Für [agents-actors-and-personas/29](../.scratch/agents-actors-and-personas/issues/29-research-pool.md) liest und ergänzt der Hauptprozess über `src/main/studio/research-pool.ts` eine Sammlung pro Umgebung in `APP_FILES.researchPool`. Die Route vergleicht den erwarteten Ordner mit der Umgebung des sendenden Fensters. Der Store verwirft veraltete Antworten beim Wechsel. Nur eine fehlende Datei beginnt als leere Sammlung. Der AppData-Port prüft beim Schreiben mit `onCorrupt: 'preserve'` erneut, ob die Datei lesbar ist. Fremde Änderungen werden nicht ersetzt. Im Unterschied zur optionalen KI-Analyse eines Ideenentwurfs hat dieser Weg keinen Modellzugriff.
 
+## Ladeschritte je Fenster
+
+Nach dem Einhängen der Oberfläche wartet `useWindowStart` auf die erste Antwort des Einstellungsstores und fragt dann die Umgebung des Fensters ab. Die Startseite lädt die zuletzt geöffneten Umgebungen. Bei einem Fehler in der Fensterzuordnung lässt sich nur dieser Schritt erneut versuchen. Fehlen Einstellungen, arbeitet die Oberfläche mit den Vorgaben weiter.
+
+Im Projekt beginnt die Liste beim Laden von `EnvironmentView`. Danach holt `useProjectStart` die Terminals des Fensters, wartet auf beide Sessionlisten, stellt den Arbeitsbereich wieder her und liest den Dateibaum. Die dauerhaften Anmeldungen gehören zum Scope der Ansicht. Ein ausgefallener Teilschritt erscheint als eingeschränkt. „Im Hintergrund weiterladen“ gibt die Oberfläche frei und startet die übrigen Anmeldungen in derselben Reihenfolge, ohne weiter auf die Antworten zu warten. Die Anbieterprüfung und Kontingente laufen unabhängig davon.
+
+`StartupChecklist` zeigt den Stand von `loadPlan`. Die fertigen Schritte stehen in der User-Timing-Spur des Fensters unter `minimap.start.<Schritt>` mit Dauer und Ergebnis in `detail.state`. Die Namen enthalten keine Projektpfade. Die Messung beginnt in der Oberfläche und erfasst daher keine Zeit vor dem Laden des Renderers.
+
+## Kontingente der Anbieter
+
+Die gemeinsame Startprüfung der Anbieter ruft nach dem Laden der Einstellungen `providers.quota.start()` auf. Die Abfragen laufen je Anbieter unabhängig. Der Dienst in [providers/quota.ts](../src/main/providers/quota.ts) teilt laufende Abfragen zwischen Fenstern, hält Ergebnisse fünf Minuten im Speicher und verwirft zurückgesetzte Zeitfenster. Eine leere Antwort gilt eine Minute. Beim Beenden bricht der Dienst laufende Abfragen ab.
+
+Die [Adapter](../src/main/adapters/quota/index.ts) fragen das jeweils angemeldete CLI-Konto ab. Claude Code erhält ausschließlich die SDK-Steueranfrage `get_usage`, Codex die App-Server-Anfrage `account/rateLimits/read` und Antigravity den Befehl `agy usage --json`. Das CLI-Konto kann vom nativen Chatkonto abweichen. Fehlen Kontowerte, zeigt Minimap verfügbare Chatmeldungen mit eigener Quellenangabe. Die Werte werden nie miteinander verrechnet.
+
+Für einen weiteren Anbieter den Port [AccountQuota](../src/main/ports/account-quota.ts) implementieren und in `accountQuotas` registrieren. Die ID entspricht der Anbieterinstanz. Reine Kontingentquellen wie Antigravity melden über `installed`, ob sie vorhanden sind. Sie erzeugen kein Startziel. Der Adapter prüft Fremddaten und liefert je Zeitfenster den verbrauchten Anteil in Prozent, die Dauer in Minuten und Zeitstempel in Millisekunden. Modellgruppen dürfen gleich lange Zeitfenster haben.
+
+Über `providers.quotaIds` erhält die Oberfläche die aktiven IDs. `useProviderQuota` fragt die Werte parallel mit `providers.quota` ab. So kann die Statusleiste jeden Wert anzeigen, sobald er vorliegt. „Aktualisieren“ fordert neue Kontowerte an. Innerhalb von zwei Sekunden teilen sich auch manuelle Abfragen dasselbe Ergebnis.
+
 ## Fehler und Ergebnisse
 
 Das Muster (Paket 2.12, architecture/96): Ein Ergebnis trägt den Wert (Aktionen: `{ ok: true, … }`) oder einen `reason` aus einer geschlossenen Menge von Zeichenketten (Ports: `Refused<R>`; Aktionen an Sessions: `{ ok: false, failure }`), nie einen freien Text. Eine Ausnahme ist nur für das, was nicht vorkommen darf (`Failed` bis zu `ipcError`). Neue Stellen folgen dem Muster, vorhandene bei Berührung; die alten `*Result`-Formen (siehe unten) werden nicht auf einen Schlag umgebaut.

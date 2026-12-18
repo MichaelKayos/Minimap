@@ -19,6 +19,7 @@ import { claudeCli } from '../adapters/claude-cli'
 import { claudeProvider, claudeTurnSettings } from '../adapters/claude-provider'
 import { geminiProvider } from '../adapters/gemini-provider'
 import { nativeClaudeProvider } from '../adapters/claude-native'
+import { accountQuotas } from '../adapters/quota'
 import { nativeInventory } from '../adapters/node-files/native-inventory'
 import { nativeExtensions } from '../adapters/extensions'
 import { codexProvider } from '../adapters/electron/codex-provider'
@@ -79,6 +80,9 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     fixedLanguage: () => envValue(process.env, 'MINIMAP_LANGUAGE'),
     resolveCodex: executable,
     ...directTerminalOn(platform, executable),
+    ...(host === systemPlatform && {
+      accountQuotas: (configured: () => string | undefined) => accountQuotas(platform, configured)
+    }),
     imageNetwork,
     files: environmentFiles,
     browserHost: (log, consoleLine) =>

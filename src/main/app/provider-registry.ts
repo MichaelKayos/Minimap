@@ -77,10 +77,11 @@ export function appProviders(
   status: () => ClaudeStatus,
   active?: (id: string) => boolean,
   direct?: NonNullable<ProviderInstance['terminal']>,
-  backgroundChat?: NativeAgentProvider
+  backgroundChat?: NativeAgentProvider,
+  sources?: readonly import('../ports/account-quota').AccountQuota[]
 ) {
   if (backgroundChat && backgroundChat.id !== agent.id) throw new Error(messages().failures.providerRegistry.invalid)
-  const providers = createProviderRegistry(active)
+  const providers = createProviderRegistry(active, sources)
   const background = providers.register({
     instanceId: agent.id,
     ...(backgroundChat && { native: backgroundChat }),
@@ -156,8 +157,10 @@ export function composeProviders(
     status,
     preferences.active,
     parts.directTerminal?.(preferences.codexTerminal),
-    parts.native.claude && own(parts.native.claude(owners))
+    parts.native.claude && own(parts.native.claude(owners)),
+    parts.accountQuotas?.(() => preferences.codexTerminal().file)
   )
+  own(providers.quota)
   const agentProvider = backgroundProvider(providers, background.id)
   registerAdditional(providers, configuredProviders)
   const ownership = createSessionOwnership()
@@ -221,6 +224,7 @@ export function composeStartupStatus(parts: {
     start() {
       claudeStatus.start()
       providersStatus.start()
+      void providers.quota.start()
     }
   }
 }

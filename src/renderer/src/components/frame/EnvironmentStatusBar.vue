@@ -14,6 +14,7 @@ import { useGitBarStore } from '../../stores/git-bar'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
 import AppIcon from '../ui/AppIcon.vue'
+import ProviderQuota from './ProviderQuota.vue'
 
 defineProps<{ path: string }>()
 
@@ -68,6 +69,7 @@ onBeforeUnmount(() => {
       </span>
     </button>
     <span v-if="delivery.snapshot.settings.paused" class="inbox-paused">{{ t.inbox.delivery.settings.paused }}</span>
+    <ProviderQuota />
   </footer>
 </template>
 

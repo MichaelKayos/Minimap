@@ -24,6 +24,14 @@ export function routeProviders(
     if (root && preferences) return { root, preferences }
   }
   return router.area(providers, {
+    quotaIds: (_, page) => (rootOf(page) ? registry.quota.ids() : []),
+    quota: async ({ instanceId, force }, page) => {
+      const root = rootOf(page)
+      const empty = { instanceId, source: 'unavailable' as const, windows: [] }
+      if (!root) return empty
+      const result = await registry.quota.read(instanceId, force)
+      return root === rootOf(page) ? result : empty
+    },
     preferences: (_, page) => {
       const settings = settingsFor(page)
       return settings ? settings.preferences.get(settings.root) : unavailable
