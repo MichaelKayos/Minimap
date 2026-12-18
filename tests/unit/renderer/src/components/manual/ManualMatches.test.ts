@@ -12,7 +12,7 @@ vi.mock('@src/renderer/src/manual/bundle', () => ({
       files: {
         en: {
           title: 'Anfang',
-          markdown: '# Anfang\n\n## Start\n\n**Test**\n\n## Prüfkriterium\n\n[Test](ziel.md)',
+          markdown: '# Anfang\n\n## Start\n\nTriage **Test**\n\n## Prüfkriterium\n\n[Test](ziel.md)',
           links: { 'ziel.md': 'second' },
           images: {}
         }
@@ -21,7 +21,7 @@ vi.mock('@src/renderer/src/manual/bundle', () => ({
     {
       id: 'second',
       type: 'reference',
-      files: { en: { title: 'Ziel', markdown: '# Ziel\n\nKeine Fundstelle', links: {}, images: {} } }
+      files: { en: { title: 'Ziel', markdown: '# Ziel\n\n## Triage', links: {}, images: {} } }
     }
   ]
 }))
@@ -102,4 +102,37 @@ it('zählt im Handbuch auch Treffer jenseits der Vorschaugrenze', () => {
   const article = document.createElement('article')
   article.textContent = 'a'.repeat(2001)
   expect(manualHits(article, 'a')).toHaveLength(2001)
+})
+
+it('öffnet Artikellinks oben, aber springt aus der Trefferliste und bei neuer Suche zur Fundstelle', async () => {
+  const { reader, input, paper } = await setup()
+  vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(0, 200 - paper.scrollTop, 20, 20)
+  )
+  await input.setValue('Triage')
+  await vi.waitFor(() => expect(reader.findAll('.results button')).toHaveLength(2))
+  expect(paper.scrollTop).toBe(182)
+  await reader.get('article a').trigger('click')
+  await vi.waitFor(() => expect(reader.get('article h2').text()).toBe('Triage'))
+  expect(reader.get('.manual-matches [role="status"]').text()).toBe('1 von 1')
+  expect(paper.scrollTop).toBe(0)
+  await input.trigger('keydown', { key: 'Enter' })
+  expect(paper.scrollTop).toBe(182)
+  paper.scrollTop = 0
+  await reader.get('.results button[aria-current]').trigger('click')
+  await vi.waitFor(() => expect(paper.scrollTop).toBe(182))
+  paper.scrollTop = 0
+  await input.setValue('')
+  await input.setValue('Triage')
+  expect(paper.scrollTop).toBe(182)
+})
+it('behält Escape beim Leeren der Suche und im Artikel im Handbuch', async () => {
+  const { reader, input } = await setup()
+  const outside = vi.fn()
+  reader.element.parentElement!.addEventListener('keydown', outside)
+  await input.setValue('Triage')
+  await input.trigger('keydown', { key: 'Escape' })
+  expect(input.element.value).toBe('')
+  await reader.get('.paper').trigger('keydown', { key: 'Escape' })
+  expect(outside).not.toHaveBeenCalled()
 })

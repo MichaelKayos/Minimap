@@ -22,6 +22,11 @@ const groups = computed(() =>
 )
 const query = ref('')
 const term = computed(() => query.value.trim())
+// Bei einem Artikellink bleibt die Suche aktiv, aber der Artikel öffnet sich am Anfang.
+const jumpOnOpen = ref(true)
+watch(term, () => {
+  jumpOnOpen.value = true
+})
 const sidebar = ref(true)
 const narrow = ref(false)
 const scroll = useTemplateRef('scroll')
@@ -52,7 +57,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => screen?.removeEventListener('change', resize))
 
-async function select(id?: string) {
+async function select(id?: string, origin: 'link' | 'navigation' = 'navigation') {
+  jumpOnOpen.value = origin !== 'link'
   if (!id) query.value = ''
   manual.select(id)
   if (page.value) catalogPanel.value?.expand(page.value.type)
@@ -60,7 +66,7 @@ async function select(id?: string) {
   await nextTick()
   if (scroll.value) {
     scroll.value.scrollTop = 0
-    matches.value?.first()
+    if (jumpOnOpen.value) matches.value?.first()
     scroll.value.focus({ preventScroll: true })
   }
 }
@@ -76,7 +82,7 @@ async function toggleSidebar() {
 }
 </script>
 <template>
-  <div class="manual" @keydown.esc="dismiss">
+  <div class="manual" @keydown.esc.stop="dismiss">
     <button
       v-if="sidebar && narrow"
       type="button"
@@ -119,6 +125,7 @@ async function toggleSidebar() {
           :paper="scroll"
           :article="article"
           :term="term"
+          :jump-on-open="jumpOnOpen"
           @reveal="outline?.update()"
         />
         <button
@@ -134,7 +141,7 @@ async function toggleSidebar() {
         </button>
       </header>
       <main ref="scroll" tabindex="-1" class="paper" :aria-label="page?.title ?? t.sidebar.ribbon.manual">
-        <ManualArticle v-if="page" :page="page" @select="select" @ready="article = $event" />
+        <ManualArticle v-if="page" :page="page" @select="select($event, 'link')" @ready="article = $event" />
         <ManualOverview v-else :groups="groups" @select="select" />
       </main>
       <ManualOutline v-if="article && scroll" ref="outline" :paper="scroll" :article="article" />

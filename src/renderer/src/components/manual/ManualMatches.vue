@@ -5,7 +5,7 @@ import { manualHits, revealHit } from '../../manual/search'
 import { highlightMatches } from '../../preview/search-highlights'
 import AppIcon from '../ui/AppIcon.vue'
 
-const props = defineProps<{ article: HTMLElement; paper: HTMLElement; term: string }>()
+const props = defineProps<{ article: HTMLElement; paper: HTMLElement; term: string; jumpOnOpen: boolean }>()
 const emit = defineEmits<{ reveal: [] }>()
 const t = useMessages()
 const hits = computed(() => manualHits(props.article, props.term))
@@ -29,7 +29,7 @@ function step(delta: number) {
   show()
   return true
 }
-watch(hits, first, { immediate: true, flush: 'post' })
+watch(hits, first, { immediate: props.jumpOnOpen, flush: 'post' })
 watch(
   current,
   (hit, _, cleanup) => {
