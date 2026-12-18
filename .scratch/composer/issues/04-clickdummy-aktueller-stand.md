@@ -14,3 +14,5 @@
 - [ ] Der README nennt, was echt und was Beispieldaten ist, und die Hash-Links.
 
 ## Comments
+
+18.12.2026 · [Clickdummy „Aktueller Stand“](../prototype/aktueller-stand/README.md): echte `NativeChat` und `InboxView` mit Beispieldaten, neun Zustände, drei Randfälle und Lastdaten. Im Browser durchgeklickt: Senden mit gestreamter Antwort in `#antwort`, Weiterstreamen in `#laeuft`, Senden mit Antwort des Agenten in `#inbox`, `#entwurf&seitenleiste&lange-namen`. Die übrigen Zustände nur in Bildern bei 1280, 1030 und 700 px geprüft. Auffällig im heutigen Stand: Eine volle Warteschlange (`#warteschlange&last`) drückt den Verlauf weit nach oben; die Überschrift „Inbox“ trägt beim Öffnen einen Fokusrahmen.
