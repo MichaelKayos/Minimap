@@ -42,9 +42,13 @@ function properties(head: Frontmatter, title: string, options: HeaderOptions): s
 }
 
 /** Nur eine H1 auf oberster Ebene ist ein Titel. Eine spätere bleibt an ihrem Platz. */
-export function documentHeader(tokens: Token[], head: Frontmatter | undefined, options: HeaderOptions) {
+export function documentTitle(tokens: Token[]) {
   const first = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1' && token.level === 0)
-  const title = first < 0 ? '' : prose(tokens[first + 1]!).trim()
+  return { first, title: first < 0 ? '' : prose(tokens[first + 1]!).trim() }
+}
+
+export function documentHeader(tokens: Token[], head: Frontmatter | undefined, options: HeaderOptions) {
+  const { first, title } = documentTitle(tokens)
   if (first >= 0) tokens[first]!.attrSet('data-document-title', '')
   const stats = readingStats(tokens, options.texts)
   const html = stats + (head ? properties(head, title, options) : '')

@@ -61,3 +61,10 @@ it('stoppt bei einem Ziel außerhalb des Manifests', () => {
   write('start.md', '# Start\n\n[Extra](extra.md)')
   expect(() => readManual(root)).toThrow(/start.md.*extra.md/)
 })
+
+it('liest den sichtbaren Titel der ersten H1 außerhalb von Zitaten', () => {
+  write('start.md', '> # Zitat\n\n# **Start** mit `Code` und [Link](start.md)\n\n# Ende')
+  expect(readManual(root)[0]?.files.en.title).toBe('Start mit Code und Link')
+  write('start.md', '> # Nur ein Zitat')
+  expect(() => readManual(root)).toThrow(/H1/)
+})

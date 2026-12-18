@@ -32,7 +32,7 @@ watch(
     })
     const body = await renderManualPage(page)
     if (stale) return
-    if (page.fallback) body.querySelector('h1')?.after(notice)
+    if (page.fallback) body.querySelector('h1[data-document-title]')?.after(notice)
     root.replaceChildren(...body.childNodes)
     emit('ready', root)
   },

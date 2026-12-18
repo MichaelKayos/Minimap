@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 import MarkdownIt, { type Token } from 'markdown-it'
 import * as v from 'valibot'
 import { containsPath, pathPlatformFor } from '../../src/shared/path-containment'
+import { documentTitle } from '../../src/renderer/src/preview/document-header'
 import type { ManualArticle, ManualFile } from '../../src/renderer/src/manual/bundle'
 
 const pathSchema = v.pipe(v.string(), v.nonEmpty(), v.regex(/\.md$/i))
@@ -55,12 +56,6 @@ function referencedPath(root: string, source: string, url: string) {
   }
 }
 
-function titleOf(tokens: Token[], source: string) {
-  const index = tokens.findIndex((t) => t.type === 'heading_open' && t.tag === 'h1')
-  const title = index < 0 ? '' : tokens[index + 1]?.content.trim()
-  return title || fail(source, 'Erste H1 fehlt oder ist leer')
-}
-
 function localLink(token: Token) {
   const href = token.attrGet('href')
   return token.type === 'link_open' && href && !/^(?:https?:|mailto:|#)/i.test(href) ? href : undefined
@@ -84,7 +79,7 @@ function readPage(root: string, source: string, ids: Map<string, string>): Manua
     }
   }
   return {
-    title: titleOf(tokens, source),
+    title: documentTitle(tokens).title || fail(source, 'Erste H1 fehlt oder ist leer'),
     markdown,
     links: Object.fromEntries(links),
     images: Object.fromEntries(images)

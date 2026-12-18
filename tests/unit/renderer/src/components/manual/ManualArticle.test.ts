@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
+import ManualArticle from '@src/renderer/src/components/manual/ManualArticle.vue'
 import ManualReader from '@src/renderer/src/components/manual/ManualReader.vue'
 import { useManualStore } from '@src/renderer/src/stores/manual'
 import { renderManualPage } from '@src/renderer/src/manual/render'
@@ -49,4 +50,23 @@ it('lässt fremde Bilder, HTML und nicht im Manifest enthaltene Dateiziele inakt
   const normal = await renderMarkdownFile('![Bild](../images/move.gif) [Link](first.md)', 'de')
   expect(normal.html).toContain('data-image-source="../images/move.gif"')
   expect(normal.html).not.toContain('href=')
+})
+
+it('setzt den Sprachhinweis am Dokumenttitel und nicht in eine zitierte Überschrift', async () => {
+  const { wrapper } = mountWithApp(ManualArticle, {
+    props: {
+      page: {
+        id: 'test',
+        title: 'Start',
+        markdown: '> # Quote\n\n# **Start**',
+        language: 'en',
+        type: 'reference',
+        links: {},
+        images: {},
+        fallback: true
+      }
+    }
+  })
+  await vi.waitFor(() => expect(wrapper.find('h1[data-document-title] + .fallback').exists()).toBe(true))
+  expect(wrapper.find('blockquote .fallback').exists()).toBe(false)
 })
