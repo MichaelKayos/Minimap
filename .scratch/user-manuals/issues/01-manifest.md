@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 01: Handbuch aus dem Manifest bauen
 
 **What to build:** Der Build prüft das Manifest und liefert die ausgewählten Artikel und Medien mit der App aus.
@@ -21,3 +25,5 @@ Grundlage sind das Manifest in der Spezifikation und das Beispiel im Clickdummy.
 - [ ] Automatisierte Tests prüfen gültige und fehlerhafte Beispieldaten einschließlich fehlender optionaler Übersetzung. Ein kleiner gültiger Artikel ermöglicht den Build vor der vollständigen Redaktion.
 
 ## Comments
+
+- eb1afcba6, gebaut in Welle 1, Prüfung am Ende.
