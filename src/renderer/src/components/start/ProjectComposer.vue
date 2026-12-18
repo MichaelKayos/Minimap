@@ -61,6 +61,9 @@ function options() {
     worktree: folder.value?.worktree ?? NO_WORKTREE
   })
 }
+function canReveal() {
+  return active && !dialogs.open && !dialogs.question
+}
 async function submit(prompt: string) {
   if (starting.value) return
   const agent = folder.value
@@ -75,7 +78,7 @@ async function submit(prompt: string) {
     if (!session) return
     void providers.remember(selectedTarget)
     attempt.value++
-    if (active && !dialogs.open && !dialogs.question) sessions.showAgent(session)
+    if (canReveal()) sessions.showAgent(session)
   } finally {
     drafts.pending.delete(path)
   }

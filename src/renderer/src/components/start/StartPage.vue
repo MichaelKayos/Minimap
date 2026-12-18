@@ -118,6 +118,23 @@ const {
   () => environments.value,
   () => busy.value
 )
+const draftLocked = computed(() => busy.value || transferring.value)
+const draftNote = computed(() => (problem.value ? t.value.start[problem.value] : t.value.start.draftHint))
+const cardOpening = computed(() => (transferring.value ? '' : opening.value))
+const destinations = computed(() => {
+  const options = (cards.value ?? []).map((card) => ({
+    path: card.environment.path,
+    label: optionLabel(card),
+    missing: !!card.environment.missing
+  }))
+  if (destination.value && !project.value)
+    options.unshift({
+      path: destination.value,
+      label: destination.value + ' · ' + t.value.start.missing,
+      missing: true
+    })
+  return options
+})
 onMounted(() => {
   unsubscribe.push(
     api.sessions.onOverviewsChanged(receiveOverviews),
@@ -176,23 +193,15 @@ function moveFocus(event: KeyboardEvent): void {
       <p class="intro">{{ t.start.intro }}</p>
     </header>
 
-    <SessionComposer class="draft" :project="target" choose-on-submit :busy="busy || transferring" @start="transfer">
-      <select class="button" v-model="destination" :aria-label="t.start.draftProject" :disabled="busy || transferring">
+    <SessionComposer class="draft" :project="target" choose-on-submit :busy="draftLocked" @start="transfer">
+      <select class="button" v-model="destination" :aria-label="t.start.draftProject" :disabled="draftLocked">
         <option value="">{{ t.start.chooseProject }}</option>
-        <option v-if="destination && !project" :value="destination" disabled>
-          {{ destination }} · {{ t.start.missing }}
-        </option>
-        <option
-          v-for="card in cards"
-          :key="card.environment.path"
-          :value="card.environment.path"
-          :disabled="card.environment.missing"
-        >
-          {{ optionLabel(card) }}
+        <option v-for="option in destinations" :key="option.path" :value="option.path" :disabled="option.missing">
+          {{ option.label }}
         </option>
       </select>
     </SessionComposer>
-    <p class="draft-note" role="status">{{ problem ? t.start[problem] : t.start.draftHint }}</p>
+    <p class="draft-note" role="status">{{ draftNote }}</p>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
     <StartNotices
@@ -239,7 +248,7 @@ function moveFocus(event: KeyboardEvent): void {
         :key="environment.path"
         :environment="environment"
         :overview="overview"
-        :opening="transferring ? '' : opening"
+        :opening="cardOpening"
         @open="openRecent(environment.path)"
         @forget="forget(environment, index)"
       />

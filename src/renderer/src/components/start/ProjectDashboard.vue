@@ -111,7 +111,7 @@ function openGit() {
       <div class="columns">
         <section>
           <h2>
-            <MessagesSquare />{{ areas.sessions }}<small v-if="project.sessions">{{ project.sessions.length }}</small>
+            <MessagesSquare />{{ areas.sessions }}<small>{{ project.sessions?.length }}</small>
             <button type="button" class="push" @click="actions.allSessions()">
               {{ t.sidebar.nav.allSessions }}<ChevronRight />
             </button>
@@ -131,7 +131,7 @@ function openGit() {
         </section>
         <section>
           <h2>
-            <CheckCheck />{{ words.review }}<small v-if="project.reviews">{{ project.reviews.length }}</small>
+            <CheckCheck />{{ words.review }}<small>{{ project.reviews?.length }}</small>
             <button v-if="canExpand" type="button" class="push" :aria-expanded="expanded" @click="expanded = !expanded">
               {{ reviewToggle }}<ChevronRight />
             </button>

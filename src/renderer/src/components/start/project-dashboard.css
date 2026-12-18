@@ -100,6 +100,9 @@ h2 {
 h2 :deep(svg) {
   color: var(--muted);
 }
+h2 small:empty {
+  display: none;
+}
 h2 small {
   padding: 0 7px;
   background: var(--hover);
