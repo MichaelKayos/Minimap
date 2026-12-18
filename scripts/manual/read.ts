@@ -57,7 +57,7 @@ function referencedPath(root: string, source: string, url: string) {
 }
 
 function localLink(token: Token) {
-  const href = token.attrGet('href')
+  const href = String(token.attrGet('href') ?? '')
   return token.type === 'link_open' && href && !/^(?:https?:|mailto:|#)/i.test(href) ? href : undefined
 }
 
