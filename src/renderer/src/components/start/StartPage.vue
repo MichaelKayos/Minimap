@@ -28,7 +28,6 @@ import StartupChecklist from '../frame/StartupChecklist.vue'
 import { loadPlan, type LoadRow } from '../../composables/use-load-plan'
 import { useComposerDraftsStore } from '../../stores/composer-drafts'
 import { useStartDraft } from '../../composables/use-start-draft'
-import { sessionStatusWord } from '../../sessions/status'
 import SessionComposer from './SessionComposer.vue'
 import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
@@ -65,10 +64,6 @@ watch([environments, failure], ([list, error]) => {
 })
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() => startCards(environments.value, overviews.value))
-function optionLabel({ environment, overview }: NonNullable<typeof cards.value>[number]) {
-  const status = environment.missing ? t.value.start.missing : overview?.status && sessionStatusWord(overview.status)
-  return [environment.name, environment.path, status].filter(Boolean).join(' · ')
-}
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
 const needYou = computed(() => needYouCount(cards.value))
 /** Die Liste ist geladen und leer. */
@@ -109,32 +104,15 @@ const {
 
 const {
   destination,
-  project,
+  destinations,
   target,
   problem,
   busy: transferring,
   transfer
-} = useStartDraft(
-  () => environments.value,
-  () => busy.value
-)
+} = useStartDraft(cards, () => busy.value)
 const draftLocked = computed(() => busy.value || transferring.value)
 const draftNote = computed(() => (problem.value ? t.value.start[problem.value] : t.value.start.draftHint))
 const cardOpening = computed(() => (transferring.value ? '' : opening.value))
-const destinations = computed(() => {
-  const options = (cards.value ?? []).map((card) => ({
-    path: card.environment.path,
-    label: optionLabel(card),
-    missing: !!card.environment.missing
-  }))
-  if (destination.value && !project.value)
-    options.unshift({
-      path: destination.value,
-      label: destination.value + ' · ' + t.value.start.missing,
-      missing: true
-    })
-  return options
-})
 onMounted(() => {
   unsubscribe.push(
     api.sessions.onOverviewsChanged(receiveOverviews),
