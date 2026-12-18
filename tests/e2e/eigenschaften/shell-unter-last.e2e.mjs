@@ -6,7 +6,7 @@
 import { expect, find, findAll, inPage, pause, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { backToGrid } from '../support/shared.mjs'
+import { backToGrid, showProjectGrid } from '../support/shared.mjs'
 import { nordlicht } from '../support/nordlicht.mjs'
 
 /** Die letzten Zeilen in den Puffern der Shells in den Feldern, als Text. */
@@ -166,6 +166,7 @@ nordlicht(({ openProject }) => {
           // Das Neuladen beginnt erst nach dem beschäftigten Fenster; vorher hätte waitForLoadState die alte Seite.
           await pause(2_500)
           await projectWindow.waitForLoadState('domcontentloaded')
+          await showProjectGrid()
           const at = Date.now()
           await waitUntil(async () => (await terminalIds()).includes(flooding), {
             timeout: 15_000,

@@ -210,8 +210,14 @@ export async function switchToNewWindow(known, ready) {
   return handle
 }
 
-// Die Zähler fehlen ohne Sessions (Feinschliff 10). „Beendet (n)“ steht, sobald die Liste geladen ist.
-export const environmentReady = 'button*=Beendet ('
+export const environmentReady = '.project-dashboard'
+
+/** Das Raster über das Menü öffnen, ohne den Bereich der Seitenleiste zu wechseln. */
+export async function showProjectGrid() {
+  await expect(find(environmentReady)).toBeVisible()
+  await backToGrid()
+  await expect(find('button*=Beendet (')).toBeVisible()
+}
 
 /** Datei → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
 export async function showStartPage() {

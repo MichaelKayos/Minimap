@@ -93,6 +93,11 @@ export function useSidebarActions() {
     open,
     openTicket,
     features,
+    dashboard(): void {
+      drawer.close()
+      drag.closePicker()
+      void mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'dashboard' }])
+    },
     async workflows(create = false): Promise<boolean> {
       drawer.close()
       drag.closePicker()

@@ -23,8 +23,7 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     } finally {
       await choose.restore()
     }
-    // Erst wenn die Liste geladen ist, hört das Fenster auf das Menü.
-    await expect(find('button*=Ended (')).toBeVisible()
+    await expect(find('h1=Dashboard')).toBeVisible()
     await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), {
       timeoutMsg: 'Set Up Project … fehlt im Menü'
     })

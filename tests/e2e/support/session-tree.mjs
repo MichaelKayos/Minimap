@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { expect, find, switchTo, waitUntil, windows, e2eRoot } from './harness.mjs'
-import { goTo } from './shared.mjs'
+import { goTo, showProjectGrid } from './shared.mjs'
 
 // Hilfen zur Seitenleiste und zum Session-Baum (Eigenschaft „Seitenleiste bündig“, Stufe sprache).
 
@@ -29,7 +29,7 @@ export async function openProject() {
     timeoutMsg: 'Es wurde kein neues Fenster geöffnet.'
   })
   await switchTo(handle)
-  await expect(find('button*=Beendet (')).toBeVisible()
+  await showProjectGrid()
 }
 
 /** Der Session-Baum im Workspace über „Gehe zu › Sessions“ (Strg+Umschalt+S): Die Seite im Hauptbereich bleibt, auch ein Vollbild. */

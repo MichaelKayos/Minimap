@@ -101,6 +101,11 @@ const {
   drop: dropInWorkspace
 } = useWorkspaceSidebarDrop()
 
+// Vor dem ersten Eintrag im Verlauf, ohne ein bereits gewähltes Ziel zu ersetzen.
+if (mainView.view.kind === 'grid') void mainView.navigate({ type: 'page', kind: 'dashboard' })
+function showPanel(area: 'workspace' | 'explorer' | 'worktrees') {
+  void areas.show(area, { overview: false, focus: true })
+}
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
 useEnvironmentFollowers({
   'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
@@ -165,7 +170,12 @@ useEnvironmentFollowers({
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
         />
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
-        <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
+        <MainPages
+          :show-panel="showPanel"
+          :environment-path="environment.path"
+          :hidden="fullscreen"
+          @back="backToGrid"
+        />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
         <StartingSessionPane :sessions="sessions" />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->

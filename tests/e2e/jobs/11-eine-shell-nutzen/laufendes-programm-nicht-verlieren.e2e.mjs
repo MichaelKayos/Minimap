@@ -6,6 +6,7 @@ import { host } from '../../support/driver.mjs'
 import { projectName } from '../../fixtures/fixtures.mjs'
 import {
   environmentReady,
+  showProjectGrid,
   expectWindows,
   pick,
   project,
@@ -133,6 +134,7 @@ nordlicht(({ openProject }) => {
         })
 
         await test.step('In Westlicht „Neues Terminal“, ohne Programm', async () => {
+          await showProjectGrid()
           await sidebarTab('explorer').click()
           await newTerminal().click()
           await expect.poll(bufferText).toContain('fake$')
