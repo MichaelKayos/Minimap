@@ -1,0 +1,1 @@
+{ "articles": [{ "id": "first", "type": "tutorial", "files": { "en": "docs/manual/en/first.md" } }] }

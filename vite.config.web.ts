@@ -1,3 +1,4 @@
+import { manualPlugin } from './scripts/manual/plugin'
 /**
  * `npm run dev:web`: die Oberfläche in einem normalen Browser, mit dem falschen
  * Transport und festen Beispieldaten (tests/web/, testing/16). Gedacht für den
@@ -25,7 +26,7 @@ function webEntry(): Plugin {
 
 export default defineConfig({
   root: renderer,
-  plugins: [vue(), webEntry()],
+  plugins: [vue(), manualPlugin(), webEntry()],
   define: { __MINIMAP_E2E__: 'false' },
   // Die Beispieldaten unter tests/web/ nehmen Hilfen aus tests/fakes/, die über die Aliase der Tests importieren.
   resolve: { alias: { '@src': `${repo}src`, '@tests': `${repo}tests`, '@fixtures': `${repo}fixtures` } },

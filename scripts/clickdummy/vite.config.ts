@@ -1,3 +1,4 @@
+import { manualPlugin } from '../manual/plugin'
 /**
  * Die Vite-Konfiguration der Clickdummy-Werkbank (user-interface/14): `npm run clickdummy -- <bereich>/<thema>` startet
  * damit einen Dev-Server mit Neuladen für `.scratch/<bereich>/prototype/<thema>/main.ts`. Den Einstieg wählt
@@ -39,7 +40,7 @@ if (!entry) throw new Error('Kein Clickdummy gewählt: npm run clickdummy -- <be
 
 export default defineConfig(({ command }) => ({
   root: here,
-  plugins: [vue(), clickdummyEntry(entry, command), singleFile()],
+  plugins: [vue(), manualPlugin(command === 'build'), clickdummyEntry(entry, command), singleFile()],
   // Dieselben Aliase wie die Tests (tsconfig.base.json); `@clickdummy` ist das Kit.
   resolve: {
     alias: { '@src': at('src'), '@tests': at('tests'), '@fixtures': at('fixtures'), '@clickdummy': here }
