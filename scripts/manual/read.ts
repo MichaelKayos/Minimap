@@ -12,7 +12,7 @@ const schema = v.strictObject({
       v.strictObject({
         id: v.pipe(v.string(), v.trim(), v.nonEmpty()),
         type: v.picklist(['tutorial', 'how-to', 'reference', 'explanation']),
-        files: v.strictObject({ en: pathSchema, de: v.optional(pathSchema) })
+        files: v.strictObject({ en: pathSchema, de: v.exactOptional(pathSchema) })
       })
     ),
     v.nonEmpty()
@@ -68,11 +68,11 @@ function readPage(root: string, source: string, ids: Map<string, string>): Manua
   const images = new Map<string, string>()
   for (const token of tokens.flatMap((t) => t.children ?? [])) {
     const address = token.attrGet('src')
-    if (token.type === 'image' && address !== null) {
+    if (token.type === 'image' && typeof address === 'string') {
       if (!/\.(gif|jpe?g|png|webp)$/i.test(address)) fail(source + ' → ' + address, 'Unbekanntes Bildformat')
       images.set(address, referencedPath(root, source, address))
     }
-    const href = token.attrGet('href')
+    const href = String(token.attrGet('href') ?? '')
     if (token.type === 'link_open' && href && !/^(?:https?:|mailto:|#)/i.test(href)) {
       const path = referencedPath(root, source, href)
       links.set(href, ids.get(path) ?? fail(source + ' → ' + href, 'Ziel fehlt im Manifest'))
