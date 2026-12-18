@@ -1,3 +1,4 @@
+import { useManualStore } from '@src/renderer/src/stores/manual'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -307,4 +308,21 @@ describe('StartPage', () => {
     expect(wrapper.get('.card-details').text()).toContain('3 sessions')
     wrapper.unmount()
   })
+})
+
+it('öffnet das Handbuch ohne Ordner und stellt mit Zurück den Fokus wieder her', async () => {
+  const { wrapper, pinia } = await mountPage([], { api: { host: { id: 'win32' } } })
+  try {
+    const link = wrapper.get<HTMLButtonElement>('.manual-link')
+    link.element.focus()
+    await link.trigger('click')
+    const manual = useManualStore(pinia)
+    expect(manual.visible).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }))
+    await flushPromises()
+    expect(manual.visible).toBe(false)
+    expect(document.activeElement).toBe(link.element)
+  } finally {
+    wrapper.unmount()
+  }
 })
