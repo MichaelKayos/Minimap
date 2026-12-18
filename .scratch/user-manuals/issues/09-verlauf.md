@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 09: Aus dem Handbuch zur Arbeit zurückkehren
 
 **What to build:** Ein Handbuchbesuch nutzt den bestehenden Fensterverlauf und bleibt auch ohne geöffnete Umgebung erreichbar.
@@ -23,3 +27,5 @@ Anknüpfungspunkte sind `frame/view-history.ts`, `stores/view-history.ts`, `comp
 - [ ] Verlaufstests prüfen einen einzelnen Besuch, die Rückkehr zur geteilten Ansicht und den Einstieg ohne Umgebung. Die produktive Lösung verwendet keine DOM-Eingriffe in die Titelzeile des Clickdummys.
 
 ## Comments
+
+- f2cf34c47, gebaut in Welle 4, Prüfung am Ende.

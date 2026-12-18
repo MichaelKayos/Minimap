@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 05: Markdown mit Medien und internen Links lesen
 
 **What to build:** Der Lesebereich zeigt vollständige Markdown-Artikel mit lokalen Bildern und verlinkt weitere Handbuchseiten.
@@ -22,3 +26,5 @@ Die bestehende Markdown-Vorschau unter `src/renderer/src/preview/` maskiert HTML
 - [ ] Tests prüfen die Darstellung, den Wechsel über einen relativen Link und die unveränderten Schutzregeln der normalen Dateivorschau.
 
 ## Comments
+
+- 41821e6c2, gebaut in Welle 4, Prüfung am Ende.
