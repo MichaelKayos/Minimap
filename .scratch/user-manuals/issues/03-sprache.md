@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 03: Artikel in der App-Sprache auswählen
 
 **What to build:** Ein gemeinsamer Artikelkatalog liefert Titel, Gruppe und Inhalt in der jeweils verfügbaren Sprache.
@@ -22,3 +26,5 @@ Navigation, Suche, interne Links und Hilfe greifen über dieselbe ID auf den Kat
 - [ ] Unit-Tests prüfen beide Sprachen, einen rein englischen Artikel, die Reihenfolge je Gruppe und die Auflösung eines Links über eine anderssprachige Zieldatei.
 
 ## Comments
+
+- 5a0ab4eee, gebaut in Welle 2, Prüfung am Ende.

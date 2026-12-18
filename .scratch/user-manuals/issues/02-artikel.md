@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 02: Die ersten sechs Handbuchartikel veröffentlichen
 
 **What to build:** Die vier Diátaxis-Einstiege erhalten die sechs fachlich geprüften Artikel aus dem Prototyp.
@@ -23,3 +27,5 @@ Ausgangspunkt sind die Markdown-Dateien in `prototype/handbuch/articles/`. Die p
 - [ ] Eine kurze Pflegeanleitung erklärt neue Artikel, stabile IDs, Übersetzungen, relative Links, Medien und lokale Build-Prüfung. Das echte Manifest besteht die Prüfung aus 01.
 
 ## Comments
+
+- d462bce55, gebaut in Welle 2, Prüfung am Ende.
