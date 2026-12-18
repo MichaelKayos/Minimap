@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useHistoryControls } from '../../composables/use-history-controls'
+import { useManualStore } from '../../stores/manual'
 import { onWindowNotice } from '../../frame/window-notices'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import type { WindowNotice } from '../../../../shared/contract/app'
@@ -30,6 +32,8 @@ import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
 
 defineProps<{ initialSteps?: LoadRow[] }>()
+useHistoryControls()
+const manual = useManualStore()
 const recent = loadPlan(['recent'])
 
 /** Die Zahlen der Karten; eine spätere Anfrage oder Meldung kann schneller gewesen sein. */
@@ -153,7 +157,10 @@ function moveFocus(event: KeyboardEvent): void {
         {{ t.start.openFolder }}
       </button>
       <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
-      <p class="intro">{{ t.start.intro }}</p>
+      <div class="introduction">
+        <span class="intro">{{ t.start.intro }}</span>
+        <button type="button" class="manual-link" @click="manual.open()">{{ t.sidebar.ribbon.manual }}</button>
+      </div>
     </header>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
@@ -215,7 +222,7 @@ function moveFocus(event: KeyboardEvent): void {
   margin: clamp(24px, 8vh, 85px) auto;
 }
 
-/* Kopf: Zeichen, Titel und der eine Knopf in einer Zeile, auf die Mitte des
+/* Kopf: Zeichen, Titel und Ordnerwahl in einer Zeile, auf die Mitte des
    Titels ausgerichtet. Satz, Überschrift und Karten darunter teilen die linke
    Kante mit dem Zeichen. */
 header {
@@ -254,7 +261,17 @@ h1 {
   display: none;
 }
 
-.intro {
+.manual-link {
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+  margin-inline-start: 6px;
+}
+.introduction {
   grid-area: intro;
   margin: 0;
   color: var(--muted);

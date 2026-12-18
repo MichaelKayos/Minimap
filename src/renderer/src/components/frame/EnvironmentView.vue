@@ -90,6 +90,10 @@ const { focusWorkspace, focusActiveWorkspace, openArrangement, backToGrid } = wo
 const sidebarDrawer = useSidebarDrawer(() => sidePanel.value ?? undefined, focusWorkspace)
 const { drawerVisible, sidebarClosed, sidebarStyle, dismissDrawer, drawerBlocksWorkspace, statusBarInert } =
   sidebarDrawer
+const showScrim = computed(() => drawerBlocksWorkspace.value && !manual.visible)
+const sidebarInert = computed(() => manual.visible || drag.pickerBlocks)
+const workspaceInert = computed(() => manual.visible || drawerBlocksWorkspace.value)
+const pagesHidden = computed(() => fullscreen.value || manual.visible)
 // Bereiche über Ribbon und „Gehe zu“ (app-rahmen/65); schmal öffnet das Ribbon die Schublade (app-rahmen/68).
 const areas = useRibbonAreas({
   folder: () => props.environment.path,
@@ -126,7 +130,7 @@ useEnvironmentFollowers({
     :style="sidebarStyle"
   >
     <button
-      v-if="drawerBlocksWorkspace && !manual.visible"
+      v-if="showScrim"
       class="sidebar-scrim"
       tabindex="-1"
       aria-hidden="true"
@@ -140,7 +144,7 @@ useEnvironmentFollowers({
       class="explorer"
       :class="{ 'drawer-open': drawerVisible }"
       :aria-label="t.sidebar.label"
-      :inert="manual.visible || drag.pickerBlocks"
+      :inert="sidebarInert"
       tabindex="-1"
     >
       <SidePanel
@@ -153,7 +157,7 @@ useEnvironmentFollowers({
     <main
       class="workspace"
       :aria-label="t.environment.view.mainArea"
-      :inert="manual.visible || drawerBlocksWorkspace"
+      :inert="workspaceInert"
       @dragover="overWorkspace"
       @dragleave="leaveWorkspace"
       @drop="dropInWorkspace"
@@ -168,7 +172,7 @@ useEnvironmentFollowers({
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
         />
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
-        <MainPages :environment-path="environment.path" :hidden="fullscreen || manual.visible" @back="backToGrid" />
+        <MainPages :environment-path="environment.path" :hidden="pagesHidden" @back="backToGrid" />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
         <StartingSessionPane :sessions="sessions" />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
@@ -196,7 +200,7 @@ useEnvironmentFollowers({
       id="environment-right-sidebar"
       class="right-sidebar"
       :aria-label="t.sidebar.rightLabel"
-      :inert="manual.visible || drag.pickerBlocks"
+      :inert="sidebarInert"
     >
       <RightSidebarContent ref="rightSidebar" :sessions="sessions" />
       <SidebarResizer

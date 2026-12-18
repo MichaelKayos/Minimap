@@ -1,3 +1,4 @@
+import { useManualStore } from '@src/renderer/src/stores/manual'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyView, type View } from '@src/renderer/src/frame/view-history'
@@ -195,4 +196,44 @@ it('das Anwenden aus der Übersicht fügt einen Schritt zur vorherigen Anordnung
   await history.back()
   expect(show).toHaveBeenLastCalledWith({ ...before, restoreShares: true })
   expect(history.hasBack).toBe(false)
+})
+
+it('behält beim Handbuchbesuch die Teilung und ruft die Wächter nur beim echten Wechsel auf', async () => {
+  const { host, state, show } = environment()
+  const history = useViewHistoryStore()
+  const manual = useManualStore()
+  history.attach(host)
+  history.record(grid)
+  state.now = { kind: 'open', layout: setShares(split(single('p1'), 'p1', 'right', 'p2'), [], [23, 77]) }
+  history.record(state.now)
+  const before = state.now
+  manual.open('first')
+  manual.select('board')
+  manual.select('fields')
+  expect(history.hasForward).toBe(false)
+  await history.back()
+  expect(manual.visible).toBe(false)
+  expect(state.now).toBe(before)
+  expect(show).not.toHaveBeenCalled()
+  expect(history.hasForward).toBe(true)
+  await history.back()
+  expect(state.now).toEqual(grid)
+  await history.forward()
+  expect(state.now.kind).toBe('open')
+  await history.forward()
+  expect(manual.visible).toBe(true)
+  expect(manual.current).toBe('fields')
+  expect(show).toHaveBeenCalledTimes(2)
+})
+
+it('verwirft den Vorwärtsweg bei neuer Navigation und trennt Fenster voneinander', async () => {
+  const history = useViewHistoryStore()
+  history.attach(environment().host)
+  history.record(grid)
+  useManualStore().open()
+  await history.back()
+  expect(history.hasForward).toBe(true)
+  expect(useViewHistoryStore(createPinia()).hasForward).toBe(false)
+  history.record(board)
+  expect(history.hasForward).toBe(false)
 })
