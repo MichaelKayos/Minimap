@@ -9,7 +9,7 @@ import type { UserExtension } from '@src/shared/extension-api/discover'
 import type { ExtensionManifest } from '@src/shared/extension-api/manifest'
 import { createExtensionTools } from '@src/main/ipc/plugins/extension-tools'
 import { fakeAppData, memoryAppData } from '@tests/fakes/app-data'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 
 const environment = absolutePath('/projekt')
 /** Der Entwicklungsordner: genau der Ordner der einen Erweiterung (erweiterungen/13). */
@@ -30,7 +30,7 @@ const manifest = {
 } as ExtensionManifest
 
 function setup(options: { development?: AbsolutePath; listed?: UserExtension[] } = {}) {
-  const host = fakeStudioToolHost()
+  const host = fakeLocalToolHost()
   const { appData } = memoryAppData()
   const listed: UserExtension[] = options.listed ?? [{ id: 'zaehler', place: 'folder', state: { kind: 'ready' } }]
   const list = vi.fn(async (_environment?: AbsolutePath) => listed)
@@ -53,7 +53,7 @@ function setup(options: { development?: AbsolutePath; listed?: UserExtension[] }
   return { host, appData, tools, list, refresh, forget, reloaded, ask }
 }
 
-const grantOf = (host: ReturnType<typeof fakeStudioToolHost>, key: string) =>
+const grantOf = (host: ReturnType<typeof fakeLocalToolHost>, key: string) =>
   JSON.parse(host.configs.get(`${key}-grant`) ?? '{}') as { address?: string; token?: string }
 
 describe('Grant je Erweiterung (erweiterungen/17)', () => {
@@ -81,7 +81,7 @@ describe('Grant je Erweiterung (erweiterungen/17)', () => {
   })
 
   it('setzt den Ordner nach den Pfadregeln von platform zusammen, nicht nach denen des Rechners (Windows)', async () => {
-    const host = fakeStudioToolHost()
+    const host = fakeLocalToolHost()
     const tools = createExtensionTools({
       host,
       appData: memoryAppData().appData,
@@ -98,7 +98,7 @@ describe('Grant je Erweiterung (erweiterungen/17)', () => {
   })
 
   it('ohne Befehl für den MCP-Prozess (ausgeliefertes Paket) gibt es keinen Grant', async () => {
-    const host = { ...fakeStudioToolHost(), server: undefined }
+    const host = { ...fakeLocalToolHost(), server: undefined }
     const tools = createExtensionTools({
       host,
       appData: fakeAppData(),
@@ -116,7 +116,7 @@ describe('Grant je Erweiterung (erweiterungen/17)', () => {
     const first = setup()
     await first.tools.start(environment, { id: 'zaehler', place: 'folder' })
     const key = [...first.host.configs.keys()].find((name) => !name.endsWith('-grant'))!
-    const host = fakeStudioToolHost()
+    const host = fakeLocalToolHost()
     const again = createExtensionTools({
       host,
       appData: first.appData,

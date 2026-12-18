@@ -53,6 +53,8 @@ export const usePluginSlotsStore = defineStore('plugin-slots', () => {
     worktreeView: computed(() => slots.value.worktreeView),
     /** Hinweise über dem Raster „Alle Sessions“ (erweiterungen/08). */
     sessionOverviewItems: computed(() => slots.value.sessionOverviewItems),
+    /** Knöpfe über dem Raster (`OverviewTop.vue`). */
+    overviewButtons: computed(() => slots.value.overviewButtons),
     /** Woher die Agenten der Workflows kommen (erweiterungen/08); Workflows lesen `agentProfiles`. */
     agentProfilesOf: computed(() => slots.value.agentProfiles),
     agentProfiles: computed(() => slots.value.agentProfiles?.() ?? []),

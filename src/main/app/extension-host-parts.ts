@@ -39,7 +39,7 @@ import type { Disposable } from '../ports/disposable'
 import type { EventSink } from '../ports/event-sink'
 import type { ExtensionToolsHttpParts, McpToolServer } from '../ports/mcp-endpoint'
 import type { Logger } from '../ports/logger'
-import type { StudioToolHost } from '../ports/studio-tool'
+import type { LocalToolHost } from '../ports/studio-tool'
 import type { WindowRegistry } from '../ports/window-registry'
 import type { Settings } from '../settings'
 import { serveExtensionToolsOverHttp } from './extension-tools-http'
@@ -54,7 +54,7 @@ export interface ExtensionHostAppParts {
   /** Merkt einen neuen Start vor, mit oder ohne Erweiterungen; er beginnt, wenn die App endet. */
   relaunch(safeMode: boolean): void
   /** Pipe und Dateien der Werkzeuge „extensions“ (erweiterungen/17); ohne bekommt keine Session den Server. */
-  tools?(appFiles: Pick<AppFiles, 'file' | 'info' | 'bundled'>): StudioToolHost
+  tools?(appFiles: Pick<AppFiles, 'file' | 'info' | 'bundled'>): LocalToolHost
   /** Der Server „extensions“ am MCP-Endpunkt (mcp-server/04); ohne hängt unter `/mcp/extensions` nichts. */
   httpServer?(parts: ExtensionToolsHttpParts): McpToolServer
 }

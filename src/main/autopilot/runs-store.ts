@@ -10,7 +10,7 @@ import { readAutopilotRuns, type AutopilotRun } from '../../shared/autopilot/run
 import type { PathPlatform } from '../../shared/path-containment'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
-import { folderEntries } from './folder-entries'
+import { folderEntries } from '../folder-entries'
 
 export function createRunsStore(appData: AppData, log: Pick<Logger, 'error'>, platform: PathPlatform) {
   const entries = folderEntries(appData, APP_FILES.autopilotRuns, { platform, log, name: 'autopilot.runs' })

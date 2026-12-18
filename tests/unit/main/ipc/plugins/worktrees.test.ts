@@ -33,7 +33,13 @@ function setUp() {
 
 describe('Haupt-Teil der Worktrees (erweiterungen/08)', () => {
   it('steht in der Liste der Haupt-Teile, an der Stelle der Daten', () => {
-    expect(mainPlugins.map(({ plugin }) => plugin.id)).toEqual(['system-monitor', 'inbox', 'canvas', 'worktrees'])
+    expect(mainPlugins.map(({ plugin }) => plugin.id)).toEqual([
+      'system-monitor',
+      'inbox',
+      'canvas',
+      'worktrees',
+      'interactions'
+    ])
   })
 
   it('„Aufräumen“ geht unter dem alten Kanal an die Worktrees des Kerns, mit dem, was Worktrees hält', async () => {

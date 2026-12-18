@@ -78,6 +78,11 @@ interface RendererPlugin<P extends Plugin = Plugin> {
    */
   readonly sessionOverviewItems?: readonly object[]
   /**
+   * Knöpfe in der Leiste über dem Raster (`OverviewTop.vue`), vor dem Autopilot (die Interaktionsseiten:
+   * „Entscheidungen“).
+   */
+  readonly overviewButtons?: readonly object[]
+  /**
    * Die Agenten, die Workflows als Schritt wählen (erweiterungen/08; die Inbox: ihre Profile): liest Stores, keine
    * Composables, wie `ribbonCount`. Es gilt die erste Erweiterung, die welche bietet; ohne keine.
    */
@@ -124,6 +129,7 @@ type SlotPart = Pick<
   | 'sidebarLists'
   | 'ribbonCount'
   | 'sessionOverviewItems'
+  | 'overviewButtons'
   | 'agentProfiles'
   | 'paneKinds'
   | 'dialogs'
@@ -150,6 +156,7 @@ const slotsOfOne = (one: SlotPart): PluginSlots => ({
   sidebarLists: perName<object>(one, byName(one.sidebarLists)),
   ribbonCounts: Object.fromEntries(perName<() => PluginAreaCount>(one, byName(one.ribbonCount))),
   sessionOverviewItems: orEmpty(one.sessionOverviewItems),
+  overviewButtons: orEmpty(one.overviewButtons),
   agentProfiles: one.agentProfiles,
   paneKinds: perName<PaneKindView>(one, byName(one.paneKinds)),
   dialogs: orEmpty(one.dialogs),

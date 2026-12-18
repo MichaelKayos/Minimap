@@ -1,0 +1,461 @@
+.directions {
+  container-name: looks;
+  container-type: inline-size;
+}
+.directions,
+.lookFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.directions button {
+  min-width: 0;
+  display: block;
+  padding: 6px;
+  border-radius: 9px;
+}
+.lookName {
+  display: block;
+  padding: 3px 4px 8px;
+}
+.specimen {
+  display: block;
+  container-type: inline-size;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 400;
+  border-radius: 5px;
+  overflow: hidden;
+  --gap: 16px;
+  --rule: color-mix(in srgb, var(--ink) 23%, transparent);
+}
+.ink {
+  --paper: #202435;
+  --ink: #f3f5ff;
+  --spot: #bbb5ff;
+}
+.paper {
+  --paper: #f6f0df;
+  --ink: #30271c;
+  --spot: #93341b;
+}
+.mint {
+  --paper: #d4f5e1;
+  --ink: #072e2c;
+  --spot: #116655;
+}
+.specimen.serif {
+  font-family: Georgia, serif;
+}
+.specimen.mono {
+  font-family: Consolas, monospace;
+}
+.specimen.airy {
+  --gap: 24px;
+}
+.specimen.compact {
+  --gap: 9px;
+}
+.printHead,
+.printTitle,
+.printStats,
+.printBody,
+.printStats > div {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.printHead,
+.printBody {
+  padding: var(--gap);
+  justify-content: space-between;
+}
+.printHead {
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.printHead b {
+  font-size: 1.35em;
+  letter-spacing: -0.04em;
+}
+.printBody {
+  gap: 20px;
+  align-items: stretch;
+}
+.printTitle {
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 3px;
+}
+.printTitle b {
+  font-size: clamp(46px, 12cqi, 86px);
+  line-height: 1;
+  color: var(--spot);
+  letter-spacing: -0.05em;
+}
+.printStats {
+  flex: 1;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 14px;
+}
+.printStats > div {
+  display: grid;
+  grid-template-columns: 70px 1fr 18px;
+  font-variant-numeric: tabular-nums;
+}
+.printStats i {
+  display: block;
+  background: var(--spot);
+  width: var(--pct);
+  height: 8px;
+}
+.editorial .printHead {
+  border-bottom: 3px double var(--ink);
+}
+.editorial .printStats > div {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 4px;
+}
+.editorial .printStats i {
+  height: 2px;
+}
+.editorial .printTitle {
+  font-size: clamp(16px, 4cqi, 24px);
+}
+.ledger .printBody {
+  flex-direction: column;
+  gap: 10px;
+}
+.ledger .printTitle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.ledger .printTitle b {
+  font-size: 32px;
+}
+.ledger .printStats {
+  border-top: 1px solid var(--ink);
+  gap: 0;
+}
+.ledger .printStats > div {
+  border-bottom: 1px solid var(--rule);
+  padding: 4px;
+}
+.ledger .printStats i {
+  height: 12px;
+}
+.liveLook {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px;
+}
+.liveLook.narrow {
+  width: min(100%, 320px);
+  justify-self: center;
+}
+.lookFields {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.lookFields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.lookFields select {
+  color: var(--text);
+  width: 100%;
+}
+@container (max-width:405px) {
+  .printBody {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .printTitle {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+}
+.directions .specimen {
+  --gap: 7px;
+}
+.directions .printHead,
+.directions .printStats {
+  font-size: 12px;
+}
+.directions .printHead span {
+  display: none;
+}
+.directions .printTitle b {
+  font-size: 28px;
+}
+.directions .printTitle {
+  font-size: 12px;
+}
+.directions .printStats > div {
+  grid-template-columns: 54px minmax(0, 1fr) 12px;
+}
+.directions .printStats {
+  gap: 3px;
+}
+.directions .printBody {
+  gap: 5px;
+}
+.directions .ledger .printStats > div {
+  padding: 1px;
+}
+.mapGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(200px, 1fr);
+  gap: 12px;
+}
+.drawing {
+  overflow: auto;
+  max-height: 520px;
+  min-width: 0;
+  background: #13171d;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+.drawing > div {
+  min-width: 420px;
+}
+.drawing svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.mapNode {
+  cursor: pointer;
+  outline: none;
+}
+.mapNode:focus-visible rect,
+.mapNode:hover rect {
+  stroke: #ebeff5;
+  stroke-width: 3;
+}
+.nodeInfo {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 16px;
+  gap: 10px;
+}
+.nodeInfo a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.nodeInfo button,
+.mapTools button {
+  font-size: 13px;
+}
+.nodeInfo p {
+  font-size: 14px;
+}
+#modelJson {
+  font:
+    13px/1.5 Consolas,
+    monospace;
+  height: 42vh;
+}
+.mapTools select {
+  min-width: 165px;
+  max-width: 100%;
+}
+@container looks (max-width:530px) {
+  .directions {
+    gap: 5px;
+  }
+  .directions button {
+    padding: 4px;
+  }
+  .directions .printStats,
+  .directions .printTitle span {
+    display: none;
+  }
+  .directions .printTitle {
+    justify-content: center;
+  }
+  .directions .printHead {
+    justify-content: center;
+  }
+  .directions .lookName {
+    text-align: center;
+    font-size: 13px;
+  }
+}
+@container (max-width:700px) {
+  .mapGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .drawing {
+    max-height: 355px;
+  }
+  .drawing > div {
+    min-width: 360px;
+  }
+  .mapTools select {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+.c4Edit label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.c4Edit input,
+.c4Edit select {
+  width: 100%;
+  color: var(--text);
+}
+.c4Edit .row {
+  justify-content: flex-end;
+}
+.c4Edit fieldset {
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.c4Edit fieldset label {
+  display: flex;
+  align-items: center;
+  color: var(--text);
+}
+.c4Edit input[type='checkbox'] {
+  width: 16px;
+}
+.c4Edit fieldset .row {
+  justify-content: flex-start;
+}
+.c4Edit .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.c4Edit input[readonly] {
+  color: var(--dim);
+}
+.directions .printHead {
+  justify-content: space-between;
+}
+.directions .specimen {
+  min-height: 100%;
+}
+.directions button {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+}
+.directions .specimen {
+  min-height: 0;
+  flex: 1;
+}
+@container looks (max-width:530px) {
+  .directions .printHead {
+    justify-content: center;
+  }
+}
+
+.styleCompare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 10px;
+}
+.styleCompare small {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.mapGrid .nodeInfo {
+  align-self: start;
+}
+.mapGrid .nodeInfo button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+  text-align: left;
+}
+.nodeInfo details p {
+  margin: 8px 0;
+}
+
+.lookControl {
+  min-width: 0;
+}
+.lookControl button {
+  font-size: 12px;
+  padding: 2px 6px;
+  min-height: 26px;
+}
+.lookControl button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.lookControl select {
+  margin-top: 5px;
+}
+.stateBody {
+  display: grid;
+  gap: 8px;
+  padding: var(--gap);
+  overflow-wrap: anywhere;
+}
+.stateBody strong {
+  font-size: clamp(16px, 5cqi, 26px);
+  color: var(--spot);
+}
+.directions .sampleState .stateBody {
+  font-size: 12px;
+}
+.directions .sampleState .stateBody span {
+  display: none;
+}
+@container looks (max-width:530px) {
+  .directions .sampleState .stateBody {
+    display: none;
+  }
+}
+
+#modelError {
+  overflow-wrap: anywhere;
+}
+.c4Edit label select {
+  max-width: 100%;
+}
+[data-key='modelTask'] {
+  min-height: 145px;
+}
+.lookFields + .row button {
+  font-size: 13px;
+}
+@container (max-width:480px) {
+  .row:has([data-act='visualMapReport']) .segments {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .row:has([data-act='visualMapReport']) .push {
+    margin-left: 0;
+  }
+}
+
+@container (min-width:710px) {
+  .drawing {
+    max-height: min(56vh, 590px);
+  }
+}

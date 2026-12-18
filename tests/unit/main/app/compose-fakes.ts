@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
+import { createInteractionStore } from '@src/main/adapters/app-data/interaction-store'
 import { claudeProvider } from '@src/main/adapters/claude-provider'
 import type { AppParts } from '@src/main/app/compose'
 import type { ScopeOf } from '@src/main/page/connection-scope'
@@ -263,7 +264,9 @@ export function parts(id: PlatformId = 'linux') {
     pluginPorts: {
       processMetrics: fakeProcessMetrics(),
       systemProcesses: { list: async () => undefined },
-      inboxJournal: () => async () => ({ reason: 'unavailable' })
+      inboxJournal: () => async () => ({ reason: 'unavailable' }),
+      interactionStore: (appData) => createInteractionStore(appData),
+      canonicalPath: async (path) => path
     },
     logged: vi.fn(() => ({
       agentProvider: claudeProvider(platform, fakeCli(), data),

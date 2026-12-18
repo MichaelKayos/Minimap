@@ -1,5 +1,5 @@
 /**
- * Ein MCP-Prozess „studio“ oder „extensions“ an stdin und stdout dieses Prozesses (Spec-Review P1-9), mit seiner
+ * Ein MCP-Prozess „studio“, „extensions“ oder „interactions“ an stdin und stdout dieses Prozesses (Spec-Review P1-9), mit seiner
  * Umgebung aus der Datei für `--mcp-config`. Gestartet vom Server-Modus der App (`src/main/app/mcp-server-mode.ts`).
  */
 import { PassThrough, type Readable } from 'node:stream'
@@ -36,6 +36,21 @@ export async function serveMcpOnProcess(kind: McpServerKind): Promise<void> {
   if (kind === 'studio') {
     const { runStudioServer } = await import('./studio-tool/server-run')
     await runStudioServer({ ...io, pid: process.pid, ppid: process.ppid, cwd: process.cwd() })
+  } else if (kind === 'interactions') {
+    // Das MCP-SDK liest über seinen Transport, aus derselben überwachten Eingabe (agent-driven-interactions/02).
+    const [{ runInteractionsServer }, { StdioServerTransport }] = await Promise.all([
+      import('./interactions-mcp/server-run'),
+      import('@modelcontextprotocol/sdk/server/stdio.js')
+    ])
+    const transport = new StdioServerTransport(stdin, process.stdout)
+    await runInteractionsServer({
+      ...io,
+      transport,
+      input: stdin,
+      pid: process.pid,
+      ppid: process.ppid,
+      cwd: process.cwd()
+    })
   } else {
     const { runExtensionToolsServer } = await import('./extension-tools/server-run')
     await runExtensionToolsServer(io)

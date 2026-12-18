@@ -42,6 +42,8 @@ export interface PluginSlots {
   /** Je Ribbon-Bereich sein Zähler. */
   readonly ribbonCounts: Readonly<Record<string, () => PluginAreaCount>>
   readonly sessionOverviewItems: readonly object[]
+  /** Knöpfe in der Leiste über dem Raster. */
+  readonly overviewButtons: readonly object[]
   /** Die Agenten der Workflows: die der ersten Erweiterung, die welche bietet. */
   readonly agentProfiles: (() => readonly AgentProfile[]) | undefined
   /** Je Inhaltsart der Felder (Name im Register) ihre Ansicht. */
@@ -65,6 +67,7 @@ export function mergeSlots(list: readonly PluginSlots[]): PluginSlots {
     sidebarLists: list.flatMap((one) => one.sidebarLists),
     ribbonCounts: Object.fromEntries(list.flatMap((one) => Object.entries(one.ribbonCounts))),
     sessionOverviewItems: list.flatMap((one) => one.sessionOverviewItems),
+    overviewButtons: list.flatMap((one) => one.overviewButtons),
     agentProfiles: list.find((one) => one.agentProfiles)?.agentProfiles,
     paneKinds: list.flatMap((one) => one.paneKinds),
     dialogs: list.flatMap((one) => one.dialogs),

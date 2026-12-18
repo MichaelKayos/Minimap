@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { folderEntries } from '@src/main/autopilot/folder-entries'
+import { folderEntries } from '@src/main/folder-entries'
 import { failingAppData, memoryAppData } from '@tests/fakes/app-data'
 
 describe('Ein Eintrag je Ordner in den App-Daten', () => {

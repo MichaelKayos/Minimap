@@ -2,7 +2,7 @@
 /**
  * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
  * „Autopilot“, „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
- * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
+ * Anordnung gibt (app-rahmen/43), und vor dem Autopilot die Knöpfe der Erweiterungen (`overviewButtons`), die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Das Zahnrad springt zur Gruppe Anbieter der Seite Einstellungen (app-rahmen/76). Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
 import { computed, useTemplateRef } from 'vue'
@@ -12,6 +12,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { miniature, MINIATURE } from '../../frame/layout-memory'
 import { useSessionFilters } from '../../stores/session-filters'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
@@ -36,6 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const slots = usePluginSlotsStore()
 const filters = useSessionFilters()
 const settings = useSettingsStore()
 const view = useViewStore()
@@ -102,6 +104,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
             <AppIcon name="right" />
           </button>
         </div>
+        <!-- Knöpfe der Erweiterungen, etwa „Entscheidungen“ der Interaktionsseiten (agent-driven-interactions/04). -->
+        <component
+          :is="button"
+          v-for="(button, index) in slots.overviewButtons"
+          :key="index"
+          @list="(kind: SimplePage) => emit('list', kind)"
+        />
         <!-- Der Autopilot vor „Beendet“, der Zustand als Wort (always-on-agents/08). -->
         <AutopilotButton />
         <button type="button" class="button" :disabled="!ended" @click="emit('list', 'ended')">

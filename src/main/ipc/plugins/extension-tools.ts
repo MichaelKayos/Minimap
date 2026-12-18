@@ -40,11 +40,11 @@ import type { FailureReason } from '../../../shared/plugins/failure'
 import { APP_FILES, type AppData } from '../../ports/app-data'
 import { pathRulesFor } from '../../git'
 import type { Disposable } from '../../ports/disposable'
-import type { StudioPipeListener, StudioToolHost } from '../../ports/studio-tool'
+import type { StudioPipeListener, LocalToolHost } from '../../ports/studio-tool'
 
 interface Options {
   /** Pipe und Dateien (`extensionToolsHost`); ohne bekommt keine Session den Server. */
-  host: StudioToolHost | undefined
+  host: LocalToolHost | undefined
   appData: Pick<AppData, 'read' | 'setKey'>
   /** `userData/extensions`. */
   userFolder: AbsolutePath

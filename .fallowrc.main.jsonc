@@ -52,9 +52,24 @@
         "publicFiles": ["src/main/environment/index.ts"]
       },
       { "name": "explorer", "patterns": ["src/main/explorer/**"], "publicFiles": ["src/main/explorer/index.ts"] },
+      {
+        "name": "folder-entries",
+        "patterns": ["src/main/folder-entries/**"],
+        "publicFiles": ["src/main/folder-entries/index.ts"]
+      },
       { "name": "git", "patterns": ["src/main/git/**"], "publicFiles": ["src/main/git/index.ts"] },
       { "name": "host", "patterns": ["src/main/host/**"], "publicFiles": ["src/main/host/index.ts"] },
       { "name": "i18n", "patterns": ["src/main/i18n/**"], "publicFiles": ["src/main/i18n/index.ts"] },
+      {
+        "name": "interaction-frame",
+        "patterns": ["src/main/interaction-frame/**"],
+        "publicFiles": ["src/main/interaction-frame/index.ts"]
+      },
+      {
+        "name": "interaction-mcp",
+        "patterns": ["src/main/interaction-mcp/**"],
+        "publicFiles": ["src/main/interaction-mcp/index.ts"]
+      },
       {
         "name": "independent-review",
         "patterns": ["src/main/independent-review/**"],
@@ -95,6 +110,8 @@
       { "from": "agent-inbox", "allow": ["agent-profiles"] },
       { "from": "claude-check", "allow": [] },
       { "from": "diagnostics", "allow": [] },
+      // Ein Eintrag je Ordner in einer Datei der App-Daten (Autopilot, Interaktionsseiten).
+      { "from": "folder-entries", "allow": [] },
       { "from": "host", "allow": [] },
       { "from": "lifecycle", "allow": [] },
       // Der MCP-Endpunkt (mcp-server/03) kennt nur Ports und shared; Einstellungen und Fenster gibt ihm der Zusammenbau.
@@ -128,7 +145,10 @@
       // Die automatische unabhängige Review (verified-delivery/09): Material aus dem Worktree, Lauf über die Sessions.
       { "from": "independent-review", "allow": ["git", "sessions"] },
       // Der Start ohne Klick (always-on-agents/03): der Start der Sessions und das Schreiben ins Ticket.
-      { "from": "autopilot", "allow": ["sessions", "workflow"] },
+      { "from": "autopilot", "allow": ["folder-entries", "sessions", "workflow"] },
+      { "from": "interaction-mcp", "allow": ["folder-entries"] },
+      // Der Rahmen beantwortet Fragen über den Controller.
+      { "from": "interaction-frame", "allow": ["interaction-mcp"] },
       {
         "from": "menu",
         "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "settings", "windows"]
@@ -144,9 +164,12 @@
           "diagnostics",
           "environment",
           "explorer",
+          "folder-entries",
           "git",
           "host",
           "i18n",
+          "interaction-frame",
+          "interaction-mcp",
           "independent-review",
           "lifecycle",
           "mcp-endpoint",

@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Weniger Leselast · Minimap Forschung</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111419;
+      color: #ebeff5;
+      font:
+        15px/1.5 'Segoe UI Variable Text',
+        'Segoe UI',
+        system-ui,
+        sans-serif;
+      color-scheme: dark;
+      --muted: #a4afbf;
+      --accent: #b7ceff;
+      --line: #2b333e;
+      --panel: #1a1f27;
+    }
+    main,
+    header {
+      width: min(100%, 850px);
+      padding: 20px clamp(16px, 4vw, 36px);
+      margin: auto;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    header span,
+    small,
+    p,
+    footer {
+      color: var(--muted);
+    }
+    main {
+      padding-top: 30px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 29px);
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+    }
+    h2 {
+      font-size: 20px;
+      line-height: 1.3;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    p {
+      max-width: 70ch;
+      margin: 6px 0 12px;
+    }
+    a,
+    summary {
+      color: var(--accent);
+      text-underline-offset: 3px;
+    }
+    summary,
+    button,
+    label {
+      cursor: pointer;
+    }
+    small {
+      font-size: 13px;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      accent-color: var(--accent);
+    }
+    button {
+      padding: 7px 12px;
+      font-size: 14px;
+      background: var(--panel);
+      border-radius: 7px;
+      border: 1px solid #45536b;
+      font-weight: 600;
+      min-height: 36px;
+    }
+    button:hover,
+    label:hover {
+      background: #242c36;
+    }
+    button.primary {
+      background: #c3d6ff;
+      color: #17233a;
+      border-color: transparent;
+    }
+    button.primary:hover {
+      background: #d7e4ff;
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    h2:focus {
+      outline: none;
+    }
+    nav {
+      margin: 24px 0 18px;
+      gap: 4px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    nav button {
+      background: none;
+      color: var(--muted);
+      border-color: transparent;
+    }
+    nav button[aria-pressed='true'] {
+      background: #23344e;
+      color: #ebeff5;
+    }
+    section {
+      display: grid;
+      gap: 14px;
+    }
+    article {
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      min-width: 0;
+    }
+    fieldset {
+      padding: 4px;
+      margin: 0;
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: #13171d;
+      border-radius: 7px;
+    }
+    label {
+      display: flex;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 4px;
+      align-items: baseline;
+    }
+    label:has(:checked) {
+      background: #23344e;
+    }
+    label small {
+      display: block;
+      margin-top: 3px;
+    }
+    input {
+      margin: 0;
+      flex-shrink: 0;
+    }
+    input[type='date'],
+    textarea {
+      background: #13171d;
+      border: 1px solid #45536b;
+      border-radius: 7px;
+      padding: 8px;
+      max-width: 100%;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 120px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    footer {
+      margin-top: 24px;
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      font-size: 13px;
+    }
+    details {
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    details p {
+      margin: 12px 0 0;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #111419;
+      padding: 12px;
+      font:
+        13px/1.5 Consolas,
+        monospace;
+    }
+    .warn {
+      color: #f0bf78;
+    }
+    .tag {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    #alert:empty {
+      display: none;
+    }
+    @media (max-width: 500px) {
+      nav button {
+        padding: 6px 8px;
+      }
+      article {
+        padding: 12px;
+      }
+      .row .primary {
+        flex-grow: 1;
+      }
+    }
+  </style>
+  <header>
+    <strong>Minimap</strong><span> / Forschung</span><small class="push">Lokale Beispiele · kein Agent verbunden</small>
+  </header>
+  <main>
+    <h1>Was brauchst du vom Agenten?</h1>
+    <p>
+      Eine Entscheidung treffen, etwas lernen oder einen Befund prüfen. Hier kannst du alle drei Abläufe ausprobieren.
+    </p>
+    <nav aria-label="Beispiele">
+      <button data-do="grill">Grilling</button><button data-do="quiz">Quiz</button
+      ><button data-do="report">Report</button><button data-do="research">Forschung</button>
+    </nav>
+    <section id="view"></section>
+    <footer>
+      Beim Neuladen werden deine Eingaben verworfen.<button class="push" data-do="reset">Beispiel zurücksetzen</button>
+    </footer>
+  </main>
+  <script>
+    const view = document.querySelector('#view')
+    const source = (url, title) => '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + title + '</a>'
+    const action = (id, label, primary = false) =>
+      '<button data-do="' + id + '" class="' + (primary ? 'primary push' : '') + '">' + label + '</button>'
+    const esc = (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    const choice = (name, labels, values, multi = false) =>
+      '<fieldset aria-labelledby="heading">' +
+      labels
+        .map(
+          ([title, desc], i) =>
+            '<label><input name="' +
+            name +
+            '" type="' +
+            (multi ? 'checkbox' : 'radio') +
+            '" value="' +
+            i +
+            '" ' +
+            (values.includes(i) ? 'checked' : '') +
+            '><span>' +
+            title +
+            (desc ? '<small>' + desc + '</small>' : '') +
+            '</span></label>'
+        )
+        .join('') +
+      '</fieldset>'
+    const heading = (stage, title) =>
+      '<div class="tag">' + stage + '</div><h2 tabindex="-1" id="heading">' + title + '</h2>'
+    const explain = (title, body) => '<details><summary>' + title + '</summary><p>' + body + '</p></details>'
+    const alertBox = '<p id="alert" role="alert" class="warn"></p>'
+    const initial = () => ({
+      step: 0,
+      answer: null,
+      date: '',
+      note: '',
+      editing: false,
+      at: 0,
+      attempt: [],
+      picked: [],
+      findings: [],
+      draft: ''
+    })
+    let s = initial(),
+      mode = 'grill'
+    const options = [
+      [
+        'Offen lassen',
+        'Die Entscheidung bleibt über das Wochenende verfügbar. Später muss die Grundlage erneut geprüft werden.'
+      ],
+      [
+        'Frist setzen',
+        'Eine veraltete Frage verschwindet aus der offenen Liste. Nach Ablauf braucht es eine neue Anfrage.'
+      ]
+    ]
+    function grill() {
+      if (!s.step)
+        return (
+          heading('Entscheidung · Lebensdauer', 'Wann soll die Frage verfallen?') +
+          choice('deadline', options, [s.answer]) +
+          explain(
+            'Was empfiehlt der Agent?',
+            'Offen lassen, wenn es keinen festen Termin gibt. Bei einem Release mit verbindlichem Zeitfenster ist eine Frist sinnvoll. Das Ende eines MCP-Aufrufs beendet keine Entscheidung.'
+          ) +
+          (s.editing
+            ? '<div><textarea aria-label="Kommentar" id="note">' +
+              esc(s.note) +
+              '</textarea><div class="row"><small>Nur im Entwurf</small>' +
+              action('noteDone', 'Fertig') +
+              '</div></div>'
+            : '<div>' +
+              action('noteEdit', s.note ? 'Kommentar bearbeiten' : '+ Kommentar') +
+              (s.note ? '<p style="overflow-wrap:anywhere">' + esc(s.note) + '</p>' : '') +
+              '</div>') +
+          alertBox +
+          '<div class="row">' +
+          action('later', 'Später klären') +
+          action('next', 'Weiter', true) +
+          '</div>'
+        )
+      if (s.step === 1)
+        return (
+          heading('Folgefrage · Nur bei gesetzter Frist', 'Bis zu welchem Tag darf die Session warten?') +
+          '<label>Bis einschließlich <input type="date" id="date" value="' +
+          s.date +
+          '"></label><small>Lokale Zeitzone · Beispiel ohne Datumsprüfung</small>' +
+          alertBox +
+          '<div class="row">' +
+          action('edit', 'Zurück') +
+          action('review', 'Auswahl prüfen', true) +
+          '</div>'
+        )
+      const payload =
+        s.step === 3
+          ? { status: 'offen' }
+          : {
+              status: 'ausgewählt',
+              laufzeit: options[s.answer][0],
+              ...(s.answer === 1 ? { bis: s.date } : {}),
+              ...(s.note.trim() ? { kommentar: s.note.trim() } : {})
+            }
+      return (
+        heading(
+          'Zusammenfassung · Lokal',
+          s.step === 3 ? 'Zurückgestellt' : s.step === 4 ? 'Entscheidung bestätigt' : 'Stimmt deine Auswahl?'
+        ) +
+        '<article><h3>' +
+        esc(payload.laufzeit || 'Noch keine Entscheidung') +
+        '</h3>' +
+        (payload.bis ? '<p>Bis einschließlich ' + esc(payload.bis) + '</p>' : '') +
+        (payload.kommentar ? '<p>' + esc(payload.kommentar) + '</p>' : '') +
+        '<details><summary>Welche Daten würde der Agent erhalten?</summary><pre>' +
+        esc(JSON.stringify(payload, null, 2)) +
+        '</pre></details></article>' +
+        '<div class="row">' +
+        action('edit', 'Ändern') +
+        (s.step === 2 ? action('confirm', 'Lokal bestätigen', true) : '') +
+        '</div>'
+      )
+    }
+    const questions = [
+      {
+        q: 'Was bedeutet ein abgelaufener Warteaufruf?',
+        a: ['Die Frage ist abgelehnt.', 'Der Agent hat noch kein Ergebnis.', 'Die Empfehlung ist bestätigt.'],
+        key: [1],
+        why: 'Der Warteaufruf endet mit pending. Eine Frage darf unabhängig davon offen bleiben. Weder Zustimmung noch Ablehnung lässt sich aus einem Timeout ableiten.'
+      },
+      {
+        q: 'Welche Schritte verändern nur den lokalen Entwurf?',
+        a: ['Eine Variante auswählen', 'Die Antwort an die Session senden', 'Einen Kommentar tippen'],
+        key: [0, 2],
+        why: 'Im normalen Modus bleiben Auswahl und Kommentar bis zum Senden lokal. Der freigegebene Live-Modus wäre eine Ausnahme.'
+      }
+    ]
+    function quiz() {
+      if (s.at === questions.length)
+        return (
+          heading(
+            'Übungsquiz · Ergebnis',
+            s.attempt.filter((a) => a.ok).length + ' von ' + questions.length + ' Punkten'
+          ) +
+          s.attempt
+            .map(
+              (a, i) =>
+                '<article><h3>' +
+                questions[i].q +
+                '</h3><p>' +
+                (a.ok ? 'Richtig' : 'Noch üben') +
+                ' · ' +
+                (a.ok ? 1 : 0) +
+                ' Punkt</p>Deine Wahl · ' +
+                a.ids.map((k) => questions[i].a[k]).join(', ') +
+                '<p>' +
+                questions[i].why +
+                '</p></article>'
+            )
+            .join('') +
+          '<div>' +
+          action('reset', 'Erneut üben') +
+          '</div>'
+        )
+      const q = questions[s.at],
+        result = s.attempt[s.at]
+      return (
+        heading('Übungsquiz · Frage ' + (s.at + 1) + ' von 2', q.q) +
+        '<small>' +
+        (q.key.length === 1 ? 'Eine Antwort wählen.' : 'Alle zutreffenden Antworten wählen.') +
+        ' Ein Punkt für die vollständig richtige Auswahl.</small>' +
+        (result
+          ? '<article><h3>' +
+            (result.ok ? 'Richtig · 1 Punkt' : 'Noch nicht richtig · 0 Punkte') +
+            '</h3><p>Deine Wahl · ' +
+            result.ids.map((k) => q.a[k]).join(', ') +
+            '</p><strong>Lösung · ' +
+            q.key.map((k) => q.a[k]).join(', ') +
+            '</strong><p>' +
+            q.why +
+            '</p></article><div class="row">' +
+            action('advance', s.at ? 'Ergebnis' : 'Nächste Frage', true) +
+            '</div>'
+          : choice(
+              'quiz',
+              q.a.map((x) => [x]),
+              s.picked,
+              q.key.length > 1
+            ) +
+            alertBox +
+            '<div class="row">' +
+            action('check', 'Antwort prüfen', true) +
+            '</div>')
+      )
+    }
+    const code =
+      'https://github.com/MichaelKayos/Minimap/blob/97a83bd4b0dd1bbb11ff4c3e0ade9dec926a8235/src/main/adapters/claude-native/'
+    const findings = [
+      [
+        'Claude startet mit leerer Serverliste',
+        'request.ts#L54',
+        'JSON.stringify({ mcpServers: {} })',
+        'Den lokalen Server nur für ausdrücklich aktivierte Test-Sessions übergeben.'
+      ],
+      [
+        'Die Initialisierung prüft Server und Werkzeuge',
+        'activities.ts#L21',
+        'mcp_servers: v.optional(v.pipe(v.array(v.unknown()), v.empty()))',
+        'Nur den erwarteten Minimap-Server und dessen freigegebene Werkzeuge akzeptieren. Fremde Server im Test zurückweisen.'
+      ]
+    ]
+    function report() {
+      return (
+        heading('Codeprüfung · Stand 97a83bd4b', 'Kann die native Claude-Session schon HTML-Fragen stellen?') +
+        '<p>Der geprüfte Startweg lässt den Interaktionsserver noch nicht zu. Zwei Stellen müssen zusammen geprüft werden.</p><div class="warn">Offen · Kein Test mit laufendem Claude</div>' +
+        findings
+          .map(
+            ([title, path, line, task], i) =>
+              '<article><h3>' +
+              title +
+              '</h3><details><summary>Beleg öffnen · ' +
+              path +
+              '</summary><pre>' +
+              esc(line) +
+              '</pre>' +
+              source(code + path, 'Quellstelle in GitHub') +
+              (i ? ' · ' + source(code + 'activities.ts#L119', 'Werkzeugprüfung') : '') +
+              '</details><p>' +
+              task +
+              '</p><label><input type="checkbox" name="finding" value="' +
+              i +
+              '" ' +
+              (s.findings.includes(i) ? 'checked' : '') +
+              '>In Ticketentwurf aufnehmen</label></article>'
+          )
+          .join('') +
+        '<div id="draft">' +
+        (s.draft ? draftField() : '') +
+        '</div><div class="row">' +
+        action('draft', 'Ticketentwurf anzeigen', true) +
+        '</div>' +
+        alertBox
+      )
+    }
+    function draftField() {
+      return (
+        '<label for="ticket">Lokaler Entwurf · Es wird keine Datei geschrieben.</label><textarea id="ticket">' +
+        esc(s.draft) +
+        '</textarea>'
+      )
+    }
+    function research() {
+      return (
+        heading('Webrecherche · 16. Dezember 2026', 'Weniger lesen, besser entscheiden?') +
+        '<p>Prüfe, ob Nutzer die richtige Entscheidung treffen und einen Fehler erkennen. Eine kürzere Bearbeitungszeit allein reicht nicht.</p>' +
+        [
+          [
+            'Entscheidungen in kleinen Schritten',
+            'Die offene Frage und ihre Folgen zuerst zeigen. Nach der Auswahl die betroffenen Antworten noch einmal prüfen.',
+            'https://design-system.service.gov.uk/patterns/question-pages/',
+            'GOV.UK · Question pages'
+          ],
+          [
+            'Überzeugende Ansichten können täuschen',
+            'In einer Studie wurden Fehler schneller gefunden. Das Vertrauen stieg, die Genauigkeit kaum. Der Bericht muss ungeprüfte Annahmen offenlegen.',
+            'https://arxiv.org/abs/2602.16844',
+            'Grunde-McLaughlin et al. · Agentenaufsicht'
+          ],
+          [
+            'Quiz mit erklärendem Feedback',
+            'Eine Metaanalyse aus dem Unterricht zeigt Lernvorteile durch Quizze. Produktpräferenzen bleiben unbewertet.',
+            'https://pubmed.ncbi.nlm.nih.gov/33683913/',
+            'Yang et al. · 222 Studien'
+          ],
+          [
+            'Ein Bericht kann zum Auftrag führen',
+            'Archify zeigt Analysen mit konkreten Quellstellen. In Minimap lässt sich daraus ein prüfbarer Ticketentwurf ableiten.',
+            'https://github.com/tt-a1i/archify',
+            'Archify · Projektdokumentation'
+          ]
+        ]
+          .map(
+            ([title, desc, url, label]) =>
+              '<article><h3>' + title + '</h3><p>' + desc + '</p>' + source(url, label) + '</article>'
+          )
+          .join('') +
+        '<a href="leselast.md">Vollständige Recherche und Werkzeugkatalog (Markdown)</a>'
+      )
+    }
+    const screens = { grill, quiz, report, research }
+    function draw(focus = true) {
+      document
+        .querySelectorAll('nav button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.do === mode)))
+      view.innerHTML = screens[mode]()
+      if (focus) view.querySelector('h2').focus()
+    }
+    function error(msg) {
+      document.querySelector('#alert').textContent = msg
+      view.querySelector('input')?.focus()
+    }
+    view.addEventListener('input', (e) => {
+      const field = e.target
+      if (field.name === 'deadline') s.answer = Number(field.value)
+      if (field.id === 'date') s.date = field.value
+      if (field.id === 'note') s.note = field.value
+      if (field.name === 'quiz') s.picked = Array.from(view.querySelectorAll('input:checked'), (x) => Number(x.value))
+      if (field.name === 'finding') {
+        s.findings = Array.from(view.querySelectorAll('input:checked'), (x) => Number(x.value))
+        s.draft = ''
+        document.querySelector('#draft').replaceChildren()
+      }
+      if (field.id === 'ticket') s.draft = field.value
+      const alert = document.querySelector('#alert')
+      if (alert) alert.textContent = ''
+    })
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('button')?.dataset.do
+      if (!a) return
+      if (Object.hasOwn(screens, a)) mode = a
+      else if (a === 'reset') {
+        const fresh = initial()
+        for (const k of {
+          grill: ['step', 'answer', 'date', 'note', 'editing'],
+          quiz: ['at', 'attempt', 'picked'],
+          report: ['findings', 'draft'],
+          research: []
+        }[mode])
+          s[k] = fresh[k]
+      } else if (a === 'noteEdit' || a === 'noteDone') {
+        s.editing = a === 'noteEdit'
+        draw(false)
+        document.querySelector(s.editing ? '#note' : '[data-do=noteEdit]').focus()
+        return
+      } else if (a === 'next') {
+        if (s.answer === null) return error('Wähle eine Option oder stelle die Entscheidung zurück.')
+        s.step = s.answer === 1 ? 1 : 2
+      } else if (a === 'edit') s.step = 0
+      else if (a === 'later') s.step = 3
+      else if (a === 'review') {
+        if (!s.date) return error('Wähle ein Datum.')
+        s.step = 2
+      } else if (a === 'confirm') s.step = 4
+      else if (a === 'check') {
+        if (!s.picked.length) return error('Wähle zuerst eine Antwort.')
+        const key = questions[s.at].key
+        s.attempt.push({ ids: s.picked, ok: key.length === s.picked.length && key.every((k) => s.picked.includes(k)) })
+      } else if (a === 'advance') {
+        s.at++
+        s.picked = []
+      } else if (a === 'draft') {
+        if (!s.findings.length) return error('Wähle mindestens einen Befund für den Entwurf.')
+        const draft = document.querySelector('#draft')
+        if (!s.draft)
+          s.draft =
+            '# Native Claude-Session mit Interaktionsserver prüfen\n\n' +
+            s.findings.map((i) => '- [ ] ' + findings[i][3] + ' (' + findings[i][1] + ')').join('\n') +
+            '\n- [ ] Rückweg in einer isolierten Test-Session nachweisen.'
+        draft.innerHTML = draftField()
+        document.querySelector('#ticket').focus()
+        return
+      }
+      draw()
+    })
+    draw(false)
+  </script>
+</html>

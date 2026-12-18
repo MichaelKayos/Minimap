@@ -30,7 +30,7 @@ import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { StudioPipeListener, StudioToolHost } from '../ports/studio-tool'
+import type { StudioPipeListener, LocalToolHost } from '../ports/studio-tool'
 import { createHandoffJournal } from './handoff-journal'
 import { createToolGateway, type ToolGatewayParts, type ToolGrant } from './tool-gateway'
 import { reportResult } from './tool-report'
@@ -56,7 +56,7 @@ interface ToolStart {
 }
 
 interface StudioToolParts {
-  host: StudioToolHost | undefined
+  host: LocalToolHost | undefined
   appData: AppData
   files: EnvironmentFiles
   platform: PathPlatform

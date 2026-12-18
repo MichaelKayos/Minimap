@@ -9,12 +9,12 @@ import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import type { UserExtension } from '@src/shared/extension-api/discover'
 import { createExtensionTools } from '@src/main/ipc/plugins/extension-tools'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 
 const environment = absolutePath('/projekt')
 
 function setup(development: AbsolutePath | undefined | (() => AbsolutePath | undefined), listed: UserExtension[] = []) {
-  const host = fakeStudioToolHost()
+  const host = fakeLocalToolHost()
   const list = vi.fn(async (_environment?: AbsolutePath) => listed)
   const refresh = vi.fn(async () => {})
   const reloaded = vi.fn()

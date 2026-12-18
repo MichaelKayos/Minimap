@@ -7,6 +7,7 @@
 import { canvasPlugin } from './canvas'
 import type { Plugin } from './define'
 import { inboxPlugin } from './inbox'
+import { interactionsPlugin } from './interactions'
 import { systemMonitorPlugin } from './system-monitor'
 import { worktreesPlugin } from './worktrees'
 
@@ -14,7 +15,8 @@ export const corePlugins = [
   systemMonitorPlugin,
   inboxPlugin,
   canvasPlugin,
-  worktreesPlugin
+  worktreesPlugin,
+  interactionsPlugin
 ] as const satisfies readonly Plugin[]
 
 export type CorePlugins = typeof corePlugins

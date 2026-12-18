@@ -1,5 +1,5 @@
 /**
- * Ein Eintrag je Ordner in einer Datei der App-Daten (`autopilot.json`,
+ * Ein Eintrag je Ordner in einer Datei der App-Daten (`autopilot.json`, `interaction-settings.json`,
  * `autopilot-runs.json`): der Schlüssel `folderKey`, Lesen ohne Ausnahme
  * (ohne Datei oder unlesbar `undefined`) und Ändern nur des eigenen Eintrags;
  * scheitert eins, steht es im Protokoll unter `<name>.read` bzw. `<name>.write`.

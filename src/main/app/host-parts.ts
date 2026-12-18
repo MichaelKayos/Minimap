@@ -4,6 +4,7 @@
  * Aufzeichnung, Dialoge, Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
  * Nur hier werden Adapter für den Zusammenbau gewählt (architecture/92).
  */
+import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { safeStorage } from 'electron'
 import { workflowHttp } from '../adapters/node-https/workflow-http'
@@ -34,6 +35,10 @@ import { relaunchApp } from '../adapters/electron/relaunch'
 import { electronBrowserHost } from '../adapters/electron/browser-host'
 import { createSourcePolicy } from '../adapters/electron/guest-policy'
 import { createDenyProxy } from '../adapters/electron/guest-proxy'
+import { createInteractionStore } from '../adapters/app-data/interaction-store'
+import { createInteractionPolicy } from '../adapters/electron/interaction-policy'
+import { interactionPackages, packageFiles } from '../adapters/node-files/interaction-packages'
+import { interactionsToolHost } from '../adapters/interactions-mcp/host'
 import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
 import { electronDiagnostics } from '../adapters/electron/diagnostics'
@@ -71,7 +76,12 @@ import { ripgrepTextSearch } from '../adapters/ripgrep/text-search'
 import type { AppIpcEvent } from '../ipc/sender'
 import { installMenu } from '../menu'
 import type { AppShell } from '../ports/app-shell'
+import type { AppData } from '../ports/app-data'
+import type { BrowserHost } from '../ports/browser-host'
 import type { AppTray } from '../ports/app-tray'
+import type { Logger } from '../ports/logger'
+import type { AppFiles } from '../host'
+import type { GuestProposal } from '../../shared/interactions/guest-bridge'
 import type { HostPlatform, PlatformId } from '../ports/host-platform'
 import { createWindows } from '../windows'
 import type { AppParts } from './compose'
@@ -124,8 +134,14 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
       owners: (appFiles) => checkoutOwners(appFiles.file('checkout-writers'), nodeGitFiles),
       codex: (appFiles, owners, environment) =>
         codexProvider(platform.id, appFiles.file('codex'), appFiles.info().version, owners, environment),
-      claude: (owners, environment = noEndpointVariables) =>
-        nativeClaudeProvider(withAgentEnvironment(platform, environment), undefined, environmentFiles, owners)
+      claude: (owners, environment = noEndpointVariables, interactions) =>
+        nativeClaudeProvider(
+          withAgentEnvironment(platform, environment),
+          undefined,
+          environmentFiles,
+          owners,
+          interactions
+        )
     },
     workflowHttp,
     workflowCipher: electronWorkflowCipher(safeStorage, platform.id),
@@ -157,7 +173,7 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     menus: electronMenuHost(platform.id),
     menu: installMenu,
     diagnostics: electronDiagnostics,
-    pluginPorts: pluginPortsOn(platform.id, processList),
+    pluginPorts: pluginPortsOn(platform.id, processList, mainEntry),
     // Die Quellpolicy der Gäste (S9): eigenes Schema für Projekt-HTML, abweisender Proxy (design-studio/11).
     captureStore: studioCaptures,
     // Das Studio-Werkzeug `report_result` (design-studio/24): Pipe und Dateien für `--mcp-config`.
@@ -219,14 +235,52 @@ export function ptyOn(system: PlatformId, processList: SharedProcessList): AppPa
  * von `AppParts`: So bleibt ein Port stehen dürfen, dessen Erweiterung herausgenommen ist (keine Prüfung auf
  * überzählige Felder); er bleibt im Kern wie seine Adapter.
  */
-function pluginPortsOn(system: PlatformId, processList: SharedProcessList) {
+function pluginPortsOn(system: PlatformId, processList: SharedProcessList, mainEntry: string) {
   return {
     processMetrics: electronProcessMetrics(),
     systemProcesses: systemProcessesOn(system, processList),
     inboxJournal,
     inboxHost,
     inboxHttpServer,
-    systemNotice: showSystemNotice
+    systemNotice: showSystemNotice,
+    ...interactionPorts(system, mainEntry)
+  }
+}
+
+/** Die Interaktionsseiten (agent-driven-interactions/02–04): Speicher, eigener Gast-Host, eigene Pipe. */
+function interactionPorts(system: PlatformId, mainEntry: string) {
+  type Proposals = (instance: string, proposal: GuestProposal) => void
+  /**
+   * Ein Gast-Host je Prozess, auch wenn die Erweiterung aus- und wieder angeht: Sein Vorrat an Partitionen merkt sich,
+   * welche noch geleert wird, und gibt sie erst danach wieder aus. Vorschläge gehen an den App-Rahmen, der gerade läuft.
+   */
+  let guests: BrowserHost | undefined
+  let current: Proposals = () => {}
+  return {
+    interactionStore: (appData: AppData, sameEnvironment: (stored: string, asked: string) => boolean) =>
+      createInteractionStore(appData, Date.now, sameEnvironment),
+    canonicalPath: (path: string) => realpath(path).catch(() => undefined),
+    interactionGuests(log: Pick<Logger, 'error'>, proposals: Proposals): BrowserHost {
+      current = proposals
+      guests ??= electronBrowserHost({
+        log,
+        policy: createInteractionPolicy({
+          files: packageFiles,
+          proxy: createDenyProxy(),
+          proposals: (instance, proposal) => current(instance, proposal)
+        })
+      })
+      return guests
+    },
+    interactionPackages: (appFiles: AppFiles) => interactionPackages(appFiles.file('interaction-packages')),
+    interactionsTool: (appFiles: AppFiles) =>
+      interactionsToolHost({
+        folder: appFiles.file('interactions-tool'),
+        packaged: appFiles.info().packaged,
+        system,
+        execPath: process.execPath,
+        entry: mainEntry
+      })
   }
 }
 

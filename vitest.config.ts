@@ -47,6 +47,7 @@ const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.te
 // Dateizugriffe und Prozessstarts; dort (`MINIMAP_SERIAL_IO=1`) laufen sie nach den anderen mit einem Worker.
 // `setup/setup` und `workflow/templates` legen den ganzen Vorlagensatz mit `fsync` an.
 const ioSuites = [
+  'adapters/app-data/interaction-store-recovery',
   'adapters/event-journal/journal',
   'adapters/extension-tools/build',
   'adapters/extension-tools/server',
@@ -59,6 +60,7 @@ const ioSuites = [
   'agent-inbox/thread-writer',
   'app/session-migration',
   'explorer/watch',
+  'ipc/plugins/interactions/parts.two-sessions',
   'ipc/routes/studio',
   'setup/setup',
   'studio/handoff-results',

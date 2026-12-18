@@ -15,6 +15,7 @@ import type { NativeAgentProvider, NativeReply } from '../../ports/native-agent-
 import type { HostPlatform } from '../../ports/host-platform'
 import type { Disposable } from '../../ports/disposable'
 import type { CheckoutOwners } from '../../ports/checkout-owners'
+import type { InteractionLaunch, PreparedInteractions } from '../../ports/interaction-launch'
 import { claudeTurnSettings } from '../claude-provider/turn-settings'
 import { sealedReview } from './sealed-review'
 import { inspectClaude, probeClaude, type ClaudeRuntime } from './protocol'
@@ -36,9 +37,15 @@ interface Session {
   resume: boolean
   previous: NativeStart['runId'] | undefined
   pending: boolean
-  active?:
-    | { input: NativeStart; stop: AbortController; done: Promise<void>; answers: ReturnType<typeof decisions> }
-    | undefined
+  active?: Active | undefined
+}
+interface Active {
+  input: NativeStart
+  stop: AbortController
+  done: Promise<void>
+  answers: ReturnType<typeof decisions>
+  /** Der Server `minimap-interactions` für genau diesen Lauf, falls die Umgebung ihn bekommt. */
+  interactions: PreparedInteractions | undefined
 }
 type Result = NativeReply<true>
 const ok: Result = { value: true }
@@ -87,7 +94,7 @@ async function run(
   quota: (data: unknown) => void,
   owners?: CheckoutOwners
 ) {
-  const { input, answers, stop } = active
+  const { input, answers, stop, interactions } = active
   const { runId, sessionId, config } = input
   let bound = false
   const send = (text: string) =>
@@ -95,6 +102,7 @@ async function run(
   const output = readOutput(sessionId, send, () => stop.abort(), {
     profile: config.profile,
     shell: config.shell === true,
+    interactions: !!interactions,
     initialized() {
       bound = true
       session.resume = true
@@ -122,7 +130,7 @@ async function run(
     denied: answers.denied,
     result: answers.end
   })
-  const args = printArgs(input, session.resume)
+  const args = printArgs(input, session.resume, false, interactions)
   const { accountId, threadId } = session.state
   let denied = false
   const beforeInput = async (pid: number | undefined, exited: Promise<void>) => {
@@ -153,7 +161,8 @@ export function nativeClaudeProvider(
   platform: Place,
   policy = claudeTurnSettings(platform),
   files?: SkillFiles,
-  owners?: CheckoutOwners
+  owners?: CheckoutOwners,
+  interactions?: InteractionLaunch
 ): NativeAgentProvider & Disposable {
   const print = platform.printClaude?.bind(platform)
   const reports = quotaReports()
@@ -184,7 +193,13 @@ export function nativeClaudeProvider(
     sessions.set(key, session)
     return { value: { ...session.state } }
   }
-  function launch(print: Print, session: Session, input: NativeStart, stdin: string): Promise<Result> {
+  function launch(
+    print: Print,
+    session: Session,
+    input: NativeStart,
+    stdin: string,
+    prepared: PreparedInteractions | undefined
+  ): Promise<Result> {
     const { runId, sessionId } = input
     session.previous = runId
     const stop = new AbortController()
@@ -207,7 +222,7 @@ export function nativeClaudeProvider(
       acknowledge(ok)
     }
     // Vor dem ersten Ereignis ist der Schreibplatz reserviert, auch bei synchroner Test-CLI.
-    const active = { input, stop, answers, done: Promise.resolve() }
+    const active: Active = { input, stop, answers, done: Promise.resolve(), interactions: prepared }
     session.active = active
     active.done = Promise.resolve()
       .then(() => run(print, session, active, stdin, accept, reports.fromClaude, owners))
@@ -228,14 +243,27 @@ export function nativeClaudeProvider(
         if (outcome.kind === 'connection-lost') session.emit({ ...outcome, sessionId, sequence })
         else session.emit({ ...outcome, sessionId, sequence, runId })
       })
+      // Endet der Lauf, endet sein Token: Ein späterer Prozess mit derselben Datei ist `unauthorized`.
+      .then(
+        () => prepared?.release(),
+        () => prepared?.release()
+      )
     return started
   }
-  async function authorize(session: Session, input: NativeStart): Promise<Result> {
+  async function authorize(session: Session, input: NativeStart): Promise<Result & { interactions?: boolean }> {
     const runtime = await probeClaude(print, available, signal)
     if (runtime.protocol === 'blocked') return { reason: runtime.reason ?? 'incompatible' }
     if (runtime.protocol !== 'approval' && needsApproval(input)) return { reason: 'unsupported' }
     if (!supportsProfile(runtime, input.config)) return { reason: 'unsupported' }
-    return verify({ ...session.state, cwd: input.config.cwd })
+    const verified = await verify({ ...session.state, cwd: input.config.cwd })
+    return 'reason' in verified ? verified : { ...verified, interactions: runtime.interactions }
+  }
+  /** Nur eine aktivierte Umgebung mit passender CLI bekommt den Server; sonst startet der Lauf wie bisher. */
+  function prepare(input: NativeStart, supported: boolean | undefined) {
+    if (!supported || !interactions) return Promise.resolve(undefined)
+    const { runId, sessionId, config } = input
+    // Ein Fehler beim Vorbereiten steht schon im Protokoll (`interaction-mcp/launch.ts`).
+    return interactions.prepare({ cwd: config.cwd, sessionId, runId: String(runId) })
   }
   async function start(input: NativeStart): Promise<Result> {
     const session = sessions.get(input.sessionId)
@@ -252,8 +280,12 @@ export function nativeClaudeProvider(
       if (!stdin) return { reason: 'unsupported' }
       const result = await authorize(session, input)
       if ('reason' in result) return result
-      if (sessions.get(input.sessionId) !== session || signal.aborted) return { reason: 'connection-lost' }
-      return await launch(print, session, input, stdin)
+      const prepared = await prepare(input, result.interactions)
+      if (sessions.get(input.sessionId) !== session || signal.aborted) {
+        await prepared?.release()
+        return { reason: 'connection-lost' }
+      }
+      return await launch(print, session, input, stdin, prepared)
     } finally {
       session.pending = false
     }

@@ -65,6 +65,11 @@ describe('Beiträge je offenem Ordner beim Schalten (erweiterungen/07)', () => {
     expect(all.runningWorkOf('probe')).toEqual(['2 Proben enden.'])
     expect(all.runningWorkOf('still')).toEqual([])
     expect(all.runningWorkOf('unbekannt')).toEqual([])
+    // Arbeit nur für das Abschalten (Interaktionsseiten): Das Beenden sieht sie nicht.
+    all.add('nur-aus', { switchOffWork: () => 1, closing: (count) => `${count} getrennt.` })
+    expect(all.runningWorkOf('nur-aus')).toEqual(['1 getrennt.'])
+    expect(all.runningWork()).toEqual(['2 Proben enden.'])
+    expect(all.running()).toBe(2)
   })
 
   it('die Gespräche der Prüfung kommen von der Erweiterung, die sie bietet; abgeschaltet keine', () => {

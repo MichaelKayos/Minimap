@@ -12,7 +12,7 @@ import type { PathPlatform } from '../../shared/path-containment'
 import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
-import { folderEntries } from './folder-entries'
+import { folderEntries } from '../folder-entries'
 
 export function createAutopilotStore(appData: AppData, log: Pick<Logger, 'error'>, platform: PathPlatform) {
   const entries = folderEntries(appData, APP_FILES.autopilot, { platform, log, name: 'autopilot' })

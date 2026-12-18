@@ -227,6 +227,39 @@ export interface Host {
     fileChooser(url: string, script: string): Promise<boolean>
   }
 
+  /** Die Gäste der Interaktionsseiten (agent-driven-interactions/03); ein Gast wird über seine Instanz gefunden. */
+  interactions: {
+    /** Öffnet das Paket unter `root` (Datei `index.html`) als Instanz im ersten Fenster; die Antwort von `open`. */
+    open(instance: string, root: string): Promise<{ reason?: string; [key: string]: unknown }>
+    /** Führt `script` mit Nutzergeste im Gast der Instanz aus; `undefined` ohne Gast. */
+    run(instance: string, script: string): Promise<unknown>
+    /** Führt `script` im ersten Unterrahmen des Gastes aus (über den Hauptprozess, nicht über die Seite); `'kein Unterrahmen'` ohne ihn. */
+    runInSubframe(instance: string, script: string): Promise<unknown>
+    /** Die Adresse des Gastes der Instanz; `undefined` ohne Gast. */
+    url(instance: string): Promise<string | undefined>
+    /** Die Sessions zweier Instanzen: Gäste darin, gleich, Standard-Session, dauerhaft, Cookies nach einem Cookie in der ersten. */
+    partitions(
+      first: string,
+      second: string
+    ): Promise<{
+      guests: boolean[]
+      same: boolean
+      defaultSession: boolean
+      persistent: boolean[]
+      cookies: { a: string[]; b: string[] }
+    }>
+    /**
+     * Die Partition der Instanz (aus dem Vorrat) und die Cookies darin; mit `cookie` setzt es vorher einen.
+     * `undefined`, wenn die Instanz nie eine Partition bekam.
+     */
+    storage(instance: string, cookie?: string): Promise<{ partition: string; cookies: string[] } | undefined>
+    /** Schaltet die CSP des Gastes über den Debugger ab und lädt neu (nur Netz-Haken und Proxy bleiben); `false` ohne Gast. */
+    withoutCsp(instance: string): Promise<boolean>
+    /** Was die Gäste bisher gemeldet haben, mit ihrer Instanz. */
+    proposals(): Promise<{ instance: string; proposal: { kind: string; [key: string]: unknown } }[]>
+    close(instance: string): Promise<void>
+  }
+
   /** Hilfsprozesse der App. */
   process: {
     /** Beendet den Hilfsprozess mit diesem Namen; liefert, ob es ihn gab. */

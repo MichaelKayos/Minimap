@@ -12,3 +12,9 @@ export const orUndefined = <const TSchema extends v.GenericSchema>(schema: TSche
       )
     ])
   )
+
+/** Der geprüfte Wert nach `schema`, sonst `undefined`; so entstehen Marken und Teile aus fremden Daten. */
+export function parsedOr<T>(schema: v.GenericSchema<unknown, T>, value: unknown): T | undefined {
+  const read = v.safeParse(schema, value)
+  return read.success ? read.output : undefined
+}

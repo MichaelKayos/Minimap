@@ -1,13 +1,13 @@
 /**
- * Ersatz für den Port `StudioToolHost` (design-studio/24): Konfigurationsdateien
+ * Ersatz für den Port `LocalToolHost` (design-studio/24): Konfigurationsdateien
  * im Speicher, eine Pipe ohne Prozess. `connect()` gibt eine Verbindung, wie sie
  * der MCP-Prozess bekäme; `send` schickt ihr eine Nachricht.
  */
 import { absolutePath } from '@src/shared/brands'
 import type { StudioServerCommand } from '@src/shared/studio/studio-tool'
-import type { StudioPipePeer, StudioToolHost } from '@src/main/ports/studio-tool'
+import type { StudioPipePeer, LocalToolHost } from '@src/main/ports/studio-tool'
 
-export interface FakeStudioToolHost extends StudioToolHost {
+export interface FakeLocalToolHost extends LocalToolHost {
   configs: Map<string, string>
   removed: string[]
   /** Eine neue Verbindung an der Pipe; `undefined`, solange niemand lauscht. */
@@ -16,7 +16,7 @@ export interface FakeStudioToolHost extends StudioToolHost {
   tokenOf(key: string): string | undefined
 }
 
-export function fakeStudioToolHost(server: StudioServerCommand | undefined = fakeServer): FakeStudioToolHost {
+export function fakeLocalToolHost(server: StudioServerCommand | undefined = fakeServer): FakeLocalToolHost {
   const configs = new Map<string, string>()
   const removed: string[] = []
   let accept: (() => StudioPipePeer) | undefined
@@ -40,6 +40,10 @@ export function fakeStudioToolHost(server: StudioServerCommand | undefined = fak
     async removeConfig(key) {
       configs.delete(key)
       removed.push(key)
+    },
+    async clearConfigs() {
+      removed.push(...configs.keys())
+      configs.clear()
     },
     connect() {
       if (!accept) throw new Error('Niemand lauscht an der Pipe')

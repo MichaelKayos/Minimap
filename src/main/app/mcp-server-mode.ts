@@ -1,6 +1,6 @@
 /**
  * Die App als MCP-Prozess (Spec-Review P1-9): Mit `--minimap-mcp-server=<art>` (`src/shared/mcp/server-switch.ts`)
- * betreibt das Programm der App nur den stdio-Server „studio“ oder „extensions“, wie `claude` ihn aus `--mcp-config`
+ * betreibt das Programm der App nur den stdio-Server „studio“, „extensions“ oder „interactions“, wie `claude` ihn aus `--mcp-config`
  * startet. Kein Zusammenbau, kein Fenster, kein Tray, keine Sperre der einzigen Instanz; der Server spricht wie
  * vorher über die Pipe mit dem laufenden Kern. Das Ende der Eingabe beendet den Prozess (`hostShell.exit` im Einstieg).
  */

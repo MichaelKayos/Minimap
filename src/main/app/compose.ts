@@ -118,16 +118,24 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
+  // Die Beiträge der Erweiterungen zu Beenden, Hintergrund, Sessions, offenen Ordnern und Tray: Der Zusammenbau
+  // fragt nur diesen Behälter (erweiterungen/05). Die Haupt-Teile melden sich mit ihren Routen an.
+  // Dazu der Tray der App (ADR 0025), dem Erweiterungen Abschnitte zuliefern.
+  const { contributions, tray, environmentOpened } = composeContributions(
+    log,
+    parts.appTray,
+    { windows: () => windows, quitting: () => quitting, autopilot: () => autopilot, folders: () => hostProcess },
+    (entry, value) => broadcast(entry, value)
+  )
   const { preferences, providers, agentProvider, nativeProvider, previousWriter, ownership, session, policy } =
     composeProviders(
       parts,
       loggedParts,
-      appData,
-      appFiles,
-      own,
+      { appData, appFiles, own },
       () => settings,
       () => claudeStatus.status(),
-      mcpEndpoint.environment
+      // Den MCP-Server `minimap-interactions` bereitet die Erweiterung Interaktionsseiten vor; ohne sie keiner.
+      { environment: mcpEndpoint.environment, interactions: { prepare: contributions.interactionLaunch } }
     )
   const { cli, data: claudeData, attach } = session
   // Die Bereiche der Verbindungen: Tabelle und Protokoll leben in diesem Objekt (architecture/84, 112);
@@ -142,6 +150,7 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   const later = () => ({ sessions, registry })
   const studio = createAppStudio({ own, parts, appFiles, files, watcher, log, appData, scopeOf, platform, cli }, later)
   const { browser, studioTool, guests } = studio
+  const isGuest = (page: Pick<WindowConnection, 'pageId'>) => browser.isGuest(page) || contributions.isGuest(page)
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
     ownership,
@@ -153,15 +162,6 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath),
     events
   })
-  // Die Beiträge der Erweiterungen zu Beenden, Hintergrund, Sessions, offenen Ordnern und Tray: Der Zusammenbau
-  // fragt nur diesen Behälter (erweiterungen/05). Die Haupt-Teile melden sich mit ihren Routen an.
-  // Dazu der Tray der App (ADR 0025), dem Erweiterungen Abschnitte zuliefern.
-  const { contributions, tray, environmentOpened } = composeContributions(
-    log,
-    parts.appTray,
-    { windows: () => windows, quitting: () => quitting, autopilot: () => autopilot, folders: () => hostProcess },
-    (entry, value) => broadcast(entry, value)
-  )
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (architecture/94).
   const leave = createLeave((root, { path, revision }) => {
@@ -397,10 +397,10 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   // Was eine Seite belegt, endet mit ihr: siehe `page/connection-scope.ts`.
   own(scopes.track(shell))
   // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (security/07).
-  // Gäste des Studios sind ausgenommen: Ihre Quellpolicy setzt der Browser-Host (S9).
-  own(guardEveryPage(shell, browser.isGuest))
+  // Gäste des Studios und der Erweiterungen (Interaktionsseiten) sind ausgenommen: Ihre Policy setzt ihr Host (S9).
+  own(guardEveryPage(shell, isGuest))
   // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
-  own(guardPreviewFrames(shell, { tickets: previewTickets, log, isGuest: browser.isGuest }))
+  own(guardPreviewFrames(shell, { tickets: previewTickets, log, isGuest }))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({

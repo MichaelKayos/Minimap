@@ -14,14 +14,14 @@ import type { AppData } from '../ports/app-data'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { StudioToolHost } from '../ports/studio-tool'
+import type { LocalToolHost } from '../ports/studio-tool'
 import type { BrowserStudio } from '../browser'
 import type { ConnectionScope } from '../page/connection-scope'
 import type { Connection } from '../ports/connection'
 import { createCheckApprovals, createStudioTool, type CheckApprovals, type StudioTool } from '../studio'
 
 interface StudioToolSources {
-  host: StudioToolHost | undefined
+  host: LocalToolHost | undefined
   appData: AppData
   files: EnvironmentFiles
   platform: { id: string }

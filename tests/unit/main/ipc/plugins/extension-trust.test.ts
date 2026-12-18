@@ -4,7 +4,7 @@
  * nichts mehr, und die Liste fragt erneut („neu“, „geändert“). Vertrauen gilt je Umgebung, steht in den Nutzerdaten
  * und lässt sich zurücknehmen. Mit dem echten Datei-Port in einem Temp-Ordner.
  */
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -14,6 +14,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { createUserExtensions } from '@src/main/ipc/plugins/user-extensions'
 import { failingAppData, memoryAppData } from '@tests/fakes/app-data'
+import { tryFileSymlink } from '@tests/file-symlink'
 
 let temp: string
 let first: AbsolutePath
@@ -144,10 +145,11 @@ describe('Ändert sich der Inhalt, startet sie nicht, bis erneut vertraut wurde'
     expect((await extensions.respond(extensionUrl('team', 'dist/renderer.js', scope))).status).toBe(404)
   })
 
-  it('Verweise im Ordner einer Erweiterung zählen nicht und werden nicht geliefert', async () => {
+  it('Verweise im Ordner einer Erweiterung zählen nicht und werden nicht geliefert', async ({ skip }) => {
     const extensions = loader()
     await writeFile(join(temp, 'draussen.js'), 'export default {}')
-    await symlink(join(temp, 'draussen.js'), join(first, '.minimap/extensions/team/dist/link.js'))
+    if (!(await tryFileSymlink(join(temp, 'draussen.js'), join(first, '.minimap/extensions/team/dist/link.js'))))
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     await extensions.trust(first, hashes(await extensions.list(first)))
     const scope = (await extensions.list(first)).find(({ id }) => id === 'team')?.scope
     expect((await extensions.respond(extensionUrl('team', 'dist/link.js', scope))).status).toBe(404)

@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
-import type { CanvasSaveResult } from '@src/shared/canvas/model'
+import type { CanvasSaveResult, CanvasState } from '@src/shared/canvas/model'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import CanvasView from '@src/renderer/src/components/canvas/CanvasView.vue'
 import type { FlowState } from './xyflow-stub.testutil'
@@ -60,11 +60,9 @@ export async function open({ path = 'plan.canvas', pane = 'p1', active = true, t
     stubs: { FileSearch: FileSearchStub },
     attach: true
   })
-  const update = async (
-    state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'],
-    slot = pane,
-    from = path
-  ) => {
+  // `CanvasState` benannt statt `typeof mounted…`: Die Typabfrage auf die lokale Variable lässt
+  // die Signatur der exportierten Funktion (inkrementelle Prüfung) endlos rekursieren.
+  const update = async (state: CanvasState, slot = pane, from = path): Promise<void> => {
     mounted.api.emit('canvas.update', { slot, path: from, state })
     await flushPromises()
   }

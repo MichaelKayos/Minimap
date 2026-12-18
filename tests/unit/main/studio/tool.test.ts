@@ -17,7 +17,7 @@ import { handoffText, type HandoffRecord } from '@src/shared/studio/handoff'
 import { readHandoffBody } from '@src/shared/studio/handoff-result'
 import { splitHead } from '@src/shared/frontmatter'
 import { sid } from '@tests/fakes/session-id'
-import { fakeStudioToolHost, type FakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost, type FakeLocalToolHost } from '@tests/fakes/local-tool-host'
 
 const de = messagesFor('de').studio.handoff.document
 const en = messagesFor('en').studio.handoff.document
@@ -44,10 +44,10 @@ function memoryAppData(): AppData {
 let directory: string
 let env: AbsolutePath
 let appData: AppData
-let host: FakeStudioToolHost
+let host: FakeLocalToolHost
 let counter: number
 
-function toolWith(server = fakeStudioToolHost(), pid?: number) {
+function toolWith(server = fakeLocalToolHost(), pid?: number) {
   host = server
   return createStudioTool({
     host,
@@ -142,7 +142,7 @@ describe('Start und Wecken (S4)', () => {
   })
 
   it('Schreiben je Datei nacheinander: Das Leeren nach dem Einlösen überholt nie das neue Token', async () => {
-    const server = fakeStudioToolHost()
+    const server = fakeLocalToolHost()
     const write = server.writeConfig.bind(server)
     let open = 0
     let most = 0
@@ -213,7 +213,7 @@ describe('Start und Wecken (S4)', () => {
   })
 
   it('ohne Befehl für den MCP-Prozess: kein Werkzeug, Dateiweg mit Grund', async () => {
-    const tool = toolWith(fakeStudioToolHost(null as never))
+    const tool = toolWith(fakeLocalToolHost(null as never))
     expect(await tool.start(env, env)).toBeUndefined()
     expect(tool.available()).toBe(false)
   })

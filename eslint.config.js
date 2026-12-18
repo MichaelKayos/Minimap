@@ -695,6 +695,8 @@ export default tseslint.config(
   },
   // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
   { files: ['tests/e2e/**/*.mjs'], languageOptions: { globals: globals.browser } },
+  // Gastseiten unter fixtures/ laufen im Browser (Interaktionsgast, agent-driven-interactions/03).
+  { files: ['fixtures/**/*.js'], languageOptions: { globals: globals.browser } },
   // Zeilen mit `tests: 'only'` für Testhilfen, tests/lint und E2E; die Spiegel unter tests/unit: Blöcke je Ort.
   { files: ['tests/**/*.{ts,mjs,cjs}'], rules: { 'no-restricted-imports': ['error', { patterns: testPatterns }] } },
   {

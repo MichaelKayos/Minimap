@@ -14,8 +14,13 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       sessionIdOf: () => undefined,
       pty: {},
       preview: { studio: {} },
-      // Die Inbox baut ihre Dienste beim Start (erweiterungen/08): ihr Journal antwortet nicht.
-      ports: { inboxJournal: () => async () => ({ reason: 'unavailable' }) },
+      // Inbox und Interaktionsseiten bauen ihre Dienste beim Start (erweiterungen/08): das Journal antwortet nicht,
+      // der Speicher der Fragen ist leer.
+      ports: {
+        inboxJournal: () => async () => ({ reason: 'unavailable' }),
+        interactionStore: () => ({}),
+        canonicalPath: async (path: string) => path
+      },
       agentProvider: {},
       policy: {},
       log: { error: () => {}, warn: () => {}, info: () => {} },

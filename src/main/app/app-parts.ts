@@ -34,6 +34,7 @@ import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import type { Disposable } from '../ports/disposable'
+import type { InteractionLaunch } from '../ports/interaction-launch'
 import type { EnvReading, EnvValues } from '../../shared/env-catalog'
 import type { AbsolutePath } from '../../shared/brands'
 import type { EndpointVariables } from '../mcp-endpoint'
@@ -78,7 +79,12 @@ export interface AppParts extends StudioAppParts {
       owners?: CheckoutOwners,
       environment?: EndpointVariables
     ): NativeAgentProvider & Disposable
-    claude?(owners?: CheckoutOwners, environment?: EndpointVariables): NativeAgentProvider & Disposable
+    /** `interactions`: die Vorbereitung eines Laufs für `minimap-interactions` (Erweiterung Interaktionsseiten). */
+    claude?(
+      owners?: CheckoutOwners,
+      environment?: EndpointVariables,
+      interactions?: InteractionLaunch
+    ): NativeAgentProvider & Disposable
   }
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
   windows(parts: WindowParts): AppWindows

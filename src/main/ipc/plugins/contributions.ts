@@ -7,12 +7,16 @@
  *
  * Genau die Stellen, an denen heute die Inbox hängt (Spike 02, Abweichung 8); mehr nicht. Dazu Dienste, die der
  * Kern nutzt, ohne die Erweiterung zu importieren: die Zustellung einer Nachricht des Workflows (erweiterungen/18)
- * und die Gespräche der Prüfung, die Rückgabe, Abnahme und Notizen eines Tickets lesen (`reviewInbox`).
+ * und die Gespräche der Prüfung, die Rückgabe, Abnahme und Notizen eines Tickets lesen (`reviewInbox`). Von den
+ * Interaktionsseiten die Vorbereitung eines Laufs für ihren MCP-Server (`interactionLaunch`) und ihre Gäste
+ * (`isGuest`).
  */
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { disposeAll } from '../../lifecycle'
 import type { AppTraySection } from '../../ports/app-tray'
+import type { WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
+import type { InteractionLaunch, InteractionRun, PreparedInteractions } from '../../ports/interaction-launch'
 import type { Logger } from '../../ports/logger'
 import type { ReviewParts, ReturnSources } from '../../workflow'
 
@@ -34,6 +38,12 @@ export interface MainContributions {
    * (Inbox: „2 Inbox-Turns werden beendet.“). Der Kern zeigt ihn, ohne die Erweiterung zu kennen (erweiterungen/08).
    */
   closing?(count: number): string
+  /**
+   * Arbeit, nach der nur das Abschalten fragt, nicht das Beenden (Interaktionsseiten: verbundene Claude-Sessions).
+   * Beim Beenden fragt der Kern schon nach diesen Sessions; zählte sie `running`, stünden sie dort zweimal. Der Satz
+   * kommt ebenso aus `closing`.
+   */
+  switchOffWork?(): number
   /** Hält die App, wenn alle Fenster zu sind (Inbox: Zustellung im Hintergrund). */
   keepsAlive?(): boolean
   /** Sessions der Erweiterung: Die Liste der Sessions zeigt sie nicht (Inbox: ihre Züge). */
@@ -48,6 +58,13 @@ export interface MainContributions {
   agentDelivery?(environment: AbsolutePath, message: AgentMessage): Promise<AgentDelivery>
   /** Die Gespräche der Prüfung für den Workflow (Inbox: Lesemodell und Wurzel des Ordners). */
   reviewInbox?: ReviewInbox
+  /**
+   * Bereitet einen nativen Claude-Lauf für den MCP-Server `minimap-interactions` vor (Interaktionsseiten); ohne
+   * Beitrag startet der Lauf ohne ihn.
+   */
+  interactionLaunch?: InteractionLaunch['prepare']
+  /** Ist die Seite ein Gast der Erweiterung (Interaktionsseiten)? Gäste setzen ihre Policy selbst (S9). */
+  isGuest?(page: Pick<WindowConnection, 'pageId'>): boolean
 }
 
 /**
@@ -84,10 +101,13 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     entry.opened.delete(root)
     if (opened) disposeAll([opened], log).dispose()
   }
-  const workOf = (one: MainContributions): string[] => {
-    const count = one.running?.() ?? 0
-    return count > 0 && one.closing ? [one.closing(count)] : []
-  }
+  const sentence = (one: MainContributions, count: number): string[] =>
+    count > 0 && one.closing ? [one.closing(count)] : []
+  /** Was beim Beenden endet. */
+  const workOf = (one: MainContributions): string[] => sentence(one, one.running?.() ?? 0)
+  /** Was beim Abschalten endet: dazu, wonach nur das Abschalten fragt. */
+  const switchOffWorkOf = (one: MainContributions): string[] =>
+    sentence(one, (one.running?.() ?? 0) + (one.switchOffWork?.() ?? 0))
   return {
     /**
      * Meldet die Beiträge einer Erweiterung an (`id` nennt sie); schon offene Ordner holt sie nach (Q11). Das
@@ -109,7 +129,7 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     runningWork: (): readonly string[] => each().flatMap(workOf),
     /** Die laufende Arbeit einer Erweiterung, für die Rückfrage vor dem Abschalten (erweiterungen/08). */
     runningWorkOf: (id: string): readonly string[] =>
-      [...all].flatMap((entry) => (entry.id === id ? workOf(entry.contributions) : [])),
+      [...all].flatMap((entry) => (entry.id === id ? switchOffWorkOf(entry.contributions) : [])),
     keepsAlive: (): boolean => each().some((one) => one.keepsAlive?.() === true),
     async ownSessions(): Promise<ReadonlySet<SessionId>> {
       const sets = await Promise.all(each().map((one) => one.ownSessions?.() ?? none))
@@ -142,7 +162,17 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
         ?.agentDelivery?.(environment, message)
     },
     /** Die Gespräche der Prüfung der ersten Erweiterung, die sie bietet; ohne eine `undefined`, wie ohne Inbox. */
-    reviewInbox: (): ReviewInbox | undefined => each().find((one) => one.reviewInbox)?.reviewInbox
+    reviewInbox: (): ReviewInbox | undefined => each().find((one) => one.reviewInbox)?.reviewInbox,
+    /**
+     * Die Vorbereitung eines Laufs der ersten Erweiterung, die eine bietet; ohne eine `undefined`, der Lauf startet
+     * ohne MCP-Server wie vorher.
+     */
+    interactionLaunch: (run: InteractionRun): Promise<PreparedInteractions | undefined> =>
+      each()
+        .find((one) => one.interactionLaunch)
+        ?.interactionLaunch?.(run) ?? Promise.resolve(undefined),
+    /** Ist die Seite ein Gast einer Erweiterung? */
+    isGuest: (page: Pick<WindowConnection, 'pageId'>): boolean => each().some((one) => one.isGuest?.(page) === true)
   }
 }
 

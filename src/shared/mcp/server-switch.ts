@@ -1,5 +1,6 @@
 /**
- * Der Startschalter der MCP-Prozesse „studio“ (design-studio/24) und „extensions“ (erweiterungen/17): `claude` startet
+ * Der Startschalter der MCP-Prozesse „studio“ (design-studio/24), „extensions“ (erweiterungen/17) und
+ * „interactions“ (agent-driven-interactions/02): `claude` startet
  * den Server über `--mcp-config` als stdio-Kommando, und das Kommando ist das Programm der App selbst mit diesem
  * Schalter (Spec-Review P1-9). Der Einstieg `src/main/index.ts` erkennt ihn vor allem anderen und betreibt dann nur
  * den Server, ohne Fenster, Tray und Sperre der einzigen Instanz.
@@ -11,7 +12,7 @@
 
 export const MCP_SERVER_SWITCH = '--minimap-mcp-server'
 
-const MCP_SERVER_KINDS = ['studio', 'extensions'] as const
+const MCP_SERVER_KINDS = ['studio', 'extensions', 'interactions'] as const
 export type McpServerKind = (typeof MCP_SERVER_KINDS)[number]
 
 /** Die Art aus der Kommandozeile (`--minimap-mcp-server=<art>`); ohne Schalter oder mit fremder Art `undefined`. */

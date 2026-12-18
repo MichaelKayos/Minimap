@@ -33,9 +33,10 @@ describe('Behälter des Rahmens mit dem Schalter der Liste (erweiterungen/08)', 
       overview: slots.sessionOverviewItems.length,
       agents: slots.agentProfilesOf !== undefined
     })
-    // Die Worktrees tragen ebenso bei (erweiterungen/08): eine Quelle, Liste und Zähler ihres Bereichs.
+    // Die Worktrees tragen ebenso bei (erweiterungen/08): eine Quelle, Liste und Zähler ihres Bereichs; die
+    // Interaktionsseiten ihren Store.
     const on = {
-      followers: ['inbox'],
+      followers: ['inbox', 'interactions'],
       sources: 2,
       status: 1,
       settings: 1,
@@ -50,7 +51,7 @@ describe('Behälter des Rahmens mit dem Schalter der Liste (erweiterungen/08)', 
     usePluginStates().setEnabled('inbox', false)
     await nextTick()
     expect(filled()).toEqual({
-      followers: [],
+      followers: ['interactions'],
       sources: 1,
       status: 0,
       settings: 0,
@@ -97,6 +98,26 @@ describe('Worktrees mit dem Schalter der Liste (erweiterungen/08, nur die Verwal
     usePluginStates().setEnabled('worktrees', false)
     await nextTick()
     expect(layout.visible.value).not.toContain('worktrees')
+  })
+})
+
+describe('Interaktionsseiten mit dem Schalter der Liste', () => {
+  it('abgeschaltet folgt ihr Store nicht mehr und „Entscheidungen“ steht nicht über dem Raster, ohne Neustart', async () => {
+    providePluginSlots()
+    const slots = usePluginSlotsStore()
+    const filled = () => ({
+      follows: slots.followers.some(([id]) => id === 'interactions'),
+      buttons: slots.overviewButtons.length
+    })
+    expect(filled()).toEqual({ follows: true, buttons: 1 })
+
+    usePluginStates().setEnabled('interactions', false)
+    await nextTick()
+    expect(filled()).toEqual({ follows: false, buttons: 0 })
+
+    usePluginStates().setEnabled('interactions', true)
+    await nextTick()
+    expect(filled()).toEqual({ follows: true, buttons: 1 })
   })
 })
 

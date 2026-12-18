@@ -10,7 +10,7 @@ import { absolutePath, eventIdOf } from '@src/shared/brands'
 import { fakeConnection } from '@tests/fakes/connection'
 import { userExtensions } from '@src/shared/contract/user-extensions'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 import { recordingEvents } from '@tests/fakes/event-sink'
 import { emptyToolServer } from '@tests/fakes/mcp-endpoint'
 
@@ -24,7 +24,7 @@ function built(withParts = true) {
   const start = vi.fn(() => ({ dispose: vi.fn(), onExit: vi.fn() }))
   const relaunch = vi.fn()
   const quit = vi.fn()
-  const tools = fakeStudioToolHost()
+  const tools = fakeLocalToolHost()
   const parts: ExtensionHostAppParts = {
     ipc: { start, onConnection: vi.fn() } as unknown as ExtensionHostAppParts['ipc'],
     safeMode: false,

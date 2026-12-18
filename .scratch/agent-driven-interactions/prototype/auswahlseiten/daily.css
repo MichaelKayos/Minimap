@@ -1,0 +1,113 @@
+.dailyList {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px;
+  background: #13171d;
+  gap: 2px;
+  min-width: 0;
+}
+.dailyList button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 12px;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  justify-items: start;
+}
+.dailyList strong,
+.dailyList small {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dailyList strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.dailyList small {
+  font-weight: 400;
+}
+.dayTool {
+  margin-top: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dayTool .flowContent {
+  padding: 18px;
+  gap: 14px;
+}
+.dayTool .flowContent > h2 {
+  font-size: 18px;
+  line-height: 1.35;
+  outline: none;
+}
+.dayField,
+.daySelect {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.dayField input,
+.dayField textarea,
+.daySelect select {
+  font-size: 14px;
+  color: var(--text);
+  width: 100%;
+}
+.daySelect {
+  grid-template-columns: minmax(0, 1fr) minmax(145px, 45%);
+  align-items: center;
+}
+.priority {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 2px;
+  align-items: center;
+}
+.priority button {
+  font-size: 17px;
+  padding: 4px 8px;
+}
+.dayTool dd {
+  white-space: pre-wrap;
+}
+.weight,
+.scoreRow {
+  display: grid;
+  grid-template-columns: minmax(100px, 40%) minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.weight output,
+.scoreRow strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dailyScores {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.dayTool .flowError {
+  color: #ffa9ac;
+}
+.dayTool .actions {
+  gap: 6px;
+}
+@container (max-width:430px) {
+  .daySelect {
+    grid-template-columns: 1fr;
+  }
+  .dayTool .flowContent {
+    padding: 12px;
+  }
+  .weight,
+  .scoreRow {
+    gap: 6px;
+  }
+}

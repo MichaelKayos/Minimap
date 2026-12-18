@@ -8,6 +8,7 @@
  * eingelöst hat; eine `sessionId` in der Eingabe wird nur abgeglichen.
  */
 import * as v from 'valibot'
+import { redeemEntries } from '../mcp-pipe'
 import { containsPath, type PathPlatform } from '../path-containment'
 import { MAX_AGENT_FIELD } from './handoff-result'
 import { CHECK_TOOL_NAMES } from './check-tab'
@@ -115,14 +116,7 @@ export const reportResultInputSchema = {
 
 /** Die Nachrichten des MCP-Prozesses an das Gateway, eine je Zeile. */
 export const pipeRequestSchema = v.variant('op', [
-  v.object({
-    id: v.number(),
-    op: v.literal('redeem'),
-    token: v.pipe(v.string(), v.maxLength(200)),
-    pid: v.number(),
-    ppid: v.number(),
-    cwd: v.pipe(v.string(), v.maxLength(4000))
-  }),
+  v.object({ id: v.number(), ...redeemEntries }),
   v.object({ id: v.number(), op: v.literal('call'), tool: v.pipe(v.string(), v.maxLength(200)), input: v.unknown() })
 ])
 

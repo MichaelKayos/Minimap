@@ -5,6 +5,8 @@ description: "Eine Minimap-Oberfläche für Sessions mit bestehenden Abos bei Cl
 
 # Native Agenten-Sessions
 
+Ergänzung vom 16. Dezember 2026 · [Chatverlauf und Composer](../agent-driven-interactions/specs/chatverlauf.md) mit [Produktrecherche](../agent-driven-interactions/research/auswahlseiten/chat.md), [Coding-Beispiel](../agent-driven-interactions/prototype/auswahlseiten/index.html#code) und [Wissensarbeit](../agent-driven-interactions/prototype/auswahlseiten/index.html#arbeit). Die Tickets 46–53 ergänzen die bestehenden Chatfunktionen.
+
 Stand: 11. Dezember 2026 · Produkt- und Architekturentwurf · UI-Entscheidungen im Clickdummy erprobt
 
 Die [UX-Recherche und der Interaktionsentwurf](ui-discovery.md) beschreiben den Start, das Session-Feld, Freigaben, Ergebnisprüfung und die geplante Produktprobe. Die [Recherche zur Code-Arbeit](code-work.md) definiert den Entwicklerablauf, die Anbieterfähigkeiten und die Prüfbedingungen.

@@ -3,6 +3,9 @@ import type { ViewportSize } from '../../../shared/browser'
 import { api } from '../app/api'
 import { useDomEvent } from './use-dom-event'
 
+/** Was die Gastfläche meldet: ihr Rechteck oder dass sie verborgen ist. */
+type GuestBounds = Parameters<typeof api.browser.reportBounds>[0]
+
 /**
  * Die Gastfläche meldet ihr Rechteck in CSS-Pixeln des Fensters, ohne Zoom (den
  * rechnet der Hauptprozess, Spike 03), mit steigender Generation: bei
@@ -10,20 +13,23 @@ import { useDomEvent } from './use-dom-event'
  * leer oder weg, meldet sie `shown: false`, damit die native View nicht über
  * einer anderen Ansicht stehen bleibt. `layout` ist die Layoutgröße eines
  * Viewport-Presets (design-studio/12); sie geht mit jedem Rechteck mit.
+ * `send` meldet an den Browser-Host des Studios; die Interaktionsseiten
+ * (agent-driven-interactions/04) geben ihren eigenen Weg.
  */
 export function useGuestBounds(
   element: Readonly<Ref<HTMLElement | null>>,
   tabId: () => string | undefined,
   shown: () => boolean,
   nextGeneration: () => number,
-  layout: () => ViewportSize | undefined = () => undefined
+  layout: () => ViewportSize | undefined = () => undefined,
+  send: (bounds: GuestBounds) => void = (bounds) => void api.browser.reportBounds(bounds)
 ): { report(): void } {
   let reported: string | undefined
   let observer: ResizeObserver | undefined
   let media: MediaQueryList | undefined
 
   function hide(id: string | undefined): void {
-    if (id) void api.browser.reportBounds({ tabId: id, generation: nextGeneration(), shown: false })
+    if (id) send({ tabId: id, generation: nextGeneration(), shown: false })
   }
 
   function report(): void {
@@ -34,7 +40,7 @@ export function useGuestBounds(
     const box = element.value?.getBoundingClientRect()
     if (!shown() || !box || box.width <= 0 || box.height <= 0) return hide(id)
     const size = layout()
-    void api.browser.reportBounds({
+    send({
       tabId: id,
       generation: nextGeneration(),
       rect: { x: box.x, y: box.y, width: box.width, height: box.height },

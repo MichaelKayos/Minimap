@@ -89,6 +89,7 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
         // Die Schalter der Kern-Erweiterungen (erweiterungen/07, Inbox, Canvas und Worktrees seit 08).
         'extension-system-monitor',
         'extension-inbox',
+        'extension-interactions',
         'extension-canvas',
         'extension-worktrees',
         // Der Schalter des Entwicklermodus (erweiterungen/13).

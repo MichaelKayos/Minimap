@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { contract } from '@src/shared/contract'
+import { interactions } from '@src/shared/contract/interactions'
+import { messagesFor } from '@src/shared/i18n'
+import { corePlugins } from '@src/shared/plugins'
+import { contractOf, pageOptions, pagesOf, settingsOf } from '@src/shared/plugins/registry'
+
+describe('Interaktionsseiten als Kern-Erweiterung', () => {
+  it('steht in der Liste der Kern-Erweiterungen', () => {
+    expect(corePlugins.map(({ id }) => id)).toContain('interactions')
+  })
+
+  it('Bereich, Seite und Texte kommen aus ihrem Eintrag, unter den alten Namen', () => {
+    expect(contractOf(corePlugins)).toHaveProperty('interactions', interactions)
+    expect(contract.interactions).toBe(interactions)
+    expect(contract.interactions.items.channel).toBe('interactions.items')
+    expect(pagesOf(corePlugins)).toContain('decisions')
+    // Die native View der Gäste will wissen, ob die Seite verdeckt ist.
+    expect(pageOptions(corePlugins, 'decisions')).toEqual({ hidden: true })
+    expect(settingsOf(corePlugins)).toEqual({})
+  })
+
+  it('ihr Katalog steht in beiden Sprachen, ihr Name ist „Entscheidungen“', () => {
+    expect(messagesFor('de').interactions.heading).toBe('Entscheidungen')
+    expect(messagesFor('en').interactions.heading).toBe('Decisions')
+    const plugin = corePlugins.find(({ id }) => id === 'interactions')
+    expect(plugin?.title?.(messagesFor('de'))).toBe('Entscheidungen')
+  })
+})

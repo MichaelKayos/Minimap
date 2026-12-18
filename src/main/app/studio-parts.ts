@@ -2,7 +2,7 @@ import type { AppFiles } from '../host'
 import type { BrowserHost } from '../ports/browser-host'
 import type { CaptureStore } from '../ports/capture-store'
 import type { Logger } from '../ports/logger'
-import type { StudioToolHost } from '../ports/studio-tool'
+import type { LocalToolHost } from '../ports/studio-tool'
 
 import { browserTabsOf } from './browser-sources'
 import type { createLifecycle } from './lifecycle'
@@ -41,5 +41,5 @@ export interface StudioAppParts {
   /** Die Aufnahmen des Studios in den lokalen App-Daten (Port `CaptureStore`, design-studio/14). */
   captureStore(file: AppFiles['file']): CaptureStore
   /** Pipe und Dateien des Studio-Werkzeugs `report_result` (design-studio/24); ohne bleibt das Studio beim Dateiweg. */
-  studioTool?(appFiles: AppFiles): StudioToolHost
+  studioTool?(appFiles: AppFiles): LocalToolHost
 }

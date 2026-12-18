@@ -60,6 +60,14 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
         origin: 'core',
         state: { kind: 'on' },
         parts: 'main'
+      },
+      // Die Interaktionsseiten („Entscheidungen“) ebenso, abschaltbar wie die Inbox.
+      {
+        id: 'interactions',
+        name: { de: 'Entscheidungen', en: 'Decisions' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
       }
     ])
   })

@@ -60,7 +60,7 @@ export function useDocumentReviews(doc: { path: string; source: string | undefin
     locations.value = empty || source !== before ? new Map() : kept(items, previous ?? [])
     if (empty) return
     let stale = false
-    const timer = setTimeout(async () => {
+    const locate = async () => {
       const index = await reviewLocations(source).catch(() => undefined)
       if (stale) return
       if (!index) {
@@ -68,7 +68,8 @@ export function useDocumentReviews(doc: { path: string; source: string | undefin
         return
       }
       locations.value = new Map(items.map((item) => [item.note.id, index.find(item.note.anchor)]))
-    }, 100)
+    }
+    const timer = setTimeout(() => void locate(), 100)
     cleanup(() => {
       stale = true
       clearTimeout(timer)
