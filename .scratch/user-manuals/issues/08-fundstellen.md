@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 08: Zwischen Fundstellen im Artikel wechseln
 
 **What to build:** Lesende sehen alle Treffer im geöffneten Artikel und wechseln zwischen ihnen, während die Suche handbuchweit bleibt.
@@ -23,3 +27,5 @@ Die Treffersteuerung gehört in die Kopfzeile des Lesebereichs. Die Gliederung r
 - [ ] Tests prüfen mehrere Vorkommen, die Grenzen des Umlaufs, einen Artikel ohne Treffer und die Übereinstimmung von Suchergebnis, Hervorhebung und Gliederung.
 
 ## Comments
+
+- b7f3bb1f2, gebaut in Welle 6, Prüfung am Ende.
