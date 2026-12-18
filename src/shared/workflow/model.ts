@@ -4,6 +4,9 @@
  */
 import { childEntry, ROOT_ENTRY, sessionIdFrom, type EntryPath, type SessionId } from '../brands'
 import type { FileProblem } from '../file-problem'
+import type { InferOutput } from 'valibot'
+import type { CheckPlan } from './check-plan'
+import type { reportedEvidence } from './evidence'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
 export const triageStatuses = [
@@ -144,6 +147,8 @@ export interface TicketSection {
 export interface Criterion {
   checked: boolean
   label: string
+  plan?: CheckPlan | undefined
+  evidence?: InferOutput<typeof reportedEvidence>[] | undefined
 }
 
 export interface Ticket {
@@ -221,6 +226,8 @@ export interface Feature {
 export type RootProblem = 'invalid' | 'outside' | 'missing' | 'not-folder' | 'unreadable'
 
 export interface WorkflowSnapshot {
+  /** Lokaler Eintritt in die Prüfspalte je Ticketpfad (Millisekunden). */
+  reviewSince?: Record<string, number> | undefined
   root: string
   problem?: RootProblem | undefined
   features: Feature[]
@@ -243,7 +250,8 @@ export type TicketChange =
   | { kind: 'stage'; stage: string }
   /** `label` sagt, welches Kriterium gemeint ist; die Stelle allein kann sich verschoben haben. */
   | { kind: 'criterion'; index: number; label: string; checked: boolean }
-  | { kind: 'addCriterion'; label: string }
+  | { kind: 'criterionPlan'; index: number; label: string; plan: CheckPlan | null }
+  | { kind: 'addCriterion'; label: string; plan?: CheckPlan | undefined }
   | { kind: 'removeCriterion'; index: number; label: string }
   /** Status `resolved`; der bisherige bleibt in `resolved_from` für `reopen`. */
   | { kind: 'resolve' }

@@ -1,0 +1,49 @@
+.review-page {
+  container: review / inline-size;
+  overflow-wrap: anywhere;
+}
+.review-page > header {
+  flex: none;
+}
+.crumbs,
+.page-title span,
+.review-meta {
+  color: var(--muted);
+}
+.review-content {
+  max-width: 1080px;
+  padding-block: 16px;
+}
+.review-content :deep(h2) {
+  font-size: var(--text-base);
+  margin: 0;
+  font-weight: 650;
+}
+.review-content :deep(.section-head) {
+  padding-block: 18px 9px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.review-content :deep(summary) {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--text-m);
+}
+.diff-pane > :deep(.ticket-changes) {
+  flex: 1;
+}
+.diff-pane > button {
+  align-self: flex-start;
+}
+.diff-pane {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+@container review (max-width:670px) {
+  .page-title {
+    font-size: var(--text-l);
+  }
+}

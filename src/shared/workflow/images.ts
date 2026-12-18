@@ -10,7 +10,7 @@ import {
   ticketImageTypes,
   type TicketImageType
 } from './model'
-import { normalize } from './markdown'
+import { stripBom, toLf } from '../text-shape'
 
 /**
  * Warum ein Bild nicht ans Ticket kann, sonst `undefined`: `type` kein PNG,
@@ -69,7 +69,7 @@ interface MarkdownImage {
 export function markdownImages(text: string): MarkdownImage[] {
   const found: MarkdownImage[] = []
   let fence = false
-  for (const line of normalize(text).split('\n')) {
+  for (const line of toLf(stripBom(text)).split('\n')) {
     if (/^[ \t]*(?:```|~~~)/.test(line)) {
       fence = !fence
       continue

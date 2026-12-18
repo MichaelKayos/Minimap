@@ -5,11 +5,13 @@ import { bareHead } from './bare-head'
  */
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { absolutePath } from '../../../shared/brands'
 import { containsPath, isRelativeInside } from '../../../shared/path-containment'
 import type { FileCopy, FileStart, GitFiles, PlainCopy, PreparationFiles, WorktreeFiles } from '../../ports/git-files'
 import { pathPlatform } from '../platform'
+import { decodeText } from '../../../shared/text-shape'
+import { reviewPath } from '../../../shared/git/review-diff'
 import { acquireIndex } from './commit-index'
 import { readBytesAt, readTextAt } from './read'
 
@@ -50,6 +52,26 @@ async function nearestExisting(folder: string): Promise<string> {
     } catch (error) {
       if (dirname(current) === current) throw error
     }
+  }
+}
+
+/** Den kanonischen Elternordner prüfen und genau dort öffnen. Das letzte Glied
+ * bleibt unaufgelöst, damit readBytesAt eine Verknüpfung am Dateinamen verweigert. */
+async function textInside(root: string, relative: string, maxBytes: number) {
+  const refused = { reason: 'unreadable' } as const
+  if (!isRelativeInside(relative) || relative.endsWith('/')) return refused
+  const path = join(root, relative)
+  try {
+    const [base, parent] = await Promise.all([realpath(root), realpath(dirname(path))])
+    const target = join(parent, basename(path))
+    if (!containsPath(base, parent, pathPlatform) || !containsPath(base, target, pathPlatform)) return refused
+    const read = await readBytesAt(target, maxBytes)
+    if (read.kind === 'tooLarge') return { reason: 'too-large' } as const
+    if (read.kind !== 'bytes') return refused
+    const text = decodeText(read.data)
+    return text === undefined ? ({ reason: 'binary' } as const) : { text }
+  } catch {
+    return refused
   }
 }
 
@@ -120,6 +142,10 @@ export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
     const truncated = read.size > read.data.length
     // Wie die Ausgabe von `git`: Was kein UTF-8 ist, wird ein Ersatzzeichen; ein halbes Zeichen am Ende fällt weg.
     return { text: new TextDecoder().decode(read.data, { stream: truncated }), truncated }
+  },
+  async readReviewFile(root, relative, maxBytes) {
+    if (!reviewPath(relative)) return { reason: 'unreadable' }
+    return textInside(root, relative, maxBytes)
   },
   async realPath(entry) {
     try {

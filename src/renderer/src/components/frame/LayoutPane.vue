@@ -11,7 +11,7 @@ import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
-import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
+import { worktreeFileOf, fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
 import { paneElementId } from '../../frame/pane-element'
 import { gitPaneOf, worktreePreviewOf } from '../../frame/pane-views'
 import { boxStyle, type Box } from '../../sessions/split-view'
@@ -34,6 +34,7 @@ const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 /** Die Worktree-Kopie eines Tickets (worktree-management/23) lädt erst, wenn es eine gibt. */
 const TicketCopyPreview = defineAsyncComponent(() => import('../preview/TicketCopyPreview.vue'))
 /** Der Diff aus der Git-Leiste (git/06) lädt erst, wenn es einen gibt. */
+const WorktreeReview = defineAsyncComponent(() => import('../git-bar/WorktreeReview.vue'))
 const GitDiffPane = defineAsyncComponent(() => import('../git-bar/GitDiffPane.vue'))
 /** Der Diff aus der Ansicht eines Worktrees (worktree-management/30) lädt erst, wenn es einen gibt. */
 const WorktreeDiffPane = defineAsyncComponent(() => import('../sessions/WorktreeDiffPane.vue'))
@@ -58,6 +59,7 @@ const nativeSession = computed(() =>
 )
 const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
+const worktreeFile = computed(() => worktreeFileOf(props.pane.content))
 const worktreePreview = computed(() => worktreePreviewOf(props.pane.content))
 const gitPane = computed(() => {
   const shown = gitPaneOf(props.pane.content, props.pane.id)
@@ -169,6 +171,14 @@ function typeAhead(event: KeyboardEvent): void {
       :active="hasKeys"
       embedded
       @close="terminals.closePane(pane.id)"
+    />
+    <WorktreeReview
+      v-else-if="worktreeFile?.review"
+      :key="JSON.stringify(worktreeFile)"
+      :pane="pane.id"
+      :worktree="worktreeFile.worktree"
+      :initial="{ path: worktreeFile.path, source: worktreeFile.review }"
+      :class="{ current }"
     />
     <TicketCopyPreview
       v-else-if="worktreePreview"

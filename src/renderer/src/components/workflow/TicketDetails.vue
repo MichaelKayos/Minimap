@@ -9,11 +9,14 @@
  * Kommentare. Unten eine Zeile Aktionen mit dem, was sie bewirken (`TicketFooter`).
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useRunbook } from '../../composables/use-runbook'
+import RunbookPanel from './RunbookPanel.vue'
+import { isClosed } from '../../../../shared/workflow/board'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
-import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import TicketTools from './TicketTools.vue'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
@@ -21,6 +24,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import BoardWorktreeHint from './BoardWorktreeHint.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
 import { detailsKey, ticketAccess } from '../../workflow/ticket-view'
+import BugLinks from './BugLinks.vue'
 import TicketBrief from './TicketBrief.vue'
 import TicketComments from './TicketComments.vue'
 import TicketConfirmDialog from './TicketConfirmDialog.vue'
@@ -34,13 +38,14 @@ import './ticket-sections.css'
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const writes = useWorkflowWritesStore()
-const workflowBoard = useWorkflowBoardStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
 
 const ticket = computed(() => board.ticket)
+const book = useRunbook(() => ticket.value)
+const showBook = ref(false)
 const sunset = computed(() => !!ticket.value && board.isSunset(ticket.value.feature))
 /** Was die Details erlauben (`ticketAccess`): nur lesen, und warum; „Wieder öffnen“. */
 const access = computed(() => (ticket.value ? ticketAccess(ticket.value, sunset.value) : undefined))
@@ -104,6 +109,7 @@ watch(
   async (path) => {
     if (!path) return
     confirming.value = undefined
+    showBook.value = false
     await nextTick()
     panel.value?.scrollTo({ top: 0 })
     heading.value?.focus({ preventScroll: true })
@@ -166,23 +172,15 @@ function keydown(event: KeyboardEvent): void {
       >
     </p>
 
-    <div class="tools">
-      <button
-        type="button"
-        class="button quiet open-file"
-        :title="t.workflow.ticket.openFile(ticket.path)"
-        @click="workflowBoard.openTicketFile(ticket)"
-      >
-        <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
-      </button>
-    </div>
-
+    <TicketTools v-model="showBook" :ticket="ticket" />
     <TicketNotices :ticket="ticket" :busy="busy" />
 
     <div ref="panel" class="panel-body">
+      <RunbookPanel v-if="showBook && isClosed(ticket)" :model="book" />
       <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
       <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
 
+      <BugLinks :ticket="ticket" />
       <TicketBrief :ticket="ticket" />
 
       <TicketCriteria v-model:draft="newCriterion" :ticket="ticket" :read-only="closed" :busy="busy" />
@@ -367,17 +365,6 @@ h2:focus {
 .read-only strong {
   color: var(--text);
   font-weight: 600;
-}
-
-/* Unter dem Kopf: die Ticketdatei selbst, in der Vorschau. */
-.tools {
-  padding: 0 20px 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-/* Ein leiser Knopf: das Symbol bündig mit dem Titel darüber. */
-.tools .open-file {
-  margin-left: -12px;
 }
 
 .panel-body {

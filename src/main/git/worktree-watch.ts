@@ -367,6 +367,8 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     return [...new Set([...paths, ...(fresh.get(environmentPath) ?? [])])]
   }
 
+  const reads = createWorktreeReads(sources, memory, rootsOf)
+
   function setRoots(owner: WorktreesOfWindow, environmentPath: string, paths: string[] | undefined): void {
     const before = rootsOf(environmentPath)
     if (paths) watched.set(owner, { environmentPath, paths })
@@ -378,6 +380,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     if (waiting.length) fresh.set(environmentPath, waiting)
     else fresh.delete(environmentPath)
     const after = rootsOf(environmentPath)
+    reads.forget(environmentPath, after)
     if (before.length !== after.length || before.some((path, index) => path !== after[index])) rootsChanged()
   }
 
@@ -508,7 +511,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     hasViews,
     onViewsChanged,
     // Die Ansicht eines Worktrees: Listen, Inhalt eines Commits, Diff einer Datei (worktree-reads.ts).
-    ...createWorktreeReads(sources, memory),
+    ...reads,
     /**
      * Die Datei `file` im Worktree `path` zum Öffnen mit dem Programm des Systems,
      * nur wenn das Fenster den Worktree kennt (`worktreeFileToOpen`); sonst nichts.

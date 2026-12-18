@@ -56,10 +56,10 @@ function writeTools({ profile, shell }: NativeStart['config']): { ask: string[];
   return { ask: [], allow: [] }
 }
 
-export function printArgs({ sessionId, config }: NativeStart, resume: boolean) {
-  const { ask, allow } = writeTools(config)
+export function printArgs({ sessionId, config }: NativeStart, resume: boolean, sealed = false) {
+  const { ask, allow } = sealed ? { ask: [], allow: [] } : writeTools(config)
   const deny = ['Bash', 'Edit', 'Write'].filter((name) => !ask.includes(name) && !allow.includes(name))
-  const mode = permissionMode(config.profile)
+  const mode = sealed ? 'default' : permissionMode(config.profile)
   return [
     ...isolated,
     // 2.1.347 lehnt bypassPermissions mit --restricted ab. Die Einstellungen halten --safe-mode und
@@ -73,7 +73,8 @@ export function printArgs({ sessionId, config }: NativeStart, resume: boolean) {
     'stream-json',
     '--include-partial-messages',
     '--tools',
-    [readTools, ...ask, ...allow].join(','),
+    sealed ? '' : [readTools, ...ask, ...allow].join(','),
+    ...(sealed ? ['--no-session-persistence'] : []),
     ...(deny.length ? ['--disallowedTools', deny.join(',')] : []),
     '--disable-slash-commands',
     '--permission-prompt-tool',

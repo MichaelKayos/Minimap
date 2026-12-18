@@ -66,6 +66,7 @@ export type ViewEvent =
   | { type: 'worktree'; path: string | null }
   /** Eine Seite ohne Angaben statt des Rasters (`pages.ts`). */
   | { type: 'page'; kind: SimplePage }
+  | { type: 'review'; path: string }
   | ({ type: 'workflows' } & WorkflowTarget)
   /**
    * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
@@ -76,9 +77,14 @@ export type ViewEvent =
   /** Features und Board gehen; ein Vollbild bleibt, ohne etwas darunter. */
   | { type: 'closeBoard' }
 
+/** Nur diese Ansichten können den Rückweg zum Board tragen. */
+function canReturnToBoard(view: View): view is Extract<View, { kind: 'open' | 'detail' | 'starting' }> {
+  return view.kind === 'open' || view.kind === 'detail' || view.kind === 'starting'
+}
+
 /** Das Board unter der Ansicht, auf das „◀“ zurückführt. */
 export function viaOf(view: View): Via | undefined {
-  if (view.kind === 'open' || view.kind === 'detail' || view.kind === 'starting') return view.via
+  if (canReturnToBoard(view)) return view.via
   if (view.kind === 'features' || view.kind === 'board') return view
   return undefined
 }
@@ -93,7 +99,7 @@ const viewOfVia = (via: Via | undefined): View => via ?? { kind: 'grid' }
 
 /** Features oder Board: als Ansicht, oder unter einem Vollbild. */
 function workflow(view: View, via: Via | undefined): View {
-  if (view.kind === 'open' || view.kind === 'detail' || view.kind === 'starting') {
+  if (canReturnToBoard(view)) {
     const { via: _old, ...rest } = view
     return withVia(rest, via)
   }
@@ -231,7 +237,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'open':
       return open(view, event.content, event.edge, id)
     case 'leave':
-      return view.kind === 'open' || view.kind === 'detail' || view.kind === 'starting' ? viewOfVia(view.via) : view
+      return canReturnToBoard(view) ? viewOfVia(view.via) : view
     case 'starting':
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'arrange':
@@ -240,6 +246,8 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return { kind: 'grid' }
     case 'page':
       return { kind: event.kind }
+    case 'review':
+      return { kind: 'review', path: event.path }
     case 'workflows': {
       const { type, ...target } = event
       return { kind: type, ...target }

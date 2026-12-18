@@ -197,10 +197,12 @@ describe('FeatureList mit Epics: Übersicht', () => {
     expect(await render({ tickets, sessions, query: 'gamepad' })).not.toContain('needs-line')
   })
 
-  it('sieht ohne Epics aus wie heute: eine Liste, keine Abschnitte, keine Epic-Zeile', async () => {
+  it('zeigt ohne Epics die Prüfliste und darunter die Features ohne Gruppierung', async () => {
     const features = [feature({ id: 'a', title: 'A' }), feature({ id: 'b', title: 'B' })]
     const html = await render({ features, epics: [] })
-    expect(html).not.toContain('section-head')
+    expect(html.match(/class="section-head"/g)).toHaveLength(1)
+    expect(html).toContain('id="section-review"')
+    expect(html).not.toContain('id="section-loose"')
     expect(html).not.toContain('epic-card')
     expect(html).not.toContain('needs-line')
     expect(html).toContain('id="feature-list"')

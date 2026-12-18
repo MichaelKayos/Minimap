@@ -24,7 +24,7 @@ type Step =
   | EngineEvent
   | { kind: 'blocked'; blockedBy: HoldReason; invocationId: number }
   | { kind: 'start' | 'restart' | 'fork' | 'recover' }
-type Origin = Pick<WorkflowRun, 'definition' | 'source' | 'approved' | 'occurrence' | 'testNodeId'>
+type Origin = Pick<WorkflowRun, 'definition' | 'source' | 'approved' | 'occurrence' | 'testNodeId' | 'review'>
 
 /** Nur die belegte Auswahl und die geprüfte Ziel-ID, nie den Freitext übernehmen. */
 function resolution(
@@ -77,6 +77,7 @@ function record(
       source: origin.source,
       approved: origin.approved,
       occurrence: origin.occurrence,
+      review: origin.review,
       testNodeId: origin.testNodeId,
       runId: state.runId,
       checkpoints: [...prior, checkpoint]
@@ -109,13 +110,14 @@ export function createWorkflowRuns(data: AppData, environment: AbsolutePath, opt
     limits?: Partial<EngineLimits>,
     approved?: WorkflowRun['approved'],
     source?: WorkflowRun['source'],
-    occurrence?: WorkflowRun['occurrence']
+    occurrence?: WorkflowRun['occurrence'],
+    review?: WorkflowRun['review']
   ): Change {
     if (!definition.version || definition.settings?.['archived'] === true) return { reason: 'invalidDefinition' }
     const transition = startWorkflow(definition, runId, values, limits)
     return storage.commit(
       record(
-        { definition, approved, source: source && { ...source, kind: 'call' }, occurrence },
+        { definition, approved, source: source && { ...source, kind: 'call' }, occurrence, review },
         [],
         now(),
         { kind: 'start' },

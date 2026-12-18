@@ -30,16 +30,17 @@ function content(language: Language, id: SetupTemplateId): string {
 }
 
 /** Die Fassung je Vorlage. */
-const versions: Record<SetupTemplateId, number> = Object.fromEntries(setupTemplateIds.map((id) => [id, 1])) as Record<
-  SetupTemplateId,
-  number
->
+const versions: Partial<Record<SetupTemplateId, number>> = {
+  'agents-section': 2,
+  'issue-tracker': 3,
+  'triage-labels': 2
+}
 
 export const builtinTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object.fromEntries(
   setupTemplateIds.map((id) => [
     id,
     {
-      version: versions[id],
+      version: versions[id] ?? 1,
       text: Object.fromEntries(LANGUAGES.map((language: Language) => [language, content(language, id)])) as Record<
         Language,
         string

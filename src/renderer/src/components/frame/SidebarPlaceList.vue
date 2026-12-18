@@ -94,6 +94,7 @@ defineExpose({ focusList })
           @click="emit('open', row.key)"
           @contextmenu.prevent="emit('menu', row.key, $event.currentTarget as HTMLElement)"
         >
+          <slot name="prefix" :row="row" />
           <AppIcon v-if="row.icon" :name="row.icon" class="small" />
           <span class="title">{{ row.title }}</span>
           <span v-if="row.meta" class="meta" :class="row.metaClass">{{ row.meta }}</span>

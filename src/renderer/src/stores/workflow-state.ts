@@ -9,6 +9,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { SaveConfigResult } from '../../../shared/contract/workflow'
+import { reviewTickets as waitingTickets } from '../../../shared/workflow/review-list'
 import { ticketProgressLookup } from '../../../shared/git/worktree-preselect'
 import { moveRefusal, restorableTickets, statusColumn, type MoveRefusal } from '../../../shared/workflow/board'
 import type {
@@ -67,6 +68,7 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     pending.value = map
   }
 
+  const reviewTickets = computed(() => waitingTickets(snapshot.value, config.value))
   const tickets = computed(() => snapshot.value?.tickets ?? [])
   /** Für jede Blocker-Rechnung (`openBlockers`): Fassungen aus Worktrees, die im Hauptordner erledigt sind (Q58). */
   const doneInMain = computed(() => snapshot.value?.doneInMain ?? [])
@@ -148,9 +150,15 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     }
   }
 
+  async function beginAssignment(path: string) {
+    const ticket = tickets.value.find((item) => item.path === path)
+    if (!ticket) return true
+    return api.workflow.beginAssignment({ path, hash: ticket.hash }).catch(() => false)
+  }
   const epicWork = epicActions({ config: () => config.value, features: () => features.value, saveConfig })
 
   return {
+    beginAssignment,
     snapshot,
     config,
     configSource,
@@ -162,6 +170,7 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     storeConfigInRepo,
     epicWork,
     tickets,
+    reviewTickets,
     doneInMain,
     features,
     feature,

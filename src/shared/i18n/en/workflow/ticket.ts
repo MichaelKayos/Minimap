@@ -37,6 +37,28 @@ export const ticket: Pick<Messages['workflow'], 'ticket' | 'ticketDetails' | 'im
     folderNotFile: 'Only files can be linked.',
     criteria: 'Acceptance criteria',
     criteriaCount: (checked, all) => `${checked} of ${all} checked`,
+    plan: {
+      add: 'Plan check',
+      edit: 'Edit check plan',
+      planned: 'Planned',
+      save: 'Save',
+      cancel: 'Cancel',
+      remove: 'Remove plan',
+      depth: 'Review depth',
+      depths: {
+        standard: 'Standard',
+        review: 'With independent review',
+        critical: 'With independent review and human confirmation'
+      },
+      source: 'Check method',
+      sources: { manual: 'Manual', studio: 'Studio', workflow: 'Workflow' },
+      expectation: 'Expected outcome',
+      id: 'Workflow ID',
+      version: 'Version',
+      separator: 'Leave the separator “·” out of the expected outcome.',
+      identifier:
+        'Enter an ID and version using letters, numbers or underscores. Dots and hyphens are allowed after the first character.'
+    },
     addCriterion: 'Add criterion',
     newCriterion: 'New criterion',
     removeCriterion: (label) => `Remove criterion "${label}"`,

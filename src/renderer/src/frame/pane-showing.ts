@@ -15,10 +15,17 @@ function paneOfTicketCopy(layout: Layout, path: string, worktree: string): Pane 
 }
 
 /** Das Feld mit der Datei `path` des Worktrees `worktree` (worktree-management/16). */
-function paneOfWorktreeFile(layout: Layout, path: string, worktree: string): Pane | undefined {
+function paneOfWorktreeFile(
+  layout: Layout,
+  { path, worktree, review }: Extract<Content, { kind: 'worktreeFile' }>
+): Pane | undefined {
   return findPane(
     layout,
-    (content) => content.kind === 'worktreeFile' && content.path === path && content.worktree === worktree
+    (content) =>
+      content.kind === 'worktreeFile' &&
+      content.path === path &&
+      content.worktree === worktree &&
+      content.review === review
   )
 }
 
@@ -33,7 +40,7 @@ export function paneShowing(layout: Layout, content: Content): Pane | undefined 
   if (content.kind === 'file') return paneOfFile(layout, content.path)
   if (content.kind === 'shell') return paneOfShell(layout, content.shell)
   if (content.kind === 'ticketCopy') return paneOfTicketCopy(layout, content.path, content.worktree)
-  if (content.kind === 'worktreeFile') return paneOfWorktreeFile(layout, content.path, content.worktree)
+  if (content.kind === 'worktreeFile') return paneOfWorktreeFile(layout, content)
   if (content.kind === 'gitDiff')
     return findPane(layout, (shown) => shown.kind === 'gitDiff' && sameDiffTarget(shown.target, content.target))
   if (content.kind === 'worktreeDiff')

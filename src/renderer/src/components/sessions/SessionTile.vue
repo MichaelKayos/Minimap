@@ -201,7 +201,7 @@ function retry(): void {
       <p class="in-layout" :hidden="!placed">
         {{ placedText }}
       </p>
-      <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" />
+      <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" :status="session.status" />
     </footer>
   </article>
 </template>
@@ -313,6 +313,17 @@ function retry(): void {
 
 .starting-tile {
   cursor: pointer;
+}
+
+/* Der zusätzliche Chip bleibt in derselben Fußzeile. */
+.tile-meta:has(.review-chip) {
+  gap: 5px;
+}
+.tile-meta:has(.review-chip) .location {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 /* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */

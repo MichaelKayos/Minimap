@@ -58,6 +58,11 @@
       "description": "watching agents, managing worktrees, session live scrolling"
     },
     {
+      "id": "pruefen-und-abnehmen",
+      "title": "Prüfen und Abnehmen",
+      "description": "Agentenarbeit in Minimap prüfen und abnehmen: sehen, was zu prüfen ist, was sich geändert hat und was belegt ist, und mit einer Entscheidung oder konkreter Rückmeldung antworten."
+    },
+    {
       "id": "early-access-release",
       "title": "Early-Access-Release",
       "description": "Der erste öffentliche Release: Release-Stand, Pakete, Abnahme, aktuelle Doku, Sicherheit, Meldeweg und eine Einrichtung, die Fremde ohne Hilfe schaffen."

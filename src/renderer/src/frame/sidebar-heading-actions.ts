@@ -37,6 +37,8 @@ export interface HeadingActionServices {
   canAddWorkspace: boolean
   /** Der Titel von „Neue Session …“ mit dem Kürzel dieses Systems. */
   newSessionTitle: string
+  /** In der Prüfansicht legt das Plus kein neues Feature an. */
+  reviewing: boolean
 }
 
 const filter: HeadingSlot = { key: 'filter' }
@@ -73,7 +75,7 @@ const AREA_ACTIONS: Record<HeadingArea | 'settings', (services: HeadingActionSer
     filter,
     collapse(() => s.collapse())
   ],
-  features: (s) => [plus(m().sidebar.nav.newFeature, () => s.newFeature())],
+  features: (s) => (s.reviewing ? [] : [plus(m().sidebar.nav.newFeature, () => s.newFeature())]),
   inbox: () => [],
   workflows: (s) => [plus(m().workflows.newWorkflow, () => s.newWorkflow())],
   explorer: (s) => [collapse(() => s.collapse())],

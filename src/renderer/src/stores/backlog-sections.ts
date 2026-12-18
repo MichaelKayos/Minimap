@@ -25,5 +25,7 @@ export const useBacklogSectionsStore = defineStore('backlog-sections', () => {
     else settings.set('backlogCollapsed', { ...settings.values.backlogCollapsed, [environment]: next })
   }
 
-  return { collapsedOf, toggle }
+  const reviewPosition = ref<{ path: string; top: number }>()
+  const reviewExpanded = ref(false)
+  return { collapsedOf, toggle, reviewPosition, reviewExpanded }
 })

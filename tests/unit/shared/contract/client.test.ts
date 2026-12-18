@@ -267,6 +267,7 @@ describe('createApi', () => {
       'cleanUpPreview',
       'deleteKeptBranch',
       'discardIncomplete',
+      'fileReview',
       'markdownHead',
       'onBranch',
       'onCheckout',
@@ -280,7 +281,9 @@ describe('createApi', () => {
       'removeEntries',
       'removeEntriesPreview',
       'removeWorktree',
+      'reviewDiff',
       'revokeSetupApproval',
+      'saveFileReview',
       'setupApproval',
       'showWorktreeFile',
       'watchBranch',
@@ -288,7 +291,8 @@ describe('createApi', () => {
       'watchWorktrees',
       'worktreeCommit',
       'worktreeDetails',
-      'worktreeDiff'
+      'worktreeDiff',
+      'worktreeText'
     ])
   })
 

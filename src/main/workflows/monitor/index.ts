@@ -1,4 +1,5 @@
 import { createServiceTests } from './service-tests'
+import { runningReview, type RepeatInput } from '../../../shared/workflow/repeat-check'
 import { createTriggers, assigned } from '../triggers'
 import { createActivations } from '../triggers/storage'
 import { automaticQuestion, waitExecutor } from '../triggers/wait'
@@ -7,6 +8,7 @@ import type { AbsolutePath } from '../../../shared/brands'
 import type { RunControl, RunStart, RunReason, MonitoredRun } from '../../../shared/contract/workflow-runs'
 import type { EffectPlan } from '../../../shared/workflows/effects'
 import { inputs } from './inputs'
+import { ruleBasis } from './rule-basis'
 import { createChildCalls } from './children'
 import type { EngineEvent } from '../../../shared/workflows/engine'
 import type { Page } from '../../ports/page'
@@ -22,6 +24,7 @@ import { createWorkflowRuns } from '../runs'
 import { createDispatch } from './dispatch'
 
 interface Parts {
+  manualRepeat?: (path: string) => void
   triggers?: TriggerSources
   data: AppData
   environment: AbsolutePath
@@ -81,6 +84,7 @@ export function createRunMonitor(parts: Parts) {
         ? parts.authority(input)
         : { allowed: false, connected: false, level: 'read-only' }
   })
+  const rules = ruleBasis(environment, runs, library, policy)
   const children = createChildCalls({
     library,
     policy,
@@ -148,6 +152,50 @@ export function createRunMonitor(parts: Parts) {
     return delivery.accept(runs.start(doc.definition, crypto.randomUUID(), fields, undefined, ready.plan), page)
   }
 
+  function existing(input: RepeatInput, automatic: boolean): Changed | undefined {
+    const journal = runs.list()
+    if ('reason' in journal) return journal
+    for (const run of journal.runs.reverse()) {
+      if (run.source || !run.review) continue
+      if (!sameCheck(run.review, input)) continue
+      if (automatic || runningReview(run, input.path)) return { runId: run.runId }
+    }
+    return
+  }
+
+  /** Eine Wiederholung darf nie selbst Freigaben erteilen. Nach der letzten
+   * asynchronen Prüfung den aktuellen Stand der lokalen Rechte lesen. */
+  async function repeat(
+    input: RepeatInput,
+    current: () => Promise<boolean>,
+    page?: Page,
+    automatic = false
+  ): Promise<Changed> {
+    const { id, version } = input
+    const readyPlan = await preview({ id, version })
+    if ('reason' in readyPlan) return readyPlan
+    const { plan } = readyPlan
+    if (!policy.granted(plan)) return { reason: 'denied' }
+    const doc = await library.version({ id, version })
+    if ('reason' in doc || doc.file !== plan.file || doc.definition.id !== id || doc.definition.version !== version)
+      return { reason: 'changed' }
+    const fields = inputs(doc.definition, {})
+    if (!fields) return { reason: 'inputs' }
+    if (sensitive(fields, secrets.contains)) return { reason: 'sensitive' }
+    if (!(await current())) return { reason: 'changed' }
+    if (!policy.granted(plan)) return { reason: 'denied' }
+    // Lesen und Reservieren im selben synchronen Abschnitt, auch über Fenster hinweg.
+    const known = existing(input, automatic)
+    if (known) return known
+    const started = delivery.accept(
+      runs.start(doc.definition, crypto.randomUUID(), fields, undefined, plan, undefined, undefined, input),
+      page
+    )
+    if ('runId' in started) rules.remember(started.runId, doc.definition)
+    if (!automatic && 'runId' in started) parts.manualRepeat?.(input.path)
+    return started
+  }
+
   function list(): { items: MonitoredRun[] } | Problem {
     if (!secrets.available()) return { reason: 'unavailable' }
     const result = runs.list()
@@ -206,9 +254,22 @@ export function createRunMonitor(parts: Parts) {
     list,
     preview,
     start,
+    repeat,
+    basis: rules.basis,
     control,
     testService: createServiceTests({ preview, library, runs, policy, delivery, containsSecret: secrets.contains }),
     saveSecret,
     revoke: policy.revoke
   }
+}
+
+function sameCheck(left: RepeatInput, right: RepeatInput) {
+  return (
+    left.path === right.path &&
+    left.hash === right.hash &&
+    left.index === right.index &&
+    left.id === right.id &&
+    left.version === right.version &&
+    left.head === right.head
+  )
 }

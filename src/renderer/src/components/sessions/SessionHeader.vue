@@ -152,7 +152,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
             {{ originText }}
           </span>
           <span v-if="agentCount && !reading" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
-          <TicketLink :session-id="session?.id" />
+          <TicketLink :session-id="session?.id" :status="session?.status" />
         </p>
       </div>
       <div class="actions">

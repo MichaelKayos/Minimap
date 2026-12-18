@@ -202,6 +202,8 @@ export type BytesRefusal = Refused<'missing' | 'not-a-file' | 'outside' | 'too-l
  * `identity` und `stamp` sind undurchsichtig, nur zum Vergleichen.
  */
 export interface EntryStat {
+  /** Letzte Inhaltsänderung laut Dateisystem, Millisekunden seit 1970. */
+  modifiedAt?: number
   kind: Exclude<EntryKind, 'link'>
   identity: string
   stamp: string

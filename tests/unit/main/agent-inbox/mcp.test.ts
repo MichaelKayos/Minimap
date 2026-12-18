@@ -104,7 +104,8 @@ describe('Postfächer über das lokale Inbox-MCP', { timeout: 60000 }, () => {
   afterEach(async () => {
     for (const connection of connections.splice(0)) connection.close()
     await coordinator.dispose()
-    await rm(root, { recursive: true, force: true })
+    // Unter Windows kann das Schließen des letzten Besitzers noch kurz in den Testordner schreiben.
+    await rm(root, { recursive: true, force: true, maxRetries: 3 })
   })
 
   it('verweigert fremde Anfragen ohne Lesen von Profilen oder Verlauf', async () => {

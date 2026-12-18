@@ -3,7 +3,7 @@ import { transferState } from '../../shared/sessions/native-handoff'
 import { savedDraft } from '../../shared/sessions/native-draft'
 import { name } from '../../shared/contract/values'
 import type { NativeDraft } from '../../shared/contract/native'
-import type { NativeSnapshot } from '../../shared/sessions/native-session'
+import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { parentLink } from '../../shared/sessions/native-team'
 import { conversation } from '../../shared/contract/native'
 import type { NativeEvent } from '../../shared/sessions/native-session'
@@ -100,4 +100,22 @@ export function saveNative(data: Pick<AppData, 'update'>, entries: NativeEntry[]
   } catch {
     return { reason: 'storage' }
   }
+}
+
+// Ein gespeicherter Lauf beweist nach einem Neustart weder Erfolg noch eine aktuelle Freigabe.
+export function restored(entry: NativeEntry) {
+  const { snapshot } = entry.conversation
+  const last = entry.conversation.history.at(-1)
+  if (snapshot.phase !== 'active' && last?.events.length !== 0) return entry
+  const event = {
+    kind: 'connection-lost' as const,
+    sessionId: snapshot.sessionId,
+    sequence: snapshot.sequence + 1
+  }
+  const next = applyNativeEvent(snapshot, event)
+  if (!('reason' in next)) {
+    last?.events.push(event)
+    entry.conversation.snapshot = next
+  }
+  return entry
 }

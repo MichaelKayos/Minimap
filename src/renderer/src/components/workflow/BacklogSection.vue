@@ -35,6 +35,7 @@ const toggleLabel = computed(() => t.value.workflow.features.epics.toggle(props.
           <span class="count">{{ count }}</span>
         </button>
       </h2>
+      <slot name="entry" />
       <EpicChips v-if="!open" :attention="attention" class="head-chips" />
     </div>
     <div :id="`section-body-${id}`" :hidden="!open">

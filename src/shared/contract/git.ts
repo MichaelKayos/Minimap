@@ -1,5 +1,8 @@
 /** Vertrag für den Bereich Git. */
 import * as v from 'valibot'
+import { REVIEW_REASONS, type ReviewDiffRequest } from '../git/review-diff'
+import { fileReview, patchStamp, reviewScope } from '../git/file-review'
+import type { DiffView } from '../git/diff-lines'
 import { markdownPath } from '../markdown-draft'
 import { markdownHead } from '../git/markdown-object'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
@@ -80,8 +83,9 @@ const committedFiles = v.array(
 )
 
 /** Was die Ansicht eines Worktrees zeigt (worktree-management/16). */
-const details = schemaOf<WorktreeDetails>()(
+export const details = schemaOf<WorktreeDetails>()(
   v.object({
+    head: v.optional(v.nullable(v.string())),
     ahead: v.nullable(count),
     commits: v.nullable(
       v.array(
@@ -173,7 +177,49 @@ const prepareAgainAnswer = schemaOf<PrepareAgainAnswer>()(
   ])
 )
 
+export const reviewView = schemaOf<DiffView & { stamp?: string }>()(
+  v.object({
+    stamp: v.exactOptional(patchStamp),
+    binary: v.boolean(),
+    hunks: v.array(
+      v.object({
+        header: v.string(),
+        lines: v.array(
+          v.object({
+            kind: v.picklist(['added', 'removed', 'context']),
+            old: lines,
+            new: lines,
+            text: v.string()
+          })
+        )
+      })
+    )
+  })
+)
+
+const reviewRequest = schemaOf<ReviewDiffRequest>()(
+  v.object({ path: worktreePath.entries.path, file: filledPath, source: v.picklist(['committed', 'open']) })
+)
 export const git = {
+  fileReview: request('git.file-review', {
+    in: reviewScope,
+    out: v.union([v.nullable(fileReview), v.object({ reason: v.literal('unavailable') })]),
+    reads: true
+  }),
+  saveFileReview: request('git.save-file-review', {
+    in: v.object({ ...reviewScope.entries, state: fileReview }),
+    out: v.boolean()
+  }),
+  worktreeText: request('git.worktree-text', {
+    in: reviewRequest,
+    out: v.union([v.object({ text: v.string() }), v.object({ reason: v.picklist(REVIEW_REASONS) })]),
+    reads: true
+  }),
+  reviewDiff: request('git.review-diff', {
+    in: reviewRequest,
+    out: v.union([reviewView, v.object({ reason: v.picklist(REVIEW_REASONS) })]),
+    reads: true
+  }),
   markdownHead: request('git.markdown-head', { in: markdownPath, out: markdownHead, reads: true }),
   /**
    * Ab jetzt meldet `branch` den Git-Branch der Umgebung dieses Fensters, sofort

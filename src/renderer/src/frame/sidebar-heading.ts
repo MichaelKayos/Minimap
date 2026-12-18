@@ -43,7 +43,7 @@ const RULES: Partial<Record<HeadingArea, (view: HeadingView) => HeadingLink>> = 
   sessions: (view) => ({ current: view.kind === 'grid', back: view.sessionOpen }),
   features: (view) => ({
     current: view.kind === 'features' && !view.epic,
-    back: view.kind === 'board' || (view.kind === 'features' && !!view.epic)
+    back: view.kind === 'board' || view.kind === 'review' || (view.kind === 'features' && !!view.epic)
   }),
   inbox: (view) => ({ current: view.kind === 'inbox', back: false }),
   workflows: (view) => {

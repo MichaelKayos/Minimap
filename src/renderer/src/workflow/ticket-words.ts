@@ -35,6 +35,8 @@ export function describeChange(change: TicketChange, columnTitle: (id: string) =
       return text.stage(columnTitle(change.stage))
     case 'criterion':
       return text.criterion(change.label, change.checked)
+    case 'criterionPlan':
+      return text.criterionPlan(change.label)
     case 'addCriterion':
       return text.addCriterion(change.label)
     case 'removeCriterion':

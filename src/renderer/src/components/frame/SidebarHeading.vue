@@ -67,6 +67,7 @@ const runs = {
 const buttons = computed(() =>
   headingActions(props.area, {
     ...runs,
+    reviewing: mainView.view.kind === 'review',
     canAddWorkspace: !!mainView.arrangement && library.ready && !library.pending,
     newSessionTitle: shortcut.titled(t.value.sidebar.nav.newSessionWithOptions, 'new-session-dialog')
   })

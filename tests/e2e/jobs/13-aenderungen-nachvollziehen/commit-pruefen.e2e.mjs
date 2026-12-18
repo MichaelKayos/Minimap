@@ -37,9 +37,9 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Der Diff zeigt, was der Commit entfernt und hinzugefügt hat', async () => {
-        await expect(byRole('row', '2 entfernt alt', main())).toBeVisible()
-        await expect(byRole('row', '2 hinzugefügt neu', main())).toBeVisible()
-        await expect(byRole('row', '3 hinzugefügt Legende', main())).toBeVisible()
+        await expect(byRole('row', 'Alte Zeile 2 entfernt alt', main())).toBeVisible()
+        await expect(byRole('row', 'Neue Zeile 2 hinzugefügt neu', main())).toBeVisible()
+        await expect(byRole('row', 'Neue Zeile 3 hinzugefügt Legende', main())).toBeVisible()
       })
 
       await test.step('Esc', async () => {

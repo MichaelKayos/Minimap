@@ -100,6 +100,10 @@ export interface ConfirmedIndex {
 }
 
 export interface GitCli extends GitWriteCommands, GitBarCli {
+  /** Prüfdiff seit der Abzweigung im Hauptordner, bei Umbenennung mit beiden Pfaden (ADR 0023). */
+  branchPatch(repo: string, base: string, branch: string, paths: readonly string[]): Promise<GitRun>
+  /** Offene Änderungen im Worktree gegen HEAD, einschließlich vorgemerkter Änderungen. */
+  openPatch(folder: string, paths: readonly string[]): Promise<GitRun>
   /** Effektive Arbeitskopie nach Auswertung der Git-Konfiguration, auch bei core.worktree. */
   effectiveRoot(repo: string): Promise<GitRun>
   /** Aktueller Branch mit vollständigem Upstream und Push-Remote. */

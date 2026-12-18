@@ -5,6 +5,7 @@
  * `applyTicketChange` und schreibt das Ergebnis. Fixtures je Art der Änderung
  * liegen unter `fixtures/workflow-changes/` im Wurzelordner.
  */
+import { reviewWrite, type ReviewChange } from './review-write'
 import type { Language } from '../i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal } from './board'
 import { TICKET_ASSETS } from './images'
@@ -19,10 +20,11 @@ import {
   restoreTicket,
   reviveTicket,
   setCriterion,
+  setCriterionPlan,
   setField,
   sunsetTicket
 } from './markdown'
-import { ticketMarkdown } from './new-markdown'
+import { ticketMarkdown, type NewCriterion } from './new-markdown'
 import type { Ticket, TicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
 import { pathProblem, relativePath } from './paths'
 import { bugCriteria, fileHeadings, reviveNotes, screenshotAlts } from './prompt'
@@ -35,7 +37,7 @@ const MAX_REFERENCES = 200
  * Features und `revive` beim Wiederbeleben mit Zurücksetzen der Tickets
  * (`date`: der Tag für den Vermerk).
  */
-export type Change = TicketChange | { kind: 'wontfix'; note: string } | { kind: 'revive'; date: string }
+export type Change = TicketChange | ReviewChange | { kind: 'wontfix'; note: string } | { kind: 'revive'; date: string }
 
 type RefusalReason = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
 
@@ -64,6 +66,8 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
   switch (change.kind) {
     case 'addReference':
       return pathProblem(change.path) ? {} : { reference: change.path }
+    case 'review':
+      return { board: true, sunset: true }
     case 'resolve':
       return { board: true }
     case 'status':
@@ -71,6 +75,7 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
     case 'addCriterion':
     case 'archive':
     case 'criterion':
+    case 'criterionPlan':
     case 'linkSession':
     case 'unlinkSession':
     case 'removeCriterion':
@@ -197,10 +202,13 @@ const changeHandlers: ChangeHandlers = {
   stage: (context, { stage }) => moveToStage(context, stage),
   criterion: ({ ticket, text }, change) =>
     withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
-  addCriterion: ({ text, language }, { label }) => ({
-    text: addCriterion(text, label, fileHeadings[language].criteria)
+  criterionPlan: ({ ticket, text }, change) =>
+    withCriterion(ticket, change, (index) => setCriterionPlan(text, index, change.plan)),
+  addCriterion: ({ text, language }, { label, plan }) => ({
+    text: addCriterion(text, label, fileHeadings[language].criteria, plan)
   }),
   removeCriterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => removeCriterion(text, index)),
+  review: reviewWrite,
   resolve: resolveIfAllowed,
   reopen: ({ ticket, text }) => ({ text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }),
   addReference: (context, { path }) => addReference(context, path),
@@ -233,7 +241,7 @@ export interface NewTicket {
   title: string
   type: string
   description: string
-  criteria?: readonly string[] | undefined
+  criteria?: readonly NewCriterion[] | undefined
   bug?: { actual: string; expected: string; steps: string } | undefined
   images?: readonly TicketImage[] | undefined
 }

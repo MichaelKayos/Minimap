@@ -1,0 +1,23 @@
+export const ticketNotes = {
+  add: 'Prüfnotiz hinzufügen',
+  save: 'Speichern',
+  cancel: 'Schließen',
+  edit: 'Bearbeiten',
+  remove: 'Löschen',
+  note: 'Prüfnotiz',
+  ticket: 'Gesamtes Ticket',
+  old: 'alt',
+  new: 'neu',
+  lines: 'Zeilen',
+  criterion: 'Kriterium',
+  test: 'Testergebnis',
+  element: 'UI-Element',
+  region: 'Bereich',
+  runbook: 'Runbook-Schritt',
+  objection: 'Beanstandung',
+  error: 'Prüfnotizen nicht verfügbar',
+  conflict: 'Notiz inzwischen geändert',
+  retry: 'Erneut laden',
+  empty: 'Keine Prüfnotizen',
+  discard: 'Entwurf verwerfen'
+}

@@ -44,6 +44,12 @@ export function formatWhen(value: number, now = Date.now()): string {
   return dayWord(then, today, locale, relative)
 }
 
+/** Auch längere Wartezeiten in der Prüfliste bleiben relativ. */
+export function formatWait(value: number, now: number) {
+  const days = Math.floor((now - value) / 86400000)
+  return days > 0 ? relativeFormat(currentLocale()).format(-days, 'day') : formatWhen(value, now)
+}
+
 const sameDay = (a: Date, b: Date): boolean =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 

@@ -7,7 +7,21 @@
 import type { DiffView } from '../../../../shared/git/diff-lines'
 import { useMessages } from '../../composables/use-i18n'
 
-defineProps<{ view: DiffView }>()
+import GitDiffNumbers from './GitDiffNumbers.vue'
+import { computed, ref } from 'vue'
+import type { ReviewLine } from '../../git-bar/review-files'
+const props = defineProps<{ view: DiffView; gaps?: ReviewLine[][] }>()
+const expanded = ref(new Set<number>())
+const groups = computed(() => {
+  const items = props.view.hunks.map((hunk, i) => ({ header: hunk.header, lines: hunk.lines, gap: props.gaps?.[i] }))
+  const last = props.gaps?.[items.length]
+  if (last?.length) items.push({ header: '', lines: [], gap: last })
+  return items
+})
+function toggle(at: number) {
+  if (expanded.value.has(at)) expanded.value.delete(at)
+  else expanded.value.add(at)
+}
 
 const t = useMessages()
 
@@ -20,41 +34,71 @@ function markOf(kind: 'added' | 'removed' | 'context'): { symbol: string; label:
 
 <template>
   <table>
-    <tbody v-for="(hunk, at) in view.hunks" :key="at">
-      <tr class="hunk">
+    <tbody v-for="(hunk, at) in groups" :key="at">
+      <tr v-if="hunk.gap?.length" class="gap">
+        <td colspan="4">
+          <button type="button" :aria-expanded="expanded.has(at)" @click="toggle(at)">
+            {{ t.gitBar.review.lines(hunk.gap.length) }}
+          </button>
+        </td>
+      </tr>
+      <tr v-for="line in expanded.has(at) ? hunk.gap : []" :key="'context' + line.new" class="context">
+        <GitDiffNumbers :line="line" />
+        <td class="mark"></td>
+        <td class="text">{{ line.text }}</td>
+      </tr>
+      <tr v-if="hunk.header" class="hunk">
         <td class="number"></td>
         <td class="number"></td>
         <td class="mark"></td>
         <td class="text">{{ hunk.header }}</td>
       </tr>
       <tr v-for="(line, row) in hunk.lines" :key="row" :class="line.kind">
-        <td class="number">{{ line.old ?? '' }}</td>
-        <td class="number">{{ line.new ?? '' }}</td>
+        <GitDiffNumbers :line="line" />
         <td class="mark">
           <template v-if="markOf(line.kind)">
             <span aria-hidden="true">{{ markOf(line.kind)!.symbol }}</span>
             <span class="visually-hidden">{{ markOf(line.kind)!.label }}</span>
           </template>
         </td>
-        <td class="text">{{ line.text }}</td>
+        <td class="text"><slot name="line" :line="line" />{{ line.text }}</td>
       </tr>
     </tbody>
   </table>
 </template>
 
 <style scoped>
+.gap button {
+  background: var(--sidebar);
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--radius-s);
+  padding: 4px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+.gap button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.gap button::before {
+  content: '› ';
+}
+.gap button[aria-expanded='true']::before {
+  content: '⌄ ';
+}
 table {
   min-width: 100%;
   border-collapse: collapse;
 }
 
-td {
+table :deep(td) {
   padding: 0 10px;
   white-space: pre;
   vertical-align: top;
 }
 
-.number {
+table :deep(.number) {
   width: 1%;
   min-width: 46px;
   color: var(--hidden);

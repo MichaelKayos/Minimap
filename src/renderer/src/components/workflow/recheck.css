@@ -1,0 +1,51 @@
+.recheck {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.summary,
+article,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+article {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+article > div:first-child {
+  min-width: 0;
+  flex: 1 1 270px;
+}
+button {
+  white-space: normal;
+  text-align: start;
+}
+p,
+pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.summary,
+details {
+  margin-top: 8px;
+}
+.summary {
+  margin-bottom: 8px;
+}
+small,
+.task {
+  color: var(--muted);
+}
+.missing {
+  color: var(--amber);
+}
+h3 {
+  font-size: var(--text-m);
+  margin-bottom: 4px;
+}

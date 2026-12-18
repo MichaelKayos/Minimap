@@ -24,6 +24,13 @@ const allowed: { file: string; text: string; why: string }[] = [
     text: 'http://localhost:5173/',
     why: 'Beispieladresse im Feld, kein Satz (design-studio/08)'
   },
+  {
+    file: 'src/shared/workflow/review-verdict.ts',
+    text: 'zurückgeben',
+    why: 'Festes Schlüsselwort für das maschinenlesbare Urteil im Ticket (Q14)'
+  },
+  { file: '**/check-plan.ts', text: 'Prüfung:', why: 'Kennzeichen des Prüfplans in einer Ticketdatei' },
+  { file: '**/ticket-body.ts', text: 'Prüfung:', why: 'Kennzeichen im Markdown des Tickets, kein Oberflächentext' },
   { file: '**/studio-handoffs.ts', text: 'Auftrag zurückhalten', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/studio-notes.ts', text: 'Löschen', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/stores/studio.ts', text: 'Prototyp öffnen', why: 'Log: Name der Anfrage im Protokoll' },
@@ -83,7 +90,9 @@ const allowed: { file: string; text: string; why: string }[] = [
     'Das Ticket ist für',
     'die Dokumentation zum Feature',
     'Wir beginnen das Feature',
-    'Prüfe nach, was umgesetzt wurde'
+    'Prüfe nach, was umgesetzt wurde',
+    'Review: zurückgeben',
+    'Prüfung: <Art>'
   ].map((text) => ({
     file: '**/prompt.ts',
     text,
@@ -163,11 +172,6 @@ const allowed: { file: string; text: string; why: string }[] = [
     text: 'Hake danach jedes erfüllte',
     why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)'
   },
-  {
-    file: '**/prompt.ts',
-    text: 'Zurück heißt: Setze im Frontmatter',
-    why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)'
-  },
   // Der Absatz über den Worktree steht in der ersten Nachricht an `claude`, deutsch oder englisch (Q24).
   ...['Du arbeitest im Worktree', 'ohne Branch', 'Committe auf diesem Branch', 'Dein Ticket liegt im Worktree'].map(
     (text) => ({
@@ -185,6 +189,11 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: '**/prompt.ts',
     text: 'noch keine Features',
     why: 'Text für claude: Epic ohne Features in der ersten Nachricht (workflow-board/57)'
+  },
+  {
+    file: 'src/shared/workflow/independent-review.ts',
+    text: 'Prüfe unabhängig.',
+    why: 'Text für claude: Auftrag der unabhängigen Review je Sprache, wie reviewTasks (verified-delivery/09)'
   }
 ]
 

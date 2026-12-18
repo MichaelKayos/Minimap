@@ -24,7 +24,12 @@ export interface ShownPage {
 }
 
 /** Die Seiten, die zu einem Bereich mit gleichem Namen gehören. */
-const PAGE_AREAS: Partial<Record<PageKind, RibbonArea>> = { inbox: 'inbox', workflows: 'workflows', studio: 'studio' }
+const PAGE_AREAS: Partial<Record<PageKind, RibbonArea>> = {
+  inbox: 'inbox',
+  workflows: 'workflows',
+  studio: 'studio',
+  review: 'features'
+}
 
 /**
  * Der Bereich, dessen Übersicht der Hauptbereich zeigt: das Raster gehört zum Workspace,

@@ -41,6 +41,26 @@ describe('gitCliOn', () => {
     expect(runGit).toHaveBeenCalledTimes(2)
   })
 
+  it('prüft beide Pfade und die Refs vor dem wörtlichen Vergleich (ADR 0023)', async () => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    const cli = gitCliOn({ runGit })
+    for (const paths of [[], ['-p'], ['f', '../alt'], ['f', '-alt'], ['/a'], ['a/'], ['a', 'b', 'c']]) {
+      expect(await cli.branchPatch('/repo', 'main', 'topic', paths)).toEqual({ reason: 'refused' })
+      expect(await cli.openPatch('/wt', paths)).toEqual({ reason: 'refused' })
+    }
+    await cli.branchPatch('/repo', '--help', 'topic', ['f'])
+    await cli.branchPatch('/repo', 'main', 'topic..other', ['f'])
+    expect(runGit).not.toHaveBeenCalled()
+    const files = ['a[1]', 'alt']
+    await cli.branchPatch('/repo', 'main', 'topic', files)
+    await cli.openPatch('/wt', files)
+    const start = ['--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv']
+    expect(runGit.mock.calls.map(([args, options]) => [options.cwd, ...args])).toEqual([
+      ['/repo', ...start, '-M', 'main...topic', '--', ...files],
+      ['/wt', ...start, 'HEAD', '--', ...files]
+    ])
+  })
+
   it('version ohne Ordner', async () => {
     const runGit = vi.fn(async () => ok)
     await gitCliOn({ runGit }).version()

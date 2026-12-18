@@ -39,7 +39,7 @@ export type Content =
   | { kind: 'shell'; shell: string }
   | { kind: 'workflowRun'; runId: string; title: string }
   | { kind: 'ticketCopy'; path: string; worktree: string }
-  | { kind: 'worktreeFile'; path: string; worktree: string }
+  | { kind: 'worktreeFile'; path: string; worktree: string; review?: 'committed' | 'open' }
   | { kind: 'gitDiff'; target: GitDiffTarget }
   | { kind: 'worktreeDiff'; target: WorktreeDiffTarget }
   | { kind: 'gitRemoteBranches' }

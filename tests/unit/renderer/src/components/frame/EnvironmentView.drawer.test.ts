@@ -16,6 +16,7 @@ import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
+import { useReviewChatStore } from '@src/renderer/src/stores/review-chat'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -241,6 +242,19 @@ describe('EnvironmentView: Schublade und Fokus im Arbeitsbereich (app-rahmen/51)
     expect(sidebar.sessionId).toBeUndefined()
     expect(main.paneOfTerminal(review.id)).toBeDefined()
     expect(terminals.openIds).toBe(open)
+  })
+
+  it('blendet die leere Seitenleiste aus, solange der Prüfchat dort Eingaben annimmt', async () => {
+    const { wrapper } = await view()
+    const chat = useReviewChatStore()
+    chat.open('.scratch/demo/issues/01-test.md')
+    await nextTick()
+    const panel = wrapper.get('#environment-right-sidebar')
+    expect(panel.get('.empty-sidebar').isVisible()).toBe(false)
+    chat.close()
+    useDrawerStore().revealRight()
+    await nextTick()
+    expect(panel.get('.empty-sidebar').isVisible()).toBe(true)
   })
 
   it('leert die rechte Seitenleiste und fokussiert die Aktionen, ohne ein Terminal zu beenden', async () => {

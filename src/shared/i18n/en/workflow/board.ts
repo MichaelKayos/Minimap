@@ -138,11 +138,31 @@ export const board: Pick<
     label: 'Tickets by state'
   },
   board: {
+    assignmentFailed: 'Original assignment not saved',
     newTicket: 'New ticket',
     newBug: 'New bug',
+    reviewDecision: {
+      current: 'current',
+      stale: 'outdated',
+      missing: 'no evidence',
+      unknown: 'unknown',
+      verified: 'Verified',
+      reported: 'Reported',
+      attention: 'Needs clarification',
+      empty: 'No acceptance criteria'
+    },
     search: 'Search tickets',
     openOnly: 'Open only',
     layout: 'View',
+    reviewNoteStatus: {
+      draft: 'Draft',
+      open: 'Open',
+      handedOff: 'Handed over',
+      inProgress: 'In progress',
+      ready: 'Ready for review',
+      done: 'Done',
+      stale: 'outdated'
+    },
     layoutBoard: 'Board',
     layoutList: 'List',
     listLabel: 'Tickets as a list',

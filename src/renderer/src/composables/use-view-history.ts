@@ -67,6 +67,7 @@ export function useViewHistory(): void {
     shown === null || worktrees.worktrees.some(({ path }) => path === shown)
 
   function resolves(view: View): boolean {
+    if (view.kind === 'review') return !board.snapshot || board.tickets.some((ticket) => ticket.path === view.path)
     if (view.kind === 'worktree') return worktreeExists(view.path)
     if (view.kind !== 'open' && view.kind !== 'detail') return pageResolves(view, facts)
     // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).

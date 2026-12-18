@@ -8,8 +8,18 @@
 import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
 import { sessionIdsIn, type Feature, type Ticket } from './model'
-import { headingText } from './new-markdown'
-import { COMMENTS_HEADING, criteriaOf, criterionMatches, replaceCriterion, sectionsOf, ticketPart } from './ticket-body'
+import type { CheckPlan } from './check-plan'
+import { criterionMarkdown, headingText } from './new-markdown'
+import {
+  COMMENTS_HEADING,
+  criteriaOf,
+  criterionBlock,
+  criterionMatches,
+  replacePlan,
+  replaceCriterion,
+  sectionsOf,
+  ticketPart
+} from './ticket-body'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
@@ -271,6 +281,10 @@ export function setCriterion(markdown: string, index: number, checked: boolean):
   })
 }
 
+export function setCriterionPlan(markdown: string, index: number, plan: CheckPlan | null): string {
+  return editBody(markdown, (body, head) => head + replacePlan(body, index, plan))
+}
+
 /** Entfernt das Kriterium an der Stelle `index`. */
 export function removeCriterion(markdown: string, index: number): string {
   return edit(markdown, (text) => {
@@ -278,8 +292,8 @@ export function removeCriterion(markdown: string, index: number): string {
     const match = criterionMatches(body)[index]
     if (match?.index === undefined) return text
     // Mit dem Zeilenende dahinter.
-    const end = match.index + match[0].length + (body[match.index + match[0].length] === '\n' ? 1 : 0)
-    return text.slice(0, text.length - body.length) + body.slice(0, match.index) + body.slice(end)
+    const { end } = criterionBlock(body, match)
+    return text.slice(0, text.length - body.length) + body.slice(0, match.index) + body.slice(end + 1)
   })
 }
 
@@ -300,12 +314,12 @@ function commentsHeading(body: string): RegExpExecArray | null {
  * Hängt ein Kriterium an die letzte Checkliste an. Ohne Checkliste entsteht
  * der Abschnitt `heading` vor „## Comments“ oder am Ende.
  */
-export function addCriterion(markdown: string, label: string, heading: string): string {
-  const line = `- [ ] ${label.replace(/\s+/g, ' ').trim()}`
+export function addCriterion(markdown: string, label: string, heading: string, plan?: CheckPlan): string {
+  const line = criterionMarkdown({ label, plan })
   return editBody(markdown, (body, head) => {
     const last = criterionMatches(body).at(-1)
     if (last?.index !== undefined) {
-      const end = last.index + last[0].length
+      const { end } = criterionBlock(body, last)
       return head + body.slice(0, end) + `\n${line}` + body.slice(end)
     }
     const section = `## ${heading}\n\n${line}\n\n`

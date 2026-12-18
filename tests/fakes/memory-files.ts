@@ -129,12 +129,14 @@ export function memoryFiles(
     async stat(_environment, entry): Promise<EntryStat | Refused> {
       const path = normalized(entry)
       if (path === undefined) return outside
-      if (isFolder(path)) return { kind: 'folder', identity: path, stamp: path, executable: false, writable: true }
+      if (isFolder(path))
+        return { kind: 'folder', identity: path, stamp: path, modifiedAt: 0, executable: false, writable: true }
       if (!files.has(path)) return missing
       return {
         kind: 'file',
         identity: path,
         stamp: `g${generations.get(path) ?? 0}`,
+        modifiedAt: generations.get(path) ?? 0,
         executable: false,
         writable: !readOnly.includes(path)
       }

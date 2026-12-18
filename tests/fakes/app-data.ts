@@ -50,7 +50,8 @@ export function memoryAppData(initial: Partial<Record<AppFile, unknown>> = {}): 
       files.set(file, next)
     }),
     update: vi.fn((file: AppFile, change: (current: unknown) => unknown) => {
-      files.set(file, structuredClone(change(structuredClone(files.get(file)))))
+      const next = change(structuredClone(files.get(file)))
+      if (next !== undefined) files.set(file, structuredClone(next))
     })
   }
   return { appData, files }

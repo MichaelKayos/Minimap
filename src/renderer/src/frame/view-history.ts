@@ -33,6 +33,7 @@ export type View =
   | { kind: 'grid' }
   /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
   | { kind: SimplePage }
+  | { kind: 'review'; path: string }
   | ({ kind: 'workflows' } & WorkflowTarget)
   /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
   | { kind: 'worktree'; path: string | null }

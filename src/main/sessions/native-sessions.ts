@@ -1,11 +1,12 @@
 import type { HandoffRequest } from '../../shared/sessions/native-handoff'
 import type { NativeDraftWrite } from '../../shared/sessions/native-draft'
+import { independentReview } from './independent-review'
 import { randomUUID } from 'node:crypto'
 import { is, parse } from 'valibot'
 import type { InventoryReader } from '../ports/native-inventory'
 import { inventoryProvider, type Inventory } from '../../shared/sessions/native-inventory'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
+import type { NativeSnapshot } from '../../shared/sessions/native-session'
 import { nativeSessionId as sessionId } from '../../shared/sessions/native-values'
 import type { ProviderUse } from '../../shared/sessions/provider-policy'
 import type { NativeCapabilities } from '../../shared/sessions/native-provider'
@@ -20,28 +21,10 @@ import { nativeOverview } from './native-overview'
 import { nativeCheckpoints } from './native-persistence'
 import { createSessionOwnership } from '../providers'
 import { createNativeConversation, type NativeConversation } from './native-conversation'
-import { nativeStore, saveNative, type NativeEntry, type NativeSeed } from './native-store'
+import { nativeStore, restored, saveNative, type NativeEntry, type NativeSeed } from './native-store'
 
 type Current = NativeEntry['conversation']
 type Registry = Map<SessionId, NativeConversation>
-
-// Ein gespeicherter Lauf beweist nach einem Neustart weder Erfolg noch eine aktuelle Freigabe.
-function restored(entry: NativeEntry) {
-  const { snapshot } = entry.conversation
-  const last = entry.conversation.history.at(-1)
-  if (snapshot.phase !== 'active' && last?.events.length !== 0) return entry
-  const event = {
-    kind: 'connection-lost' as const,
-    sessionId: snapshot.sessionId,
-    sequence: snapshot.sequence + 1
-  }
-  const next = applyNativeEvent(snapshot, event)
-  if (!('reason' in next)) {
-    last?.events.push(event)
-    entry.conversation.snapshot = next
-  }
-  return entry
-}
 
 export function createNativeSessions(
   data: Pick<AppData, 'readChecked' | 'update'>,
@@ -387,6 +370,7 @@ export function createNativeSessions(
   }
   return {
     name: 'native.stop',
+    review: independentReview(providerFor, files, (root, use, cwd) => !disposed && !!allows?.(root, use, cwd)),
     shutdown,
     stop,
     runningCount,

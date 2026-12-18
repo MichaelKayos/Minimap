@@ -12,8 +12,13 @@ import type { Feature, Ticket, WorkflowConfig } from './model'
 export { sessionPhase } from './board'
 
 export const defaultPrompts: Record<Language, string> = {
-  de: 'Bearbeite {{datei}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.',
-  en: 'Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under "Comments".'
+  de: 'Bearbeite {{datei}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Nenne auch Abweichungen.',
+  en: 'Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Include any deviations.'
+}
+
+export const planningTasks: Record<Language, string> = {
+  de: '\n\nSchlage beim Grilling und beim Anlegen von Tickets für jedes Kriterium eine Prüfung mit erwartetem Ergebnis vor. Stimme die Prüftiefe mit mir nach Risiko ab. Nutze standard für die vereinbarte Prüfung, review zusätzlich für eine unabhängige Review und critical zusätzlich für eine menschliche Bestätigung. Schreibe direkt unter das Kriterium eine eigene Zeile `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. Referenz ist manual, studio oder workflow:ID@Version. Keine Befehle, keine Freigabe und kein Beleg.',
+  en: '\n\nWhen grilling or drafting tickets, propose a check and expected outcome for each criterion. Agree on depth with me based on risk. Use standard for the planned check, review to add independent review and critical to require human confirmation as well. Add one line directly below the criterion in the form `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. The reference is manual, studio or workflow:ID@Version. Never include a command. A plan grants no permission and counts as no evidence.'
 }
 
 /**
@@ -21,15 +26,27 @@ export const defaultPrompts: Record<Language, string> = {
  * Nutzer klärt und daraus Spezifikation und Tickets macht.
  */
 export const defaultFeaturePrompts: Record<Language, string> = {
-  de: 'Wir beginnen das Feature „{{name}}“ in {{ordner}}/. Dein Ticket ist {{ticket}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md, falls es sie gibt. Die Spezifikation steht in {{spezifikation}}.\n\n{{beschreibung}}Frag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Halte die Antworten in der Spezifikation fest und den Stand im Ticket. Wenn das Bild klar ist, schlag mir Tickets vor und lege sie nach meiner Zustimmung unter {{ordner}}/issues/ an.',
-  en: 'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.'
+  de:
+    'Wir beginnen das Feature „{{name}}“ in {{ordner}}/. Dein Ticket ist {{ticket}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md, falls es sie gibt. Die Spezifikation steht in {{spezifikation}}.\n\n{{beschreibung}}Frag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Halte die Antworten in der Spezifikation fest und den Stand im Ticket. Wenn das Bild klar ist, schlag mir Tickets vor und lege sie nach meiner Zustimmung unter {{ordner}}/issues/ an.' +
+    planningTasks.de,
+  en:
+    'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.' +
+    planningTasks.en
+}
+
+const verdictLines = '`- <Datum>, Review: abnehmen — <Begründung>` / `- <Datum>, Review: zurückgeben — <Begründung>`'
+
+export const reviewTasks: Record<Language, string> = {
+  de: `Prüfe nach, was umgesetzt wurde, setze nichts Neues um. Prüfe den Commit und jedes abgehakte Kriterium mit seinem Beleg selbst. Lass Ticket und Code unverändert. Nur der Nutzer schließt das Ticket. Gib für ## Comments genau eine Zeile mit heutigem Datum (JJJJ-MM-TT) und Begründung zurück. Wähle die passende Form aus ${verdictLines}.`,
+  en: `Review what was implemented. Check the commit and verify every ticked criterion and its evidence yourself. Leave the ticket and code unchanged. Only the user closes the ticket. Return one line for ## Comments with today's date (YYYY-MM-DD) and your reason. Keep the verdict words as shown in ${verdictLines}.`
 }
 
 /** Was je Ticket-Typ zu tun ist. */
 const tasks: Record<Language, Record<string, string>> = {
   de: {
     grilling:
-      'Kläre die offene Frage gemeinsam mit mir. Halte die Antwort im Ticket und die Entscheidung in der Karte fest.',
+      'Kläre die offene Frage gemeinsam mit mir. Halte die Antwort im Ticket und die Entscheidung in der Karte fest.' +
+      planningTasks.de,
     research: 'Recherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest.',
     prototype: 'Baue einen Clickdummy für die Frage im Ticket. Notiere, was sich damit prüfen lässt.',
     review: 'Prüfe Commit, Kriterien und Prüfberichte. Halte fest, was noch von Hand geprüft werden muss.',
@@ -38,7 +55,8 @@ const tasks: Record<Language, Record<string, string>> = {
   },
   en: {
     grilling:
-      'Resolve the open question together with me. Record the answer in the ticket and the decision in the map.',
+      'Resolve the open question together with me. Record the answer in the ticket and the decision in the map.' +
+      planningTasks.en,
     research: 'Research the question using primary sources. Record findings and open points in the ticket.',
     prototype: 'Build a clickable prototype for the question in the ticket. Note what it lets us check.',
     review: 'Review the commit, criteria and test reports. Record what still needs a manual check.',
@@ -54,20 +72,20 @@ const tasks: Record<Language, Record<string, string>> = {
  */
 const phaseTasks: Record<Language, Record<Exclude<SessionPhase, 'build'>, string>> = {
   de: {
-    review:
-      'Prüfe nach, was umgesetzt wurde, setze nichts Neues um. Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst, statt den Haken zu glauben. Stimmt alles, schließ das Ticket mit Status resolved; sonst halte unter „Comments“ fest, was fehlt, nimm die Haken der offenen Kriterien zurück und gib es zurück zum Bauen.',
+    review: reviewTasks.de,
     triage:
-      'Triagiere das Ticket nach docs/agents/triage-labels.md, setze es noch nicht um. Prüfe es gegen Spezifikation und Karte und kläre offene Punkte mit mir, immer nur eine Frage auf einmal. Schärfe Beschreibung und Abnahmekriterien und setze danach den Status: ready-for-agent, ready-for-human, needs-info oder wontfix.',
+      'Triagiere das Ticket nach docs/agents/triage-labels.md, setze es noch nicht um. Prüfe es gegen Spezifikation und Karte und kläre offene Punkte mit mir, immer nur eine Frage auf einmal. Schärfe Beschreibung und Abnahmekriterien und setze danach den Status: ready-for-agent, ready-for-human, needs-info oder wontfix.' +
+      planningTasks.de,
     clarify:
       'Dem Ticket fehlen Angaben, setze es noch nicht um. Frag mich danach, immer nur eine Frage auf einmal, halte die Antworten im Ticket fest und triagiere es danach neu nach docs/agents/triage-labels.md.',
     human:
       'Das Ticket ist für die Umsetzung durch einen Menschen vorgesehen (ready-for-human). Setze es nicht selbstständig um: Unterstütze mich mit Erklärungen, Hinweisen und Prüfungen, wenn ich darum bitte.'
   },
   en: {
-    review:
-      'Review what was implemented; do not implement anything new. Check the commit for the ticket and verify every acceptance criterion yourself instead of trusting the tick. If everything holds, close the ticket with the status resolved; otherwise record under "Comments" what is missing, untick the open criteria and send it back to build.',
+    review: reviewTasks.en,
     triage:
-      'Triage the ticket following docs/agents/triage-labels.md; do not implement it yet. Check it against the spec and the map and resolve open points with me, one question at a time. Sharpen the description and acceptance criteria, then set the status: ready-for-agent, ready-for-human, needs-info or wontfix.',
+      'Triage the ticket following docs/agents/triage-labels.md; do not implement it yet. Check it against the spec and the map and resolve open points with me, one question at a time. Sharpen the description and acceptance criteria, then set the status: ready-for-agent, ready-for-human, needs-info or wontfix.' +
+      planningTasks.en,
     clarify:
       'The ticket is missing information; do not implement it yet. Ask me for it, one question at a time, record the answers in the ticket and then triage it again following docs/agents/triage-labels.md.',
     human:
@@ -89,16 +107,10 @@ const buildEnds: Record<Language, (title: string, id: string) => string> = {
     `Then tick every criterion that is met and checked, and move the ticket to the column "${title}": set stage: ${id} in the frontmatter. Do not set the status to resolved; the ticket is closed only after the review.`
 }
 
-/** Wohin die Nachprüfung ein Ticket zurückgibt, das nicht stimmt: die Spalte zum Bauen, sonst nur in Worten. */
-const reviewReturns: Record<Language, (title: string, id: string) => string> = {
-  de: (title, id) => ` Zurück heißt: Setze im Frontmatter stage: ${id} („${title}“).`,
-  en: (title, id) => ` Back means: set stage: ${id} ("${title}") in the frontmatter.`
-}
-
 /** Die Typen, deren Bau-Session in „Nachprüfen“ endet. */
 const implementing = new Set(['task', 'bug'])
 
-/** Der Auftrag nach Phase und Typ, mit dem Weg nach „Nachprüfen“ und zurück, wenn es die Spalten gibt. */
+/** Der Auftrag nach Phase und Typ, mit dem Weg nach „Nachprüfen“ bei einer Bau-Session. */
 function taskFor(
   ticket: Pick<Ticket, 'type'>,
   phase: SessionPhase,
@@ -112,9 +124,7 @@ function taskFor(
     const review = reviewColumn(config)
     return implementing.has(type) && review ? `${task} ${buildEnds[language](review.title, review.id)}` : task
   }
-  const task = phaseTasks[language][phase]
-  const build = phase === 'review' ? config.columns.find(({ id }) => id === config.sessionTarget) : undefined
-  return build ? task + reviewReturns[language](build.title, build.id) : task
+  return phaseTasks[language][phase]
 }
 
 const labels: Record<

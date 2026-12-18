@@ -3,6 +3,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useInboxViewStore } from '../../stores/inbox-view'
 import type { ListRow } from '../../agent-inbox/lists'
 import type { InboxFilter } from '../../../../shared/agent-inbox/view-memory'
+import ReviewThreads from './ReviewThreads.vue'
 import AppIcon from '../ui/AppIcon.vue'
 defineProps<{ lists: Record<InboxFilter, ListRow[]> }>()
 defineEmits<{ choose: [key: InboxFilter] }>()
@@ -11,6 +12,7 @@ const memory = useInboxViewStore()
 const groups = ['needs', 'unread', 'running', 'failed'] as const
 </script>
 <template>
+  <ReviewThreads />
   <aside v-if="memory.preferences.overview" :aria-label="t.inbox.view.overview" class="overview">
     <strong>{{ t.inbox.view.overview }}</strong>
     <button

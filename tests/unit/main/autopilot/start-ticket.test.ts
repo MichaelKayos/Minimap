@@ -1,3 +1,5 @@
+import { memoryAppData } from '@tests/fakes/app-data'
+import { createAssignments } from '@src/main/workflow/assignment'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -26,11 +28,17 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
   it('legt zuerst den Worktree an (Basis HEAD), bereitet ihn vor und startet claude --bg darin mit Vorlage, Modell, Effort und Modus', async () => {
     const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
     const { deps, create, form, prepare } = startDependencies(runClaude)
+    deps.board.assignments = createAssignments(deps.files, memoryAppData().appData, {
+      head: async () => ({ reason: 'missing' })
+    })
+    const capture = vi.spyOn(deps.board.assignments, 'capture')
     const settings: AutopilotStartSettings = { model: 'opus', effort: 'high' }
 
     const result = await startTicketUnattended(deps, environment, TICKET, settings)
 
     expect(result).toEqual({ sessionId: 'volle-id', worktree })
+    expect(capture).toHaveBeenCalledBefore(create)
+    expect(deps.board.assignments.read(environment, TICKET)?.criteria).toEqual(['a'])
     expect(form).toHaveBeenCalledWith(environment, { ticket: TICKET, feature: 'board' })
     expect(create).toHaveBeenCalledExactlyOnceWith(environment, {
       kind: 'new',

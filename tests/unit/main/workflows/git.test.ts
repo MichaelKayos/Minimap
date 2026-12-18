@@ -96,6 +96,21 @@ function setup() {
   return { ...createWorkflowGit(parts), parts, cli, status, create, remove }
 }
 
+it('legt die isolierte Wiederholung am geprüften Commit statt am HEAD des Hauptordners an', async () => {
+  const { create, prepareWorkspace } = setup()
+  const input = execution('commit')
+  input.run.review = {
+    id: 'wf',
+    version: 'v1',
+    index: 0,
+    path: '.scratch/demo/issues/01-test.md',
+    hash: 'v1',
+    head: tip
+  }
+  await prepareWorkspace(input)
+  expect(create).toHaveBeenCalledWith(root, tip, expect.any(String), undefined)
+})
+
 /** Testet den geprüften Workflow bis zum tatsächlichen Referenzwechsel in einem eigenen Repository. */
 async function commitRace() {
   const cwd = absolutePath(await mkdtemp(join(tmpdir(), 'workflow-commit-')))

@@ -69,6 +69,35 @@ const button = (wrapper: VueWrapper, label: string) =>
 const closeButton = (wrapper: VueWrapper) => button(wrapper, 'Ticket schließen')!
 
 describe('TicketDetails', () => {
+  it('speichert eine kritische Prüfung ohne Workflow-Start und verlangt eine Version', async () => {
+    const { wrapper, api } = await openDetails('02')
+    saves(api)
+    await wrapper.get('.check-plan button').trigger('click')
+    const form = wrapper.get('form.plan-editor')
+    await form.get('[name=depth]').setValue('critical')
+    await form.get('[name=expectation]').setValue('Dialog öffnet sich')
+    await form.get('[name=source]').setValue('workflow')
+    await form.get('[name=workflow]').setValue('dialog')
+    expect(form.get('[type=submit]').attributes('disabled')).toBeDefined()
+    await form.get('[name=version]').setValue('v1')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: {
+        kind: 'criterionPlan',
+        label: 'a',
+        index: 0,
+        plan: {
+          kind: 'critical',
+          expectation: 'Dialog öffnet sich',
+          reference: { kind: 'workflow', id: 'dialog', version: 'v1' }
+        }
+      }
+    })
+  })
+
   it('zeigt Nummer, Titel, Status mit Kommentar und die Spalte zur Wahl', async () => {
     const { wrapper } = await openDetails('02')
     expect(wrapper.get('h2').text()).toBe('#02 Zwei')

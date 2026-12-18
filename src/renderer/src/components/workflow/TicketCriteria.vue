@@ -10,6 +10,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import CriterionPlan from './CriterionPlan.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import { criteriaProgress, criterionChecked, restoredCriterion } from '../../workflow/ticket-view'
 
@@ -50,11 +51,13 @@ function removeCriterion(index: number, criterion: Criterion): void {
         label: t.value.workflow.undo.action,
         run: () => {
           boardNotices.dismissNotice()
-          void writes.update(path, { kind: 'addCriterion', label }).then((done) => {
-            const at = restoredCriterion(board.tickets, path, label)
-            if (done && checked && at >= 0)
-              void writes.update(path, { kind: 'criterion', index: at, label, checked: true })
-          })
+          void writes
+            .update(path, { kind: 'addCriterion', label, ...(criterion.plan && { plan: criterion.plan }) })
+            .then((done) => {
+              const at = restoredCriterion(board.tickets, path, label)
+              if (done && checked && at >= 0)
+                void writes.update(path, { kind: 'criterion', index: at, label, checked: true })
+            })
         }
       }
     }
@@ -83,7 +86,7 @@ async function setCriterion(event: Event, index: number, label: string): Promise
     <ul class="rows criteria">
       <li
         v-for="(criterion, index) in ticket.criteria"
-        :key="`${index}:${criterion.label}`"
+        :key="`${ticket.path}:${index}:${criterion.label}`"
         :class="{ done: criterion.checked }"
       >
         <label>
@@ -106,6 +109,7 @@ async function setCriterion(event: Event, index: number, label: string): Promise
         >
           <AppIcon name="close" />
         </button>
+        <CriterionPlan :path="ticket.path" :criterion="criterion" :index="index" :busy="busy" :read-only="readOnly" />
       </li>
     </ul>
     <form v-if="!readOnly" class="manual" @submit.prevent="addCriterion">
@@ -146,6 +150,10 @@ async function setCriterion(event: Event, index: number, label: string): Promise
   }
 }
 
+.criteria li {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .criteria label {
   display: flex;
   flex: 1;

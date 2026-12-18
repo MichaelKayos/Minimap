@@ -22,6 +22,8 @@ export interface CountSources {
   inboxUnread: number
   /** Features im Feature Backlog. */
   features: number
+  featureNeeds?: number
+  pendingReviews?: number
   /** Laufende Workflows. */
   runs: number
   /** Felder der Anordnung. */
@@ -76,11 +78,18 @@ function inboxCount({ inboxNeeds, inboxUnread }: CountSources): AreaCount | unde
   return inboxUnread ? word(m().inbox.unread(inboxUnread)) : undefined
 }
 
+/** Die betroffenen Sessions zählen bereits in der Titelsumme. Kein zweites Badge. */
+function featureCount({ featureNeeds, pendingReviews, features }: CountSources): AreaCount | undefined {
+  if (featureNeeds) return needsYou(featureNeeds)
+  if (pendingReviews) return word(m().workflow.reviewList.count(pendingReviews))
+  return features ? word(m().sidebar.ribbon.features(features)) : undefined
+}
+
 /** Der Zähler je Bereich; ohne Eintrag steht nichts unter dem Namen. Dateien haben keinen. */
 export function areaCounts(sources: CountSources): AreaCounts {
   return {
     workspace: workspaceCount(sources),
-    features: sources.features ? word(m().sidebar.ribbon.features(sources.features)) : undefined,
+    features: featureCount(sources),
     inbox: inboxCount(sources),
     workflows: sources.runs ? running(sources.runs) : undefined,
     worktrees: plain(sources.worktrees),

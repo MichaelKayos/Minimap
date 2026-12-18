@@ -328,6 +328,8 @@ export function createInboxCoordinator(parts: Parts) {
     claimProof: claimProof(parts.files, parts.writer, publications),
     run,
     resolve,
+    // Nur die registrierte Zuordnung. Kein Besitzerwechsel und keine Zustellung für lokale Prüfnotizen.
+    reviewRoot: (context: AbsolutePath) => resolveInboxRoot(parts, context),
     writable,
     journal,
     openDelivery,

@@ -132,7 +132,7 @@ describe('Status vor stage (workflow-board/44)', () => {
   })
 })
 
-describe('Nachprüfen schließt (workflow-board/40)', () => {
+describe('Bauen und Nachprüfen', () => {
   const feature = {
     id: 'f',
     path: entryPath('.scratch/f'),
@@ -182,14 +182,18 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     expect(text).not.toContain('stage:')
   })
 
-  it('schließt in der Nachprüfung nur, wenn alles stimmt, sonst zurück nach „Bauen“', () => {
-    const de = sessionPrompt(ticket('01', { stage: 'verify' }), feature, real, 'de')
-    expect(de).toContain('Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst')
-    expect(de).toContain('Stimmt alles, schließ das Ticket mit Status resolved')
-    expect(de).toContain('Zurück heißt: Setze im Frontmatter stage: build („Bauen“).')
-    expect(
-      sessionPrompt(ticket('01', { stage: 'verify' }), feature, { ...real, prompt: defaultPrompts.en }, 'en')
-    ).toContain('Back means: set stage: build ("Bauen") in the frontmatter.')
+  it('fordert in der Nachprüfung nur das Urteil an', () => {
+    for (const language of ['de', 'en'] as const) {
+      const review = sessionPrompt(
+        ticket('01', { stage: 'verify' }),
+        feature,
+        { ...real, prompt: defaultPrompts[language] },
+        language
+      )
+      expect(review).toContain('Review: abnehmen —')
+      expect(review).toContain('Review: zurückgeben —')
+      expect(review).not.toMatch(/resolved|stage:/)
+    }
     // Die Karte bietet in „Nachprüfen“ „Nachprüfen“ als Start an.
     expect(nextStart(ticket('01', { stage: 'verify' }), [], [], real, () => undefined).phase).toBe('review')
   })

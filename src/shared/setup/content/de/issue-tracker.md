@@ -82,6 +82,25 @@ Das Board ergänzt diese Felder im Frontmatter eines Tickets. Lass sie, wie sie 
 
 Wegen dieses Vorrangs verschiebt das Board ein Ticket mit `needs-triage` oder `needs-info` nicht in eine andere Spalte: Eine Triage (oder der von Hand gesetzte Status) verschiebt es, indem sie den Status ändert. Neue Tickets beginnen als `needs-triage` ohne `stage`.
 
+### Prüfplan je Kriterium
+
+Schlage beim Grilling und beim Anlegen von Tickets für jedes Kriterium eine Prüfung mit erwartetem Ergebnis vor. Stimme die Prüftiefe mit mir nach Risiko ab. Nutze standard für die vereinbarte Prüfung, review zusätzlich für eine unabhängige Review und critical zusätzlich für eine menschliche Bestätigung. Schreibe direkt unter das Kriterium eine eigene Zeile `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. Referenz ist manual, studio oder workflow:ID@Version. Keine Befehle, keine Freigabe und kein Beleg. Rücke die Zeile mit zwei Leerzeichen ein. Bei Texten reicht oft ein Vergleich, bei Oberflächen prüfe auch die Bedienung, bei Migrationen die Wiederherstellung. Passe die Prüftiefe auf Wunsch an.
+
+```md
+- [ ] Dialog öffnet sich
+  - Prüfung: standard · Fokus liegt im ersten Feld · studio
+```
+
+### Belege zu Abnahmekriterien
+
+Schreibe direkt unter jedes abgehakte Kriterium eine oder mehrere Zeilen der Form `  - Beleg: <art> · <text> · <commit>`. Rücke jede Zeile mit zwei Leerzeichen ein. Die Arten sind `test`, `befehl`, `screenshot`, `commit` und `manuell`. Nenne kurz Befehl und Ergebnis. Lange Logs bleiben außerhalb des Tickets. Gib den vollständigen oder gekürzten Hash des geprüften Commits an. Nur bei `manuell` dürfen der letzte Trenner und der Hash entfallen. Für Screenshots gelten die Bildregeln unten. Jede Zeile gilt als Meldung der umsetzenden Session. Eine unabhängige Bestätigung lässt sich daraus nicht ableiten.
+
+```md
+- [x] Dialog öffnet sich
+  - Beleg: test · npm test bestanden · 123abcd
+  - Beleg: screenshot · ![Dialog](assets/03-dialog-1.png) · 123abcd
+```
+
 ### Bilder: `issues/assets/`
 
 Screenshots und andere Bilder eines Tickets liegen im Ordner `issues/assets/` des Features, benannt nach dem Ticket als `<NN>-<slug>-<i>.<ext>` (`03-knopf-fehlt-1.png`), und werden mit einem Pfad relativ zum Ticket verlinkt: `![Screenshot 1](assets/03-knopf-fehlt-1.png)`. So schreibt das Board sie, wenn ein Bug mit eingefügten oder hineingezogenen Bildern angelegt wird (PNG, JPEG, WebP oder GIF, je höchstens 10 MB, höchstens 5). Verwende nie eine Nummer, die in `assets/` schon Bilder hat.
@@ -111,7 +130,7 @@ Minimap schreibt diese Datei am Ende von „Projekt einrichten …“. Solange e
 
 ## Tickets abschließen
 
-Ein Ticket umzusetzen, auch über `/implement`, endet im Nachprüfen, nicht im Schließen. Eine Review-Session oder der Nutzer schließt es nach der Prüfung. Aktualisiere die Ticket-Datei im selben Commit wie die Arbeit oder in einem Folge-Commit.
+Ein Ticket umzusetzen, auch über `/implement`, endet im Nachprüfen, nicht im Schließen. Eine Review-Session gibt ein Urteil ab. Nur der Nutzer schließt das Ticket. Aktualisiere die Ticket-Datei im selben Commit wie die Arbeit oder in einem Folge-Commit.
 
 Beim Umsetzen:
 
@@ -120,13 +139,12 @@ Beim Umsetzen:
 - Sonst behalte Status und Spalte und notiere unter `## Comments`, was fehlt und warum.
 - Notiere Abweichungen, bekannte Grenzen und alles Ungeprüfte unter `## Comments`. Ein abgehaktes Kriterium verdeckt sie nicht.
 
-Beim Nachprüfen (ein Ticket in der Spalte zum Nachprüfen):
+Beim Nachprüfen prüfst du den Commit und jedes abgehakte Kriterium anhand seines Belegs selbst. Lass das Ticket in der Prüfspalte. Ändere weder Code noch Ticket, Haken, Status oder `stage`. Gib für `## Comments` eine Zeile mit heutigem Datum (JJJJ-MM-TT) und Begründung zurück.
 
-- Prüfe den Commit zum Ticket und jedes abgehakte Kriterium selbst, statt dem Haken zu vertrauen.
-- Alles stimmt: Setze `**Status:** resolved`.
-- Sonst nimm die Haken der Kriterien zurück, die nicht stimmen, notiere unter `## Comments`, was fehlt, und schick das Ticket zum Bauen zurück, indem du `stage` auf die ID der Bau-Spalte setzt.
+- `- <Datum>, Review: abnehmen — <Begründung>`
+- `- <Datum>, Review: zurückgeben — <Begründung>`
 
-Hat die Konfiguration des Boards keine Spalte zum Nachprüfen, schließt die umsetzende Session das Ticket selbst: alle Kriterien abgehakt, `**Status:** resolved` gesetzt.
+Die unabhängige Review bleibt schreibgeschützt. Der Nutzer kann die Zeile ohne zusätzliche Schreibrechte für die Session in `## Comments` übernehmen. Die letzte gültige Zeile zählt. Nur der Nutzer entscheidet, ob er abnimmt oder zurückgibt. Auch ohne Prüfspalte bleibt das Ticket bis zur Entscheidung offen.
 
 `resolved` ist der einzige Status für „fertig“; verwende nicht `done`. Wegfindungs-Tickets (`research`, `prototype`, `grilling`) schließen sich weiterhin selbst, siehe „Wegfindung“.
 
