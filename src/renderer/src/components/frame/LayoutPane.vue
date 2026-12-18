@@ -15,6 +15,7 @@ import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
 import { paneElementId } from '../../frame/pane-element'
 import { gitPaneOf, worktreePreviewOf } from '../../frame/pane-views'
 import { boxStyle, type Box } from '../../sessions/split-view'
+import { useManualStore } from '../../stores/manual'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
@@ -46,6 +47,7 @@ const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | 
 const terminals = useTerminalsStore()
 const mainView = useViewStore()
 const drag = useDragStore()
+const manual = useManualStore()
 const t = useMessages()
 const terminal = useTemplateRef('terminal')
 
@@ -68,7 +70,7 @@ function nativeTitle(session: Session) {
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
 const covered = computed(() => mainView.maximized !== undefined && mainView.maximized !== props.pane.id)
-const hasKeys = computed(() => mainView.activePane === props.pane.id)
+const hasKeys = computed(() => !manual.visible && mainView.activePane === props.pane.id)
 const sectionStyle = computed(() => (props.box ? boxStyle(props.box) : undefined))
 const sectionTabIndex = computed(() => (props.box ? undefined : -1))
 const fadeMode = computed(() => (fade.value ? 'steps' : 'steps-switch'))

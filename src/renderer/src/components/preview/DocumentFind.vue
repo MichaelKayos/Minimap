@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { useManualStore } from '../../stores/manual'
 import { useMessages } from '../../composables/use-i18n'
 import { useKeys } from '../../composables/use-keys'
 import { useDocumentFind } from '../../composables/use-document-find'
@@ -7,6 +8,7 @@ import type { OutlineEntry } from '../../preview/document-outline'
 
 const props = defineProps<{ body: HTMLElement | null; entries: OutlineEntry[]; html: string; active: boolean }>()
 const emit = defineEmits<{ reveal: [target: HTMLElement] }>()
+const manual = useManualStore()
 const messages = useMessages()
 const labels = computed(() => messages.value.documentFind)
 const field = useTemplateRef<HTMLInputElement>('query')
@@ -29,7 +31,7 @@ function enter(event: KeyboardEvent) {
   else step(event.shiftKey ? -1 : 1)
 }
 watch(
-  () => props.active,
+  () => props.active || manual.visible,
   (active) => {
     if (!active) opened.value = false
   }
