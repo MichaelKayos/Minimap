@@ -30,6 +30,8 @@ export const isFeatureLink = (link: SessionLink): link is FeatureLink => 'featur
  * Prompt aus einer Vorlage ohne Feature (session-templates/07 und 08).
  */
 export interface DialogPreset {
+  /** Erst wenn die Session den Auftrag übernommen hat, darf der lokale Entwurf weg. */
+  onAccepted?: () => void
   merge?: boolean
   agent?: TemplateAgent | undefined
   target?: ProviderTarget | undefined

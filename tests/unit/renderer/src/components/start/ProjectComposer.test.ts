@@ -6,6 +6,7 @@ import { session } from '@tests/unit/builders'
 import { conversation } from '@src/shared/contract/native'
 import { targets } from '@src/shared/provider-settings'
 import ProjectComposer from '@src/renderer/src/components/start/ProjectComposer.vue'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 
 const project = { name: 'Minimap', path: '/a' }
@@ -82,6 +83,22 @@ it('startet im gewählten Ordner einmal mit Lesezugriff und öffnet die Session'
     expect.objectContaining({ prompt: 'Prüfen', options: expect.objectContaining({ profile: 'read-only' }) })
   )
   expect(show).toHaveBeenCalledWith(agent)
+  expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('')
+  wrapper.unmount()
+})
+it('schließt beim Abschluss eines Starts keinen inzwischen geöffneten Dialog', async () => {
+  const { wrapper, api, pinia } = await setup()
+  const dialogs = useDialogsStore(pinia)
+  const agent = session({ id: sessionId, kind: 'native', status: 'free', location: 'app' })
+  api.native.overview.mockImplementationOnce(async () => {
+    dialogs.show({ kind: 'new-session', preset: { name: '', prompt: 'Anderer Auftrag' } })
+    return { revision: 1, sessions: [agent] }
+  })
+  const show = vi.spyOn(useNewSessionStore(pinia), 'showAgent').mockImplementation(() => {})
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(dialogs.open?.kind).toBe('new-session')
+  expect(show).not.toHaveBeenCalled()
   expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('')
   wrapper.unmount()
 })

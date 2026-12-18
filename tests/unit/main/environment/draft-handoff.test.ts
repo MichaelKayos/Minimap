@@ -49,6 +49,15 @@ describe('Übergabe des Auftrags', () => {
     expect(await result).toBe('accepted')
     expect(registry.closePage).toHaveBeenCalledExactlyOnceWith(source.id)
   })
+  it('behält bei weiteren Entwürfen die Startseite auch nach erfolgreicher Übergabe', async () => {
+    const { source, target, registry, handoff, input } = setup()
+    const result = handoff.transferDraft({ ...input, keepOpen: true }, source)
+    await Promise.resolve()
+    const draft = handoff.takeDraft(undefined, target)!
+    handoff.answerDraft({ requestId: draft.requestId, accepted: true }, target)
+    expect(await result).toBe('accepted')
+    expect(registry.closePage).not.toHaveBeenCalled()
+  })
   it('erlaubt die erste Navigation vor der Abholung und lässt bei belegtem Entwurf die Startseite offen', async () => {
     const { target, registry, scopes, handoff, send } = setup()
     const result = send()

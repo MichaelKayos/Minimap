@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onScopeDispose, onMounted, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'
 import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import { useProviderSettingsStore } from '../../stores/provider-settings'
+import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useComposerDraftsStore } from '../../stores/composer-drafts'
 import SessionComposer from './SessionComposer.vue'
@@ -14,6 +15,11 @@ const props = defineProps<{ project: { name: string; path: string } }>()
 const t = useMessages()
 const providers = useProviderSettingsStore()
 const sessions = useNewSessionStore()
+const dialogs = useDialogsStore()
+let active = true
+onScopeDispose(() => {
+  active = false
+})
 const drafts = useComposerDraftsStore()
 const folder = useTemplateRef<InstanceType<typeof ComposerFolder>>('folder')
 const loading = ref(true)
@@ -45,9 +51,12 @@ onMounted(async () => {
 })
 function options() {
   if (busy.value) return
+  const path = props.project.path
+  const prompt = drafts.read(path)
   sessions.openDialog({
     name: '',
-    prompt: drafts.read(props.project.path),
+    prompt,
+    onAccepted: () => drafts.clear(path, prompt),
     target: target.value,
     worktree: folder.value?.worktree ?? NO_WORKTREE
   })
@@ -66,7 +75,7 @@ async function submit(prompt: string) {
     if (!session) return
     void providers.remember(selectedTarget)
     attempt.value++
-    sessions.showAgent(session)
+    if (active && !dialogs.open && !dialogs.question) sessions.showAgent(session)
   } finally {
     drafts.pending.delete(path)
   }

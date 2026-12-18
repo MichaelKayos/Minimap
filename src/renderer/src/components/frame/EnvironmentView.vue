@@ -102,8 +102,6 @@ const {
   drop: dropInWorkspace
 } = useWorkspaceSidebarDrop()
 
-// Vor dem ersten Eintrag im Verlauf, ohne ein bereits gewähltes Ziel zu ersetzen.
-if (mainView.view.kind === 'grid') void mainView.navigate({ type: 'page', kind: 'dashboard' })
 function showPanel(area: 'workspace' | 'explorer' | 'worktrees') {
   void areas.show(area, { overview: false, focus: true })
 }

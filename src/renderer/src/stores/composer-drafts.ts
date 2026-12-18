@@ -18,5 +18,6 @@ export const useComposerDraftsStore = defineStore('composer-drafts', () => {
   function clear(path: string, prompt: string) {
     if (read(path) === prompt) drafts.delete(path)
   }
-  return { read, write, accept, clear, pending }
+  const hasOther = (path?: string) => [...drafts.keys()].some((key) => key !== path)
+  return { read, write, accept, clear, pending, hasOther }
 })

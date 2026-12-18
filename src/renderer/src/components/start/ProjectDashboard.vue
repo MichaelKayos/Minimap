@@ -141,10 +141,12 @@ function openGit() {
           </button>
         </section>
       </div>
-      <section v-if="project.since !== undefined && recent.length" class="timeline">
+      <section v-if="project.since !== undefined" class="timeline">
         <h2>
           <History />{{ words.since }} <span>{{ formatTime(project.since) }}</span>
-          <button type="button" class="push" @click="project.markSeen()"><CircleCheck />{{ words.seen }}</button>
+          <button v-if="recent.length" type="button" class="push" @click="project.markSeen()">
+            <CircleCheck />{{ words.seen }}
+          </button>
         </h2>
         <button v-for="entry in recent" :key="entry.key" type="button" class="row" @click="entry.open()">
           <small :title="formatTime(entry.time)">{{ formatWhen(entry.time) }}</small

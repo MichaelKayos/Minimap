@@ -29,6 +29,12 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
+  it('behält beim gemeinsamen Schließen den jüngsten Besuch je Ordner', () => {
+    const settings = fresh()
+    settings.set('projectVisits', { '/a': 20 })
+    settings.set('projectVisits', { '/a': 10, '/b': 30 })
+    expect(fresh().get('projectVisits')).toEqual({ '/a': 20, '/b': 30 })
+  })
   it('liest eine settings.json des heutigen Stands unverändert, ohne Eintrag im Protokoll', () => {
     copyFileSync(fixture, file())
     const { version: _version, ...stored } = JSON.parse(readFileSync(fixture, 'utf8')) as Record<string, unknown>

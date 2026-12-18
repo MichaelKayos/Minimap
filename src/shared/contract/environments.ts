@@ -20,6 +20,7 @@ export const environments = {
   transferDraft: request('environments.transfer-draft', {
     in: v.strictObject({
       path: v.nullable(filledPath),
+      keepOpen: v.exactOptional(v.literal(true)),
       text: v.pipe(
         v.string(),
         v.maxLength(100000),

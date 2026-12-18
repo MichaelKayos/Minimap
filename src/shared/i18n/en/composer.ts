@@ -1,5 +1,6 @@
 import type { ComposerMessages } from '../de/composer'
 export const composer: ComposerMessages = {
+  access: 'Access and billing',
   title: 'What would you like to work on?',
   prompt: 'Task for a new session',
   placeholder: 'Describe your task…',

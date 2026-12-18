@@ -63,6 +63,12 @@ export function createSettings({
    * auch ohne Änderung (das Häkchen im Menü hat Electron beim Klick schon umgelegt).
    */
   function change(next: SettingChange): void {
+    // Beim Beenden melden mehrere Fenster gleichzeitig ihren letzten Besuch.
+    if (next.key === 'projectVisits') {
+      const visits = { ...values().projectVisits }
+      for (const [path, time] of Object.entries(next.value)) visits[path] = Math.max(visits[path] ?? 0, time)
+      next = { key: next.key, value: visits }
+    }
     const changed = !same(values()[next.key], next.value)
     current = { ...values(), [next.key]: next.value }
     if (changed) {

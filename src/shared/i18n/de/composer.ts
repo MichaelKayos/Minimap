@@ -1,4 +1,5 @@
 export const composer = {
+  access: 'Zugriff und Abrechnung',
   title: 'Woran möchtest du arbeiten?',
   prompt: 'Auftrag für eine neue Session',
   placeholder: 'Beschreibe deine Aufgabe …',

@@ -12,7 +12,16 @@ import ProjectDashboard from '@src/renderer/src/components/start/ProjectDashboar
 
 async function openDashboard() {
   const showPanel = vi.fn()
-  const { wrapper, pinia } = mountWithApp(ProjectDashboard, { props: { showPanel }, stubs: { ProjectComposer: true } })
+  const { wrapper, pinia } = mountWithApp(ProjectDashboard, {
+    props: { showPanel },
+    stubs: { ProjectComposer: true },
+    api: {
+      gitBar: {
+        workingState: async () => ({ ok: false, reason: 'git' }),
+        history: async () => ({ ok: false, reason: 'git' })
+      }
+    }
+  })
   useEnvironmentStore(pinia).environment = { name: 'Nordlicht', path: '/n' }
   await flushPromises()
   return { wrapper, pinia, showPanel }
@@ -51,5 +60,6 @@ it('zeigt den Rückblick erst nach einem Besuch und markiert ihn als gesehen', a
   await flushPromises()
   expect(wrapper.get('.timeline').text()).toContain('Weitergearbeitet')
   await wrapper.get('.timeline h2 button').trigger('click')
-  expect(wrapper.find('.timeline').exists()).toBe(false)
+  expect(wrapper.find('.timeline .row').exists()).toBe(false)
+  expect(wrapper.get('.timeline h2').text()).toContain('Seit deinem Besuch')
 })

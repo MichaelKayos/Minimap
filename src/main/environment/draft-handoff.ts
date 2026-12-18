@@ -46,7 +46,8 @@ export function createDraftHandoff(
           resolve(result)
         }
       }
-      const timer = setTimeout(() => current.dispose(), 30000)
+      // Beim Kaltstart kann eine neue Projektansicht länger als eine Minute laden.
+      const timer = setTimeout(() => current.dispose(), 120_000)
       pending = current
       source.own(current)
       // Neue Fenster holen von sich aus ab. Bereits geladene brauchen den Hinweis.
@@ -58,7 +59,10 @@ export function createDraftHandoff(
     })
   }
 
-  async function transferDraft(input: { path: string | null; text: string }, sender: Page): Promise<Result> {
+  async function transferDraft(
+    input: { path: string | null; text: string; keepOpen?: true },
+    sender: Page
+  ): Promise<Result> {
     if (registry.startPage()?.id !== sender.id) return 'unavailable'
     if (busy) return 'busy'
     busy = true
@@ -68,7 +72,7 @@ export function createDraftHandoff(
       if (target === null) return 'cancelled'
       if (!target || !source.alive || target.page.isDestroyed()) return 'unavailable'
       const result = await offer(target, input.text, source)
-      if (result === 'accepted' && source.alive) registry.closePage(sender.id)
+      if (result === 'accepted' && !input.keepOpen && source.alive) registry.closePage(sender.id)
       return result
     } finally {
       busy = false

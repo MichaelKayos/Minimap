@@ -25,7 +25,9 @@ export async function heldBoard() {
 }
 
 export async function openBacklog(): Promise<ReturnType<typeof mountWithApp>['wrapper']> {
-  const { wrapper } = mountWithApp(MainPages, { props: { environmentPath: '/projekt', hidden: false } })
+  const { wrapper } = mountWithApp(MainPages, {
+    props: { environmentPath: '/projekt', hidden: false, showPanel: () => {} }
+  })
   await useViewStore().navigate({ type: 'features' })
   await nextTick()
   return wrapper

@@ -26,6 +26,7 @@ import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import StartupChecklist from '../frame/StartupChecklist.vue'
 import { loadPlan, type LoadRow } from '../../composables/use-load-plan'
+import { useComposerDraftsStore } from '../../stores/composer-drafts'
 import { useStartDraft } from '../../composables/use-start-draft'
 import { sessionStatusWord } from '../../sessions/status'
 import SessionComposer from './SessionComposer.vue'
@@ -33,6 +34,7 @@ import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
 
 defineProps<{ initialSteps?: LoadRow[] }>()
+const drafts = useComposerDraftsStore()
 const recent = loadPlan(['recent'])
 
 /** Die Zahlen der Karten; eine spätere Anfrage oder Meldung kann schneller gewesen sein. */
@@ -90,8 +92,8 @@ const {
   takeFocusAfterForget,
   dispose
 } = useStartActions({
-  choose: () => api.environments.choose(),
-  open: (path) => api.environments.open(path),
+  choose: () => (drafts.hasOther() ? api.environments.chooseBeside() : api.environments.choose()),
+  open: (path) => (drafts.hasOther() ? api.environments.openBeside(path) : api.environments.open(path)),
   forget: (path) => useEnvironmentStore().forget(path),
   restore: (path) => useEnvironmentStore().restore({ path }),
   setTimer: (run, ms) => {
@@ -250,8 +252,8 @@ function moveFocus(event: KeyboardEvent): void {
 
 <style scoped>
 .start {
-  width: min(660px, calc(100% - 36px));
-  margin: clamp(24px, 8vh, 85px) auto;
+  width: min(820px, calc(100% - 36px));
+  margin: clamp(24px, 5vh, 60px) auto;
 }
 
 /* Kopf: Zeichen, Titel und der eine Knopf in einer Zeile, auf die Mitte des
@@ -319,6 +321,7 @@ h1 {
   margin-top: 24px;
 }
 .draft select {
+  width: min(320px, 100%);
   min-width: 0;
   max-width: 100%;
   overflow: hidden;

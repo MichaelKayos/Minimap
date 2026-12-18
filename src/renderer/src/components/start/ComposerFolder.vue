@@ -31,7 +31,10 @@ defineExpose({ start, canStart, locked, accepted, worktree })
   </select>
   <small v-if="connection === 'ready'">{{ t.composer.readOnly }}</small>
   <small v-else role="status">{{ status }}</small>
-  <small v-if="claude">{{ words.claude.billing }}</small>
+  <details v-if="claude">
+    <summary>{{ t.composer.access }}</summary>
+    {{ words.claude.billing }}
+  </details>
   <small v-if="error" role="alert">{{ error }}</small>
 </template>
 <style scoped>
@@ -40,6 +43,13 @@ select {
   min-width: 0;
   text-overflow: ellipsis;
 }
+summary {
+  cursor: pointer;
+}
+details[open] {
+  flex-basis: 100%;
+}
+details,
 small {
   font-size: var(--text-s);
   color: var(--muted);

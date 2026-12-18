@@ -92,6 +92,12 @@ textarea {
   color: var(--text);
   font-size: 17px;
 }
+textarea:focus-visible {
+  outline: none;
+}
+form:has(textarea:focus-visible) {
+  border-color: var(--line-accent);
+}
 textarea::placeholder {
   color: var(--muted);
 }
@@ -99,6 +105,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 8px;
   flex-wrap: wrap;
 }
 .send {
