@@ -4,7 +4,7 @@ Clickdummy auf der Clickdummy-Werkbank für [composer/04](../../issues/04-clickd
 
 ## Öffnen
 
-- Mit Neuladen: `npm run clickdummy -- composer/aktueller-stand`, dann die Adresse aus der Ausgabe (Port 5175 oder der nächste freie). Beim ersten Start optimiert Vite Abhängigkeiten und lädt die Seite einmal neu.
+- Mit Neuladen: `npm run clickdummy -- composer/aktueller-stand`, dann die Adresse aus der Ausgabe (Port 5175 oder der nächste freie). Beim ersten Start optimiert Vite Abhängigkeiten und lädt die Seite einmal neu; danach braucht jedes Neuladen (auch das Umschalten eines Randfalls) einige Sekunden, bis die Session erscheint.
 - Ohne Server: `npm run clickdummy:build -- composer/aktueller-stand` schreibt `dist/clickdummy.html`, das über `file:///…/dist/clickdummy.html#antwort` öffnet.
 
 ## Was echt ist
@@ -38,12 +38,12 @@ Vorgabe ohne Hash: `#antwort`, macOS, Deutsch.
 | `&seitenleiste` | schmal wie die Seitenleiste (380 px) |
 | `&lange-namen` | lange Dateinamen in Bezügen und Werkzeugzeilen |
 | `&ohne-skills` | der Anbieter bestätigt keine Skills |
-| `&last` | 16 Läufe im Verlauf, 10 Nachrichten in der Warteschlange, 12 Dateibezüge, 33 Nachrichten in der Inbox |
+| `&last` | 16 Läufe im Verlauf, 10 Nachrichten in der Warteschlange, 12 Dateibezüge im Entwurf, 33 Nachrichten in der Inbox |
 | `&panel` | öffnet das Panel „Prototyp“ |
 
-Zum Durchklicken: In `#antwort` eine Nachricht schreiben und mit Enter senden. In `#rueckfrage` eine Wahl treffen und „Antworten“. In `#freigabe` „Einmal erlauben“. In `#warteschlange` Nachrichten verschieben, bearbeiten, entfernen. Im Composer `@` für Dateien und `/` am Anfang für Skills tippen. In `#inbox` eine Nachricht an `architekt` schreiben und mit Cmd+Enter senden.
+Zum Durchklicken: In `#antwort` eine Nachricht schreiben und mit Enter senden. In `#rueckfrage` eine Wahl treffen und „Antworten“. In `#freigabe` „Einmal erlauben“. In `#laeuft` oder nach dem Senden „Unterbrechen“ (das Quadrat neben Senden). In `#warteschlange` Nachrichten verschieben, bearbeiten, entfernen. In `#beendet` „Fortsetzen“. Im Composer `@` für Dateien und `/` am Anfang für Skills tippen. In `#inbox` eine Nachricht an `architekt` schreiben und mit Cmd+Enter senden.
 
 ## Grenzen
 
 - Der Knopf **Prototyp** (gestrichelt, nicht Teil der App) deckt im Inbox-Chat den Knopf „Senden“ teilweise zu (user-interface/19).
-- Änderungen, Git und Team im Sessionkopf antworten leer; sie gehören nicht zum Composer.
+- „Änderungen“ im Sessionkopf öffnet ein leeres Feld; Git, Team und die Liste der Anweisungen und Erweiterungen antworten leer oder „nicht verfügbar“. Sie gehören nicht zum Composer.

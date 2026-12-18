@@ -15,4 +15,8 @@
 
 ## Comments
 
-18.12.2026 · [Clickdummy „Aktueller Stand“](../prototype/aktueller-stand/README.md): echte `NativeChat` und `InboxView` mit Beispieldaten, neun Zustände, drei Randfälle und Lastdaten. Im Browser durchgeklickt: Senden mit gestreamter Antwort in `#antwort`, Weiterstreamen in `#laeuft`, Senden mit Antwort des Agenten in `#inbox`, `#entwurf&seitenleiste&lange-namen`. Die übrigen Zustände nur in Bildern bei 1280, 1030 und 700 px geprüft. Auffällig im heutigen Stand: Eine volle Warteschlange (`#warteschlange&last`) drückt den Verlauf weit nach oben; die Überschrift „Inbox“ trägt beim Öffnen einen Fokusrahmen.
+18.12.2026 · [Clickdummy „Aktueller Stand“](../prototype/aktueller-stand/README.md): echte `NativeChat` und `InboxView` mit Beispieldaten, neun Zustände, drei Randfälle und Lastdaten.
+
+- Im Dev-Server durchgeklickt: Senden mit gestreamter Antwort, Unterbrechen, Rückfrage beantworten, Befehl einmal erlauben, `@` und `/` mit Auswahl, Warteschlange verschieben und entfernen, „Fortsetzen“ in `#beendet`, `&ohne-skills`, `#entwurf&seitenleiste&lange-namen`, Senden mit Antwort des Agenten in `#inbox`.
+- Nur in Bildern des statischen Builds gesehen: alle Zustände bei 1280, 1030 und 700 px (davon angesehen: `#warteschlange&last`, `#leer`, `#inbox`, `#entwurf&last`, `#inbox&last`, `#antwort&panel`), keine Konsolenfehler.
+- Auffällig im heutigen Stand: Eine volle Warteschlange (`#warteschlange&last`) und zwölf Bezüge (`#entwurf&last`) lassen den Composer stark wachsen und drücken den Verlauf nach oben; die Überschrift „Inbox“ trägt beim Öffnen einen Fokusrahmen; ein Skill-Bezug im gespeicherten Entwurf erscheint nicht als Chip.

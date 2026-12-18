@@ -35,7 +35,7 @@ interface Laufend {
   value: Conversation
   draft: SavedDraft | undefined
   /** Läuft beim ersten Öffnen weiter, etwa die Antwort im Zustand „läuft“. */
-  weiter?: () => void
+  weiter: (() => void) | undefined
 }
 
 /** Eine Session mit ihrem Verlauf; `record` schreibt ein Ereignis in Verlauf und Snapshot und meldet es auf Wunsch. */
@@ -107,7 +107,7 @@ function finished(s: Session, lauf: Lauf, langeNamen: boolean) {
 }
 
 /** Spielt `text` in Stücken als gestreamte Antwort ab und schließt den Lauf danach ab. */
-function stream(s: Session, turn: Turn, text: string, done?: () => void) {
+function stream(s: Session, turn: Turn, text: string, vorAbschluss?: () => void) {
   const parts = text.match(/\S+\s*/g) ?? [text]
   let index = 0
   const timer = setInterval(() => {
@@ -117,10 +117,10 @@ function stream(s: Session, turn: Turn, text: string, done?: () => void) {
     if (chunk) s.record(turn, { kind: 'text-delta', text: chunk }, true)
     if (index >= parts.length) {
       clearInterval(timer)
+      vorAbschluss?.()
       s.record(turn, { kind: 'completed' }, true)
-      done?.()
     }
-  }, 220)
+  }, 400)
 }
 
 function queued(id: number, text: string) {
@@ -151,7 +151,7 @@ export function nativeDaten(optionen: Optionen): ClickdummyData {
       const s = session(sample, sessionIds[name] ?? name, { titel: name })
       const draft = build(s) ?? undefined
       const id = s.value.snapshot.sessionId
-      sessions.set(id, { s, value: s.value, draft, ...(pending.has(id) ? { weiter: pending.get(id) } : {}) })
+      sessions.set(id, { s, value: s.value, draft, weiter: pending.get(id) })
       return s
     }
 
@@ -176,7 +176,12 @@ export function nativeDaten(optionen: Optionen): ClickdummyData {
         tool: { actionId: 'test', action: 'command', status: 'running', provenance: 'observed', target: 'npm test -- restore' }
       })
       s.record(turn, { kind: 'text-delta', text: 'Ich lese zuerst, wie die App das Konto nach dem Start wiederherstellt. ' })
-      laufend(s, () => stream(s, turn, fortsetzung))
+      const test = { actionId: 'test', action: 'command', provenance: 'observed', target: 'npm test -- restore' }
+      laufend(s, () =>
+        stream(s, turn, fortsetzung, () =>
+          s.record(turn, { kind: 'tool', tool: { ...test, status: 'completed', exitCode: 0 } }, true)
+        )
+      )
     })
     add('rueckfrage', (s) => {
       finished(s, erster, langeNamen)
@@ -220,7 +225,8 @@ export function nativeDaten(optionen: Optionen): ClickdummyData {
     add('entwurf', (s) => {
       verlauf.slice(0, 2).forEach((lauf) => finished(s, lauf, langeNamen))
       const names = langeNamen ? langeDateien : dateien
-      const files = (last ? [...names, ...names, ...names] : names.slice(0, 2)).map((entry) => ({ kind: 'file', entry }))
+      const many = Array.from({ length: 12 }, (_, index) => `src/auth/schritt-${String(index + 1).padStart(2, '0')}.ts`)
+      const files = (last ? many : names.slice(0, 2)).map((entry) => ({ kind: 'file', entry }))
       return v.parse(savedDraft, {
         revision: 'r1',
         quote: 'Der Browser bestätigt die Anmeldung.',
@@ -278,6 +284,14 @@ export function nativeDaten(optionen: Optionen): ClickdummyData {
       found.s.record(turn, { kind: 'interrupted' }, true)
       return { value: true }
     })
+    sample.answer(native.resume, (sessionId) => {
+      const found = entry(sessionId)
+      if (!found) return { reason: 'session-not-found' as const }
+      found.value.snapshot = v.parse(conversation.entries.snapshot, { ...found.value.snapshot, phase: 'free' })
+      return { value: found.value }
+    })
+    sample.answer(native.gitStatus, () => ({ reason: 'unavailable' as const }))
+    sample.answer(native.inventory, () => ({ reason: 'unsupported' as const }))
     sample.answer(native.steer, ({ sessionId, text }) => {
       const found = entry(sessionId)
       const turn = found?.value.history.at(-1)
@@ -296,7 +310,7 @@ export function nativeDaten(optionen: Optionen): ClickdummyData {
     }))
     sample.answer(native.folders, () => ({ value: [{ key: 'root', path: v.parse(configSchema, config).cwd, busy: false }] }))
     sample.answer(native.team, () => ({ value: { members: [] } }))
-    sample.answer(native.changes, () => ({ value: { cwd, partial: false, turns: [], files: [] } }))
+    sample.answer(native.changes, () => ({ value: { cwd: v.parse(configSchema, config).cwd, partial: false, turns: [], files: [] } }))
     sample.answer(native.capabilities, () => ({
       value: {
         version: '1',
