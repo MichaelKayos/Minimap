@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "sidebarTabs": {
+    "/projekte/dateien": "explorer",
+    "/projekte/work": "sessions",
+    "C:\\Projekte\\worktrees": "worktrees",
+    "/projekte/studio": "studio",
+    "/projekte/fremd": "board"
+  }
+}

@@ -215,3 +215,18 @@ export function sessionTicket(
 export function featureTitle(features: readonly Feature[], id: string): string {
   return features.find((feature) => feature.id === id)?.title ?? id
 }
+
+/**
+ * Was „Datei öffnen“ eines Tickets zeigt (worktree-management/23): Gilt die Fassung
+ * aus einem Worktree, die Kopie nur lesend in einem eigenen Feld, mit dem Worktree
+ * im Titel; welcher Ordner gilt, bestimmt der Hauptprozess beim Lesen, nicht die
+ * Seite. Sonst die Datei.
+ */
+export function ticketFileTarget(ticket: {
+  path: string
+  worktree?: string | undefined
+}): { kind: 'ticketCopy'; path: string; worktree: string } | { kind: 'file'; path: string } {
+  return ticket.worktree
+    ? { kind: 'ticketCopy', path: ticket.path, worktree: ticket.worktree }
+    : { kind: 'file', path: ticket.path }
+}

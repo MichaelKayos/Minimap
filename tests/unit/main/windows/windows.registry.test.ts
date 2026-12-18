@@ -30,7 +30,7 @@ let windows: Windows
 let quitting = false
 const load = loaderFor(electron, () => quitting)
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
-/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
+/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (architecture/61). */
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
@@ -92,6 +92,24 @@ describe('Startseite und nach vorn holen', () => {
     expect(other.focus).toHaveBeenCalled()
   })
 
+  it('bringAppToFront ohne Fokus: das zuletzt benutzte Fenster, etwa aus dem Tray (app-rahmen/78)', () => {
+    windows.showStartWindow()
+    const first = openWindow(environment)
+    const second = openWindow({ ...environment, path: absolutePath('/a/website'), name: 'website' })
+    first.emit('focus')
+    second.emit('focus')
+    first.emit('focus')
+    vi.clearAllMocks()
+    windows.bringAppToFront()
+    expect(first.focus).toHaveBeenCalledOnce()
+    expect(second.focus).not.toHaveBeenCalled()
+    first.emit('closed')
+    first.destroy()
+    windows.bringAppToFront()
+    expect(second.focus).not.toHaveBeenCalled()
+    expect(created()[0]!.focus).toHaveBeenCalledOnce()
+  })
+
   it('focusPage holt das Fenster zu einer Seite nach vorn, nur nach ihrer id', () => {
     const window = openWindow(environment)
     registry().focusPage(window.webContents.id)
@@ -100,12 +118,12 @@ describe('Startseite und nach vorn holen', () => {
     expect(window.focus).toHaveBeenCalledOnce()
   })
 
-  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (technik/181)', () => {
+  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (security/06)', () => {
     const urls = ['app://minimap/index.html', 'file:///app/index.html', 'https://fremd.example/']
     expect(urls.map((url) => windows.isAppPage(url))).toEqual([true, false, false])
   })
 
-  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (technik/181)', () => {
+  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (security/06)', () => {
     windows.showStartWindow()
     expect(created()[0]!['loadURL' as never]).toHaveBeenCalledWith('app://minimap/index.html')
     expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
@@ -115,7 +133,7 @@ describe('Startseite und nach vorn holen', () => {
   })
 })
 
-describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
+describe('Fenster-Register nach Seite (architecture/41, architecture/61)', () => {
   it('environmentOf: die Umgebung einer Seite, nach ihrer id; die Startseite und fremde Seiten haben keine', () => {
     const page = windows.showEnvironmentWindow(environment).page
     windows.showStartWindow()

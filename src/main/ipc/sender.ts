@@ -4,7 +4,7 @@ import type { Router } from './router'
 
 /**
  * Was ein Absender über IPC mitschickt, so weit der Router es prüft. Die
- * Ereignisse von `ipcMain` erfüllen es (technik/169: ohne Import von Electron).
+ * Ereignisse von `ipcMain` erfüllen es (architecture/93: ohne Import von Electron).
  */
 export interface AppIpcEvent {
   readonly sender: Page & { readonly mainFrame: unknown }

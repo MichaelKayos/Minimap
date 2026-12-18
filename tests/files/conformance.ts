@@ -1,5 +1,5 @@
 /**
- * Konformitätssuite für Adapter des Ports `EnvironmentFiles` (technik/112).
+ * Konformitätssuite für Adapter des Ports `EnvironmentFiles` (architecture/55).
  * Die Fälle stehen als Daten in `fixtures/files/conformance-cases.json` (Lesen,
  * Schreiben, Anlegen, Entfernen, Auflisten, Verweise) und `fixtures/files/resolve.json`
  * (Auflösen); hier steht, wie man sie gegen einen Adapter ausführt. Ein Adapter

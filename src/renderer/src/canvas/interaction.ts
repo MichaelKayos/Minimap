@@ -226,11 +226,6 @@ function hostOf(url: string): string {
   }
 }
 
-/** Tippt der Nutzer gerade in ein Feld? Dann gehören ihm die Tasten. */
-export function isTypingTarget(target: { isContentEditable?: boolean; tagName?: string } | null): boolean {
-  return !!target && (!!target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName ?? ''))
-}
-
 /**
  * Gehört die Taste dieser Hälfte? Nur, wenn der Fokus in ihr liegt oder nirgends (auf dem `body`); Baum, Teiler
  * und Leisten anderer Hälften gehören sich selbst.
@@ -252,4 +247,10 @@ export function doubleClickAddsText(editable: boolean, target: EventTarget | nul
   if (!editable || !(target instanceof Element)) return false
   if (!target.closest('.vue-flow')) return false
   return !target.closest(DOUBLE_CLICK_EXCLUDED)
+}
+
+/** Der Text eines Textknotens zum Bearbeiten; `undefined` für einen anderen oder fehlenden Knoten. */
+export function nodeText(doc: CanvasDoc | undefined, id: string): string | undefined {
+  const found = doc?.nodes.find((n) => n.id === id)
+  return found && found.type === 'text' ? (found.text ?? '') : undefined
 }

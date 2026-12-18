@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef, defineAsyncComponent } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
-import { useSessionOf } from '../../composables/use-session-of'
 import {
   hasFailed,
+  headerOrigin,
   isStarting,
+  sessionOf,
   startStatusText,
   startTitle,
   subagentCount,
   subagentTooltip
 } from '../../sessions/session-facts'
 import type { PaneId } from '../../../../shared/pane'
-import { endingStatus, originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
+import { endingStatus, originTitle, statusClass, statusHint } from '../../sessions/status'
 import { useNoticesStore } from '../../stores/notices'
+import { providerOf } from '../../sessions/session-identity'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
+import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
@@ -28,6 +31,7 @@ import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import SessionWorktree from './SessionWorktree.vue'
+import ProviderBadge from './ProviderBadge.vue'
 import type { SessionId } from '../../../../shared/brands'
 
 /**
@@ -37,6 +41,7 @@ import type { SessionId } from '../../../../shared/brands'
  * Teilen, Vergrößern, Schließen) und ✕. Unter 330 px stehen Raster-Popup und
  * Vergrößern nur noch im ⋯-Menü.
  */
+const NativeTerminalLink = defineAsyncComponent(() => import('./NativeTerminalLink.vue'))
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
   sessionId?: SessionId | undefined
@@ -49,13 +54,14 @@ const props = defineProps<{
 defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
+const inventory = useSessionsStore()
 
 const mainView = useViewStore()
 const notices = useNoticesStore()
 const worktrees = useWorktreesStore()
 const workflow = useWorkflowStateStore()
 const t = useMessages()
-const session = useSessionOf(props)
+const session = computed(() => sessionOf(props.sessions, props.sessionId))
 const handle = usePaneHandle(() => props.pane)
 const paneMenu = useTemplateRef('paneMenu')
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
@@ -75,10 +81,11 @@ const ending = computed(() => endingStatus(notices.stopPhaseOf(props.sessionId))
 const statusText = computed(
   () =>
     ending.value?.text ??
-    startStatusText(session.value?.status, build.value, {
+    (startStatusText(session.value?.status, build.value, {
       starting: starting.value,
       failed: failed.value
-    })
+    }) ||
+      inventory.statusFallback(props.sessionId))
 )
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() => startTitle(session.value, build.value, starting.value))
@@ -100,16 +107,18 @@ const statusTitle = computed(
  */
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
-/** Im Worktree stehen Worktree und Branch an Stelle des Orts (Clickdummy worktree-management). */
-const originText = computed(() => (worktree.value ? '' : originWord(session.value ?? {})))
+/** Im Worktree stehen Worktree und Branch an Stelle des Orts, außer „automatisch“ (`headerOrigin`). */
+const originText = computed(() => headerOrigin(session.value ?? {}, !!worktree.value))
 /** Der Worktree der Session: Name, Zustand als Wort und Branch (worktree-management/08). */
-const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees, workflow.tickets))
+const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees, workflow.ticketProgressOf))
 /** Ein Worktree, den Git noch nennt, hat eine Ansicht: Der Name führt zu ihr (worktree-management/22). */
 const worktreePath = computed(() => {
   const path = session.value?.worktree
   return worktrees.worktrees.some((known) => known.path === path) ? path : undefined
 })
-/** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
+const showSplit = computed(() => !!props.sessionId || placeholderButtons.value)
+const showMenu = computed(() => props.pane !== undefined || !!session.value)
+/** Bei geteilter Ansicht hebt der Tastaturfokus dieses Feld hervor. */
 const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
 </script>
 
@@ -134,8 +143,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           <span class="status-word" :class="{ empty: !statusText, busy: !!ending }" :title="statusTitle"
             ><span v-if="ending" class="spinner small" aria-hidden="true"></span>{{ statusText }}</span
           >
+          <ProviderBadge v-if="session" :provider-id="providerOf(session)" class="provider-fact" />
           <SessionWorktree v-if="worktree" class="fact" :worktree="worktree" :path="worktreePath" />
-          <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
+          <span v-if="session?.model" class="fact model" :title="t.environment.sessionHeader.model">{{
+            session.model
+          }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
           </span>
@@ -144,11 +156,12 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </p>
       </div>
       <div class="actions">
+        <NativeTerminalLink :id="sessionId" />
         <button v-if="takeOver" type="button" class="button" @click="$emit('take-over')">
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton v-if="sessionId || placeholderButtons" :pane="pane" :disabled="!sessionId" />
+        <SplitSessionButton v-if="showSplit" :pane="pane" :disabled="!sessionId" />
         <MaximizeButton :pane="pane" />
         <!-- Bis die Session bekannt ist, steht ⋯ schon da, ausgegraut. -->
         <button
@@ -161,7 +174,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           <AppIcon name="more" />
         </button>
         <PaneMenu
-          v-else-if="pane !== undefined || session"
+          v-else-if="showMenu"
           ref="paneMenu"
           :pane="pane"
           :session="session"
@@ -235,9 +248,43 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   flex: none;
 }
 
-/* Wird es eng, kürzt der Worktree, damit das Ticket sichtbar bleibt. */
+/*
+ * Wird es eng, kürzen Worktree und Model, damit das Ticket sichtbar bleibt. Das Model gibt
+ * zuerst nach; im Worktree kürzen Name und Zustand je für sich (SessionWorktree.vue), statt
+ * dass der ganze Worktree von rechts abgeschnitten wird.
+ */
+/* So schmal wie die Mindestbreiten von Name und Zustand darin (SessionWorktree.vue), nicht schmaler. */
 .facts > .session-worktree {
   flex: 0 1 auto;
+  min-width: 11.5em;
+}
+
+.facts > .session-worktree.stateless {
+  min-width: 6.5em;
+}
+
+/* Der Punkt davor gehört zu Name und Zustand: Ohne Namen bleibt so kein Punkt allein stehen. */
+.facts > .session-worktree::before {
+  content: none;
+}
+
+.facts > .session-worktree :deep(.worktree-main)::before {
+  margin-inline-end: 6px;
+  color: var(--muted);
+  content: '·';
+}
+
+.status-word.empty + .session-worktree :deep(.worktree-main)::before {
+  content: none;
+}
+
+/* Am Ticket kürzt der Name des Features, die Nummer bleibt (TicketLink.vue). */
+.facts > :deep(.ticket-link) {
+  flex: 0 1 auto;
+}
+
+.facts > .model {
+  flex: 0 6 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -302,9 +349,19 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   white-space: nowrap;
 }
 
-/* Wie im Clickdummy: Der Branch fällt zuerst weg. */
-@container (max-width: 520px) {
+/*
+ * Wie im Clickdummy: Der Branch fällt zuerst weg (oben), dann das Model; Name und Zustand bleiben.
+ * „Verknüpfen“ steht nur noch als Zeichen, Tooltip und Name nennen es weiter.
+ */
+@container (max-width: 760px) {
   .facts .session-worktree :deep(.worktree-branch) {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .facts > .model,
+  .facts :deep(.link-offer span) {
     display: none;
   }
 }
@@ -314,6 +371,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
  * Statuswort, Zustand des Worktrees und Ticket bleiben immer.
  */
 @container (max-width: 390px) {
+  /* Ohne Namen genügt dem Worktree die Breite seines Zustands. */
+  .facts > .session-worktree {
+    min-width: 4em;
+  }
+
   .bar-content {
     gap: 6px;
   }
@@ -321,12 +383,24 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
     overflow: hidden;
   }
   .facts .fact:not(.session-worktree),
+  .facts .provider-fact,
   .facts .session-worktree.stateless,
-  .facts .session-worktree :deep(.worktree) {
+  .facts .session-worktree :deep(.worktree),
+  /* Mit dem Namen geht auch sein Chip, sonst bliebe ein leerer Rahmen stehen. */
+  .facts .session-worktree :deep(.worktree-link) {
     display: none;
   }
   .facts .session-worktree :deep(.worktree-state)::before {
     content: none;
+  }
+  /* „Fortsetzen“ nur noch als Zeichen: Der Name verdrängt sonst den Titel. */
+  .actions :deep(.resume) {
+    justify-content: center;
+    min-width: 29px;
+    padding-inline: 6px;
+  }
+  .actions :deep(.resume-label) {
+    display: none;
   }
 }
 
@@ -353,11 +427,14 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
     align-items: baseline;
     gap: 5px;
   }
+  /* Titel und Angaben teilen sich die Zeile und kürzen beide, statt übereinander zu laufen. */
   .title {
-    flex: 1;
+    flex: 1 1 auto;
     font-size: var(--text-m);
   }
   .facts {
+    flex: 0 1 auto;
+    min-width: 0;
     margin: 0;
   }
   .actions {

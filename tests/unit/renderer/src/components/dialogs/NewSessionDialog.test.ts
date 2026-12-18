@@ -1,8 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '@tests/unit/mount'
-import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { targets } from '@src/shared/provider-settings'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { mountDialog, startButton, ticketPreset } from './new-session-dialog-fakes'
+
+// Nur die gemerkte Wahl bleibt offen. Ordner, Worktree und Anbieter antworten wie bei jedem Dialog.
+const waitingForChoices = () => mountDialog(undefined, { newSession: { form: () => new Promise<never>(() => {}) } })
 
 describe('NewSessionDialog', () => {
   it('öffnet sich modal mit Titel und aktivem „Starten“, sobald die gemerkte Wahl da ist', async () => {
@@ -14,27 +19,24 @@ describe('NewSessionDialog', () => {
     wrapper.unmount()
   })
 
-  it('sperrt „Starten“, solange die gemerkte Wahl noch lädt', () => {
-    const mounted = mountWithApp(NewSessionDialog, {
-      attach: true,
-      api: { newSession: { form: () => new Promise(() => {}) as never } }
-    })
+  it('sperrt „Starten“, solange die gemerkte Wahl noch lädt', async () => {
+    const mounted = await waitingForChoices()
     expect(startButton(mounted.wrapper).attributes('disabled')).toBeDefined()
     mounted.wrapper.unmount()
   })
 
   it('zeigt die Berechtigung als Dropdown mit sieben Wahlen und der Erklärung darunter', async () => {
     const { wrapper } = await mountDialog()
-    const select = wrapper.findAll('select')[2]!.element as HTMLSelectElement
+    const select = wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement
     expect(select.querySelectorAll('option')).toHaveLength(7)
     expect(select.options[0]!.textContent).toContain('Standard')
     expect(wrapper.find('#permission-mode-note').exists()).toBe(false)
-    await wrapper.findAll('select')[2]!.setValue('manual')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('manual')
     const note = wrapper.get('#permission-mode-note')
     expect(note.text()).toContain('manual')
     expect(note.text()).toContain('Fragt vor jeder Änderung')
     expect(note.classes()).not.toContain('danger')
-    await wrapper.findAll('select')[2]!.setValue('bypassPermissions')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('bypassPermissions')
     expect(note.classes()).toContain('danger')
     expect(note.text()).toContain('Tut alles ohne jede Rückfrage')
     expect(note.text()).toContain('ohne jede Rückfrage.')
@@ -47,8 +49,8 @@ describe('NewSessionDialog', () => {
         form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus', permissionMode: 'plan' } })
       } as never
     })
-    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('opus')
-    expect((wrapper.findAll('select')[2]!.element as HTMLSelectElement).value).toBe('plan')
+    expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe('opus')
+    expect((wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement).value).toBe('plan')
     expect(api.newSession.claudeDefaults).toHaveBeenLastCalledWith({ folder: 'src', model: 'opus' })
     wrapper.unmount()
   })
@@ -65,7 +67,7 @@ describe('NewSessionDialog', () => {
     await reset.trigger('click')
     await flushPromises()
     expect(api.newSession.resetChoices).toHaveBeenCalled()
-    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe('')
     expect(wrapper.find('button.reset').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -98,6 +100,7 @@ describe('NewSessionDialog', () => {
     expect(wrapper.emitted('start')).toEqual([
       [
         {
+          providerId: 'claude',
           folder: '',
           model: undefined,
           effort: undefined,
@@ -113,7 +116,7 @@ describe('NewSessionDialog', () => {
 
   it('startet mit der gewählten Berechtigung', async () => {
     const { wrapper } = await mountDialog()
-    await wrapper.findAll('select')[2]!.setValue('plan')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('plan')
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')![0]![0]).toMatchObject({ permissionMode: 'plan' })
     wrapper.unmount()
@@ -132,10 +135,7 @@ describe('NewSessionDialog', () => {
   })
 
   it('startet nicht, solange die gemerkte Wahl lädt', async () => {
-    const mounted = mountWithApp(NewSessionDialog, {
-      attach: true,
-      api: { newSession: { form: () => new Promise(() => {}) as never } }
-    })
+    const mounted = await waitingForChoices()
     await mounted.wrapper.get('dialog').trigger('keydown', { key: 'Enter', ctrlKey: true })
     expect(mounted.wrapper.emitted('start')).toBeUndefined()
     mounted.wrapper.unmount()
@@ -162,6 +162,7 @@ describe('NewSessionDialog', () => {
       const summary = wrapper.get('button.options-summary')
       expect(summary.attributes('aria-expanded')).toBe('false')
       expect(summary.findAll('.summary-item').map((item) => item.text())).toEqual([
+        'Anbieter Claude',
         'Modell Standard',
         'Aufwand Standard',
         'Rechte Standard'
@@ -185,8 +186,8 @@ describe('NewSessionDialog', () => {
         } as never
       })
       const items = wrapper.findAll('.summary-item')
-      expect(items.map((item) => item.classes().includes('danger'))).toEqual([false, false, true])
-      expect(items[2]?.get('.summary-value').text()).toBe('Alles erlauben')
+      expect(items.map((item) => item.classes().includes('danger'))).toEqual([false, false, false, true])
+      expect(items[3]?.get('.summary-value').text()).toBe('Alles erlauben')
       wrapper.unmount()
     })
 
@@ -210,5 +211,175 @@ describe('NewSessionDialog', () => {
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')![0]![1]).toEqual(link)
     wrapper.unmount()
+  })
+
+  describe('Anbieter-Auswahl (Claude / Gemini)', () => {
+    it('sperrt einen Anbieterwechsel bei einer an Claude gebundenen Vorlage', async () => {
+      const { wrapper } = await mountDialog({
+        name: 'Test',
+        prompt: 'Test',
+        agent: { mode: 'bound', target: targets.background }
+      })
+      await wrapper.get('select.session-provider').setValue('gemini')
+      await flushPromises()
+      expect(startButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(wrapper.find('button[data-provider]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+    it('sperrt Gemini bei einem verweigerten Angebot', async () => {
+      const { wrapper } = await mountDialog(
+        { name: 'Test', prompt: 'Test', provider: 'gemini' },
+        { providers: { offer: async () => ({ reason: 'permission-required' }) } }
+      )
+      expect(startButton(wrapper).attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+    })
+    it('wechselt zwischen Claude und Gemini, passt die Optionen an und übergibt providerId und mode', async () => {
+      const { wrapper } = await mountDialog()
+      await wrapper.get('select.session-provider').setValue('gemini')
+      await flushPromises()
+      expect(wrapper.get('#new-session-options').text()).toContain('gemini-test-dynamic')
+      const selects = wrapper.findAll('#new-session-options select')
+      expect(selects).toHaveLength(3)
+      await selects[0]!.setValue('gemini-4-neon-high')
+      await selects[1]!.setValue('high')
+      await selects[2]!.setValue('accept-edits')
+      expect(wrapper.get('#gemini-mode-note').text()).toContain('accept-edits')
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![0]![0]).toMatchObject({
+        providerId: 'gemini',
+        model: 'gemini-4-neon-high',
+        effort: 'high',
+        mode: 'accept-edits'
+      })
+      wrapper.unmount()
+    })
+
+    it('zeigt bei Ticket-Vorgabe Anbieter und Gemini-Optionen in der eingeklappten Zusammenfassung', async () => {
+      const { wrapper } = await mountDialog(ticketPreset)
+      await wrapper.get('select.session-provider').setValue('gemini')
+      await flushPromises()
+      const summary = wrapper.get('button.options-summary')
+      expect(summary.findAll('.summary-item').map((item) => item.text())).toEqual([
+        'Anbieter Gemini',
+        'Modell Standard',
+        'Modus Standard',
+        'Aufwand Standard'
+      ])
+      wrapper.unmount()
+    })
+
+    it('markiert nicht verfügbare Anbieter als Wort und blockiert nicht den Start mit einem verfügbaren Anbieter', async () => {
+      const pinia = createPinia()
+      const startup = useStartupStore(pinia)
+      startup.providersStatus = {
+        state: 'ok',
+        anyReady: true,
+        providers: [
+          { id: 'claude', state: 'unavailable' },
+          { id: 'gemini', state: 'ready' }
+        ]
+      }
+      const { wrapper } = await mountDialog(undefined, {}, pinia)
+      expect(wrapper.get<HTMLSelectElement>('select.session-provider').element.value).toBe('gemini')
+      // Standard-Anbieter Claude ist nicht verfügbar -> automatischer Fallback auf Gemini.
+      expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
+
+      await wrapper.get('select.session-provider').setValue('claude')
+      await flushPromises()
+      expect(startButton(wrapper).attributes('disabled')).toBeDefined()
+
+      await wrapper.get('select.session-provider').setValue('gemini')
+      await flushPromises()
+      expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![0]![0]).toMatchObject({ providerId: 'gemini' })
+      wrapper.unmount()
+    })
+
+    it('zeigt bei abgemeldetem Gemini den Login-Hinweis mit agy login und sperrt nur Gemini', async () => {
+      const pinia = createPinia()
+      const startup = useStartupStore(pinia)
+      startup.providersStatus = {
+        state: 'ok',
+        anyReady: true,
+        providers: [
+          { id: 'claude', state: 'ready' },
+          { id: 'gemini', state: 'signed-out' }
+        ]
+      }
+      const { wrapper } = await mountDialog(undefined, {}, pinia)
+      expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
+      await wrapper.get('select.session-provider').setValue('gemini')
+      await flushPromises()
+      expect(wrapper.text()).toContain('agy login')
+      expect(startButton(wrapper).attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+    })
+
+    it('wählt den globalen Standard-Anbieter aus den Einstellungen vor', async () => {
+      const pinia = createPinia()
+
+      const startup = useStartupStore(pinia)
+      startup.providersStatus = {
+        state: 'ok',
+        anyReady: true,
+        providers: [
+          { id: 'claude', state: 'ready' },
+          { id: 'gemini', state: 'ready' }
+        ]
+      }
+      const { wrapper } = await mountDialog(
+        undefined,
+        {
+          providers: {
+            preferences: async () => ({
+              value: {
+                primary: targets.gemini,
+                folder: null,
+                last: null,
+                policy: null,
+                file: null,
+                remember: false,
+                direct: false,
+                disabled: []
+              }
+            })
+          }
+        },
+        pinia
+      )
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![0]![0]).toMatchObject({ providerId: 'gemini' })
+      wrapper.unmount()
+    })
+
+    it('füllt Anbieter und Modell aus einer Vorlage vor und lässt sie im Dialog überschreiben', async () => {
+      const pinia = createPinia()
+      const startup = useStartupStore(pinia)
+      startup.providersStatus = {
+        state: 'ok',
+        anyReady: true,
+        providers: [
+          { id: 'claude', state: 'ready' },
+          { id: 'gemini', state: 'ready' }
+        ]
+      }
+      useSettingsStore(pinia).values.preferredSessionKind = 'native'
+      const { wrapper } = await mountDialog(
+        { name: 'Review', prompt: 'Prüfen', provider: 'gemini', model: 'gemini-4-neon-high' },
+        {},
+        pinia
+      )
+      expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe(
+        'gemini-4-neon-high'
+      )
+      await wrapper.get('select.session-provider').setValue('claude')
+      await flushPromises()
+      await wrapper.findAll('#new-session-options select')[0]!.setValue('sonnet')
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![0]![0]).toMatchObject({ providerId: 'claude', model: 'sonnet' })
+      wrapper.unmount()
+    })
   })
 })

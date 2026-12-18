@@ -28,7 +28,7 @@ import type { Logger } from '../ports/logger'
 import type { AppLanguage } from '../i18n'
 import { messages } from '../../shared/i18n/current'
 import type { ClaudeReady } from '../claude-check'
-import { ENVIRONMENT_ONLY, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './app-menu-items'
+import { AUTO_SAVE_MENU_ID, ENVIRONMENT_ONLY, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './app-menu-items'
 import { app as appContract } from '../../shared/contract/app'
 import type { Settings } from '../settings'
 import type { AppShell } from '../ports/app-shell'
@@ -50,7 +50,7 @@ export interface MenuParts {
   language: AppLanguage
   claudeReady: ClaudeReady
   log: Pick<Logger, 'error'>
-  /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (technik/148). */
+  /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (architecture/81). */
   shell: Pick<AppShell, 'on'>
 }
 
@@ -59,7 +59,7 @@ const isWindowCommand = (id: RunnableCommandId): id is WindowCommandId =>
 
 /**
  * Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch.
- * Der Abbau nimmt jeden Zuhörer des Menüs wieder ab (technik/148). `run` führt einen Befehl
+ * Der Abbau nimmt jeden Zuhörer des Menüs wieder ab (architecture/81). `run` führt einen Befehl
  * aus der Suche eines Fensters aus, über dieselben Handler wie das Menü (suche/02).
  */
 export function installMenu(parts: MenuParts): Disposable & AppCommands {
@@ -198,7 +198,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
     toWindow: ({ page }, id) => {
       // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
       if (id === SIDEBAR_MENU_ID) syncSidebarMenuItem()
-      // Nur ein Fenster einer Umgebung hört darauf.
+      // An das Fenster, in dem gewählt wurde (`followCommands`); auch die Startseite, etwa für „Tastenkürzel“.
       if (page) publish(page, appContract.commandRequested, id)
     },
     run: (context, id) => void execute(commands, id, context),
@@ -240,6 +240,8 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
     claudeReady.onChanged(updateEnvironmentItems),
     settings.onSet((key) => {
       if (key === 'sidebarCollapsed') syncSidebarMenuItem()
+      // Auch von der Seite Einstellungen (app-rahmen/75): Das Häkchen folgt.
+      if (key === 'autoSave') menus.setChecked(AUTO_SAVE_MENU_ID, settings.get('autoSave'))
     }),
     language.onLanguageChanged((chosen) => {
       buildMenu()

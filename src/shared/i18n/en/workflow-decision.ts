@@ -1,0 +1,23 @@
+export const workflowDecision = {
+  title: 'Decision required',
+  session: 'Session',
+  artifact: 'Artifact',
+  reason: 'Reason',
+  impact: 'Impact',
+  targets: 'Possible targets',
+  none: 'Not provided',
+  defaultReason: 'This task requires explicit confirmation.',
+  defaultImpact: 'Approval continues the workflow with the supplied results. Rejecting puts the task on hold.',
+  choice: 'Decision',
+  choose: 'Choose an option',
+  evidence: 'Evidence or rationale',
+  accept: 'Confirm',
+  reject: 'Reject',
+  revise: 'Revise',
+  submit: 'Submit decision',
+  stale: 'This request is no longer pending.',
+  pending: 'Submitting decision…',
+  uncertain: 'Delivery is uncertain. Check the run.',
+  done: 'Decision submitted',
+  required: 'Required field'
+}

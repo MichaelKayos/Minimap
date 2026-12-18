@@ -3,7 +3,8 @@ import type { ProviderAuthStatus } from '../../../shared/agent-provider'
 import { failureOf } from '../../../shared/failure'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import { attachCommand } from '../claude-cli'
-import type { AgentProvider, AgentSessions, SessionResult } from '../../ports/agent-provider'
+import { fromSession, sessionReadSupport } from '../turn-stream'
+import type { AgentProvider, AgentSessions } from '../../ports/agent-provider'
 import type { ClaudeCli, ClaudeProcess } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import { createInboxBackground } from './inbox-background'
@@ -44,14 +45,6 @@ async function printAuthStatus(
   return printAuthStates[state] ?? 'unknown'
 }
 
-async function fromSession<T>(run: () => Promise<T>): Promise<SessionResult<T>> {
-  try {
-    return { ok: true, value: await run() }
-  } catch (error) {
-    return { ok: false, failure: failureOf(error) }
-  }
-}
-
 export function claudeProvider(
   platform: ClaudeProcess,
   cli: ClaudeCli,
@@ -73,8 +66,8 @@ export function claudeProvider(
     sessions: {
       ...(print && turnSettings ? { inboxBackground: createInboxBackground(print, turnSettings) } : {}),
       listAgents: (options) => fromSession(() => cli.listAgents(options)),
-      startInBackground: (...args) => fromSession(() => cli.startInBackground(...args)),
-      resumeInBackground: (...args) => fromSession(() => cli.resumeInBackground(...args)),
+      startInBackground: (...args) => cli.startInBackground(...args),
+      resumeInBackground: (...args) => cli.resumeInBackground(...args),
       attach(attachId) {
         try {
           return { ok: true, value: attachCommand(platform, attachId) }
@@ -84,14 +77,7 @@ export function claudeProvider(
       },
       stop: (attachId) => fromSession(() => cli.stop(attachId)),
       remove: (attachId) => fromSession(() => cli.remove(attachId)),
-      listSessions: () => fromSession(listSessions),
-      historyOf: (index, ...args) => fromSession(() => index.historyOf(...args)),
-      probes: {
-        probeList: () => cli.probeList(),
-        probeAttach: () => cli.probeAttach(),
-        version: () => cli.version()
-      },
-      metadata
+      ...sessionReadSupport(listSessions, cli, metadata)
     }
   }
 }

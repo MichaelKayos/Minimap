@@ -143,7 +143,7 @@ const conditionOf = (expected: string | null | undefined): UpdateOptions =>
  * Schreibt eine Vorlage nach `<id>.md`. `expected`: `null` legt die Datei an
  * und überschreibt nie eine vorhandene; ein Kennzeichen schreibt nur, wenn die
  * Datei noch diesen Stand hat; ohne wird ersetzt, was dort steht. Geschrieben
- * wird über `update` des Datei-Ports (technik/166).
+ * wird über `update` des Datei-Ports (architecture/90).
  */
 export async function writeTemplate(
   files: EnvironmentFiles,
@@ -234,8 +234,14 @@ export async function seedBuiltinTemplates(
   templates: readonly SessionTemplate[]
 ): Promise<SeedEntry[]> {
   const done: SeedEntry[] = []
-  for (const { id, name, description, entries, defaults, target, prompt } of templates) {
-    const result = await writeTemplate(files, store, id, { name, description, entries, defaults, target, prompt }, null)
+  for (const { id, name, description, entries, defaults, target, provider, model, prompt } of templates) {
+    const result = await writeTemplate(
+      files,
+      store,
+      id,
+      { name, description, entries, defaults, target, provider, model, prompt },
+      null
+    )
     if (result.kind === 'saved') done.push({ id, action: 'create' })
     else if (result.kind === 'refused') done.push({ id, action: 'skip', reason: 'refused' })
     else if (result.kind === 'failed')

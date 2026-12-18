@@ -1,5 +1,5 @@
 /**
- * Die eine Liste der Ressourcen (technik/163): Abbau und Schritte beim Beenden
+ * Die eine Liste der Ressourcen (architecture/89): Abbau und Schritte beim Beenden
  * entstehen aus `own()`; ein neuer Dienst braucht nichts weiter.
  */
 import { describe, expect, it, vi } from 'vitest'
@@ -64,7 +64,7 @@ describe('createLifecycle', () => {
   })
 })
 
-describe('Bereiche der Fenster als Kinder der Liste (technik/177)', () => {
+describe('Bereiche der Fenster als Kinder der Liste (architecture/99)', () => {
   it('endet mit der Liste, vor dem, was die Liste vorher bekam', () => {
     const order: string[] = []
     const lifecycle = createLifecycle({ error: vi.fn() })

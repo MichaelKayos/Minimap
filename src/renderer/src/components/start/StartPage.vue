@@ -1,25 +1,21 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../../frame/window-notices'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
-import type { RecentEnvironment } from '../../../../shared/environment'
 import type { WindowNotice } from '../../../../shared/contract/app'
-import type { SessionOverviews } from '../../../../shared/session'
 import { api } from '../../app/api'
-import { followValue } from '../../../../shared/contract/follow-value'
-import { latest } from '../../util/latest'
-import { readableError, type ReadableError } from '../../errors/readable-error'
 import { useMessages } from '../../composables/use-i18n'
+import { useStartActions } from '../../composables/use-start-actions'
+import { useStartEnvironments } from '../../composables/use-start-environments'
+import { useStartOverviews } from '../../composables/use-start-overviews'
+import { focusNextEntry } from '../../menus/roving-focus'
 import { shortcutsFor } from '../../menus/shortcuts'
 import {
-  type ActionFailure,
   ariaShortcut,
   indexAfterForget,
   needYouCount,
-  nextEntryIndex,
   noEnvironments as listIsEmpty,
   overviewFailed as numbersMissing,
-  startCards,
-  UNDO_MS
+  startCards
 } from '../../start/start-page'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartReportStore } from '../../stores/start-report'
@@ -31,15 +27,26 @@ import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
 
-const environments = ref<RecentEnvironment[]>()
-/** Die Liste ließ sich nicht laden: Statt der Karten steht der Fehler da. */
-const failure = ref<ReadableError>()
-/** Öffnen, Entfernen oder Rückgängig scheiterte: ein Hinweis über der Liste, die Karten bleiben. */
-const actionFailure = ref<ActionFailure>()
-const overviews = ref<SessionOverviews>({})
-const overviewUnavailable = ref(false)
-const opening = ref<string>()
-const nextOverviews = latest()
+/** Die Zahlen der Karten; eine spätere Anfrage oder Meldung kann schneller gewesen sein. */
+const {
+  overviews,
+  unavailable: overviewUnavailable,
+  load: loadOverviews,
+  receive: receiveOverviews
+} = useStartOverviews(() => api.sessions.overviews())
+const {
+  environments,
+  failure,
+  follow: followEnvironments,
+  retry: retryList,
+  dispose: stopEnvironments
+} = useStartEnvironments({
+  subscribe: (listener) => api.environments.onRecentChanged(listener),
+  request: () => api.environments.recent(),
+  usable: () => useStartReportStore().markUsable(),
+  loadOverviews: () => loadOverviews(),
+  changed: () => void restoreFocus()
+})
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() => startCards(environments.value, overviews.value))
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
@@ -55,60 +62,34 @@ const shortcut = shortcutsFor(api.host)
 const notice = ref<WindowNotice>()
 const list = useTemplateRef<HTMLUListElement>('list')
 const notices = useTemplateRef<InstanceType<typeof StartNotices>>('notices')
-/** Nach dem Entfernen bekommt der Eintrag an dieser Stelle den Fokus, sobald die neue Liste da ist. */
-let focusAfterForget: number | undefined
-
-async function loadOverviews(): Promise<void> {
-  const isLatest = nextOverviews()
-  try {
-    const loaded = await api.sessions.overviews()
-    // Eine spätere Anfrage oder Meldung kann schneller gewesen sein.
-    if (!isLatest()) return
-    overviews.value = loaded
-    overviewUnavailable.value = false
-  } catch {
-    if (!isLatest()) return
-    overviewUnavailable.value = true
-  }
-}
-
-let stopEnvironments: (() => void) | undefined
-
-/** Holt die Liste und folgt ihren Änderungen; ein zweiter Aufruf ersetzt den ersten. */
-function followEnvironments(): void {
-  stopEnvironments?.()
-  stopEnvironments = followValue(
-    api.environments.onRecentChanged,
-    api.environments.recent,
-    (list, fromEvent) => {
-      environments.value = list
-      failure.value = undefined
-      // Bedienbar ist die Startseite, wenn die Liste da und gezeichnet ist (stores/start-report.ts).
-      void nextTick(() => useStartReportStore().markUsable())
-      if (!fromEvent) return
-      // Eine neue Umgebung hat noch keine Zahl.
-      void loadOverviews()
-      void restoreFocus()
-    },
-    { onError: (error) => (failure.value = readableError(error)) }
-  )
-}
-
-/** „Erneut versuchen“ nach einer Liste, die sich nicht laden ließ. */
-function retryList(): void {
-  failure.value = undefined
-  environments.value = undefined
-  followEnvironments()
-  void loadOverviews()
-}
+/** Öffnen, Entfernen und Rückgängig; scheitert etwas, steht ein Hinweis über der Liste, die Karten bleiben. */
+const {
+  actionFailure,
+  opening,
+  choosing,
+  busy,
+  forgotten,
+  chooseEnvironment,
+  openRecent,
+  forget,
+  undoForget,
+  takeFocusAfterForget,
+  dispose
+} = useStartActions({
+  choose: () => api.environments.choose(),
+  open: (path) => api.environments.open(path),
+  forget: (path) => useEnvironmentStore().forget(path),
+  restore: (path) => useEnvironmentStore().restore({ path }),
+  setTimer: (run, ms) => {
+    const id = setTimeout(run, ms)
+    return () => clearTimeout(id)
+  },
+  listHasFocus: () => list.value?.contains(document.activeElement) ?? false
+})
 
 onMounted(() => {
   unsubscribe.push(
-    api.sessions.onOverviewsChanged((latest) => {
-      nextOverviews()
-      overviews.value = latest
-      overviewUnavailable.value = false
-    }),
+    api.sessions.onOverviewsChanged(receiveOverviews),
     onWindowNotice((shown) => (notice.value = shown))
   )
   // Die Zahlen der Karten kommen nach der Liste; bis dahin nennt sie der Statusbereich (app-rahmen/32).
@@ -116,32 +97,10 @@ onMounted(() => {
   followEnvironments()
 })
 onUnmounted(() => {
-  stopEnvironments?.()
+  stopEnvironments()
   unsubscribe.forEach((stop) => stop())
-  clearTimeout(forgottenTimer)
+  dispose()
 })
-
-/** Der Ordnerdialog ist offen oder der gewählte Ordner öffnet sich: `choose` meldet beides erst am Ende. */
-const choosing = ref(false)
-/** Ein Ordner öffnet sich, aus der Liste oder über den Dialog. */
-const busy = computed(() => opening.value !== undefined || choosing.value)
-
-async function chooseEnvironment(): Promise<void> {
-  if (busy.value) return
-  choosing.value = true
-  actionFailure.value = undefined
-  try {
-    await api.environments.choose()
-  } catch (error) {
-    actionFailure.value = { action: 'openFailed', error: readableError(error) }
-  } finally {
-    choosing.value = false
-  }
-}
-
-/** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
-const forgotten = ref<RecentEnvironment>()
-let forgottenTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Die Einträge, die die Pfeiltasten der Reihe nach erreichen: Karten und das Entfernen fehlender Ordner. */
 function entries(): HTMLElement[] {
@@ -150,66 +109,17 @@ function entries(): HTMLElement[] {
 
 /** Nach dem Entfernen bleibt die Tastatur in der Liste, beim letzten Eintrag geht sie zu „Rückgängig“. */
 async function restoreFocus(): Promise<void> {
-  if (focusAfterForget === undefined) return
-  const index = focusAfterForget
-  focusAfterForget = undefined
+  const index = takeFocusAfterForget()
+  if (index === undefined) return
   await nextTick()
   const items = entries()
   const target = items[indexAfterForget(index, items.length)] ?? notices.value?.undoButton
   target?.focus()
 }
 
-/** Nur aus der Liste: Ordner und Sessions bleiben. Die neue Liste kommt als Meldung. */
-async function forget(environment: RecentEnvironment, index: number): Promise<void> {
-  actionFailure.value = undefined
-  // Nur wenn der Fokus in der Liste war, etwa nach Entf oder ✕; ein Klick mit der Maus lässt ihn, wo er ist.
-  const hadFocus = list.value?.contains(document.activeElement) ?? false
-  try {
-    await useEnvironmentStore().forget(environment.path)
-    forgotten.value = environment
-    clearTimeout(forgottenTimer)
-    forgottenTimer = setTimeout(() => (forgotten.value = undefined), UNDO_MS)
-    if (hadFocus) focusAfterForget = index
-  } catch (error) {
-    actionFailure.value = { action: 'forgetFailed', error: readableError(error) }
-  }
-}
-
-async function undoForget(): Promise<void> {
-  const environment = forgotten.value
-  if (!environment) return
-  forgotten.value = undefined
-  clearTimeout(forgottenTimer)
-  actionFailure.value = undefined
-  try {
-    await useEnvironmentStore().restore({ path: environment.path })
-  } catch (error) {
-    actionFailure.value = { action: 'restoreFailed', error: readableError(error) }
-  }
-}
-
-async function openRecent(path: string): Promise<void> {
-  if (busy.value) return
-  opening.value = path
-  actionFailure.value = undefined
-  try {
-    await api.environments.open(path)
-  } catch (error) {
-    actionFailure.value = { action: 'openFailed', error: readableError(error) }
-  } finally {
-    opening.value = undefined
-  }
-}
-
 /** Pfeil hoch und runter, Pos1 und Ende gehen durch die Liste; Tab bleibt beim Wechsel zwischen Karte und ✕. */
 function moveFocus(event: KeyboardEvent): void {
-  const items = entries()
-  const index = items.indexOf(document.activeElement as HTMLElement)
-  if (index < 0) return
-  const next = nextEntryIndex(event.key, index, items.length)
-  if (next === undefined) return
-  event.preventDefault()
-  items[next]?.focus()
+  focusNextEntry(event, entries(), document.activeElement as HTMLElement)
 }
 </script>
 

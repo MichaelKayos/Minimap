@@ -34,7 +34,8 @@ export interface StopDependencies {
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Beenden
    * läuft, hängt die App die Session nicht an; vorher trennt sie ihr `attach`.
    */
-  terminals: Pick<Terminals, 'stopSession' | 'stopsSucceeded' | 'closeTerminal' | 'hasTerminalWork'>
+  terminals: Pick<Terminals, 'stopSession' | 'stopsSucceeded' | 'closeTerminal' | 'hasTerminalWork'> &
+    Partial<Pick<Terminals, 'isDirectTerminal'>>
 }
 
 /**
@@ -86,6 +87,14 @@ async function halt(
   progress: (phase: StopPhase) => void,
   justChecked: ListedNow | undefined
 ): Promise<StopSessionResult> {
+  if (deps.terminals.isDirectTerminal?.(sessionId)) {
+    progress('disconnecting')
+    const failure = await timeOperation('sessions:stop.detach', async () => {
+      await deps.pushNow()
+      return deps.terminals.closeTerminal(sessionId)
+    })
+    return failure ? { ok: false, failure } : { ok: true, stopped: true }
+  }
   let listed = justChecked
   // Ohne Attach kann `stop` direkt auf die frische Abfrage folgen. Nach einem
   // Trennen wird der Ort erneut abgefragt, damit kein alter Stand gilt.

@@ -8,12 +8,14 @@
   "include": [
     "electron.vite.config.ts",
     "vite.config.web.ts",
+    "scripts/clickdummy/vite.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "tests/e2e/**/*.ts",
     "tests/fakes/**/*.ts",
     "tests/pty/**/*.ts",
+    "tests/agent-providers/**/*.ts",
     "tests/fake-claude/**/*.ts",
     "tests/lint/**/*.ts",
     "tests/unit/fake-window.ts",
@@ -26,5 +28,6 @@
     "tests/file-watcher/**/*.ts",
     "tests/files/**/*.ts",
     "tests/skipped-reporter.ts"
-  ]
+  ],
+  "exclude": ["tests/unit/scripts/clickdummy/**"]
 }

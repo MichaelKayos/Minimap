@@ -1,5 +1,5 @@
 /**
- * Port „Fenster“ (technik/169): die nativen Fenster der App, wie die Funktion
+ * Port „Fenster“ (architecture/93): die nativen Fenster der App, wie die Funktion
  * `windows/windows.ts` sie braucht. Ein Fenster gilt nach der `id` seiner Seite;
  * heraus gehen nur `Page`, Zahlen und Text. Was ein Fenster beim Anlegen von
  * selbst tut (Rahmen, Schutz vor Navigation und neuen Fenstern, Laden der Seite),
@@ -59,6 +59,11 @@ export interface AppWindow {
   bringToFront(): void
   /** Schließt; das Fenster meldet vorher `close`. */
   close(): void
+  /** Verbirgt das Fenster, ohne es zu schließen; Seite und Terminals laufen weiter (ADR 0025). */
+  hide(): void
+  /** Verborgen oder nicht; ein minimiertes Fenster gilt als sichtbar. */
+  isVisible(): boolean
+  isMinimized(): boolean
   /** Fortschritt in der Taskleiste: unbestimmt an oder aus. */
   setBusy(busy: boolean): void
   /** Blinken in der Taskleiste, unter Linux der Dringlichkeits-Hinweis. */
@@ -98,7 +103,7 @@ export interface WindowHost {
   isAppPage(url: string): boolean
   /** Zoomt die Seite; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
   zoom(page: Pick<Page, 'id'>, step: ZoomStep): void
-  /** Öffnet die Entwicklerwerkzeuge der Seite; im Paket nur über das Menü „Diagnose“ (technik/182). */
+  /** Öffnet die Entwicklerwerkzeuge der Seite; im Paket nur über das Menü „Diagnose“ (security/07). */
   openDevTools(page: Pick<Page, 'id'>): void
   /** Plakette am Dock (leer: keine) und einmal Springen. Nur wo es ein Dock gibt (macOS). */
   setDock(badge: string, bounce: boolean): void

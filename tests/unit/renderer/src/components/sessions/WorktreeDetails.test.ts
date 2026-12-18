@@ -2,7 +2,6 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeDetails from '@src/renderer/src/components/sessions/WorktreeDetails.vue'
-import WorktreeFacts from '@src/renderer/src/components/sessions/WorktreeFacts.vue'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
@@ -25,10 +24,7 @@ const view = (changes: Partial<WorktreeView> = {}): WorktreeView => ({
 })
 
 const details = (changes: Partial<Details> = {}): Details => ({
-  head: HEAD,
-  locked: false,
   ahead: 2,
-  behind: 1,
   commits: [
     { hash: HEAD, author: 'Ada Lovelace', time: Date.now() - 120_000, subject: 'Karte: zweite Fassung' },
     { hash: 'd'.repeat(40), author: 'Ada Lovelace', time: Date.now() - 3_600_000, subject: 'Karte: erste Fassung' }
@@ -70,7 +66,7 @@ async function open(
   })
   mounted = wrapper
   await flushPromises()
-  return { wrapper, api, pinia }
+  return { wrapper, api }
 }
 
 const texts = (wrapper: { findAll(selector: string): { text(): string }[] }, selector: string) =>
@@ -104,6 +100,13 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
   it('leer sagt es kurz; was Git nicht lesbar sagte, als Wort', async () => {
     const { wrapper } = await open(() => details({ commits: [], ahead: 0, files: [], fileCount: 0, uncommitted: null }))
     expect(texts(wrapper, '.empty')).toEqual(['Keine Commits', 'Keine Änderungen', 'nicht lesbar'])
+    // Leer steht zu; was nicht lesbar ist, bleibt offen, sonst fehlte das Wort (worktree-management/29).
+    expect(texts(wrapper, 'h2')).toEqual(['Commits0', 'Geänderte Dateien0', 'Offene Änderungen'])
+    expect(wrapper.findAll('.section-toggle').map((one) => one.attributes('aria-expanded'))).toEqual([
+      'false',
+      'false',
+      'true'
+    ])
   })
 
   it('der Hauptordner zeigt nur die offenen Änderungen', async () => {
@@ -121,7 +124,7 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
 
   it('Programmcode neben dem Ordner öffnet nur lesend in einem Feld, nie mit dem System; eine gelöschte ist kein Knopf', async () => {
     const { wrapper, api } = await open(() => details())
-    const rows = wrapper.findAll('.file-row')
+    const rows = wrapper.findAll('.file-row .path')
     expect(rows.map((row) => row.element.tagName)).toEqual(['BUTTON', 'SPAN', 'BUTTON'])
     const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
     await rows[0]!.trigger('click')
@@ -132,9 +135,74 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
 
   it('im Hauptordner öffnet ein Klick die Vorschau', async () => {
     const { wrapper } = await open(() => details(), { path: null, views: [] })
-    const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
-    await wrapper.get('button.file-row').trigger('click')
-    expect(showFile).toHaveBeenCalledWith('neu.txt')
+    const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
+    await wrapper.get('.file-row button.path').trigger('click')
+    expect(opened).toHaveBeenCalledWith({ kind: 'file', path: 'neu.txt' })
+  })
+
+  it('± hinter dem Namen öffnet den Diff statt der Datei, auch bei einer gelöschten (worktree-management/30)', async () => {
+    const { wrapper } = await open(() => details())
+    const overlay = vi.spyOn(useViewStore(), 'showOverlay').mockResolvedValue(false)
+    const opened = vi.spyOn(useViewStore(), 'open')
+    const buttons = wrapper.findAll('.diff-button')
+    expect(buttons.map((one) => one.attributes('aria-label'))).toEqual([
+      'Diff von src/karte.ts',
+      'Diff von weg.txt',
+      'Diff von neu.txt'
+    ])
+    await buttons[1]!.trigger('click')
+    expect(overlay).toHaveBeenCalledWith({
+      kind: 'worktreeDiff',
+      target: { worktree: PATH, comparison: { kind: 'branch' }, path: 'weg.txt' }
+    })
+    expect(opened).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.file-row.gone .path').map((one) => one.text())).toEqual(['weg.txt'])
+    expect(wrapper.get('.file-row.gone .word').text()).toBe('gelöscht')
+  })
+
+  it('„Dateien filtern“ je Liste: „n von m“, „Keine Treffer“, über alle Einträge (worktree-management/30)', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      path: `f${index}.txt`,
+      from: index === 24 ? 'Alt.md' : null,
+      change: 'renamed' as const,
+      added: 1,
+      deleted: 0
+    }))
+    const { wrapper } = await open(() => details({ files: many, fileCount: 25, uncommitted: [] }))
+    const [files, uncommitted] = wrapper.findAll('.worktree-files')
+    expect(uncommitted!.find('input').exists()).toBe(false)
+    const field = files!.get('input[type="search"]')
+    expect(field.attributes('placeholder')).toBe('Dateien filtern')
+    expect(field.attributes('aria-label')).toBe('Geänderte Dateien filtern')
+    await field.setValue('alt')
+    expect(files!.findAll('.file-row')).toHaveLength(1)
+    expect(files!.get('.count').text()).toBe('1 von 25')
+    expect(files!.find('.more').exists()).toBe(false)
+    await field.setValue('fehlt')
+    expect(files!.get('.count').text()).toBe('0 von 25')
+    expect(files!.get('.empty').text()).toBe('Keine Treffer')
+    // Ohne Treffer bleibt der Abschnitt offen und das Feld erreichbar.
+    expect(files!.get('.section-toggle').attributes('aria-expanded')).toBe('true')
+    await field.setValue('')
+    expect(files!.get('.count').text()).toBe('25')
+  })
+
+  it('sehr lange Listen wachsen je Klick um 500 Zeilen, der Filter sucht in allen (Q54)', async () => {
+    const many = Array.from({ length: 1200 }, (_, index) => ({
+      path: `f${index}.txt`,
+      from: null,
+      change: 'added' as const,
+      added: 1,
+      deleted: 0
+    }))
+    const { wrapper } = await open(() => details({ files: many, fileCount: 1200 }))
+    const files = wrapper.findAll('.worktree-files')[0]!
+    const state = () => [files.findAll('.file-row').length, files.get('.more').text()]
+    expect(state()).toEqual([20, 'und 1180 weitere'])
+    await files.get('button.more').trigger('click')
+    expect(state()).toEqual([520, 'und 680 weitere'])
+    await files.get('input.search').setValue('f1199')
+    expect(files.get('.count').text()).toBe('1 von 1200')
   })
 
   it('lange Listen zeigen „und n weitere“, ein Klick klappt sie auf', async () => {
@@ -163,17 +231,5 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
     useWorktreesStore().worktrees = [view({ head: 'e'.repeat(40) })]
     await flushPromises()
     expect(api.git.worktreeDetails).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('Kopf der Ansicht: Commit, Zeit, zurück, Ordner (worktree-management/16)', () => {
-  it('zeigt die Angaben aus derselben Lesung und kopiert den Pfad', async () => {
-    const { api, pinia } = await open(() => details({ locked: true }))
-    const { wrapper } = mountWithApp(WorktreeFacts, { props: { path: PATH, folder: PATH }, api, pinia })
-    const parts = wrapper.findAll('.worktree-facts > :not(.separator, .place), .place > *').map((one) => one.text())
-    expect(parts).toEqual(['f7bf1b0b', 'vor 2 Min.', '1 Commit zurück', 'gesperrt', PATH, 'Pfad kopieren'])
-    await wrapper.get('button.copy').trigger('click')
-    expect(api.clipboard.writeText).toHaveBeenCalledWith(PATH)
-    wrapper.unmount()
   })
 })

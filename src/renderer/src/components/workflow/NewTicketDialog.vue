@@ -10,23 +10,15 @@
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { ticketTypes } from '../../../../shared/workflow/model'
 import { useCreateStart } from '../../composables/use-create-start'
+import { useTicketCreate } from '../../composables/use-ticket-create'
 import { useMessages } from '../../composables/use-i18n'
-import { errorText } from '../../errors/readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
-import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
-import {
-  createProblem,
-  createTicketRequest,
-  missingFields,
-  startedTyping,
-  submitLabelKind,
-  ticketResultPath
-} from '../../workflow/new-ticket-form'
+import { missingFields, startedTyping, submitLabelKind, ticketResultPath } from '../../workflow/new-ticket-form'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
@@ -69,11 +61,9 @@ const missing = computed(() =>
 const ready = computed(() => missing.value.length === 0)
 // Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt.
 const started = computed(() => startedTyping(fields.value))
-const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
 const startSession = ref(workflowDialogs.sessionDefault(sessionKind))
-const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
 const result = computed(() =>
   ticketResultPath(
@@ -84,6 +74,25 @@ const result = computed(() =>
 )
 const entry = props.bug ? 'new-bug' : 'new-ticket'
 const { startup, startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart(entry, startSession)
+const { busy, problem, create } = useTicketCreate(
+  {
+    bug: !!props.bug,
+    entry,
+    feature: () => board.featureId,
+    fields: () => fields.value,
+    images: () => images.value,
+    ready: () => ready.value,
+    startNow: () => startNow.value,
+    created: (path) => text.value.created(path),
+    choiceOf
+  },
+  {
+    write: (request) => writes.writeTicket(request),
+    remember: () => workflowDialogs.rememberSessionChoice(sessionKind, startSession.value),
+    close: () => emit('close'),
+    openCreated: (path, notice, start) => workflow.openCreated(path, notice, start)
+  }
+)
 const submitLabel = computed(() => {
   const kind = submitLabelKind(busy.value, startNow.value, !!template.value)
   return kind === 'busy'
@@ -118,40 +127,6 @@ const subject = (): PromptSubject => ({
   },
   feature: board.feature
 })
-
-/**
- * Legt das Ticket an. `choice` kommt aus der Auswahl der Vorlage; ohne sie
- * startet (mit Haken) die Standard-Vorlage. Ein unveränderter Text wird erst
- * mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich.
- */
-async function create(picked?: TemplateChoice): Promise<void> {
-  const choice = choiceOf(picked)
-  const feature = board.featureId
-  if (busy.value || !feature || !ready.value) return
-  busy.value = true
-  problem.value = undefined
-  workflowDialogs.rememberSessionChoice(sessionKind, startSession.value)
-  try {
-    // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
-    const pictures = images.value.map(({ image }) => ({
-      type: image.type,
-      data: image.data as Uint8Array<ArrayBuffer>
-    }))
-    const result = await writes.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
-    if (result.kind === 'created') {
-      emit('close')
-      // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
-      // Mit Haken startet gleich eine Session am neuen Ticket und kommt ins Vollbild (workflow-board/53).
-      workflow.openCreated(result.path, text.value.created(result.path), startNow.value ? { entry, choice } : undefined)
-      return
-    }
-    problem.value = createProblem(result, t.value.workflow)
-  } catch (error) {
-    problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>

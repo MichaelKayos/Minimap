@@ -48,6 +48,11 @@
   "featureSession": true,
   "epics": [
     {
+      "id": "cross-cutting-concerns",
+      "title": "Cross Cutting Concerns",
+      "description": "Querschnittsthemen, die jedes Feature tragen: Architektur, Qualität, Tests, Infrastruktur, Sicherheit, Compliance, Performance, Oberfläche und Robustheit."
+    },
+    {
       "id": "agentic-development",
       "title": "Agentic Development",
       "description": "watching agents, managing worktrees, session live scrolling"

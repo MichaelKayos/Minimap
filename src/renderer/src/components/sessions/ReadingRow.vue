@@ -10,6 +10,7 @@ import MarkdownView from '../preview/MarkdownView.vue'
 
 const props = defineProps<{
   row: ReadingRow
+  assistant?: string
   /** Das HTML je Text einer Nachricht; fehlt es, steht sie als Klartext da. */
   rendered: ReadonlyMap<string, string | null>
 }>()
@@ -19,7 +20,7 @@ const html = computed(() => (props.row.kind === 'message' ? props.rendered.get(p
 const author = computed(() =>
   props.row.kind === 'message' && props.row.entry.role === 'user'
     ? t.value.files.reading.you
-    : t.value.files.reading.claude
+    : (props.assistant ?? t.value.files.reading.claude)
 )
 const toolTitle = computed(() =>
   props.row.kind === 'tools' ? props.row.tools.map(({ name, count }) => `${name} ×${count}`).join('\n') : undefined
@@ -29,7 +30,7 @@ const toolTitle = computed(() =>
 <template>
   <div v-if="row.kind === 'message'" class="message" :class="[row.entry.role, { plain: !html }]">
     <span class="author">{{ author }}</span>
-    <MarkdownView v-if="html" class="message-body" :html="html" line-numbers />
+    <MarkdownView v-if="html" class="message-body" :html="html" :context="{ profile: 'chat' }" />
     <p v-else class="message-body plain">{{ row.entry.text }}</p>
   </div>
   <p v-else class="tool" :title="toolTitle">

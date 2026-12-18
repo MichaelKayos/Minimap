@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die Seiten des Hauptbereichs aus dem Register (`frame/pages.ts`, technik/178):
+ * Die Seiten des Hauptbereichs aus dem Register (`frame/pages.ts`, user-interface/10):
  * je Seite ihre Komponente. Unter einem Vollbild bleibt das Board nur
  * unsichtbar (`hidden`), damit es seinen Stand behält.
  */
@@ -19,6 +19,9 @@ import { useViewStore } from '../../stores/view'
 import ArchiveList from '../sessions/ArchiveList.vue'
 import EndedList from '../sessions/EndedList.vue'
 import PageLoading from './PageLoading.vue'
+import SettingsPage from './SettingsPage.vue'
+// Klein und ohne Bibliothek: gleich geladen, so bekommt seine Überschrift den Fokus wie die der Einstellungen.
+import SystemMonitorPage from '../system-monitor/SystemMonitorPage.vue'
 
 /** Ab wann eine Seite, deren Code noch lädt, den Platzhalter zeigt: Kommt sie früher, blitzt nichts auf. */
 const PAGE_LOADING_DELAY_MS = 300
@@ -30,9 +33,22 @@ const WorkflowView = defineAsyncComponent({
   delay: PAGE_LOADING_DELAY_MS
 })
 
+// Das Studio (design-studio/09) gehört erst beim Öffnen zum geladenen Code.
+const StudioView = defineAsyncComponent({
+  loader: () => import('../browser/StudioView.vue'),
+  loadingComponent: PageLoading,
+  delay: PAGE_LOADING_DELAY_MS
+})
+
 // Die Inbox gehört erst beim Öffnen zum geladenen Code.
 const InboxView = defineAsyncComponent({
   loader: () => import('../agent-inbox/InboxView.vue'),
+  loadingComponent: PageLoading,
+  delay: PAGE_LOADING_DELAY_MS
+})
+
+const WorkflowsView = defineAsyncComponent({
+  loader: () => import('../workflows/WorkflowsView.vue'),
   loadingComponent: PageLoading,
   delay: PAGE_LOADING_DELAY_MS
 })
@@ -48,18 +64,31 @@ const components: Record<PageKind, Component> = {
   archive: ArchiveList,
   ended: EndedList,
   inbox: InboxView,
+  workflows: WorkflowsView,
+  studio: StudioView,
+  settings: SettingsPage,
+  monitor: SystemMonitorPage,
   features: WorkflowView,
   board: WorkflowView
 }
 
 /** Die Seite, auch das Board unter einem Vollbild. */
 const page = computed<PageKind | undefined>(() => mainView.page ?? viaOf(mainView.view)?.kind)
-/** Das Board braucht die Umgebung; die anderen Seiten nichts. */
-const pageProps = computed(() =>
-  page.value === 'features' || page.value === 'board' ? { environmentPath: props.environmentPath } : {}
-)
+/**
+ * Board und Workflows brauchen die Umgebung; Studio (die native View) und Systemmonitor (er misst
+ * nur sichtbar), ob sie verdeckt sind; die anderen Seiten nichts.
+ */
+const pageProps = computed(() => {
+  if (page.value === 'features' || page.value === 'board' || page.value === 'workflows')
+    return { environmentPath: props.environmentPath }
+  return page.value === 'studio' || page.value === 'monitor' ? { hidden: props.hidden } : {}
+})
 
-/** Zeigt sich eine Seite ohne Angaben, auch per Zurück und Vor, bekommt ihre Überschrift den Fokus. */
+/**
+ * Zeigt sich eine Seite ohne Angaben, auch per Zurück und Vor, bekommt ihre Überschrift den
+ * Fokus. Hat die Seite ihn schon selbst gesetzt (Einstellungen mit Sprung zu einer Gruppe,
+ * app-rahmen/75), bleibt er dort.
+ */
 watch(
   () => mainView.page,
   async (kind) => {
@@ -67,6 +96,7 @@ watch(
     await nextTick()
     if (mainView.page !== kind || props.hidden) return
     const root: unknown = current.value?.$el
+    if (root instanceof HTMLElement && root.contains(document.activeElement)) return
     const heading = root instanceof HTMLElement ? root.querySelector<HTMLHeadingElement>('h1') : undefined
     if (heading) {
       heading.tabIndex = -1

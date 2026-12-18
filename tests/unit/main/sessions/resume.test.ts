@@ -78,7 +78,10 @@ const kurz = checkedAttachId('kurz')
 function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDependencies['cli']> = {}) {
   const deps = {
     cli: {
-      resumeInBackground: vi.fn(async () => ({ attachId: kurz, output: 'Ausgabe', copy: false })),
+      resumeInBackground: vi.fn(async () => ({
+        ok: true as const,
+        value: { attachId: kurz, output: 'Ausgabe', copy: false }
+      })),
       stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
       remove: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
       ...cli
@@ -102,6 +105,25 @@ const window = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 const failed = (kind: string, message: string) => ({ outcome: 'failed', failure: { kind, message } })
 
 describe('Fortsetzen: was vor dem Start geprüft wird', () => {
+  it('setzt nach Widerruf in der Arbeitsordnerprüfung keinen Prozess fort', async () => {
+    let allowed = true
+    const dispose = vi.fn()
+    const canLaunch = vi.fn(async () => allowed)
+    const deps = fake({
+      reserveWorktreeShell: async () => ({ dispose }),
+      canLaunch,
+      worktreeOf: async () => {
+        allowed = false
+        return undefined
+      }
+    })
+    const owner = window()
+    expect(await resumeSession(deps, absolutePath('/a'), sid('widerruf'), owner)).toMatchObject({ outcome: 'failed' })
+    expect(canLaunch).toHaveBeenCalledBefore(dispose)
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
+    scopes.endScopeOf(owner)
+  })
   it('fragt bei einer ID mit fremden Zeichen nicht nach und startet nichts', async () => {
     const deps = fake()
     const owner = window()
@@ -211,6 +233,43 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
   })
 })
 
+describe('Fortsetzen mit Studio-Werkzeug (design-studio/24)', () => {
+  it('tauscht vor dem Wecken das Token, bei `attach` wie bei `--bg --resume`, ohne neue Schalter', async () => {
+    const order: string[] = []
+    const wake = vi.fn(async (id: SessionId) => void order.push(`wake ${id}`))
+    const stopped = fake({
+      wake,
+      whereabouts: vi.fn(async () => ({ running: false, stoppedAttachId: 'gestoppt' as never })),
+      holdStarting: vi.fn(() => void order.push('attach'))
+    })
+    const owner = window()
+    await resumeSession(stopped, absolutePath('/umgebung'), sid('gestoppt-24'), owner)
+    scopes.endScopeOf(owner)
+    const ended = fake(
+      { wake, sessionIdOf: vi.fn(async () => 'beendet-24') },
+      {
+        resumeInBackground: vi.fn(async (...args: unknown[]) => {
+          order.push(`resume ${JSON.stringify(args.slice(0, 1))}`)
+          return { ok: true as const, value: { attachId: kurz, output: '', copy: false } }
+        })
+      }
+    )
+    const second = window()
+    await resumeSession(ended, absolutePath('/umgebung'), sid('beendet-24'), second)
+    scopes.endScopeOf(second)
+    expect(order).toEqual(['wake gestoppt-24', 'attach', 'wake beendet-24', 'resume ["beendet-24"]'])
+  })
+
+  it('weckt keine, die im Hintergrund läuft', async () => {
+    const wake = vi.fn(async () => {})
+    const deps = fake({ wake, whereabouts: vi.fn(async () => ({ running: true, location: 'background' as const })) })
+    const owner = window()
+    await resumeSession(deps, absolutePath('/umgebung'), sid('laeuft-24'), owner)
+    scopes.endScopeOf(owner)
+    expect(wake).not.toHaveBeenCalled()
+  })
+})
+
 describe('Fortsetzen im Hintergrund', () => {
   it('startet claude --bg --resume im Arbeitsordner und prüft die ID danach', async () => {
     const deps = fake({ sessionIdOf: vi.fn(async () => 'gestartet') })
@@ -247,7 +306,10 @@ describe('Fortsetzen im Hintergrund', () => {
     const reported = fake(
       { sessionIdOf: vi.fn(async () => 'kopie-gemeldet') },
       {
-        resumeInBackground: vi.fn(async () => ({ attachId: kurz, output: 'Ausgabe', copy: true }))
+        resumeInBackground: vi.fn(async () => ({
+          ok: true as const,
+          value: { attachId: kurz, output: 'Ausgabe', copy: true }
+        }))
       }
     )
     expect(await resumeSession(reported, absolutePath('/umgebung'), sid('kopie-gemeldet'), owner)).toEqual(
@@ -321,7 +383,7 @@ describe('Je Session ein Fortsetzen', () => {
     expect(isResuming(sid('doppelt'))).toBe(false)
   })
 
-  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+  it('zwei Objekte mit derselben id sind ein Fenster (architecture/40)', async () => {
     const owner = window()
     const same = { ...owner }
     const deps = fake({ sessionIdOf: vi.fn(async () => 'gleiche-id') })

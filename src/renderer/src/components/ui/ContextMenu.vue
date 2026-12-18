@@ -5,8 +5,8 @@
  * Menüs an einem Knopf), und Esc wie Tab geben
  * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
  * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
- * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (technik/137).
- * Die Einträge kommen aus dem Register (`menu-items.ts`, technik/140).
+ * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (user-interface/03).
+ * Die Einträge kommen aus dem Register (`menu-items.ts`, user-interface/05).
  */
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useDomEvent } from '../../composables/use-dom-event'

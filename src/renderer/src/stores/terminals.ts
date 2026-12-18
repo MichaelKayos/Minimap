@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { nextTick, shallowReactive, shallowRef, watch } from 'vue'
 import { attachLimitFor, attachTurns, turnKey } from '../sessions/attach-queue'
-import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
@@ -12,14 +11,14 @@ import { useSessionWindowFocus } from './session-window-focus'
 import { readingOf, type NavigationStep } from '../frame/main-view'
 import { resolveWith } from '../frame/layout-memory'
 import { readableFailure } from '../errors/readable-error'
-import { terminalConnections } from '../terminal/terminal-connections'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
-import type { SessionLink } from '../sessions/dialog-preset'
+import type { LaunchRequest, SessionLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useShellsStore } from './shells'
 import { useStartupStore } from './startup'
+import { useTerminalConnectionsStore } from './terminal-connections'
 import { useViewStore, type DropTarget } from './view'
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from '../frame/layout'
@@ -28,26 +27,15 @@ import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {
-  return session.location === 'terminal' || session.location === 'nowhere'
+  return session.kind === 'native' || session.location === 'terminal' || session.location === 'nowhere'
 }
 
-/**
- * Ob „Beenden“ geht. `blocked` sagt, warum nicht, obwohl die Session läuft.
- * `undefined`: Sie ist beendet oder ihr Ort unbekannt.
- */
-export function stopOption(session: Session): { blocked?: string } | undefined {
-  if (runsInBackground(session.location)) return {}
-  if (session.location !== 'terminal') return undefined
-  // Aus diesen Programmen lässt sich nichts übernehmen.
-  const { hostApp } = session
-  const words = m().environment.stop
-  return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
-}
+export { stopOption } from '../sessions/session-actions'
 
 /** Die neue Session ohne ID: ihr Start, ihr Aufbau und ihr Fehler (`stores/new-session.ts`). */
 export interface NewSessionState {
   requestId: number
-  request?: NewSessionRequest | undefined
+  request?: LaunchRequest | undefined
   failure?: Failure
   /** Der Start läuft in einem Terminal, in dem Claude Code selbst nach einer Bestätigung fragt. */
   inTerminal?: boolean
@@ -68,7 +56,7 @@ export interface NewSessionState {
 /**
  * Die Terminals dieses Fensters: welche Sessions eines haben, in welcher
  * Reihenfolge sie anhängen und ihr Aufbau, auch der der neuen Session. Was der
- * Hauptbereich zeigt, hält `stores/view.ts` (technik/136); die Wege dorthin,
+ * Hauptbereich zeigt, hält `stores/view.ts` (user-interface/02); die Wege dorthin,
  * die ein Terminal betreffen, gehen hier durch.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
@@ -121,11 +109,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     useTerminalBuilds(newSession, (sessionId) => failed.delete(sessionId))
   /** Sessions, die gerade fortgesetzt werden. */
   const resuming = shallowReactive(new Set<SessionId>())
-  /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (technik/164). */
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (reliability/09). */
   const resumeFailures = shallowReactive(new Map<SessionId, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
-  const connections = terminalConnections()
+  /** Je Session die aktuelle Verbindung ihres Terminals (`useTerminalConnectionsStore`, terminal/79). */
+  const connections = useTerminalConnectionsStore().sessions
   const { newFocusIntent, guardFocusOrder, showElsewhere, leaveToOtherWindow } = useSessionWindowFocus(remove)
   function replaced(sessionId: SessionId): boolean {
     if (openIds.value.includes(sessionId)) return false
@@ -206,7 +195,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
   }
   /**
-   * Eintritt und Austritt (technik/178): Zeigt ein Feld ein Terminal, gibt es das
+   * Eintritt und Austritt (user-interface/10): Zeigt ein Feld ein Terminal, gibt es das
    * Terminal, auch wenn Zurück oder Vor die Ansicht setzten; was die Anordnung
    * verlassen hat, verwirft seine Meldung; wer den Start der neuen Session
    * verlässt, auch deren Fehler.
@@ -260,7 +249,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
       })
     )
     for (const { id, archived, location } of sessions) {
-      if (location === 'background' && !archived) add(id)
+      // Beim Fortsetzen entscheidet `resume`, wann das Terminal entsteht: sonst
+      // hinge es versteckt neben der Leseansicht an und baute sich im Feld neu auf.
+      if (location === 'background' && !archived && !resuming.has(id)) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
       // nicht mehr. Wechselt sie wieder in den Hintergrund, hängt sich die App
       // neu an.
@@ -323,6 +314,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * führt `show` dorthin.
    */
   function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
+    if (session.kind === 'native') return
     const running = runsInBackground(session.location)
     if (!running && !renamed) return
     if (running) add(session.id)
@@ -448,11 +440,19 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
+  async function resumeNative(session: Session) {
+    const result = await api.native.resume(session.id).catch(() => undefined)
+    if (!result || 'reason' in result) notices.showNotice(m().sessionDialogs.newSession.native.resumeFailed)
+    await openSession(session)
+  }
+
   /**
    * Setzt eine beendete Session fort und zeigt sie im Vollbild. Scheitert das,
    * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
    */
   async function resume(sessionId: SessionId): Promise<void> {
+    const selected = known(sessionId)
+    if (selected?.kind === 'native') return resumeNative(selected)
     if (resuming.has(sessionId) || !startup.requireClaude()) return
     const stillWanted = newFocusIntent()
     resuming.add(sessionId)
@@ -516,10 +516,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
       dialogs.close('app-search')
       show(sessionId)
     }),
-    api.terminal.onExit((event) => {
-      const { sessionId } = event
-      if (replaced(sessionId)) return
-      const end = connections.end(event, Date.now())
+    // Jedes Ende ohne Schlüssel; hier zählen nur die Terminals von Sessions.
+    api.terminal.onExit(({ sessionId, connection, exit, stopping }) => {
+      if (sessionId === undefined || replaced(sessionId)) return
+      const end = connections.end(
+        {
+          sessionId,
+          exit,
+          ...(connection !== undefined && { connection }),
+          ...(stopping !== undefined && { stopping })
+        },
+        Date.now()
+      )
       if (end === 'stopped') showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
@@ -558,7 +566,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeAhead,
     builds,
     attempts,
-    connections,
     buildStarted,
     buildProgress,
     takeTyped,

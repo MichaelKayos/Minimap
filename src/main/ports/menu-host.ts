@@ -1,5 +1,5 @@
 /**
- * Port „Menüs“ (technik/169): das Menü der App und Kontextmenüs. Ein
+ * Port „Menüs“ (architecture/93): das Menü der App und Kontextmenüs. Ein
  * Kontextmenü ist eine Liste von Einträgen (Daten); heraus kommt die Kennung
  * der Wahl. Das Menü der App baut die Umsetzung aus dem Register, `MenuActions`
  * und `MenuState` für ihr System.
@@ -19,7 +19,7 @@ export interface PopupEntry<Id extends string = string> {
 
 /** Wo ein Befehl des App-Menüs gewählt wurde. */
 export interface MenuContext {
-  /** Die Seite des Fensters, in dem geklickt wurde, nicht das Fenster (technik/118); `null`: kein Fenster der App. */
+  /** Die Seite des Fensters, in dem geklickt wurde, nicht das Fenster (architecture/61); `null`: kein Fenster der App. */
   page: Page | null
   /** Bei einem Eintrag mit Häkchen: der neue Stand, den Electron schon gesetzt hat. */
   checked: boolean

@@ -3,8 +3,9 @@
  * Vue Flow meldet beim Umhängen zuerst `connectStart` (vom festen Ende aus), danach `reconnectStart`,
  * das den angefangenen Anschluss wieder verwirft.
  */
-import type { Side } from '../../../shared/canvas/model'
-import type { EdgeEnd } from './interaction'
+import { addEdge } from '../../../shared/canvas/edit'
+import type { CanvasDoc, Side } from '../../../shared/canvas/model'
+import { reconnectEdge, type EdgeEnd } from './interaction'
 
 const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
 
@@ -111,4 +112,11 @@ export function createConnector(editable: () => boolean): Connector {
       return moved?.end ? reconnectAction(moved.edge, moved.end, drop.node, drop.side) : undefined
     }
   }
+}
+
+/** Was eine gemeldete Kante am Dokument ändert: eine neue Kante oder ein umgehängtes Ende. */
+export function applyConnect(doc: CanvasDoc, action: ConnectAction): CanvasDoc {
+  if (action.kind !== 'connect') return reconnectEdge(doc, action.edge, action.end, action.node, action.side)
+  const { fromNode, fromSide, toNode, toSide } = action
+  return addEdge(doc, { fromNode, fromSide, toNode, toSide }).doc
 }

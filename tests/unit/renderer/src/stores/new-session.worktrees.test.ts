@@ -3,6 +3,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
+import { useQuickStartHere } from '@src/renderer/src/composables/use-quick-start-here'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -58,6 +61,38 @@ describe('Neuer Worktree und ein zweiter Versuch (worktree-management/04)', () =
 })
 
 describe('Schnellstart aus Menü und Kürzel mit Schalter „Worktree“ (worktree-management/05)', () => {
+  it('prüft vor dem Worktree-Schalter die Vorgabe dieses Ordners', async () => {
+    const route = vi.fn(() => true)
+    newSessions.onQuickStart(route)
+    newSessions.follow()
+    api.providers.preferences.mockResolvedValue({ reason: 'storage' })
+    api.emit('app.commandRequested', 'new-session')
+    await flushPromises()
+    expect(route).not.toHaveBeenCalled()
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+  it('übernimmt den gezeigten Worktree auch für die bevorzugte Agenten-Session', async () => {
+    await mainView.navigate({ type: 'worktree', path: '/repo/feature' })
+    useSettingsStore().set('preferredSessionKind', 'native')
+    newSessions.onQuickStart(useQuickStartHere())
+    newSessions.follow()
+    api.emit('app.commandRequested', 'new-session')
+    await flushPromises()
+    expect(useDialogsStore().open).toMatchObject({ kind: 'new-session', preset: { worktree: '/repo/feature' } })
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+  it('auch über dem Diff aus der Ansicht des Worktrees', async () => {
+    const worktree = '/repo/feature'
+    await mainView.navigate({ type: 'worktree', path: worktree })
+    const target = { worktree, comparison: { kind: 'uncommitted' as const }, path: 'x.md' }
+    await mainView.showOverlay({ kind: 'worktreeDiff', target })
+    useSettingsStore().set('preferredSessionKind', 'native')
+    newSessions.onQuickStart(useQuickStartHere())
+    newSessions.follow()
+    api.emit('app.commandRequested', 'new-session')
+    await flushPromises()
+    expect(useDialogsStore().open).toMatchObject({ kind: 'new-session', preset: { worktree } })
+  })
   it('übernimmt der Schalter, startet der Store nicht selbst; sonst wie bisher', async () => {
     let inWorktree = true
     const route = vi.fn(() => inWorktree)
@@ -130,7 +165,7 @@ describe('Gescheiterte Vorbereitung eines neuen Worktrees (worktree-management/0
   it('„Erneut versuchen“ von der Kachel startet nichts, sondern zeigt die Wahl im Vollbild', async () => {
     api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed, worktree: created })
     await newSessions.startNewSession(request)
-    // Der Fehler steht auf der Kachel im Raster; wer den Start verlässt, verwirft ihn sonst (technik/178).
+    // Der Fehler steht auf der Kachel im Raster; wer den Start verlässt, verwirft ihn sonst (user-interface/10).
     const failed = terminals.newSession!
     await mainView.navigate({ type: 'leave' })
     terminals.newSession = failed

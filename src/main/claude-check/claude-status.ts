@@ -5,6 +5,7 @@
  * erst „Erneut prüfen“ wieder. Nie laufen zwei Prüfungen zugleich.
  */
 import type { ClaudeCheckResult, ClaudeStatus } from '../../shared/claude-check'
+import { createStatusKeeper } from './status-keeper'
 
 export interface ClaudeStatusKeeper {
   /** Der Stand jetzt. Vor dem ersten `start` gilt die Prüfung als laufend und beginnt. */
@@ -23,49 +24,22 @@ export function claudeStatusKeeper(
   changed: (status: ClaudeStatus) => void,
   onError: (error: unknown) => void = () => undefined
 ): ClaudeStatusKeeper {
-  let current: ClaudeStatus | undefined
-  let running: Promise<ClaudeStatus> | undefined
-
-  function set(next: ClaudeStatus): void {
-    current = next
-    changed(next)
-  }
-
-  function run(): Promise<ClaudeStatus> {
-    set({ state: 'checking' })
-    const started = check()
-      .then(statusOf)
-      .catch((error: unknown): ClaudeStatus => {
-        // `checkClaude` fängt selbst; das hier wäre ein Fehler im Ablauf.
-        onError(error)
-        return {
-          state: 'failed',
-          missing: error instanceof Error ? error.message : String(error),
-          fix: { kind: 'install', command: '' },
-          details: ''
-        }
-      })
-      .then((status) => {
-        running = undefined
-        set(status)
-        return status
-      })
-    running = started
-    return started
-  }
-
-  return {
-    status() {
-      if (!current) void run()
-      return current!
-    },
-    start() {
-      if (!current) void run()
-    },
-    recheck() {
-      if (running) return running
-      if (current?.state === 'ok') return Promise.resolve(current)
-      return run()
-    }
-  }
+  return createStatusKeeper({
+    checking: () => ({ state: 'checking' }),
+    run: () =>
+      check()
+        .then(statusOf)
+        .catch((error: unknown): ClaudeStatus => {
+          // `checkClaude` fängt selbst; das hier wäre ein Fehler im Ablauf.
+          onError(error)
+          return {
+            state: 'failed',
+            missing: error instanceof Error ? error.message : String(error),
+            fix: { kind: 'install', command: '' },
+            details: ''
+          }
+        }),
+    changed,
+    skipRecheck: (current) => current?.state === 'ok'
+  })
 }

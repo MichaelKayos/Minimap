@@ -2,23 +2,58 @@
  * Was die Einträge unter „Gehe zu“ tun, auch über ihr Kürzel aus dem Terminal.
  * Reine Entscheidung ohne Vue: `planGo` nennt den Schritt, die Ansicht führt ihn aus.
  * Titel, Kürzel und wann sie wählbar sind, stehen im Register (`go-…` in
- * `shared/app-menu-commands.ts`, technik/140).
+ * `shared/app-menu-commands.ts`, user-interface/05).
  */
 import { appMenuCommands, type GoCommand, type GoCommandId } from '../../../shared/app-menu-commands'
+import { isRibbonArea, type RibbonArea } from '../../../shared/ribbon-areas'
 import type { Session } from '../../../shared/session'
 import type { Edge } from './layout'
 
 /** Was das aktive Feld tut: vergrößern, schließen, teilen oder das Nachbarfeld in Richtung `edge` aktiv machen (app-rahmen/41). */
 export type PaneAction = 'maximize' | 'close' | { split: 'right' | 'bottom' } | { focus: Edge }
 
+/** Was ein Ribbon-Bereich unter „Gehe zu“ außer dem Wählen zeigt. */
+interface AreaStep {
+  /** Seine Übersichtsseite im Hauptbereich. */
+  overview: boolean
+  /** Der Fokus in seinen Baum oder seine Liste in der Seitenleiste. */
+  focus: boolean
+}
+
+/**
+ * Was „Gehe zu“ je Ribbon-Bereich zeigt (app-rahmen/65): Jeder wird im Ribbon gewählt. Nur
+ * wer den Fokus in die Seitenleiste bringt, klappt sie aus (`reveal` folgt `focus` in
+ * `use-ribbon-areas.ts`): Dateien und Worktrees bringen den Fokus in ihren Baum wie früher
+ * die Reiter (Strg+Umschalt+E); Studio zeigt Seite und Liste. Feature Backlog
+ * (Strg+Umschalt+F), Workspace, Inbox und Workflows zeigen nur ihre Seite und lassen die
+ * Seitenleiste, wie sie ist. „Gehe zu › Sessions“ (Strg+Umschalt+S) steht unten bei `SESSIONS_STEP`.
+ */
+const AREA_STEPS: Record<RibbonArea, AreaStep> = {
+  workspace: { overview: true, focus: false },
+  features: { overview: true, focus: false },
+  inbox: { overview: true, focus: false },
+  workflows: { overview: true, focus: false },
+  explorer: { overview: false, focus: true },
+  worktrees: { overview: false, focus: true },
+  studio: { overview: true, focus: true }
+}
+
+/**
+ * „Gehe zu › Sessions“ (Strg+Umschalt+S): Der frühere Bereich Sessions steht jetzt im
+ * Workspace. Wie früher behält es die Seite im Hauptbereich und bringt den Fokus in den
+ * Session-Baum (Entscheidung 16: Kürzel bleiben, wie sie sind).
+ */
+const SESSIONS_STEP = { area: 'workspace', overview: false, focus: true, section: 'sessions' } as const
+
 /** Was die Ansicht jetzt tun soll. */
 type GoPlan =
   /** Ein Dialog oder die Suche liegt darüber und behält die Tastatur. */
   | { do: 'nothing' }
   | { do: 'backToGrid' }
-  | { do: 'features' }
-  /** Der Reiter der Seitenleiste mit dem Fokus in seinem Baum (Strg+Umschalt+E/S). */
-  | { do: 'sidebarTab'; tab: 'explorer' | 'sessions' }
+  /** Ein Ribbon-Bereich wählen (app-rahmen/64, 65) und zeigen, was er unter „Gehe zu“ mitbringt. */
+  | ({ do: 'area'; area: RibbonArea; section?: 'sessions' } & AreaStep)
+  /** Die Seite „Einstellungen“ (app-rahmen/75, Entscheidung 27). */
+  | { do: 'settings' }
   /** Öffnet die Session, im Vollbild über die gemeinsame Leiste, sonst über das Raster. */
   | { do: 'openSession'; session: Session }
   /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
@@ -27,7 +62,7 @@ type GoPlan =
   | { do: 'pane'; action: PaneAction }
 
 export interface GoState {
-  /** Dialog oder Dateisuche liegt darüber (technik/137). */
+  /** Dialog oder Dateisuche liegt darüber (user-interface/03). */
   covered: boolean
   /** Der Hauptbereich zeigt eine Anordnung von Feldern. */
   hasLayout: boolean
@@ -90,14 +125,14 @@ function planPane(command: PaneCommand, state: GoState): GoPlan {
 
 export function planGo(command: GoCommand, state: GoState): GoPlan {
   if (state.covered) return { do: 'nothing' }
+  if (isRibbonArea(command)) return { do: 'area', area: command, ...AREA_STEPS[command] }
   switch (command) {
+    case 'sessions':
+      return { do: 'area', ...SESSIONS_STEP }
     case 'backToGrid':
       return { do: 'backToGrid' }
-    case 'features':
-      return { do: 'features' }
-    case 'explorer':
-    case 'sessions':
-      return { do: 'sidebarTab', tab: command }
+    case 'settings':
+      return { do: 'settings' }
     case 'nextNeedsYou': {
       const next = nextNeedingYou(state.sessions, state.currentId, state.canOpen)
       return next ? { do: 'openSession', session: next } : { do: 'notice', notice: 'noneNeedsYou' }

@@ -22,7 +22,7 @@ beforeAll(async () => {
 
 afterAll(() => rm(root, { recursive: true, force: true }))
 
-describe('Lesen über den Datei-Port (technik/71)', () => {
+describe('Lesen über den Datei-Port (architecture/37)', () => {
   it('liest eine ganze Datei oder meldet, warum nicht', async () => {
     expect(await readBytesAt(at('text.md'), 100)).toMatchObject({ kind: 'bytes', size: 9 })
     expect(await readBytesAt(at('gross'), 1024)).toEqual({ kind: 'tooLarge' })
@@ -40,7 +40,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     expect(read.kind === 'bytes' && read.data.length).toBe(10)
   })
 
-  it('liest Bytes eines Eintrags der Umgebung, mit `version` nur für die ganze Datei (technik/111)', async () => {
+  it('liest Bytes eines Eintrags der Umgebung, mit `version` nur für die ganze Datei (architecture/54)', async () => {
     expect(await files.readBytes(root, entryPath('text.md'), 100)).toMatchObject({
       size: 9,
       version: expect.any(String)
@@ -129,7 +129,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     }
   })
 
-  it('beschreibt mit `links`, wohin Verweise zeigen (technik/111)', async () => {
+  it('beschreibt mit `links`, wohin Verweise zeigen (architecture/54)', async () => {
     await mkdir(at('verweise'))
     await mkdir(join(root, '..', `${basename(root)}-draussen`), { recursive: true })
     const type = process.platform === 'win32' ? 'junction' : 'dir'
@@ -145,7 +145,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     await rm(join(root, '..', `${basename(root)}-draussen`), { recursive: true, force: true })
   })
 
-  it('nennt Art, Kennzeichen, Stand und Rechte eines Eintrags (technik/111)', async () => {
+  it('nennt Art, Kennzeichen, Stand und Rechte eines Eintrags (architecture/54)', async () => {
     await writeFile(at('stand.md'), 'eins')
     const before = await files.stat(root, entryPath('stand.md'))
     expect(before).toMatchObject({ kind: 'file', executable: false, writable: true })
@@ -158,7 +158,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     expect(await files.stat(root, entryPath('../x'))).toEqual({ reason: 'outside' })
   })
 
-  it('löscht mit `recursive` einen Ordner und folgt Verweisen darin nicht (technik/111)', async () => {
+  it('löscht mit `recursive` einen Ordner und folgt Verweisen darin nicht (architecture/54)', async () => {
     await mkdir(at('weg', 'tief'), { recursive: true })
     await writeFile(at('weg', 'tief', 'a.md'), 'a')
     await symlink(at('ordner'), at('weg', 'zum-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
@@ -170,13 +170,13 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     expect(await files.remove(root, entryPath(''), { recursive: true })).toEqual({ reason: 'outside' })
   })
 
-  it('entfernt einen Verweis auf einen Ordner nur als Verweis (technik/111)', async () => {
+  it('entfernt einen Verweis auf einen Ordner nur als Verweis (architecture/54)', async () => {
     await symlink(at('ordner'), at('nur-verweis'), process.platform === 'win32' ? 'junction' : 'dir')
     expect(await files.remove(root, entryPath('nur-verweis'), { recursive: true })).toBe('removed')
     expect(await files.kind(root, entryPath('ordner/tief'))).toBe('folder')
   })
 
-  it('prüft, ob sich ein Eintrag bewegen lässt, und lässt ihn, wie er war (technik/111)', async () => {
+  it('prüft, ob sich ein Eintrag bewegen lässt, und lässt ihn, wie er war (architecture/54)', async () => {
     await mkdir(at('beweglich'))
     expect(await files.probeMove(root, entryPath('beweglich'))).toBe('movable')
     expect(await files.kind(root, entryPath('beweglich'))).toBe('folder')

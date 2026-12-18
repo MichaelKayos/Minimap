@@ -12,7 +12,7 @@
 6. **Umgebung** (B11): `GIT_ASKPASS` entfernen, wenn `VSCODE_GIT_*` da war. `TERMINAL_EMULATOR` entfernen. Die Fehlermeldung von `claude stop` ohne Steuerfolgen zeigen.
 7. **Echte Prüfungen aus `terminal/07` und `terminal/08`:** Markieren mit Umschalt+Ziehen und Kopieren, Rechtsklick, Teiler ziehen in geteilter Ansicht.
 
-**Blocked by:** technik/24
+**Blocked by:** quality/04
 
 **Status:** ready-for-human — Luis fügt ein Bild aus dem Snipping Tool mit Strg+V und Alt+V in eine echte Session ein
 
@@ -24,7 +24,7 @@
 - [x] Unter macOS ändert sich nichts: kein eigener Tasten-Handler, Test hält es fest
 
 ## Comments
-- Umgesetzt 2026-12-04. Geprüft: `npm run check` (732 Unit-Tests), `npm run test:e2e` (68 + 2), echtes `claude` 2.1.336 in `D:\Projects\test` (frisches Profil, eigener Build). Bilder unter `../technik/assets/feinschliff/09-einfuegen/`.
+- Umgesetzt 2026-12-04. Geprüft: `npm run check` (732 Unit-Tests), `npm run test:e2e` (68 + 2), echtes `claude` 2.1.336 in `D:\Projects\test` (frisches Profil, eigener Build). Bilder unter `../quality/assets/feinschliff/09-einfuegen/`.
 - **Tasten** (`terminal-keys.ts`): Strg+Umschalt+C ohne Markierung tut nichts (neue Aktion `ignore`), mit Markierung kopiert es. Strg+V/Strg+C erkennen den Buchstaben an `event.key`; ist das kein lateinischer Buchstabe (etwa Kyrillisch), zählt `event.code` (`KeyV`, `KeyC`). Dvorak bleibt beim Buchstaben. Unit-Tests dafür.
 - **Abweichung bei der Bild-Erkennung:** `clipboard.availableFormats()` gibt es in Electron 45 nicht mehr (nur die asynchrone API). Stattdessen `clipboard.read()` und die Typen der Einträge (`src/main/clipboard-paste.ts`). Gemessen unter Windows: Bild (wie Snipping Tool, über .NET `SetImage`) → `image/png`; Bild mit HTML (wie aus dem Browser) → `text/html` + `image/png`; Dateien aus dem Explorer (über .NET `SetFileDropList`) → `text/uri-list` mit `file:`-Adressen, kein Text. Neuer Vertrag `clipboard.readPaste` ersetzt `hasImage`: Text → einfügen, Bild → Alt+V an claude, Dateien → Pfade (mit Leerzeichen in Anführungszeichen, durch Leerzeichen getrennt), sonst Hinweis für 3 s oben im Terminal: „Nichts zum Einfügen: …“ / „Nothing to paste: …“.
 - **Echt geprüft:** Strg+V mit Bild → `[Image #1]`, Alt+V mit Bild → weiteres Bild, Bild mit HTML → weiteres Bild; claude beschrieb danach jedes Bild mit der richtigen Farbe. Claude liest die Zwischenablage selbst und braucht dafür einige Sekunden. Dateien → `D:\Projects\test\README.md C:\Windows\win.ini`. Leere Zwischenablage → Hinweis deutsch und englisch (`MINIMAP_LANGUAGE=en`), nichts an claude.
@@ -39,4 +39,4 @@
 - macOS: kein eigener Tasten-Handler (bestehender Unit-Test „hängt unter macOS keinen Handler ein“). Die neuen Maus-Abfangungen hängen am selben Handler und gibt es dort nicht. `readPaste` läuft nur über diesen Handler. Nicht auf macOS geprüft; keine Datei unter `adapters/platform/darwin*` geändert.
 - Danach: Test-Sessions mit `claude stop` beendet.
 - **Wer muss was tun:** Luis: einmal mit Win+Umschalt+S ein Bild ausschneiden, in einer Session Strg+V und Alt+V drücken und `[Image #n]` sehen.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../technik/issues/35-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testing/issues/04-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

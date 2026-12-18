@@ -1,5 +1,5 @@
 /**
- * Das eigene Schema der Oberfläche (technik/181): Die gebaute Seite lädt über
+ * Das eigene Schema der Oberfläche (security/06): Die gebaute Seite lädt über
  * `app://minimap/…` statt über `file://`. Unter `file:` passt `'self'` auf
  * jede Datei des Rechners; unter `app:` nur auf den Ordner der Oberfläche.
  * Ohne Import von Electron, damit es sich prüfen lässt; `windows.ts` meldet
@@ -30,7 +30,7 @@ export const APP_PAGE_URL = `${APP_ORIGIN}/index.html`
  */
 export const APP_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  // `'unsafe-inline'` bleibt (technik/189, gemessen ohne die Erlaubnis): xterm.js legt je Terminal `<style>`-Elemente
+  // `'unsafe-inline'` bleibt (security/09, gemessen ohne die Erlaubnis): xterm.js legt je Terminal `<style>`-Elemente
   // an (Farben der Bildlaufleiste; ohne WebGL auch Zellmaße und Farben des Texts), Shiki färbt Code über
   // `style`-Attribute im HTML aus `v-html`, Pele schreibt `style`-Attribute ins SVG der Diagramme, und Vite lädt
   // CSS beim Entwickeln als `<style>`. Hashes passen nicht (Inhalte hängen von Farben, Maßen und Text ab), Nonces

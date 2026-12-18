@@ -8,8 +8,8 @@ import type { Page } from '@src/main/ports/page'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import type { MenuHost, PopupEntry } from '@src/main/ports/menu-host'
 
-/** Die Umgebung: Ordner `src`, Datei `a.md`. */
-const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file' }
+/** Die Umgebung: Ordner `src` und `web.html`, Dateien `a.md` und `b.html`. */
+const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file', 'b.html': 'file', 'web.html': 'folder' }
 const files = {
   resolve: async (_environment: string, entry: unknown): Promise<Resolved> => {
     const path = absolutePath(`/u/${entry as string}`)
@@ -51,6 +51,19 @@ describe('Rechtsklick-Menü im Explorer: „Terminal hier öffnen“ (terminal/4
     expect(ids).toContain('entry-copy-path')
     expect(ids).not.toContain('entry-move-pane')
     expect(ids).not.toContain('entry-balance-panes')
+  })
+})
+
+describe('Rechtsklick-Menü im Explorer: „Im Studio öffnen“ (design-studio/08)', () => {
+  it('steht an einer HTML-Datei und schickt ihren Pfad zurück', async () => {
+    const { ids, sent } = await menuFor('b.html', 'entry-studio')
+    expect(ids).toContain('entry-studio')
+    expect(sent).toEqual([[explorer.studioChosen.channel, 'b.html']])
+  })
+
+  it('fehlt an anderen Dateien und an einem Ordner mit .html im Namen', async () => {
+    expect((await menuFor('a.md')).ids).not.toContain('entry-studio')
+    expect((await menuFor('web.html')).ids).not.toContain('entry-studio')
   })
 })
 

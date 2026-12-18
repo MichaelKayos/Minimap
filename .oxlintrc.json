@@ -1,5 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
   "plugins": ["typescript", "vue"],
   "categories": {
     "correctness": "off"
@@ -13,7 +16,8 @@
     "artifacts/**",
     "coverage/**",
     ".scratch/**",
-    ".claude/worktrees/**"
+    ".claude/worktrees/**",
+    "tests/lint/typbasiert-proben/**"
   ],
   "rules": {
     "typescript/ban-ts-comment": "error",
@@ -204,6 +208,14 @@
       "files": ["**/*.cjs"],
       "rules": {
         "typescript/no-require-imports": "off"
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "tests/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/switch-exhaustiveness-check": "error"
       }
     }
   ]

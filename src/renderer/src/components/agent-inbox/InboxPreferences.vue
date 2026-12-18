@@ -11,7 +11,7 @@ function resize(key: (typeof widths)[number], event: Event) {
 <template>
   <div class="preference">
     <span>{{ t.inbox.view.density }}</span>
-    <div class="segments" role="group" :aria-label="t.inbox.view.density">
+    <div class="segments segmented" role="group" :aria-label="t.inbox.view.density">
       <button
         v-for="name in ['standard', 'compact'] as const"
         :key="name"
@@ -51,33 +51,11 @@ function resize(key: (typeof widths)[number], event: Event) {
 .preference + .preference {
   border-top: 1px solid var(--line);
 }
-.segments {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--inset);
-}
 .segments button {
   min-height: 30px;
   min-width: 76px;
-  font: inherit;
   font-size: var(--text-m);
   padding: 4px 10px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-m);
-  cursor: pointer;
-}
-.segments button:hover {
-  background: var(--hover);
-}
-.segments button[aria-pressed='true'] {
-  background: var(--selected);
-  font-weight: 600;
-  color: var(--text);
 }
 .width {
   display: flex;
@@ -87,8 +65,6 @@ function resize(key: (typeof widths)[number], event: Event) {
 .width input {
   width: 128px;
   margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
 }
 .width output {
   min-width: 48px;

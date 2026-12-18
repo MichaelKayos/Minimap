@@ -8,7 +8,7 @@ const de = messagesFor('de')
 const en = messagesFor('en')
 
 describe('Strg+F im Register (suche/07, Q13)', () => {
-  it('sucht Sessions im ganzen Fenster; Board, Feature Backlog und Inbox nehmen die Taste für ihren Filter', () => {
+  it('sucht im Fenster nach Sessions und in Markdown, Chat, Features, Board und Inbox im jeweiligen Bereich', () => {
     expect(uiCommands['sessions-search']).toMatchObject({ keys: 'Mod+F', scope: 'window' })
     expect(uiCommands['sessions-search'].title(de)).toBe('Sessions suchen')
     expect(uiCommands['sessions-search'].title(en)).toBe('Search sessions')
@@ -19,6 +19,8 @@ describe('Strg+F im Register (suche/07, Q13)', () => {
       )
       expect(taking.map(([id, command]) => `${id}@${'scope' in command ? command.scope : ''}`)).toEqual([
         'sessions-search@window',
+        'document-find@markdown',
+        'native-find@native-chat',
         'features-search@features',
         'board-search@board',
         'inbox-search@inbox'

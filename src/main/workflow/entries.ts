@@ -2,7 +2,7 @@
  * Einträge der Umgebung im Board: lesen (`readEntry`, `namesIn`), Referenzen
  * prüfen (`checkReference`, `existingEntries`) und der eine Ausgang eines
  * Schreibens (`writeOutcome`). Ändern und Anlegen einer Datei geht über
- * `update` des Datei-Ports (technik/166); dort laufen Aufrufe auf denselben
+ * `update` des Datei-Ports (architecture/90); dort laufen Aufrufe auf denselben
  * Eintrag nacheinander. Die Vergabe von Nummern (`serially`) steht in `board.ts`.
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'

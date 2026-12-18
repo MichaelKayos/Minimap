@@ -1,5 +1,12 @@
 /** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
-import type { Staging, UncommittedChange, WorktreeDetailsReason } from '../../git/worktree-details'
+import type {
+  Staging,
+  UncommittedChange,
+  WorktreeCommitReason,
+  WorktreeDetailsReason
+} from '../../git/worktree-details'
+import type { WorktreeDiffReason } from '../../git/worktree-diff'
+import type { TicketProgress } from '../../git/worktree-preselect'
 import type { CheckoutOperation } from '../../git/checkout-status'
 import type { HostApp } from '../../session'
 
@@ -39,7 +46,8 @@ export const environment = {
     forwardTitle: (shortcut: string) => `Vor (${shortcut})`
   },
   app: {
-    opening: 'Minimap wird geöffnet …'
+    opening: 'Minimap wird geöffnet …',
+    loadingProject: (name: string) => `Projektansicht für „${name}“ wird geladen …`
   },
   /** Der Statusbereich unten rechts: was nach dem Start noch läuft (app-rahmen/32). */
   background: {
@@ -147,28 +155,35 @@ export const environment = {
       clean: 'sauber',
       dirty: 'offene Änderungen',
       ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
-      /** Das Ticket des Worktrees ist im Board geschlossen, seine Commits nicht zusammengeführt (worktree-management/24, Q17). */
-      ticketDone: (count: number) =>
-        count === 1 ? 'Ticket erledigt · 1 Commit voraus' : `Ticket erledigt · ${count} Commits voraus`,
-      /** Die Basis ist seit der Abzweigung weitergelaufen (worktree-management/24). */
-      baseAhead: (count: number) => `Basis ${count} neuer`,
+      /** Das Ticket des Worktrees im Board: offen, in einer Prüfspalte oder geschlossen (worktree-management/28, Q46, Q52). */
+      ticket: { open: 'Ticket offen', review: 'Ticket in Prüfung', done: 'Ticket erledigt' } satisfies Record<
+        TicketProgress,
+        string
+      >,
+      /** Die Basis ist seit der Abzweigung weitergelaufen: das eine Wort für den Abstand zu ihr (Q52). */
+      behind: (count: number) => (count === 1 ? '1 Commit zurück' : `${count} Commits zurück`),
       merged: 'zusammengeführt',
       /** Commits voraus, deren Inhalt in der Basis steckt (worktree-management/17, Q37). */
       mergedSquash: 'zusammengeführt (Squash)',
       missing: 'fehlt',
-      /** Der Ordner fehlt, und eine fremde Sperre hält den Eintrag (worktree-management/24). */
-      missingLockedElsewhere: 'fehlt · fremd gesperrt',
+      /** Eine fremde Sperre hält den Worktree (worktree-management/24); auch der Grund, warum Aufräumen und Entfernen gesperrt sind. */
+      lockedElsewhere: 'fremd gesperrt',
       /** Die Vorbereitung lief nicht bis zum Ende (worktree-management/20); hinter dem Zustand. */
-      unprepared: 'nicht vorbereitet'
+      unprepared: 'nicht vorbereitet',
+      /** Noch nicht gelesen, oder Git sagte nichts Lesbares (worktree-management/28). */
+      unknown: 'Zustand unbekannt',
+      /**
+       * Zusammengeführt, aber der Hauptordner steht nicht auf der Basis (worktree-management/18, Q39):
+       * statt „Aufräumen“ gibt es dann „Worktree entfernen …“. `null`: Hauptordner ohne Branch.
+       */
+      mergedInto: (base: string) => `zusammengeführt in ${base}`,
+      mainFolderOn: (branch: string | null) =>
+        branch === null ? 'Hauptordner ohne Branch' : `Hauptordner auf ${branch}`,
+      /** Der Hauptordner steht auf dem Branch, von dem so viele Worktrees abzweigen (worktree-management/31, Q52). */
+      baseOf: (count: number) => (count === 1 ? 'Basis von 1 Worktree' : `Basis von ${count} Worktrees`)
     },
     /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
     removed: 'Worktree entfernt',
-    /**
-     * Zusammengeführt, aber der Hauptordner steht nicht auf der Basis (worktree-management/18, Q39):
-     * statt „Aufräumen“ gibt es dann „Worktree entfernen …“. `mainBranch` `null`: Hauptordner ohne Branch.
-     */
-    mergedElsewhere: (base: string, mainBranch: string | null) =>
-      `zusammengeführt in ${base} · ${mainBranch === null ? 'Hauptordner ohne Branch' : `Hauptordner auf ${mainBranch}`}`,
     /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
     view: {
       ended: (count: number) => `${count} beendet`
@@ -200,11 +215,34 @@ export const environment = {
         Exclude<Staging, 'unstaged'>,
         string
       >,
+      /** Zwischen altem und neuem Pfad, vorgelesen statt des Pfeils. */
+      renamedTo: 'nach',
       binary: 'binär',
       lines: (added: number, deleted: number) => `${added} hinzugefügt, ${deleted} entfernt`,
-      behind: (count: number) => (count === 1 ? '1 Commit zurück' : `${count} Commits zurück`),
-      locked: 'gesperrt',
-      openFailed: 'Die Datei ließ sich nicht öffnen.'
+      openFailed: 'Die Datei ließ sich nicht öffnen.',
+      filter: 'Dateien filtern',
+      filterOf: (heading: string) => `${heading} filtern`,
+      matches: (shown: number, total: number) => `${shown} von ${total}`,
+      noMatches: 'Keine Treffer',
+      diff: 'Diff',
+      diffOf: (path: string) => `Diff von ${path}`,
+      diffInCommit: (path: string, commit: string) => `Diff von ${path} in ${commit}`,
+      /** Womit ein Diff verglichen wird; `hash` kurz. */
+      commit: (hash: string) => `Commit ${hash}`,
+      commitFailed: {
+        unknown: 'Worktree unbekannt',
+        unlisted: 'Nicht mehr in der Liste',
+        git: 'Git nicht lesbar'
+      } satisfies Record<WorktreeCommitReason, string>,
+      openFile: 'Datei öffnen',
+      /** Statt der Zeilen eines Diffs oder darunter, je ein Wort. */
+      diffWords: { binary: 'Binärdatei', empty: 'Unverändert', truncated: 'Gekürzt' },
+      diffFailed: {
+        unknown: 'Worktree unbekannt',
+        unlisted: 'Keine Änderung mehr',
+        unreadable: 'Datei nicht lesbar',
+        git: 'Git nicht lesbar'
+      } satisfies Record<WorktreeDiffReason, string>
     }
   },
   tile: {
@@ -317,6 +355,7 @@ export const environment = {
   /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
   shell: {
     newTerminal: 'Neues Terminal',
+    agentOpen: 'Terminal offen',
     rename: 'Terminal umbenennen',
     name: 'Terminalname',
     /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */

@@ -16,6 +16,7 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useViewStore } from '../../stores/view'
 import EmptyPaneChoices from './EmptyPaneChoices.vue'
 import PaneActions from './PaneActions.vue'
+import './pane-bar.css'
 
 const props = defineProps<{ pane: PaneId; unresolved?: Content | undefined }>()
 const mainView = useViewStore()
@@ -35,7 +36,7 @@ const unavailable = computed(() => {
 </script>
 
 <template>
-  <div class="empty-pane">
+  <div class="pane-shell empty-pane">
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
         <h1 class="title truncate">{{ t.environment.pane.empty }}</h1>
@@ -56,48 +57,7 @@ const unavailable = computed(() => {
 
 <style scoped>
 .empty-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
   container-type: inline-size;
-}
-
-/* Wie die Kopfzeile einer Session (SessionHeader.vue). */
-.bar {
-  box-sizing: border-box;
-  display: flex;
-  flex: 0 0 var(--header-height, 62px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  min-width: 0;
-  padding: 0 12px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--line);
-  background: var(--sidebar);
-}
-
-.bar.active-pane {
-  background: var(--accent-bg);
-  box-shadow: inset 0 2px var(--accent);
-}
-
-.identity {
-  min-width: 0;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
-  line-height: 1.3;
-}
-
-.facts {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
 }
 
 .body {

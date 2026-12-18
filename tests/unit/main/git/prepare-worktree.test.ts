@@ -320,6 +320,36 @@ describe('Worktree vorbereiten: nur nach Zustimmung je Ordner (Q34)', () => {
 })
 
 describe('createWorktreePreparation', () => {
+  it('stoppt vor dem nächsten Befehl, wenn die Ausführung zwischenzeitlich gesperrt wurde', async () => {
+    const setup = fakeSetupShell()
+    const { source } = files({
+      [WT + '/.minimap/worktree.json']: JSON.stringify({ setup: { posix: ['eins', 'zwei'] } })
+    })
+    const permitted = vi.fn((folder: string) => folder === WT && !setup.calls.length)
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'posix', approvals: allowAll() },
+      { ...report().value, permitted }
+    )
+    expect(result).toEqual({ ok: false, step: 'setup', denied: true })
+    expect(setup.calls.map((call) => call.command)).toEqual(['eins'])
+  })
+  it('merkt keine Zustimmung, wenn die Richtlinie beim Lesen der Befehle wechselt', async () => {
+    const setup = fakeSetupShell()
+    const approvals = approvalsOf()
+    const { source } = files({ [WT + '/package-lock.json']: '{}' })
+    const permitted = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'posix', approvals },
+      { ...report().value, permitted, approved: ['npm ci'] }
+    )
+    expect(result).toEqual({ ok: false, step: 'setup', denied: true })
+    expect(approvals.stored).toEqual({})
+    expect(setup.calls).toEqual([])
+  })
   it('gibt den Befehlen die Variablen des Worktrees, samt Port-Block', async () => {
     const setup = fakeSetupShell()
     const preparation = createWorktreePreparation({

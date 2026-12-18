@@ -1,11 +1,11 @@
-/** Port `DialogHost` mit den Dialogen von Electron (technik/84). */
+/** Port `DialogHost` mit den Dialogen von Electron (architecture/47). */
 import { dialog, type BaseWindow, type OpenDialogOptions } from 'electron'
 import type { DialogHost } from '../../ports/host-dialog'
 import type { Page } from '../../ports/page'
 
 /**
  * Die Dialoge über dem Fenster der Seite. Das Fenster sucht `windowOf`, dieselbe
- * Suche wie im Fenster-Register (`windows.ts`, technik/118). `null`: Seite oder
+ * Suche wie im Fenster-Register (`windows.ts`, architecture/61). `null`: Seite oder
  * Fenster sind weg, der Dialog steht für sich.
  */
 export function electronDialog(windowOfPage: (page: Page) => BaseWindow | null): DialogHost {
@@ -19,18 +19,17 @@ export function electronDialog(windowOfPage: (page: Page) => BaseWindow | null):
       return (await shown).response
     },
 
-    async chooseFolder(page) {
-      const options: OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] }
-      const parent = windowOf(page)
-      const { canceled, filePaths } = await (parent
-        ? dialog.showOpenDialog(parent, options)
-        : dialog.showOpenDialog(options))
-      const [path] = filePaths
-      return !canceled && path ? path : null
-    },
+    chooseExecutable: (page) => choose(windowOf(page), { properties: ['openFile'] }),
+    chooseFolder: (page) => choose(windowOf(page), { properties: ['openDirectory', 'createDirectory'] }),
 
     fatal(title, detail) {
       dialog.showErrorBox(title, detail)
     }
   }
+}
+async function choose(parent: BaseWindow | null, options: OpenDialogOptions) {
+  const { canceled, filePaths } = await (parent
+    ? dialog.showOpenDialog(parent, options)
+    : dialog.showOpenDialog(options))
+  return canceled ? null : (filePaths[0] ?? null)
 }

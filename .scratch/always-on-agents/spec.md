@@ -9,7 +9,7 @@ sessions: ["16324a46-af2a-4c46-b983-c3e915c37a7f"]
 
 Ein **Wächter** sieht die Tickets eines Ordners, die zur Umsetzung freigegeben sind, und übergibt sie einzeln an einen **Orchestrator**. Der setzt das Ticket in einem eigenen Worktree vollständig um, bis es in der Prüfspalte steht. Die Sessions, die dabei entstehen, sind normale Sessions: Sie erscheinen im Session-Raster, im Session-Baum und in der Worktree-Ansicht wie jede andere.
 
-Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31–Q37, Ablauf des Orchestrators Q38. Im Oberflächentext heißt das Ganze **Autopilot**.
+Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31–Q37, Ablauf des Orchestrators Q38, beim Bau Q39, nach dem Bau Q40–Q84. Im Oberflächentext heißt das Ganze **Autopilot**.
 
 ## Ausgangslage
 
@@ -73,6 +73,52 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 ### Ablauf des Orchestrators (2026-12-10)
 
 - **Teile parallel, Teures am Ende** (Q38, ergänzt Q5–Q7): Der Orchestrator liest und plant, schneidet das Ticket in Teile, die verschiedene Dateien berühren, und lässt sie von Subagents parallel bauen, test-first und nur mit den schnellen Prüfungen des Projekts. Am Ende, einmal: die vollen Prüfungen, ein Review durch frische Subagents (Kriterien, Standards) mit Behebung der schweren Befunde, ein Verbesserungs- und Polierdurchgang, dann die vollen Prüfungen noch einmal. Grün: Prüfspalte (Q7); rot: das Ticket bleibt, die Ausgabe steht unter `## Comments`. Wie viele Subagents und teure Läufe gleichzeitig laufen, richtet sich nach den freien Ressourcen der Maschine (Speicher, Kerne), gemessen vor jedem schweren Schritt und unter Abzug dessen, was andere Orchestrators schon belegen; reicht es nicht, wird das Team kleiner und die teuren Läufe laufen nacheinander (Ressourcenbudget in `CLAUDE.md`). So arbeiten die eingebauten Vorlagen, `implement-ticket` und `implement-feature` (dort zusätzlich Tickets in Wellen).
+- **Schalter sofort, Einstellungen mit „Übernehmen“** (Q39, präzisiert Q31, beim Bau 2026-12-11): „Einschalten“, „Ausschalten“ und „Fortsetzen“ im Fuß des Dialogs wirken sofort, wie im Clickdummy. Nur die Felder im Reiter „Einstellungen“ gelten erst mit „Übernehmen“.
+- **Kopfzeile im Worktree** (Q40, präzisiert Q17, nach dem Bau 2026-12-11): Die Kopfzeile einer automatischen Session im Worktree zeigt nur „automatisch“, weil sie dort die Herkunft ausblendet; Kachel und Session-Baum zeigen die volle Herkunft.
+- **Check rot erkennen** (Q41, ergänzt Q7/Q21): Die Vorlagen „Automatisch umsetzen“ und „Bug automatisch beheben“ (eingebaut und Repo-Vorlage) schreiben bei rotem Check die feste Zeile `**Check rot:**` unter `## Comments`; der Verlauf erkennt sie und schreibt *Check rot*.
+- **Vertrauensabfrage** (Q42): Ein Rechercheticket prüft vor dem ersten echten Einsatz, ob `claude --bg` in einem neuen Worktree-Ordner an der Vertrauensabfrage hängt. Bis dahin: Grund unter „Hängengeblieben“, „Erneut starten“ nach einmaligem Vertrauen von Hand. Claudes Konfiguration bleibt unberührt.
+- **Plätze** (Q43, bestätigt Q8): Einen Platz belegen nur laufende Sessions mit dem Zeichen „automatisch“ und vom Autopilot losgeschickte, nicht wiedergefundene Sessions; eigene Sessions in Ticket-Worktrees nicht.
+- **Einschalten setzt fort** (Q44, präzisiert Q14): „Einschalten“ im Zustand „angehalten“ hebt die Pause mit auf, wie im Clickdummy.
+- **Zeit unter „In Arbeit“** (Q45): Zeilen unter „In Arbeit“ zeigen keine Zeit, nur „gerade“ für ein frisch abgeholtes Ticket; „Hängengeblieben“ und „Letzte Läufe“ behalten die Zeit.
+- **Null Läufe** (Q46, präzisiert Q32): Läuft nichts, entfällt „n von m läuft“ in Knopf und Untertitel: „Autopilot · 7 in Ready“.
+- **Seltener neu lesen** (Q47): Der Wächter liest nur, wenn er an ist oder ein Dialog offen ist, und nur bei echter Änderung von Liste, Status oder Ort einer Session. Umgesetzt in Ticket 12: Der Dialog meldet sich beim Öffnen und Schließen (`autopilot.dialog`); Einschalten, Ausschalten, „Fortsetzen“, das Öffnen des Dialogs und ein Start lesen sofort; neue Stände des Boards und der Worktrees lösen nur aus, solange er an ist oder ein Dialog offen ist. Ausgeschaltet und ohne Dialog bleiben offene Läufe in `autopilot-runs.json` bis zur nächsten Lesung, wie sonst ohne Fenster (Q10).
+- **Ein Worktree je Ticket wählen** (Q48): Dialog „Session starten“ und Autopilot wählen nach einer Regel: vorhandener Ordner zuerst, dann der neueste. Folgeticket.
+- **Von Hand angelegte Ticket-Worktrees** (Q49, bestätigt Q13): Ein Ticket-Worktree ohne Session erscheint unter „Hängengeblieben“, gleich wer ihn angelegt hat.
+- **Blocker nur im Hauptordner** (Q50, präzisiert Q2): Ein Blocker gilt erst als erledigt, wenn er im Hauptordner `resolved` ist; der Stand in seinem ungemergten Worktree zählt nicht.
+- **Auswahl nur fürs Abholen** (Q51, präzisiert Q3): „Ausgewählte“ Features begrenzen nur, was abgeholt wird; laufende und hängengebliebene Tickets zeigt der Dialog immer.
+- **Nachschliff jetzt, Rest als Tickets** (Q52): Q41, Q44–Q46, Q50, Q51 und Q56 setzt Ticket 10 auf `feature/always-on-agents` um; Q42, Q47, Q48 werden die Tickets 11–13.
+- **Gemerkte Autopilot-Sessions** (Q53): höchstens 500 IDs in einer Datei für alle Ordner; die ältesten fallen heraus.
+- **Reservierung** (Q54): Eine automatische Session wird wie jeder Start für ein Fenster des Ordners reserviert.
+- **„Erneut starten“ neben einer Session** (Q55): lehnt nur neben einer Session ab, die *läuft* oder *braucht dich*; neben einer freien Session und bei unbekanntem Status startet es.
+- **Ort des Dialogs** (Q56): Der Dialog „Autopilot“ liegt nach `docs/architecture.md` unter `components/dialogs/`, weil ihn `stores/dialogs.ts` öffnet; der Knopf bleibt bei seinem Bereich.
+- **Gescheiterter Start außerhalb der Auswahl** (Q57, präzisiert Q51): Ein gescheiterter Start bleibt gemerkt und steht unter „Hängengeblieben“ mit Grund und „Erneut starten“, auch wenn sein Feature nicht ausgewählt ist; nach erneuter Auswahl startet er nicht still neu.
+- **Eine Blocker-Regel überall** (Q58, erweitert Q50): Auch Board-Karten und der Dialog „Session starten“ zählen einen Blocker erst als erledigt, wenn er im Hauptordner `resolved` ist.
+- **Schließen nur mit Blocker im Hauptordner** (Q59, Folge von Q58): Ein Ticket lässt sich nicht schließen, solange sein Blocker nur im ungemergten Worktree `resolved` ist; das dreht `worktree-management/12` um (Nachtrag dort).
+- **Fortschrittsbalken** (Q60): Der Anteil „geschlossen“ zählt den Stand des Tickets selbst, auch aus seinem Worktree; nur Blocker zählen nach dem Hauptordner.
+- **Gescheitert und blockiert** (Q61): Ein Ticket mit gescheitertem Start, das zugleich blockiert ist, bleibt gemerkt und steht unter „Blockiert“, nicht unter „Hängengeblieben“, in und außerhalb der Auswahl.
+- **Der neueste Worktree** (Q62, präzisiert Q48): „neuest“ heißt zuerst von Minimap gesehen (`seen` im Gedächtnis der Worktrees); bei gleicher Zeit entscheidet der Name. Der Start ohne Klick trägt die Zeit selbst ein.
+- **Dialog bei ausgeschaltetem Autopilot** (Q63): Beim Öffnen sind die Listen kurz leer, bis das erste Lesen fertig ist.
+- **Git-Änderungen in Agent-Worktrees** (Q64): lösen bei eingeschaltetem Autopilot weiter ein volles Lesen aus; ein Abgleich erst, wenn es spürbar wird.
+- **Letztes Ergebnis zählt** (Q65): Bringt eine Session ein Ticket nach *Check rot* doch in die Prüfspalte, wird der Lauf *in Prüfung*.
+- **„gerade“** (Q66): 60 Sekunden nach dem Abholen, geprüft alle 30 Sekunden.
+- **Clickdummy nachgezogen** (Q67): Untertitel ohne „0 von m läuft“, keine Zeit unter „In Arbeit“.
+- **Vorlagen in anderen Repos** (Q68): Schon angelegte Vorlagen bleiben unberührt; ohne Marke endet ein roter Check dort als *hängengeblieben*.
+- **Timeouts unter Last** (Q69): eigenes Ticket in `technik`, nicht hier.
+- **Aufräumen im Verlauf** (Q70): doppelt gespeicherte Ausgabe und Neulesen beim Nachtrag gehen in Ticket 15.
+- **Recherche Vertrauensabfrage** (Q71): Ticket 11 ist `ready-for-agent` und läuft jetzt.
+- **Tray** (Q72): Ticket 09 bleibt `needs-triage`.
+- **Review und Merge** (Q73): frische Review über den ganzen Branch (Spec, Integration, Standards); Merge in den Branch von PR #20 und Push durch den Nutzer.
+- **Ticket 05** (Q74): steht auf diesem Branch in der Prüfspalte; der Merge bringt Code und Ticketstand auf PR #20 zusammen.
+- **„Erneut starten“ bei unbekanntem Status** (Q75, ändert Q55): Ist der Status einer Session im Worktree oder die Session-Liste noch unbekannt, lehnt „Erneut starten“ ab, bis er bekannt ist.
+- **Ticket bleibt in der Auslöserspalte** (Q76): Hat ein Start das Ticket nicht aus der Auslöserspalte bewegt (Eintrag ins Ticket gescheitert, Ziel der Vorlage leer oder links der Auslöserspalte), zählt er als *Start gescheitert*, zu den 3 Fehlstarts und unter „Hängengeblieben“. Der Dialog übernimmt keine Vorlage mit solchem Ziel.
+- **Fehlender Worktree-Ordner** (Q77, präzisiert Q37): „Erneut starten“ legt keinen neuen Worktree an, sondern lehnt mit „Worktree fehlt“ ab.
+- **Gründe als Wort** (Q78): Jeder Grund eines gescheiterten Starts hat ein Wort im Katalog neben „Vorbereitung gescheitert“ bzw. „Start gescheitert“; unter „Ausgabe“ steht nur echte Ausgabe von Git oder Claude.
+- **Knopf vor dem ersten Lesen** (Q79, präzisiert Q20): zeigt den Schalter als Wort, „Autopilot an“ oder „Autopilot aus“.
+- **Letzte Läufe** (Q80): mit Start und Ende wie im Clickdummy.
+- **Befunde der Review** (Q81): alle P1 und P2 der Review vom 2026-12-11 behebt Ticket 16.
+- **Befehle und Dateien einer gescheiterten Vorbereitung** (Q82, präzisiert Q78): Sind die Befehle der Vorbereitung nicht zugelassen oder ließen sich Dateien nicht kopieren, stehen die Befehle bzw. Dateien als eigenes Feld unter dem Ursachenwort in „Hängengeblieben“, nicht unter „Ausgabe“.
+- **Session nach `launched`** (Q83): Taucht nach einem Start mit `launched` binnen 5 Minuten eine Session im Worktree auf, übernimmt der Autopilot sie als „automatisch“; eine spätere gilt als Session des Nutzers.
+- **Git-Prüfung scheitert** (Q84): Scheitert die Frage an Git, ob der Worktree eines Fehlstarts noch da ist, gilt er als vorhanden; das Ticket bleibt unter „Hängengeblieben“, nie zwei Worktrees für ein Ticket.
 
 ## Dialog „Autopilot“
 
@@ -82,7 +128,20 @@ Ergibt sich aus den Entscheidungen; der Clickdummy prüft die Anordnung.
 - Auslöserspalte (ab Werk „Bereit“, Q35), Features oder Epics (ab Werk alle, mit Suche und „n ausgewählt · m in Ready“), Gleichzeitigkeit (1–4).
 - Vorlage je Einstieg (`auto-ticket`, `auto-bug-ticket`), Modell, Effort, Berechtigungsmodus (ab Werk „Automatisch“).
 - Hängengeblieben (mit Ursache, Ausgabe und „Erneut starten“), In Arbeit (*braucht dich* zuerst), Als Nächstes aus der Auslöserspalte, Blockiert (zugeklappt).
+- Eine *freie* Session arbeitet nicht, sie wartet (etwa nach rotem Check, Q7): Außerhalb von Auslöser- und Prüfspalte ist ein Ticket hängengeblieben (Q13), wenn an ihm und in seinem Worktree nur freie oder beendete Sessions sind. In der Auslöserspalte hält jede nicht beendete Session das Ticket, auch eine freie: Daneben startet der Wächter nichts (Q24). „Erneut starten“ startet nicht, solange der Start des Tickets läuft oder gerade gelang, und nicht neben einer Session, die im Worktree arbeitet (*läuft*, *braucht dich*); neben einer freien schon.
 - Die letzten Läufe aus dem Verlauf.
+
+## Verlauf der Läufe (Schnittstelle)
+
+Für `dreaming-and-agentic-improvement` und den Dialog (always-on-agents/07, Q21, Q22, Q33). Nur die Struktur; wann und wie sie gelesen wird, entscheidet jener Bereich, hier läuft kein Zeitplan.
+
+- **Datei:** `autopilot-runs.json` im Benutzerdatenordner der App, nur lokal je Rechner. Ein JSON-Objekt mit einem Schlüssel je Ordner (`folderKey`: unter Windows mit `/` und in Kleinbuchstaben, sonst der Pfad, wie er ist) und dem Wert: Liste der Läufe, die ältesten zuerst, höchstens die letzten 50 (`MAX_RUNS`). Daneben steht `version`, die Fassung der App, die zuletzt schrieb.
+- **Schema:** `readAutopilotRuns` in `src/shared/autopilot/runs.ts` (Valibot); ein ungültiger Eintrag fällt weg, eine ungültige Datei oder ein ungültiger Wert gilt als leer.
+- **Felder eines Laufs:** `ticket` (Pfad relativ zum Ordner), `title` (sobald der Wächter das Ticket im Board sah), `sessionId` (nur nach gelungenem Start), `worktree` (Ordner des Worktrees, wenn es ihn gibt), `start` und `end` (ms seit 1970; `end` fehlt, solange der Lauf offen ist), `result`, bei gescheitertem Start `reason` (`UnattendedStartReason`), `output` (Ausgabe des gescheiterten Schritts, höchstens 64 000 Zeichen, das Ende; bei `worktree-failed` der Grund von Git, bei den übrigen Gründen vor dem Worktree der Grund selbst, bei `ticket-copy-failed` die fehlenden Dateien), `failure` (`FailureKind`), `launched` (`claude --bg` lief schon); `manual` bei „Erneut starten“ (Q36); `checkRedSeen` (wie viele Zeilen `**Check rot:**` das Ticket schon hatte, als der Wächter es zum ersten Mal sah; fehlt bei keiner, Q41).
+- **Ergebnisse** (`result`, Wörter in `status.autopilotRun` der Kataloge): `running` *läuft* und `needs-you` *braucht dich* sind offen; endgültig sind `in-review` *in Prüfung*, `check-red` *Check rot*, `stuck` *hängengeblieben*, `prepare-failed` *Vorbereitung gescheitert*, `start-failed` *Start gescheitert*. Ein endgültiger Lauf ändert sich nicht mehr, mit einer Ausnahme: Ein als *hängengeblieben* oder *Check rot* beendeter Lauf wird *in Prüfung* (mit neuem Ende), wenn eine spätere Lesung das Ticket in einer Prüfspalte oder geschlossen sieht, der Lauf der letzte des Tickets ist und seine Session noch gelistet und nicht beendet ist (etwa nach einer Antwort in der freien Session).
+- **Wer schreibt:** der Wächter. Bei jedem Start ein neuer Eintrag: gelungen *läuft*; gescheitert mit Ende gleich Start, `prepare-failed`, die Worktree-Gründe (`worktree-failed`, `worktree-unavailable`) und `ticket-copy-failed` (Ticket oder Spec ließ sich nicht in den Worktree legen) als *Vorbereitung gescheitert*, alle anderen als *Start gescheitert*; ohne offenes Fenster (`no-window`) kein Eintrag. Ein offener Lauf desselben Tickets endet dabei als *hängengeblieben*. Nach jeder Lesung für die offenen Läufe: Ticket in einer Prüfspalte oder geschlossen *in Prüfung* mit Ende (geschlossen zählt auch mit Prüfspalte: Zwischen zwei Lesungen kann das Ticket schon geprüft und geschlossen sein, und ohne offenes Fenster liest der Wächter nicht, Q10); sonst eine neue Zeile `**Check rot:**` unter „Comments“ *Check rot* mit Ende; sonst der Status der eigenen Session, *läuft* oder *braucht dich*; ist sie beendet oder fort, *hängengeblieben* mit Ende; ist sie frei, *hängengeblieben* mit Ende nur, wenn die Warteschlange das Ticket als hängengeblieben sieht (siehe „Dialog ‚Autopilot‘“), sonst bleibt der Lauf, wie er ist.
+- ***Check rot*** (Q41): Bei rotem Check schreibt der Orchestrator nach den Vorlagen „Automatisch umsetzen“ und „Bug automatisch beheben“ (eingebaut in beiden Sprachen und `.minimap/templates/automatisch-umsetzen.md`) unter `## Comments` eine Zeile, die mit `**Check rot:**` beginnt, darunter die Ausgabe; die Zeile ist in beiden Sprachen dieselbe (`CHECK_RED_LINE` in `src/shared/autopilot/check-red.ts`). Gelesen wird die geltende Fassung des Tickets, die der Wächter ohnehin liest (`WorkflowSnapshot.tickets`, aus dem Worktree), kein zweites Lesen. *Check rot* wird ein offener Lauf, wenn das Ticket mehr solche Zeilen hat als beim ersten Blick des Wächters (`checkRedSeen`): Eine Zeile aus einem früheren Lauf im selben Worktree (Q24, „Erneut starten“) zählt nicht. Ohne die Zeile endet ein roter Check wie bisher als *hängengeblieben*. Unter „Hängengeblieben“ heißt ein Ticket ohne Fehlstart *Check rot*, wenn sein letzter Lauf so endete.
+- **Oberfläche:** `autopilot.state` und `autopilot.changed` tragen die Läufe als `runs`, ohne `output` und `checkRedSeen`.
 
 ## Aus dem Konzept
 

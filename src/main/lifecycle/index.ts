@@ -3,7 +3,7 @@ import type { Logger } from '../ports/logger'
 
 /**
  * Ein `Disposable` für viele, das Jüngste zuerst. Wirft eines, laufen die
- * übrigen trotzdem, und der Fehler steht unter `operation` im Protokoll (technik/163).
+ * übrigen trotzdem, und der Fehler steht unter `operation` im Protokoll (architecture/89).
  */
 export function disposeAll(all: readonly Disposable[], log: Pick<Logger, 'error'>, operation = 'Abbau'): Disposable {
   return {
@@ -26,7 +26,7 @@ const releasable = <T extends object>(one: T): one is T & Disposable =>
 export type ParentScope = Pick<Scope, 'own' | 'disown'>
 
 /**
- * Das eine Besitz-Primitiv (technik/177): Was `own` bekommt, endet mit dem
+ * Das eine Besitz-Primitiv (architecture/99): Was `own` bekommt, endet mit dem
  * Bereich, das Jüngste zuerst, nur einmal, Fehler je Eintrag über `disposeAll`;
  * nach dem Ende sofort. Ein Kind (`parent`) endet mit dem Elternbereich oder vorher
  * für sich. Die Methoden sind gebunden, man darf sie weitergeben.

@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, watch, type ShallowRef } from 'vue'
+import { computed, nextTick, ref, watch, type ComputedRef, type ShallowRef } from 'vue'
 import type { VueFlowInstance } from '@xyflow/vue'
 import {
   addNode,
@@ -19,7 +19,9 @@ import {
   TEXT_NODE_SIZE,
   centeredBox,
   deleteSelection,
+  doubleClickAddsText,
   fileValueFor,
+  moveSelection,
   vaultFrom
 } from '../canvas/interaction'
 import type { createCanvasDocument } from './use-canvas-document'
@@ -27,10 +29,8 @@ import type { TextEdit } from './use-text-edit'
 
 interface CanvasEditingDeps {
   canvas: ReturnType<typeof createCanvasDocument>
-  flow: Pick<
-    VueFlowInstance,
-    'getSelectedNodes' | 'getSelectedEdges' | 'getNode' | 'addSelectedNodes' | 'screenToFlowPosition'
-  >
+  flow: Pick<VueFlowInstance, 'getNode' | 'addSelectedNodes' | 'screenToFlowPosition'>
+  selected: ComputedRef<{ nodes: string[]; edges: string[] }>
   clearSelection: () => void
   /** Die Fläche, in deren Mitte neue Knoten entstehen. */
   surface: () => HTMLElement | undefined
@@ -43,15 +43,13 @@ interface CanvasEditingDeps {
  * Felder und Stil der gewählten Knoten und Kanten, Löschen und neue Knoten
  * (Text, Gruppe, Link, Datei aus der Dateisuche).
  */
-export function useCanvasEditing({ canvas, flow, clearSelection, surface, files, edit }: CanvasEditingDeps) {
-  const selectedNodeIds = computed(() => flow.getSelectedNodes.value.map((n) => n.id))
-  const selectedEdgeIds = computed(() => flow.getSelectedEdges.value.map((e) => e.id))
+export function useCanvasEditing({ canvas, flow, selected, clearSelection, surface, files, edit }: CanvasEditingDeps) {
   const selectedNodes = computed<CanvasNode[]>(() => {
-    const ids = new Set(selectedNodeIds.value)
+    const ids = new Set(selected.value.nodes)
     return (canvas.doc.value?.nodes ?? []).filter((n) => ids.has(n.id))
   })
   const selectedEdges = computed<CanvasEdge[]>(() => {
-    const ids = new Set(selectedEdgeIds.value)
+    const ids = new Set(selected.value.edges)
     return (canvas.doc.value?.edges ?? []).filter((e) => ids.has(e.id))
   })
   const selection = computed(() => ({
@@ -162,6 +160,21 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     const id = selection.value.edges[0]
     if (id !== undefined) canvas.apply((d) => flipEdge(d, id))
   }
+  /** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
+  function onDoubleClick(event: MouseEvent): void {
+    if (!doubleClickAddsText(canvas.canEdit.value, event.target)) return
+    void addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+  }
+  /** Doppelklick auf einen Textknoten bearbeitet seinen Text. */
+  function onNodeDoubleClick({ node }: { node: { id: string; type?: string | undefined } }): void {
+    if (canvas.canEdit.value && node.type === 'text') edit.begin(node.id)
+  }
+  /** Pfeiltasten: Aufeinanderfolgende Schritte auf derselben Auswahl sind ein Schritt im Verlauf. */
+  function moveBy(dx: number, dy: number): void {
+    const chosen = selection.value
+    const undoGroup = `arrows:${[...chosen.nodes].sort().join(',')}`
+    canvas.apply((d) => moveSelection(d, chosen, dx, dy), { undoGroup })
+  }
 
   return {
     selectedNodes,
@@ -178,6 +191,9 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     onNodeStyle,
     onEdgeFields,
     onEdgeStyle,
-    onFlip
+    onFlip,
+    moveBy,
+    onDoubleClick,
+    onNodeDoubleClick
   }
 }

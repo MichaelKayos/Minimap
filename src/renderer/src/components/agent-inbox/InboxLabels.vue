@@ -39,7 +39,7 @@ function filter(label: string) {
     <h3 class="inbox-detail-heading">{{ t.inbox.view.labels }}</h3>
     <div class="assigned">
       <div v-for="item in labels" :key="item.name" class="label">
-        <button class="button quiet inbox-accent" :data-accent="item.accent" @click="filter(item.name)">
+        <button class="button quiet inbox-accent small" :data-accent="item.accent" @click="filter(item.name)">
           {{ item.name }}
         </button>
         <button
@@ -86,8 +86,6 @@ function filter(label: string) {
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: normal;
-  min-height: 26px;
-  padding: 4px 6px;
 }
 form {
   display: grid;

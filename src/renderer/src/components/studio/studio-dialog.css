@@ -1,0 +1,36 @@
+/*
+ * Die Dialoge des Studios und seines Browsers (Dev-URL, Session zuordnen, Prüftab,
+ * Elementliste, Bereich, eigene Größe; Clickdummy `.dlg`): Breite wie jeder
+ * Dialog (DESIGN.md, 528 px) und der Rand um den Inhalt zwischen Kopf und
+ * Knopfleiste. Rahmen, Kopf und Leiste: `modal-dialog` in styles/dialogs.css;
+ * Felder: `form-dialog` in styles/forms.css. Alle sechs laden die Datei,
+ * deshalb nicht `scoped`.
+ */
+.studio-dialog {
+  width: min(528px, calc(100vw - 24px));
+  overflow: auto;
+}
+
+.studio-dialog .heading-text {
+  min-width: 0;
+}
+
+.studio-dialog .fields {
+  display: grid;
+  gap: 11px;
+  padding: 14px 16px;
+}
+
+.studio-dialog .fields :is(input:not([type='checkbox'], [type='radio']), select) {
+  width: 100%;
+}
+
+.studio-dialog .failure {
+  margin: 0;
+  color: var(--red);
+  font-weight: 600;
+}
+
+.studio-dialog form > .failure {
+  padding: 0 16px 12px;
+}

@@ -5,6 +5,9 @@
  * Einstieg, der Hinweis bei verdeckten Vorlagen, was ein Ergebnis des
  * Schreibens heißt und wie viele Vorgaben angelegt wurden.
  */
+import * as v from 'valibot'
+import { agentProviderIdSchema } from '../../../shared/agent-provider'
+import { sessionModelSchema } from '../../../shared/new-session'
 import { fileProblemMessage } from '../errors/readable-error'
 import type {
   SeedEntry,
@@ -84,6 +87,26 @@ export function unknownTargetOf(
 
 /** Der Ort der Datei aus dem Feld „Speichern in“. */
 export const originOf = (value: string): TemplateFileOrigin => (value === 'repo' ? 'repo' : 'local')
+
+/** Der Wert des Anbieter-Felds für den Entwurf; leer heißt „wie App-Einstellung“. */
+export const providerValue = (draft: Pick<TemplateDraft, 'provider'>): string => draft.provider ?? ''
+
+/** Setzt den optionalen Standard-Anbieter im Entwurf; leer oder ungültig lässt ihn weg. */
+export function withProvider(draft: TemplateDraft, value: string): TemplateDraft {
+  const { provider: _old, ...rest } = draft
+  const parsed = v.safeParse(agentProviderIdSchema, value)
+  return parsed.success ? { ...rest, provider: parsed.output } : rest
+}
+
+/** Der Wert des Modell-Felds für den Entwurf; leer heißt „Standard“. */
+export const modelValue = (draft: Pick<TemplateDraft, 'model'>): string => draft.model ?? ''
+
+/** Setzt das optionale Modell im Entwurf; leer oder ungültig lässt es weg. */
+export function withModel(draft: TemplateDraft, value: string): TemplateDraft {
+  const { model: _old, ...rest } = draft
+  const parsed = v.safeParse(sessionModelSchema, value.trim())
+  return parsed.success ? { ...rest, model: parsed.output } : rest
+}
 
 interface EntryRowInfo {
   /** Diese Vorlage ist dort Standard. */

@@ -1,0 +1,3865 @@
+<!doctype html>
+<!-- Wegwerfprototyp. Wie lassen sich Anbieter und Session-Art im selben Projekt am besten vergleichen?
+     ?variant=A zeigt die Teilung, B das Raster, C die Liste. Alles lebt nur in dieser Seite. -->
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Nordlicht · Agent Providers · Minimap</title>
+<style>
+.outgoing{white-space:pre-wrap;overflow-wrap:anywhere}
+/* src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* src/renderer/src/styles/layout.css */
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}
+
+/* src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* src/renderer/src/styles/fields.css */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* src/renderer/src/styles/forms.css */
+/*
+ * Felder in Dialogen mit Formular (`form-dialog`): WorkflowDialog.vue und
+ * „Neue Session“. Ein Feld (`.field`) ist Beschriftung (`.caption`, „optional“
+ * als `small` leise dahinter), Eingabe und Hinweis (`.hint`). Unter der Klasse
+ * des Dialogs, damit die Namen nicht in andere Ansichten greifen; was ein Dialog
+ * darüber hinaus braucht, bleibt bei ihm.
+ */
+.form-dialog h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+}
+
+.form-dialog .field {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-dialog .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-dialog .caption small {
+  font-weight: 400;
+}
+
+.form-dialog .hint,
+.form-dialog small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .error {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
+.form-dialog .dialog-note {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
+.form-dialog .error-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-dialog .error-row .error {
+  flex: 1 1 16em;
+}
+
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form-dialog .toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* src/renderer/src/styles/utilities.css */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt. Die Größe setzt, wer ihn zeigt; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (testing/27).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* Abstände und Ausrichtung gemeinsamer Listen, Steuerelemente und Kopfzeilen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.message-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.inbox-detail-heading {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+/* src/renderer/src/styles/components.css */
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/*
+ * Zustände einer Zeile der Seitenleiste, die man wählt und mit der Tastatur
+ * erreicht: Sessions (SessionTreeRow.vue) und Worktrees (WorktreeMainRow.vue,
+ * WorktreeItem.vue). Gewählt heißt `.current`.
+ */
+.side-row:hover {
+  background: var(--hover);
+}
+
+.side-row.current {
+  background: var(--selected);
+}
+
+.side-row:focus {
+  outline: none;
+}
+
+.side-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .side-row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .side-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Ohne Wort daneben ist der Punkt das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
+  .side-row .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/*
+ * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
+ * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.
+ */
+.combobox-results {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.combobox-results > ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+/* src/renderer/src/styles/pages.css */
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+/* src/renderer/src/styles/dialogs.css */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+
+/* src/renderer/src/components/frame/TitleBar.vue */
+
+.title-attention {
+  font-size: var(--text-s);
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.title-bar {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--title-bar-height);
+  /*
+   * Rechts zeichnet das System die Fensterknöpfe über die Seite
+   * (`titleBarOverlay`). Ohne sie, etwa unter macOS, ist der Rand 0.
+   */
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  color: var(--muted);
+  background: var(--sidebar);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+/* Kein Bedienelement startet ein Ziehen, auch nicht im Hinweis „Projekt einrichten …“. */
+.title-bar :deep(:is(button, a, input, select, [tabindex])) {
+  -webkit-app-region: no-drag;
+}
+
+.side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-left: 6px;
+}
+
+/* Der Umschalter des Ordners folgt gleich auf die Knöpfe, ob die Seitenleiste offen ist oder nicht. */
+
+/* Unter macOS steht links die Ampel. */
+.mac .side {
+  padding-left: 80px;
+}
+
+.bar-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.bar-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+/* Zurück und Vor ohne Ziel: da, aber zurückgenommen. */
+.bar-button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: 10px 8px;
+}
+
+.right-sidebar-toggle {
+  align-self: center;
+  margin-inline-end: 8px;
+}
+
+.right-sidebar-toggle .ui-icon {
+  transform: scaleX(-1);
+}
+
+.right-sidebar-toggle[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.space {
+  flex: 1;
+  align-self: stretch;
+  min-width: 16px;
+}
+
+.main :deep(.setup-hint .button) {
+  min-height: 28px;
+  padding-block: 0;
+}
+
+/* Fenster ohne Fokus: Symbole und Text treten zurück. Die Fensterknöpfe macht das System selbst. */
+.inactive,
+.inactive :deep(.setup-hint),
+.inactive :deep(.setup-hint .button) {
+  color: var(--hidden);
+}
+
+.inactive .bar-button:hover:not(:disabled) {
+  color: var(--muted);
+}
+
+/* Schmales Fenster: Schublade statt Seitenleiste, kein Hinweis zum Einrichten. */
+@media (max-width: 760px) {
+  .main :deep(.setup-hint) {
+    display: none;
+  }
+}
+
+/* src/renderer/src/components/frame/EnvironmentStatusBar.vue */
+
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 15px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.statusbar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.workspace-context {
+  min-width: 0;
+  max-width: 35%;
+  margin-inline-start: auto;
+}
+
+.statusbar .branch {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  margin-left: 10px;
+}
+
+.statusbar .branch span {
+  min-width: 0;
+}
+
+.checkout {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.checkout [data-kind='clean'] {
+  color: var(--green);
+}
+
+.checkout [data-kind='conflicts'] {
+  color: var(--red);
+}
+
+/* Änderungen und Abstand zum Upstream in Stufen-Tönen: Gelb, Blau, Grün und Grau meinen Status (DESIGN.md). */
+.checkout [data-kind='changes'] {
+  color: var(--stage-violet);
+}
+
+.checkout [data-kind='ahead'] {
+  color: var(--stage-teal);
+}
+
+.checkout [data-kind='behind'] {
+  color: var(--stage-orchid);
+}
+
+.checkout [data-kind='operation'] {
+  color: var(--amber);
+}
+
+.inbox-paused {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.statusbar .ui-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* src/renderer/src/components/sessions/RasterTop.vue */
+/* src/renderer/src/components/sessions/SessionTile.vue */
+
+/* Rahmen, Kopf, Fläche und Fußzeile wie jede Kachel: `.tile` in styles/components.css. */
+.session.status-needs-you {
+  --frame: var(--amber-line-strong);
+  background: var(--amber-bg);
+}
+
+.session.status-running {
+  --frame: var(--frame-blue);
+}
+
+.session.status-free {
+  --frame: var(--frame-green);
+}
+
+.session.status-needs-you::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--status-color);
+  border-radius: var(--radius-l);
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+  animation: status-frame-pulse 2.8s ease-in-out infinite;
+  /* Alle Kacheln im selben Takt (PULSE_MS im Skript). */
+  animation-delay: var(--pulse-delay, 0ms);
+  animation-play-state: var(--status-motion, running);
+}
+
+/* Nur Deckkraft ändern, damit Chromium nicht das Terminal in der Kachel neu zeichnet. */
+@keyframes status-frame-pulse {
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session.status-needs-you::after {
+    animation: none;
+  }
+}
+
+.title,
+.message,
+.location {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.title span,
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.heading-actions {
+  display: flex;
+  gap: 2px;
+}
+
+/*
+ * Gesperrte ✎ und ■ sind ein Angebot, kein Zustand: wie „Verknüpfen“ erst unter
+ * der Maus oder mit dem Fokus, damit Kacheln ohne Terminal ruhig bleiben (F11).
+ * Der Grund steht im Tooltip.
+ */
+/* `.session` und `.button` davor: stärker als die Regel in RenameButton und StopButton. */
+.session .heading-actions :deep(.button[aria-disabled='true']) {
+  opacity: 0;
+}
+
+.session:hover .heading-actions :deep(.button[aria-disabled='true']),
+.session:focus-within .heading-actions :deep(.button[aria-disabled='true']) {
+  opacity: 0.48;
+}
+
+@media (hover: none) {
+  .session .heading-actions :deep(.button[aria-disabled='true']) {
+    opacity: 0.48;
+  }
+}
+
+/* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
+.title span {
+  -webkit-line-clamp: 1;
+}
+
+.message {
+  flex-shrink: 0;
+  /* Auch ohne Nachricht eine Zeile: Die Fläche darunter beginnt auf jeder Kachel gleich hoch (L3). */
+  min-height: 1lh;
+  font-size: var(--text-s);
+  -webkit-line-clamp: 2;
+}
+
+/* Mit Terminal eine Zeile, damit die Terminal-Fläche gleich groß bleibt (L3). */
+.has-live .message {
+  -webkit-line-clamp: 1;
+}
+
+/* Wartet die Session auf dich, ist die Frage eine Terminalzeile wert (Q2). */
+.has-live.status-needs-you .message {
+  -webkit-line-clamp: 2;
+}
+
+.starting-tile {
+  cursor: pointer;
+}
+
+/* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */
+.tile-meta :deep(.ticket-link),
+.tile-meta :deep(.link-offer),
+.tile-meta :deep(.link-failed) {
+  margin-left: auto;
+}
+
+/*
+ * „Verknüpfen …“ ist ein Angebot, kein Zustand: Auf der Kachel erscheint es
+ * erst unter der Maus oder mit dem Fokus, damit zwanzig Kacheln ruhig bleiben.
+ */
+.tile-meta :deep(.link-offer) {
+  opacity: 0;
+}
+
+.session:hover .tile-meta :deep(.link-offer),
+.session:focus-within .tile-meta :deep(.link-offer) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tile-meta :deep(.link-offer) {
+    opacity: 1;
+  }
+}
+
+/* Die Subagents als eine Zeile zwischen Ort und Ticket; die Namen stehen im Tooltip. */
+.tile-meta :deep(.subagents.compact) {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+.tile-meta :deep(.link-failed) {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.location {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.location svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* src/renderer/src/components/dialogs/NewSessionDialog.vue */
+
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
+.new-session-dialog {
+  width: min(640px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+.new-session-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.heading-text {
+  min-width: 0;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.move-ticket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.failure {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+.divider {
+  width: 100%;
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.reset {
+  margin-right: auto;
+}
+
+/* Aussehen der Felder: styles/fields.css. */
+textarea,
+.new-session-dialog :deep(input[type='text']) {
+  width: 100%;
+}
+
+.actions {
+  flex-wrap: wrap;
+}
+
+/* src/renderer/src/components/ui/ModalDialog.vue */
+/* src/renderer/src/components/ui/ContextMenu.vue */
+
+.context-menu {
+  position: fixed;
+  -webkit-app-region: no-drag;
+  z-index: 60;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.context-menu:focus {
+  outline: none;
+}
+
+[role='menuitem'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+[role='menuitem']:hover:not([aria-disabled='true']),
+[role='menuitem']:focus-visible,
+[role='menuitem']:focus {
+  background: var(--hover);
+  outline: none;
+}
+
+[role='menuitem'][aria-disabled='true'] {
+  color: var(--hidden);
+  cursor: default;
+}
+
+[role='menuitem'].danger:not([aria-disabled='true']) {
+  color: var(--red);
+}
+
+.separator {
+  margin: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (forced-colors: active) {
+  [role='menuitem']:focus {
+    outline: 2px solid Highlight;
+  }
+
+  [role='menuitem'][aria-disabled='true'] {
+    color: GrayText;
+  }
+}
+
+
+/* Neue Anbieteransichten und Rahmen für die Simulation */
+:root{--border:var(--field-line);--radius:var(--radius-m)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:var(--text-base)/1.5 var(--sans);background:var(--base);color:var(--text)}
+h1,h2,h3,p,pre{margin:0;overflow-wrap:anywhere}h1{font-size:var(--text-display);letter-spacing:-.6px}h2{font-size:var(--text-l);letter-spacing:-.3px}h3{font-size:var(--text-l)}p+p{margin-top:8px}strong,b,summary{font-weight:620}
+svg{width:17px;height:17px;flex:none;vertical-align:middle}
+button{font:inherit;color:inherit;background:var(--inset);padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius)}
+button,summary,select,input[type=checkbox]{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:550;line-height:1.35;padding:7px 11px;background:var(--surface);text-align:left}
+button:hover,summary:hover{background:var(--hover);color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled,select:disabled{opacity:.52;cursor:default}
+.primary{color:#17233a;background:#c3d6ff;border-color:transparent;font-weight:650}
+.primary:hover{background:#d7e4ff;color:#17233a}
+.quiet,.nav,.treeentry,.icon{background:transparent;border-color:transparent;color:var(--muted)}
+.icon{padding:6px;flex:none}.selected,.selected:hover{background:var(--selected);color:var(--text)}
+.muted,small,label,summary{color:var(--muted)}small,.tiny,kbd{font:12px/1.45 "Segoe UI",system-ui,sans-serif}
+label{display:grid;gap:6px;font-size:13px;font-weight:540}label :is(select,input,textarea){font-size:14px;font-weight:400;color:var(--text);width:100%}
+textarea{resize:vertical;min-height:84px;line-height:1.55}input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--accent);margin:0}
+.row,.line,.actions,.check,.status,.switch,.provider{display:flex;align-items:center;gap:9px}
+.line{justify-content:space-between}.actions{flex-wrap:wrap;justify-content:flex-end}.check{padding:5px 0;cursor:pointer;color:var(--text);font-weight:400}
+.wrap{flex-wrap:wrap}.grow{flex:1}.push{margin-left:auto}.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack{display:grid;gap:15px;align-content:start}.pair,.trio,.tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app{display:grid;height:100dvh;grid-template:var(--title-bar-height) minmax(0,1fr) 30px / 252px minmax(0,1fr)}
+header,footer{grid-column:1/-1;background:var(--sidebar);display:flex;align-items:center;padding:0 12px;gap:8px}
+header{border-bottom:1px solid var(--line);font-size:13px}header b{font-size:14px}header .project{margin-left:7px}
+.logo{color:var(--accent);display:inline-flex}.logo svg{width:24px;height:24px}
+.sep{height:18px;border-left:1px solid var(--border);margin:0 5px}
+footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted);justify-content:space-between;position:relative}
+footer button{padding:5px 9px}
+.switch{border:1px solid #53647d;border-radius:var(--radius-round);background:var(--hover);gap:2px;padding:0 4px;color:var(--text)}
+.switch button{border-radius:var(--radius-round);font-size:12px;color:inherit;padding:5px}
+.switch button:nth-child(2){min-width:108px;justify-content:center}
+aside{background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto;padding:12px;gap:12px}
+.tabs{display:flex;border-bottom:1px solid var(--line);gap:10px}
+.tabs button{border-radius:0;padding:6px 5px 10px}.tabs .on{color:var(--text);border-bottom:2px solid var(--accent)}
+.start{display:flex}.start button:first-child{flex:1;border-radius:7px 0 0 7px}.start button+button{border-radius:0 7px 7px 0;border-left:1px solid var(--line-strong);padding:5px 8px}
+.nav,.treeentry{width:100%;justify-content:flex-start;padding:8px;gap:10px}.nav{color:var(--text)}
+.nav small{margin-left:auto;color:var(--muted)}
+aside .selected{color:var(--text)}.treeentry{align-items:flex-start;color:var(--text);margin:1px 0}
+.treeentry>svg{margin-top:2px}.treeentry>span{display:grid;gap:4px;flex:1}
+.status{color:var(--s,var(--muted));gap:6px;font-size:12px;font-weight:530;white-space:nowrap}
+.status:before{content:"";width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}
+.ready{--s:var(--green)}.running,.external{--s:var(--blue)}.wait{--s:var(--amber)}.lost{--s:var(--red)}
+.group{border-top:1px solid var(--line);padding-top:12px}
+.filter{font-size:12px;background:transparent;border:0;padding:4px;text-align:right}
+.sidebottom{margin-top:auto}.sidebottom .nav{color:var(--muted)}
+main{overflow:auto;position:relative}section.page{padding:clamp(16px,2.4vw,36px);max-width:1450px;margin:auto}
+
+
+
+
+
+
+.provider{font-size:13px;gap:7px;color:var(--muted)}
+.provider svg,.agentmark{width:19px;height:19px;color:var(--text)}
+
+.flow{padding:20px;overflow:auto;flex:1;overflow-wrap:anywhere;line-height:1.6}
+.flow .by{font-size:13px;font-weight:640;color:var(--muted);margin-bottom:6px}
+.msg{padding-bottom:18px}.msg+.msg{border-top:1px solid var(--line);padding-top:17px}
+pre,code,.mono{font:13px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+code{background:var(--hover);padding:2px 4px;border-radius:4px}
+.term{background:var(--base);padding:18px;font:13px/1.67 var(--mono)}
+.term .prompt{background:var(--hover);padding:9px 10px;border-radius:var(--radius-s);margin:12px 0 18px}
+.term p{margin:10px 0}.term .mark{color:var(--accent);font-weight:600}
+.diff{background:var(--inset);border:1px solid var(--line);border-radius:var(--radius-m);overflow:hidden;margin:12px 0}
+.diff small{display:block;color:var(--muted);padding:8px 11px;border-bottom:1px solid var(--line)}
+.diff pre{padding:5px 10px}.del{background:var(--red-bg);color:var(--red)}.add{background:color-mix(in srgb,var(--green) 11%,var(--inset));color:var(--green)}
+.callout,.box,.warning{padding:14px;border:1px solid var(--line);border-radius:var(--radius-m);background:var(--inset);overflow-wrap:anywhere}
+.callout,.warning{background:#251f18;border-color:var(--amber-line)}.callout h3,.warning{color:var(--amber)}.callout p{margin:7px 0 13px}.callout button:first-child{color:var(--amber);border-color:#9c764c;background:#362b1e}
+.composer{border:1px solid var(--border);border-radius:var(--radius-l);margin:12px;background:var(--inset);padding:8px}
+.composer textarea{border:0;background:transparent;min-height:48px;display:block;padding:5px;width:100%;font-size:14px;resize:none}
+.composer .icon{border:1px solid var(--border)}.composer .line{margin:4px}
+.composer:focus-within{border-color:var(--accent)}
+
+
+.tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:15px}
+.result{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:13px;align-content:start}
+
+
+
+
+
+
+
+.panes .bar .title:focus-visible{outline-offset:-2px}
+#dialogTitle:focus{outline:none}
+
+
+dialog{background:var(--surface);color:var(--text);width:min(552px,96vw);max-width:none;max-height:92dvh;border:1px solid #45536b;border-radius:12px;padding:0;overflow:auto}
+dialog.wide{width:min(760px,96vw)}
+dialog::backdrop{background:#090d14b8}
+.head,.foot{position:sticky;z-index:2;background:var(--surface);display:flex;align-items:center;gap:8px;padding:15px 20px}
+.head{top:0;border-bottom:1px solid var(--line);justify-content:space-between}.foot{bottom:0;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap}
+.body{padding:20px;display:grid;gap:16px}
+.segment{display:flex;background:var(--inset);padding:3px;border:1px solid var(--border);border-radius:var(--radius-m)}
+.segment button{flex:1;padding:5px 8px}
+details>summary{cursor:pointer;padding:7px 3px;font-size:13px}details[open] summary{margin-bottom:7px}
+dl{margin:0;display:grid;grid-template-columns:1fr 1.4fr;gap:9px}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.menuitem{display:flex;justify-content:flex-start;width:100%;padding:12px;gap:12px}
+.menuitem b{display:block;color:var(--text);font-size:14px}.menuitem small{display:block;margin-top:3px}
+.body .menuitem{border-bottom:1px solid var(--line);border-radius:0}
+#note{position:fixed;bottom:54px;left:50%;transform:translateX(-50%);background:var(--selected);border:1px solid var(--border);padding:10px 16px;border-radius:var(--radius-m);max-width:90vw}
+#note:empty{display:none}
+@media(min-width:1450px){.flow{padding:26px}}
+@media(max-width:1140px){#app{grid-template-columns:218px minmax(0,1fr)}.flow{padding:13px}.tabs{gap:1px}.hide-mid{display:none}}
+@media(max-width:980px){#app{grid-template-columns:0 1fr}aside{display:none}aside.show{position:fixed;top:var(--title-bar-height);bottom:30px;left:0;display:flex;width:250px;z-index:3;border-right:1px solid var(--border)}}
+@media(min-width:981px){#app.folded{grid-template-columns:0 1fr}#app.folded aside{display:none}}
+@media(max-width:750px){.smallhide{display:none}.pair,.trio{grid-template-columns:1fr}.body{padding:14px}.head,.foot{padding:12px}header,footer{padding:0 7px;gap:4px}.switch button:nth-child(2){min-width:76px}.switch button{padding:4px}footer button{padding:5px}.actions{gap:5px}.start-mobile{display:inline-flex}dl{font-size:13px}}
+
+dialog.panel{inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:min(410px,100vw);border-radius:0}
+
+
+.body .segment button{white-space:normal}.panel .line{flex-wrap:wrap}
+.term .row{flex-wrap:wrap}
+.result h3{overflow-wrap:anywhere}
+.page>header{background:var(--base);border:0}.page>.body{padding:10px var(--page-inline) 24px}
+:root section.page{padding:0}.page>header .title-row{width:100%}
+.sidebottom .nav{font-weight:500}.menuitem>span{display:block}
+h3.cut{overflow:hidden;text-overflow:ellipsis}
+#app>header .icon{min-height:28px}
+dialog .body .actions{padding:0;border:0}
+.modal-dialog:not(.panel){max-height:92dvh}
+dialog .body{font-size:14px}
+@media(min-width:751px){footer .switch{position:absolute;left:50%;transform:translateX(-50%)}}
+@media(max-width:750px){}
+main{grid-column:2;grid-row:2}
+aside{grid-column:1;grid-row:2}
+.treeentry{padding-block:5px}.sidebottom{padding-top:6px}
+aside .group:not(.sidebottom){overflow-y:auto;min-height:110px;flex:1}
+aside>.tabs,aside>.start,aside>.sidebottom{flex:none}
+.filter{appearance:auto;color:var(--muted)}
+.pending{margin:0 12px 12px;flex:none}
+.pending .line{flex-wrap:wrap}
+.pending p{margin:0}
+.flow .msg:last-child{padding-bottom:0}
+
+.foot{flex-shrink:0}
+dialog[open].new-session-dialog{overflow:auto}
+dialog[open].new-session-dialog .fields{flex-shrink:0}
+.dialog-heading h1{font-size:var(--text-l)}
+#app>header,#app>footer{flex-wrap:nowrap}
+
+@media(max-width:750px){.page .actions{flex-wrap:wrap}}
+
+@media(min-height:840px){.treeentry{padding-block:4px}aside{gap:9px}}
+@media(max-width:750px){dialog .trio{grid-template-columns:repeat(3,minmax(0,1fr))}dialog .pair{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){dialog .trio,dialog .pair{grid-template-columns:1fr}#app>header>.logo{display:none}.page .title-row{gap:8px}}
+
+/* Workspace. Originalregeln aus main ffd9aec9, auf den Arbeitsbereich begrenzt. */
+@scope (.panes) {
+/* src/renderer/src/components/frame/LayoutPane.vue */
+
+.field {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--base);
+}
+
+/* Das aktive Feld: ein Rahmen, dazu die hervorgehobene Kopfzeile (Plan „Kopfzeile eines Feldes“). */
+.field.active {
+  outline: 1px solid var(--line-accent);
+  outline-offset: -1px;
+}
+
+.field.detail {
+  inset: 0;
+}
+
+/* Nicht `display: none`: Das Terminal behält seine Größe und seinen Platz. */
+.field.covered {
+  visibility: hidden;
+}
+
+.field.maximized {
+  z-index: 1;
+}
+
+.field > :deep(*:not(.drop-zones)) {
+  flex: 1;
+  min-height: 0;
+}
+
+/* src/renderer/src/components/frame/SplitDivider.vue */
+
+.divider {
+  position: absolute;
+  z-index: 15;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.divider.vertical {
+  cursor: col-resize;
+}
+
+/* Eine feine Linie in der Mitte, beim Überfahren, Ziehen und mit Fokus deutlicher. */
+.divider::after {
+  content: '';
+  position: absolute;
+  background: var(--line);
+}
+
+.horizontal::after {
+  inset: 0;
+  top: 50%;
+  height: var(--divider-line, 1px);
+  transform: translateY(-50%);
+}
+
+.vertical::after {
+  inset: 0;
+  left: 50%;
+  width: var(--divider-line, 1px);
+  transform: translateX(-50%);
+}
+
+.divider:hover,
+.divider:focus-visible,
+.moving {
+  --divider-line: 2px;
+}
+
+.divider:hover::after,
+.divider:focus-visible::after,
+.moving::after {
+  background: var(--accent);
+}
+
+.divider:focus-visible {
+  outline: none;
+}
+
+.divider-shield {
+  position: fixed;
+  -webkit-app-region: no-drag;
+  inset: 0;
+  z-index: 70;
+  cursor: row-resize;
+}
+
+.divider-shield.vertical {
+  cursor: col-resize;
+}
+
+/* src/renderer/src/components/sessions/SessionHeader.vue */
+
+/* Die Vorschau im Raster nutzt für die Terminalgröße denselben Platzbedarf. */
+.bar {
+  box-sizing: border-box;
+  flex: 0 0 var(--header-height);
+  min-width: 0;
+  padding-inline: var(--reading-inline, 12px);
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+  container-type: inline-size;
+}
+
+.bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+.bar-content {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.identity,
+.title,
+.title bdi {
+  min-width: 0;
+}
+
+/* Die Zeile läuft nie unter die Knöpfe. */
+.identity {
+  overflow: hidden;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  line-height: 1.3;
+}
+
+.facts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.facts > * {
+  flex: none;
+}
+
+/* Wird es eng, kürzt der Worktree, damit das Ticket sichtbar bleibt. */
+.facts > .session-worktree {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ohne Statuswort beginnt die Zeile mit der nächsten Angabe, ohne „·“ davor. */
+.status-word.empty {
+  display: none;
+}
+
+.status-word.empty + .fact::before {
+  content: none;
+}
+
+/* Derselbe Punkt wie auf der Kachel (app-rahmen/21, F4). */
+.status-word::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  vertical-align: 1px;
+}
+
+.fact::before {
+  margin-inline-end: 6px;
+  color: var(--muted);
+  content: '·';
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
+.actions .stop:hover:not(:disabled) {
+  color: var(--red);
+}
+
+.actions :deep(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 3px 7px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+/* Wie im Clickdummy: Der Branch fällt zuerst weg. */
+@container (max-width: 520px) {
+  .facts .session-worktree :deep(.worktree-branch) {
+    display: none;
+  }
+}
+
+/*
+ * Schmale Felder: Model, Ort, Subagents und der Name des Worktrees fallen weg;
+ * Statuswort, Zustand des Worktrees und Ticket bleiben immer.
+ */
+@container (max-width: 390px) {
+  .bar-content {
+    gap: 6px;
+  }
+  .facts {
+    overflow: hidden;
+  }
+  .facts .fact:not(.session-worktree),
+  .facts .session-worktree.stateless,
+  .facts .session-worktree :deep(.worktree) {
+    display: none;
+  }
+  .facts .session-worktree :deep(.worktree-state)::before {
+    content: none;
+  }
+}
+
+/* Noch schmaler: Das Raster-Popup steht nur noch im ⋯-Menü (Vorschlag aus dem Clickdummy). */
+@container (max-width: 330px) {
+  .actions :deep(.split-session),
+  .actions :deep(.maximize-pane) {
+    display: none;
+  }
+  .title {
+    font-size: var(--text-m);
+  }
+}
+
+@container (max-width: 245px) {
+  .bar-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    align-content: center;
+  }
+  .identity {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .title {
+    flex: 1;
+    font-size: var(--text-m);
+  }
+  .facts {
+    margin: 0;
+  }
+  .actions {
+    max-width: 100%;
+    padding: 2px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .actions :deep(.button) {
+    flex-shrink: 0;
+    min-height: 24px;
+  }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-word::before {
+    border: 1px solid CanvasText;
+  }
+}
+
+
+}
+/* Die Anordnung der Felder ersetzt die Positionen aus LayoutArea. */
+.desk{height:100%;padding:0;--header-height:62px}
+.desk .panes{position:relative;display:grid;grid-template-columns:var(--left,50%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;gap:0;overflow:hidden}
+.desk .panes.single{grid-template-columns:minmax(0,1fr)}
+.panes .field{position:relative;border:0;border-radius:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--base)}
+.panes .field.active{outline:1px solid var(--line-accent);outline-offset:-1px}
+.panes .divider{margin:0;border:0}
+.panes .divider.vertical{left:var(--left,50%);width:10px;inset-block:0;transform:translateX(-50%)}
+.panes .bar{flex:0 0 var(--header-height);padding-inline:12px}
+.panes .bar .title{border:0;background:transparent;padding:0;justify-content:start;color:inherit;width:100%;line-height:1.35}
+.panes .bar .title:hover{color:var(--accent)}
+.panes .bar .title svg{width:16px;height:16px}
+.panes .bar .status-word{color:var(--s)}
+.panes .bar .actions{flex-wrap:nowrap;gap:2px}
+.panes .bar .actions button{height:30px;width:30px;padding:5px}
+.panes .bar .identity{flex:1}
+.panes .flow{scrollbar-gutter:stable}
+.panes .bar .facts .provider-name{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.panes .bar .facts .status-word,.panes .bar .facts .fact.kind{display:inline}
+@container(max-width:400px){.bar .actions .optional{display:none}.bar .facts .fact.ticket{display:none}.bar .title{font-size:var(--text-m)}}
+@container(max-width:285px){.bar .facts .provider-name{display:none}}
+@media(max-width:640px){
+ .desk .panes:not(.single){grid-template-columns:minmax(0,1fr);grid-template-rows:var(--left,50%) minmax(0,1fr)}
+  .desk .panes .divider.horizontal{width:auto;inset-inline:0;top:var(--left,50%);height:10px;transform:translateY(-50%)}
+ .panes .composer{margin:5px}.panes .composer textarea{height:36px;min-height:32px}
+ .panes .pending{padding:7px;margin:6px}
+}
+
+/* Die Begrenzung auf die Szene ersetzt die Kapselung der Vue-Komponenten. */
+@scope (main:has(.overview)) {
+/* src/renderer/src/components/sessions/SessionOverview.vue */
+
+.overview {
+  --overview-padding: var(--page-inline);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  /* Kommt oder geht die Scrollleiste, etwa mit einem Filter, bleibt das Raster stehen (F27). */
+  scrollbar-gutter: stable;
+}
+
+.overview.hidden {
+  --status-motion: paused;
+  visibility: hidden;
+}
+
+/* Breite und Abstände teilt das Raster mit dem Kopf (OverviewTop.vue). */
+.raster {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+}
+
+/* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
+.raster > .filtered-out {
+  display: none;
+}
+
+/*
+ * So viele Spalten, wie Platz ist (U6). 428 px: Mit dem Maßstab 0,64 der
+ * Vorschau (TerminalPane.vue) zeigt eine Kachel 80 Spalten des Terminals
+ * (80 × 7,62 px × 0,64 + Ränder), und bei 1200 × 800 bleiben es zwei Spalten.
+ */
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
+  /* Alle Zeilen so hoch wie die höchste Kachel: Die Karte „Neue Session“ gibt die erste vor, die anderen folgen. */
+  grid-auto-rows: minmax(240px, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding-bottom: 36px;
+}
+
+/* Noch keine Sessions: eine Spalte, die Karte so breit wie eine Kachel und nur so hoch wie nötig, der Hinweis darunter. */
+.raster.empty {
+  grid-template-columns: minmax(0, 428px);
+  grid-auto-rows: auto;
+}
+
+.raster.table-mode {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.filter-empty {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin: 0;
+  color: var(--muted);
+}
+
+@container (max-width: 560px) {
+  .overview {
+    --overview-padding: 14px;
+  }
+  .raster {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+}
+
+/* src/renderer/src/components/sessions/OverviewTop.vue */
+
+.overview-title {
+  margin-bottom: 14px;
+}
+
+.overview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.overview-controls :deep(.counts) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.view-switch {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--inset);
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-switch button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.view-switch button[aria-pressed='true'] {
+  border-color: var(--line-accent);
+  background: var(--selected);
+  color: var(--text);
+}
+
+@container (max-width: 480px) {
+  .view-switch {
+    margin-inline-start: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .view-switch button[aria-pressed='true'] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+}
+
+.workspace-split {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.workspace-split .open-layout {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.workspace-options {
+  width: 34px;
+  justify-content: center;
+  margin-inline-start: -1px;
+  padding-inline: 5px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.workspace-options .ui-icon {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+}
+
+.workspace-options[aria-expanded='true'] {
+  background: var(--accent-bg);
+}
+
+.mini-layout {
+  flex: none;
+  width: 22px;
+  height: 15px;
+}
+
+.mini-layout rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.mini-layout rect.on {
+  fill: var(--accent);
+  fill-opacity: 0.45;
+  stroke: var(--accent);
+}
+
+/* src/renderer/src/components/sessions/StatusCounts.vue */
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 17px;
+  margin: 0 0 20px;
+  padding: 0 0 17px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* „Alle zeigen“: hinter den Zählern, ohne Punkt, im Ton des Texts. */
+.show-all .count-filter {
+  color: var(--text);
+}
+
+.counts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* src/renderer/src/components/sessions/overview-top.css */
+/* Titelzeile über dem Raster: im ganzen Raster (OverviewTop.vue) und in der Ansicht eines Worktrees (WorktreeTop.vue). Den Abstand darunter setzt jede selbst. */
+.overview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.overview-title h1 {
+  font-weight: 690;
+}
+
+.list-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* src/renderer/src/components/sessions/overview-table.css */
+.table-wrap {
+  container-type: inline-size;
+  margin: 0 var(--overview-padding) 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.overview-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.terminal-table caption {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 650;
+  font-size: var(--text-m);
+  text-align: start;
+}
+
+.terminal-table .state {
+  overflow-wrap: anywhere;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+thead th {
+  color: var(--muted);
+  background: var(--inset);
+  font-size: var(--text-s);
+  font-weight: 600;
+  text-align: start;
+}
+
+thead th:first-child {
+  border-start-start-radius: var(--radius-m);
+}
+thead th:last-child {
+  border-start-end-radius: var(--radius-m);
+}
+
+tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+tbody tr:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+
+th[scope='row'] {
+  font-weight: 400;
+  text-align: start;
+}
+.state {
+  width: 9rem;
+}
+.context {
+  width: 10rem;
+}
+.activity {
+  width: 9rem;
+}
+.actions {
+  width: 3.25rem;
+}
+.has-terminals .actions {
+  width: 5rem;
+}
+.has-ended-terminal .actions {
+  width: 6.75rem;
+}
+
+.activity {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-title {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  text-align: start;
+}
+
+button.row-title {
+  cursor: pointer;
+}
+button.row-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.secondary {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.row-meta:not(:empty) {
+  margin-top: 3px;
+}
+
+.message {
+  flex: 1 1 14ch;
+  min-width: 0;
+}
+
+.compact-facts {
+  display: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.context-value {
+  display: block;
+}
+.narrow-context,
+.narrow-activity {
+  display: none;
+}
+
+.status-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.status-word.failed {
+  --status-color: var(--red);
+  color: var(--red);
+}
+
+.row-actions,
+td.actions {
+  text-align: end;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@container (max-width: 820px) {
+  .context {
+    display: none;
+  }
+  .compact-facts {
+    display: flex;
+  }
+  .compact-facts:empty {
+    display: none;
+  }
+  .narrow-context {
+    display: block;
+  }
+  .state,
+  .activity {
+    width: 7.5rem;
+  }
+}
+
+@container (max-width: 500px) {
+  th,
+  td {
+    padding-inline: 8px;
+  }
+  .activity {
+    display: none;
+  }
+  .narrow-activity {
+    display: block;
+  }
+  .state {
+    width: 7rem;
+  }
+  .actions {
+    width: 2.75rem;
+  }
+  .has-terminals .actions {
+    width: 4.5rem;
+  }
+  .has-ended-terminal .actions {
+    width: 6.25rem;
+  }
+}
+
+/* src/renderer/src/components/sessions/NewSessionCard.vue */
+
+/* Grundform in styles/components.css; hier die Knopfzeile darunter. */
+.new-card {
+  gap: 7px;
+  /* Die Knopfzeile hält Abstand zum Rand, auch wenn die schmale Kachel knapp wird. */
+  padding-bottom: 16px;
+}
+
+.new-card.compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  min-height: 0;
+  gap: 8px 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.compact .new-session {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 34px;
+  gap: 7px;
+  padding: 6px 11px;
+  color: var(--on-primary);
+  background: var(--primary-fill);
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+}
+
+.compact .new-session:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
+.compact .new-session::after {
+  content: none;
+}
+
+.compact .new-session:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.compact .new-icon {
+  width: 16px;
+  height: 16px;
+  background: transparent;
+  color: inherit;
+}
+
+.compact .quick-choices,
+.compact .claude-unavailable,
+.compact .claude-pending {
+  color: inherit;
+}
+
+.compact .new-actions {
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.quick-choices {
+  max-width: 100%;
+  color: var(--muted);
+  font: 400 var(--text-s) var(--mono);
+}
+
+.new-actions {
+  /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: -2px;
+}
+
+/* Über der Fläche von „Neue Session“ (::after), mittig unter dem Knopf; ein Klick schaltet nur. */
+.new-worktree {
+  position: relative;
+  margin: -14px 0 4px;
+}
+
+.compact .new-worktree {
+  margin: 0;
+}
+
+.new-options,
+.new-actions :deep(.arrow) {
+  min-height: 26px;
+  font-size: var(--text-s);
+}
+
+.new-options {
+  padding: 3px 10px;
+}
+
+.new-terminal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.new-terminal :deep(svg) {
+  width: 13px;
+  height: 13px;
+}
+
+.claude-pending {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.claude-unavailable {
+  color: var(--red);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+
+/* src/renderer/src/sessions/status.css */
+/*
+ * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
+ * `status-<status>` bekommt seine Farbe in `--status-color`.
+ */
+.status-needs-you {
+  --status-color: var(--amber);
+}
+
+.status-free {
+  --status-color: var(--green);
+}
+
+.status-running {
+  --status-color: var(--blue);
+}
+
+.status-ended {
+  --status-color: var(--muted);
+}
+
+/* Der Punkt in der Farbe des Status, immer neben dem Wort. */
+.status-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-round);
+  background: var(--status-color, var(--muted));
+}
+
+/*
+ * Der Punkt einer laufenden Session pulsiert, alle im selben Takt (`pulse-sync.ts`).
+ * Nur Deckkraft, damit Chromium nichts neu anordnet.
+ */
+.status-running .status-dot,
+.status-dot.status-running {
+  animation: status-dot-pulse 2.8s ease-in-out infinite;
+  animation-play-state: var(--status-motion, running);
+}
+
+@keyframes status-dot-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-running .status-dot,
+  .status-dot.status-running {
+    animation: none;
+  }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-dot {
+    border: 1px solid CanvasText;
+  }
+}
+
+.status-word {
+  color: var(--status-color, inherit);
+  font-weight: 600;
+}
+
+/* Subagents bekommen keine Rahmenfarbe, nur ihr Status-Wort eine Farbe. */
+.subagent-running {
+  color: var(--blue);
+}
+
+.subagent-finished {
+  /* Gedämpft: Grün heißt „frei“ und gehört der Session (app-rahmen/21, F6). */
+  color: var(--muted);
+}
+
+.subagent-unknown {
+  font-style: italic;
+}
+
+/*
+ * Die Stufen-Töne der Spalten im Workflow-Board. Ein Element mit der Klasse
+ * `stage-<ton>` bekommt seinen Ton in `--stage-color`. Kein Status: dafür gibt
+ * es die Klassen oben.
+ */
+.stage-slate {
+  --stage-color: var(--stage-slate);
+}
+
+.stage-violet {
+  --stage-color: var(--stage-violet);
+}
+
+.stage-teal {
+  --stage-color: var(--stage-teal);
+}
+
+.stage-orchid {
+  --stage-color: var(--stage-orchid);
+}
+
+.stage-moss {
+  --stage-color: var(--stage-moss);
+}
+
+.stage-stone {
+  --stage-color: var(--stage-stone);
+}
+
+}
+@scope (.tile) {
+/* src/renderer/src/components/sessions/TileFacts.vue */
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: baseline;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Mit Worktree eine Spalte mehr, direkt nach dem Status; ohne bleibt die Zeile wie zuvor. */
+.facts.with-worktree {
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+.status-word {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.status-word::before {
+  /* Im Flex ohne Wirkung; mit Worktree (inline, unten) braucht der Punkt sie für seine Größe. */
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+/* Ohne Statuswort auch kein Punkt, mit und ohne Worktree: Die Farbe steht nie allein. */
+.status-word.empty::before {
+  display: none;
+}
+
+/*
+ * Mit Worktree inline statt Flex: So teilt das Statuswort die Grundlinie mit
+ * dem Namen des Worktrees. Ein Flex-Element mit dem Punkt als erstem Kind nähme
+ * dessen Unterkante als Grundlinie, dann stünde es tiefer. Ohne Worktree bricht
+ * das Statuswort um wie zuvor.
+ */
+.with-worktree .status-word {
+  display: inline;
+  white-space: nowrap;
+}
+
+.with-worktree .status-word::before {
+  margin-inline-end: 5px;
+  vertical-align: 1px;
+}
+
+time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Model und Zeit sind zwei Angaben, nicht eine (F13). */
+.model:not(:empty) + time::before {
+  margin-inline-end: 8px;
+  content: '·';
+}
+
+.model {
+  max-width: 100%;
+  text-align: right;
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-word::before {
+    border: 1px solid CanvasText;
+  }
+}
+
+
+}
+@scope (main:has(.session-list)) {
+/* src/renderer/src/components/sessions/SessionListPage.vue */
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Dieselbe Kante wie „Sessions“ im Raster (app-rahmen/21, F17). */
+  --list-padding: var(--page-inline);
+}
+
+header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top-back) var(--list-padding) 0;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 17px var(--list-padding);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.notice {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+li {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* src/renderer/src/components/sessions/session-list-title.css */
+/* Der Knopf `.title` je Eintrag in „Archiv“ und „Beendet“: gleiche Schrift, Farbe und Fläche; Maße und Abstand setzt jede Liste selbst. */
+.archive .title,
+.ended .title {
+  font: inherit;
+  font-weight: 630;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+
+/* src/renderer/src/components/sessions/ArchiveList.vue */
+
+.title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  /* Ohne seitlichen Abstand: Der Text steht an der Kante der Überschrift (F18). */
+  padding: 8px 0;
+}
+
+.row-arrow {
+  color: var(--muted);
+}
+
+.title:hover .row-arrow {
+  color: var(--accent);
+}
+
+
+}
+/* Anbieter, Bedienart und Vorgänge in Nordlicht */
+#app{grid-template-rows:var(--title-bar-height) minmax(0,1fr) 30px}
+#app>footer{padding:0 15px}
+footer .switch{border:0;background:transparent}
+footer .switch button,footer button{height:26px;padding:3px 6px}
+footer .switch button:nth-child(2){min-width:0}
+main{container-type:inline-size}
+.overview,.session-list{height:100%}
+.overview .overview-controls .counts{padding:0;margin:0;border:0}
+.overview .view-switch button{font-size:var(--text-s);font-weight:600;height:28px}
+.overview .count-filter{min-height:28px}
+.overview .count-filter .status-word{color:var(--status-color)}
+.overview .new-card.compact{gap:10px}
+.overview .new-card.compact .new-session{border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.overview .new-card.compact .new-session:hover{background:var(--hover)}
+.overview .new-card.compact .quick-choices{color:var(--muted)}
+.overview .session .open-session{line-height:1.3;font:inherit;display:block;padding:0;color:inherit;background:transparent;text-align:left;width:100%;border:0}
+.overview .session .title span{-webkit-line-clamp:2}
+.overview .session:focus-within .title span{-webkit-line-clamp:unset}
+.overview .session .tile-meta{margin-top:auto;justify-content:space-between;color:var(--muted);font-size:var(--text-s)}
+.overview .session .heading-actions .icon{min-height:28px}
+.overview .tile .provider,.overview-table .provider{font-size:var(--text-s)}
+.overview .session .live{display:grid;align-content:center;padding:10px 12px;font:var(--text-s)/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.overview .session .chat-preview{display:grid;align-content:start;gap:6px;padding:6px 0;font-size:var(--text-m)}
+.overview .session .chat-preview p{display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;white-space:pre-line}
+.overview .session .live span{display:-webkit-box;overflow:hidden;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.overview .session .status-unknown{color:var(--muted)}
+.overview .session .title{letter-spacing:normal}
+.overview-table .row-title{overflow-wrap:anywhere}
+.overview-table :is(th,td).actions{display:table-cell}
+.overview-table .context{width:12rem}
+@container (max-width:820px){.overview-table .context{display:none}}
+.overview .session .title .open-session::after{content:'';position:absolute;inset:0}
+.overview .session .heading-actions{position:relative}
+.overview .filter-row,.session-list .filter-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.session-list header{background:var(--base);border:0}
+.session-list .title .row-arrow{flex:none}
+.session-list .title .provider{margin-top:4px}
+.session-list .body{display:block}
+.ticket-stack{display:grid;gap:6px;grid-template-rows:repeat(2,34px)}
+.ticket-stack button{justify-content:start;padding-inline:0}
+.ticket-stack .status{margin-left:auto}
+.ticket-children{height:260px;overflow:auto}
+.sidebottom .nav{min-height:32px}
+#matches .result-group{font-weight:650;font-size:var(--text-s);margin:10px 0 3px;color:var(--muted)}
+#matches .menuitem b{overflow-wrap:anywhere}
+#matches .menuitem{padding:8px 6px}
+.treeentry .cut{display:block}
+.treeentry .line{gap:4px}
+div.start button+button{background:var(--surface);color:var(--text);border-color:var(--line-strong)}
+#app:has(+dialog[open]) .primary{background:var(--surface);border-color:var(--line);color:var(--muted)}
+@media(max-width:750px){#app>footer{padding:0 6px}.overview .new-card.compact .new-session{max-width:100%}.session-list .filter-row{gap:5px}}
+
+#app>header button,footer button{border:0}
+#app>header .icon{min-height:28px}
+#app>footer .switch{display:none}
+#app>footer .quiet{color:var(--muted)}
+main>.overview .new-session{line-height:1.4}
+.result .ticket-stack .quiet{max-width:100%}
+#app:not(.folded) .compact-start{display:none}
+@media(max-width:980px){#app:not(.folded) .compact-start{display:inline-flex}}
+.overview .raster .title .open-session{overflow-wrap:anywhere;white-space:normal}
+.desk .bar.active-pane{box-shadow:none;background:var(--accent-bg);border-top:2px solid var(--accent)}
+.sidebottom .nav{padding:5px 8px}
+.treeentry .status{color:var(--s,var(--muted))}
+.filter{background:transparent;appearance:auto;padding:2px 4px;min-height:26px}
+.field-note{font-size:var(--text-s);color:var(--muted)}
+#matches .result-group{padding-inline:6px}
+</style>
+<body><div id="app"></div><dialog id="dialog"></dialog><div role="status" id="note"></div>
+<script>
+'use strict'
+
+// Symbole aus dem nativen Clickdummy, ergänzt um die Anbieterauswahl.
+const symbols = {
+      minimap: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h7"/>',
+      folder: '<path d="M3 19V5h6l2 3h10v11z"/>',
+      file: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6m-6 4h6"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      arrow: '<path d="m10 5-7 7 7 7M3 12h18"/>',
+      close: '<path d="m6 6 12 12M6 18 18 6"/>',
+      settings: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--sidebar)"/><circle cx="16" cy="12" r="2" fill="var(--sidebar)"/><circle cx="10" cy="18" r="2" fill="var(--sidebar)"/>',
+      split: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>',
+      chevron: '<path d="m7 10 5 5 5-5"/>',
+      stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+      terminal: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
+      send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+      menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+      forward: '<path d="m14 5 7 7-7 7M21 12H3"/>',
+      search: '<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/>',
+      collapse: '<path d="M8 5h11v11M5 8h11v11H5zM8 13h5"/>',
+      clock: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
+      archive: '<path d="M4 5h16v4H4zM6 9v10h12V9m-8 4h4"/>',
+      branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-4h5a7 7 0 0 0 7-5"/>',
+      check: '<path d="m5 12 4 4L19 6"/>',
+      reply: '<path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/>',
+      copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5H6a2 2 0 0 0-2 2v10"/>'
+    };
+    const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name]}</svg>`;
+    const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+
+
+Object.assign(symbols,{
+ codex:'<path d="M12 2 21 7v10l-9 5-9-5V7zM8 9l3 3-3 3m5 0h3"/>',
+ claude:Array.from({length:12},(_,i)=>`<path d="M12 3v9" stroke-width="2.2" transform="rotate(${i*30} 12 12)"/>`).join(''),
+ grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+ board:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/>',
+ chat:'<path d="M5 4h14q2 0 2 2v10q0 2-2 2h-9l-6 4V6q0-2 1-2Z M8 9h9m-9 4h5"/>',
+ next:'<path d="m9 6 6 6-6 6"/>',prev:'<path d="m15 6-6 6 6 6"/>',
+ more:'<path stroke-width="3.3" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',
+ disk:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/>',
+ hand:'<path d="M4 17v-2a6 6 0 0 1 6-6h10m-5-5 5 5-5 5"/>',
+ logo:'<rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18m0-10h13"/>'
+})
+const $=q=>document.querySelector(q),app=$('#app'),modal=$('#dialog'),e=escape,I=icon
+const S={lang:new URLSearchParams(location.search).get('lang')==='en'?'en':'de',v:new URLSearchParams(location.search).get('variant')||'A'}
+const t=(de,en)=>S.lang==='en'?en:de
+const providers={claude:'Claude Code',codex:'Codex'}
+const kinds=()=>({terminal:'Terminal',chat:'Chat'})
+const words=()=>({ready:t('Frei','Ready'),wait:t('Braucht dich','Needs you'),running:t('Läuft','Running'),lost:t('Unbekannt','Unknown'),ended:t('Beendet','Ended'),external:t('Läuft · Extern','Running · External'),released:t('Zugriff frei','Control released')})
+function reset(dataset='small'){
+ const seed=[
+ ['codex','chat','wait','Anmeldung prüfen','Review sign-in','42','auth/login','Vor dem Schreiben steht eine Freigabe aus.','Waiting for permission to edit.'],
+ ['claude','terminal','ready','Sitzung erneuern','Refresh session','42','auth/login','Abgelaufene Tokens werden einmal erneuert.','Expired tokens refresh once.'],
+ ['codex','terminal','running','Tests für den Import','Import tests','58','import/csv','Vier Grenzfälle laufen noch.','Four edge cases still running.'],
+ ['claude','terminal','external','Suche beschleunigen','Speed up search','61','main','Index wird neu aufgebaut.','Rebuilding the index.'],
+ ['codex','chat','ready','Changelog kürzen','Trim changelog','','main','Entwurf für Version 1.8 liegt vor.','Version 1.8 draft is ready.'],
+ ['codex','terminal','lost','Konfiguration prüfen','Inspect configuration','','main','Besitz nicht bestätigt.','Ownership unconfirmed.'],
+ ['claude','terminal','ended','Navigation aktualisieren','Update navigation','37','ui/nav','Alle Prüfungen bestanden.','All checks passed.']]
+ let items=seed.map(([p,k,status,de,en,issue,branch,a,b],i)=>({id:i,p,k,status,de,en,issue,branch,a,b,log:[],model:'',account:p==='claude'?'Nordlicht':'Personal',archived:false}))
+ if(dataset==='stress')for(let i=7;i<55;i++)items.push({...items[i%5],id:i,issue:i===7?'?':i<20?'84':'',de:`${i} · Barrierefreie Navigation durch alle geöffneten Arbeitsordner und verknüpften Sessions`,en:`${i} · Accessible navigation across all open worktrees and linked sessions`,log:[]})
+ if(dataset==='archive')items.forEach(x=>x.archived=true)
+ if(dataset==='empty')items=[]
+ const v=['A','B','C'].includes(S.v)?S.v:'A'
+ Object.assign(S,{items,dataset,ended:false,drafts:{},draftKey:'',locationKey:'',restore:false,loss:false,ratio:50,reviewId:-1,saved:null,focus:0,opened:items.length?[0,1]:[],view:dataset==='small'?v:'B',v,tab:'work',provider:'all',filter:'all',query:'',mode:'',panel:false,nav:false,folded:false,logs:[],draft:{},settings:{def:'claude',kind:'terminal',remember:false,cache:'demand',path:'C:\\Tools\\codex.exe',active:true},account:'Personal',auth:true,installed:true,verified:true,cache:324,diagnosed:false,inputs:{},picked:{},archive:false,offline:false,entry:'',wrong:false,checked:false,localCopy:false,compareSource:1,compareTarget:0})
+}
+function item(id=S.focus){return S.items.find(x=>x.id===Number(id))}
+const title=x=>e(t(x.de,x.en)),summary=x=>e(t(x.a,x.b)),status=k=>`<span class="status ${k}">${words()[k]}</span>`
+function button(a,label,icon='',cl='',off=false){return `<button type="button" class="${cl}" data-a="${a}" ${a.startsWith('kind:')?'aria-pressed="'+cl.includes('selected')+'"':a.startsWith('open:')?'title="'+title(item(a.slice(5)))+' · '+providers[item(a.slice(5)).p]+'"':''} ${off?'disabled':''}>${icon?I(icon):''}${label}</button>`}
+const ib=(a,key,label)=>`<button class="icon" data-a="${a}" aria-label="${e(label)}" title="${e(label)}">${I(key)}</button>`
+function select(key,values,value,label='',cl=''){
+ return `<select class="${cl}" data-key="${key}" aria-label="${e(label||key)}">${Object.entries(values).map(([v,n])=>`<option value="${e(v)}" ${value===v?'selected':''}>${e(n)}</option>`).join('')}</select>`
+}
+const field=(label,key,obj,v)=>`<label>${label}${select(key,obj,v,label)}</label>`
+const check=(label,key,yes)=>`<label class="check"><input type="checkbox" data-key="${key}" ${yes?'checked':''}>${label}</label>`
+const input=(label,key,value,area=false)=>`<label>${label}${area?`<textarea data-key="${key}">${e(value)}</textarea>`:`<input data-key="${key}" value="${e(value)}">`}</label>`
+const details=(pairs)=>`<dl>${pairs.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`
+const accountOf=x=>x.p==='claude'?'Nordlicht':x.k==='terminal'?'Personal':S.account
+const rights=()=>({read:t('Nur lesen','Read only'),ask:t('Nachfragen','Ask first'),work:t('Arbeitsordner','Workspace'),plan:t('Planen','Plan')})
+const optionsFor=d=>d.p==='claude'?d.claude:d.k==='chat'?d.native:d.codex
+const mark=x=>`<span class="provider">${I(x.p)}${providers[x.p]} · ${kinds()[x.k]}</span>`
+function available(){return S.installed&&S.settings.active}
+function names(){return available()?providers:{claude:'Claude Code'}}
+function filtered(ignoreStatus=false){
+ return S.items.filter(x=>x.archived===S.archive&&(S.archive||S.ended===(x.status==='ended'))&&(S.provider==='all'||x.p===S.provider)&&(ignoreStatus||S.filter==='all'||x.status===S.filter||S.filter==='running'&&x.status==='external')&&(/^#\d+$/.test(S.query.trim())?x.issue===S.query.trim().slice(1):[t(x.de,x.en),x.issue,x.branch,providers[x.p]].join(' ').toLowerCase().includes(S.query.trim().toLowerCase())))
+}
+function log(message){S.logs.unshift(message)}
+function say(msg){clearTimeout(S.timer);$('#note').textContent=msg;S.timer=setTimeout(()=>$('#note').textContent='',2500)}
+const variants=()=>({A:'Workspace',B:t('Raster','Grid'),C:t('Tabelle','Table')})
+const newText=()=>t('Neue Session','New session')
+function sidebar(){
+ const tree=filtered()
+ return `<aside class="${S.nav?'show':''}"><div class="tabs">${[['work','Work'],['files',t('Dateien','Files')],['trees','Worktrees']].map(([key,l])=>button('tab:'+key,l,'','quiet '+(S.tab===key?'on':''))).join('')}</div>
+ <div class="start">${button('new',newText(),'plus','button primary')}${button('quick',`<span aria-label="${t('Schnellstart','Quick start')}">${I('chevron')}</span>`,'','button')}</div>
+ ${S.tab==='work'?`<div>${[['A','Workspace','split',S.opened.filter(i=>item(i)).length],['B',t('Alle Sessions','All sessions'),'grid',S.items.filter(x=>!x.archived&&x.status!=='ended').length],['board','Board','board','']].map(([k,l,g,n])=>button('view:'+k,`${l}<small>${n}</small>`,g,'nav '+((S.view===k||S.view==='C'&&k==='B')&&!S.archive&&!S.ended?'selected':''))).join('')}</div>
+ <div class="group"><div class="line"><b>Sessions</b>${select('provider',{all:t('Alle Anbieter','All providers'),...providers},S.provider,t('Anbieter','Provider'),'filter')}</div>
+ <div style="margin:6px 0">${button('search',`${t('Suchen','Search')}<kbd class="push">Ctrl F</kbd>`,'search','nav muted')}</div>
+ ${tree.map(x=>button('open:'+x.id,`<span><span class="cut">${title(x)}</span><span class="line">${status(x.status)}<small class="muted">${x.issue==='?'?t('Unbekannt','Unknown'):x.issue?'#'+e(x.issue):kinds()[x.k]}</small></span></span>`,x.p,'treeentry '+(S.focus===x.id&&S.view==='A'?'selected':''))).join('')||`<p class="muted">${t('Keine Sessions','No sessions')}</p>`}</div>`:
+ `<div>${(S.tab==='files'?['src/auth.ts','tests/auth.test.ts','README.md']:['main','auth/login','import/csv']).map((f,i)=>button('file:'+i,f,S.tab==='files'?'file':'branch','nav')).join('')}</div>`}
+ <div class="sidebottom group">${button('archive',t('Archiv','Archive'),'archive','nav '+(S.archive?'selected':''))}${button('settings',t('Anbieter','Providers'),'settings','nav')}${button('storage',t('Speicher','Storage'),'disk','nav')}</div></aside>`
+}
+function diff(){return `<div class="diff"><small>src/auth.ts &nbsp; · &nbsp; 48–50</small><pre>  const token = readToken()</pre><pre class="del">− if (!token) return login()</pre><pre class="add">+ if (!token || token.expired) {
++   return refreshOnce()
++ }</pre></div>`}
+function readOnly(x){return ['lost','external','ended','released'].includes(x.status)||x.observer||x.archived||x.p==='codex'&&(!S.installed||x.k==='chat'&&(!S.auth||S.wrong||!S.verified))}
+function activity(x,event){
+ const events={deny:['Änderung abgelehnt.','Edit declined.'],stop:['Auftrag unterbrochen.','Task interrupted.'],allow:['Änderung erlaubt.','Edit allowed.'],send:['Auftrag läuft.','Task running.']}
+ ;[x.a,x.b]=events[event]
+}
+function content(x){
+ let body=''
+ if(x.k==='terminal'&&x.id!==1)body=terminalView(x)
+ else if(x.id===0)body=`<div class="msg"><div class="by">${t('Du','You')} · 10:24</div>${t('Prüfe den Login nach längerer Inaktivität. Was passiert, wenn das Token abläuft?','Review sign-in after a long break. What happens when the token expires?')}</div>
+ <div class="msg"><div class="by row">${I('codex')} Codex · 10:26</div>
+ <details><summary>${t('2 Arbeitsschritte','2 steps')}</summary><code>src/auth.ts</code><br><code>tests/auth.test.ts</code></details>
+ <p>${t('Der Login prüft nur, ob ein Token da ist. Ist es abgelaufen, erhält der erste Aufruf einen Fehler. Ich würde das Token vorher einmal erneuern.','Sign-in only checks for a token. If it has expired, the first request fails. I would refresh it once before the request.')}</p>${diff()}</div>`
+ else if(x.id===1)body=`<div class="row"><b>Claude Code</b><span class="muted">· Sonnet · ~/Nordlicht</span></div>
+ <div class="prompt">❯ ${t('Ergänze einen Test für abgelaufene Tokens im Login.','Add a sign-in test for expired tokens.')}</div>
+ <p>● ${t('Ich ergänze den fehlenden Grenzfall.','I’ll add the missing edge case.')}</p>
+ <p><b>● ${t('Bearbeitet','Edited')}</b> tests/auth.test.ts<br><span class="muted">  ↳ +12 −2</span></p>
+ <p><b>● Bash</b>(npm test -- auth)<br><span class="muted">  ↳ vitest run auth</span></p>
+ <pre class="add" style="padding:10px;border-radius:6px">✓ tests/auth.test.ts  (8 tests)
+  ✓ refreshes an expired token
+  ✓ preserves a valid session</pre>
+ <p>Test Files &nbsp; 1 passed (1)<br>Tests &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8 passed (8)<br>Duration &nbsp;&nbsp; 421 ms</p>
+ <p>● ${t('Alle acht Tests bestehen. Die Anmeldung bleibt bei einem gültigen Token unverändert.','All eight tests pass. A valid token keeps the existing session.')}</p>`
+ else body=`<div class="msg"><div class="by">${t('Du','You')}</div><div class="outgoing">${x.handoff||e(x.prompt)||title(x)}</div></div><p>${summary(x)}</p>`
+
+ return body+x.log.map(m=>`<div class="msg"><div class="by">${m.who}</div>${e(m.text)}</div>`).join('')
+}
+function pane(x){
+ const ro=readOnly(x)
+const active=S.focus===x.id
+ return `<article id="pane-${x.id}" data-pane="${x.id}" aria-label="${title(x)}" class="field pane ${active?'active':''}"><div class="bar ${active?'active-pane':''}"><div class="bar-content">
+ <div class="identity"><button class="title" data-a="info:${x.id}" aria-label="${t('Session-Informationen','Session information')} · ${title(x)}" title="${title(x)}">${I(x.p)}<bdi class="cut">${title(x)}</bdi></button>
+ <div class="facts"><span class="status-word ${x.status}">${words()[x.status]}</span><span class="fact provider-name">${providers[x.p]}</span><span class="fact kind">${kinds()[x.k]}</span>${x.issue?`<span class="fact ticket">#${e(x.issue)}</span>`:''}</div></div>
+ <div class="actions">${ib('hand:'+x.id,'hand',t('Übergeben','Hand off')).replace('class="icon"','class="icon optional"')}${x.p==='codex'?ib('switch:'+x.id,x.k==='chat'?'terminal':'chat',t('Wechseln zu ','Switch to ')+(x.k==='chat'?'Terminal':'Chat')).replace('class="icon"','class="icon optional"'):''}${ib('more:'+x.id,'more',t('Weitere Aktionen','More actions'))}${S.opened.length>1?ib('closepane:'+x.id,'close',t('Feld schließen','Close pane')):''}</div>
+ </div></div>
+ <div class="flow ${x.k==='terminal'?'term':''}" data-flow="${x.id}">${content(x)}${(x.queued||[]).map((text,i)=>`<div class="box"><b>Inbox · ${t('Vorgemerkt','Queued')} ${i+1}</b><pre>${e(text)}</pre></div>`).join('')}</div>
+ ${x.status==='wait'&&!ro?`<div class="callout pending"><h3>${t('src/auth.ts ändern?','Edit src/auth.ts?')}</h3><div class="row wrap" style="margin-top:8px">${button('allow:'+x.id,t('Einmal erlauben','Allow once'),'check','',readOnly(x))}${button('deny:'+x.id,t('Ablehnen','Decline'),'','',readOnly(x))}</div></div>`:ro?`<div class="box line">${t('Nur lesen','Read only')}${button('check:'+x.id,x.status==='released'?t('Übernehmen','Take over'):t('Zugriff prüfen','Check access'))}</div>`:`<div class="composer"><textarea rows="2" data-key="msg.${x.id}" aria-label="${e(t('Nachricht','Message'))}" placeholder="${x.k==='chat'?t('Nachricht an Codex','Message Codex'):'❯ '+t('Eingabe','Input')}">${e(S.inputs[x.id])}</textarea>
+ <div class="line"><small class="muted cut">${x.model||(x.p==='codex'?'Codex':'Sonnet')} · ${e(x.scope||x.branch)}</small>${x.status==='running'?ib('stop:'+x.id,'stop',t('Unterbrechen','Interrupt')):button('send:'+x.id,I('send')+`<span>${t('Senden','Send')}</span>`,'','',x.status==='wait')}</div></div>`}
+ </article>`
+}
+
+
+
+function main(){
+ let list=filtered(),v=S.view
+
+ if(v==='A'&&S.opened.some(i=>item(i)))return `<div class="desk"><div class="panes ${S.opened.length===1?'single':''}" style="--left:${S.ratio}%">${S.opened.map(i=>pane(item(i))).join('')}${S.opened.length===2?`<div class="divider" role="separator" aria-controls="pane-${S.opened[0]}" aria-label="${t('Felder teilen','Resize panes')}" aria-valuenow="${S.ratio}" tabindex="0"></div>`:''}</div></div>`
+
+
+ if(v==='board')return `<section class="page"><header><div class="title-row"><h1 class="page-title">Board</h1></div></header><div class="body tiles">${Object.keys(tickets()).map(boardCard).join('')}</div></section>`
+ return S.archive||S.ended?past(list):overview(list)
+}
+
+const statusClass=k=>({ready:'free',wait:'needs-you',running:'running',external:'running',ended:'ended',lost:'unknown',released:'released'})[k]
+const ticketName=x=>x.issue==='?'?t('Unbekannter Bezug','Unknown reference'):x.issue?'#'+e(x.issue):t('Ohne Ticket','No ticket')
+function tilePreview(x){
+ const last=x.log.at(-1)?.text||x.prompt
+ if(last)return e(last)
+ if(x.id===0&&x.status==='wait')return t('src/auth.ts ändern?','Edit src/auth.ts?')
+ if(x.id===1&&x.status==='ready')return '✓ tests/auth.test.ts\n  8 passed · 421 ms'
+ if(x.id===2&&x.status==='running')return '❯ npm test -- import\n  tests/import.test.ts · 12/16'
+ if(x.id>=7&&x.issue==='84')return t('Navigation mit Tab und Umschalt+Tab prüfen','Review Tab and Shift+Tab navigation')
+ return summary(x)
+}
+function tile(x){
+ const name=title(x),term=x.k==='terminal'
+ return `<article class="tile session openable status-${statusClass(x.status)}">
+ <div class="heading"><h2 class="title"><button class="open-session" data-a="open:${x.id}" title="${name}"><span>${name}</span></button></h2>
+ <div class="heading-actions">${ib('more:'+x.id,'more',t('Aktionen','Actions')+' · '+name)}</div></div>
+ <div class="facts"><span class="status-word">${words()[x.status]}</span><span class="cut">${I('branch')} ${e(x.branch)}</span><span>${ticketName(x)}</span></div>
+ ${term?`<div class="live"><span>${tilePreview(x)}</span></div>`:`<div class="chat-preview"><p>${tilePreview(x)}</p></div>`}
+ <div class="tile-meta">${mark(x)}${S.opened.includes(x.id)?'<span class="in-layout">Workspace</span>':''}</div></article>`
+}
+function sessionTable(list){
+ return `<div class="table-wrap"><table class="overview-table sessions-table"><thead><tr><th>Session</th><th class="state">Status</th><th class="context">${t('Anbieter','Provider')}</th><th class="activity">Worktree</th><th class="actions"><span class="visually-hidden">${t('Aktionen','Actions')}</span></th></tr></thead>
+ <tbody>${list.map(x=>`<tr><th scope="row"><button class="row-title" data-a="open:${x.id}">${title(x)}</button><div class="row-meta">${ticketName(x)}<div class="compact-facts">${mark(x)}</div><span class="narrow-activity">${e(x.branch)}</span></div></th><td class="state">${status(x.status)}</td><td class="context">${mark(x)}</td><td class="activity">${e(x.branch)}</td><td class="actions">${ib('more:'+x.id,'more',t('Aktionen','Actions')+' · '+title(x))}</td></tr>`).join('')}</tbody></table></div>`
+}
+function filters(){
+ return `<div class="filter-row">${select('provider',{all:t('Alle Anbieter','All providers'),...providers},S.provider,t('Anbieter','Provider'))}
+ ${button('search',t('Suchen','Search'),'search','button quiet')}
+ ${S.query?button('unquery',e(S.query),'close'):''}
+ ${S.query||S.provider!=='all'||S.filter!=='all'?button('resetfilter',t('Alle zeigen','Show all'),'','button quiet'):''}
+ <small class="push" role="status">${filtered().length} ${t('angezeigt','shown')}</small></div>`
+}
+function overview(list){
+ const base=filtered(true),table=S.view==='C'
+ const counts=['wait','running','ready','lost','released'].map(k=>{
+ const n=base.filter(x=>x.status===k||k==='running'&&x.status==='external').length
+ if(!n&&S.filter!==k)return ''
+ return `<li class="status-${statusClass(k)}"><button class="count-filter" data-a="status:${k}" aria-pressed="${S.filter===k}"><span class="status-dot"></span><span><strong class="status-word">${n}</strong> ${t(({wait:n===1?'braucht dich':'brauchen dich',running:n===1?'läuft':'laufen',ready:'frei',lost:'unbekannt',released:'Zugriff frei'})[k],words()[k])}</span></button></li>`
+ }).join('')
+ const nEnded=S.items.filter(x=>!x.archived&&x.status==='ended').length,nArc=S.items.filter(x=>x.archived).length
+ const head=`<div class="top raster-top">
+ <div class="overview-title"><h1 class="page-title" tabindex="-1">Sessions</h1><div class="list-buttons">
+ ${button('view:A','Workspace','split','button',!S.opened.length)}
+ ${button('ended',t('Beendet','Ended')+` (${nEnded})`,'clock','button',!nEnded)}
+ ${button('archive',t('Archiv','Archive')+` (${nArc})`,'archive','button',!nArc)}</div></div>
+ <div class="overview-controls"><ul class="counts">${counts}</ul>
+ <div class="view-switch"><button data-a="view:B" aria-pressed="${!table}">${I('grid')} ${t('Kacheln','Cards')}</button><button data-a="view:C" aria-pressed="${table}">${I('menu')} ${t('Tabelle','Table')}</button></div></div>
+ ${filters()}</div>`
+ const start=`<div class="new-card ${table?'compact':''}">
+ <button class="new-session" data-a="new"><span class="new-icon">${I('plus')}</span>${newText()}<span class="quick-choices">${providers[S.settings.def]} · ${kinds()[S.settings.kind]}</span></button>
+ <div class="new-actions">${button('quick',t('Schnellstart','Quick start'),'chevron','button new-options')}</div></div>`
+ const empty=S.query||S.provider!=='all'||S.filter!=='all'?t('Keine Treffer','No matches'):nArc?t('Keine aktiven Sessions','No active sessions'):t('Keine Sessions','No sessions')
+ return `<section class="overview">${head}<div class="raster ${table?'table-mode':''} ${!list.length?'empty':''}">${start}${table?'':list.map(tile).join('')}${!list.length?`<p class="filter-empty">${empty}</p>`:''}</div>${table&&list.length?sessionTable(list):''}</section>`
+}
+function past(list){
+ return `<section class="session-list ${S.archive?'archive':'ended'}"><header>${button('view:B',t('Zum Raster','Back to grid'),'arrow','button quiet back back-link')}<h1 class="page-title">${S.archive?t('Archiv','Archive'):t('Beendet','Ended')}</h1></header>
+ <div class="body">${filters()}${list.length?`<ul>${list.map(x=>`<li>${button('open:'+x.id,`<span>${title(x)}${mark(x)}</span><span class="row-arrow">${I('next')}</span>`,'','title')}</li>`).join('')}</ul>`:`<p class="notice">${S.query||S.provider!=='all'?t('Keine Treffer','No matches'):S.archive?t('Archiv leer','Archive empty'):t('Keine beendeten Sessions','No ended sessions')}</p>`}</div></section>`
+}
+const tickets=()=>({'42':t('Anmeldung erneuern','Refresh sign-in'),'58':t('CSV importieren','CSV import'),'61':t('Suche optimieren','Optimize search'),...(S.dataset==='stress'?{'84':t('Tastaturnavigation','Keyboard navigation'),'95':t('Dokumentation','Documentation')}:{})})
+function boardCard(n){
+ const kids=S.items.filter(x=>x.issue===n&&!x.archived)
+ const active=kids.filter(x=>x.status==='wait'||x.status==='running'||x.status==='external').sort((a,b)=>Number(b.status==='wait')-Number(a.status==='wait'))
+ return `<article class="result"><div class="line"><small>#${n} · ${n==='42'?t('Prüfung','Review'):t('In Arbeit','In progress')}</small><small>${kids.length} ${kids.length===1?'Session':'Sessions'}</small></div>
+ <h2>${tickets()[n]}</h2><div class="ticket-stack">${active.slice(0,2).map(x=>button('open:'+x.id,`<span class="cut">${title(x)}</span>${status(x.status)}`,x.p,'quiet')).join('')}</div>
+ <div class="line">${button('children:'+n,kids.length>Math.min(2,active.length)?`+${kids.length-Math.min(2,active.length)} · `+t('Alle zeigen','Show all'):t('Sessions','Sessions'),'','quiet',!kids.length)}${button('new:'+n,newText(),'plus','button')}</div></article>`
+}
+
+
+function draw(){
+ document.documentElement.lang=S.lang
+ app.className=S.folded?'folded':''
+ app.innerHTML=`<header>${ib('nav','menu',t('Seitenleiste','Sidebar'))}<span class="logo">${I('logo')}</span><b>Minimap</b><span class="sep"></span><span class="row project">${I('folder')} Nordlicht</span><span class="muted smallhide">/</span><span class="muted smallhide">${S.archive?t('Archiv','Archive'):S.ended?t('Beendet','Ended'):variants()[S.view]||'Board'}</span><div class="push"></div>${S.view==='A'&&S.opened.length===2?button('compare',t('Vergleichen','Compare'),'split','quiet'):''}${ib('search','search',t('Session suchen','Find session')).replace('class="icon"','class="icon compact-start"')}${ib('settings','settings',t('Anbieter verwalten','Manage providers'))}${ib('new','plus',newText()).replace('class="icon"','class="icon compact-start"')}</header>
+ ${sidebar()}<main>${main()}</main><footer><span class="row smallhide">${I('branch')} <span id="active-branch">${e(item()?.branch||'main')}</span><span class="sep"></span>${t('Lokal','Local')}</span>
+ <div class="switch">${ib('prev','prev',t('Zurück','Back'))}${button('variants',`${S.v} · ${variants()[S.v]}`,'','quiet')}${ib('next','next',t('Weiter','Next'))}</div><div class="row push">${button('lang',S.lang==='de'?'EN':'DE','','quiet')}${button('panel',t('Prototyp','Prototype'),'settings','quiet')}</div></footer>`
+ divider()
+}
+
+function activePane(ev){
+ const pane=ev.target.closest('[data-pane]')
+ if(!pane)return
+ S.focus=Number(pane.dataset.pane)
+ for(const el of app.querySelectorAll('[data-pane]')){
+ const on=el===pane
+ el.classList.toggle('active',on)
+ el.querySelector('.bar').classList.toggle('active-pane',on)
+ }
+ for(const el of app.querySelectorAll('.treeentry'))el.classList.toggle('selected',el.dataset.a==='open:'+S.focus)
+ const branch=$('#active-branch')
+ if(branch)branch.textContent=item().branch
+}
+app.addEventListener('focusin',activePane)
+app.addEventListener('pointerdown',activePane)
+function divider(){
+ const bar=app.querySelector('.panes .divider')
+ if(!bar)return
+ const horizontal=innerWidth<=640
+ bar.className='divider '+(horizontal?'horizontal':'vertical')
+ bar.setAttribute('aria-orientation',horizontal?'horizontal':'vertical')
+ const size=bar.parentElement.getBoundingClientRect()
+ const min=Math.min(49,Math.ceil(100*(horizontal?160:240)/(horizontal?size.height:size.width)))
+ function resize(n){
+ S.ratio=Math.max(min,Math.min(100-min,Math.round(n)))
+ bar.parentElement.style.setProperty('--left',S.ratio+'%')
+ bar.setAttribute('aria-valuenow',S.ratio)
+ }
+ bar.setAttribute('aria-valuemin',min)
+ bar.setAttribute('aria-valuemax',100-min)
+ resize(S.ratio)
+ bar.onmousedown=ev=>ev.preventDefault()
+ bar.onpointerdown=ev=>{if(ev.button!==0||ev.ctrlKey)return;bar.setPointerCapture(ev.pointerId);bar.classList.add('moving')}
+ bar.onlostpointercapture=()=>bar.classList.remove('moving')
+ bar.onpointermove=ev=>{
+ if(bar.hasPointerCapture(ev.pointerId))resize(100*(horizontal?(ev.clientY-size.y)/size.height:(ev.clientX-size.x)/size.width))
+ }
+ bar.ondblclick=()=>resize(50)
+ bar.onkeydown=ev=>{
+ const keys=horizontal?['ArrowUp','ArrowDown']:['ArrowLeft','ArrowRight']
+ if(ev.key==='Home'||ev.key==='End'){ev.preventDefault();resize(ev.key==='Home'?min:100-min);return}
+ if(!keys.includes(ev.key))return
+ ev.stopPropagation();ev.preventDefault();resize(S.ratio+(keys.indexOf(ev.key)?3:-3))
+ }
+}
+window.addEventListener('resize',divider)
+
+
+function show(mode){S.mode=mode;renderModal();if(mode==='new')modal.querySelector('input')?.focus()}
+function dismiss(){
+ S.mode=''
+ modal.close()
+ modal.innerHTML=''
+
+}
+const cancel=()=>button('cancel',t('Abbrechen','Cancel'),'','quiet')
+const primary=(a,label,off=false)=>button(a,label,'','button primary',off)
+function layout(name,body,foot='',cl=''){
+ modal.className='modal-dialog '+cl
+ modal.setAttribute('aria-labelledby','dialogTitle')
+ modal.innerHTML=`<div class="head dialog-heading"><h1 id="dialogTitle" tabindex="-1">${name}</h1>${ib('cancel','close',t('Schließen','Close'))}</div><div class="body ${S.mode==='new'?'fields':''}">${body}</div>${foot?`<div class="foot dialog-actions">${foot}</div>`:''}`
+ if(!modal.open)modal.showModal()
+ if(S.mode==='new')modal.querySelector('input')?.focus();else $('#dialogTitle').focus({preventScroll:true})
+ modal.scrollTop=0
+}
+function menu(a,icon,name,sub=''){return button(a,`<span class="grow"><b>${name}</b>${sub?`<small>${sub}</small>`:''}</span>${I('next')}`,icon,'quiet menuitem')}
+function draft(issue=''){
+ const p=S.settings.def
+ S.draft={p,k:p==='claude'?'terminal':S.settings.kind,name:'',first:'',issue,branch:'main',claude:{model:'',effort:'',rights:'ask'},codex:{model:'',effort:'',rights:'read'},native:{model:'',effort:'',rights:'read'},advanced:false}
+}
+function startDialog(){
+ const d=S.draft,p=d.p,c=optionsFor(d),cod=p==='codex',chat=d.k==='chat'
+ const denied=!cod?S.offline:(!available()||chat&&(!S.auth||!S.verified||S.wrong))
+ const def=t('Standard','Default')
+ layout(newText(),`${input('Name','draft.name',d.name)}
+ <div class="pair">${field(t('Anbieter','Provider'),'draft.p',providers,p)}
+ <div><label>${t('Oberfläche','Interface')}</label><div class="segment" style="margin-top:6px">${Object.entries(kinds()).map(([k,v])=>button('kind:'+k,v,k,'quiet '+(k===d.k?'selected':''),!cod&&k==='chat')).join('')}</div></div></div>
+ ${d.changed?`<small>${t('Claude Code · Nur Terminal verfügbar','Claude Code · Terminal only')}</small>`:''}
+ ${denied?`<div class="warning line wrap">${!cod?t('Claude Code nicht installiert','Claude Code not installed'):unavailable()}${button('resolve',!cod?t('Einrichten','Set up'):fixLabel())}</div>`:`<div class="provider">${I(p)} ${providers[p]} · ${accountOf(d)}</div>`}
+ <div class="trio">${field(t('Modell','Model'),'opt.model',cod?{'':def,'GPT-5.4':'GPT-5.4','GPT-5.3-Codex':'GPT-5.3-Codex'}:{'':def,Sonnet:'Sonnet',Opus:'Opus'},c.model)}
+ ${field(t('Aufwand','Effort'),'opt.effort',{'':def,medium:t('Mittel','Medium'),high:t('Hoch','High')},c.effort)}
+ ${field(t('Rechte','Permissions'),'opt.rights',{read:t('Nur lesen','Read only'),ask:t('Nachfragen','Ask first'),...(cod?{work:t('Arbeitsordner','Workspace')}:{plan:t('Planen','Plan')})},c.rights)}</div>
+ ${input(t('Erste Nachricht','First message'),'draft.first',d.first,true)}
+ <details id="options" ${d.advanced?'open':''}><summary>${t('Optionen und Verknüpfung','Options and link')} · ${e(d.branch)} ${d.issue?' · #'+e(d.issue):''}</summary><div class="pair">${field('Worktree','draft.branch',{main:'main','auth/login':'auth/login','import/csv':'import/csv'},d.branch)}${field('Ticket','draft.issue',{'':t('Ohne Ticket','No ticket'),'42':'#42 · Login','58':'#58 · Import','61':'#61 · '+t('Suche','Search'),...(S.dataset==='stress'?{'84':'#84 · Navigation','95':'#95 · Docs'}:{})},d.issue)}</div></details>`,
+ button('discard',t('Entwurf verwerfen','Discard draft'),'','quiet reset')+cancel()+primary('start',t('Session starten','Start session'),denied),'new-session-dialog')
+}
+function settings(){
+ const q=S.settings
+ layout(t('Anbieter','Providers'),`<div class="pair">${field(t('Standardanbieter','Default provider'),'settings.def',names(),q.def)}${field(t('Oberfläche','Interface'),'settings.kind',q.def==='claude'?{terminal:'Terminal'}:kinds(),q.kind)}</div>${check(t('Letzte Auswahl pro Ordner merken','Remember last choice per folder'),'settings.remember',q.remember)}
+ <div class="stack group">${menu('claude','claude','Claude Code',S.offline?t('Nicht installiert','Not installed'):'Nordlicht · Terminal · '+t('Bereit','Ready'))}${menu('codex','codex','Codex',!S.installed?t('Nicht installiert','Not installed'):!q.active?t('Deaktiviert','Disabled'):`Terminal · ${t('Bereit','Ready')} / Chat · ${conn()}`)}</div>
+ ${menu('storage','disk',t('Speicher','Storage'),((S.loss?48:S.restore?184:196)+S.cache)+' MB')}`,button('cancel',t('Fertig','Done')))
+}
+function conn(){return !S.verified?t('Ungeprüft','Unverified'):!S.auth?t('Abgemeldet','Signed out'):S.wrong?t('Falsches Konto','Account mismatch'):t('Bereit','Ready')}
+
+function unavailable(){
+ return !S.installed?t('Nicht installiert','Not installed'):!S.settings.active?t('Codex deaktiviert','Codex disabled'):!S.verified?t('Chat-Version ungeprüft','Unverified chat version'):S.wrong?t('Anderes Konto','Account mismatch'):!S.auth?t('Chat abgemeldet','Chat signed out'):''
+}
+function fixLabel(){
+ return !S.installed?t('Einrichten','Set up'):!S.settings.active?t('Codex aktivieren','Enable Codex'):!S.verified?t('Version prüfen','Check version'):t('Mit Personal anmelden','Sign in as Personal')
+}
+function inspect(x,m){
+ const access=m==='access',missing=x.p==='codex'&&x.k==='chat'&&(!S.installed||!S.auth||S.wrong||!S.verified)
+ const who=x.archived?t('Archiv · Nur lesen','Archive · Read only'):x.observer?t('Besitzer · Fenster 1','Owner · Window 1'):x.status==='external'?t('Extern · Nur lesen','External · Read only'):x.status==='released'?t('Freigegeben','Released'):x.status==='lost'?(x.checked?t('Nur lesen','Read only'):t('Kein Freigabenachweis','No release confirmed')):x.status==='ended'?t('Verlauf','History'):missing?t('Nur lesen','Read only'):t('Eigenes Fenster','This window')
+ const unknown=t('Unbekannt','Unknown')
+ const data=[['Session','MM–'+(204+x.id)],[t('Anbieter','Provider'),mark(x)],[t('Konto','Account'),x.account||accountOf(x)],['Status',x.status==='released'?unknown:status(x.status==='external'?'running':x.status)],[t('Zugriff','Access'),who],[t('Verbindung','Connection'),missing?unavailable():readOnly(x)?t('Nicht verbunden','Disconnected'):t('Verbunden','Connected')],[t('Gestartet','Started'),x.started||unknown],['Worktree',e(x.branch)],['Ticket',ticketName(x)]]
+ if(x.scope)data.push([t('Prüfstand','Review scope'),e(x.scope)])
+ const chosen=!!x.started
+ const conf=[[t('Modell','Model'),e(x.model||(chosen?t('Standard','Default'):unknown))],[t('Aufwand','Effort'),({medium:t('Mittel','Medium'),high:t('Hoch','High')})[x.effort]||(chosen?t('Standard','Default'):unknown)],[t('Rechte','Permissions'),rights()[x.rights]||unknown]]
+ const issue=x.status==='lost'&&x.checked?t('Erneut geprüft · Kein Freigabenachweis','Checked again · No release confirmed'):''
+ const remedy=x.observer?primary('owner',t('Fenster 1 öffnen','Focus window 1')):x.archived?button('archiveone:'+x.id,t('Wiederherstellen','Restore')):missing?button('recoverChat',fixLabel()):x.status==='lost'?button('recheck',t('Erneut prüfen','Check again')):x.p==='codex'?button('codex',t('Anbieter','Provider')):''
+ layout(title(x),details(data)+`<div class="group stack"><b>${chosen?t('Angefordert','Requested'):t('Laufdetails','Runtime details')}</b>${details(conf)}</div>`+(issue&&access?`<div class="warning">${issue}</div>`:''),button('cancel',t('Schließen','Close'))+remedy)
+}
+function resultFor(x){
+ if(x.id===0)return [t('Abgelaufenes Token einmal erneuern.','Refresh an expired token once.'),t('Fehlgeschlagene Erneuerung testen.','Test a failed refresh.')]
+ if(x.id===1)return [t('Acht Tests bestanden.','Eight tests passed.'),t('Gültige Tokens bleiben erhalten.','Valid tokens are preserved.')]
+ if(x.from!==undefined&&x.status==='ready'&&x.reviewDone)return [x.aReview,x.bReview]
+ return []
+}
+function selectResults(){
+ S.findings=resultFor(item(S.compareTarget))
+ S.picked={a:!!S.findings.length,b:false}
+}
+function scopeOf(h,x){
+ return h.branch==='snapshot'?t('Fester Stand','Snapshot')+' · a8c01b2':h.branch==='live'?t('Live','Live')+' · '+x.branch:t('Worktree','Worktree')+' · review/login'
+}
+function resultsBody(b){
+ return `<div><div class="line"><h2>${t('Befunde','Findings')} · ${providers[b.p]}</h2><small>${Object.values(S.picked).filter(Boolean).length} ${t('ausgewählt','selected')}</small></div>
+ ${S.findings.length?S.findings.map((label,i)=>check(label,i?'picked.b':'picked.a',i?S.picked.b:S.picked.a)).join(''):`<p class="muted">${t('Keine abgeschlossene Prüfung','No completed review')}</p>`}</div>`
+}
+function searchResults(){
+ const list=filtered()
+ return `<div class="line"><small role="status">${list.length} ${t('Treffer','matches')}</small></div>`+['wait','running','external','ready','lost','released','ended'].map(k=>{
+ const group=list.filter(x=>x.status===k)
+ return group.length?`<section><h2 class="result-group">${words()[k]} · ${group.length}</h2>${group.map(x=>menu('open:'+x.id,x.p,title(x),[ticketName(x),e(x.branch),providers[x.p],kinds()[x.k]].join(' · '))).join('')}</section>`:''
+ }).join('')
+}
+
+
+function renderModal(){
+ const m=S.mode,x=item(),d=S.draft
+ if(!m)return
+ if(m==='new')return startDialog()
+ if(m==='settings')return settings()
+ if(m==='panel')return panel()
+ if(m==='hand'||m==='preview')return handoff()
+ if(m==='compare'||m==='return')return compare()
+ if(m==='variants')return layout(t('Ansicht','View'),Object.entries(variants()).map(([k,n],i)=>menu('view:'+k,['split','grid','menu'][i],k+' · '+n)).join(''))
+ if(m==='quick')return layout(t('Schnellstart','Quick start'),menu('quickstart:claude','claude','Claude Code · Terminal')+(available()?menu('quickstart:codex','codex','Codex · Terminal')+menu('quickstart:chat','chat','Codex · Chat',conn()):'')+menu('settings','settings',t('Anbieter verwalten','Manage providers')))
+ if(m==='search'){
+ layout(t('Session suchen','Find session'),`<input type="search" data-key="query" aria-label="${t('Suchen','Search')}" value="${e(S.query)}" placeholder="${t('Name, Ticket oder Zweig','Name, ticket or branch')}"><div id="matches" style="height:340px;overflow:auto">${matches()}</div>`,button('clear',t('Zurücksetzen','Clear'))+primary('apply',t('Filtern','Filter')))
+ modal.querySelector('input').focus();return
+ }
+ if(m==='welcome')return layout(t('Willkommen bei Minimap','Welcome to Minimap'),`<h3>Nordlicht</h3>${menu('claude','claude','Claude Code',t('Nicht installiert','Not installed'))}${menu('codex','codex','Codex',t('Nicht installiert','Not installed'))}`,button('skip',t('Überspringen','Skip'))+primary('codex',t('Codex einrichten','Set up Codex')))
+ if(m==='claude')return layout('Claude Code',S.offline?`<h2>Installation</h2><code>npm install -g @anthropic-ai/claude-code</code>${button('installclaude',t('Installation prüfen','Check installation'))}`:details([['Terminal',t('Bereit','Ready')],['Chat',t('Nicht verfügbar','Unavailable')],[t('Konto','Account'),'Nordlicht'],[t('Programm','Executable'),'claude.exe']]),button('settings',t('Anbieter','Providers')))
+ if(m==='codex')return layout('Codex',!S.installed?`<h3>${t('Installation','Installation')}</h3><code>npm install -g @openai/codex</code>${button('install',t('Installation prüfen','Check installation'))}`:`
+ ${check(t('Aktiviert','Enabled'),'settings.active',S.settings.active)}
+ ${input(t('Programm','Executable'),'settings.path',S.settings.path||'C:\\Tools\\codex.exe')}
+ ${details([['Version','0.175.0'],['Terminal',t('Bereit','Ready')+' · Personal'],['Chat',conn()+' · '+S.account],[t('Profil','Profile'),S.wrong?'Company':'Personal']])}
+ <div class="row wrap">${button('account',S.wrong?'Personal':'Company','reply')}${button('auth',S.auth?t('Chat abmelden','Sign out of chat'):t('Chat anmelden','Sign in to chat'))}${button('diagnose',t('Diagnose','Diagnostics'),'settings')}</div>
+ ${S.diagnosed?`<div class="box stack">${details([['CLI',S.settings.path.endsWith('codex.exe')?'✓ 0.175.0':t('Pfad fehlt','Missing path')],['App Server',S.verified?'✓ stdio':t('Ungeprüft','Unverified')],[t('Übernahme','Takeover'),t('Nicht bestätigt','Unconfirmed')]])}${!S.verified?button('verify',t('Version prüfen','Check version')):''}</div>`:''}`,
+ button('settings',t('Anbieter','Providers'))+button('cancel',t('Fertig','Done')))
+ if(m==='disable')return layout(t('Codex deaktivieren?','Disable Codex?'),`<b>${S.items.filter(x=>x.p==='codex'&&['running','wait'].includes(x.status)).length} ${t('aktive Sessions','active sessions')}</b>`,cancel()+primary('disableNow',t('Nur neue Starts sperren','Block new starts only')))
+ if(m==='signin')return layout(t('Bei Codex anmelden','Sign in to Codex'),details([[t('Konto','Account'),'Personal'],[t('Speicher','Storage'),'Minimap / Personal'],[t('Oberfläche','Interface'),'Chat']]),button('newback',t('Zurück','Back'))+primary('signed',t('Anmeldung abschließen','Complete sign-in')))
+ if(m==='restore')return layout(t('Sicherung wiederherstellen?','Restore backup?'),details([[t('Stand','As of'),'12.12.2026 · 09:00'],[t('Wiederherstellbar','Recoverable'),t('6 Gespräche','6 conversations')],[t('Bleibt verloren','Still missing'),t('1 lokales Gespräch','1 local conversation')],[t('Beim Anbieter','At provider'),t('Unverändert','Unchanged')]]),button('storage',t('Zurück','Back'))+primary('restoreNow',t('6 Gespräche wiederherstellen','Restore 6 conversations')))
+ if(m==='storage')return layout(t('Speicher','Storage'),`${S.loss?lossView():S.restore?`<div class="box">${t('6 Gespräche wiederhergestellt · 1 Gespräch fehlt','6 conversations restored · 1 missing')}</div>`:''}${details([[t('Register','Registry'),'12 MB'],[t('Native Gespräche','Native conversations'),(S.loss?0:S.restore?136:148)+' MB'],[t('Externer Verlauf','External history'),S.cache+' MB'],[t('Sicherungen','Backups'),'36 MB'],[t('Gesamt','Total'),((S.loss?48:S.restore?184:196)+S.cache)+' MB']])}
+ ${field(t('Verlauf speichern','Cache history'),'settings.cache',{meta:t('Nur Metadaten','Metadata only'),demand:t('Beim Öffnen','On demand'),all:t('Vollständig','Full')},S.settings.cache)}
+ <div class="row wrap">${button('wipe',t('Cache leeren','Clear cache'),'','',!S.cache)}${button('backup',t('Sicherungen','Backups'))}${button('import',t('Importieren','Import'))}</div>
+ ${S.localCopy?`<div class="box">login.minimap · ${t('Nur lesen','Read only')}</div>`:''}`,button('settings',t('Anbieter','Providers'))+button('cancel',t('Fertig','Done')))
+ if(['backup','import','wipe'].includes(m))return layout(m==='wipe'?t('Cache leeren?','Clear cache?'):m==='import'?t('Importieren','Import'):t('Sicherungen','Backups'),m==='wipe'?details([[t('Entfernen','Remove'),S.cache+' MB'],[t('Native Gespräche','Native conversations'),t('Bleiben erhalten','Preserved')],[t('Beim Anbieter','At provider'),t('Unverändert','Unchanged')]]):m==='import'?`<div class="box">login.minimap · 2 ${t('Nachrichten','messages')} · ${t('Nur lesen','Read only')}</div>`:`<div class="box">Nordlicht · 12.12.2026 · 36 MB</div>`,button('storage',t('Zurück','Back'))+(m==='backup'?'':primary(m==='wipe'?'wipeNow':'importNow',m==='wipe'?t('Cache leeren','Clear cache'):t('Importieren','Import'))))
+ if(m==='file')return layout(e(S.file),S.file==='src/auth.ts'?diff():`<pre>${S.file==='README.md'?'# Nordlicht\n\nnpm test':'it("refreshes an expired token", …)'}</pre>`,button('cancel',t('Schließen','Close')))
+ if(!x)return
+ if(m==='more')return layout(title(x),menu('info:'+x.id,'info',t('Session-Informationen','Session information'))+(x.p==='codex'?menu('switch:'+x.id,x.k==='chat'?'terminal':'chat',t('Oberfläche wechseln','Switch interface')):'')+menu('observe:'+x.id,'split',t('Im zweiten Fenster ansehen','Observe in second window'))+menu('hand:'+x.id,'hand',t('Übergeben','Hand off'))+(!x.archived&&['running','wait'].includes(x.status)?menu('open:'+x.id,'forward',t('Aktive Session öffnen','Open active session')):menu('archiveone:'+x.id,'archive',x.archived?t('Wiederherstellen','Restore'):t('Lokal archivieren','Archive locally'))))
+ if(m==='info'||m==='access')return inspect(x,m)
+ if(m==='switch'){
+ const blocked=readOnly(x)||!!unavailable()
+ return layout(t('Oberfläche wechseln','Switch interface'),details([['Session','MM–'+(204+x.id)],['Codex',x.k==='chat'?'Chat → Terminal':'Terminal → Chat'],['Status',status(x.status)]])+`<div class="${blocked?'warning':'box'}">${blocked?(unavailable()||t('Übernahme gesperrt','Takeover unavailable')):x.status==='wait'?t('Offene Freigabe · src/auth.ts','Pending approval · src/auth.ts'):x.status==='running'?t('Auftrag läuft','Task in progress'):t('Identität bestätigt · Personal','Identity confirmed · Personal')}</div>`,cancel()+(blocked?(!available()?button('codex',t('Anbieter','Provider')):unavailable()?button('recoverChat',fixLabel()):button('check:'+x.id,t('Zugriff prüfen','Check access'))):x.status==='wait'?button('rejectSwitch',t('Änderung ablehnen','Decline edit')):x.status==='running'?button('interruptSwitch',t('Unterbrechen','Interrupt')):primary('release',t('Steuerung freigeben','Release control'))))
+ }
+ if(m==='release'&&(!available()||S.wrong||!S.auth||!S.verified))return layout(t('Übernahme gesperrt','Takeover unavailable'),unavailable(),cancel()+button('codex','Codex'))
+ if(m==='release')return layout(t('Steuerung freigegeben','Control released'),details([['Session','MM–'+(204+x.id)],['Codex',x.k==='chat'?'Terminal':'Chat']]),button('uncertain',t('Verbindung verloren','Connection lost'))+primary('take',t('Übernehmen','Take over')))
+}
+function matches(){return searchResults()}
+
+
+
+function prepHand(x){
+ S.hand={dest:x.p==='codex'?'claude':'codex',intent:'review',branch:'snapshot',ticket:!!x.issue&&x.issue!=='?',files:true,diff:false,messages:false,text:t('Prüfe die Anmeldung bei abgelaufenem Token.','Review sign-in with an expired token.'),redacted:false}
+}
+function handoff(){
+ const h=S.hand,x=item(),preview=S.mode==='preview'
+ const intents={review:t('Prüfen','Review'),continue:t('Fortsetzen','Continue'),other:t('Alternative','Alternative'),custom:t('Eigener Auftrag','Custom')}
+ const attached=h.messages&&!h.redacted
+ const choices=`${input(t('Auftrag','Task'),'hand.text',h.text,true)}
+ <div class="pair">${field(t('Ziel','Destination'),'hand.dest',providers,h.dest)}${field(t('Absicht','Intent'),'hand.intent',intents,h.intent)}</div>
+ ${field(t('Prüfstand','Review scope'),'hand.branch',{snapshot:t('Fester Stand','Snapshot')+' · a8c01b2',live:t('Aktueller Worktree','Live worktree')+' · '+x.branch,new:t('Neuer Worktree','New worktree')+' · review/login'},h.branch)}
+ <div>${x.issue&&x.issue!=='?'?check('Ticket #'+x.issue,'hand.ticket',h.ticket):''}${check(t('Dateiverweise','File references'),'hand.files',h.files)}${check('Git diff','hand.diff',h.diff)}${check(t('Letzte Nachricht','Last message'),'hand.messages',h.messages)}</div>`
+ const output=`<div class="box stack"><p>${intents[h.intent]} · ${e(scopeOf(h,x))}</p><pre>${e(h.text)}</pre>
+ ${h.ticket?`<p>Ticket #${e(x.issue)} · ${title(x)}</p>`:''}${h.files?'<code>src/auth.ts · tests/auth.test.ts</code>':''}${h.diff?diff():''}
+ ${h.messages?`<pre>${summary(x)}\nDEMO_KEY=${h.redacted?'••••••':'FAKE-1234'}</pre>`:''}</div>`
+ const blocked=h.dest==='claude'?S.offline:(!available()||!S.auth||!S.verified||S.wrong)
+ layout(preview?t('Vorschau','Preview'):t('Übergeben an …','Hand off to…'),`<div class="row wrap">${I(x.p)}<b class="cut">${title(x)}</b><b>MM–${x.id+204}</b></div><div class="row wrap">${I(h.dest)}<b>${t('Neue Session','New session')}</b> · ${providers[h.dest]} · ${h.dest==='codex'?'Chat · Personal':'Terminal · Nordlicht'} · ${rights().read}</div>
+ ${preview?output:choices}${attached?`<div class="warning line">${t('Möglicher Schlüssel','Possible secret')} · DEMO_KEY ${button('redact',t('Schwärzen','Redact'))}</div>`:''}${blocked?`<div class="warning line wrap">${h.dest==='claude'?t('Nicht installiert','Not installed'):unavailable()}${button('handFix',h.dest==='claude'?t('Einrichten','Set up'):fixLabel())}</div>`:''}`,
+ preview?button('editHand',t('Bearbeiten','Edit'))+primary('deliver',t('Als neue Session übergeben','Hand off to new session'),attached||blocked||!h.text.trim()):cancel()+primary('preview',t('Vorschau','Preview'),!h.text.trim()))
+}
+function compare(){
+ const ret=S.mode==='return',a=item(S.compareSource),b=item(S.compareTarget)
+ const f=S.findings
+ layout(ret?t('Befunde zurückgeben','Return findings'):t('Ergebnisse vergleichen','Compare results'),ret?`<div class="stack"><b>${providers[b.p]} · ${title(b)} · MM–${b.id+204}</b><b>→ ${providers[a.p]} · ${title(a)} · MM–${a.id+204}</b></div>${input(t('Nachricht','Message'),'backtext',S.backtext,true)}`:
+ `<div class="pair">${[a,b].map(x=>`<div class="result">${mark(x)}<h3>${title(x)}</h3><p>${summary(x)}</p><small>${e(x.scope||x.branch)} · MM–${x.id+204}</small></div>`).join('')}</div>
+ <div class="line wrap"><b>${t('Rückgabe an','Return to')} ${providers[a.p]} · ${title(a)} · MM–${a.id+204}</b>${S.linked?'':button('reverse',t('Richtung wechseln','Reverse'),'reply')}</div>${resultsBody(b)}`,
+ ret?button('compareback',t('Zurück','Back'))+primary('returnNow',t('An Inbox übergeben','Send to Inbox')):cancel()+primary('return',t('Zurückgeben','Return findings'),!S.picked.a&&!S.picked.b),'wide')
+}
+
+function lossView(){
+ return `<div class="warning stack"><h2>${t('Lokaler Verlauf fehlt','Local history missing')}</h2>
+ ${details([[t('Letzte Sicherung','Latest backup'),'12.12.2026 · 09:00'],[t('Gesichert','Backed up'),t('6 Gespräche · 136 MB','6 conversations · 136 MB')],[t('Nicht gesichert','No backup'),t('1 Gespräch · ab 09:00','1 conversation · since 09:00')]])}
+ ${button('restore',t('Sicherung prüfen','Review backup'))}</div>`
+}
+function terminalView(x){
+ const text=x.id===0?t('Anmeldung prüfen\nÄnderung an src/auth.ts','Review sign-in\nEdit src/auth.ts'):title(x)
+ return `<div class="row"><b>${providers[x.p]}</b> · <span class="muted">${e(x.scope||x.branch)}</span></div><div class="prompt">❯ ${x.handoff||e(x.prompt)||text}</div>
+ <pre>${tilePreview({...x,prompt:''})}</pre>`
+}
+function finishReview(){
+ const x=item(S.reviewId)
+ if(!x||x.from===undefined||x.status!=='running')return
+ x.reviewDone=true
+ x.status='ready'
+ x.aReview=t('Prüfstand bestätigen','Confirm review scope')+' · '+x.scope
+ x.bReview=t('Test für abgelaufene Tokens ergänzen.','Add an expired-token test.')
+ x.a='Prüfung abgeschlossen.';x.b='Review complete.'
+ x.log.push({who:providers[x.p],text:x.aReview+'\n'+x.bReview})
+ log('sessions.sqlite · MM–'+(204+x.id)+' · turn/completed')
+}
+
+
+function panel(){
+ const entries=[['welcome','folder','Erststart','First launch'],['new','plus','Neue Session','New session'],['settings','settings','Anbieter','Providers'],['login','codex','Entwurf und Anmeldung','Draft and sign-in'],['version','settings','Ungeprüfte Version','Unverified version'],['account','codex','Anderes Konto','Account mismatch'],['workspace','split','Gemischter Workspace','Mixed workspace'],['observe','split','Zweites Fenster','Second window'],['switch','reply','Wechsel mit Freigabe','Switch with approval'],['running','terminal','Laufendes Terminal','Running terminal'],['lost','info','Unklarer Zugriff','Uncertain access'],['hand','hand','Übergabe mit Schlüssel','Handoff with secret'],['compare','grid','Vergleich und Rückgabe','Compare and return'],['storage','disk','Speicher','Storage'],['loss','disk','Lokaler Verlust','Local loss']]
+ layout(t('Prototyp','Prototype'),`<small>${t('Nordlicht · Beispieldaten. Alle Aktionen sind simuliert. Ein Szenenwechsel setzt die Daten zurück.','Nordlicht · Fictional data. All actions are simulated. Changing scenes resets the data.')}</small>
+ ${field(t('Datensatz','Dataset'),'dataset',{small:t('7 Sessions','7 sessions'),stress:t('55 Sessions · lange Namen','55 sessions · long titles'),empty:t('Leeres Projekt','Empty project'),archive:t('Alles archiviert','All archived')},S.dataset)}
+ <div class="row wrap">${button('variants',t('Ansicht','View'),'grid')}${button('lang',S.lang==='de'?'English':'Deutsch')}${button('reset',t('Zurücksetzen','Reset'),'reply')}</div>
+ ${item(S.reviewId)?.status==='running'?button('finishReview',t('Prüfung abschließen','Complete review')+' · MM–'+(S.reviewId+204),'check'):''}
+ <div>${entries.map(([a,g,de,en])=>menu('scene:'+a,g,t(de,en))).join('')}</div>
+ <b>${t('Simulierte Änderungen','Simulated changes')} · ${S.logs.length}</b><div class="box">${S.logs.map(e).join('<br>')||'–'}</div>`, '', 'panel')
+}
+function open(id,mode='single'){
+ const x=item(id);if(!x)return
+ S.focus=x.id;S.view=S.v='A';S.nav=false
+ if(mode==='single'&&x.observer){S.saved=[...S.opened];S.opened=[x.id]}
+ if(mode==='single'&&!S.opened.includes(x.id)){
+ if(S.opened.length===2)S.saved=[...S.opened]
+ S.opened=[x.id]
+ }
+ if(mode==='add')S.saved=null
+ if(mode==='add')S.opened=[...S.opened.filter(i=>i!==x.id).slice(0,1),x.id]
+ S.archive=x.archived;S.ended=!x.archived&&x.status==='ended'
+}
+function create(d,from){
+ const id=Math.max(6,...S.items.map(x=>x.id))+1,name=d.name||`${providers[d.p]} · ${id+1}`
+ const x={id,p:d.p,k:d.k,de:name,en:name,a:'Auftrag eingegangen.',b:'Task received.',issue:d.issue,branch:d.branch,prompt:d.first,handoff:d.handoff,status:d.first?'running':'ready',model:optionsFor(d)?.model,started:'10:32',effort:optionsFor(d)?.effort,scope:d.scope,account:accountOf(d),rights:optionsFor(d)?.rights||d.rights,log:[],archived:false,from}
+ if(from!==undefined)S.reviewId=id
+ S.items.unshift(x);S.query='';S.provider=S.filter='all'
+ if(S.settings.remember){S.settings.def=x.p;S.settings.kind=x.k;log('settings.json · Nordlicht · '+x.p+' / '+x.k)}
+ open(id,from===undefined?'single':'add')
+ log(`sessions.sqlite · MM–${204+id} · ${providers[x.p]} · ${x.k}`)
+ if(x.issue&&x.issue!=='?')log(`.scratch/nordlicht/issues/${x.issue}.md · sessions[]`)
+}
+function compareStart(){
+ if(S.items.length<2)return
+ const two=S.opened.length===2?S.opened:[0,1]
+ const child=two.map(i=>item(i)).find(x=>two.includes(x.from))
+ S.compareSource=child?child.from:two[1];S.compareTarget=child?child.id:two[0]
+ S.linked=!!child;selectResults()
+ show('compare')
+}
+function scene(key,data){
+ reset(data||(['stress','empty','archive'].includes(key)?key:'small'))
+ S.mode=''
+ switch(key){
+ case 'new': draft();S.mode='new';break
+ case 'login':draft('42');Object.assign(S.draft,{p:'codex',k:'chat',name:t('Login prüfen','Check sign-in'),branch:'auth/login',first:t('Prüfe die Anmeldung nach einer Pause.','Review sign-in after a break.')});S.auth=false;S.mode='new';break
+ case 'welcome':S.offline=true;S.installed=false;S.items=[];S.opened=[];S.view='board';S.mode='welcome';break
+ case 'workspace':S.v=S.view=S.opened.length?'A':'B';break
+ case 'grid':S.v=S.view='B';break
+ case 'list':S.v=S.view='C';break
+ case 'preview':if(!item(1))break;S.focus=1;prepHand(item());S.hand.diff=true;S.mode='preview';break
+ case 'observe':open(1);if(item())item().observer=true;break
+ case 'running':open(2);S.mode='switch';break
+ case 'settings':case 'storage':case 'switch':case 'panel':S.mode=key;break
+ case 'search':S.searchOrigin={query:'',provider:'all',filter:'all'};S.mode='search';break
+ case 'version':S.verified=false;S.mode='codex';S.diagnosed=true;break
+ case 'account':S.wrong=true;S.account='Company';S.mode='codex';break
+ case 'lost':open(5);S.mode='access';break
+ case 'hand':if(!item(1))break;S.focus=1;prepHand(item());S.hand.messages=true;S.mode='hand';break
+ case 'compare':compareStart();break
+ case 'archive':case 'archiveList':S.archive=true;S.view=S.v='B';break
+ case 'ended':S.ended=true;S.view=S.v='B';break
+ case 'board':S.view='board';break
+ case 'loss':S.loss=true;S.mode='storage';break
+ case 'stress':case 'empty':S.v=S.view='B';break
+ }
+}
+
+function url(){
+ const u=new URL(location.href)
+ u.searchParams.set('variant',S.v)
+ u.searchParams.set('lang',S.lang)
+ const base=S.archive?'archiveList':S.ended?'ended':S.view==='board'?'board':S.view==='B'?'grid':S.view==='C'?'list':'workspace'
+ const dialogScenes={new:'new',settings:'settings',storage:S.loss?'loss':'storage',switch:'switch',compare:'compare',search:'search',welcome:'welcome'}
+ const key=S.scene==='login'&&S.mode==='new'?'login':S.mode==='codex'&&S.wrong?'account':S.mode==='codex'&&!S.verified?'version':S.mode==='hand'&&S.focus===1?'hand':S.mode==='preview'&&S.focus===1?'preview':dialogScenes[S.mode]||base
+ const h=new URLSearchParams({scene:key})
+ if(S.dataset!=='small')h.set('data',S.dataset)
+ if(S.provider!=='all')h.set('provider',S.provider)
+ if(S.filter!=='all')h.set('status',S.filter)
+ if(/^#\d+$/.test(S.query))h.set('ticket',S.query.slice(1))
+ u.hash=h.toString()+(S.mode==='panel'?'&panel':'')
+ try{history.replaceState(null,'',u.href)}catch{}
+}
+function load(){
+ const h=new URLSearchParams(location.hash.slice(1))
+ S.v=new URLSearchParams(location.search).get('variant')||'A'
+ S.scene=h.get('scene')||'home'
+ const data=h.get('data')
+ scene(S.scene,['small','stress','empty','archive'].includes(data)?data:undefined)
+ if(Object.hasOwn(providers,h.get('provider')))S.provider=h.get('provider')
+ if(Object.hasOwn(words(),h.get('status')))S.filter=h.get('status')
+ if(/^\d+$/.test(h.get('ticket')))S.query='#'+h.get('ticket')
+ if(h.has('panel'))S.mode='panel'
+ draw();renderModal()
+}
+
+const modalActions=['panel','quick','search','settings','storage','backup','import','wipe','codex','claude','variants','preview']
+function act(action){
+ let [a,v]=action.split(':'),x=item(v??S.focus),d=S.draft
+ if(!modal.open){
+ S.entry=action
+ const matches=[...app.querySelectorAll('[data-a]')].filter(el=>el.dataset.a===action)
+ S.occurrence=Math.max(0,matches.indexOf(S.returnTarget))
+ S.returnTarget=null
+ }
+ if(a==='search')S.searchOrigin={query:S.query,provider:S.provider,filter:S.filter}
+ if(v!==undefined&&['info','more','switch','check','hand'].includes(a))S.focus=+v
+ if(modalActions.includes(a)){show(a);url();return}
+ let next='',scroll
+ switch(a){
+ case 'cancel':if(S.mode==='new'&&(S.draft.name||S.draft.first||S.draft.issue))S.drafts[S.draftKey||'free']=S.draft;if(S.mode==='search')Object.assign(S,S.searchOrigin);break
+ case 'lang':S.lang=S.lang==='de'?'en':'de';next=S.mode;break
+ case 'reset':S.v='A';S.scene='workspace';scene('workspace');try{localStorage.removeItem('minimap-proto-providers-fold')}catch{};break
+ case 'scene':S.scene=v;scene(v);next=S.mode;break
+ case 'nav':if(innerWidth<=980)S.nav=!S.nav;else{S.folded=!S.folded;try{localStorage.setItem('minimap-proto-providers-fold',String(S.folded))}catch{}}break
+ case 'tab':S.tab=v;break
+ case 'file':if(S.tab==='trees'){S.query=['main','auth/login','import/csv'][v];S.view=S.v='B';S.archive=S.ended=false;S.tab='work';S.nav=false}else{S.file=['src/auth.ts','tests/auth.test.ts','README.md'][v];next='file'}break
+ case 'prev':case 'next':v='ABC'[('ABC'.indexOf(S.v)+(a==='next'?1:2))%3]
+ case 'view':if(v==='A'&&!S.opened.length)v='B';if(v==='A'&&S.saved?.length===2){S.opened=S.saved;S.focus=S.opened[0];S.saved=null}S.view=v;if(v!=='board')S.v=v;S.archive=S.ended=false;S.nav=false;S.scene=v==='board'?'board':S.dataset==='small'?'home':S.dataset;break
+ case 'status':S.filter=S.filter===v?'all':v;break
+ case 'children':S.query='#'+v;S.archive=S.ended=false;S.provider=S.filter='all';S.view=S.v='C';S.scene='home';break
+ case 'ended':case 'archive':S.ended=a==='ended';S.archive=!S.ended;S.view=S.v='B';S.scene=S.ended?'ended':'archiveList';S.provider=S.filter='all';S.query='';S.nav=false;break
+ case 'open':if(S.mode==='search')Object.assign(S,S.searchOrigin);open(v,S.entry==='search'&&S.view==='A'&&!S.opened.includes(+v)?'add':'single');break
+ case 'unquery':S.query='';break
+ case 'resetfilter':S.query='';S.provider=S.filter='all';break
+ case 'apply':S.view=S.v='B';S.scene='home';S.nav=false;break
+ case 'clear':S.query='';S.provider=S.filter='all';next='search';break
+ case 'closepane':S.saved=null;S.opened=S.opened.filter(i=>i!==+v);S.focus=S.opened[0];break
+ case 'new':S.draftKey=v||'free';if(S.drafts[S.draftKey])S.draft=S.drafts[S.draftKey];else draft(v);next='new';break
+ case 'discard':delete S.drafts[S.draftKey||'free'];break
+ case 'quickstart':S.draftKey='quick';draft();S.draft.p=v==='claude'?v:'codex';S.draft.k=v==='chat'?'chat':'terminal';if((v==='claude'&&S.offline)||v==='chat'&&(!S.auth||!S.verified||S.wrong))next='new';else create(S.draft);break
+ case 'newback':case 'kind':if(v)d.k=v;next='new';break
+ case 'resolve':if(d.p==='claude'){S.offline=false;next='new'}else if(!available()){S.installed=true;S.settings.active=true;next='new'}else if(!S.verified){S.verified=true;next='new'}else next='signin';break
+ case 'signed':S.wrong=false;S.account='Personal';S.auth=true;next='new';log('Codex · Personal · Chat ✓');break
+ case 'start':delete S.drafts[S.draftKey||'free'];create(d);break
+ case 'skip':S.view='board';break
+ case 'install':log('Codex · 0.175.0');S.installed=true;S.auth=false;S.settings.def='codex';next='codex';break
+ case 'installclaude':S.offline=false;next='claude';break
+ case 'auth':S.auth=!S.auth;log('Codex · Chat · '+conn());next='codex';break
+ case 'account':S.wrong=!S.wrong;S.account=S.wrong?'Company':'Personal';log('Codex · '+S.account);next='codex';break
+ case 'diagnose':S.diagnosed=true;next='codex';break
+ case 'recoverChat':if(!available()){next='codex';break}if(!S.verified)S.verified=true;else{S.account='Personal';S.wrong=false;S.auth=true}log('Codex · '+conn());next=S.mode;break
+ case 'verify':S.verified=true;next='codex';break
+ case 'disableNow':S.settings.active=false;S.settings.def='claude';S.settings.kind='terminal';next='codex';log('settings.json · codex.enabled = false');break
+ case 'restore':next='restore';break
+ case 'restoreNow':S.loss=false;S.restore=true;log('sessions.sqlite · restore · 136 MB');next='storage';break
+ case 'wipeNow':S.cache=0;log('sessions.sqlite · cache −324 MB');next='storage';break
+ case 'importNow':S.localCopy=true;log('sessions.sqlite · login.minimap → read-only');next='storage';break
+ case 'info':case 'more':case 'switch':next=a;break
+ case 'observe':x.observer=true;open(v);break
+ case 'recheck':x.checked=true;log('MM–'+(204+x.id)+' · '+t('Zugriff geprüft','Access checked'));next='access';break
+ case 'owner':item().observer=false;if(S.saved){S.opened=S.saved;S.saved=null}break
+ case 'check':next=x.status==='released'?'release':'access';break
+ case 'archiveone':if(!x.archived&&['running','wait'].includes(x.status)){open(x.id);break}x.archived=!x.archived;S.archive=S.ended=false;S.view=S.v='B';log(`sessions.sqlite · ${x.id} · archived=${x.archived}`);break
+ case 'rejectSwitch':case 'interruptSwitch':x.status='ready';activity(x,a==='rejectSwitch'?'deny':'stop');log(`MM–${204+x.id} · ${a}`);next='switch';break
+ case 'release':x.status='released';log('sessions.sqlite · MM–'+(204+x.id)+' · release');next='release';break
+ case 'take':x.status='ready';x.k=x.k==='terminal'?'chat':'terminal';log(`MM–${204+x.id} → ${x.k}`);break
+ case 'uncertain':x.status='lost';x.a='Besitz nicht bestätigt.';x.b='Ownership unconfirmed.';next='access';break
+ case 'allow':case 'deny':case 'stop':x.status=a==='allow'?'running':'ready';activity(x,a);x.log.push({who:providers[x.p],text:a==='allow'?t('Änderung erlaubt.','Edit allowed.'):a==='deny'?t('Änderung abgelehnt.','Edit declined.'):t('Unterbrochen.','Interrupted.')});if(a==='allow')log('src/auth.ts · +3 −1');log('sessions.sqlite · MM–'+(204+x.id)+' · '+a);scroll=x.id;break
+ case 'send':if(!S.inputs[v]?.trim()||x.status!=='ready'||readOnly(x))return;x.log.push({who:t('Du','You'),text:S.inputs[v]});S.inputs[v]='';x.status='running';activity(x,'send');scroll=x.id;log(`MM–${204+x.id} · turn/start`);break
+ case 'hand':prepHand(x);next='hand';break
+ case 'handFix':if(S.hand.dest==='claude')S.offline=false;else if(!available()){S.installed=true;S.settings.active=true}else if(!S.verified)S.verified=true;else{S.account='Personal';S.wrong=false;S.auth=true}next='hand';break
+ case 'redact':S.hand.redacted=true;next=S.mode;break
+ case 'editHand':next='hand';break
+ case 'deliver':{let h=S.hand;open(x.id);S.opened=[x.id];create({p:h.dest,k:h.dest==='codex'?'chat':'terminal',name:t('Übergabe','Handoff')+' · '+t(x.de,x.en),first:modal.querySelector('.body .box').innerText,handoff:modal.querySelector('.body .box').innerHTML,rights:'read',scope:scopeOf(h,x),issue:h.ticket?x.issue:'',branch:h.branch==='new'?'review/login':x.branch},x.id);log(`sessions.sqlite · MM–${204+x.id} → MM–${S.focus+204}`);break}
+ case 'compare':compareStart();url();return
+ case 'reverse':[S.compareSource,S.compareTarget]=[S.compareTarget,S.compareSource];selectResults();next='compare';break
+ case 'compareback':next='compare';break
+ case 'return':S.backtext=S.findings.filter((_,i)=>i?S.picked.b:S.picked.a).join('\n');next='return';break
+ case 'finishReview':finishReview();break
+ case 'returnNow':if(!S.backtext.trim())return;log(`Inbox → MM–${S.compareSource+204}`);(item(S.compareSource).queued??=[]).push(S.backtext);say(t('In der Inbox vorgemerkt','Queued in Inbox'));break
+ }
+ const backLogin=a==='cancel'&&S.mode==='signin';if(backLogin)next='new'
+ if(!next)dismiss()
+ draw()
+ if(!next&&S.entry){const trigger=[...app.querySelectorAll('[data-a]')].filter(el=>el.dataset.a===S.entry)[S.occurrence];if(trigger?.clientHeight)trigger.focus({preventScroll:true})}
+ if(next)show(next)
+ if(backLogin)modal.querySelector('[data-a="resolve"]')?.focus()
+ if(a==='kind')modal.querySelector('[data-a="kind:'+v+'"]')?.focus()
+ if(['deliver','start','take','open','quickstart'].includes(a)&&!next){
+ const target=app.querySelector('[data-pane="'+S.focus+'"]')
+ target?.querySelector('.title')?.focus({preventScroll:true})
+ }
+ if(scroll!==undefined){const f=$(`[data-flow="${scroll}"]`);if(f)f.scrollTop=f.scrollHeight}
+ url()
+}
+
+
+
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('button[data-a]')
+ if(!b)return
+ if(!modal.open)S.returnTarget=b
+ act(b.dataset.a)
+})
+modal.addEventListener('cancel',ev=>{ev.preventDefault();act('cancel')})
+document.addEventListener('input',ev=>{
+ const el=ev.target,key=el.dataset.key
+ if(!key)return
+ let val=el.type==='checkbox'?el.checked:el.value
+ const [group,prop]=key.split('.')
+ if(key==='dataset'){act('scene:'+val);return}
+ if(key==='settings.active'&&!val&&S.items.some(x=>x.p==='codex'&&['running','wait'].includes(x.status))){el.checked=true;show('disable');return}
+ if(group==='opt')optionsFor(S.draft)[prop]=val
+ else if(group==='msg')S.inputs[prop]=val
+ else if(prop)S[group][prop]=val
+ else S[group]=val
+ if(group==='settings'&&prop!=='path')log(`settings.json · ${prop} = ${val}`)
+ if(key==='backtext'){modal.querySelector('[data-a="returnNow"]').disabled=!val.trim();return}
+ if(key==='hand.text'){modal.querySelector('[data-a="preview"]').disabled=!val.trim();return}
+ if(key==='query'){$('#matches').innerHTML=matches();$('#matches').scrollTop=0;return}
+ if(el.type!=='checkbox'&&el.tagName!=='SELECT')return
+ if(key==='settings.active'&&!val){S.settings.def='claude';S.settings.kind='terminal'}
+ if(key==='settings.def'&&val==='claude')S.settings.kind='terminal'
+ if(key==='draft.p'){
+ S.draft.changed=val==='claude'&&S.draft.k==='chat'
+ if(S.draft.changed)S.draft.k='terminal'
+ }
+ if(key==='hand.intent')S.hand.branch=val==='other'?'new':val==='review'?'snapshot':'live'
+ if(key==='hand.messages')S.hand.redacted=false
+ const parent=modal.open?modal:app
+ const y=modal.scrollTop
+ if(modal.open)renderModal()
+ else{draw();url()}
+ parent.querySelector(`[data-key="${key}"]`)?.focus({preventScroll:true})
+ if(modal.open)modal.scrollTop=y
+})
+document.addEventListener('toggle',ev=>{if(ev.target.id==='options'&&ev.target.isConnected)S.draft.advanced=ev.target.open},true)
+document.addEventListener('keydown',ev=>{
+ if(ev.target.dataset.key?.startsWith('msg.')&&ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();act('send:'+ev.target.dataset.key.slice(4));return}
+ if(modal.open||ev.target.matches('input,textarea,select,[contenteditable]'))return
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='f'){ev.preventDefault();S.beforeQuery=S.query;act('search')}
+ if(ev.key==='ArrowRight'||ev.key==='ArrowLeft')act(ev.key==='ArrowRight'?'next':'prev')
+ if(ev.key==='Escape'&&S.nav){S.nav=false;draw()}else if(ev.key==='Escape'&&S.filter!=='all')act('resetfilter')
+})
+window.addEventListener('hashchange',()=>{dismiss();load()})
+load()
+try{if(localStorage.getItem('minimap-proto-providers-fold')==='true'){S.folded=true;draw()}}catch{}
+
+
+</script>
+</body>
+</html>

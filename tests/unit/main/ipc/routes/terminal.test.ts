@@ -85,8 +85,9 @@ describe('ein Fenster baut sein Terminal beim Anhängen neu', () => {
     app.ptys.last().output('Eingabe bereit')
     await vi.waitFor(() =>
       expect(page.send).toHaveBeenCalledWith(terminal.data.channel, {
-        sessionId,
+        terminalId: expect.any(String),
         connection: current,
+        phase: 'live',
         data: 'Eingabe bereit'
       })
     )

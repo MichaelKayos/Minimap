@@ -31,7 +31,7 @@ const HOLD_MS = 1_000
 type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
 
 /**
- * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (technik/170).
+ * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (architecture/94).
  * `repoConfigListener`: Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat
  * (workflow-board/41). `templateWatch`: Wer erfährt, dass sich die Vorlagen einer Umgebung geändert haben
  * (session-templates/03), und wo die lokalen liegen; ohne Anmeldung beobachtet die App keine Vorlagen.
@@ -39,6 +39,8 @@ type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
  * Fenster braucht, je Ordner die Fenster, die von einer Änderung erfahren.
  */
 interface SharedWatch {
+  /** Wer jeden neuen Stand eines Fensters erfährt (always-on-agents/04: der Wächter des Autopiloten). */
+  readonly snapshotListeners: Set<ChangeListener>
   repoConfigListener: ChangeListener | undefined
   templateWatch: { localFolder: string; listener: ChangeListener } | undefined
   readonly localTemplateWatches: Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>
@@ -102,13 +104,17 @@ class WorkflowOfWindow implements Disposable {
   /**
    * Lesen, Sammeln und Melden (`follow`). Ein Lesen, das eine neuere Änderung
    * überholt hat, meldet nichts: Sein Stand ist alt. Ändert sich ständig etwas,
-   * geht spätestens nach `HOLD_MS` doch einer. Der Zähler gilt je Fenster (technik/149).
+   * geht spätestens nach `HOLD_MS` doch einer. Der Zähler gilt je Fenster (architecture/82).
    */
   private readonly snapshot = follow<WorkflowSnapshot>({
     read: () => this.read(),
     same: sameWorkflow,
     publish: (snapshot, revision) => {
-      if (!this.contents.isDestroyed()) publish(this.contents, workflow.snapshot, { ...snapshot, revision })
+      if (this.contents.isDestroyed()) return
+      publish(this.contents, workflow.snapshot, { ...snapshot, revision })
+      const environmentPath = this.shown?.environmentPath
+      if (environmentPath)
+        for (const listener of this.shared.snapshotListeners) listener(environmentPath, this.contents)
     },
     collectMs: COLLECT_MS,
     holdMs: HOLD_MS,
@@ -330,6 +336,7 @@ interface BoardWatchParts {
 export function createBoardWatch(parts: BoardWatchParts) {
   const { scopeOf } = parts
   const shared: SharedWatch = {
+    snapshotListeners: new Set(),
     repoConfigListener: undefined,
     templateWatch: undefined,
     localTemplateWatches: new Map()
@@ -355,6 +362,11 @@ export function createBoardWatch(parts: BoardWatchParts) {
     /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
     refreshWorkflow(contents: Page): void {
       watchers.find(scopeOf(contents))?.schedule()
+    },
+    /** Meldet jeden neuen Stand, den ein Fenster bekommt, mit Umgebung und Fenster; mehrere Zuhörer zugleich. */
+    onSnapshot(listener: ChangeListener): Disposable {
+      shared.snapshotListeners.add(listener)
+      return { dispose: () => void shared.snapshotListeners.delete(listener) }
     },
     /** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
     onRepoConfigChange(listener: ChangeListener): Disposable {

@@ -1,5 +1,5 @@
 /** Die Anfrage „Vorhandene Dateien“ für Dateipfade im Terminal (terminal/59), auf dem echten Router und echten Ordnern. */
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -28,12 +28,16 @@ beforeAll(async () => {
 afterAll(() => rm(root, { recursive: true, force: true }))
 
 /** Die Route mit dem Node-Adapter; nur, was `existingFiles` braucht, ist echt. */
-function existingFiles(environment: OpenEnvironment | null = home) {
+function explorerRoute(environment: OpenEnvironment | null = home) {
   const registry = { environmentOf: vi.fn(() => environment) }
   const parts = { files: environmentFiles, registry, host: process.platform } as unknown as Parameters<
     typeof routeExplorer
   >[1]
-  const route = routeHarness<Page>((router) => routeExplorer(router, parts))
+  return routeHarness<Page>((router) => routeExplorer(router, parts))
+}
+
+function existingFiles(environment: OpenEnvironment | null = home) {
+  const route = explorerRoute(environment)
   return (entries: string[]) => route.call(explorer.existingFiles, entries as EntryPath[], sender)
 }
 
@@ -68,4 +72,14 @@ describe('explorer.existingFiles', () => {
   it('weist mehr Einträge zurück, als eine Zeile haben kann', async () => {
     await expect(existingFiles()(Array.from({ length: 65 }, () => 'src/foo.ts'))).rejects.toThrow()
   })
+})
+
+it('prüft Dateien, Ordner und Verweise über die Grenze vor dem Öffnen', async () => {
+  const route = explorerRoute()
+  const resolve = (path: string) => route.call(explorer.linkTarget, path as EntryPath, sender)
+  await symlink(root, join(home.path, 'hinaus'), process.platform === 'win32' ? 'junction' : 'dir')
+  expect(await resolve('docs')).toEqual({ kind: 'folder', path: 'docs' })
+  expect(await resolve('docs/a.md')).toEqual({ kind: 'file', path: 'docs/a.md' })
+  expect(await resolve('hinaus')).toBeNull()
+  expect(await resolve('fehlt')).toBeNull()
 })

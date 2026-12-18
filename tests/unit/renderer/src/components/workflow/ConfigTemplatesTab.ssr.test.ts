@@ -96,7 +96,9 @@ describe('ConfigTemplatesTab', () => {
     )
     expect(list[1]).toContain('<span class="chip standard" title="Standard für Ticket">Standard</span>')
     expect(textOf(list[1]!)).toBe('Alpha Standard Lokal Ticket')
-    expect(textOf(list[2]!)).toBe('Beta Repo nirgends angeboten')
+    // Nach Namen: „Automatisch umsetzen“ (Vorgabe für auto-ticket) steht vor „Beta“.
+    expect(textOf(list[2]!)).toBe('Automatisch umsetzen Standard Vorgabe Autopilot: Ticket')
+    expect(textOf(list[3]!)).toBe('Beta Repo nirgends angeboten')
     expect(html).toContain(
       '<p class="list-note">Vorgaben gelten nur noch für Einstiege, die keine Datei-Vorlage anbietet.</p>'
     )
@@ -116,7 +118,11 @@ describe('ConfigTemplatesTab', () => {
       repo: [template('a', { name: 'Alpha', entries: ['ticket', 'new-ticket'], defaults: ['ticket'] })]
     })
     const rows = entryRows(html)
-    expect(rows).toHaveLength(9)
+    expect(rows).toHaveLength(12)
+    expect(textOf(rows[9]!)).toContain('Prototyp erstellen')
+    // Die Einstiege des Autopiloten stehen zuletzt, die übrigen behalten ihre Folge.
+    expect(textOf(rows[10]!)).toContain('Autopilot: Ticket')
+    expect(textOf(rows[11]!)).toContain('Autopilot: Bug-Ticket')
     expect(rows[0]).toMatch(/class="[^"]*\bon\b/)
     expect(rows[0]).toContain('<span class="chip standard">Standard</span>')
     expect(rows[0]).toContain('<input type="checkbox" checked aria-label=')

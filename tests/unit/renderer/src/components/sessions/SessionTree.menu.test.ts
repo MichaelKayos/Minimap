@@ -43,12 +43,22 @@ async function openFoldMenu(wrapper: VueWrapper) {
 }
 
 describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
+  it('bietet für native Verläufe weder einzelnes noch gemeinsames Terminal-Archivieren an', async () => {
+    const { wrapper } = await tree([session('agent', { kind: 'native' })], async () => ({ ok: true }))
+    const fold = await openFoldMenu(wrapper)
+    expect(fold.map((item) => item.text())).toEqual(['Aufklappen'])
+    await fold[0]!.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-key="s:agent"]').trigger('contextmenu')
+    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).not.toContain('Archivieren')
+  })
   it('archiviert jede Session der Gruppe, auch Nachkommen, eine nach der anderen', async () => {
     const { wrapper, api } = await tree(
       [
         session('live', { status: 'running', location: 'background' }),
         session('e1'),
         session('e2'),
+        session('agent', { kind: 'native' }),
         session('kind', { startedFrom: sid('e1') })
       ],
       () => Promise.resolve({ ok: true })
@@ -134,5 +144,17 @@ describe('SessionTree: Sessions eines entfernten Worktrees (worktree-management/
     await row.trigger('contextmenu')
     const resume = wrapper.findAll('[role="menuitem"]').find((item) => item.text().startsWith('Fortsetzen'))!
     expect(resume.attributes('aria-disabled')).toBe('true')
+  })
+})
+
+describe('SessionTree: Sessions des Autopiloten (always-on-agents/06, Q17)', () => {
+  it('tragen hinter dem Titel leise „automatisch“, auch im Namen der Zeile', async () => {
+    const { wrapper } = await tree(
+      [session('auto', { status: 'running', location: 'background', automatic: true })],
+      () => Promise.resolve({ ok: true })
+    )
+    const row = wrapper.get('[data-key="s:auto"]')
+    expect(row.get('.in-field-label').text()).toBe('· automatisch')
+    expect(row.attributes('aria-label')).toContain('automatisch')
   })
 })

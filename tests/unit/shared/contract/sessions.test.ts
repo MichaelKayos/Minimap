@@ -1,10 +1,21 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { sessions } from '@src/shared/contract/sessions'
+import { terminal } from '@src/shared/contract/terminal'
+import { native } from '@src/shared/contract/native'
+import { sessionIdFrom } from '@src/shared/brands'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Sessions', () => {
+  it('erhält ältere Verweise, akzeptiert eine direkte Terminal-ID aber nicht zum Anhängen oder Fortsetzen', () => {
+    const id = 'agent-555b2a25-1a71-4b13-83e4-4d40e5463299'
+    expect(sessionIdFrom(id)).toBe(id)
+    expect(accepts(sessions.resume.input, id)).toBe(false)
+    expect(accepts(native.resume.input, id)).toBe(false)
+    expect(accepts(terminal.attach.input, { sessionId: id, size: { cols: 80, rows: 24 } })).toBe(false)
+    expect(accepts(sessions.history.input, id)).toBe(true)
+  })
   it('verlangt eine Session-ID', () => {
     expect(accepts(sessions.history.input, 'abc')).toBe(true)
     expect(accepts(sessions.history.input, '')).toBe(false)

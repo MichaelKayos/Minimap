@@ -121,7 +121,6 @@ usePageFilter('board')
 
 .toggle input {
   margin: 0;
-  cursor: pointer;
 }
 
 .toggle input:focus-visible {

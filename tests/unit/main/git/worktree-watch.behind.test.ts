@@ -51,7 +51,7 @@ function watched(answers: {
   }
 }
 
-describe('„Basis n neuer“ im Beobachter (worktree-management/24, Notiz G08)', () => {
+describe('„n Commits zurück“ im Beobachter (worktree-management/24, Notiz G08)', () => {
   it('zählt die Commits der Basis, die dem Branch fehlen, mit `rev-list --count <branch>..<basis>`', async () => {
     const { cli, view, close } = watched({
       head: () => 'aaaa',

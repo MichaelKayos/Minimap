@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { capabilityProfileSchema } from '../agent-provider'
+import { capabilityProfileSchema, type AgentProviderId } from '../agent-provider'
 import { sessionIdSchema } from '../brands'
 import { FILE_REASONS } from '../file-problem'
 
@@ -95,13 +95,23 @@ export const messageSchema = v.object({
   )
 })
 
+export const inboxProviders = ['claude-code', 'gemini', 'mailbox'] as const
+export type InboxProvider = (typeof inboxProviders)[number]
+
+/** Übersetzt den Profil-Anbieter der Agent-Inbox auf die Provider-ID der Registry. */
+export function inboxProviderId(provider: InboxProvider): AgentProviderId | undefined {
+  if (provider === 'claude-code') return 'claude'
+  if (provider === 'gemini') return 'gemini'
+  return undefined
+}
+
 export const agentProfileSchema = v.object({
   id: profileIdSchema,
   name,
   description: v.optional(v.fallback(text(1_000), ''), ''),
   schemaVersion,
   capabilities: v.optional(v.pipe(v.array(profileIdSchema), v.maxLength(100), v.check(unique))),
-  provider: v.optional(v.picklist(['claude-code', 'mailbox']), 'claude-code'),
+  provider: v.optional(v.picklist(inboxProviders), 'claude-code'),
   model: v.optional(v.fallback(name, 'default'), 'default'),
   effort: v.optional(v.fallback(name, 'default'), 'default'),
   template: v.optional(profileIdSchema),

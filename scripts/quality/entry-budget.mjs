@@ -1,4 +1,4 @@
-// Prüft nach `npm run build` den gebauten Einstieg (codebase-quality/74), Teil von `npm run check`:
+// Prüft nach `npm run build` den gebauten Einstieg (quality/33), Teil von `npm run check`:
 //   - der Einstieg der Oberfläche (out/renderer/assets/index-*.js samt statischen Importen) bleibt unter
 //     dem Budget in scripts/quality/entry-budget.json, und @xyflow/vue und shiki stehen nicht darin;
 //   - jedes gebündelte Paket aus devDependencies steht in toolingDependencies von .fallowrc.jsonc,

@@ -1,12 +1,12 @@
 /**
- * Das Beenden der App als ein Ablauf (technik/120): zuerst die Rückfrage, die
+ * Das Beenden der App als ein Ablauf (reliability/08): zuerst die Rückfrage, die
  * abbrechen kann (`quit.ts`), dann die Schritte der Reihe nach, dann genau ein
  * Beenden. `before-quit` und `will-quit` von Electron geben nur hierher ab, und
  * der Zustand liegt nur hier. Hier steht das einzige `app.quit()` im
  * Hauptprozess; wer die App beenden will, ruft `request`.
  *
  * Welche Schritte es gibt, weiß der Ablauf nicht: Sie entstehen beim Beenden
- * aus der Liste der Ressourcen (`lifecycle.ts`, technik/163).
+ * aus der Liste der Ressourcen (`lifecycle.ts`, architecture/89).
  *
  * Ein Schritt gibt ein Versprechen zurück, wenn das Beenden auf ihn warten
  * muss, sonst nichts. Bleiben alle ohne Versprechen, hält `will-quit` nichts an
@@ -40,6 +40,13 @@ interface QuitApp {
   quit(): void
 }
 
+export const quitTimeouts = {
+  /** Höchstdauer eines einzelnen Schritts beim Beenden. */
+  stepLimitMs: 10_000,
+  /** Wartezeit auf `will-quit`, bevor das Beenden als abgebrochen gilt (app-rahmen/37). */
+  allowedLimitMs: 10_000
+} as const
+
 interface QuitFlowOptions {
   /** Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. */
   ask(): Promise<boolean>
@@ -47,7 +54,7 @@ interface QuitFlowOptions {
   quiet(): boolean
   /** Die Schritte nach der Rückfrage, erst bei `will-quit` gefragt (`Lifecycle.quitSteps`). */
   steps(): readonly QuitStep[]
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error' | 'info'>
   /** So lange darf ein Schritt höchstens dauern. */
   stepLimitMs: number
   /** So lange wartet „beschlossen“ höchstens auf `will-quit`, dann gilt das Beenden als abgebrochen. */
@@ -153,7 +160,10 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   /** Die Schritte; `true`, solange auf einen gewartet wird. Danach beendet der Ablauf die App selbst. */
   function finish(): boolean {
     clearTimeout(deadline)
-    const waiting = stepRunner(steps(), options)()
+    const list = steps()
+    // Eine Zeile zum Beenden (architecture/120), bevor die Schritte das Protokoll womöglich schließen.
+    log.info('app.quit', { steps: list.length })
+    const waiting = stepRunner(list, options)()
     if (!waiting) {
       phase = 'done'
       return false

@@ -71,6 +71,12 @@ const ICONS: Partial<Record<AppMenuCommandId | UiCommandId, SearchIcon>> = {
   'go-features': 'board',
   'go-explorer': 'folder',
   'go-sessions': 'app',
+  'go-workspace': 'layers',
+  'go-inbox': 'chat',
+  'go-workflows': 'play',
+  'go-worktrees': 'branch',
+  'go-studio': 'code',
+  'go-settings': 'settings',
   'go-splitRight': 'panel',
   'go-splitDown': 'panel',
   'go-maximize': 'panel',
@@ -82,7 +88,10 @@ const ICONS: Partial<Record<AppMenuCommandId | UiCommandId, SearchIcon>> = {
   'diagnostics-folder': 'folder',
   'diagnostics-crash-folder': 'folder',
   'diagnostics-devtools': 'code',
-  'workspace-switcher': 'cards'
+  'system-monitor': 'list',
+  'workspace-switcher': 'cards',
+  // Kein Symbol einer Tastatur im Satz: die Übersicht als Liste.
+  'key-overview': 'list'
 }
 
 interface Action {

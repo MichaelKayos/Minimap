@@ -57,7 +57,7 @@ export function useSearchSources(): SearchSources {
       state: {
         host: api.host.id,
         inEnvironment: inEnvironment.value,
-        claudeReady: startup.claude?.state === 'ok',
+        claudeReady: startup.anyProviderReady,
         recording: recording.value
       },
       fileOpen: view.activeFile !== undefined,

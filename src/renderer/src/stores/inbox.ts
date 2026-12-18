@@ -14,7 +14,7 @@ import { followValue } from '../../../shared/contract/follow-value'
 import { useInboxDeferrals } from './inbox-deferrals'
 import { useInboxAccess } from './inbox-access'
 import { useInboxViewStore } from './inbox-view'
-import { inboxRows, matchesFilter } from '../agent-inbox/threads'
+import { inboxRows } from '../agent-inbox/threads'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 
@@ -52,7 +52,6 @@ export const useInboxStore = defineStore('inbox', () => {
     return [...known.values()]
   })
   const rows = computed(() => inboxRows(snapshot.value, memory.seen))
-  const openCount = computed(() => rows.value.filter((row) => matchesFilter(row, 'all')).length)
   const loaded = shallowRef(false)
   const following = ref(false)
 
@@ -134,7 +133,6 @@ export const useInboxStore = defineStore('inbox', () => {
     profiles,
     recipients,
     rows,
-    openCount,
     follow,
     background,
     changeJob,

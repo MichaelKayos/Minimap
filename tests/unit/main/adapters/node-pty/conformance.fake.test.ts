@@ -1,6 +1,6 @@
 /**
  * Die Konformitätssuite gegen das Fake-PTY (`tests/fakes/pty.ts`): Es ist nur
- * ein Ersatz für die Adapter, wenn es dieselben Fälle besteht (technik/115).
+ * ein Ersatz für die Adapter, wenn es dieselben Fälle besteht (architecture/58).
  */
 import { fakePtyPort, type FakePty } from '@tests/fakes/pty'
 import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
@@ -30,6 +30,12 @@ const scripts: ProgramHandlers<[FakePty], void> = {
   stubborn: (_program, pty) => later(() => pty.output('ready')),
   // Nur für Treiber mit echten Prozessen (`needs: processes`).
   tree: still,
+  // Ein Kind mit Werten, wie der Unix-Adapter es aus `ps` nennt (terminal/74).
+  child: (_program, pty) =>
+    later(() => {
+      pty.below = [{ pid: 4242, command: 'sleep 30', cpu: 0, memory: 1024 * 1024 }]
+      pty.output('child 4242\r\n')
+    }),
   'size-report': (_program, pty) =>
     later(() => {
       const [cols, rows] = pty.resized.at(-1) ?? [pty.request.cols, pty.request.rows]
@@ -74,9 +80,10 @@ const driver: ConformanceDriver = {
       },
       shutdown: () => ports.port.shutdown(),
       beginQuit: () => ports.port.beginQuit(),
+      tree: { values: true },
       cleanup: () => ports.spawned.forEach((pty) => pty.exit())
     }
   }
 }
 
-describeConformance('PtyPort-Konformität: FakePty', driver)
+describeConformance('PtyPort-Konformität: FakePty', driver, { tree: true })

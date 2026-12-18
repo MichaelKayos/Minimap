@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { AgentProviderId } from '../../../../shared/agent-provider'
 import { useMessages } from '../../composables/use-i18n'
-import { submitLabel as submitKey } from '../../setup/setup-state'
+import { setupSessionStarts, submitLabel as submitKey } from '../../setup/setup-state'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
+import ProviderSegment from '../sessions/ProviderSegment.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 
 /**
  * Der Fuß von „Projekt einrichten“: ist alles getan, nur „Schließen“, sonst
- * oben die Wahl der Session und darunter rechts „Abbrechen“ und „Einrichten“
- * (das Absenden übernimmt das Formular des Dialogs).
+ * oben die Wahl der Session samt Anbieter und darunter rechts „Abbrechen“ und
+ * „Einrichten“ (das Absenden übernimmt das Formular des Dialogs).
  */
 const props = defineProps<{
   closeOnly: boolean
@@ -21,11 +23,19 @@ const props = defineProps<{
 }>()
 /** Ob danach die Einrichtungs-Session startet; der Knopf sagt es. */
 const startSession = defineModel<boolean>('startSession', { required: true })
+const providerId = defineModel<AgentProviderId>('providerId', { required: true })
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
-/** Ohne bereites Claude Code startet danach keine Session; der Knopf sagt es (app-rahmen/32). */
+/** Ohne bereiten gewählten Anbieter startet danach keine Session; der Knopf sagt es. */
 const startup = useStartupStore()
-const startNow = computed(() => startSession.value && !startup.sessionBlock)
+const startNow = computed(() =>
+  setupSessionStarts(
+    startSession.value,
+    providerId.value,
+    startup.providerState(providerId.value),
+    startup.sessionBlock
+  )
+)
 
 const submitLabel = computed(() => t.value.setup.dialog[submitKey(props.busy, startNow.value)])
 const showPlay = computed(() => startNow.value && !props.busy)
@@ -46,6 +56,13 @@ const showPlay = computed(() => startNow.value && !props.busy)
       hint-id="setup-session-hint"
       :disabled="busy"
     />
+    <ProviderSegment
+      v-if="showChoice && startSession"
+      v-model="providerId"
+      compact
+      :disabled="busy"
+      class="setup-provider"
+    />
     <div class="buttons">
       <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
         {{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd>
@@ -62,8 +79,12 @@ const showPlay = computed(() => startNow.value && !props.busy)
 
 <style scoped>
 /* Der Fuß: oben die Session über die ganze Breite, darunter die Knöpfe, rechts. */
-.session-choice.in-footer {
+.session-choice.in-footer,
+.setup-provider {
   flex: 1 1 100%;
+}
+
+.session-choice.in-footer {
   gap: 2px;
 }
 

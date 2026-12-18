@@ -30,5 +30,5 @@ Der Fall läuft auf allen drei Systemen grün, oder er wartet auf die Start-Schr
 ## Comments
 
 - Gesehen am 7. Dezember 2026 unter Windows 11 beim Lauf von `npm run screenshots` auf `feature/ai-workflow-board` (Stand `6e170d2`). Laut `workflow-board/09` scheitert derselbe Fall unter Linux auch auf `main` („Terminal-Bild“). Der Fall kam mit `sessions/28` (`ee6fa41`).
-- Folge: `npm run screenshots` kopiert dann keine Bilder, siehe `technik/43`.
+- Folge: `npm run screenshots` kopiert dann keine Bilder, siehe `testing/09`.
 - 2026-12-12, Abgleich mit `origin/main` (`324d9e2c`): Der Fall verwendet jetzt Playwright. Er prüft „Claude Code wird geladen …“ und das wartende Terminal vor dem Klick auf die Start-Schritte. Ob die Schritte bei der ursprünglichen Windows-Abfolge mit Aufnahmen sichtbar bleiben, braucht einen Lauf mit der heutigen Oberfläche.

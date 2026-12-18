@@ -1,33 +1,33 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useOverlay } from '../../composables/use-overlay'
 import { useWindowKey } from '../../composables/use-window-key'
-import { startNewDrag, startSessionDrag, startShellDrag } from '../../explorer/file-drag'
+import { pickerKeys } from '../../sessions/picker-keys'
+import { usePickerChoice } from '../../composables/use-picker-choice'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import PickerCard from './PickerCard.vue'
 import PickerPlacement from './PickerPlacement.vue'
 import PickerSessionGroup from './PickerSessionGroup.vue'
 import PickerShellGroup from './PickerShellGroup.vue'
+import SessionFilters from './SessionFilters.vue'
+import { useSessionFilters } from '../../stores/session-filters'
 import { titleOf } from '../../sessions/status'
 import {
-  blockReason,
-  cardTitle as titleFor,
-  isNewBlocked,
   isUnavailable,
+  newCards as newCardsFor,
+  onlyChoice,
   openHereIds,
-  type NewKind,
-  type PickerChoice,
-  type PickerSessionRow
+  pickerSessions,
+  shellCards,
+  sideChoices as sideChoicesFor
 } from '../../sessions/session-picker'
 import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
-import { useShellsStore, type ShellEntry } from '../../stores/shells'
+import { useShellsStore } from '../../stores/shells'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
-import { shellStateWord } from '../../terminal/shell-facts'
-import type { Edge } from '../../frame/layout'
 
 /**
  * Das Popup für Sessions und Terminals. Man zieht einen Eintrag an die Randzone
@@ -44,14 +44,13 @@ import type { Edge } from '../../frame/layout'
 const props = defineProps<{ sessions: Session[]; opener?: HTMLElement | undefined }>()
 const terminals = useTerminalsStore()
 const shells = useShellsStore()
+const filters = useSessionFilters()
 const drag = useDragStore()
 const mainView = useViewStore()
 const startup = useStartupStore()
 const t = useMessages()
 const words = computed(() => t.value.environment.picker)
 const popup = useTemplateRef('popup')
-const choice = ref<PickerChoice>()
-let restoreTarget: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
 const openHere = computed(() =>
@@ -59,204 +58,80 @@ const openHere = computed(() =>
 )
 /** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
 const into = computed(() => drag.pickerFor?.mode === 'into')
-/** Je Seite das kurze Wort auf dem Knopf, der lange Name für Screenreader und die Pfeiltaste. */
-const edges = [
-  { edge: 'left', word: 'left', name: 'openLeft', key: 'ArrowLeft', arrow: '←' },
-  { edge: 'right', word: 'right', name: 'openRight', key: 'ArrowRight', arrow: '→' },
-  { edge: 'top', word: 'top', name: 'openTop', key: 'ArrowUp', arrow: '↑' },
-  { edge: 'bottom', word: 'bottom', name: 'openBottom', key: 'ArrowDown', arrow: '↓' }
-] as const satisfies readonly { edge: Edge; word: string; name: string; key: string; arrow: string }[]
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
-const selected = computed(() => {
-  const now = choice.value
-  return now?.kind === 'session' ? props.sessions.find(({ id }) => id === now.id) : undefined
-})
-const selectedShell = computed(() => (choice.value?.kind === 'shell' ? shells.byId(choice.value.id) : undefined))
 const shellRows = computed(() =>
-  shells.shells.map((shell) => {
-    const title = shells.titleOf(shell.id)
-    const blocked = !drag.shellAvailable(shell.id)
-    return {
-      shell,
-      title,
-      cardTitle: blocked ? words.value.withReason(title, words.value.alreadyOpen) : title,
-      status: shellStateWord(shell, t.value.environment.shell),
-      folder: shells.folderOf(shell.id),
-      blocked
-    }
-  })
+  shellCards(shells.shells.filter(filters.acceptsShellIdentity), { shells, drag }, t.value.environment)
 )
-/** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
+/** Die beiden Karten für Neues, nur daneben; Die direkte Platzierung startet eine Terminal-Session. */
 const newCards = computed(() =>
-  into.value
-    ? []
-    : (
-        [
-          { what: 'session', icon: 'plus', label: t.value.environment.common.newSession },
-          { what: 'shell', icon: 'terminal', label: t.value.environment.shell.newTerminal }
-        ] as const
-      ).map((card) => {
-        const blocked = isNewBlocked(card.what, startup.sessionBlock)
-        return { ...card, blocked, title: (blocked && startup.sessionBlockText) || card.label }
-      })
+  newCardsFor(into.value, t.value, { session: startup.sessionBlock, text: startup.sessionBlockText })
 )
-const chosenNew = computed(() => {
-  const now = choice.value
-  return now?.kind === 'new' ? newCards.value.find(({ what }) => what === now.what) : undefined
-})
-/** Was man wählen kann, steht vorn; gesperrte Karten folgen, damit sie das Raster nicht zerstückeln. */
-const listedSessions = computed(() => props.sessions)
-const choosable = computed(() => listedSessions.value.filter((session) => !unavailable(session)))
-const ordered = computed(() => [...choosable.value, ...listedSessions.value.filter(unavailable)])
-const available = computed(() => [
-  ...choosable.value.map(({ id }): PickerChoice => ({ kind: 'session', id })),
-  ...shellRows.value
-    .filter(({ blocked }) => !blocked)
-    .map(({ shell }): PickerChoice => ({ kind: 'shell', id: shell.id }))
-])
-/** Die Karten der Sessions mit Titel und, wenn gesperrt, dem Grund. */
-const sessionRows = computed(() =>
-  ordered.value.map((session): PickerSessionRow => {
-    const state = { openHere: openHere.value.has(session.id), unavailable: unavailable(session) }
-    return { session, blocked: state.unavailable, reason: blockReason(state), title: cardTitle(session) }
+const lists = computed(() =>
+  pickerSessions({
+    sessions: props.sessions.filter(filters.acceptsIdentity),
+    shells: shellRows.value,
+    openHere: openHere.value,
+    unavailable,
+    titleOf,
+    words: words.value,
+    into: into.value
   })
 )
-const noItems = computed(() => into.value && !listedSessions.value.length && !shellRows.value.length)
-const nothingToChoose = computed(() => into.value && !available.value.length)
-const pressed = computed(() => {
-  const next = choice.value
-  return next && (next.kind === 'new' ? `new:${next.what}` : `${next.kind}:${next.id}`)
-})
-const hasGrid = computed(() => ordered.value.length > 0 || shellRows.value.length > 0 || noItems.value)
+const sessionRows = computed(() => lists.value.rows)
+const noItems = computed(() => lists.value.noItems)
+const nothingToChoose = computed(() => lists.value.nothingToChoose)
+const hasGrid = computed(() => lists.value.hasGrid)
 
-/** Der Titel der Karte, bei gesperrten mit dem Grund. */
-function cardTitle(session: Session): string {
-  return titleFor(
-    titleOf(session),
-    { openHere: openHere.value.has(session.id), unavailable: unavailable(session) },
-    t.value.environment.picker
-  )
-}
-
-function dragStart(event: DragEvent, session: Session): void {
-  if (unavailable(session) || !event.dataTransfer) return event.preventDefault()
-  startSessionDrag(event.dataTransfer, session.id)
-  drag.sessionDragStarted({ sessionId: session.id })
-}
-
-function dragShellStart(event: DragEvent, shell: ShellEntry): void {
-  if (!drag.shellAvailable(shell.id) || !event.dataTransfer) return event.preventDefault()
-  startShellDrag(event.dataTransfer, shell.id)
-  drag.sessionDragStarted({ shellId: shell.id })
-}
-
-function dragNewStart(event: DragEvent, card: { what: NewKind; blocked: boolean }): void {
-  if (card.blocked || !event.dataTransfer) return event.preventDefault()
-  startNewDrag(event.dataTransfer, card.what)
-  drag.sessionDragStarted({ fresh: card.what })
-}
-
-async function pick(next: PickerChoice): Promise<void> {
-  choice.value = next
-  await nextTick()
-  popup.value?.querySelector<HTMLButtonElement>('.placement button:not(.cancel)')?.focus({ preventScroll: true })
-}
-
-async function select(session: Session): Promise<void> {
-  if (!unavailable(session)) await pick({ kind: 'session', id: session.id })
-}
-
-async function selectShell(shell: ShellEntry): Promise<void> {
-  if (drag.shellAvailable(shell.id)) await pick({ kind: 'shell', id: shell.id })
-}
-
-async function selectNew(card: { what: NewKind; blocked: boolean }): Promise<void> {
-  if (!card.blocked) await pick({ kind: 'new', what: card.what })
-}
-
-function choose(edge: Edge): void {
-  if (cannotChoose.value) return
-  if (chosenNew.value) drag.chooseNewAtEdge(edge, chosenNew.value.what)
-  else if (selectedShell.value) drag.chooseShellAtEdge(edge, selectedShell.value.id)
-  else if (selected.value) drag.chooseSessionAtEdge(edge, selected.value.id)
-}
-
-function chooseInto(): void {
-  if (cannotChoose.value) return
-  if (selectedShell.value) drag.chooseShellInto(selectedShell.value.id)
-  else if (selected.value) drag.chooseSessionInto(selected.value.id)
-}
+const {
+  cannotChoose,
+  pressed,
+  pick,
+  select,
+  selectShell,
+  selectNew,
+  choose,
+  chooseInto,
+  chooseByArrow,
+  dragStart,
+  dragShellStart,
+  dragNewStart
+} = usePickerChoice(
+  {
+    sessions: () => props.sessions,
+    unavailable,
+    shellAvailable: (id) => drag.shellAvailable(id),
+    newCards: () => newCards.value,
+    into: () => into.value,
+    focusPlacement: async () => {
+      await nextTick()
+      popup.value?.querySelector<HTMLButtonElement>('.placement button:not(.cancel)')?.focus({ preventScroll: true })
+    }
+  },
+  drag
+)
 
 /** Die Überschrift: für ein leeres Feld „hinein“, sonst „daneben“. */
 const heading = computed(() => {
   return into.value ? words.value.intoTitle : words.value.title
 })
 /** Die Seiten-Knöpfe: kurzes Wort mit Pfeiltaste, der lange Name als zugänglicher Name. */
-const sideChoices = computed(() =>
-  edges.map(({ edge, word, name, key, arrow }) => ({
-    edge,
-    key,
-    arrow,
-    word: t.value.environment.picker[word],
-    name: t.value.environment.picker[name]
-  }))
-)
+const sideChoices = computed(() => sideChoicesFor(words.value))
 const notice = computed(() => (nothingToChoose.value && !noItems.value ? words.value.noneAvailable : ''))
-/** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
-const cannotChoose = computed(() => {
-  if (chosenNew.value) return chosenNew.value.blocked
-  if (selectedShell.value) return !drag.shellAvailable(selectedShell.value.id)
-  return !selected.value || unavailable(selected.value)
-})
-
-async function dismiss(): Promise<void> {
-  drag.closePicker()
-  await nextTick()
-  if (!drag.pickerOpen && restoreTarget?.isConnected) restoreTarget.focus({ preventScroll: true })
-}
-
-/** Was im Popup den Fokus nehmen kann, in der Reihenfolge des Dokuments. */
-const FOCUSABLE = 'button:not(:disabled), [tabindex="0"]'
-
-/**
- * Tab bleibt im Popup: Vom letzten Ziel geht es zum ersten und umgekehrt; liegt der Fokus
- * draußen oder auf dem Popup selbst, kommt er an den Rand, in dessen Richtung man geht.
- */
-function trapTab(event: KeyboardEvent): void {
-  const targets = [...(popup.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
-  const [firstTarget] = targets
-  const lastTarget = targets.at(-1)
-  if (!firstTarget || !lastTarget) return event.preventDefault()
-  const active = document.activeElement
-  const inside = active instanceof HTMLElement && popup.value?.contains(active) === true && active !== popup.value
-  if (inside && active !== (event.shiftKey ? firstTarget : lastTarget)) return
-  event.preventDefault()
-  ;(event.shiftKey ? lastTarget : firstTarget).focus({ preventScroll: true })
-}
-
-/** Mit gewählter Session oder Karte legen die Pfeiltasten sie an die Seite, wie die Knöpfe. */
-function chooseByArrow(event: KeyboardEvent): void {
-  const side = edges.find(({ key }) => key === event.key)
-  if (!side || into.value || cannotChoose.value || event.altKey || event.ctrlKey || event.metaKey) return
-  event.preventDefault()
-  choose(side.edge)
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || drag.picker !== 'open') return
-  if (event.key === 'Tab') return trapTab(event)
-  if (event.key !== 'Escape') return chooseByArrow(event)
-  event.preventDefault()
-  void dismiss()
-}
-// Die Tasten gehören dem Popup, solange es oben liegt (technik/137).
+const { dismiss, onKeydown, opened } = pickerKeys(
+  {
+    popup: () => popup.value,
+    opener: () => props.opener,
+    open: () => drag.picker === 'open',
+    stillOpen: () => drag.pickerOpen,
+    only: () => onlyChoice(into.value, lists.value.available),
+    pick,
+    chooseByArrow
+  },
+  { close: () => drag.closePicker(), rendered: () => nextTick() }
+)
+// Die Tasten gehören dem Popup, solange es oben liegt (user-interface/03).
 useWindowKey(onKeydown, { owner: useOverlay('picker') })
-onMounted(() => {
-  restoreTarget = props.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
-  const [only, ...others] = available.value
-  if (into.value && only && others.length === 0) return void pick(only)
-  popup.value?.focus({ preventScroll: true })
-})
+onMounted(() => opened(document.activeElement instanceof HTMLElement ? document.activeElement : undefined))
 </script>
 
 <template>
@@ -291,6 +166,7 @@ onMounted(() => {
           <span class="title"><AppIcon :name="card.icon" /> {{ card.label }}</span>
         </PickerCard>
       </div>
+      <SessionFilters :terminal-providers="shells.agentIds" />
       <div v-if="hasGrid" class="grid">
         <PickerSessionGroup
           v-if="sessionRows.length"

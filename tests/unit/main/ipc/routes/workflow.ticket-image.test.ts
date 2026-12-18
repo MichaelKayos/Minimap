@@ -16,7 +16,7 @@ import { createSerially, type BoardState } from '@src/main/workflow/board'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { BoardWorktree } from '@src/shared/workflow/worktree-tickets'
 
-describe('Ticketbilder der geltenden Fassung (technik/87)', () => {
+describe('Ticketbilder der geltenden Fassung (architecture/48)', () => {
   const KARTE = entryPath('.scratch/board/issues/12-karte.md')
   let environment: AbsolutePath
   let worktree: BoardWorktree

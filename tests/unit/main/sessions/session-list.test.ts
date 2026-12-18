@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isSessionInside, type LocatedSession } from '@src/main/sessions/session-list'
+import { isSessionInside, sessionsOf, type LocatedSession } from '@src/main/sessions/session-list'
 import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
@@ -187,5 +187,34 @@ describe('Session-Liste für die Oberfläche', () => {
     await expect(following).resolves.toBe(renamed)
     list.close()
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('sessionsOf providerId-Fallback', () => {
+  it('fällt ohne providerId auf claude zurück und behält explizite providerId bei', async () => {
+    const cwd = absolutePath(resolve('project'))
+    const env = { path: cwd, roots: [] }
+    const all: LocatedSession[] = [
+      { sessionId: sid('legacy'), cwd, lastModified: 10, summary: 'Alt' },
+      { sessionId: sid('gem'), cwd, lastModified: 20, summary: 'Neu', providerId: 'gemini' }
+    ]
+    const transcripts = {
+      neighboursOf: () => [],
+      summaryOf: async () => ({}),
+      clearedFrom: async () => undefined,
+      modifiedAt: () => undefined,
+      subagentsOf: async () => undefined
+    } as never
+    const desktop = { isArchived: () => false, close: () => {} }
+    const activity = {
+      inBackground: () => [],
+      clearedFrom: () => undefined,
+      activityOf: () => ({}),
+      firstStartOf: () => undefined
+    } as never
+
+    const list = await sessionsOf(env, all, transcripts, desktop, activity)
+    expect(list.find((s) => s.id === sid('legacy'))?.providerId).toBe('claude')
+    expect(list.find((s) => s.id === sid('gem'))?.providerId).toBe('gemini')
   })
 })

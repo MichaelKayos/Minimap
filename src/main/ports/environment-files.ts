@@ -1,12 +1,12 @@
 /**
  * Port „Dateien der Umgebung“: Textdateien im Projektordner lesen und
- * schreiben, auf genau eine Weise (technik/57, technik/109), und Pfade aus der
- * Oberfläche auflösen und prüfen (technik/71). Umgesetzt in
+ * schreiben, auf genau eine Weise (architecture/25, architecture/52), und Pfade aus der
+ * Oberfläche auflösen und prüfen (architecture/37). Umgesetzt in
  * `adapters/node-files/` (`text-files.ts`, `entries.ts`, `resolve.ts`, `read.ts`, `write.ts`).
  *
  * Aufrufer nennen eine Umgebung (ein Ordner, beim Öffnen schon aufgelöst) und
  * einen Eintrag darin, relativ und mit `/`. Beides sind Marken (`AbsolutePath`,
- * `EntryPath` in `shared/brands.ts`, technik/185): Ein voller Pfad als Eintrag
+ * `EntryPath` in `shared/brands.ts`, architecture/101): Ein voller Pfad als Eintrag
  * ist ein Fehler des Übersetzers. Auflösen, Prüfen und Benutzen sind
  * ein Aufruf: Der Adapter löst den Eintrag auf, prüft, dass er in der Umgebung
  * liegt, und benutzt dann genau dieses Ziel. Vorbild ist `Vault` über
@@ -15,7 +15,7 @@
  * Zwei Absichten beim Lesen: Lesen zum Anzeigen darf später aus einem
  * Zwischenspeicher kommen, Lesen zum Schreiben nie. `readText` ist heute beides
  * und liest immer von der Platte. Wer eine vorhandene Textdatei ändert oder
- * anlegt, nimmt `update` (technik/166): lesen, prüfen, rechnen und schreiben in
+ * anlegt, nimmt `update` (architecture/90): lesen, prüfen, rechnen und schreiben in
  * einem Aufruf, mit dem Stand, den die Oberfläche gelesen hat (`expect`).
  * `writeText` ist der Baustein darunter; außerhalb der Adapter ruft ihn niemand.
  *
@@ -29,7 +29,7 @@
  *   allen Methoden mit Umgebung und Eintrag und von Aufrufern, die einen
  *   absoluten Pfad weitergeben: Papierkorb (`path`), Öffnen, Wächter und
  *   Arbeitsordner einer Session (`target`). Wer nur wissen will, ob es einen
- *   Eintrag gibt, fragt `kind` (technik/166).
+ *   Eintrag gibt, fragt `kind` (architecture/90).
  * - `checkReference`: ein Pfad, der noch nicht ganz existieren muss (Verweise
  *   in Tickets, `makeFolder` mit `parents`). Es zählt der tiefste vorhandene
  *   Teil; kein Pfad, nur der bereinigte relative Pfad.
@@ -57,9 +57,9 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * - `no-space`: Auf dem Laufwerk ist kein Platz mehr.
  * - `read-only`: Das Laufwerk ist nur lesbar, oder die Datei selbst ist schreibgeschützt (`update`).
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
- * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
+ * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (architecture/54).
  * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund
- * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (technik/164).
+ * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (reliability/09).
  */
 export type { FileReason, Refused }
 
@@ -164,7 +164,7 @@ export interface TextOptions {
  * Verweise in seinen Ordnern. Das letzte Glied bleibt, wie es ist: Ist es ein
  * Verweis, ist `path` der Verweis.
  * - `entry`: Es gibt ihn, `target` ist sein aufgelöstes Ziel in der Umgebung;
- *   `entry` ist der angenommene Pfad, so wie er kam, als Marke (technik/187).
+ *   `entry` ist der angenommene Pfad, so wie er kam, als Marke (architecture/103).
  * - `link`: Es gibt ihn, sein Ziel liegt aber draußen (`outside`) oder fehlt
  *   bzw. lässt sich nicht auflösen (`missing`).
  * - `absent`: Sein Ordner liegt in der Umgebung, ihn selbst gibt es nicht.
@@ -254,7 +254,7 @@ export interface EnvironmentFiles {
   ): Promise<WriteTextResult>
   /**
    * Der eine Weg, eine Textdatei der Umgebung zu ändern oder anzulegen
-   * (technik/166): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
+   * (architecture/90): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
    * lassen, gegen den gelesenen Stand schreiben (wie `writeText` mit
    * `{ version }` bzw. `'absent'`). Aufrufe auf denselben Eintrag laufen
    * nacheinander. Liest sich die Datei nicht als Text, kommt der Grund des
@@ -318,7 +318,7 @@ export interface EnvironmentFiles {
    * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
    * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt. Mit
    * `stamps` bekommt jede Datei ihren Stempel (`FolderEntry.stamp`), mit
-   * einem Auflösen des Ordners statt eines Aufrufs je Datei (technik/54).
+   * einem Auflösen des Ordners statt eines Aufrufs je Datei (architecture/22).
    */
   list(
     environment: AbsolutePath,

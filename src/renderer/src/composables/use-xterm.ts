@@ -1,10 +1,8 @@
 import { FitAddon } from '@xterm/addon-fit'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITerminalAddon, type ITerminalOptions } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onUnmounted, type Ref } from 'vue'
 import { api } from '../app/api'
-import { reportError } from '../errors/report-error'
 import { keyInputOf, type TerminalAction, type TerminalKeys } from '../terminal/terminal-keys'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal/terminal-look'
 import { loadTerminalFont } from './use-terminal-font'
@@ -22,20 +20,17 @@ export interface Xterm {
   readonly terminal: Terminal
   /**
    * Lädt die Schrift, öffnet das Terminal in `host` und folgt dessen Größe
-   * (`resized`). Die erste Größe rechnet der Aufrufer mit `fit`, nach der Wahl
-   * des Zeichners. `false`: Inzwischen ist die Komponente weg oder ohne `host`.
+   * (`resized`). Die erste Größe rechnet der Aufrufer mit `fit`, nach dem Öffnen. `false`: Inzwischen ist die Komponente weg oder ohne `host`.
    */
   open: () => Promise<boolean>
   /**
    * Das Live-Terminal einer Session oder Shell, aus `onMounted`: erst nach dem
-   * Umzug an sein Ziel (`nextTick`) öffnen, dann WebGL, Größe und Tastatur
+   * Umzug an sein Ziel (`nextTick`) öffnen, dann Größe und Tastatur
    * (`activate`). Das Ergebnis ist `host`; `undefined` wie bei `open`.
    */
   openLive: (activate: () => void) => Promise<HTMLElement | undefined>
   /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
   fit: () => void
-  /** Zeichnet mit WebGL, wo das System es vorsieht und solange der Browser den Kontext lässt. */
-  useWebgl: () => void
   /**
    * Eigene Tasten und der Rechtsklick unter Windows und Linux (`terminal-keys.ts`),
    * nach `open`: Was sie auslösen, tut `perform`; den Rechtsklick nur, solange
@@ -45,7 +40,7 @@ export interface Xterm {
 }
 
 /**
- * Aufbau, Größe, Addons, Kontextverlust und Abbau von xterm.js, für das
+ * Aufbau, Größe, Addons und Abbau von xterm.js, für das
  * Terminal einer Session und das Start-Terminal (terminal/50). Was nur für
  * Claude Code gilt (Bild beruhigt, Schritte, Vortippen), bleibt beim Aufrufer.
  * Mit der Komponente endet das Terminal.
@@ -53,10 +48,9 @@ export interface Xterm {
 export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, setup: XtermSetup = {}): Xterm {
   const terminal = new Terminal({ ...terminalLookFor(api.host), ...setup.options })
   const fitAddon = new FitAddon()
-  /** Mit WebGL oder im DOM, und mit welcher Schrift (`terminal-look.ts`). */
+  /** Schrift für den DOM-Zeichner (`terminal-look.ts`). */
   const drawing = terminalDrawingFor(api.host)
   const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
-  let webgl: WebglAddon | undefined
   let disposed = false
 
   function fit(): void {
@@ -65,25 +59,6 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     if (__MINIMAP_E2E__)
       Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
     fitAddon.fit()
-  }
-
-  // Unter macOS zeichnet WebGL auch in der Kachel, solange der Browser den
-  // Kontext lässt. Windows und Linux zeichnen im DOM (ADR 0003).
-  function useWebgl(): void {
-    if (webgl || !drawing.webgl) return
-    try {
-      const addon = new WebglAddon()
-      // Nach einem Kontextverlust zeichnet xterm.js im DOM. Ein späterer
-      // Aufruf, etwa bei der Aktivierung im Vollbild, versucht WebGL erneut.
-      addon.onContextLoss(() => {
-        addon.dispose()
-        webgl = undefined
-      })
-      terminal.loadAddon(addon)
-      webgl = addon
-    } catch (error) {
-      reportError('Terminal ohne WebGL', error)
-    }
   }
 
   async function open(): Promise<boolean> {
@@ -106,8 +81,8 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     if (!(await open()) || disposed) return undefined
     const element = host.value
     if (!element) return undefined
+    element.style.setProperty('--terminal-preview-scale', String(drawing.previewScale))
     if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
-    useWebgl()
     fit()
     activate()
     return element
@@ -141,5 +116,5 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     terminal.dispose()
   })
 
-  return { terminal, open, openLive, fit, useWebgl, bindKeys }
+  return { terminal, open, openLive, fit, bindKeys }
 }

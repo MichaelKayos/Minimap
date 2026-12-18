@@ -1,18 +1,18 @@
 /**
  * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, Wächter,
  * CLI, PTY, App-Daten, Fenster, Menüs, Aufzeichnung) und der Hülle (`ports/app-shell.ts`) entsteht
- * der Hauptprozess. `compose` importiert keinen Adapter (technik/168): Die echten
+ * der Hauptprozess. `compose` importiert keinen Adapter (architecture/92): Die echten
  * Bausteine baut `app/host-parts.ts`; `main/index.ts` nimmt sie, der E2E-Einstieg
  * ersetzt einzelne davon, der Unit-Test alle. Kein anderes Modul holt sich ein
  * fertiges Plattform-Objekt.
  *
- * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (technik/123):
+ * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (architecture/64):
  * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer, dazu die
- * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (technik/148).
- * Alles steht in einer Liste (`lifecycle.ts`, technik/163); das Beenden der App
+ * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (architecture/81).
+ * Alles steht in einer Liste (`lifecycle.ts`, architecture/89); das Beenden der App
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
-import { createAppFiles, type AppFiles, type SystemHost } from '../host'
+import { createAppFiles, type SystemHost } from '../host'
 import {
   createCanvasWatch,
   createExplorerWatch,
@@ -20,114 +20,52 @@ import {
   createTextSearch,
   createPreviewTickets,
   createPreviewWatch,
+  writeMarkdownDraft,
   guardPreviewFrames,
   handlePreviewScheme
 } from '../explorer'
-import {
-  createBranchWatch,
-  createCheckoutWatch,
-  createSetupApprovals,
-  createWorktreePreparation,
-  createWorktrees
-} from '../git'
+import { createBranchWatch, createCheckoutWatch } from '../git'
+import { createSystemMonitor } from '../system-monitor'
+import { worktreeParts } from './worktree-parts'
 import { createLanguage } from '../i18n'
-import type { MenuParts } from '../menu'
-import type { Diagnostics } from '../ports/diagnostics'
-import type { AppCommands, MenuHost } from '../ports/menu-host'
+import type { AppCommands } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { composeInbox, type InboxPorts } from './inbox-lifecycle'
+import { composeInbox } from './inbox-lifecycle'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
+import * as chats from './native-lifecycle'
+import { composeProviders, automaticTurns, composeStartupStatus, registeredChat } from './provider-registry'
 import { pathPlatformFor } from '../../shared/path-containment'
-import { gitFolder } from '../../shared/git/worktrees'
-import { createLayoutStore, createLeave, createWorkspaceLibrary, type AppWindows, type WindowParts } from '../windows'
+import { createLayoutStore, createLeave, createWorkspaceLibrary } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
 import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
-import { quitFlow } from './quit-flow'
+import { quitFlow, quitTimeouts } from './quit-flow'
 import { createLifecycle } from './lifecycle'
-import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
-import { folderLog, logUncaught, createStartReport, processStartClock, type StartClock } from '../diagnostics'
-import { checkClaude, createClaudeReady, claudeStatusKeeper } from '../claude-check'
-import { app as appContract } from '../../shared/contract/app'
-import type { AppData } from '../ports/app-data'
-import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
-import type { SessionPreferences } from '../ports/claude-data'
-import { sessionParts } from './session-parts'
+import { closeBehavior, quitsWhenAllClosed, showOnActivate } from './window-lifecycle'
+import { logUncaught, createStartReport, outsideRequests, processLog, processStartClock } from '../diagnostics'
 import { failStart, type StartFailure } from './start-failure'
-import type { EnvironmentFiles } from '../ports/environment-files'
-import type { FileWatcher } from '../ports/file-watcher'
-import type { TextSearch } from '../ports/text-search'
-import type { GitCli } from '../ports/git-cli'
-import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
-import type { SetupShell } from '../ports/setup-shell'
-import type { HostPlatform } from '../ports/host-platform'
-import type { Logger } from '../ports/logger'
-import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
-import { routeAll } from '../ipc/routes/all'
+import { withWorkflowActors } from './workflow-actors'
+import { routeAll, type RouteDependencies } from '../ipc/routes/all'
+import { autopilotWiring } from './autopilot-parts'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
+import { createAppStudio } from './studio-parts'
 import { createWindowScopes } from '../page/window-scope'
 import { createImageResources, IMAGE_SCHEME } from '../page/image-resources'
 import { guardEveryPage } from '../page/page-guards'
-import { createBoard, followWorkflow, workflowState } from '../workflow'
-
-/** Was der Hauptprozess von außen bekommt. */
-export interface AppParts extends InboxPorts {
-  platform: HostPlatform
-  files: EnvironmentFiles
-  /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
-  watcher: FileWatcher
-  /** Die Textsuche in den Dateien eines Ordners (ripgrep, suche/06). */
-  textSearch: TextSearch
-  gitFiles: GitFiles & WorktreeFiles & PreparationFiles
-  /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
-  gitCli: GitCli
-  /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
-  setupShell: SetupShell
-  /**
-   * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
-   * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
-   */
-  pty(log: Logger, appFiles: AppFiles): PtyPort
-  /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
-  appData(file: AppFiles['file'], log: Logger): AppData
-  /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
-  windows(parts: WindowParts): AppWindows
-  /** Das native Menü und die Kontextmenüs (Port `MenuHost`, technik/169). */
-  menus: MenuHost
-  /** Das Menü der App (`menu/menu.ts`); der Abbau nimmt seine Zuhörer ab. Es führt auch Befehle aus der Suche aus. */
-  menu(parts: MenuParts): Disposable & AppCommands
-  /** Die Performance-Aufzeichnung im Ordner `diagnostics` der App-Daten (Port `Diagnostics`). */
-  diagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log: Pick<Logger, 'error'>): Diagnostics
-  /**
-   * Die Teile, die ins Protokoll schreiben. Den Ordner der Protokolle kennt erst
-   * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
-   */
-  logged(log: Logger): LoggedParts
-  /** Die Uhr für die Zeile `start`; nur Tests geben eine andere (technik/151). */
-  startClock?: StartClock
-}
-
-/** Was `AppParts.logged` mit dem Protokoll baut. */
-interface LoggedParts extends SystemHost {
-  agentProvider: AgentProvider & { sessions: AgentSessions }
-  sessionPreferences: SessionPreferences
-}
+import { createBoard, followWorkflow } from '../workflow'
+import type { AppParts } from './app-parts'
+export type { AppParts } from './app-parts'
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
-const APP_USER_MODEL_ID = 'local.minimap'
-
-/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
-const QUIT_STEP_LIMIT_MS = 10_000
-/** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
-const QUIT_ALLOWED_LIMIT_MS = 10_000
+const APP_USER_MODEL_ID = 'io.github.michaelkayos.minimap'
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
@@ -152,28 +90,16 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 }
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
-function build(
-  {
-    platform,
-    files,
-    watcher,
-    gitFiles,
-    gitCli,
-    setupShell,
-    logged,
-    startClock = processStartClock,
-    ...parts
-  }: AppParts,
-  shell: AppShell<AppIpcEvent>,
-  failure: StartFailure
-): Disposable {
+function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFailure): Disposable {
+  const { platform, files, watcher, gitFiles, gitCli, setupShell, logged, startClock = processStartClock } = parts
   // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
   // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
   const appFiles = createAppFiles(shell.info())
-  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
-  const log = folderLog(appFiles.logFolder())
+  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (architecture/80). Jede Zeile auch auf
+  // stdout, mit der Kennung der Anfrage, die der Router vergibt; Stufe und Befunde aus dem Katalog (architecture/120).
+  const { log, requests } = processLog(appFiles.logFolder(), parts.env, { ...appFiles.info(), platform: platform.id })
   failure.log = log
-  // Die eine Liste der Ressourcen: Abbau und Beenden entstehen daraus (technik/163).
+  // Die eine Liste der Ressourcen: Abbau und Beenden entstehen daraus (architecture/89).
   const lifecycle = createLifecycle(log)
   failure.lifecycle = lifecycle
   const { own } = lifecycle
@@ -181,22 +107,39 @@ function build(
   const on = <E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): void =>
     void own(shell.on(event, listener))
   own(logUncaught(process, log))
-  const { agentProvider, sessionPreferences, dialog, shell: systemShell, clipboard } = logged(log)
-  const { cli, data: claudeData, attach } = sessionParts(agentProvider.sessions, sessionPreferences)
+  const loggedParts = logged(log)
+  const { dialog, shell: systemShell, clipboard } = loggedParts
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
+  const { preferences, providers, agentProvider, nativeProvider, previousWriter, ownership, session, policy } =
+    composeProviders(
+      parts,
+      loggedParts,
+      appData,
+      appFiles,
+      own,
+      () => settings,
+      () => claudeStatus.status()
+    )
+  const { cli, data: claudeData, attach } = session
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log, appFiles)
+  // Eine PTY mit Zeitgebern und Socket gehört zu keiner Anfrage, auch wenn sie in einer startet (architecture/120).
+  const pty = outsideRequests(parts.pty(log, appFiles), ['spawn', 'warmUp', 'reconnect'])
   own({ dispose: () => pty.shutdown() })
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
-  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (architecture/84);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (architecture/99).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
+  // Sessions und Fenster entstehen weiter unten; die Quellen fragen sie erst beim Öffnen (design-studio/11).
+  const later = () => ({ sessions, registry })
+  const studio = createAppStudio({ own, parts, appFiles, files, watcher, log, appData, scopeOf, platform, cli }, later)
+  const { browser, studioTool, guests } = studio
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
+    ownership,
     attachSession: attach,
     pty,
     log,
@@ -204,20 +147,18 @@ function build(
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
-  const { routes, onEnvironmentOpen } = composeInbox(
+  const inboxParts = { files, watcher, log, gitFiles, appFiles, agentProvider, providers, terminals, gitCli }
+  const { routes, onEnvironmentOpen, tray } = composeInbox(
     parts,
-    { files, watcher, log, gitFiles, appFiles, agentProvider, terminals, platform: platform.id, gitCli, data: appData },
-    {
-      own,
-      sessions: () => sessions,
-      windows: () => windows,
-      quitting: () => quitting
-    }
+    { ...inboxParts, platform: platform.id, data: appData, policy, wake: (id) => studioTool.wake(id) },
+    { own, sessions: () => sessions, windows: () => windows, quitting: () => quitting, autopilot: () => autopilot }
   )
   const { inboxBackground, inboxDelivery } = routes
   const startReport = createStartReport(log, startClock)
-  // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
-  const leave = createLeave()
+  // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (architecture/94).
+  const leave = createLeave((root, { path, revision }) => {
+    writeMarkdownDraft(appData, root, { path, expected: revision, draft: null })
+  })
   const quit = createQuit(leave)
   const board = createBoard({
     files,
@@ -228,18 +169,18 @@ function build(
     worktreesOf: (environmentPath) => worktrees.viewsOf(environmentPath)
   })
 
-  // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
+  // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (architecture/65).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
   // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein, der Wächter prüft sie.
   const previewTickets = createPreviewTickets()
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
-  const language = createLanguage(settings, () => shell.preferredLanguages())
+  const language = createLanguage(settings, () => shell.preferredLanguages(), parts.fixedLanguage)
   // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
-  const mayCloseShells = async (page: Page): Promise<boolean> => {
-    const count = await runningShells(terminals, page)
-    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
-  }
+  const mayCloseShells = (page: Page, closing = false) =>
+    chats.closeNativeWindow(page, registry, nativeSessions, terminals, quit, dialog, scopeOf, (root) =>
+      historyGuard.closing(page, root, closing)
+    )
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -249,12 +190,14 @@ function build(
     dialog,
     scopeOf,
     leave,
-    mayCloseShells,
+    mayCloseShells: (page) => mayCloseShells(page, true),
     onEnvironmentOpen,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
-    quitting: () => quitting.isQuitting()
+    quitting: () => quitting.isQuitting(),
+    // Mit Tray verbirgt Schließen das Fenster (ADR 0025, app-rahmen/79), ohne schließt es (Ticket 81).
+    ...closeBehavior(tray, settings)
   })
   const registry = windows.registry
   const images = createImageResources({ files, registry, scopeOf, rootsOf: (path) => worktrees.rootsOf(path) })
@@ -266,47 +209,24 @@ function build(
     windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
     mayCloseShells
   })
-  const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
-  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (reliability/11).
   diagnostics.startCrashReports()
 
   // Die Worktrees der Umgebungen (worktree-management/08): Ihre Ordner gehören zur Zuordnung der Sessions.
-  const worktrees = createWorktrees({
-    cli: gitCli,
-    files: gitFiles,
-    platform: pathPlatformFor(platform.id),
-    appData,
-    log,
-    rootsChanged: () => {
+  // Dazu die Zustimmung zu Befehlen aus dem Repo und die Vorbereitung neuer Worktrees (`worktree-parts.ts`).
+  const { worktrees, setupApprovals, preparation } = worktreeParts(
+    { platform, files, watcher, gitCli, gitFiles, setupShell, appData, log, previousWriter },
+    () => {
       images.rootsChanged()
       sessions.schedulePush()
-    },
-    // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
-    locationOf: async (environmentPath) =>
-      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.worktreeLocation,
-    // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
-    rootOf: async (environmentPath) =>
-      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root,
-    // Bewegt sich ein HEAD (Commit, Merge, Branch-Wechsel), sieht er gleich nach (worktree-management/21).
-    watcher
-  })
-  // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner;
-  // „Workflow konfigurieren › Worktrees“ zeigt und entzieht sie (worktree-management/19).
-  const setupApprovals = createSetupApprovals(appData, log, pathPlatformFor(platform.id))
-  // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
-  const preparation = own(
-    createWorktreePreparation({
-      cli: gitCli,
-      files: gitFiles,
-      setup: setupShell,
-      platform: pathPlatformFor(platform.id),
-      approvals: setupApprovals
-    })
+    }
   )
+  own(preparation)
   // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
   own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))
   const sessions = createSessions({
+    enabled: () => providers.agents().some(({ id }) => preferences.active(id)),
     platform,
     cli,
     data: claudeData,
@@ -318,6 +238,7 @@ function build(
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     knownInboxSessions: inboxDelivery.knownSessionIds,
+    nativeClaudeIds: () => nativeSessions.claudeIds(),
     worktreeRootsOf: worktrees.rootsOf,
     removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged,
@@ -334,89 +255,139 @@ function build(
     dialog,
     scopeOf,
     terminals,
-    worktrees
+    worktrees,
+    wake: studioTool.wake,
+    directTerminalOf: session.directTerminalOf
   })
-
-  // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
-  const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli, log),
-    (status) => {
-      claudeReady.set(status.state === 'ok')
-      broadcast(appContract.claudeStatusChanged, status)
-    },
-    (error) => log.error('Claude Code prüfen', error)
+  const nativeFolders = chats.nativeFoldersFor(pathPlatformFor(platform.id), worktrees, gitFiles, sessions, terminals)
+  const chat = registeredChat(providers, nativeProvider.id, policy.allows)
+  const nativeSessions = own(chats.nativeRegistry(chat, appData, nativeFolders, files, ownership, parts.native))
+  // Der Start ohne Klick (always-on-agents/03) und die Wächter des Autopilots, einer je offenem Ordner (04).
+  const { autopilot } = own(
+    autopilotWiring(
+      {
+        platform,
+        cli,
+        ...automaticTurns(providers, policy, ownership, own),
+        data: claudeData,
+        files,
+        terminals,
+        appData,
+        appFiles,
+        registry,
+        scopeOf,
+        log,
+        terminalAllowed: policy.automation,
+        nativeFolders,
+        changed: tray.refresh
+      },
+      { board, sessions, nativeSessions, worktrees: { ...worktrees, prepare: preparation.prepare } },
+      parts.exposeUnattendedStart
+    )
   )
+
+  const historyGuard = chats.nativeHistoryGuard(nativeSessions, registry, dialog)
+  const preview = own(chats.nativePreview(parts, appData, scopeOf, log, pty, nativeFolders, guests))
+
+  // Anbieter werden im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32, gemini-integration/02).
+  const startupStatus = composeStartupStatus({ platform, cli, log, providers, broadcast })
+  const { claudeReady, claudeStatus, providersStatus } = startupStatus
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const router = createRouter(shell.ipc, fromAppWindow(windows), log.error, (sender, error) =>
+  const failedNotice = (sender: AppIpcEvent['sender'], error: unknown) =>
     showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) })
-  )
+  const router = createRouter(shell.ipc, fromAppWindow(windows), log.error, failedNotice, requests.run)
 
   /** Das Menü der App; es entsteht erst nach den Routen, darum fragt `app.runCommand` es erst beim Aufruf. */
   let appMenu: AppCommands | undefined
 
   function handleRequests(): void {
     const checkouts = createCheckoutWatch()
-    own(
-      routeAll(router, {
-        platform,
-        cli,
-        claudeStatus,
-        data: claudeData,
-        sessionIdOf: sessions.sessionIdOfAttachId,
-        pty,
+    const dependencies: RouteDependencies = {
+      imageNetwork: parts.imageNetwork,
+      platform,
+      cli,
+      directTerminalFor: session.directTerminalFor,
+      claudeStatus,
+      providersStatus,
+      data: claudeData,
+      sessionIdOf: sessions.sessionIdOfAttachId,
+      pty,
+      terminals,
+      sessions: actions,
+      nativeSessions,
+      preview,
+      extensions: parts.native.extensions,
+      providers,
+      preferences,
+      policy,
+      ownership,
+      windows: {
+        showStartPage: windows.showStartWindow,
+        showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
+      },
+      commands: { run: (page, id) => appMenu?.run(page, id), recording: () => appMenu?.recording() ?? false },
+      gitFiles,
+      gitCli,
+      worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
+      setupApprovals,
+      files,
+      watcher,
+      board,
+      ...routes,
+      leave,
+      quit,
+      registry,
+      scopes,
+      explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
+      images,
+      previews: createPreviewWatch({ files, images, scopeOf, log, tickets: previewTickets }),
+      canvases: createCanvasWatch({ files, images, scopeOf, log }),
+      searches: createFileSearch(),
+      assistantProvider: agentProvider.turns
+        ? { ...agentProvider, turns: policy.turns(agentProvider.turns) }
+        : agentProvider,
+      workflowCipher: parts.workflowCipher,
+      texts: createTextSearch(parts.textSearch),
+      branches: createBranchWatch(checkouts),
+      checkouts,
+      system,
+      menus: parts.menus,
+      appData,
+      appFiles,
+      list: sessions,
+      opener,
+      language,
+      claudeReady,
+      settings,
+      layouts: createLayoutStore(appData, log),
+      workspaceLibrary: createWorkspaceLibrary(appData, log),
+      log,
+      startReport,
+      tray,
+      autopilot,
+      systemMonitor: createSystemMonitor({
+        metrics: parts.processMetrics,
+        system: parts.systemProcesses,
         terminals,
-        sessions: actions,
-        windows: {
-          showStartPage: windows.showStartWindow,
-          showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
-        },
-        commands: { run: (page, id) => appMenu?.run(page, id), recording: () => appMenu?.recording() ?? false },
-        gitFiles,
-        gitCli,
-        worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
-        setupApprovals,
-        files,
-        watcher,
-        board,
-        ...routes,
-        leave,
-        quit,
         registry,
-        scopes,
-        explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
-        images,
-        previews: createPreviewWatch({ files, images, scopeOf, log, tickets: previewTickets }),
-        canvases: createCanvasWatch({ files, images, scopeOf, log }),
-        searches: createFileSearch(),
-        texts: createTextSearch(parts.textSearch),
-        branches: createBranchWatch(checkouts),
-        checkouts,
-        system,
-        menus: parts.menus,
-        appData,
-        appFiles,
-        list: sessions,
-        opener,
-        language,
-        claudeReady,
-        settings,
-        layouts: createLayoutStore(appData, log),
-        workspaceLibrary: createWorkspaceLibrary(appData, log),
-        log,
-        startReport
-      })
-    )
+        scopeOf,
+        log
+      }),
+      ...studio
+    }
+    own(routeAll(router, withWorkflowActors(dependencies, setupShell, gitFiles, parts.workflowHttp)))
   }
 
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
-  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
-  own(guardEveryPage(shell))
+  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (security/07).
+  // Gäste des Studios sind ausgenommen: Ihre Quellpolicy setzt der Browser-Host (S9).
+  own(guardEveryPage(shell, browser.isGuest))
   // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
-  own(guardPreviewFrames(shell, { tickets: previewTickets, log }))
+  own(guardPreviewFrames(shell, { tickets: previewTickets, log, isGuest: browser.isGuest }))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
@@ -426,27 +397,33 @@ function build(
     waitMs: quitWaitMs(platform.id)
   })
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
-  // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
+  // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (reliability/08).
   const quitting = quitFlow(
     { on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({
-          ...actions.stop,
-          openSessions: sessions.openWindowSessions,
-          runningShells: () => runningShells(terminals),
-          runningInboxTurns: inboxDelivery.runningCount,
-          dialog,
-          windows: registry,
-          log
-        }),
+        historyGuard.ask(
+          quit.mayQuit({
+            ...actions.stop,
+            openSessions: sessions.openWindowSessions,
+            runningShells: () => runningShells(terminals),
+            runningNative: nativeSessions.runningCount,
+            runningInboxTurns: inboxDelivery.runningCount,
+            dialog,
+            windows: registry,
+            log
+          })
+        ),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () =>
-        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
+        registry.environmentPages().length === 0 &&
+        !terminals.anyStopping() &&
+        !inboxDelivery.runningCount() &&
+        !nativeSessions.outstanding() &&
+        !nativeSessions.runningCount(),
       steps: lifecycle.quitSteps,
       log,
-      stepLimitMs: QUIT_STEP_LIMIT_MS,
-      allowedLimitMs: QUIT_ALLOWED_LIMIT_MS
+      ...quitTimeouts
     }
   )
 
@@ -471,7 +448,7 @@ function build(
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()
       handleRequests()
-      // Änderungen an workflow.json und Vorlagen gehen an alle Fenster (technik/165).
+      // Änderungen an workflow.json und Vorlagen gehen an alle Fenster (reliability/10).
       own(followWorkflow({ files, board, appData, appFiles, log }))
       appMenu = own(
         parts.menu({
@@ -491,20 +468,25 @@ function build(
           log
         })
       )
+      // Der eine Tray der App (ADR 0025), solange sie läuft.
+      own(tray.start())
       windows.showStartWindow()
       startReport.window(registry.startPage()?.id)
-      // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
-      claudeStatus.start()
-      // Erst nach „bereit“: Wer die App ohne Fenster aktiviert (macOS), bekommt die Startseite.
+      // Nach dem ersten Fenster: Es lädt seine Projekte, während die Anbieter antworten.
+      startupStatus.start()
+      // Erst nach „bereit“: Wer die App über das Dock aktiviert (macOS), bekommt die Startseite
+      // oder, sind alle Fenster verborgen, das zuletzt benutzte (app-rahmen/79).
       on('activate', () => {
-        if (!quitting.isQuitting() && showsStartOnActivate(registry.pages().length)) windows.showStartWindow()
+        if (!quitting.isQuitting()) showOnActivate(windows, registry.pages().length)
       })
     })
     .catch((error: unknown) => failStart(error, failure, shell))
 
   // Mit bestätigter Hintergrundzustellung bleibt die App im Statusbereich, auf macOS sonst im Dock.
+  // Verbirgt Schließen, hält der Tray die App: Alle Fenster zu ist dann nur nach einem Absturz.
   on('window-all-closed', () => {
-    if (!inboxBackground.active() && quitsWhenAllClosed(platform.id)) quitting.request()
+    const quitNow = !inboxBackground.active() && quitsWhenAllClosed(platform.id, windows.hidesOnClose())
+    historyGuard.lastWindowClosed(quitNow ? quitting.request : undefined)
   })
   return lifecycle
 }

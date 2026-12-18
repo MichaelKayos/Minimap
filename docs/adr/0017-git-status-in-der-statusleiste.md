@@ -22,5 +22,6 @@ Erweitert [ADR 0016](0016-git-nur-fuer-worktrees.md) um einen zweiten, eng umris
 - `PRODUCT.md` nennt die Ausnahme bei „Not in version 1“.
 - Neue Git-Befehle außerhalb der Listen von ADR 0016 und diesem ADR brauchen weiter ein neues ADR.
 - Wer den Port für Worktrees ausbaut (`worktree-management/03`), ergänzt ihn um seine Befehle; Mindestversion und Gründe gelten für beide Zwecke.
+- [ADR 0022](0022-git-leiste-liest-und-schreibt.md) erlaubt für die Git-Leiste weitere lesende und die schreibenden Befehle; `status` bleibt der eine Befehl der Statusleiste.
 
 Entschieden am 10. Dezember 2026.

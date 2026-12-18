@@ -11,7 +11,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [App-Suche](../specs/app-suche.md), Q2, Q13, Q14, Q27. Ersetzt das Suchfeld aus [sessions/42](../../sessions/issues/42-session-baum-in-der-seitenleiste.md); [technik/174](../../technik/issues/174-e2e-session-suche-esc-reihenfolgeabhaengig.md) geht hierin auf.
+Plan: [App-Suche](../specs/app-suche.md), Q2, Q13, Q14, Q27. Ersetzt das Suchfeld aus [sessions/42](../../sessions/issues/42-session-baum-in-der-seitenleiste.md); [testing/30](../../testing/issues/30-e2e-session-suche-esc-reihenfolgeabhaengig.md) geht hierin auf.
 
 ## Abnahmekriterien
 
@@ -20,7 +20,7 @@ Plan: [App-Suche](../specs/app-suche.md), Q2, Q13, Q14, Q27. Ersetzt das Suchfel
 - [x] `/` im Session-Baum öffnet die Suche mit „Sessions“; die Buchstabensuche im Baum bleibt.
 - [x] Aus einem Reiter der Seitenleiste geöffnet ist dessen Filter vorgewählt (Work → Sessions, Files → Dateien).
 - [x] Filter auf Board, Feature Backlog und Inbox unverändert, bis auf die einheitliche Taste Strg+F im leeren Feld (Entscheidung 2026-12-13).
-- [x] `GLOSSARY.md`, `docs/user-flows.md` und Kürzel-Hilfen nachgeführt; E2E `22-session-baum` angepasst, auch der Fall aus technik/174.
+- [x] `GLOSSARY.md`, `docs/user-flows.md` und Kürzel-Hilfen nachgeführt; E2E `22-session-baum` angepasst, auch der Fall aus testing/30.
 
 ## Comments
 - 2026-12-12: AFK-fertig geprüft (ready-for-orchestrator). Auf Wunsch noch nicht übergeben: wartet auf die Abnahme des Klickdummys aus 01; danach Kriterien gegen den Dummy abgleichen und auf `ready-for-agent` setzen.

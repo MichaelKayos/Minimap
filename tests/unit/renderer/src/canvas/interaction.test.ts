@@ -13,6 +13,7 @@ import {
   reconnectEdge,
   sideAt,
   measuredBox,
+  nodeText,
   flowNodeIdOf,
   TEXT_NODE_SIZE,
   vaultFrom,
@@ -323,5 +324,23 @@ describe('Kante umhängen', () => {
     expect(reconnectEdge(d, 'e', 'to', 'b', 'left')).toBe(d)
     expect(reconnectEdge(d, 'weg', 'to', 'c', 'top')).toBe(d)
     expect(reconnectEdge(d, 'e', 'to', 'weg', 'top')).toBe(d)
+  })
+})
+
+describe('nodeText: der Text eines Textknotens zum Bearbeiten (infrastructure/24)', () => {
+  it('liefert den Text, leer statt fehlend, und nichts für andere Knoten', () => {
+    const doc = {
+      nodes: [
+        { id: 't', type: 'text', text: 'Hallo', x: 0, y: 0, width: 1, height: 1 },
+        { id: 'leer', type: 'text', x: 0, y: 0, width: 1, height: 1 },
+        { id: 'g', type: 'group', x: 0, y: 0, width: 1, height: 1 }
+      ],
+      edges: []
+    } as unknown as CanvasDoc
+    expect(nodeText(doc, 't')).toBe('Hallo')
+    expect(nodeText(doc, 'leer')).toBe('')
+    expect(nodeText(doc, 'g')).toBeUndefined()
+    expect(nodeText(doc, 'fehlt')).toBeUndefined()
+    expect(nodeText(undefined, 't')).toBeUndefined()
   })
 })

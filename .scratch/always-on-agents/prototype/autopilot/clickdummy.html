@@ -796,7 +796,7 @@ function startTicket(t, manual) {
   log(`../Minimap.worktrees/${name}/.scratch/${t.f}/issues/${t.n}-….md`, `stage: build\nsessions:\n  - ${id}`)
   log('claude', `claude --bg ${flags} --name="#${t.n} ${t.title}" -- <Vorlage ${tpl}>  (Startordner ../Minimap.worktrees/${name})`)
   /* Neue Kacheln hinten anfügen: Das Raster verschiebt sich nicht unter dem Zeiger. */
-  S.sessions.push({ id, auto: true, title: `#${t.n} ${t.title}`, status: 'running', f: t.f, n: t.n, model: S.cfg.model === 'Standard' ? 'Opus 5.5' : S.cfg.model + ' 5.5', time: 'gerade', message: t.type === 'bug' ? 'Stelle den Bug nach …' : 'Lese Ticket, Spec und Glossar …', wt: name, screen: 'running', since: 'gerade' })
+  S.sessions.push({ id, auto: true, title: `#${t.n} ${t.title}`, status: 'running', f: t.f, n: t.n, model: S.cfg.model === 'Standard' ? 'Opus 5.5' : S.cfg.model + ' 5.5', time: 'gerade', message: t.type === 'bug' ? 'Stelle den Bug nach …' : 'Lese Ticket, Spec und Glossar …', wt: name, screen: 'running', picked: Date.now() })
   S.runs.unshift({ f: t.f, n: t.n, result: 'läuft', start: now(), end: '' })
   render()
 }
@@ -845,15 +845,16 @@ function renderSidebar() {
 
 /* ---------- Darstellung: Arbeitsfläche (EnvironmentView.vue, OverviewTop.vue, SessionTile.vue) ---------- */
 
-/* Eine Formel für Knopf und Dialog: „n von m läuft“, dann „k in <Spalte>“. */
+/* Eine Formel für Knopf und Dialog (Q46): „n von m läuft“ nur, wenn etwas läuft; dann „k in <Spalte>“. */
 function runningText() { return `${busySlots()} von ${S.cfg.concurrency} läuft` }
+function summaryParts(wrap) { return [...(busySlots() ? [wrap(runningText())] : []), esc(readyText())] }
 
 function apButtonHtml() {
   const st = apState()
   if (st === 'off') return `<button type="button" class="button ap-button ap-off" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot aus</span></button>`
   if (st === 'paused') return `<button type="button" class="button ap-button status-failed" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot <span class="ap-word">angehalten</span></span></button>`
   const running = busySlots()
-  const parts = running ? [`<span class="ap-word">${runningText()}</span>`, esc(readyText())] : [esc(readyText())]
+  const parts = summaryParts((x) => `<span class="ap-word">${x}</span>`)
   return `<button type="button" class="button ap-button ${running ? 'status-running' : ''}" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot</span><span class="ap-rest">· ${parts.join(' · ')}</span></button>`
 }
 
@@ -911,8 +912,7 @@ function subtitleHtml() {
   const st = apState()
   if (st === 'off') return '<span class="on-word">aus</span>'
   if (st === 'paused') return `<span class="status-failed"><span class="status-word">angehalten</span></span> · ${esc(S.paused)}`
-  const running = busySlots()
-  return `<span class="on-word">an</span> · ${running ? `<span class="status-running"><span class="status-word">${runningText()}</span></span>` : runningText()} · ${esc(readyText())}`
+  return [`<span class="on-word">an</span>`, ...summaryParts((x) => `<span class="status-running"><span class="status-word">${x}</span></span>`)].join(' · ')
 }
 
 function ticketRow(t, right, after, cls = '') {
@@ -942,7 +942,7 @@ function ticketsTab() {
       <button type="button" class="button" data-retry="${esc(key(t))}"${busy ? ' disabled' : ''}>${busy ? 'Startet …' : 'Erneut starten'}</button></span>`
     return ticketRow(t, right, open ? `<pre class="ap-output" id="out-${esc(t.f)}-${esc(t.n)}">${esc(t.stuck.output)}</pre>` : '', 'stacked')
   }).join('')
-  const workRows = working.map((t) => { const s = sessionOf(t); return ticketRow(t, `<span class="status-${s.status}"><span class="status-word">${STATUS[s.status]}</span></span>${s.since ? `<time>${esc(s.since)}</time>` : ''}${wtHtml(t.wt)}<button type="button" class="button">Öffnen</button>`) }).join('')
+  const workRows = working.map((t) => { const s = sessionOf(t); return ticketRow(t, `<span class="status-${s.status}"><span class="status-word">${STATUS[s.status]}</span></span>${s.picked && Date.now() - s.picked < 60000 ? '<time>gerade</time>' : ''}${wtHtml(t.wt)}<button type="button" class="button">Öffnen</button>`) }).join('')
   const nextRows = q.map((t) => ticketRow(t, '')).join('')
   const blockedRows = blocked.map((t) => ticketRow(t, `blockiert durch ${esc(t.blocked)}`)).join('')
   /* Nur abgeschlossene Läufe, die oben nicht schon stehen. */

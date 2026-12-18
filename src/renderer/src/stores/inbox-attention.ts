@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { inboxAttention, type InboxAttentionItem, type QuestionAction } from '../../../shared/agent-inbox/questions'
 import { inbox as inboxContract } from '../../../shared/contract/inbox'
+import { attentionTotal } from '../frame/ribbon-counts'
 import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { api } from '../app/api'
 import type { DeferCommand } from '../../../shared/agent-inbox/inbox-search'
@@ -28,13 +29,8 @@ export const useInboxAttentionStore = defineStore('inbox-attention', () => {
       return false
     }
   }
-  const total = computed(
-    () =>
-      items.value.length +
-      new Set(
-        sessions.sessions?.filter(({ archived, status }) => !archived && status === 'needs-you').map(({ id }) => id)
-      ).size
-  )
+  // Die Summe der Zahlen im Ribbon: eine Zählregel für beide (app-rahmen/69, `frame/ribbon-counts.ts`).
+  const total = computed(() => attentionTotal({ sessions: sessions.sessions, inboxNeeds: items.value.length }))
 
   async function visit(item: InboxAttentionItem): Promise<void> {
     if (await view.navigate({ type: 'page', kind: 'inbox' })) target.value = item

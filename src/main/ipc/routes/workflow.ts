@@ -11,8 +11,8 @@ import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { ShellHost } from '../../ports/host-shell'
 import type { PreviewWatch } from '../../explorer'
-import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
-import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
+import type { RootProblem } from '../../../shared/workflow/model'
+import { mergeTemplates, type TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
   saveWorkflowConfig,
   storedWorkflowEntry,
@@ -43,11 +43,12 @@ import {
   publishConfig,
   publishLinks,
   publishTemplates,
+  workflowConfigOf,
   workflowState,
   copyOfTicket
 } from '../../workflow'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
-import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
+import { adoptsConfigPrompts, builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ImageResources } from '../../page/image-resources'
@@ -58,7 +59,7 @@ import { environmentPathIn } from './window'
 export interface WorkflowParts {
   files: EnvironmentFiles
   images: ImageResources
-  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
+  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (architecture/94). */
   board: Board
   appData: AppData
   appFiles: Pick<AppFiles, 'file'>
@@ -86,30 +87,28 @@ async function seedSet(
   parts: WorkflowParts,
   environmentPath: AbsolutePath
 ): Promise<ReturnType<typeof builtinTemplates>> {
-  return builtinTemplates(processLanguage(), await configOf(parts, environmentPath))
+  return builtinTemplates(processLanguage(), await workflowConfigOf(parts, environmentPath))
 }
 
 /**
- * Gibt es Datei-Vorlagen (Repo oder lokal)? Ab dann sind `prompt`,
- * `featurePrompt` und `boardPrompt` keine Quelle mehr und kommen nicht mehr in
- * `.minimap/workflow.json` (session-templates/04).
+ * Kommen `prompt`, `featurePrompt` und `boardPrompt` noch in
+ * `.minimap/workflow.json`? Nur solange sie Quelle sind: keine Datei-Vorlage
+ * (Repo oder lokal) bietet einen Einstieg der Vorgaben an, die sie übernehmen
+ * (`adoptsConfigPrompts`, session-templates/04, always-on-agents/05).
  */
-async function hasFileTemplates(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
+async function keepsConfigPrompts(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
-  return lists.repo.length + lists.local.length > 0
+  return adoptsConfigPrompts(mergeTemplates(lists.repo, lists.local))
 }
 
-/** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (technik/176). */
+/** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (architecture/98). */
 const boardWriteOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<BoardWrite> => ({
   state: parts.board.state,
   files: parts.files,
   environmentPath,
-  config: await configOf(parts, environmentPath),
+  config: await workflowConfigOf(parts, environmentPath),
   language: processLanguage()
 })
-
-const configOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<WorkflowConfigState['config']> =>
-  (await workflowState(parts, environmentPath)).config
 
 /**
  * Was am Ordner der Tickets nicht geht, wenn man ihn speichern will. Ein unbrauchbarer Pfad fällt beim
@@ -134,7 +133,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     show: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       if (environment)
-        parts.board.watch.showWorkflow(environment.path, (await configOf(parts, environment.path)).root, sender)
+        parts.board.watch.showWorkflow(environment.path, (await workflowConfigOf(parts, environment.path)).root, sender)
     },
     config: (_input, sender) => workflowState(parts, environmentPathOf(sender)),
     checkRoot: async (root, sender) => {
@@ -159,7 +158,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
           environmentPath,
           wanted,
           before.hash ?? '',
-          !(await hasFileTemplates(parts, environmentPath))
+          await keepsConfigPrompts(parts, environmentPath)
         )
         const after = await workflowState(parts, environmentPath)
         if (written.kind === 'failed') return written
@@ -186,7 +185,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         environmentPath,
         before.config,
         null,
-        !(await hasFileTemplates(parts, environmentPath)),
+        await keepsConfigPrompts(parts, environmentPath),
         carried
       )
       const after = await workflowState(parts, environmentPath)

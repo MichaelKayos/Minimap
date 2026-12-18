@@ -1,0 +1,131 @@
+.chat-preview[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, 96vw);
+  max-width: 96vw;
+  max-height: 94vh;
+  box-sizing: border-box;
+  padding: 18px;
+  overflow: auto;
+  color: var(--text);
+  font-size: var(--text-m);
+}
+.chat-preview.viewing {
+  width: min(1440px, 96vw);
+  height: 94vh;
+  gap: 6px;
+  padding: 12px;
+}
+.view {
+  flex: 1;
+  min-height: 140px;
+  overflow: hidden;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+}
+strong {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.feedback {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+p,
+details {
+  margin: 0;
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: var(--inset);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  resize: none;
+}
+details textarea {
+  height: 110px;
+  font-family: var(--mono);
+  white-space: pre;
+}
+
+@container desk (max-width: 700px) {
+  .chat-preview :deep(.navbar) {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 4px;
+  }
+  .chat-preview :deep(.address) {
+    flex: 1 1 50%;
+    margin: 0;
+  }
+  .chat-preview :deep(.origin) {
+    display: none;
+  }
+  .chat-preview :deep(.viewport) {
+    flex: 1 1 128px;
+    min-width: 0;
+  }
+  .chat-preview :deep(.modebar),
+  .chat-preview :deep(.marking-actions) {
+    flex-wrap: wrap;
+  }
+  .chat-preview :deep(.modes button) {
+    padding-inline: 6px;
+  }
+}
+
+.view :deep(.stage-state) {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.view :deep(.state-card) {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: min(420px, 100%);
+  text-align: center;
+}
+.view :deep(.state-card h2) {
+  margin: 0;
+  font-size: var(--text-l);
+}
+.view :deep(.addr) {
+  margin: 0;
+  color: var(--muted);
+  font: var(--text-s) var(--mono);
+  overflow-wrap: anywhere;
+}
+.view :deep(.row-buttons) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

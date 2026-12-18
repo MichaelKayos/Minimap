@@ -1,6 +1,8 @@
 /** Einhängen des Dialogs „Neue Session“ für seine Tests (NewSessionDialog*.test.ts). */
 import { flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { targets } from '@src/shared/provider-settings'
 import { mountWithApp } from '@tests/unit/mount'
 import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
@@ -26,6 +28,24 @@ export async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides =
     attach: true,
     api: {
       ...api,
+      ...(useSettingsStore(pinia).values.preferredSessionKind === 'native' && !api.providers
+        ? {
+            providers: {
+              preferences: async () => ({
+                value: {
+                  primary: targets.chat,
+                  folder: null,
+                  last: null,
+                  direct: false,
+                  remember: false,
+                  disabled: [],
+                  file: null,
+                  policy: null
+                }
+              })
+            }
+          }
+        : {}),
       newSession: {
         form: () => Promise.resolve({ choices: { folder: '' } }),
         folders: () => Promise.resolve({ folders: ['src', 'docs'], truncated: false }),

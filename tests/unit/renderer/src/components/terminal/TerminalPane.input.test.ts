@@ -3,9 +3,12 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
 import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { sid } from '@tests/fakes/session-id'
 import { mountWithApp } from '@tests/unit/mount'
+import { openTerminal } from '@tests/fakes/terminal-id'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -31,7 +34,9 @@ async function mounted(fullscreen = true) {
   await flushPromises()
   expect(api.terminal.attach).toHaveBeenCalledOnce()
   const connection = api.terminal.attach.mock.calls[0]![0].connection!
-  const received = (data: string) => api.emitFor('terminal.data', sessionId, { sessionId, connection, data })
+  const terminalId = openTerminal(api, connection)
+  const received = (data: string) =>
+    api.emitFor('terminal.data', terminalId, { terminalId, connection, phase: 'live', data })
   return { wrapper, api, store, terminal: xterm.instances[0]!, received }
 }
 
@@ -113,6 +118,34 @@ it('eine Terminalvorschau nimmt auch nach dem ersten Bild keinen Dateizug an', a
     expect(dragOn('drop', surface.element, transfer).defaultPrevented).toBe(false)
     expect(terminal.pasted).toEqual([])
     expect(api.terminal.write).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('übergibt einen mehrzeiligen Auftrag nur nach dem ersten Bild mit geschütztem Einfügen und ohne Eingabetaste', async () => {
+  const { wrapper, api, terminal, received } = await mounted()
+  try {
+    useSessionsStore().sessions = [
+      { id: sessionId, status: 'free', title: 'Ziel', cwd: '/repo', archived: false, lastActivity: 0 }
+    ]
+    const menu = useEntryMenuStore()
+    const prompt = 'Frage\n\nDokumentkontext'
+    const modes = { bracketedPasteMode: false }
+    Object.defineProperty(terminal, 'modes', { value: modes })
+    expect(menu.insertPrompt(sessionId, prompt)).toBe(false)
+    received('Bereit.\r\n')
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
+    expect(menu.insertPrompt(sessionId, prompt)).toBe(false)
+    expect(terminal.pasted).toEqual([])
+    modes.bracketedPasteMode = true
+    expect(menu.insertPrompt(sessionId, prompt)).toBe(true)
+    expect(terminal.pasted).toEqual([prompt])
+    expect(api.terminal.write).not.toHaveBeenCalled()
+    await wrapper.setProps({ fullscreen: false })
+    expect(menu.insertPrompt(sessionId, prompt)).toBe(false)
+    expect(terminal.pasted).toEqual([prompt])
   } finally {
     wrapper.unmount()
   }

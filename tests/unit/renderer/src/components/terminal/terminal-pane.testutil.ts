@@ -16,6 +16,9 @@ export const xterm = {
     pasted: string[]
     focus: ReturnType<typeof vi.fn>
     keyHandler?: (event: KeyboardEvent) => boolean
+    element: HTMLElement | undefined
+    /** Die Markierung; leer heißt: nichts markiert. */
+    selection: string
   }[]
 }
 
@@ -68,8 +71,15 @@ vi.mock('@xterm/xterm', () => ({
     paste(text: string): void {
       this.pasted.push(text)
     }
+    selection = ''
     hasSelection(): boolean {
-      return false
+      return this.selection !== ''
+    }
+    getSelection(): string {
+      return this.selection
+    }
+    clearSelection(): void {
+      this.selection = ''
     }
     attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
       this.keyHandler = handler
@@ -88,12 +98,6 @@ vi.mock('@xterm/addon-fit', () => ({
   }
 }))
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
-vi.mock('@xterm/addon-webgl', () => ({
-  WebglAddon: class {
-    onContextLoss(): void {}
-    dispose(): void {}
-  }
-}))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
   loadTerminalFont: () => Promise.resolve()

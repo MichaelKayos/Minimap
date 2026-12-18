@@ -50,8 +50,12 @@ function place(target: LineTarget): CaretSpot | undefined {
   const field = area.value
   if (!field) return undefined
   const { offset, line, column } = placementOf(field.value, target)
-  field.focus({ preventScroll: true })
-  field.setSelectionRange(offset, offset)
+  if (!target.background) field.focus({ preventScroll: true })
+  const end =
+    target.endLine === undefined
+      ? offset
+      : placementOf(field.value, { line: target.endLine, column: Number.MAX_SAFE_INTEGER }).offset
+  field.setSelectionRange(offset, end)
   const left = target.column === undefined ? undefined : caretLeft(column, charWidth(field))
   return { top: lineTop(line), left }
 }

@@ -1,12 +1,13 @@
 /**
- * Konformitätssuite für `PtyPort`-Adapter (technik/81, 115). Die Fälle stehen
+ * Konformitätssuite für `PtyPort`-Adapter (testing/13, architecture/58). Die Fälle stehen
  * als Daten in `fixtures/pty/conformance-cases.json`; hier steht, wie man sie
  * gegen einen Adapter ausführt. Ein Adapter bringt nur einen
  * `ConformanceDriver` mit, der die abstrakten Programme (`programs.ts`) auf
  * sich abbildet.
  */
 import { describe, expect, it } from 'vitest'
-import type { PtyExit, PtyHandle, PtyProcessTree } from '../../src/main/ports/pty'
+import { skipAllIf } from '@tests/support/skip'
+import type { PtyExit, PtyHandle, PtyProcess, PtyProcessTree } from '../../src/main/ports/pty'
 import cases from '../../fixtures/pty/conformance-cases.json'
 import { printed, type ConformanceProgram } from './programs'
 
@@ -32,6 +33,13 @@ type Step =
   | { beginQuit: true }
   | { passStartLimit: true }
   | { crashHelper: true }
+  /**
+   * `PtyHandle.tree` (terminal/74): nennt binnen `WAIT_MS` den Prozess aus
+   * `child <PID>`; jeder Eintrag hat die Form der Zusage am Port.
+   */
+  | { treeHasChild: true }
+  /** `PtyHandle.tree` antwortet `[]` (nach dem Ende). */
+  | { treeEmpty: true }
 
 interface Expectation {
   started?: boolean | 'settles'
@@ -61,8 +69,9 @@ interface ConformanceCase {
   /**
    * `helper`: nur für Adapter, deren Terminals in einem Helfer laufen.
    * `processes`: nur für Treiber mit echten Prozessen (`ConformanceSession.processes`).
+   * `tree`: nur für Treiber, deren Programme Kindprozesse zeigen (`ConformanceSession.tree`).
    */
-  needs?: 'helper' | 'processes'
+  needs?: 'helper' | 'processes' | 'tree'
   program: ConformanceProgram
   /** `PtySpawnRequest.tree`; ohne Angabe `session`. */
   tree?: PtyProcessTree
@@ -100,6 +109,11 @@ interface ConformanceSession {
     alive(pid: number): boolean
     reap(pid: number): void
   }
+  /**
+   * Nur bei Treibern, deren Programme Kindprozesse zeigen (`child`, terminal/74).
+   * `values`: Der Adapter liefert CPU und Speicher je Prozess (unter Windows erst mit terminal/75).
+   */
+  tree?: { values: boolean }
   /** Räumt Reste weg, auch nach einem gescheiterten Fall. */
   cleanup(): void
 }
@@ -220,7 +234,46 @@ const steps: { [K in StepKey]: (run: Run, step: StepOf<K>) => void | Promise<voi
   },
   beginQuit: ({ session }) => session.beginQuit(),
   passStartLimit: ({ session }) => helperOf(session).passStartLimit(),
-  crashHelper: ({ session }) => helperOf(session).crash()
+  crashHelper: ({ session }) => helperOf(session).crash(),
+  treeHasChild: (run) => treeHasChild(run),
+  treeEmpty: async ({ main }) => void expect(await main.terminal.pty.tree(), 'tree() nach dem Ende').toEqual([])
+}
+
+/** Die PID aus `child <PID>` mit Zeilenumbruch, sobald sie ganz angekommen ist. */
+const childOf = (seen: Observed): number | undefined => {
+  const match = /child (\d+)\s/.exec(seen.chunks.join(''))
+  return match ? Number(match[1]) : undefined
+}
+
+/** Die Zusage am Port für jeden Eintrag von `tree()`; mit `values` auch CPU und Speicher. */
+function checkTreeEntry(entry: PtyProcess, values: boolean): void {
+  expect(Number.isInteger(entry.pid) && entry.pid > 0, `PID ${entry.pid}`).toBe(true)
+  expect(typeof entry.command, 'Name').toBe('string')
+  for (const [name, value] of [
+    ['cpu', entry.cpu],
+    ['memory', entry.memory]
+  ] as const) {
+    if (values) expect(value, `${name} von ${entry.pid}`).toBeDefined()
+    if (value !== undefined) expect(Number.isFinite(value) && value >= 0, `${name} = ${value}`).toBe(true)
+  }
+}
+
+/** `treeHasChild`: Fragt `tree()`, bis es das Kind nennt; ein Kind startet nicht sofort. */
+async function treeHasChild({ session, main }: Run): Promise<void> {
+  if (!session.tree) throw new Error('Der Fall braucht einen Treiber, dessen Programme Kindprozesse zeigen')
+  await until(() => childOf(main) !== undefined, 'child <PID>')
+  const child = childOf(main)!
+  const deadline = Date.now() + WAIT_MS
+  let tree = await main.terminal.pty.tree()
+  while (!tree?.some(({ pid }) => pid === child) && Date.now() < deadline) {
+    await sleep(100)
+    tree = await main.terminal.pty.tree()
+  }
+  expect(
+    tree?.map(({ pid }) => pid),
+    `tree() nennt das Kind ${child}`
+  ).toContain(child)
+  for (const entry of tree ?? []) checkTreeEntry(entry, session.tree.values)
 }
 
 function helperOf(session: ConformanceSession): NonNullable<ConformanceSession['helper']> {
@@ -393,18 +446,17 @@ async function checkAlongside(
 
 /** Was den Fall überlebt hat, endet hier hart. */
 function endCase(session: ConformanceSession, main: Observed | undefined): void {
-  const survivor = main && survivorOf(main)
-  if (survivor !== undefined) session.processes?.reap(survivor)
+  for (const pid of main ? [survivorOf(main), childOf(main)] : []) if (pid !== undefined) session.processes?.reap(pid)
   session.cleanup()
 }
 
 /**
- * Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer.
- * Fälle mit `needs: helper` laufen nur, wenn der Treiber `helper` meldet.
+ * Je Fall ein Test; ob der Block läuft (`skip`, mit Grund) und Zeitgrenzen setzt der Aufrufer.
+ * Fälle mit `needs` laufen nur, wenn der Aufrufer diese Fähigkeit meldet.
  */
 export function registerConformance(
   driver: ConformanceDriver,
-  options: { helper?: boolean; processes?: boolean } = {}
+  options: { helper?: boolean; processes?: boolean; tree?: boolean } = {}
 ): void {
   for (const test of conformanceCases) {
     if (test.needs && !options[test.needs]) continue
@@ -415,7 +467,10 @@ export function registerConformance(
 export function describeConformance(
   name: string,
   driver: ConformanceDriver,
-  options: { skip?: boolean; helper?: boolean; processes?: boolean } = {}
+  options: { skip?: string | undefined; helper?: boolean; processes?: boolean; tree?: boolean } = {}
 ): void {
-  describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
+  describe(name, () => {
+    skipAllIf(options.skip !== undefined, options.skip ?? '')
+    registerConformance(driver, options)
+  })
 }

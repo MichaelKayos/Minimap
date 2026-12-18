@@ -24,6 +24,10 @@ Minimap is meant to be a new kind of AI IDE: you develop your project together w
 
 Success means a developer sees at once what needs them, whether a session or a ticket, picks up exactly there, and moves the project forward through agents without juggling several tools.
 
+## Product direction under investigation
+
+The [digital product studio concept](docs/produktstudio.md) explores how a person directing a feature could explain an idea on a shared board, try alternative user flows with an AI teammate and review the result without editing code. The key question is whether the reason for choosing a variant survives the handoff to implementation. This is a research direction. The [first discovery report](docs/produktstudio-research.md) separates current capabilities from proposed work and describes how to test the idea.
+
 ## Positioning
 
 What a terminal or VS Code with Claude Code beside it does not give you:
@@ -38,19 +42,27 @@ What a terminal or VS Code with Claude Code beside it does not give you:
 - Long working days with several Claude Code sessions running in parallel in one folder, some started in the app, some in other terminals or in VS Code.
 - The developer switches between watching tiles, typing into a session in full screen, reading Markdown specs, dragging files from the explorer into a session's chat, and moving tickets on the board.
 - The backlog is plain Markdown in the repository (`.scratch/<feature>/spec.md`, `issues/NN-*.md`) and is also edited by agents and by hand outside the app. The app must read what others wrote and must not overwrite changes it did not see.
-- Closing a window or the app leaves attached sessions running in the background.
+- Closing a window or the app leaves attached terminal sessions running in the background unless the user chooses to stop them.
+- Native agent tasks belong to the main process. Switching panes, reloading the renderer, or closing one of several windows for the same environment leaves a task running. Closing the last window for that environment or quitting Minimap asks before interrupting active tasks. Cancel keeps the window and tasks open.
+- After forced shutdown, Minimap shows the last saved history. An unconfirmed outcome remains unknown. Minimap never resends work automatically. Following an existing run requires provider confirmation of the original account, thread and run.
 
 ## Capabilities and Constraints
 
-- **Built:** session grid with status, location, origin and subagents; starting, reading, taking over, stopping, resuming and renaming sessions; embedded terminal; file explorer with preview, plain text editing and `.canvas`; Git branch and the state of the checkout (clean or changes, conflicts, ahead and behind, a running rebase or merge) in the status bar; workflow board with features, tickets, board and list views, bug tickets, archiving, sunsetting and sessions started from tickets; worktrees for sessions at a ticket, a feature or free (created and prepared by Minimap, shown with their state in the "Worktrees" tab, cleaned up after a merge), whose ticket changes the board reads.
+- **Built:** session grid with status, location, origin and subagents; starting, reading, taking over, stopping, resuming and renaming sessions; embedded terminal; file explorer with preview, plain text editing and `.canvas`; Git branch and the state of the checkout (clean or changes, conflicts, ahead and behind, a running rebase or merge) in the status bar; Git bar on the right with the history of the current branch, diffs and the everyday Git steps of the main folder (stage, commit, fetch, pull, push, branches, stash, discard; see `docs/adr/0022-git-leiste-liest-und-schreibt.md`); workflow board with features, tickets, board and list views, bug tickets, archiving, sunsetting and sessions started from tickets; worktrees for sessions at a ticket, a feature or free (created and prepared by Minimap, shown with their state in the "Worktrees" tab, cleaned up after a merge), whose ticket changes the board reads.
 - **Restrained toward Claude Code:** no hooks and no changes to the Claude configuration. Minimap does not rebuild Claude Code; it runs the normal `claude` program.
 - **Careful with running work:** never two processes writing into the same session; never overwrite a file changed outside the app.
-- **Not in version 1:** no full code editor (no completion or language tooling), no full-text search, no Git interface (Minimap runs `git` only to create, inspect and clean up worktrees and to read the state of the checkout, see `docs/adr/0016-git-nur-fuer-worktrees.md` and `docs/adr/0017-git-status-in-der-statusleiste.md`), no cloud sessions, no cost or token display.
+- **Not in version 1:** no full code editor (no completion or language tooling), no full-text search, no full Git client (no free merge, rebase, cherry-pick or tags, no conflict editor, no actions in worktrees, no fetch in the background; Minimap runs `git` for worktrees, the state of the checkout and the Git bar, see `docs/adr/0016-git-nur-fuer-worktrees.md`, `docs/adr/0017-git-status-in-der-statusleiste.md` and `docs/adr/0022-git-leiste-liest-und-schreibt.md`), no cloud sessions, no cost or token display.
 - **Terminology** is fixed in `GLOSSARY.md` (Umgebung/folder, Session, Subagent, Status with exactly four words: needs you, ready, running, ended). The UI uses these words, in German and English.
 - **Workspace** is the name in both languages for the main view where users work with sessions and files in one or more panes. In the Sessions overview, **Open Workspace** (**Workspace öffnen** in German) reopens the Workspace with its remembered pane arrangement.
 - **Item detail** opens sessions and terminals from the Sessions overview or the **Work** tab, and files from **Files** (**Dateien** in German), in a full-size view. The **Workspace** entry above **All Sessions** shows the pane count and opens the Workspace.
 - **Languages:** German and English, following the system language until the user picks one in the menu.
 - **Open decision:** what Minimap offers teams beyond each developer's own copy. The shared backlog already works through the repository (tickets are Markdown files under version control); sharing sessions or presence between developers inside the app is not designed or decided.
+
+### Git integration boundary
+
+Git 2.45 or newer is required for development. Opening ordinary folders and recovering existing work remain available. Git uses the existing right sidebar. Its desktop column, narrow drawer and width are shared with the session, terminal and Studio views. The manual Git panel uses native hooks and signing, asks for a single push destination when necessary, and retains evidence of interrupted writes. Automated chat and workflow commits remain bound to the reviewed tree. No background fetch or automatic publication follows recovery.
+
+Manual stash removal accepts Git’s positional race after a final identity check. Remote deletion has a stricter requirement. Both the selected tip and the default branch must remain protected. Hosted branch management opens only on an explicit click. See [manual publication](docs/adr/0025-manuell-committen-und-pushen.md) and [manual removal](docs/adr/0026-manuell-entfernen.md).
 
 ## Brand Commitments
 

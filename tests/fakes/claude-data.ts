@@ -1,10 +1,9 @@
 /**
- * Die Ports `ClaudeData` und `AppData` als Fakes, voll typisiert (codebase-quality/92):
+ * Der Port `ClaudeData` als Fakes, voll typisiert (quality/40):
  * Jede Methode des Ports ist da und tut nichts; ein Test überschreibt, was er braucht.
  * `watchTranscripts` hält den Rückruf fest, damit der Test eine Änderung auslösen kann.
  */
 import { vi } from 'vitest'
-import type { AppData } from '@src/main/ports/app-data'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -35,16 +34,6 @@ export function fakeDesktopArchive(): DesktopArchive {
   return { isArchived: () => false, close: vi.fn() }
 }
 
-/** Die App-Daten ohne Inhalt; `setKey` und `update` merken sich nichts. */
-export function fakeAppData(): AppData {
-  return {
-    read: () => undefined,
-    readChecked: () => ({ ok: true, value: undefined }),
-    setKey: vi.fn(),
-    update: vi.fn()
-  }
-}
-
 /** Die Daten von Claude Code, leer. `transcriptChanged` löst den Rückruf von `watchTranscripts` aus. */
 export function fakeClaudeData(
   parts: {
@@ -71,7 +60,8 @@ export function fakeClaudeData(
     liveJobAttachId: async () => undefined,
     settingsVariables: [],
     bypassDisclaimerAccepted: () => false,
-    claudeDefaults: async () => ({})
+    claudeDefaults: async () => ({}),
+    autoModeHidden: async () => false
   }
   return { data, transcriptChanged: (change) => changed(change) }
 }

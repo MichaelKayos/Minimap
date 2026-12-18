@@ -54,7 +54,7 @@ describe('Wem ein Terminal gehört', () => {
     expect(terminals.terminalOwner(sid('besitz-test'))).toBeUndefined()
   })
 
-  it('zwei Objekte mit derselben id sind ein Besitzer (technik/74)', async () => {
+  it('zwei Objekte mit derselben id sind ein Besitzer (architecture/40)', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     // Wie eine Hülle, die ein Host je Aufruf neu baut: anderes Objekt, dieselbe Seite.
@@ -62,8 +62,8 @@ describe('Wem ein Terminal gehört', () => {
     const session = { id: sid('gleiche-id-test'), attachId: checkedAttachId('abc'), cwd: '' }
     expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log)).toEqual(attached)
     expect(await attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log)).toEqual(attached)
-    terminals.writeTerminal(sid('gleiche-id-test'), 'eigen', same)
-    terminals.resizeTerminal(sid('gleiche-id-test'), { cols: 100, rows: 30 }, same)
+    terminals.write({ kind: 'session', sessionId: sid('gleiche-id-test') }, 'eigen', same)
+    terminals.resize({ kind: 'session', sessionId: sid('gleiche-id-test') }, { cols: 100, rows: 30 }, same)
 
     expect(ptys.spawned).toHaveLength(1)
     expect(ptys.last().written).toEqual(['eigen'])
@@ -85,12 +85,12 @@ describe('Wem ein Terminal gehört', () => {
       log
     )
 
-    terminals.writeTerminal(sid('fremd-test'), 'fremd', other)
-    terminals.resizeTerminal(sid('fremd-test'), { cols: 10, rows: 5 }, other)
-    terminals.writeTerminal(sid('fremd-test'), 'eigen', owner)
-    terminals.resizeTerminal(sid('fremd-test'), { cols: 100, rows: 30 }, owner)
+    terminals.write({ kind: 'session', sessionId: sid('fremd-test') }, 'fremd', other)
+    terminals.resize({ kind: 'session', sessionId: sid('fremd-test') }, { cols: 10, rows: 5 }, other)
+    terminals.write({ kind: 'session', sessionId: sid('fremd-test') }, 'eigen', owner)
+    terminals.resize({ kind: 'session', sessionId: sid('fremd-test') }, { cols: 100, rows: 30 }, owner)
     // Ohne Terminal geht es ebenso ins Leere, ohne zu werfen.
-    terminals.writeTerminal(sid('gibt-es-nicht'), 'x', owner)
+    terminals.write({ kind: 'session', sessionId: sid('gibt-es-nicht') }, 'x', owner)
 
     expect(ptys.last().written).toEqual(['eigen'])
     expect(ptys.last().resized).toEqual([[100, 30]])
@@ -115,10 +115,15 @@ describe('Wem ein Terminal gehört', () => {
       ptys.last().exit({ code: 3 })
 
       expect(owner.send.mock.calls).toEqual([
-        [terminal.data.channel, { sessionId: 'ende-test', data: 'Hallo' }],
+        [terminal.data.channel, { terminalId: expect.any(String), phase: 'live', data: 'Hallo' }],
         [
           terminal.exit.channel,
-          { sessionId: 'ende-test', exit: { kind: 'exited', code: 3, beforeOutput: false, killed: false } }
+          {
+            terminalId: expect.any(String),
+            kind: 'attach',
+            sessionId: 'ende-test',
+            exit: { kind: 'exited', code: 3, beforeOutput: false, killed: false }
+          }
         ]
       ])
       // Erst geöffnet, dann von selbst beendet: mit der ID.
@@ -160,6 +165,8 @@ describe('Wem ein Terminal gehört', () => {
       [
         terminal.exit.channel,
         {
+          terminalId: expect.any(String),
+          kind: 'attach',
           sessionId: 'getrennt-test',
           exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true },
           stopping: true
@@ -193,6 +200,8 @@ describe('Wem ein Terminal gehört', () => {
         [
           terminal.exit.channel,
           {
+            terminalId: expect.any(String),
+            kind: 'attach',
             sessionId: 'sofort-test',
             exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true },
             stopping: true
@@ -206,7 +215,7 @@ describe('Wem ein Terminal gehört', () => {
     }
   })
 
-  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (technik/148)', async () => {
+  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (architecture/81)', async () => {
     const ptys = fakePtyPort()
     const owner = window()
     const before: Array<string | undefined> = []
@@ -280,9 +289,9 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     const window = owner()
     try {
       await attachTerminal(platform, session('clear-alt'), { cols: 80, rows: 24 }, window, ptys.port, log)
-      terminals.detachTerminal(sid('clear-alt'), owner(), sid('clear-neu'))
+      terminals.close({ kind: 'session', sessionId: sid('clear-alt') }, owner(), sid('clear-neu'))
       expect(ptys.last().kills).toEqual([])
-      terminals.detachTerminal(sid('clear-alt'), window, sid('clear-neu'))
+      terminals.close({ kind: 'session', sessionId: sid('clear-alt') }, window, sid('clear-neu'))
       expect(ptys.last().kills).toEqual(['hangup'])
       expect(terminals.isAttached(sid('clear-alt'))).toBe(false)
       expect(terminals.hasTerminalWork(sid('clear-neu'))).toBe(true)

@@ -17,6 +17,9 @@ describe('Vertrag der Einstellungen (app-rahmen/50)', () => {
     expect(v.is(settings.set.input, { key: 'workflowLayout', value: true })).toBe(false)
     expect(v.is(settings.set.input, { key: 'unbekannt', value: true })).toBe(false)
     expect(v.is(settings.set.input, { key: 'sidebarTabs', value: { '': 'sessions' } })).toBe(false)
+    expect(v.is(settings.set.input, { key: 'defaultProvider', value: 'claude' })).toBe(true)
+    expect(v.is(settings.set.input, { key: 'defaultProvider', value: 'gemini' })).toBe(true)
+    expect(v.is(settings.set.input, { key: 'defaultProvider', value: 'unbekannt' })).toBe(false)
   })
 
   it('gibt weitere Felder nicht an den Handler weiter (docs/adr/0014, kein v.strictObject)', () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die Basis jedes `<dialog>` der Oberfläche (technik/137): natives `<dialog>`,
+ * Die Basis jedes `<dialog>` der Oberfläche (user-interface/03): natives `<dialog>`,
  * modal per `showModal`, im Stapel der Overlays angemeldet, solange es da ist.
  * Esc (`cancel`) und das Schließen durch den Browser (`close`) melden `close`.
  * Rahmen, Klassen und Attribute gibt der Nutzer mit; sie landen am `<dialog>`.
@@ -14,6 +14,8 @@ import { useOverlay } from '../../composables/use-overlay'
 
 const props = defineProps<{
   /** Die Dateisuche ist im Stapel eine Suche, kein Dialog. */
+  /** Eingebettet bleibt die Unterhaltung daneben bedienbar. */
+  docked?: boolean
   kind?: 'dialog' | 'search'
   /** Läuft etwas, schließt Esc nicht, und schließt der Browser ihn trotzdem, geht er wieder auf. */
   busy?: boolean
@@ -31,7 +33,7 @@ defineSlots<{
 }>()
 
 const dialog = useTemplateRef('dialog')
-useOverlay(props.kind ?? 'dialog')
+useOverlay(props.kind ?? 'dialog', () => !props.docked)
 
 let answered = false
 
@@ -46,6 +48,12 @@ function close(): void {
   else if (!answered) emit('close')
 }
 
+function escapeDock(event: KeyboardEvent) {
+  if (!props.docked || event.defaultPrevented || event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  cancel()
+}
 function cancel(): void {
   if (!props.busy) close()
 }
@@ -56,7 +64,9 @@ function closed(): void {
   else close()
 }
 
-onMounted(() => dialog.value?.showModal())
+onMounted(() => {
+  if (!props.docked) dialog.value?.showModal()
+})
 onBeforeUnmount(() => {
   if (props.once && props.required) close()
   // Was danach noch kommt, etwa das `close` aus der Zeile unten, gilt nicht mehr.
@@ -66,7 +76,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" @cancel.prevent="cancel" @close="closed">
+  <dialog ref="dialog" :open="docked || undefined" @keydown.esc="escapeDock" @cancel.prevent="cancel" @close="closed">
     <slot :close="close" :answer="answer" />
   </dialog>
 </template>

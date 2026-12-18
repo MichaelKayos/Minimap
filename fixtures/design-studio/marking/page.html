@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Markieren</title>
+    <style>
+      body { margin: 0; font: 16px sans-serif; }
+      main { padding: 0; }
+      .block { position: absolute; left: 0; width: 300px; height: 80px; }
+      #oben { top: 0; background: #cde; }
+      #feld-box { top: 100px; }
+      #unten { top: 700px; background: #edc; }
+      .filler { height: 2000px; }
+    </style>
+  </head>
+  <body>
+    <main data-testid="main-area">
+      <button id="oben" class="block primary" data-testid="create">Kunde anlegen</button>
+      <section id="feld-box" class="block" aria-label="Formular" data-testid="form-sec">
+        <label>Name <input id="name" data-testid="name-field" /></label>
+        <button type="button" data-testid="save">Speichern <input id="embedded" /></button>
+      </section>
+      <button id="unten" class="block" data-testid="bottom">Ganz unten</button>
+      <div class="filler"></div>
+    </main>
+    <script>
+      // Zähler: Jede Eingabe an die Seite zählt; Markieren darf keine auslösen.
+      window.__clicks = 0
+      for (const type of ['click', 'mousedown', 'pointerdown', 'keydown'])
+        addEventListener(type, () => window.__clicks++, true)
+    </script>
+  </body>
+</html>

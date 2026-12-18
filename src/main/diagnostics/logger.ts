@@ -1,8 +1,11 @@
 /**
- * Protokoll des Hauptprozesses. Eine gepackte App unter Windows hat keine
- * Konsole, darum schreibt die App Fehler zusätzlich in eine Datei im Ordner,
- * den `folderLog` bekommt (`app.getPath('logs')`). Kein Zustand auf Modulebene:
- * `app/compose.ts` legt das Protokoll an und reicht es als Parameter weiter.
+ * Protokoll des Hauptprozesses als Strom (architecture/120, Q33): jede Zeile als JSON
+ * mit Zeit, Stufe (`error`, `warn`, `info`, `debug`), Vorgang und, während einer
+ * Anfrage der Oberfläche, deren Kennung (`requestId`). Jede Zeile geht auf
+ * stdout und in eine Datei im Ordner, den `folderLog` bekommt
+ * (`app.getPath('logs')`), denn eine gepackte App unter Windows hat keine
+ * Konsole. Kein Zustand auf Modulebene: `app/compose.ts` legt das Protokoll an
+ * und reicht es als Parameter weiter.
  *
  * Keine Inhalte aus Transkripten, Terminals oder Prozess-Dateien: Die App
  * protokolliert nur, was misslang, und die Fehlermeldung. Meldungen von
@@ -10,29 +13,59 @@
  */
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
 import type { rateLimit } from './rate-limit'
+import { createRequestContext } from './request-context'
+import { reportEnvNotes, type EnvReading } from '../../shared/env-catalog'
 
 const FILE_LIMIT = 1024 * 1024
 const MESSAGE_LIMIT = 1000
 const FRAME_LIMIT = 8
 
-/** Eine Zeile JSON. */
-export function errorLine(operation: string, error: unknown, at: Date): string {
-  const isError = error instanceof Error
-  const message = isError ? error.message : String(error)
+/** Die Stufen, die `MINIMAP_LOG_LEVEL` kennt (`shared/env-catalog.ts`). */
+type LogLevel = 'error' | 'warn' | 'info' | 'debug'
+
+/** Je Stufe, wie gesprächig sie ist: Eine Zeile steht im Protokoll, wenn ihr Rang die Stufe nicht übersteigt. */
+const RANK: Record<LogLevel, number> = { error: 0, warn: 1, info: 2, debug: 3 }
+
+/** Eine Zeile JSON; die festen Felder zuerst, dann was der Vorgang mitgibt. */
+function entry(
+  level: LogLevel,
+  operation: string,
+  fields: Record<string, unknown>,
+  at: Date,
+  requestId?: string
+): string {
   return JSON.stringify({
     at: at.toISOString(),
+    level,
+    ...(requestId !== undefined && { requestId }),
     operation,
-    type: isError ? error.name : 'Error',
-    message: error instanceof SyntaxError ? undefined : message.slice(0, MESSAGE_LIMIT),
-    frames: isError
-      ? error.stack
-          ?.split('\n')
-          .slice(1, FRAME_LIMIT + 1)
-          .map((frame) => frame.trim())
-      : undefined
+    ...fields
   })
+}
+
+/** Eine Zeile JSON zu einem Fehler. */
+export function errorLine(operation: string, error: unknown, at: Date, requestId?: string): string {
+  const isError = error instanceof Error
+  const message = isError ? error.message : String(error)
+  return entry(
+    'error',
+    operation,
+    {
+      type: isError ? error.name : 'Error',
+      message: error instanceof SyntaxError ? undefined : message.slice(0, MESSAGE_LIMIT),
+      frames: isError
+        ? error.stack
+            ?.split('\n')
+            .slice(1, FRAME_LIMIT + 1)
+            .map((frame) => frame.trim())
+        : undefined
+    },
+    at,
+    requestId
+  )
 }
 
 /**
@@ -52,9 +85,29 @@ function append(directory: string, line: string): void {
   appendFileSync(file, line + '\n')
 }
 
-/** Eine Zeile zum Stand, keine Fehler. Nur Werte der App, nie Inhalte von Nutzern. */
-function infoLine(operation: string, details: Record<string, unknown>, at: Date): string {
-  return JSON.stringify({ at: at.toISOString(), level: 'info', operation, ...details })
+/**
+ * Die Zeile auf stdout. `console.log` schreibt auf `process.stdout` und schluckt
+ * Fehler des Stroms (EPIPE, EBADF); ohne Konsole, wie in einer gepackten App
+ * unter Windows, gibt Node einen Strom, der verwirft. Wirft trotzdem etwas,
+ * bleibt die Zeile in der Datei: Das Protokoll bricht nichts ab.
+ */
+function toStdout(line: string): void {
+  try {
+    console.log(line)
+  } catch {
+    // Kein stdout: Die Datei hat die Zeile.
+  }
+}
+
+/**
+ * Fehler von stdout, die später kommen (Windows schreibt in eine Pipe
+ * asynchron, etwa EPIPE, wenn der Leser fort ist), würden ohne Zuhörer den
+ * Prozess beenden. `logUncaught` meldet den Zuhörer an und beim Abbau ab.
+ */
+function guardStdout(stream: Pick<NodeJS.EventEmitter, 'on' | 'removeListener'>): Disposable {
+  const ignore = (): void => {}
+  stream.on('error', ignore)
+  return { dispose: () => void stream.removeListener('error', ignore) }
 }
 
 /** Ein Fehler der Oberfläche (A15), wie sie ihn schickt. */
@@ -65,53 +118,90 @@ interface UiErrorReport {
   frames: string[]
 }
 
-/** Das Protokoll in `folder`; `undefined`: nur auf die Konsole. */
-export function folderLog(folder: string | undefined) {
+/** Wie viel das Protokoll schreibt und woher es die Kennung des Vorgangs nimmt. */
+interface LogOptions {
+  /** Ohne: `info`. */
+  level?: LogLevel
+  /** Die Kennung des laufenden Vorgangs (`createRequestContext`), sonst keine. */
+  requestId?: () => string | undefined
+}
+
+/** Das Protokoll in `folder` und auf stdout; ohne `folder` nur auf stdout. */
+export function folderLog(
+  folder: string | undefined,
+  { level = 'info', requestId = () => undefined }: LogOptions = {}
+) {
   /** Ein Fehler beim Protokollieren darf nichts anderes abbrechen. */
-  function write(line: () => string): void {
+  function toFile(line: string): void {
     if (!folder) return
     try {
-      append(folder, line())
+      append(folder, line)
     } catch (failure) {
-      console.error('Protokoll schreiben:', failure)
+      try {
+        console.error('Protokoll schreiben:', failure)
+      } catch {
+        // Auch keine Konsole: nichts mehr zu tun.
+      }
     }
   }
 
+  /** Schreibt die Zeile, wenn die Stufe sie zulässt; gebaut wird sie erst dann. */
+  function write(lineLevel: LogLevel, line: (at: Date, requestId?: string) => string): void {
+    if (RANK[lineLevel] > RANK[level]) return
+    const text = line(new Date(), requestId())
+    toStdout(text)
+    toFile(text)
+  }
+
+  const detailed =
+    (lineLevel: LogLevel) =>
+    (operation: string, details: Record<string, unknown>): void =>
+      write(lineLevel, (at, id) => entry(lineLevel, operation, details, at, id))
+
   return {
     error(operation: string, error: unknown): void {
-      console.error(`${operation}:`, error)
-      write(() => errorLine(operation, error, new Date()))
+      write('error', (at, id) => errorLine(operation, error, at, id))
     },
-
-    info(operation: string, details: Record<string, unknown>): void {
-      console.log(`${operation}:`, details)
-      write(() => infoLine(operation, details, new Date()))
-    },
+    warn: detailed('warn'),
+    info: detailed('info'),
+    debug: detailed('debug'),
 
     /**
      * Ein Fehler der Oberfläche (A15). Sie schickt nur Art, Meldung und
      * Aufrufstellen, gekürzt wie hier; Meldungen von JSON-Fehlern lässt sie weg.
      */
     uiError(report: UiErrorReport): void {
-      const operation = `renderer: ${report.operation}`
-      console.error(`${operation}:`, report.type, report.message ?? '')
-      write(() =>
-        JSON.stringify({
-          at: new Date().toISOString(),
-          operation,
-          type: report.type,
-          message: report.message,
-          frames: report.frames
-        })
+      write('error', (at, id) =>
+        entry(
+          'error',
+          `renderer: ${report.operation}`,
+          { type: report.type, message: report.message, frames: report.frames },
+          at,
+          id
+        )
       )
     }
-  }
+  } satisfies Logger & { uiError(report: UiErrorReport): void }
+}
+
+/**
+ * Das eine Protokoll des Prozesses mit dem Kontext der Vorgänge, den der Router
+ * bekommt (architecture/120). Die Stufe kommt aus `MINIMAP_LOG_LEVEL` (ohne Katalog:
+ * `info`). Es beginnt mit der Zeile `app.start`, `start` sind Werte der App wie
+ * Version und System; danach die Befunde des Katalogs (`reportEnvNotes`).
+ */
+export function processLog(folder: string | undefined, env: EnvReading | undefined, start: Record<string, unknown>) {
+  const requests = createRequestContext()
+  const log = folderLog(folder, { level: env?.values.MINIMAP_LOG_LEVEL ?? 'info', requestId: requests.current })
+  log.info('app.start', start)
+  reportEnvNotes(log, env?.notes ?? [])
+  return { log, requests }
 }
 
 /**
  * Das Protokoll, wie `folderLog` es anlegt. `app/compose.ts` legt es einmal an
  * und reicht es weiter; die Teile nehmen davon, was sie brauchen, meist `Logger`
- * (technik/147).
+ * (architecture/80).
  */
 export type FolderLog = ReturnType<typeof folderLog>
 
@@ -128,16 +218,19 @@ export function uiErrorReporter(log: Pick<FolderLog, 'info' | 'uiError'>) {
  * Protokolliert, was sonst niemand fängt. Für Ausnahmen der Monitor, damit
  * Electron weiter seinen Fehlerdialog zeigt. Unbehandelte Ablehnungen lassen
  * den Hauptprozess von Electron weiterlaufen; ein Handler ändert daran nichts.
+ * Fehler von stdout fängt `guardStdout` (architecture/120).
  */
 export function logUncaught(target: NodeJS.Process, log: Pick<Logger, 'error'>): { dispose(): void } {
   const exception = (error: Error): void => log.error('Nicht abgefangene Ausnahme', error)
   const rejection = (reason: unknown): void => log.error('Unbehandelte Ablehnung', reason)
   target.on('uncaughtExceptionMonitor', exception)
   target.on('unhandledRejection', rejection)
+  const stdout = guardStdout(target.stdout)
   return {
     dispose() {
       target.removeListener('uncaughtExceptionMonitor', exception)
       target.removeListener('unhandledRejection', rejection)
+      stdout.dispose()
     }
   }
 }

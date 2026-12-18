@@ -1,5 +1,5 @@
 /**
- * Steuerfolgen in der Ausgabe einer Shell, für ihren Puffer (`shell-replay.ts`):
+ * Steuerfolgen in der Ausgabe einer Shell, für ihren Puffer (`terminal-replay.ts`):
  * der Titel (OSC 0 und 2) und die Abfragen, die ein frisches xterm.js beim
  * Wiederherstellen beantworten würde. Ohne reguläre Ausdrücke über
  * Steuerzeichen: ein kleiner Leser über ESC.

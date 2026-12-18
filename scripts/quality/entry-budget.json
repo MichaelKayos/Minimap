@@ -1,5 +1,24 @@
 {
   "eagerBytes": 872912,
   "tolerance": 0.1,
-  "forbiddenPackages": ["@xyflow/vue", "shiki"]
+  "forbiddenPackages": [
+    "@xyflow/vue",
+    "@mdit/plugin-dl",
+    "@mdit/plugin-mark",
+    "@mdit/plugin-footnote",
+    "@mdit/plugin-sup",
+    "@mdit/plugin-sub",
+    "@mdit/plugin-emoji",
+    "@mdit/plugin-tasklist",
+    "@mdit/plugin-tex",
+    "katex",
+    "shiki",
+    "@codemirror/autocomplete",
+    "@codemirror/commands",
+    "@codemirror/lang-markdown",
+    "@codemirror/language",
+    "@codemirror/search",
+    "@codemirror/state",
+    "@codemirror/view"
+  ]
 }

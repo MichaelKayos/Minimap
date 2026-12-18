@@ -1,0 +1,272 @@
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountWithApp } from '@tests/unit/mount'
+import { feature, session, snapshot, ticket } from '@tests/unit/builders'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkspaceLibraryStore } from '@src/renderer/src/stores/workspace-library'
+import { workspaceShapes } from '@src/renderer/src/frame/workspace-switcher'
+import { settingDefaults } from '@src/shared/settings'
+import type { RibbonArea } from '@src/shared/ribbon-areas'
+import type { SessionId } from '@src/shared/brands'
+import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  document.body.replaceChildren()
+})
+
+async function panel(area: RibbonArea, language: 'de' | 'en' = 'de') {
+  const { wrapper } = mountWithApp(SidePanel, {
+    props: { environmentName: 'demo', environmentPath: '/projekte/demo' },
+    language,
+    attach: true,
+    api: {
+      settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarTabs: { '/projekte/demo': area } }) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    },
+    stubs: { FileExplorer: true, SidebarResizer: true }
+  })
+  mounted = wrapper
+  useSettingsStore().follow()
+  await flushPromises()
+  return wrapper
+}
+
+type Panel = Awaited<ReturnType<typeof panel>>
+const rowsOf = (wrapper: Panel, area: RibbonArea) => wrapper.findAll(`#sidebar-panel-${area} li[data-key]`)
+const savedView = { id: '00000000-0000-4000-8000-000000000004', name: 'Umsetzung', layout: workspaceShapes[1].layout }
+const key = (event: string, target: Element) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: event, bubbles: true, cancelable: true }))
+
+/** Zwei Sessions und eine Datei in der Anordnung, danach das Raster: Die Anordnung ist behalten. */
+async function arrangement() {
+  useSessionsStore().sessions = [
+    session({ id: 'a', title: 'Spec schreiben', status: 'needs-you' }),
+    session({ id: 'b', title: 'Tests', status: 'ended' })
+  ]
+  const view = useViewStore()
+  await view.open({ kind: 'session', id: 'a' as SessionId, reading: false })
+  await view.open({ kind: 'session', id: 'b' as SessionId, reading: false })
+  await view.open({ kind: 'file', path: 'docs/plan.md' })
+  await view.navigate([{ type: 'park' }, { type: 'grid' }])
+  await flushPromises()
+  return view
+}
+
+describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app-rahmen/70)', () => {
+  const titles = (wrapper: Panel) => rowsOf(wrapper, 'workspace').map((row) => row.get('.title').text())
+  const row = (wrapper: Panel, title: string) =>
+    rowsOf(wrapper, 'workspace').find((item) => item.get('.title').text() === title)!
+
+  /** Die Bibliothek mit einer gespeicherten Ansicht; der Wechsel geht an `openView`. */
+  function library() {
+    const store = useWorkspaceLibraryStore()
+    store.ready = true
+    store.views = [savedView]
+    const openView = vi.spyOn(store, 'openView').mockResolvedValue({ ok: true })
+    return { store, openView }
+  }
+
+  it('die Arbeitsanordnung mit der Zahl ihrer Felder, darunter eingerückt je Feld Titel und Statuswort', async () => {
+    const wrapper = await panel('workspace')
+    await arrangement()
+    library()
+    await flushPromises()
+    expect(titles(wrapper)).toEqual(['Aktuelle Anordnung', 'Spec schreiben', 'Tests', 'plan.md', 'Umsetzung'])
+    const rows = rowsOf(wrapper, 'workspace')
+    // Das Raster steht im Hauptbereich: Die Anordnung ist behalten, aber nicht offen.
+    expect(rows[0]!.get('.meta').text()).toBe('3 Felder')
+    expect(rows[0]!.attributes('aria-current')).toBeUndefined()
+    expect(rows[1]!.get('.meta').text()).toBe('braucht dich')
+    expect(rows[1]!.get('.meta').classes()).toContain('status-needs-you')
+    expect(rows[2]!.get('.meta').text()).toBe('beendet')
+    expect(rows[2]!.get('.meta').classes()).toEqual(['meta'])
+    expect(rows[3]!.find('.meta').exists()).toBe(false)
+    expect(rows.slice(1, 4).map((item) => item.attributes('style'))).toEqual(Array(3).fill('--depth: 1;'))
+    expect(rows[4]!.attributes('style')).toBeUndefined()
+    // Vorleser hören Titel und Statuswort.
+    expect(rows.slice(1, 4).map((item) => item.attributes('aria-label'))).toEqual([
+      'Spec schreiben, braucht dich',
+      'Tests, beendet',
+      'plan.md'
+    ])
+    expect(wrapper.get('#sidebar-panel-workspace ul').attributes('aria-label')).toBe('Workspaces')
+  })
+
+  it('ein Klick macht das Feld aktiv und zeigt die behaltene Anordnung', async () => {
+    const wrapper = await panel('workspace')
+    const view = await arrangement()
+    expect(view.view.kind).toBe('grid')
+    const second = row(wrapper, 'Tests')
+    await second.trigger('click')
+    await flushPromises()
+    expect(view.view.kind).toBe('open')
+    expect(`pane:${view.activePane}`).toBe(second.attributes('data-key'))
+    expect(row(wrapper, 'Aktuelle Anordnung').attributes('aria-current')).toBe('true')
+  })
+
+  it('Enter macht das Feld mit dem Fokus aktiv', async () => {
+    const wrapper = await panel('workspace')
+    const view = await arrangement()
+    const first = row(wrapper, 'Spec schreiben')
+    key('Enter', first.element)
+    await flushPromises()
+    expect(view.view.kind).toBe('open')
+    expect(`pane:${view.activePane}`).toBe(first.attributes('data-key'))
+  })
+
+  it('ein Klick auf einen Workspace wechselt dorthin wie im Umschalter', async () => {
+    const wrapper = await panel('workspace')
+    const { store, openView } = library()
+    await flushPromises()
+    await row(wrapper, 'Umsetzung').trigger('click')
+    await flushPromises()
+    expect(openView).toHaveBeenCalledExactlyOnceWith(savedView.id)
+    await row(wrapper, 'Aktuelle Anordnung').trigger('click')
+    await flushPromises()
+    expect(openView).toHaveBeenLastCalledWith(null)
+    // Solange die Bibliothek schreibt, wechselt ein Klick nicht.
+    store.pending = true
+    await row(wrapper, 'Umsetzung').trigger('click')
+    expect(openView).toHaveBeenCalledTimes(2)
+  })
+
+  it('eine gespeicherte Ansicht hat ein Kontextmenü, die Arbeitsanordnung nicht', async () => {
+    const wrapper = await panel('workspace')
+    library()
+    await flushPromises()
+    await row(wrapper, 'Aktuelle Anordnung').trigger('contextmenu')
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    await row(wrapper, 'Umsetzung').trigger('contextmenu')
+    expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Umsetzung')
+    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+      'Umbenennen …',
+      'Duplizieren …',
+      'Löschen …'
+    ])
+  })
+
+  it('Esc schließt das Kontextmenü und gibt den Fokus an die Zeile zurück, ein Klick daneben nicht', async () => {
+    const wrapper = await panel('workspace')
+    library()
+    await flushPromises()
+    const saved = row(wrapper, 'Umsetzung')
+    await saved.trigger('contextmenu')
+    key('Escape', wrapper.get('[role="menu"]').element)
+    await flushPromises()
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(saved.element)
+
+    await saved.trigger('contextmenu')
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    expect(document.activeElement).not.toBe(saved.element)
+  })
+
+  it('ohne Anordnung steht die Arbeitsanordnung mit 0 Feldern; auf Englisch aus dem Katalog', async () => {
+    const wrapper = await panel('workspace')
+    expect(titles(wrapper)).toEqual(['Aktuelle Anordnung'])
+    expect(rowsOf(wrapper, 'workspace')[0]!.get('.meta').text()).toBe('0 Felder')
+    mounted?.unmount()
+    const english = await panel('workspace', 'en')
+    expect(titles(english)).toEqual(['Current layout'])
+  })
+})
+
+describe('Seitenleiste Feature Backlog: die sichtbaren Features (app-rahmen/70)', () => {
+  function seed() {
+    useSessionsStore().sessions = [session({ id: 's1', status: 'running' }), session({ id: 's2', status: 'needs-you' })]
+    useWorkflowStateStore().snapshot = snapshot({
+      features: [
+        feature({ id: 'alpha', title: 'Alpha' }),
+        feature({ id: 'beta', title: 'Beta', path: '.scratch/beta' }),
+        feature({ id: 'gamma', title: 'Gamma', path: '.scratch/gamma' }),
+        feature({ id: 'alt', title: 'Alt', path: '.scratch/alt', sunset: true })
+      ],
+      tickets: [
+        ticket({ feature: 'alpha', sessions: ['s1'] }),
+        ticket({ feature: 'beta', path: '.scratch/beta/issues/01-a.md', sessions: ['s2'] }),
+        ticket({ feature: 'beta', path: '.scratch/beta/issues/02-b.md', number: '02' })
+      ]
+    })
+  }
+
+  it('„n läuft“ in Blau oder die Ticketzahl, ohne Amber; Eingestellte fehlen wie im Ribbon', async () => {
+    const wrapper = await panel('features')
+    seed()
+    await flushPromises()
+    const rows = rowsOf(wrapper, 'features')
+    expect(rows.map((row) => row.get('.title').text())).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(rows.map((row) => row.get('.meta').text())).toEqual(['1 läuft', '2', '0'])
+    expect(rows[0]!.get('.meta').classes()).toContain('status-running')
+    // Beta hat eine Session, die dich braucht: trotzdem kein Amber, nur die Zahl (Zählregel).
+    expect(wrapper.find('#sidebar-panel-features .status-needs-you').exists()).toBe(false)
+    expect(rows.map((row) => row.attributes('aria-label'))).toEqual([
+      'Alpha, 1 läuft',
+      'Beta, 2 Tickets',
+      'Gamma, 0 Tickets'
+    ])
+  })
+
+  it('ein Klick öffnet das Board; das offene Feature trägt `aria-current`', async () => {
+    const wrapper = await panel('features')
+    seed()
+    await flushPromises()
+    await rowsOf(wrapper, 'features')[1]!.trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toMatchObject({ kind: 'board', feature: 'beta' })
+    const rows = rowsOf(wrapper, 'features')
+    expect(rows.map((row) => row.attributes('aria-current'))).toEqual([undefined, 'true', undefined])
+    expect(rows[1]!.classes()).toContain('current')
+    // Die Tab-Stelle steht auf dem offenen Feature.
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
+  })
+
+  it('Tastatur: ein Tabstopp, Pfeile, Pos1, Ende, Enter öffnet', async () => {
+    const wrapper = await panel('features')
+    seed()
+    await flushPromises()
+    const items = () => rowsOf(wrapper, 'features').map((row) => row.element as HTMLElement)
+    expect(items().map((item) => item.tabIndex)).toEqual([0, -1, -1])
+    await (wrapper.vm as unknown as { focusCurrent(): Promise<void> }).focusCurrent()
+    expect(document.activeElement).toBe(items()[0])
+    key('ArrowDown', items()[0]!)
+    expect(document.activeElement).toBe(items()[1])
+    key('End', items()[1]!)
+    expect(document.activeElement).toBe(items()[2])
+    key('ArrowDown', items()[2]!)
+    expect(document.activeElement).toBe(items()[2])
+    key('Home', items()[2]!)
+    expect(document.activeElement).toBe(items()[0])
+    key('ArrowUp', items()[0]!)
+    expect(document.activeElement).toBe(items()[0])
+    key('ArrowDown', items()[0]!)
+    await flushPromises()
+    // Die eine Tab-Stelle folgt dem Fokus.
+    expect(items().map((item) => item.tabIndex)).toEqual([-1, 0, -1])
+    key('Enter', items()[1]!)
+    await flushPromises()
+    expect(useWorkflowNavigationStore().showSunset).toBe(false)
+    expect(useViewStore().view).toMatchObject({ kind: 'board', feature: 'beta' })
+  })
+
+  it('ohne Features ein Wort, kein Hinweissatz; auf Englisch aus dem Katalog', async () => {
+    const wrapper = await panel('features')
+    useWorkflowStateStore().snapshot = snapshot({ features: [] })
+    await flushPromises()
+    expect(wrapper.get('#sidebar-panel-features .side-empty').text()).toBe('Keine Features')
+    mounted?.unmount()
+    const english = await panel('features', 'en')
+    useWorkflowStateStore().snapshot = snapshot({ features: [] })
+    await flushPromises()
+    expect(english.get('#sidebar-panel-features .side-empty').text()).toBe('No features')
+  })
+})

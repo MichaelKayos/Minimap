@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { watch, computed, nextTick, onMounted, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useInboxNavigation, inboxShortcut } from '../../composables/use-inbox-navigation'
+import { useInboxNavigation } from '../../composables/use-inbox-navigation'
+import { inboxMoves } from '../../agent-inbox/inbox-moves'
 import { useInboxChatOpen } from '../../composables/use-inbox-chat-open'
 import { useInboxChatOpenStore } from '../../stores/inbox-chat-open'
 import { useInboxStore } from '../../stores/inbox'
@@ -82,38 +83,6 @@ function create() {
   if (state.value.tab === 'agents' || !store.recipients.length) profile()
   else newChat.value = true
 }
-async function openJob(threadId: string, messageId: string) {
-  const row = store.rows.find((entry) => entry.thread.id === threadId)
-  const message = row?.thread.messages.find((entry) => entry.id === messageId)
-  if (!row || !message) return
-  changeFilter(row.thread.lifecycle === 'archived' ? 'archive' : 'all')
-  await select({ ...row, key: threadId, target: messageId })
-  if (message.schemaVersion === 2) return
-  const block = Array.from(root.value?.querySelectorAll<HTMLElement>('[data-inbox-message]') ?? []).find(
-    (el) => el.dataset['inboxMessage'] === messageId
-  )
-  block?.querySelector<HTMLButtonElement>('.delivery-button')?.click()
-}
-async function focusSearch() {
-  memory.configure({ conversation: false, details: false })
-  await nextTick()
-  root.value?.querySelector<HTMLInputElement>('.search')?.select()
-  root.value?.querySelector<HTMLInputElement>('.search')?.focus()
-}
-async function move(key: string) {
-  const actions = ['j', 'k'].includes(key)
-  const rows = actions ? lists.value.needs : visible.value
-  const index = rows.findIndex((row) => row.key === selection.value?.key)
-  const direction = ['k', 'ArrowUp'].includes(key) ? -1 : 1
-  const next = rows[index + direction]
-  if (!next) return
-  if (actions && filter.value !== 'needs') changeFilter('needs')
-  await select(next)
-  if (!next.target) focusRow()
-}
-function focusRow() {
-  if ((root.value?.clientWidth ?? 0) >= 800) root.value?.querySelector<HTMLElement>('.chat-item[aria-current]')?.focus()
-}
 const startup = computed(() => {
   if (store.unavailable) return t.value.inbox.unavailable
   if (!ready.value) return slow.value ? t.value.inbox.view.loading : ''
@@ -124,17 +93,27 @@ const actionLabel = computed(() => (ready.value ? action.value : undefined))
 const createLabel = computed(() => (store.recipients.length ? t.value.inbox.newChat : t.value.inbox.newAgent))
 const hideList = computed(() => state.value.conversation && !!selection.value)
 const selectedId = computed(() => selection.value?.key)
-function keydown(event: KeyboardEvent) {
-  if (!ready.value || state.value.tab !== 'messages') return
-  const command = inboxShortcut(event)
-  if (!command) return
-  event.preventDefault()
-  if (command === 'f') void focusSearch()
-  else if (command === 'n') create()
-  else if (command === 'Escape') void back()
-  else if (command === 'End') conversation.value?.end()
-  else void move(command)
-}
+const { openJob, keydown } = inboxMoves(
+  {
+    root: () => root.value,
+    ready: () => ready.value,
+    tab: () => state.value.tab,
+    filter: () => filter.value,
+    rows: () => store.rows,
+    needs: () => lists.value.needs,
+    visible: () => visible.value,
+    selected: () => selection.value?.key
+  },
+  {
+    configure: (change) => memory.configure(change),
+    changeFilter: (next) => changeFilter(next),
+    select: (row) => select(row),
+    back: () => back(),
+    end: () => conversation.value?.end(),
+    create: () => create(),
+    rendered: () => nextTick()
+  }
+)
 watch(
   ready,
   (loaded) => {

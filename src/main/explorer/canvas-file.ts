@@ -44,7 +44,7 @@ const DIFFERENT: readonly FileReason[] = ['changed', 'exists', 'too-large', 'not
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
  * sie, wie sie ist, und die Antwort nennt ihren Stand. `create` legt eine
  * gelöschte Datei wieder an; ohne entsteht keine neue Datei. Geschrieben wird
- * über `update` des Datei-Ports (technik/166): erst in eine Temp-Datei im Ordner
+ * über `update` des Datei-Ports (architecture/90): erst in eine Temp-Datei im Ordner
  * des Ziels, die dann darüber liegt. So bleibt ein Verweis ein Verweis, und ein
  * Absturz lässt keine halbe Datei zurück.
  */

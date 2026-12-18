@@ -11,7 +11,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 6.14, Größe S, Modell `sonnet`.
+Plan: [Politur](../../architecture/specs/politur.md), Paket 6.14, Größe S, Modell `sonnet`.
 
 ## Entwurf
 

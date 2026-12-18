@@ -15,6 +15,7 @@ import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 import { sid, sids } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
+import { terminalEnd } from '@tests/fakes/terminal-id'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -122,7 +123,7 @@ describe('/clear gibt der Session eine neue ID', () => {
     store.syncWithSessions([cleared()])
 
     const exited = api.terminal.onExit.mock.calls.at(-1)![0] as (exit: TerminalExit) => void
-    exited({ sessionId: sid('a'), exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false } })
+    exited(terminalEnd('attach', { sessionId: sid('a') }))
     expect(mainView.activeTerminal).toBe('a2')
     expect(notices.notice).toBeUndefined()
   })

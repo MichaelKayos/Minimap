@@ -18,14 +18,12 @@ const label = computed(() => (seen.value ? t.value.inbox.view.markUnread : t.val
 </script>
 <template>
   <InboxQuestionCard v-if="question" :message="message" :thread="thread" :profiles="profiles" />
-  <button v-if="isIncoming(message)" class="button quiet mark" @click="memory.mark([message.id], !seen)">
+  <button v-if="isIncoming(message)" class="button quiet mark small" @click="memory.mark([message.id], !seen)">
     {{ label }}
   </button>
 </template>
 <style scoped>
 .mark {
-  min-height: 26px;
   padding: 3px 4px;
-  font-size: var(--text-s);
 }
 </style>

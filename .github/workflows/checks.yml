@@ -1,40 +1,114 @@
 name: Prüfungen
 
-# Typprüfung, ESLint, Unit-Tests, PTY-Konformität, Rauchtest im Browser und fallow auf beiden Systemen, für jeden Pull Request und
-# jeden Push auf main. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf
-# unter macOS prüft Node 26, die zweite Version aus `engines` in package.json.
-# Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt (push und pull_request),
-# und die gleichzeitigen macOS-Jobs warteten ohne Runner bis zum Timeout.
+# Die Prüfungen jedes Pull Requests, schonend für die Runner (infrastructure/22, infrastructure/23, ADR 0023):
+# - Schnellprüfung (schnellpruefung.yml: Format, oxlint, fallow ohne Coverage, Typprüfung) als erstes Tor, genau einmal
+#   je Push; daneben „Umfang“: Ändert der Pull Request nur Doku (scripts/lib/ci-umfang.mjs), läuft sonst nichts.
+# - Linux: ESLint und die Unit-Tests mit Coverage, Build mit Budget, fallow mit Coverage und PTY als zwei Jobs
+#   nebeneinander; die Linux-E2E (electron-e2e-plattform.yml) bei bereiten Pull Requests. Node 26, die zweite Version
+#   aus `engines` (infrastructure/20), nur mit Typprüfung und Unit-Tests: auf main, nachts, von Hand und im Pull Request,
+#   wenn sich die Abhängigkeiten ändern.
+# - „CI grün“ fasst die Linux-Jobs zusammen und ist die Pflichtprüfung im Ruleset von main.
+# - macOS und Windows je ein Job „Plattform“ (Unit- und Komponententests ohne Coverage, PTY gegen echtes node-pty, Paket
+#   und sein Start): bei bereiten Pull Requests, nachts und von Hand, nicht beim Push auf main. Sie beraten, das Tor
+#   wartet nicht auf sie. Den Rauchtest im Browser unter macOS (testing/66) fährt electron-e2e.yml nachts und mit dem
+#   Label `alle-systeme`. Fünf macOS-Runner teilen sich alle Branches; jeder macOS-Job je Push kostet Wartezeit.
+# Node kommt aus .nvmrc (24). Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt.
+# Entwürfe: nur die Linux-Prüfungen ohne E2E. `ready_for_review` löst den Workflow neu aus.
+# Der nächtliche Lauf füllt auch die Caches von macOS und Windows auf main, die Pull Requests mitlesen.
+# pakete.yml ruft den Workflow vor einem Beta-Release am selben Commit dreimal auf (`workflow_call`, release-workflow/06
+# und 07), je mit einem Teil, damit jedes Paket nur auf sein System wartet: `teil: linux` sind Schnellprüfung, Umfang und
+# die Linux-Jobs ohne Plattform, `teil: windows` oder `teil: macos` nur der Job „Plattform“ dieses Systems, ohne
+# Schnellprüfung (sie läuft im Teil linux). Dort ist `github.event_name` das Ereignis des Aufrufers (`workflow_dispatch`).
+# Ohne Eingabe (alle anderen Auslöser) ist `inputs.teil` leer: Alles läuft wie ohne Teile.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    # 00:41 UTC: vor der nächtlichen E2E (01:23) und dem Flake-Lauf (02:17), nicht zur vollen Stunde.
+    - cron: '41 0 * * *'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      teil:
+        description: linux, windows, macos oder alle
+        type: string
+        default: alle
 
 permissions:
   contents: read
 
-# Ein neuer Push macht den Lauf für den alten Stand derselben Referenz überflüssig.
+# Ein neuer Push auf einen Pull Request macht den Lauf für den alten Stand überflüssig. Auf main hat jeder Commit seine
+# eigene Gruppe: Ein Merge kurz nach dem anderen bricht den Lauf davor nicht ab und verdrängt ihn nicht aus der Warteschlange.
+# Aufgerufen aus pakete.yml ist `github.workflow` dessen Name: eine eigene Gruppe, je Teil eine, damit die drei Aufrufe
+# eines Laufs einander nicht verdrängen. Ohne Teil bleibt der Name der Gruppe wie bisher.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{ inputs.teil && format('-{0}', inputs.teil) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
-    name: Typprüfung, ESLint, Unit-Tests und fallow (${{ matrix.platform }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos
-            runner: macos-15
-          - platform: windows
-            runner: windows-2025
-          - platform: macos
-            runner: macos-15
-            node: 26
-    runs-on: ${{ matrix.runner }}
-    # macOS braucht allein für ESLint und die Unit-Tests rund 11 Minuten; 15 reichten nicht mehr.
+  # Nicht in den Teilen windows und macos: Den Aufruf mit `teil: linux` hat derselbe Aufrufer schon. Ist sie
+  # übersprungen, sind es auch ESLint, Unit-Tests und Node 26 (implizites `success()`); nur „Plattform“ läuft trotzdem.
+  schnellpruefung:
+    name: Schnellprüfung
+    if: inputs.teil != 'windows' && inputs.teil != 'macos'
+    uses: ./.github/workflows/schnellpruefung.yml
+
+  # Welche Prüfungen der Pull Request braucht, aus seinen Dateien gegenüber der Basis (alle Pushes zusammen). Außerhalb
+  # von Pull Requests gilt alles. Kein npm ci: Das Skript braucht nur Node. Ohne zusätzliches Recht (`pull-requests`):
+  # pakete.yml ruft den Workflow nur mit `contents: read` auf. Darum aus Git statt aus der API, ohne Dateiinhalte.
+  umfang:
+    name: Umfang
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.umfang.outputs.code }}
+      abhaengigkeiten: ${{ steps.umfang.outputs.abhaengigkeiten }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - id: umfang
+        shell: bash
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha }}
+          STAND: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$STAND" ]; then
+            printf 'code=true\nabhaengigkeiten=true\n' >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BASIS...$STAND" | node scripts/quality/ci-umfang.mjs | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  # ESLint allein: Mit den TypeScript-Projekten braucht es gut 5 Minuten, so lange wie die Unit-Tests daneben. Kein
+  # --cache: Die Regeln sind typbasiert, ein Cache sähe Änderungen an Typen in anderen Dateien nicht.
+  eslint:
+    name: ESLint (Linux)
+    needs: [schnellpruefung, umfang]
+    if: needs.umfang.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run lint:eslint
+        # ESLint erreicht mit den TypeScript-Projekten die 2-GiB-Grenze von Node 24.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+  unit:
+    name: Unit-Tests, Build und fallow (Linux)
+    needs: [schnellpruefung, umfang]
+    if: needs.umfang.outputs.code == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       TZ: Etc/UTC
@@ -42,33 +116,129 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          # Ohne `node` in der Matrix ist der Wert leer, dann gilt .nvmrc.
-          node-version: ${{ matrix.node }}
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      # Der PTY-Test lädt den frischen Bau aus dem Prebuild-Ordner (terminal/58).
-      - run: npm run native:job-object
-        if: matrix.platform == 'windows'
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run lint
-        # Auf macOS erreicht ESLint mit den TypeScript-Projekten die 2-GiB-Grenze von Node 24.
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-      # Schreibt auch coverage/coverage-final.json, die der nächste Schritt an fallow gibt (CRAP mit
-      # gemessener Abdeckung, codebase-quality/13). Kein zweiter Testlauf.
+      - uses: ./.github/actions/setup
+      # Schreibt auch coverage/coverage-final.json, die quality:health an fallow gibt (CRAP mit gemessener Abdeckung,
+      # quality/19). Der einzige Lauf mit Coverage.
       - run: npm test
-      # Budget des Einstiegs am gebauten Paket (codebase-quality/74).
+      # Budget des Einstiegs am gebauten Paket (quality/33).
       - run: npm run build
       - run: npm run budget
-      # Blockierend (scripts/quality/quality.mjs): toter Code, Kreise, Grenzen, Duplikate und jede Funktion über
-      # einer Schwelle für Komplexität oder CRAP lassen den Schritt fehlschlagen. Lange Dateien prüft ESLint.
-      - run: npm run quality
-      # Echtes node-pty (technik/103); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
+      # Der Pilot der Clickdummy-Werkbank als eine Datei (user-interface/16, 17): das ganze Fenster der App mit der Übersicht
+      # der Tastenkürzel. Bricht eine Änderung an Komponenten die Werkbank, scheitert der Build. Etwa fünf Sekunden,
+      # darum hier statt in einem eigenen Job.
+      - run: npm run clickdummy:build -- hotkeys-anzeigen/uebersicht
+      # Blockierend (scripts/quality/quality.mjs --health): jede Funktion über einer Schwelle für Komplexität oder
+      # CRAP, gemessen mit der Coverage aus npm test. Den Rest von fallow prüft die Schnellprüfung.
+      - run: npm run quality:health
+      # Echtes node-pty (infrastructure/14), hier der Unix-Adapter.
       - run: npm run test:pty
-      # Rauchtest im Browser: Chromium und WebKit kommen nicht mit npm ci, siehe docs/electron-testing.md.
-      - run: npx playwright install chromium webkit
-      - run: npm run test:web
+
+  node26:
+    name: Typprüfung und Unit-Tests (Linux, Node 26)
+    needs: [schnellpruefung, umfang]
+    if: github.event_name != 'pull_request' || needs.umfang.outputs.abhaengigkeiten == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          node-version: 26
+      - run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: npx vitest run
+
+  # Die Linux-E2E eines bereiten Pull Requests (ADR 0023). Nachts und von Hand läuft sie in electron-e2e.yml.
+  e2e:
+    name: E2E (Linux)
+    needs: [schnellpruefung, umfang]
+    if: >-
+      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      needs.umfang.outputs.code == 'true'
+    uses: ./.github/workflows/electron-e2e-plattform.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      timeout: 20
+      package: linux
+      package-timeout: 20
+
+  # Pflichtprüfung im Ruleset von main. Übersprungene Jobs (Doku, Entwurf, Node 26 ohne neue Abhängigkeiten) zählen als
+  # bestanden; rot wird das Tor bei `failure` oder `cancelled`. macOS und Windows stehen nicht in `needs`: Sie beraten.
+  gruen:
+    name: CI grün
+    needs: [schnellpruefung, umfang, eslint, unit, node26, e2e]
+    # In den Teilen windows und macos gibt es keine Linux-Prüfung zusammenzufassen.
+    if: ${{ !cancelled() && inputs.teil != 'windows' && inputs.teil != 'macos' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - shell: bash
+        env:
+          ERGEBNISSE: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Ergebnisse: $ERGEBNISSE"
+          case " $ERGEBNISSE " in
+            *" failure "* | *" cancelled "*) echo "::error::Mindestens eine Linux-Prüfung ist rot."; exit 1 ;;
+          esac
+
+  # Je System genau ein Job: was nur dort gilt (Pfade, Tasten, Prozessbaum, ConPTY, Paket).
+  plattform:
+    name: Plattform (${{ matrix.platform }})
+    needs: [schnellpruefung, umfang]
+    # Nicht beim Push auf main (das deckt der nächtliche Lauf), nicht bei Entwürfen und nicht bei reiner Doku.
+    # Die Schnellprüfung muss grün sein; übersprungen ist sie nur in den Teilen windows und macos (siehe dort). Darum
+    # `!cancelled()` statt des impliziten `success()`, das bei einem übersprungenen `needs` nicht startete.
+    if: >-
+      !cancelled() && needs.umfang.result == 'success' &&
+      (needs.schnellpruefung.result == 'success' || needs.schnellpruefung.result == 'skipped') &&
+      inputs.teil != 'linux' && github.event_name != 'push' && (github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && needs.umfang.outputs.code == 'true'))
+    strategy:
+      fail-fast: false
+      # Im Teil windows oder macos nur dieses System, sonst beide. Runner und Paket hängen am System statt an
+      # `include`: Ein Eintrag in `include` für ein System, das die Liste nicht hat, legte es neu an.
+      matrix:
+        platform: >-
+          ${{ fromJSON(contains(fromJSON('["macos","windows"]'), inputs.teil) && format('["{0}"]', inputs.teil) ||
+          '["macos","windows"]') }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'windows-2025' }}
+    # Die Wartezeit auf einen Runner zählt mit; unter macOS wartete ein Job oft lange.
+    timeout-minutes: ${{ matrix.platform == 'macos' && 60 || 40 }}
+    env:
+      TZ: Etc/UTC
+      # Endung von build:<Paket> und smoke-<Paket>-package.mjs.
+      PACKAGE: ${{ matrix.platform == 'macos' && 'mac' || 'win' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # npm ci, Electron aus dem Cache.
+      - uses: ./.github/actions/setup
+      # Das Addon für das Job-Objekt einmal neu, nicht aus dem Cache: Der PTY-Test lädt den frischen Bau aus dem
+      # Prebuild-Ordner (terminal/58), und check-win-package.mjs vergleicht das Addon im Paket mit
+      # native/job-object/build/Release/, das nur ein Bau anlegt (ADR 0018). Aus dem Cache überschrieb der Bau den
+      # geprüften Prebuild, und der Bau danach brach ab.
+      - run: npm run native:job-object
+        if: matrix.platform == 'windows'
+        timeout-minutes: 3
+      # Ohne Coverage: Sie wertet nur der Linux-Job aus, und sie kostet hier 20 bis 40 % mehr Zeit.
+      - run: npx vitest run
+        timeout-minutes: 15
+        env:
+          MINIMAP_SERIAL_IO: ${{ runner.os == 'Windows' && '1' || '0' }}
+      # Echtes node-pty (infrastructure/14); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
+      - run: npm run test:pty
+        timeout-minutes: 10
+      # Bau und Prüfung des Inhalts samt Start des mitgelieferten ripgrep (check-*-package.mjs, Teil von build:*),
+      # dann ein Start der App mit frischem Profil, nachgebautem `claude` und angehängtem Terminal.
+      - run: npm run build:${{ env.PACKAGE }}
+        timeout-minutes: 10
+      - name: Starte das Paket
+        run: node scripts/package/smoke-${{ env.PACKAGE }}-package.mjs
+        timeout-minutes: 3

@@ -5,6 +5,7 @@
  */
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { messages } from '../../../shared/i18n/current'
+import { Failed } from '../../../shared/failure'
 import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
 import { homedir } from 'node:os'
@@ -12,10 +13,10 @@ import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
-import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { findPosixGit, gitRunner, gitTerminalCommand, isFile, spawnGit } from './git-launch'
 import { runClaudePrint } from './claude-print-process'
 import { systemShellHost } from './shell-host'
-import { unixShellCommand, type ShellHost } from './shell-launch'
+import { shellEnvironment, unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -163,9 +164,9 @@ export function createUnixPlatform(
       return runClaudePrint(found.file, args, found.env, options, stdout)
     },
     runGit: gitRunner(
-      async () =>
+      async (refresh) =>
         findPosixGit(
-          await runtime().then(
+          await (refresh ? resolveAfresh() : runtime()).then(
             (found) => found.env,
             () => ({ ...process.env })
           ),
@@ -211,7 +212,15 @@ export function createUnixPlatform(
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
     claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
-    shellTerminal: () => unixShellCommand(flavor, shellHost)
+    shellTerminal: () => unixShellCommand(flavor, shellHost),
+    async gitTerminal() {
+      const env = await runtime().then(
+        (found) => found.env,
+        () => ({ ...process.env })
+      )
+      const found = await findPosixGit(env, isFile, flavor.gitUsable)
+      return found && gitTerminalCommand(found.file, shellEnvironment(env, flavor.fallbackLocale))
+    }
   }
 }
 
@@ -237,9 +246,12 @@ function collect(
       child.stderr.destroy()
       reject(new Error(timeoutMessage))
     }, SHELL_TIMEOUT_MS)
+    // Nach dem ersten erfolgreichen Start ist ein Kanalfehler kein Beleg für das Ende.
+    let started = false
+    child.once('spawn', () => (started = true))
     child.on('error', (error) => {
       clearTimeout(timeout)
-      reject(error)
+      reject(started ? error : new Failed('not-started', error.message))
     })
     child.on('close', (exitCode) => {
       clearTimeout(timeout)
@@ -250,6 +262,19 @@ function collect(
   })
 }
 
+/** Ein synchron gescheiterter spawn liefert noch keinen Kindprozess. */
+function spawnCommand(
+  file: string,
+  args: readonly string[],
+  options: { cwd?: string | undefined; env?: NodeJS.ProcessEnv | undefined; detached?: boolean }
+) {
+  try {
+    return spawn(file, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (error) {
+    throw new Failed('not-started', error instanceof Error ? error.message : String(error))
+  }
+}
+
 /** Startet `claude` ohne Shell, mit den Variablen der Login-Shell. */
 function runDirect(
   file: string,
@@ -258,7 +283,7 @@ function runDirect(
   cwd?: string
 ): Promise<ShellResult> {
   // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-  const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawnCommand(file, args, { cwd, env })
   return collect(
     child,
     messages().failures.platform.claudeTimeout,
@@ -274,12 +299,10 @@ function runInLoginShell(
   options: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined } = {}
 ): Promise<ShellResult> {
   const marker = newMarker()
-  const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
+  const child = spawnCommand(shell, shellArgs(wrapInMarkers(command, marker)), {
     cwd: options.cwd,
     // Mit eigenen Variablen (worktree-management/07) zu denen der App dazu; ohne erbt die Shell sie.
     ...(options.env && { env: { ...process.env, ...options.env } }),
-    // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-    stdio: ['ignore', 'pipe', 'pipe'],
     // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
     // `npm run dev` nicht das Terminal an sich ziehen.
     detached: true

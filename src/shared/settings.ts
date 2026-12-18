@@ -14,9 +14,12 @@
  * Hauptprozess oder `useSettingsStore` in der Oberfläche (`docs/howto/gespeicherte-einstellung.md`).
  */
 import * as v from 'valibot'
-import { SIDEBAR_TABS } from './contract/app'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-width'
+import { agentProviderIdSchema, DEFAULT_PROVIDER_ID } from './agent-provider'
+import { historyPolicy } from './markdown-history'
+import { RIBBON_AREAS, STORED_RIBBON_AREAS, type RibbonArea } from './ribbon-areas'
+import { GIT_BAR_MAX_WIDTH, GIT_BAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-width'
 import { isRecord } from './util/as-object'
+import { providerTarget } from './sessions/provider-offer'
 import { BACKLOG_SECTIONS } from './workflow/backlog'
 
 /** Ein Ordner als Schlüssel eines Objekts je Ordner. */
@@ -27,16 +30,109 @@ const MAX_ENTRIES = 10_000
 /** So viele zugeklappte Zeilen des Session-Baums merkt sich eine Umgebung; ältere fallen weg. */
 export const SESSION_TREE_COLLAPSED_MAX = 300
 
+/** Die Wahlen für den Knopf Schließen (app-rahmen/80): in den Tray oder beenden. */
+export const CLOSE_BUTTONS = ['tray', 'quit'] as const
+export type CloseButton = (typeof CLOSE_BUTTONS)[number]
+
+/** Die Anzeige des Session-Baums (app-rahmen/73): gruppiert oder ohne Gruppierung. */
+const SESSION_TREE_GROUPINGS = ['grouped', 'flat'] as const
+export type SessionTreeGrouping = (typeof SESSION_TREE_GROUPINGS)[number]
+
 const listOf = <S extends v.GenericSchema>(entry: S) => v.pipe(v.array(entry), v.maxLength(MAX_ENTRIES))
 const perFolder = <S extends v.GenericSchema>(entry: S) => v.pipe(v.record(folder, entry), v.maxEntries(MAX_ENTRIES))
+
+/** Ein gemerktes `sessions` aus der Zeit vor dem Workspace mit Session-Baum fällt beim Lesen weg (`salvage`). */
+const ribbonAreaList = v.pipe(v.array(v.picklist(RIBBON_AREAS)), v.maxLength(RIBBON_AREAS.length))
 
 const sidebarWidth = v.optional(
   v.nullable(v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))),
   null
 )
 
+/** Die Abschnitte der Git-Leiste, die sich zuklappen lassen (git/06, „Stashes“ git-integration/10). */
+export const GIT_BAR_SECTIONS = ['changes', 'stashes', 'history'] as const
+
+/** Die Abschnitte der Ansicht eines Worktrees, die sich zuklappen lassen (worktree-management/29, Q48). */
+export type WorktreeSectionId = 'commits' | 'files' | 'uncommitted' | 'ended'
+/** Offen (`true`) oder zu; ein fremder Wert kostet nur die Wahl dieses Abschnitts. */
+const sectionOpen = v.fallback(v.optional(v.boolean()), undefined)
+const worktreeSections = v.object({
+  commits: sectionOpen,
+  files: sectionOpen,
+  uncommitted: sectionOpen,
+  ended: sectionOpen
+} satisfies Record<WorktreeSectionId, unknown>)
+
+/**
+ * Die Git-Leiste einer Umgebung (git/06): offen, gezogene Breite (`null`: keine
+ * gewählt), „Nur Branch-Linie“ und die zugeklappten Abschnitte.
+ */
+const gitBar = v.object({
+  open: v.optional(v.boolean(), false),
+  width: v.optional(
+    v.nullable(v.pipe(v.number(), v.integer(), v.minValue(GIT_BAR_MIN_WIDTH), v.maxValue(GIT_BAR_MAX_WIDTH))),
+    null
+  ),
+  firstParent: v.optional(v.boolean(), false),
+  // Ein unbekannter Abschnitt (etwa aus einer anderen Version) klappt nur die Liste auf, nicht die ganze Leiste zurück.
+  collapsed: v.fallback(
+    v.optional(
+      v.pipe(v.array(v.picklist(GIT_BAR_SECTIONS)), v.maxLength(GIT_BAR_SECTIONS.length)),
+      (): (typeof GIT_BAR_SECTIONS)[number][] => []
+    ),
+    (): (typeof GIT_BAR_SECTIONS)[number][] => []
+  )
+})
+
+export const providerSlots = ['provider-first', 'provider-second', 'provider-third'] as const
+const providerActions = v.partial(
+  v.strictObject(v.entriesFromList(providerSlots, v.union([providerTarget, v.picklist(['settings', 'dialog'])])))
+)
+/** Zuletzt gefaltete Dokumente. Der Schlüssel enthält Umgebung und relativen Dateinamen. */
+export const MARKDOWN_FOLD_FILES = 100
+export const MARKDOWN_POSITION_FILES = 100
+
+const readerSchema = v.object({
+  font: v.picklist(['sans', 'serif', 'mono']),
+  size: v.pipe(v.number(), v.integer(), v.minValue(13), v.maxValue(22)),
+  width: v.picklist(['narrow', 'normal', 'full']),
+  leading: v.picklist(['workspace', 'compact', 'normal', 'relaxed']),
+  metadata: v.boolean(),
+  theme: v.picklist(['minimap', 'light', 'paper'])
+})
+
+export type ReaderSettings = v.InferOutput<typeof readerSchema>
+
+/** Workspace ist der Ausgangspunkt der Dateivorschau und das Ziel von „Zurücksetzen“. */
+export function readerDefaults(): ReaderSettings {
+  return { font: 'sans', size: 15, leading: 'workspace', width: 'full', metadata: false, theme: 'minimap' }
+}
+
 /** Die Liste: Schlüssel in `settings.json` → Schema mit Vorgabe (`v.optional(schema, vorgabe)`). */
 export const SETTINGS = {
+  /** Je Umgebung nur die ausdrücklich gewählten Hostnamen. Keine URLs, Pfade oder Einmalfreigaben. */
+  markdownImageAccess: v.optional(
+    perFolder(
+      v.pipe(v.record(v.pipe(v.string(), v.maxLength(253)), v.picklist(['allow', 'block'])), v.maxEntries(1000))
+    ),
+    () => ({})
+  ),
+  markdownSelection: v.optional(v.boolean(), true),
+  markdownLinkPreview: v.optional(v.boolean(), true),
+  markdownShortCode: v.optional(v.boolean(), true),
+  markdownShare: v.optional(v.pipe(v.number(), v.integer(), v.minValue(20), v.maxValue(80)), 50),
+  markdownMode: v.optional(v.picklist(['read', 'split', 'source']), 'read'),
+  markdownDoubleClick: v.optional(v.boolean(), true),
+  markdownPositions: v.optional(
+    v.pipe(v.record(v.string(), v.pipe(v.number(), v.minValue(0))), v.maxEntries(MARKDOWN_POSITION_FILES)),
+    () => ({})
+  ),
+  markdownHistory: v.optional(historyPolicy, () => ({ enabled: true, days: 30, perFile: 50, mib: 250 })),
+  markdownFolds: v.optional(
+    v.pipe(v.record(v.string(), listOf(v.string())), v.maxEntries(MARKDOWN_FOLD_FILES)),
+    () => ({})
+  ),
+  markdownReader: v.optional(readerSchema, readerDefaults),
   /** „Automatisch speichern“ (Menü Datei). */
   autoSave: v.optional(v.boolean(), false),
   /** Die Sprache aus dem Menü; `system`: wie das System. */
@@ -46,8 +142,28 @@ export const SETTINGS = {
   rightSidebarWidth: sidebarWidth,
   /** Seitenleiste im breiten Fenster eingeklappt (app-rahmen/31). */
   sidebarCollapsed: v.optional(v.boolean(), false),
-  /** Der zuletzt gewählte Reiter der Seitenleiste je Ordner (technik/144). */
-  sidebarTabs: v.optional(perFolder(v.picklist(SIDEBAR_TABS)), () => ({})),
+  /** Das Ribbon zeigt Symbol und Beschriftung statt nur Symbole, für alle Ordner (app-rahmen/65). */
+  ribbonExpanded: v.optional(v.boolean(), false),
+  /**
+   * Die Reihenfolge der Ribbon-Bereiche und die ausgeblendeten, für alle Ordner
+   * (app-rahmen/77). Leer: die Vorgabe; fehlt ein Bereich in der Reihenfolge, steht er am Ende.
+   */
+  ribbonOrder: v.optional(ribbonAreaList, (): RibbonArea[] => []),
+  ribbonHidden: v.optional(ribbonAreaList, (): RibbonArea[] => []),
+  /**
+   * Der zuletzt gewählte Ribbon-Bereich je Ordner (user-interface/07, app-rahmen/64). Der
+   * Schlüssel bleibt aus der Zeit der Reiter; deren Werte gelten weiter (Entscheidung 14),
+   * auch das frühere `sessions`, das die Oberfläche als Workspace liest (`ribbonAreaOf`).
+   */
+  sidebarTabs: v.optional(perFolder(v.picklist(STORED_RIBBON_AREAS)), () => ({})),
+  /** Die Git-Leiste je Umgebung (git/06). */
+  gitBar: v.optional(perFolder(gitBar), () => ({})),
+  nativeCompanions: v.optional(perFolder(v.picklist(['preview', 'team', 'changes', 'plan'])), () => ({})),
+  /** Globaler Standard-Anbieter für neue Sessions (gemini-integration/06). */
+  defaultProvider: v.optional(agentProviderIdSchema, DEFAULT_PROVIDER_ID),
+  preferredSessionKind: v.optional(v.picklist(['terminal', 'native']), 'terminal'),
+  providerActions: v.optional(providerActions, () => ({})),
+  recentSessionTemplates: v.optional(v.pipe(v.array(v.pipe(v.string(), v.maxLength(60))), v.maxLength(3)), () => []),
   /** Die Darstellung der Übersicht „Alle Sessions“. */
   sessionsLayout: v.optional(v.picklist(['cards', 'table']), 'cards'),
   /** Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49). */
@@ -63,9 +179,20 @@ export const SETTINGS = {
     perFolder(v.pipe(v.array(v.pipe(v.string(), v.maxLength(2000))), v.maxLength(SESSION_TREE_COLLAPSED_MAX))),
     () => ({})
   ),
+  /**
+   * Der Session-Baum je Umgebung gruppiert (Feature › Ticket › Session) oder ohne
+   * Gruppierung als flache Liste (app-rahmen/73); ohne Wahl gruppiert.
+   */
+  sessionTreeGrouping: v.optional(perFolder(v.picklist(SESSION_TREE_GROUPINGS)), () => ({})),
+  /**
+   * Die Abschnitte der Ansicht eines Worktrees, für alle Worktrees gemeinsam (worktree-management/29):
+   * je Abschnitt offen (`true`) oder zu, nur was man selbst gewählt hat.
+   */
+  worktreeSections: v.optional(worktreeSections, () => ({})),
   /** Board: „Nur offene“. */
   workflowOpenOnly: v.optional(v.boolean(), false),
   /** Board: Spalten oder Liste. */
+  workflowLibraryLayout: v.optional(v.picklist(['gallery', 'list']), 'gallery'),
   workflowLayout: v.optional(v.picklist(['board', 'list']), 'board'),
   /** Letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“; ohne Wahl gilt die Konfiguration. */
   workflowTicketSession: v.optional(v.boolean()),
@@ -76,7 +203,11 @@ export const SETTINGS = {
   /** Ordner, denen der Dialog „Projekt einrichten“ schon von selbst angeboten wurde. */
   setupOffered: v.optional(listOf(v.string()), (): string[] => []),
   /** `false`: Der Dialog geht nie von selbst auf (etwa in den Testprofilen der E2E-Tests). Kein Menü. */
-  setupAutoOffer: v.optional(v.boolean(), true)
+  setupAutoOffer: v.optional(v.boolean(), true),
+  /** Der Hinweis beim ersten Verbergen eines Fensters kam schon (ADR 0025, app-rahmen/79). Kein Menü. */
+  closeHintShown: v.optional(v.boolean(), false),
+  /** Was der Knopf zum Schließen tut: das Fenster in den Tray verbergen oder wie vor 79 schließen (ADR 0025, app-rahmen/80). */
+  closeButton: v.optional(v.picklist(CLOSE_BUTTONS), 'tray')
 }
 
 export type SettingKey = keyof typeof SETTINGS

@@ -111,7 +111,7 @@ describe('deleteEntries', () => {
       { path: 'a.md', result: 'failed', reason: 'locked' },
       { path: 'b.md', result: 'deleted' }
     ])
-    // Die Meldung des Systems mit dem absoluten Pfad steht nur im Protokoll (technik/164).
+    // Die Meldung des Systems mit dem absoluten Pfad steht nur im Protokoll (reliability/09).
     expect(used.log.error).toHaveBeenCalledWith('In den Papierkorb: a.md', expect.any(Error))
     expect(JSON.stringify(outcomes)).not.toContain(env)
   })
@@ -197,31 +197,28 @@ describe('probeMove des Datei-Ports', () => {
     expect((await readdir(env)).sort()).toEqual(['a.md', 'b.md', 'nach-draussen', 'src'])
   })
 
-  it.skipIf(!windows)(
-    'erkennt eine gesperrte Datei und einen Ordner mit ihr',
-    async () => {
-      const file = join(env, 'src', 'tief', 'c.ts')
-      const lock = spawn('powershell', [
-        '-NoProfile',
-        '-Command',
-        `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`
-      ])
-      try {
-        await new Promise<void>((resolve) =>
-          lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve())
-        )
-        expect(await environmentFiles.probeMove(env, entryPath('src/tief/c.ts'))).toMatchObject({
-          reason: expect.stringMatching(/^(locked|failed)$/)
-        })
-        expect(await environmentFiles.probeMove(env, entryPath('src'))).toMatchObject({
-          reason: expect.stringMatching(/^(locked|failed)$/)
-        })
-        expect(await readdir(join(env, 'src', 'tief'))).toEqual(['c.ts'])
-      } finally {
-        lock.kill()
-        await once(lock, 'exit')
-      }
-    },
-    30_000
-  )
+  it('erkennt eine gesperrte Datei und einen Ordner mit ihr', async ({ skip }) => {
+    skip(!windows, 'nur unter Windows: Dort sperrt ein offenes Programm eine Datei')
+    const file = join(env, 'src', 'tief', 'c.ts')
+    const lock = spawn('powershell', [
+      '-NoProfile',
+      '-Command',
+      `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`
+    ])
+    try {
+      await new Promise<void>((resolve) =>
+        lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve())
+      )
+      expect(await environmentFiles.probeMove(env, entryPath('src/tief/c.ts'))).toMatchObject({
+        reason: expect.stringMatching(/^(locked|failed)$/)
+      })
+      expect(await environmentFiles.probeMove(env, entryPath('src'))).toMatchObject({
+        reason: expect.stringMatching(/^(locked|failed)$/)
+      })
+      expect(await readdir(join(env, 'src', 'tief'))).toEqual(['c.ts'])
+    } finally {
+      lock.kill()
+      await once(lock, 'exit')
+    }
+  }, 30_000)
 })

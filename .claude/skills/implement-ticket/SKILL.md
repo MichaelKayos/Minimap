@@ -13,6 +13,8 @@ Read `CLAUDE.md`, the ticket, its area's `spec.md` or `specs/<topic>.md`, and `G
 
 Done when: the clickdummy ticket (if any) is `resolved`, every decision the ticket relies on is numbered in the plan, and each acceptance criterion is checkable. Otherwise grill the open points first (one round, recommended answer per question).
 
+A clickdummy built with the Werkbank (`.scratch/<area>/prototype/<topic>/`, see `ui-clickdummy`) already holds its drafts as `.vue` files in the app's styling. Brief the writer to move such a draft to `src/renderer/src/components/<area>/` (renamed, texts into the catalog, logic into pure modules, tests added) instead of writing the screen anew, and to import nothing from `.scratch/` or `scripts/clickdummy/`.
+
 ## 2. Base and worktree
 
 Find where the code the ticket builds on lives: its blockers may be implemented on another session's branch, not on the PR branch (`git worktree list`, `git log <branch> --oneline`, the blockers' `**Status:**`/`stage`). Another session's worktree is read-only for you.

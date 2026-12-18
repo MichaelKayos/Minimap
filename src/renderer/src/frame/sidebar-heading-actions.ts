@@ -1,0 +1,89 @@
+/**
+ * Die Aktionen rechts in der Kopfzeile je Bereich der Seitenleiste (app-rahmen/66, Plan
+ * `.scratch/app-rahmen/specs/seitenleiste.md`; Clickdummy Variante D, `AREA_ACTIONS`). Reine
+ * Entscheidung ohne Vue: welche Knöpfe in welcher Reihenfolge, mit Name, Popup und Sperre.
+ * Was ein Knopf tut, setzt `SidebarHeading.vue` ein (Ereignisse und Aktionen der Seitenleiste).
+ */
+import { m } from '../composables/use-i18n'
+import type { HeadingArea } from './sidebar-heading'
+
+/** Eine Aktion rechts in der Kopfzeile, als `icon-button square`. */
+export interface HeadingAction {
+  key: 'plus' | 'collapse'
+  icon: 'plus' | 'collapseAll'
+  label: string
+  title?: string
+  run(opener: HTMLElement): void
+  /** Öffnet ein Menü oder den Umschalter der Workspaces. */
+  popup?: 'menu' | 'dialog'
+  /** Der Umschalter der Workspaces hängt sich an dieses Plus (`use-workspace-switcher.ts`). */
+  switcher?: true
+  /** Gerade nicht möglich, etwa „Neuer Workspace …“ ohne Anordnung. */
+  disabled?: boolean
+}
+
+/** „Filtern“ in Sessions: Knopf mit eigenem Menü (`SessionFilterMenu.vue`, app-rahmen/72). */
+type HeadingSlot = HeadingAction | { key: 'filter' }
+
+/** Was die Knöpfe tun und was sie über den Zustand wissen; die Kopfzeile setzt es ein. */
+export interface HeadingActionServices {
+  collapse(): void
+  addWorkspace(): void
+  newSessionDialog(): void
+  newFeature(): void
+  newWorkflow(): void
+  addPrototype(opener: HTMLElement): void
+  /** Ob „Neuer Workspace …“ gerade geht: mit Anordnung, geladener und ruhender Bibliothek. */
+  canAddWorkspace: boolean
+  /** Der Titel von „Neue Session …“ mit dem Kürzel dieses Systems. */
+  newSessionTitle: string
+}
+
+const filter: HeadingSlot = { key: 'filter' }
+
+const collapse = (run: () => void): HeadingAction => ({
+  key: 'collapse',
+  icon: 'collapseAll',
+  label: m().sidebar.collapseAll,
+  run
+})
+const plus = (label: string, run: HeadingAction['run'], more: Partial<HeadingAction> = {}): HeadingAction => ({
+  key: 'plus',
+  icon: 'plus',
+  label,
+  run,
+  ...more
+})
+
+/**
+ * Die Aktionen je Bereich, in dieser Reihenfolge; in Sessions Filtern zwischen Plus und Alle
+ * zuklappen. Das Plus im Workspace speichert die aktuelle Anordnung unter neuem Namen als
+ * Workspace; die Liste trägt den Dialog.
+ */
+const AREA_ACTIONS: Record<HeadingArea | 'settings', (services: HeadingActionServices) => HeadingSlot[]> = {
+  workspace: (s) => [
+    plus(m().workspace.add, () => s.addWorkspace(), {
+      title: m().workspace.addTitle,
+      popup: 'dialog',
+      disabled: !s.canAddWorkspace
+    })
+  ],
+  sessions: (s) => [
+    plus(m().sidebar.nav.newSessionWithOptions, () => s.newSessionDialog(), { title: s.newSessionTitle }),
+    filter,
+    collapse(() => s.collapse())
+  ],
+  features: (s) => [plus(m().sidebar.nav.newFeature, () => s.newFeature())],
+  inbox: () => [],
+  workflows: (s) => [plus(m().workflows.newWorkflow, () => s.newWorkflow())],
+  explorer: (s) => [collapse(() => s.collapse())],
+  // Kein Plus, bis „Neuer Worktree“ als eigene Aktion entschieden ist (Spec, Offen).
+  worktrees: () => [],
+  studio: (s) => [plus(m().studio.add, (opener) => s.addPrototype(opener), { popup: 'menu' })],
+  settings: () => []
+}
+
+/** Die Knöpfe rechts in der Kopfzeile eines Bereichs; über den Einstellungen keine. */
+export function headingActions(area: HeadingArea | 'settings', services: HeadingActionServices): HeadingSlot[] {
+  return AREA_ACTIONS[area](services)
+}

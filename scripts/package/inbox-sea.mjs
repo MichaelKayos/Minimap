@@ -22,6 +22,8 @@ const binary = windows ? 'node.exe' : 'bin/node'
 const runtime = join(staging, prefix, binary)
 const main = join(staging, 'minimap-inbox.cjs')
 const output = join(staging, windows ? 'minimap-inbox.exe' : 'minimap-inbox')
+// Unter Windows das bsdtar aus System32: Das GNU-tar von Git Bash hielte `D:\…` für einen entfernten Rechner.
+const tar = windows ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar'
 const config = join(staging, 'sea.json')
 const licenses = resolve('build', 'licenses')
 
@@ -37,7 +39,7 @@ async function prepareRuntime() {
       )
   if (createHash('sha256').update(data).digest('hex') !== checksum) throw new Error('Falsche Prüfsumme für ' + name)
   if (!cached) writeFileSync(archive, data, { flag: 'wx' })
-  execFileSync('tar', ['-xf', archive, '-C', staging, prefix + '/' + binary, prefix + '/LICENSE'], {
+  execFileSync(tar, ['-xf', archive, '-C', staging, prefix + '/' + binary, prefix + '/LICENSE'], {
     windowsHide: true
   })
   mkdirSync(licenses, { recursive: true })

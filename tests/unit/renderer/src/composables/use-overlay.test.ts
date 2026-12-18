@@ -10,7 +10,7 @@ beforeEach(() => {
   overlays = useOverlaysStore()
 })
 
-describe('useOverlay (technik/137)', () => {
+describe('useOverlay (user-interface/03)', () => {
   it('ohne Bedingung liegt es sofort im Stapel und geht mit dem Besitzer', () => {
     const scope = effectScope()
     const handle = scope.run(() => useOverlay('dialog'))!

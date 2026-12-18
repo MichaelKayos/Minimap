@@ -7,7 +7,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 
 let folder: string
 let data: AppData
-const log = { error: vi.fn(), info: vi.fn() }
+const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-app-data-'))
   log.error.mockClear()
@@ -88,6 +88,10 @@ describe('App-Daten über JSON-Dateien', () => {
       ok: true,
       value: { entries: [{ path: '/a', openedAt: 1 }] }
     })
+    expect(data.inspect(APP_FILES.environments)).toEqual({
+      kind: 'read',
+      value: { entries: [{ path: '/a', openedAt: 1 }] }
+    })
     data.update(APP_FILES.environments, (current) => current)
     expect(JSON.parse(readFileSync(join(folder, 'environments.json'), 'utf8'))).toEqual({
       version: 1,
@@ -138,6 +142,7 @@ describe('App-Daten über JSON-Dateien', () => {
     expect(change).not.toHaveBeenCalled()
     expect(data.read(APP_FILES.settings)).toEqual({ language: 'de' })
     expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'unsupported-version' })
+    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
   })
 
   it('wirft bei einer Datei, die nicht lesbar ist, und überschreibt sie nicht', () => {
@@ -151,14 +156,17 @@ describe('App-Daten über JSON-Dateien', () => {
 
   it('unterscheidet beim geprüften Lesen fehlende, beschädigte und unlesbare Dateien', () => {
     expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: true, value: undefined })
+    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'missing' })
     writeFileSync(settingsFile(), '{')
     expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
+    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{')
 
     rmSync(settingsFile())
     mkdirSync(settingsFile())
     expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'io' })
     expect(log.error).toHaveBeenCalledOnce()
+    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
   })
 
   it.for([
@@ -171,6 +179,7 @@ describe('App-Daten über JSON-Dateien', () => {
 
     // Lesen rührt die Datei nicht an.
     expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
+    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
     expect(readdirSync(folder)).toEqual(['settings.json'])
     data.setKey(APP_FILES.settings, 'autoSave', true)
 
@@ -185,4 +194,11 @@ describe('App-Daten über JSON-Dateien', () => {
     expect(() => data.update(APP_FILES.settings, () => [1])).toThrow(TypeError)
     expect(readdirSync(folder)).toEqual([])
   })
+})
+
+it('verweigert ungültige Versionspfade vor dem Zugriff auf das Dateisystem', () => {
+  const pathOf = vi.fn(() => settingsFile())
+  const store = createAppData(pathOf)
+  expect(store.removeHistoryVersion('markdown-history/../v-falsch.json')).toEqual({ reason: 'unavailable' })
+  expect(pathOf).not.toHaveBeenCalled()
 })

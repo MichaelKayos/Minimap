@@ -1,4 +1,5 @@
 import { messages } from '../../../shared/i18n/current'
+import { Failed } from '../../../shared/failure'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -9,20 +10,29 @@ import type { ClaudePrintOptions, ClaudePrintResult, ShellResult } from '../../p
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
 import type { GitRun } from '../../ports/git-cli'
-import { findInFolders, gitEnvironment, gitRunner, isFile } from './git-launch'
+import { findInFolders, gitEnvironment, gitRunner, gitTerminalCommand, hasGitOverrides, isFile } from './git-launch'
 import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
 import printWorker from './claude-print-process?modulePath'
-import { printEnvironment, type WindowsPrint, type WindowsPrintMessage } from './claude-print-process'
+import {
+  printEnvironment,
+  printInput,
+  type WindowsPrint,
+  type WindowsPrintCommand,
+  type WindowsPrintMessage
+} from './claude-print-process'
 import { systemShellHost } from './shell-host'
-import { windowsShellCommand, type ShellHost } from './shell-launch'
+import { shellEnvironment, windowsShellCommand, type ShellHost } from './shell-launch'
 
 function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
 }
 
 /** `claude` ist gar nicht gestartet (etwa die Datei fehlt). Nur dann darf ein Aufruf wiederholt werden. */
-export class ClaudeNotStarted extends Error {
+export class ClaudeNotStarted extends Failed {
   override name = 'ClaudeNotStarted'
+  constructor(message: string) {
+    super('not-started', message)
+  }
 }
 
 /** Der Befehl lief bis zum Zeitlimit. */
@@ -68,6 +78,7 @@ export async function runGitInWorker(
   signal?: AbortSignal
 ): Promise<GitRun> {
   const text = messages().failures.platform
+  if (hasGitOverrides(process.env)) return { reason: 'refused' }
   if (signal?.aborted) return { reason: 'failed' }
   try {
     const run = await startInWorker(
@@ -120,7 +131,8 @@ function startInWorker(command: WindowsCommand, signal?: AbortSignal): Promise<S
     try {
       worker = new Worker(commandWorker, { workerData: { ...command, timing: timing ? command.timing : undefined } })
     } catch (error) {
-      reject(readableWorkerFailure(error))
+      const cause = readableWorkerFailure(error)
+      reject(new Failed('not-started', cause instanceof Error ? cause.message : String(cause)))
       return
     }
     const cancel = (): void => worker.postMessage('minimap.windows-command.cancel' satisfies WindowsCommandCancel)
@@ -136,10 +148,28 @@ function startInWorker(command: WindowsCommand, signal?: AbortSignal): Promise<S
   })
 }
 
+/** Der Worker wartet mit der ersten Zeile auf die Belegung im Hauptprozess.
+ * Bei Worker-Verlust fehlt der Exit-Beleg, die Belegung bleibt erhalten. */
+function printGuard(worker: Worker, beforeInput: ClaudePrintOptions['beforeInput'], signal: AbortSignal) {
+  let finished!: () => void
+  const exited = new Promise<void>((resolve) => {
+    finished = resolve
+  })
+  const permit = (allowed: boolean) =>
+    worker.postMessage({ allowed: allowed && !signal.aborted } satisfies WindowsPrintCommand)
+  return {
+    finished,
+    guard(pid: number | undefined) {
+      if (!beforeInput || signal.aborted) permit(false)
+      else void beforeInput(pid, exited).then(permit, () => permit(false))
+    }
+  }
+}
+
 function printInWorker(
   launch: ClaudeLaunch,
   args: readonly string[],
-  { signal, ...options }: ClaudePrintOptions,
+  { signal, onInput, beforeInput, ...options }: ClaudePrintOptions,
   stdout: (text: string) => void
 ): Promise<ClaudePrintResult> {
   if (signal.aborted) return Promise.resolve({ reason: 'canceled' })
@@ -150,6 +180,8 @@ function printInWorker(
       file,
       args: [...prefixArgs, ...args],
       env: printEnvironment(claudeEnvironment()),
+      interactive: !!onInput,
+      guarded: !!beforeInput,
       options
     }
     let worker: Worker
@@ -159,15 +191,26 @@ function printInWorker(
       resolve({ reason: 'failed' })
       return
     }
-    const stop = () => worker.postMessage(null)
+    const inputChannel = printInput((line) => worker.postMessage({ line } satisfies WindowsPrintCommand))
+    const stop = () => {
+      inputChannel.close()
+      worker.postMessage(null)
+    }
     function finish(result: ClaudePrintResult): void {
+      inputChannel.close()
       signal.removeEventListener('abort', stop)
       resolve(result)
     }
     signal.addEventListener('abort', stop, { once: true })
     if (signal.aborted) stop()
+    const guard = printGuard(worker, beforeInput, signal)
     worker.on('message', (message: WindowsPrintMessage) => {
-      if (message.kind === 'stdout') stdout(message.text)
+      if (message.kind === 'ready') {
+        if (!signal.aborted) onInput?.(inputChannel.write)
+      } else if (message.kind === 'input-closed') inputChannel.close()
+      else if (message.kind === 'guard') guard.guard(message.pid)
+      else if (message.kind === 'exited') guard.finished()
+      else if (message.kind === 'stdout') stdout(message.text)
       else finish(message.result)
     })
     worker.once('error', () => finish({ reason: 'unclear' }))
@@ -221,7 +264,7 @@ export function createWindowsPlatform(
 
   function launch(): ClaudeLaunch {
     const found = known ?? findAfresh()
-    if (!found) throw new Error(messages().failures.platform.claudeExeMissing)
+    if (!found) throw new ClaudeNotStarted(messages().failures.platform.claudeExeMissing)
     return found
   }
 
@@ -291,7 +334,11 @@ export function createWindowsPlatform(
       return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
     },
     claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
-    shellTerminal: () => windowsShellCommand(shellHost)
+    shellTerminal: () => windowsShellCommand(shellHost),
+    async gitTerminal() {
+      const file = deps.findGit()
+      return file === undefined ? undefined : gitTerminalCommand(file, shellEnvironment(process.env, undefined))
+    }
   }
 }
 

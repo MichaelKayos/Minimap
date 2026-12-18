@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { ENVIRONMENT_ONLY, NEEDS_CLAUDE } from '@src/main/menu/app-menu-items'
 
-describe('Einträge, die das Menü der App nachschaltet (technik/140)', () => {
+describe('Einträge, die das Menü der App nachschaltet (user-interface/05)', () => {
   it('leitet die Einträge für Umgebung und Claude Code aus `enabled` im Register ab', () => {
     expect([...ENVIRONMENT_ONLY].sort()).toEqual([
       'file-search',
+      'git-bar-toggle',
       'go-backToGrid',
       'go-closePane',
       'go-explorer',
       'go-features',
+      'go-inbox',
       'go-maximize',
       'go-nextNeedsYou',
       'go-paneDown',
@@ -16,14 +18,20 @@ describe('Einträge, die das Menü der App nachschaltet (technik/140)', () => {
       'go-paneRight',
       'go-paneUp',
       'go-sessions',
+      'go-settings',
       'go-splitDown',
       'go-splitRight',
+      'go-studio',
+      'go-workflows',
+      'go-workspace',
+      'go-worktrees',
       'new-session',
       'new-session-dialog',
       'new-terminal',
       'project-setup',
       'save',
-      'sidebar-toggle'
+      'sidebar-toggle',
+      'system-monitor'
     ])
     expect([...NEEDS_CLAUDE].sort()).toEqual(['new-session', 'new-session-dialog'])
   })

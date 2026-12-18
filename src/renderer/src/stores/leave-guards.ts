@@ -1,16 +1,31 @@
 import { defineStore } from 'pinia'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 import type { LeaveDecision } from '../explorer/edit-guard'
+import type { View } from '../frame/view-history'
 import { useEditingStore } from './editing'
 
 /**
  * Wer den Hauptbereich verlassen darf: Dateien mit Änderungen fragen, eine
- * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136);
- * gefragt werden sie nur von `navigate` (`stores/view.ts`, technik/178).
+ * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (user-interface/02);
+ * gefragt werden sie nur von `navigate` (`stores/view.ts`, user-interface/10).
  * Beides hängt je Feld an seiner ID (app-rahmen/46).
  */
 export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()
+  // Seiten ohne Feld, etwa der Workflow-Editor, haben keinen PaneId.
+  type PageGuard = (next: View) => Promise<boolean> | undefined
+  const pageGuards = new Set<PageGuard>()
+  function guardPage(guard: PageGuard) {
+    pageGuards.add(guard)
+    return () => pageGuards.delete(guard)
+  }
+  function confirmPage(next: View) {
+    let result: Promise<boolean> | undefined
+    for (const guard of pageGuards) {
+      result = result ? result.then((allowed) => allowed && (guard(next) ?? true)) : guard(next)
+    }
+    return result
+  }
 
   /**
    * Ein Feld mit einer Canvas mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
@@ -82,5 +97,25 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     return files && [...decisions, ...files]
   }
 
-  return { hasUnsaved, confirm, prepare, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved }
+  return {
+    guardPage,
+    confirmPage,
+    hasUnsaved,
+    confirm,
+    prepare,
+    registerLeaveGuard,
+    unregisterLeaveGuard,
+    hasGuardedUnsaved
+  }
 })
+
+/** Nur die Prüfungen beim Seitenwechsel. An- und Abmelden gehört den jeweiligen Ansichten. */
+export function useNavigationGuards() {
+  const guards = useLeaveGuardsStore()
+  return {
+    hasUnsaved: guards.hasUnsaved,
+    confirm: guards.confirm,
+    prepare: guards.prepare,
+    confirmPage: guards.confirmPage
+  }
+}

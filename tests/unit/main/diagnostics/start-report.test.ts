@@ -14,7 +14,7 @@ function setup() {
   return { clock, log, report: createStartReport(log, clock) }
 }
 
-describe('Zeile „start“ im Protokoll (technik/151)', () => {
+describe('Zeile „start“ im Protokoll (performance/03)', () => {
   it('schreibt genau eine Zeile mit ready, window, first-paint und usable in Millisekunden ab Start', () => {
     const { clock, log, report } = setup()
     clock.at = 1_120

@@ -31,7 +31,7 @@ export function parseRepoConfig(text: string, defaults: WorkflowConfig): RepoCon
  * Der Text der Datei: JSON mit zwei Leerzeichen, Schlüssel immer in derselben
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
  * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
- * Sobald es Datei-Vorlagen gibt, sind sie keine Quelle mehr (Ticket 04).
+ * Sobald eine Datei-Vorlage einen Einstieg der übernehmenden Vorgaben anbietet, sind sie keine Quelle mehr (`adoptsConfigPrompts`).
  * `epics` steht nur drin, wenn es Epics gibt. `previous`: der bisherige Text
  * der Datei; Schlüssel daraus, die die App nicht kennt, bleiben (`withUnknownKeys`).
  */

@@ -1,5 +1,5 @@
 /** Der Speicher der App-Daten über JSON-Dateien im Nutzerdatenordner. */
-import { renameSync } from 'node:fs'
+import { renameSync, rmSync } from 'node:fs'
 import { asObject, isRecord } from '../../../shared/util/as-object'
 import type { AppData, AppFile } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
@@ -59,19 +59,35 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
     writeJsonFile(path, { version: VERSION, ...value }, retry)
   }
 
+  const readChecked: AppData['readChecked'] = (file) => {
+    try {
+      const read = readJsonFileChecked(pathOf(file))
+      const value = normalised(file, read.value)
+      if (isNewer(value)) return { ok: false, reason: 'unsupported-version' }
+      if (read.corrupt || (value !== undefined && !isRecord(value))) return { ok: false, reason: 'corrupt' }
+      return { ok: true, value: withoutVersion(value) }
+    } catch (error) {
+      log?.error('app-data.read', error)
+      return { ok: false, reason: 'io' }
+    }
+  }
+
   return {
-    read: (file) => withoutVersion(normalised(file, readJsonFileChecked(pathOf(file)).value)),
-    readChecked(file) {
+    removeHistoryVersion(file) {
+      if (!/^markdown-history\/[a-f0-9]{64}\/v-[a-f0-9-]{36}\.json$/.test(file)) return { reason: 'unavailable' }
       try {
-        const read = readJsonFileChecked(pathOf(file))
-        const value = normalised(file, read.value)
-        if (isNewer(value)) return { ok: false, reason: 'unsupported-version' }
-        if (read.corrupt || (value !== undefined && !isRecord(value))) return { ok: false, reason: 'corrupt' }
-        return { ok: true, value: withoutVersion(value) }
-      } catch (error) {
-        log?.error('app-data.read', error)
-        return { ok: false, reason: 'io' }
+        rmSync(pathOf(file), { force: true })
+        return undefined
+      } catch {
+        return { reason: 'unavailable' }
       }
+    },
+    read: (file) => withoutVersion(normalised(file, readJsonFileChecked(pathOf(file)).value)),
+    readChecked,
+    inspect(file) {
+      const result = readChecked(file)
+      if (!result.ok) return { kind: 'unavailable' }
+      return result.value === undefined ? { kind: 'missing' } : { kind: 'read', value: result.value }
     },
     setKey(file, key, value) {
       const path = pathOf(file)
@@ -82,10 +98,10 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
       else next[key] = value
       save(path, next)
     },
-    update(file, change) {
+    update(file, change, options) {
       const path = pathOf(file)
-      const current = contentToChange(file, path)
-      if (!current) return
+      const current = options?.onCorrupt === 'preserve' ? readChecked(file) : contentToChange(file, path)
+      if (!current || !('value' in current)) return
       const next = change(current.value)
       if (next !== undefined) save(path, next)
     }

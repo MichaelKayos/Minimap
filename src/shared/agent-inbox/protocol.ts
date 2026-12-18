@@ -1,6 +1,13 @@
 import * as v from 'valibot'
 import { capabilityProfileSchema } from '../agent-provider'
-import { agentProfileSchema, inboxIdSchema, messageSchema, profileIdSchema, threadSchema } from './model'
+import {
+  agentProfileSchema,
+  inboxIdSchema,
+  inboxProviders,
+  messageSchema,
+  profileIdSchema,
+  threadSchema
+} from './model'
 
 // Der Dateivertrag verwendet snake_case. Unbekannte Felder bleiben nur im Dokument,
 // das Lesemodell übernimmt daraus keine zusätzlichen Befugnisse.
@@ -42,7 +49,7 @@ const profileDocument = v.looseObject({
   id: profileIdSchema,
   name: profile.name,
   description: v.optional(v.pipe(v.string(), v.maxLength(1000))),
-  provider: v.picklist(['claude-code', 'mailbox']),
+  provider: v.picklist(inboxProviders),
   capabilities: profile.capabilities,
   model: v.optional(thread.title),
   effort: v.optional(thread.title),

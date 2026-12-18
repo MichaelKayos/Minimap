@@ -60,8 +60,8 @@ function report(change: StyleChange): void {
       @change="report"
       @text="emit('edgeFields', { label: $event })"
     />
-    <button v-if="edges.length === 1" type="button" class="button" @click="emit('flip')">{{ texts.flip }}</button>
-    <button type="button" class="button remove" @click="emit('remove')">{{ texts.remove }}</button>
+    <button v-if="edges.length === 1" type="button" class="button small" @click="emit('flip')">{{ texts.flip }}</button>
+    <button type="button" class="button remove small" @click="emit('remove')">{{ texts.remove }}</button>
   </div>
 </template>
 
@@ -82,12 +82,6 @@ function report(change: StyleChange): void {
   align-self: stretch;
   width: 1px;
   background: var(--line);
-}
-
-.bar .button {
-  min-height: 26px;
-  padding: 2px 8px;
-  font-size: var(--text-s);
 }
 
 .remove {

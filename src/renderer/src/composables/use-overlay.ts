@@ -8,7 +8,7 @@ export interface OverlayHandle {
 }
 
 /**
- * Meldet ein Overlay im Stapel an (technik/137): sofort, oder mit `open`
+ * Meldet ein Overlay im Stapel an (user-interface/03): sofort, oder mit `open`
  * solange es offen ist. Mit dem Besitzer meldet es sich ab. Angemeldet wird
  * schon beim Aufbau, nicht erst beim Einhängen: Ein Dialog in einem Dialog
  * hängt sich vor seinem Rahmen ein, liegt aber über ihm.

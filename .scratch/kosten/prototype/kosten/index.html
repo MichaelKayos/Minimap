@@ -285,8 +285,8 @@ const FEATURES = {
 const TICKETS = {
   'session-templates/05': 'Auswahl an allen Einstiegen', 'session-templates/06': 'Reiter „Vorlagen“',
   'session-templates/11': 'Optionen und laufende Session beim Start', 'sessions/42': 'Session-Baum in der Seitenleiste',
-  'sessions/43': 'Status aus state und waitingFor', 'codebase-quality/16': 'Komplexität übrige',
-  'codebase-quality/56': 'E2E auf Smoke-Satz verschlanken', 'kosten/01': 'Quellen für Verbrauch klären', 'technik/07': 'Node 26'
+  'sessions/43': 'Status aus state und waitingFor', 'quality/22': 'Komplexität übrige',
+  'testing/99': 'E2E auf Smoke-Satz verschlanken', 'kosten/01': 'Quellen für Verbrauch klären', 'infrastructure/04': 'Node 26'
 };
 const S = [];
 function sess(id, title, tickets, o = {}) {
@@ -302,11 +302,11 @@ sess('c91277ab', 'Optionen beim Start und Session-Raster', ['session-templates/1
 sess('c9a01b3e', 'Worktree vorbereiten', [], { parent: 'c91277ab', scale: 0.3, model: 'claude-haiku-5-5' });
 sess('d0047e91', 'Session-Baum', ['sessions/42'], { model: 'claude-opus-5-5', scale: 2.2, days: 5, sub: 6 });
 sess('d0aa5f20', 'Status-Mapping', ['sessions/43'], { scale: 0.8, gone: true, start: 0 });
-sess('e5503a77', 'Zerlegung SessionSwitcher', ['codebase-quality/16'], { scale: 1.6, days: 4, sub: 2 });
-sess('e5512c08', 'E2E verschlanken', ['codebase-quality/56'], { model: 'claude-fable-5-2', scale: 1.2 });
+sess('e5503a77', 'Zerlegung SessionSwitcher', ['quality/22'], { scale: 1.6, days: 4, sub: 2 });
+sess('e5512c08', 'E2E verschlanken', ['testing/99'], { model: 'claude-fable-5-2', scale: 1.2 });
 sess('f1009d42', 'Ticket-Review PR 20', [], { scale: 0.7, sub: 4, start: DAYS - 2, days: 2, status: 'free' });
 sess('f1016e3a', 'Kosten: Ideen und Tickets', ['kosten/01'], { model: 'claude-opus-5-5', scale: 0.8, status: 'run', start: DAYS - 1, days: 1 });
-sess('f1027b55', 'Node 26 in CI', ['technik/07'], { scale: 0.5, status: 'wait', reported: true, start: DAYS - 3 });
+sess('f1027b55', 'Node 26 in CI', ['infrastructure/04'], { scale: 0.5, status: 'wait', reported: true, start: DAYS - 3 });
 sess('x9004410', 'Session im Terminal', [], { scale: 0.4, start: DAYS - 6, foreign: true });
 sess('m2017c3d', 'Board-Kacheln', ['session-templates/06'], { who: 'Maria', scale: 1.2, model: 'claude-opus-5-5' });
 sess('m2023a91', 'Tests für den Session-Baum', ['sessions/42'], { who: 'Maria', scale: 0.9 });

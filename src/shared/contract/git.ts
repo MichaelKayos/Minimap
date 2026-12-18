@@ -1,5 +1,7 @@
 /** Vertrag für den Bereich Git. */
 import * as v from 'valibot'
+import { markdownPath } from '../markdown-draft'
+import { markdownHead } from '../git/markdown-object'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
 import { CLEAN_UP_REASONS, DELETE_BRANCH_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
 import { DISCARD_INCOMPLETE_REASONS } from '../git/incomplete-worktree'
@@ -9,11 +11,14 @@ import {
   FILE_CHANGES,
   STAGINGS,
   UNCOMMITTED_CHANGES,
+  WORKTREE_COMMIT_REASONS,
   WORKTREE_DETAILS_REASONS,
+  type WorktreeCommit,
   type WorktreeDetails
 } from '../git/worktree-details'
+import { LOOK_SOURCES, WORKTREE_DIFF_REASONS, type WorktreeDiff, type WorktreeDiffTarget } from '../git/worktree-diff'
 import { PREPARE_AGAIN_REASONS, type PrepareAgainAnswer } from '../git/worktree-preparation'
-import { filledEntry, filledPath, paneId, requestId, sessionId } from './values'
+import { filledEntry, filledPath, fullHash, paneId, requestId, sessionId } from './values'
 import { event, message, none, nothing, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
@@ -45,7 +50,7 @@ const worktrees = schemaOf<WorktreeView[]>()(
       state: v.nullable(
         v.variant('kind', [
           v.object({ kind: v.literal('clean') }),
-          v.object({ kind: v.literal('dirty') }),
+          v.object({ kind: v.literal('dirty'), commits: v.exactOptional(count) }),
           v.object({ kind: v.literal('ahead'), commits: count }),
           v.object({ kind: v.literal('merged'), squash: v.exactOptional(v.literal(true)) }),
           v.object({ kind: v.literal('missing') })
@@ -65,28 +70,25 @@ const lines = v.nullable(count)
 /** Pfad und, bei Umbenennung und Kopie, der alte Pfad einer Datei in der Ansicht eines Worktrees. */
 const filePaths = { path: v.string(), from: v.nullable(v.string()) }
 
+const committedFiles = v.array(
+  v.object({
+    ...filePaths,
+    change: v.picklist(FILE_CHANGES),
+    added: lines,
+    deleted: lines
+  })
+)
+
 /** Was die Ansicht eines Worktrees zeigt (worktree-management/16). */
 const details = schemaOf<WorktreeDetails>()(
   v.object({
-    head: v.nullable(v.string()),
-    locked: v.boolean(),
     ahead: v.nullable(count),
-    behind: v.nullable(count),
     commits: v.nullable(
       v.array(
         v.object({ hash: v.string(), author: v.string(), time: v.pipe(v.number(), v.minValue(0)), subject: v.string() })
       )
     ),
-    files: v.nullable(
-      v.array(
-        v.object({
-          ...filePaths,
-          change: v.picklist(FILE_CHANGES),
-          added: lines,
-          deleted: lines
-        })
-      )
-    ),
+    files: v.nullable(committedFiles),
     fileCount: count,
     uncommitted: v.nullable(
       v.array(
@@ -97,6 +99,33 @@ const details = schemaOf<WorktreeDetails>()(
         })
       )
     )
+  })
+)
+
+/** Was ein aufgeklappter Commit der Liste zeigt (worktree-management/34). */
+const commit = schemaOf<WorktreeCommit>()(v.object({ body: v.string(), files: committedFiles, fileCount: count }))
+
+/** Welcher Diff: eine Datei aus einer Liste der Ansicht (worktree-management/30). */
+const diffTarget = schemaOf<WorktreeDiffTarget>()(
+  v.object({
+    worktree: v.nullable(filledPath),
+    comparison: v.variant('kind', [
+      v.object({ kind: v.literal('branch') }),
+      v.object({ kind: v.literal('uncommitted') }),
+      v.object({ kind: v.literal('commit'), hash: fullHash })
+    ]),
+    path: filledPath
+  })
+)
+
+const diff = schemaOf<WorktreeDiff>()(
+  v.object({
+    patch: v.string(),
+    truncated: v.boolean(),
+    change: v.picklist(UNCOMMITTED_CHANGES),
+    from: filePaths.from,
+    lines: v.nullable(v.object({ added: lines, deleted: lines })),
+    range: v.nullable(v.object({ base: v.string(), tip: v.string() }))
   })
 )
 
@@ -145,6 +174,7 @@ const prepareAgainAnswer = schemaOf<PrepareAgainAnswer>()(
 )
 
 export const git = {
+  markdownHead: request('git.markdown-head', { in: markdownPath, out: markdownHead, reads: true }),
   /**
    * Ab jetzt meldet `branch` den Git-Branch der Umgebung dieses Fensters, sofort
    * und danach bei jeder Änderung. Dort vorher anmelden.
@@ -159,6 +189,12 @@ export const git = {
   watchCheckout: message('git.watch-checkout', { in: none, reads: true }),
   /** Der Zustand, oder nichts: kein Repo, kein nutzbares Git oder ein Fehler des Aufrufs. */
   checkout: event('git.checkout', v.nullable(checkout)),
+  /**
+   * Ein Beobachter sah nach, und nichts war anders (worktree-management/30), welcher:
+   * der von `worktrees` oder der von `checkout`. Kommt nur nach `worktreeDiff` einer
+   * offenen Änderung, je Anfrage höchstens einmal: Ihr Inhalt steht in keiner Meldung.
+   */
+  looked: event('git.looked', v.picklist(LOOK_SOURCES)),
   /**
    * Ab jetzt meldet `worktrees` die Worktrees der Umgebung dieses Fensters
    * (worktree-management/08), sofort und danach bei jeder Änderung. Dort vorher anmelden.
@@ -183,16 +219,42 @@ export const git = {
   }),
   /**
    * Was die Ansicht eines Worktrees zeigt (worktree-management/16): Commits des
-   * Branches seit der Abzweigung, committete und offene Dateien, voraus und
-   * zurück. `path: null` ist der Hauptordner, dort nur der Commit und die offenen
-   * Dateien. `unknown`: kein Worktree der Umgebung dieses Fensters; `git`: Git
-   * sagte nichts Lesbares. Ein einzelner Teil, den Git nicht lesbar nennt, ist `null`.
+   * Branches seit der Abzweigung, ihre Zahl, committete und offene Dateien.
+   * `path: null` ist der Hauptordner, dort nur die offenen Dateien. `unknown`:
+   * kein Worktree der Umgebung dieses Fensters; `git`: Git sagte nichts Lesbares.
+   * Ein einzelner Teil, den Git nicht lesbar nennt, ist `null`.
    */
   worktreeDetails: request('git.worktree-details', {
     in: v.object({ path: v.nullable(worktreePath.entries.path) }),
     out: v.variant('ok', [
       v.object({ ok: v.literal(true), ...details.entries }),
       v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DETAILS_REASONS) })
+    ]),
+    reads: true
+  }),
+  /**
+   * Nachricht und Dateien eines Commits aus der Liste der Ansicht
+   * (worktree-management/34), nur lesend, je Hash einmal gelesen. Der
+   * Hauptprozess nimmt nur Hashes, die er selbst für diesen Worktree nannte.
+   */
+  worktreeCommit: request('git.worktree-commit', {
+    in: v.object({ worktree: filledPath, hash: fullHash }),
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), ...commit.entries }),
+      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_COMMIT_REASONS) })
+    ]),
+    reads: true
+  }),
+  /**
+   * Der Diff einer Datei aus „Geänderte Dateien“, „Offene Änderungen“
+   * (worktree-management/30) oder einem Commit (34), nur lesend. Der Hauptprozess
+   * nimmt nur Pfade aus seiner eigenen Liste. Die Gründe: `WORKTREE_DIFF_REASONS`.
+   */
+  worktreeDiff: request('git.worktree-diff', {
+    in: diffTarget,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), ...diff.entries }),
+      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DIFF_REASONS) })
     ]),
     reads: true
   }),
@@ -311,6 +373,12 @@ export const git = {
     in: v.object({
       path: worktreePath.entries.path,
       requestId,
+      chat: v.exactOptional(
+        v.strictObject({
+          providerId: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+          branch: v.pipe(v.string(), v.nonEmpty(), v.maxLength(255))
+        })
+      ),
       approved: v.exactOptional(v.pipe(v.array(v.string()), v.maxLength(100)))
     }),
     out: prepareAgainAnswer

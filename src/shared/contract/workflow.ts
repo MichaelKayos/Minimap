@@ -159,7 +159,8 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
       })
     ),
     tickets: v.array(ticket),
-    unreadable: v.array(v.string())
+    unreadable: v.array(v.string()),
+    doneInMain: v.optional(v.array(v.string()))
   })
 )
 

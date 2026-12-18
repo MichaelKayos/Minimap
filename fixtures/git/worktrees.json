@@ -222,7 +222,7 @@
       "expected": null
     },
     {
-      "name": "offene Änderungen vor Commits voraus",
+      "name": "offene Änderungen vor Commits voraus, die Zahl bleibt dabei",
       "facts": {
         "folder": true,
         "changes": 3,
@@ -230,7 +230,8 @@
         "hadCommits": true
       },
       "expected": {
-        "kind": "dirty"
+        "kind": "dirty",
+        "commits": 2
       }
     },
     {
@@ -342,7 +343,8 @@
         "squash": true
       },
       "expected": {
-        "kind": "dirty"
+        "kind": "dirty",
+        "commits": 3
       }
     },
     {

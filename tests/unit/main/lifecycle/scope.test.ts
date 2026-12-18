@@ -1,5 +1,5 @@
 /**
- * Eine Suite für das Besitz-Primitiv `Scope` (technik/177), an ihm selbst und am
+ * Eine Suite für das Besitz-Primitiv `Scope` (architecture/99), an ihm selbst und am
  * Bereich eines Fensters (`WindowScope`): Beide folgen denselben Regeln, weil sie
  * dieselbe Implementierung haben. Die Liste der App (`createLifecycle`) prüft
  * `tests/unit/main/app/lifecycle.test.ts`, auch als Elternbereich der Fenster.
@@ -71,7 +71,7 @@ describe('Bereich eines Fensters als Kind', () => {
 describe('Was ein Bereich hält', () => {
   it('ein Fensterbereich nimmt nur, was dispose hat; ein Bereich für mehr überspringt beim Abbau, was keins hat', () => {
     const window = new WindowScope(vi.fn())
-    // @ts-expect-error Ein Fensterbereich hält nur Disposable (technik/177).
+    // @ts-expect-error Ein Fensterbereich hält nur Disposable (architecture/99).
     window.own({ name: 'ohne dispose' })
     const wider = new Scope<{ name: string } | { dispose(): void }>({ error: vi.fn() })
     wider.own({ name: 'nur für eine Sicht' })

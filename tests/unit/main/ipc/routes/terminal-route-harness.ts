@@ -29,16 +29,17 @@ export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => voi
 const id = aid
 
 /** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
-export function world() {
+export function world(terminalAllowed?: TerminalDependencies['terminalAllowed']) {
   const scopes = createWindowScopes(vi.fn())
   const ptys = fakePtyPort()
-  const log = { error: vi.fn(), info: vi.fn() }
+  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
   const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
   const focusPage = vi.fn<(pageId: number) => void>()
   const pages = new Set<Page>()
   const registry = { environmentOf, focusPage, pages: () => [...pages] }
   const sessions = {
+    attachCwd: vi.fn(async (): Promise<string | undefined> => ENVIRONMENT),
     listedNow: vi.fn<TerminalDependencies['sessions']['listedNow']>(async () => undefined),
     listedAfresh: vi.fn<TerminalDependencies['sessions']['listedAfresh']>(async () => undefined),
     sessionInEnvironment: vi.fn<TerminalDependencies['sessions']['sessionInEnvironment']>(async () => true)
@@ -61,7 +62,8 @@ export function world() {
     scopes,
     terminals,
     log,
-    pty: ptys.port
+    pty: ptys.port,
+    ...(terminalAllowed && { terminalAllowed })
   }
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 
@@ -71,6 +73,7 @@ export function world() {
 
   return {
     scopes,
+    terminals,
     ptys,
     sessions,
     registry,
@@ -93,22 +96,22 @@ export function world() {
       route.call(terminal.showElsewhere, includeResuming ? { sessionId, includeResuming: true } : sessionId, asking),
     commitFocus: (permit: number, asking: Page) => route.call(terminal.focusElsewhere, permit, asking),
     detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
-      terminals.detachTerminal(sessionId, owner, movedTo),
+      terminals.close({ kind: 'session', sessionId }, owner, movedTo),
     /** Die kurze ID, mit der die letzte PTY anhängt. */
     attachedWith: (): string | undefined => ptys.spawned.at(-1)?.request.args[1],
     /** Ein Start im Fenster; er läuft, bis `finish` ihm Session und kurze ID gibt. */
-    start(owner: Page, environment = ENVIRONMENT) {
+    start(owner: Page, environment = ENVIRONMENT, model?: 'sonnet', worktree?: string) {
       const launched = deferred<Backgrounded>()
       const result = startNewSession(
         {
           platform: { id: 'linux' },
-          cli: { startInBackground: () => launched.promise },
+          cli: { startInBackground: () => launched.promise.then((value) => ({ ok: true as const, value })) },
           data: { startedSessionId: async () => undefined, bypassDisclaimerAccepted: () => false },
           files,
           sessionIdOf: async (attachId) => started.get(attachId),
           terminals,
           worktrees: {
-            rootsOf: () => [],
+            rootsOf: () => (worktree ? [worktree] : []),
             noteUsed: () => {},
             reserveWorktreeShell: async () => ({ dispose() {} }),
             locationFolderOf: () => undefined,
@@ -119,8 +122,11 @@ export function world() {
           }
         },
         environment,
-        { folder: '' },
-        owner
+        { folder: '', ...(model && { model }) },
+        owner,
+        undefined,
+        undefined,
+        worktree ? { kind: 'existing', path: worktree } : undefined
       )
       return {
         result,
@@ -189,7 +195,7 @@ export function world() {
           listedAfresh: () => listed.promise,
           continuationOf: async () => undefined,
           isChanging: terminals.isChanging,
-          terminalOf: terminals.terminalForRenaming,
+          terminalOf: terminals.terminalForInput,
           beginRename: terminals.beginRename,
           endRename: terminals.endRename,
           writeTitle,

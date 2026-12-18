@@ -97,7 +97,9 @@ describe('CanvasNode', () => {
     )
     expect(rootStyle(html)).toBe('--node-line:#e0de71;--node-fill:color-mix(in srgb, #e0de71 14%, var(--surface));')
     expect(html).toContain('<rect x="1" y="1" width="198" height="98" rx="8">')
-    expect(html).toContain('<div class="body text">\n<article class="markdown-view">\n<p>Hallo</p>\n</article>')
+    expect(html).toContain(
+      '<div class="body text">\n<article class="markdown-view" data-profile="canvas" data-editable="false" data-local="false">\n<p>Hallo</p>\n</article>'
+    )
     expect(propsOf(html, 'resizer')).toEqual([
       { 'is-visible': true, 'min-width': 60, 'min-height': 40, 'keep-aspect-ratio': false }
     ])
@@ -193,7 +195,9 @@ describe('CanvasNode', () => {
       files: { 'a.md': textPreview('# Kopf') },
       html: { 'f:a.md': '<h1>Kopf</h1>' }
     })
-    expect(markdown).toContain('<div class="file-body nowheel">\n<article class="markdown-view">')
+    expect(markdown).toContain(
+      '<div class="file-body nowheel">\n<article class="markdown-view" data-profile="canvas" data-editable="false" data-local="true">'
+    )
     expect(markdown).toContain('Kopf</h1>')
 
     const plain = await render(file('a.md'), { files: { 'a.md': textPreview('# Kopf') } })

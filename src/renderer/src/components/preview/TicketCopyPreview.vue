@@ -16,6 +16,8 @@ import type { EntryPath } from '../../../../shared/brands'
 import { entryName, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
+import { useSettingsStore } from '../../stores/settings'
+import { readerStyle } from '../../preview/reader-style'
 import { useMessages } from '../../composables/use-i18n'
 import { useRenderedPreview } from '../../composables/use-rendered-preview'
 import { usePaneHandle } from '../../composables/use-pane-handle'
@@ -29,6 +31,7 @@ import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
+import WorktreeDiffButton from '../sessions/WorktreeDiffButton.vue'
 import BoardWorktreeHint from '../workflow/BoardWorktreeHint.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 
@@ -52,6 +55,7 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const t = useMessages()
+const settings = useSettingsStore()
 const mainView = useViewStore()
 const workflowBoard = useWorkflowBoardStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
@@ -60,10 +64,14 @@ const handle = usePaneHandle(() => props.pane)
 const name = entryName(props.path)
 const label = visibleName(name)
 const isMarkdown = isMarkdownName(name)
+// Eine fremde Worktree-Datei hat keine Pfadbasis in der aktuellen Umgebung.
+const profile = props.worktreeFile ? 'file' : 'ticket'
 
 const preview = shallowRef<FilePreview>()
-const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
-const { html, pending } = useRenderedPreview(text, ref(isMarkdown), name)
+const text = computed(() =>
+  preview.value?.kind === 'text' && !preview.value.markdownMode ? preview.value.text : undefined
+)
+const { html, pending } = useRenderedPreview(text, ref(isMarkdown), name, profile)
 
 // Esc wie in der Vorschau einer Datei (app-rahmen/41, 42): erst das Vergrößern, dann zurück zum Raster.
 useWindowKey((event) => {
@@ -115,21 +123,28 @@ onBeforeUnmount(() => {
         <p class="path-line"><BoardWorktreeHint :worktree="shownWorktree" /></p>
       </div>
       <div class="preview-actions">
+        <WorktreeDiffButton v-if="worktreeFile" :path="path" :worktree="worktree" />
         <MaximizeButton :pane="pane" />
         <PaneCloseButton
           :pane="pane"
           :show-close="split || mainView.canClosePane(pane)"
-          class="quiet square close"
+          class="close"
           @close="emit('close')"
         />
       </div>
     </header>
-    <div class="body" tabindex="0" :aria-label="t.files.preview.content">
+    <div
+      class="body"
+      :data-reader-theme="isMarkdown && profile === 'file' ? settings.values.markdownReader.theme : undefined"
+      :style="isMarkdown && profile === 'file' ? readerStyle(settings.values.markdownReader) : undefined"
+      tabindex="0"
+      :aria-label="t.files.preview.content"
+    >
       <FilePreviewContent
         :preview="preview"
-        :editable="false"
         :label="label"
         :text="text"
+        :context="{ profile }"
         :as-markdown="isMarkdown"
         :html="html"
         :pending="pending"

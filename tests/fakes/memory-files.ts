@@ -1,9 +1,9 @@
 /**
- * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (technik/110). Ausgeführt
+ * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (architecture/53). Ausgeführt
  * sind `kind`, `list`, `readText`, `writeText`, `update` und `stat` (dasselbe `update` wie im
  * Node-Adapter, `adapters/node-files/update.ts`); jede andere Methode wirft, damit ein
  * Test, der mehr braucht, es merkt. Diese Methoden bestehen dieselbe Konformitätssuite
- * wie der Node-Adapter (`tests/files/conformance.ts`, technik/166). Einträge: Pfad
+ * wie der Node-Adapter (`tests/files/conformance.ts`, architecture/90). Einträge: Pfad
  * relativ zur Umgebung mit `/` und Inhalt als Text oder Bytes; Ordner ergeben sich aus
  * den Pfaden. Verweise kennt der Fake nicht; schreibgeschützt ist nur, was `readOnly` nennt. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.

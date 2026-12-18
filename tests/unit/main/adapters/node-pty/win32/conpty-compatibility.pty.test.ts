@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { Socket } from 'node:net'
 import { spawn } from 'node-pty'
 import { describe, expect, it, vi } from 'vitest'
+import { skipAllIf } from '@tests/support/skip'
 import { ptyHost, type PtyMessage } from '@src/main/adapters/node-pty/win32/host'
 import { DA1_ANSWER } from '@src/main/adapters/node-pty/win32/da1'
 import { withSocketErrors } from '@src/main/adapters/node-pty/win32/socket-errors'
@@ -69,7 +70,8 @@ function watchHostExit(pty: LiveTerminal) {
   return exits
 }
 
-describe.skipIf(process.platform !== 'win32')('Mitgeliefertes ConPTY (terminal/72)', () => {
+describe('Mitgeliefertes ConPTY (terminal/72)', () => {
+  skipAllIf(process.platform !== 'win32', 'nur unter Windows: mitgeliefertes ConPTY')
   it('meldet das Socket-Ende, bevor der verspätete native Rückruf den Exit-Code setzt', async () => {
     await withTerminal(async (pty, agent, output) => {
       const notify = agent['_$onProcessExit']

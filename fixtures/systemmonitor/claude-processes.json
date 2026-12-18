@@ -1,0 +1,65 @@
+{
+  "about": "Prozesslisten je System für die Zeile „Claude Code (Hintergrunddienst)“ (systemmonitor/03). ps ist die Ausgabe von `ps -A -ww -o pid= -o ppid= -o pgid= -o tty= -o pcpu= -o rss= -o args=` (macOS, Linux; dieselbe Abfrage wie tree() in terminal/74), minimap die PIDs der Prozesse von Electron und der Prozesse in den Terminals, expected die Schätzung (claudeCodeEstimate in src/main/system-monitor/claude-code.ts): Prozesse namens claude, die weder selbst noch über ihre Elternkette zu Minimap gehören, mit der Summe von CPU (Prozent eines Kerns) und Speicher (rss in Bytes). Unter Windows liest Minimap keine Prozessliste des Systems; die Zeile heißt dort „nicht verfügbar“.",
+  "cases": [
+    {
+      "note": "macOS: Hintergrunddienst mit zwei Sessions; der angehängte Agent im Terminal von Minimap und die Desktop-App Claude zählen nicht",
+      "system": "darwin",
+      "minimap": [612, 640, 641],
+      "ps": [
+        "    1     0      1 ??   0.7    2048 /sbin/launchd",
+        "  612     1    612 ??   1.4  180000 /Applications/Minimap.app/Contents/MacOS/Minimap",
+        "  640   612    612 ??   3.0  240000 /Applications/Minimap.app/Contents/Frameworks/Minimap Helper (Renderer).app/Contents/MacOS/Minimap Helper (Renderer) --type=renderer",
+        "  641   612    612 ??   0.5   90000 /Applications/Minimap.app/Contents/Frameworks/Minimap Helper (GPU).app/Contents/MacOS/Minimap Helper (GPU) --type=gpu-process",
+        " 4211   612   4211 ttys003   0.0    4096 claude attach 7f3a",
+        " 4250     1   4250 ??   1.5  120000 claude --bg-daemon",
+        " 4260  4250   4250 ??   2.0  200000 /Users/ana/.local/bin/claude --session 7f3a",
+        " 4261  4250   4250 ??   0.5  150000 node /Users/ana/.npm-global/lib/node_modules/@anthropic-ai/claude-code/cli.js --session 91bc",
+        " 4270  4260   4250 ??   0.1    8000 /bin/zsh -c npm test",
+        " 5000     1   5000 ??   4.0  300000 /Applications/Claude.app/Contents/MacOS/Claude",
+        " 5001  5000   5000 ??   1.0  100000 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      ],
+      "expected": { "state": "found", "processes": 3, "cpuPercent": 4, "memoryBytes": 481280000 }
+    },
+    {
+      "note": "Linux: Dienst aus dem Installer mit Versionspfad; Kinder eines Terminals von Minimap zählen auch ohne steuerndes Terminal nicht",
+      "system": "linux",
+      "minimap": [900, 930],
+      "ps": [
+        "    1     0     1 ?        0.0  9000 /sbin/init",
+        "  900     1   900 ?        1.0 180000 /opt/Minimap/minimap",
+        "  930   900   900 ?        2.0 240000 /opt/Minimap/minimap --type=renderer",
+        " 1000   900  1000 pts/1    0.0  4000 -bash",
+        " 1010  1000  1010 pts/1    0.0  9000 claude",
+        " 1020  1010  1020 ?        0.5 20000 claude --bg-daemon",
+        " 2000     1  2000 ?        0.8 64000 /home/ana/.local/share/claude/versions/2.1.3 --bg-daemon",
+        " 2001  2000  2000 ?        0.0 32000 /home/ana/.local/share/claude/versions/2.1.3 --session 7f3a",
+        " 2002  2000  2000 ?        0.3  1000 claude-monitor --watch",
+        " 3000     1  3000 pts/7    0.0  4000 bash",
+        " 3001  3000  3001 pts/7    0.4 48000 claude"
+      ],
+      "expected": { "state": "found", "processes": 3, "cpuPercent": 1.2, "memoryBytes": 147456000 }
+    },
+    {
+      "note": "Linux: nur Claude Code in den Terminals von Minimap: nicht gefunden",
+      "system": "linux",
+      "minimap": [900],
+      "ps": [
+        "  900     1   900 ?        1.0 180000 /opt/Minimap/minimap",
+        " 1000   900  1000 pts/1    0.0  4000 -zsh",
+        " 1010  1000  1010 pts/1    3.0 90000 claude --resume 7f3a"
+      ],
+      "expected": { "state": "none" }
+    },
+    {
+      "note": "macOS: Werte, die ps nicht lieferte, zählen nicht; ein Kreis in der Elternkette hält die Rechnung nicht auf",
+      "system": "darwin",
+      "minimap": [612],
+      "ps": [
+        "  612     1    612 ??   1.4  180000 /Applications/Minimap.app/Contents/MacOS/Minimap",
+        " 7000  7001   7000 ??   -    -       claude --bg-daemon",
+        " 7001  7000   7000 ??   0,5  1000    claude --session 1"
+      ],
+      "expected": { "state": "found", "processes": 2, "cpuPercent": 0.5, "memoryBytes": 1024000 }
+    }
+  ]
+}

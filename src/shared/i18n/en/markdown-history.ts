@@ -1,0 +1,35 @@
+import type { history as de } from '../de/markdown-history'
+export const history: typeof de = {
+  title: 'Local history',
+  name: 'Version name',
+  create: 'Save version',
+  loading: 'Loading history …',
+  empty: 'No local versions yet.',
+  review: 'Last review',
+  handoff: 'Last handoff',
+  automatic: 'Automatic version',
+  before: 'Before restore',
+  named: 'Named version',
+  saved: 'Selected version',
+  current: 'Current text',
+  firstChange: (line) => `First difference on line ${line}.`,
+  identical: 'The texts are identical.',
+  safety:
+    'The current text will be backed up locally before replacement. The usual auto-save setting applies to the restored draft.',
+  restore: 'Restore as draft',
+  remove: 'Delete version',
+  confirm: 'Permanently delete this version?',
+  settings: 'Retention on this device',
+  enabled: 'Back up automatically on save',
+  days: 'Days',
+  perFile: 'Versions per file',
+  mib: 'MiB per folder',
+  retention:
+    'Limits apply to automatic versions in all folders. Applying limits can remove older versions. Named versions and backups made before restoring stay until deleted.',
+  apply: 'Apply limits',
+  unavailable: 'Local history is unavailable.',
+  missing: 'This version is no longer available.',
+  full: 'The automatic backup exceeds the storage limit.',
+  changed: 'The text has changed. Please compare again.',
+  saveFailed: 'File saved. The previous version could not be added to local history.'
+}

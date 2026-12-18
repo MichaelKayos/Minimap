@@ -37,3 +37,91 @@ it('sagt dem Dialog, ob es Befehle der Vorbereitung gibt (worktree-management/06
   expectsSetup.mockResolvedValueOnce(false)
   expect(await route.call(newSession.worktreeForm, {}, { id: 1 } as Page)).not.toHaveProperty('prepares')
 })
+
+it.each(['belegt', 'Umgebung gewechselt', 'Erlaubnis widerrufen'])(
+  'prüft die manuelle Belegung vor dem Terminalstart und gibt sie genau einmal frei (%s)',
+  async (fall) => {
+    let path = '/repo'
+    let allowed = true
+    const dispose = vi.fn()
+    const done = vi.fn()
+    const claimWriter = vi.fn(async () => {
+      if (fall === 'belegt') return { reason: 'busy' }
+      if (fall === 'Umgebung gewechselt') path = '/anderes'
+      if (fall === 'Erlaubnis widerrufen') allowed = false
+      return { value: { dispose } }
+    })
+    const dependencies = {
+      registry: { environmentOf: () => ({ path }) },
+      checkout: { nativeSessions: { claimWriter } },
+      platform: { id: 'linux' },
+      files: { kind: async () => 'folder' },
+      terminalAllowed: () => allowed,
+      terminals: { beginStart: () => done }
+    } as unknown as NewSessionRouteDependencies
+    const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
+    const page = { id: 1, isDestroyed: () => false } as Page
+    const result = await route.call(
+      newSession.start,
+      {
+        requestId: 1,
+        request: { folder: '', name: '', prompt: '', remember: false }
+      },
+      page
+    )
+    expect(claimWriter).toHaveBeenCalledWith('/repo', '/repo', expect.objectContaining({ kind: 'terminal' }))
+    expect(result).toMatchObject({ ok: false, failure: { kind: allowed ? 'busy' : 'invalid-input' } })
+    expect(done).toHaveBeenCalledWith()
+    expect(dispose).toHaveBeenCalledTimes(fall === 'belegt' ? 0 : 1)
+  }
+)
+
+it('löst beim Schnellstart ohne Dialog den verfügbaren Anbieter auf und entfernt ein inkompatibles Claude-Modell', async () => {
+  const startCommand = vi.fn(async (_input: Record<string, unknown>) => ({
+    ok: true as const,
+    value: { file: '/opt/homebrew/bin/agy', args: [], env: {}, startMarker: null }
+  }))
+  const dependencies = {
+    registry: { environmentOf: () => ({ path: '/repo' }) },
+    platform: { id: 'darwin' },
+    files: { kind: async () => 'folder' },
+    appData: {
+      read: () => ({ '/repo': { folder: '', model: 'sonnet' } }),
+      setKey: vi.fn()
+    },
+    settings: { get: () => 'claude' },
+    providersStatus: {
+      status: () => ({
+        providers: [
+          { id: 'claude', state: 'unavailable' },
+          { id: 'gemini', state: 'ready' }
+        ],
+        anyReady: true
+      })
+    },
+    directTerminalFor: (providerId?: string) =>
+      providerId === 'gemini'
+        ? {
+            startCommand,
+            resumeCommand: vi.fn()
+          }
+        : undefined,
+    terminals: { beginStart: () => Object.assign(vi.fn(), { hold: vi.fn() }) },
+    worktrees: {
+      rootsOf: () => [],
+      locationFolderOf: () => undefined,
+      agentWorktreeOf: vi.fn(),
+      reserveShellFolder: async () => ({ dispose: vi.fn() }),
+      reserveWorktreeShell: async () => ({ dispose: vi.fn() })
+    }
+  } as unknown as NewSessionRouteDependencies
+
+  const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
+  const page = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const result = await route.call(newSession.start, { requestId: 2 }, page)
+
+  expect(result).toMatchObject({ ok: true })
+  expect(startCommand).toHaveBeenCalledOnce()
+  expect(startCommand.mock.calls[0]?.[0]).toMatchObject({ providerId: 'gemini' })
+  expect(startCommand.mock.calls[0]?.[0]).not.toHaveProperty('model')
+})

@@ -237,34 +237,61 @@ it('liest nur Freigaberegeln und verweigert umgedeutete oder verwaltete Regeln',
   }
 })
 
-it.skipIf(process.env['MINIMAP_REAL_CLAUDE_TURN'] !== '1')(
-  'Echter CLI-Smoke (Opt-in): eigener Login liefert ein strukturiertes Ergebnis',
-  async () => {
-    const platform = windows ? windowsPlatform : process.platform === 'darwin' ? macPlatform : linuxPlatform
-    const print = platform.printClaude
-    if (!print) throw new Error('Direkter Claude-Start fehlt')
-    const cwd = await mkdtemp(resolve(tmpdir(), 'minimap-claude-turn-'))
-    try {
-      const turns = claudeTurns(print.bind(platform), claudeTurnSettings(platform))
-      const results: TurnEvent[] = []
-      for await (const event of turns.startTurn(
-        {
-          ...input,
-          cwd: absolutePath(cwd),
-          session: { kind: 'new', id: sid(crypto.randomUUID()) },
-          model: undefined,
-          effort: undefined,
-          prompt: 'Gib die strukturierte Antwort no_reply zurück. Verwende kein Werkzeug.',
-          deadline: Date.now() + 30_000
-        },
-        new AbortController().signal
-      )) {
-        results.push(event)
-      }
-      expect(results.at(-1)).toEqual({ kind: 'result', decision: { kind: 'no_reply' } })
-    } finally {
-      await rm(cwd, { force: true, recursive: true })
+it('Echter CLI-Smoke (Opt-in): eigener Login liefert ein strukturiertes Ergebnis', async ({ skip }) => {
+  skip(process.env['MINIMAP_REAL_CLAUDE_TURN'] !== '1', 'nur auf Wunsch: MINIMAP_REAL_CLAUDE_TURN=1 fehlt')
+  const platform = windows ? windowsPlatform : process.platform === 'darwin' ? macPlatform : linuxPlatform
+  const print = platform.printClaude
+  if (!print) throw new Error('Direkter Claude-Start fehlt')
+  const cwd = await mkdtemp(resolve(tmpdir(), 'minimap-claude-turn-'))
+  try {
+    const turns = claudeTurns(print.bind(platform), claudeTurnSettings(platform))
+    const results: TurnEvent[] = []
+    for await (const event of turns.startTurn(
+      {
+        ...input,
+        cwd: absolutePath(cwd),
+        session: { kind: 'new', id: sid(crypto.randomUUID()) },
+        model: undefined,
+        effort: undefined,
+        prompt: 'Gib die strukturierte Antwort no_reply zurück. Verwende kein Werkzeug.',
+        deadline: Date.now() + 30_000
+      },
+      new AbortController().signal
+    )) {
+      results.push(event)
     }
-  },
-  35_000
-)
+    expect(results.at(-1)).toEqual({ kind: 'result', decision: { kind: 'no_reply' } })
+  } finally {
+    await rm(cwd, { force: true, recursive: true })
+  }
+}, 35_000)
+
+describe('Studio-Werkzeug im Turn (design-studio/24)', () => {
+  /** Ein `claude -p`, das nur die Argumente festhält: angemeldet, der Turn endet ohne Ausgabe. */
+  async function turnArgs(extra: Partial<TurnInput>): Promise<readonly string[]> {
+    const calls: (readonly string[])[] = []
+    const print: NonNullable<ClaudeProcess['printClaude']> = async (args, _options, stdout) => {
+      calls.push(args)
+      if (args.includes('auth')) stdout(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }))
+      return { exitCode: 0, stderr: '' }
+    }
+    await events(extra, undefined, claudeTurns(print, policy))
+    return calls[1] ?? []
+  }
+
+  it('ohne Werkzeug: keine MCP-Server des Nutzers und jedes MCP-Werkzeug gesperrt', async () => {
+    const args = await turnArgs({})
+    expect(args).toContain('--strict-mcp-config')
+    expect(args.join(' ')).toContain('--disallowedTools mcp__*')
+    expect(args).not.toContain('--mcp-config')
+  })
+
+  it('mit Werkzeug: nur die Datei des Studios und nur report_result', async () => {
+    const config = absolutePath(resolve('/daten/studio-tool/k.json'))
+    const args = await turnArgs({ studioMcpConfig: config })
+    expect(args.join(' ')).toContain(
+      `--mcp-config ${config} --strict-mcp-config --allowedTools mcp__studio__report_result`
+    )
+    expect(args).not.toContain('--disallowedTools')
+  })
+})

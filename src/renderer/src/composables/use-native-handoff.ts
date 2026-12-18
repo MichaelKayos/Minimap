@@ -1,0 +1,199 @@
+import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
+import { safeParse } from 'valibot'
+import type { NativeSnapshot } from '../../../shared/sessions/native-session'
+import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import {
+  handoffDraft,
+  terminalPrompt,
+  type HandoffRequest,
+  type Destination,
+  type HandoffInfo
+} from '../../../shared/sessions/native-handoff'
+import type { Draft } from '../sessions/native-queue'
+import type { NativeRow } from '../sessions/native-timeline'
+import { useMessages } from './use-i18n'
+import { api } from '../app/api'
+import { useNativeHandoffStore } from '../stores/native-handoff'
+import { providerName } from '../sessions/session-identity'
+import { MAX_PROMPT } from '../../../shared/contract/values'
+
+type Entry = HandoffRequest['files'][number]
+export type HandoffProps = {
+  snapshot: NativeSnapshot
+  draft: Draft
+  rows: NativeRow[]
+  texts: Map<string, string>
+  title: string
+  cwd?: string | undefined
+  disabled: boolean
+  excerpt?: string | undefined
+}
+type Folder = { key: string; path: string; busy: boolean }
+export function useNativeHandoff(props: HandoffProps, close: () => void) {
+  const { sessionId, sequence } = props.snapshot
+  const messages = useMessages()
+  const t = computed(() => messages.value.nativeHandoff)
+  const store = useNativeHandoffStore()
+  const info = shallowRef<HandoffInfo>()
+  const preview = shallowRef<HandoffRequest>()
+  const created = shallowRef<Destination>()
+  const folders = shallowRef<Folder[]>([])
+  const choices = shallowRef<ProviderTarget[]>([])
+  const sourceFiles = shallowRef<Entry[]>([])
+  const text = ref(props.excerpt ?? '')
+  const files = ref<Entry[]>([])
+  const choice = ref('')
+  const folder = ref('')
+  const failure = ref('')
+  const busy = ref(false)
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+  })
+  const key = (item: ProviderTarget) => item.kind + ':' + item.instanceId
+  function label(item: ProviderTarget) {
+    return (
+      providerName(item.instanceId, messages.value.providerSettings) +
+      ' · ' +
+      (item.kind === 'native' ? t.value.newChat : t.value.terminal)
+    )
+  }
+  const target = computed(() => choices.value.find((item) => key(item) === choice.value))
+  const place = computed(() => folders.value.find((item) => item.key === folder.value))
+  const terminal = computed(() => target.value?.kind === 'terminal')
+  const content = computed(() => (terminal.value ? terminalPrompt(text.value, files.value) : text.value))
+  const long = computed(() => content.value.length > (terminal.value ? 30000 : MAX_PROMPT))
+  const stale = computed(() => props.snapshot.sequence !== sequence || sessionId !== props.snapshot.sessionId)
+  const blocked = computed(() => props.disabled || props.snapshot.phase === 'active' || stale.value)
+  const ready = computed(
+    () => !blocked.value && !busy.value && !!target.value && !!place.value && !!text.value.trim() && !long.value
+  )
+  function latest(kind: 'assistant' | 'user') {
+    const row = props.rows.findLast((item) => item.kind === kind)
+    return row && row.kind !== 'event' ? (row.text ?? props.texts.get(row.id)) : undefined
+  }
+  function append(value?: string) {
+    if (!value) return
+    text.value = [text.value, value].filter(Boolean).join('\n\n')
+  }
+  const snippets = computed(() =>
+    [
+      { label: t.value.draft, text: props.draft.text },
+      { label: t.value.ask, text: latest('user') },
+      { label: t.value.latest, text: latest('assistant') }
+    ].filter((item) => !!item.text)
+  )
+  function restore() {
+    const pending = info.value?.pending
+    if (!pending) return
+    const data = pending.request
+    text.value = data.text
+    files.value = [...data.files]
+    choice.value = data.kind + ':' + data.providerId
+    folder.value = folders.value.find((item) => item.path === data.folder.path)?.key ?? ''
+    failure.value = pending.unclear ? t.value.unclear : ''
+  }
+  async function load() {
+    try {
+      const [available, locations, relations] = await Promise.all([
+        api.providers.targets(),
+        api.native.folders(),
+        api.native.transferInfo(sessionId)
+      ])
+      if (disposed) return
+      if ('value' in relations) info.value = relations.value
+      if (info.value?.pending?.unclear) failure.value = t.value.unclear
+      if ('value' in locations) folders.value = locations.value
+      choices.value = available
+      folder.value = folders.value.find((item) => item.path === props.cwd)?.key ?? ''
+      const found = await api.native.files(sessionId)
+      if ('value' in found) sourceFiles.value = found.value
+    } catch {
+      failure.value = t.value.unavailable
+    }
+  }
+  onMounted(() => void load())
+  async function prepare() {
+    if (!ready.value || !place.value || !target.value) return
+    const { instanceId, kind } = target.value
+    const { key, path } = place.value
+    busy.value = true
+    failure.value = ''
+    try {
+      const result = safeParse(handoffDraft, {
+        id: crypto.randomUUID(),
+        sessionId,
+        sequence,
+        kind,
+        providerId: instanceId,
+        folder: { key, path },
+        text: text.value,
+        files: [...files.value],
+        name: (t.value.targetLabel + ' · ' + props.title).slice(0, 1000)
+      })
+      if (!result.success || 'reason' in (await store.remember(result.output))) {
+        failure.value = t.value.failed
+        return
+      }
+      const account = kind === 'native' ? await api.native.connection(instanceId) : undefined
+      if (account && account.state !== 'ready') {
+        failure.value = t.value.missing
+        return
+      }
+      if (!disposed && !blocked.value)
+        preview.value = { ...result.output, ...(account ? { accountId: account.accountId } : {}), confirmed: true }
+    } catch {
+      failure.value = t.value.unavailable
+    } finally {
+      busy.value = false
+    }
+  }
+  async function confirm() {
+    if (!preview.value || blocked.value || busy.value || created.value) return
+    busy.value = true
+    try {
+      const reply = await store.send(preview.value)
+      if ('reason' in reply) {
+        failure.value = reply.reason === 'unclear' ? t.value.unclear : t.value.failed
+        preview.value = undefined
+        return
+      }
+      created.value = reply.value
+      if (!disposed && (await store.open(reply.value))) close()
+    } catch {
+      failure.value = t.value.unclear
+      preview.value = undefined
+    } finally {
+      busy.value = false
+    }
+  }
+  return {
+    info,
+    preview,
+    created,
+    choices,
+    folders,
+    sourceFiles,
+    text,
+    files,
+    choice,
+    folder,
+    target,
+    place,
+    terminal,
+    content,
+    long,
+    stale,
+    ready,
+    blocked,
+    busy,
+    failure,
+    key,
+    label,
+    prepare,
+    confirm,
+    snippets,
+    append,
+    restore
+  }
+}

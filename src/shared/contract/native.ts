@@ -1,0 +1,185 @@
+import { verificationRequest, verificationOutcome } from '../sessions/native-verification'
+import * as v from 'valibot'
+import {
+  nativeAnswer,
+  nativeCapabilities,
+  nativeConnection,
+  nativeInterrupt,
+  nativeSteer,
+  nativeMessage
+} from '../sessions/native-provider'
+import { handoffDraft, handoffFolder, handoffInfo, handoffRequest, destination } from '../sessions/native-handoff'
+import { planAction } from '../sessions/native-plan'
+import { nativeDraftWrite, savedDraft } from '../sessions/native-draft'
+import { runtimeReport } from '../sessions/native-runtime'
+import { nativeReview } from '../sessions/native-review'
+import { previewRequest, previewState } from '../sessions/native-preview'
+import { inventory } from '../sessions/native-inventory'
+import { automationCommand, automationList, automationNotice } from '../sessions/native-automation'
+import { historyQuery, historyPage } from '../sessions/provider-history'
+import { changeQuery, changeRequest, nativeChangesResult } from '../sessions/native-changes'
+import { teamState, teamLaunch, teamEvidence } from '../sessions/native-team'
+import { gitQuery, gitRequest, gitStatus, gitOutcome } from '../sessions/native-git'
+import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
+import {
+  identifier,
+  nativeReason,
+  options,
+  providerId,
+  runId,
+  sequence,
+  nativeSessionId as sessionId
+} from '../sessions/native-values'
+import { sessionList } from './sessions'
+import { name } from './values'
+import { attachments, skillId } from '../sessions/native-context'
+import { filledEntry } from './values'
+import { event, message, none, request } from './define'
+
+function reply<S extends v.GenericSchema>(value: S) {
+  return v.union([v.strictObject({ value }), v.strictObject({ reason: nativeReason })])
+}
+
+// Im gespeicherten Verlauf fehlen flüchtige Messwerte und Zwischenstände der Ausgabe.
+const eventList = (compact: boolean) =>
+  v.pipe(
+    v.array(nativeEvent),
+    v.check((items) =>
+      items.every((item, index) => {
+        const previous = items[index - 1]
+        return (
+          previous === undefined ||
+          (item.sessionId === previous.sessionId &&
+            (compact ? item.sequence > previous.sequence : item.sequence === previous.sequence + 1))
+        )
+      })
+    )
+  )
+const events = eventList(false)
+const history = v.array(
+  v.strictObject({
+    commandId: identifier,
+    prompt: nativeMessage.prompt,
+    references: v.optional(nativeMessage.references),
+    events: eventList(true)
+  })
+)
+export const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
+const current = reply(conversation)
+const accepted = reply(v.literal(true))
+const access = { in: providerId, out: nativeConnection }
+const overview = v.object({ ...sessionList.entries, reason: v.optional(nativeReason) })
+// Der Arbeitsordner, das Konto und die Thread-Bindung kommen aus dem Hauptprozess.
+const draft = v.strictObject({
+  sessionId,
+  commandId: identifier,
+  expectedSequence: v.optional(sequence),
+  options,
+  planAction: v.optional(planAction),
+  planAt: v.optional(sequence),
+  attachments,
+  ...nativeMessage,
+  after: v.optional(v.strictObject({ runId, sequence }))
+})
+
+export type NativeDraft = v.InferOutput<typeof draft>
+
+export const native = {
+  verifyPreview: request('native.verify-preview', { in: verificationRequest, out: reply(verificationOutcome) }),
+  preview: request('native.preview', { in: previewRequest, out: reply(previewState) }),
+  discover: request('native.discover', {
+    in: v.strictObject({ sessionId, query: historyQuery }),
+    out: reply(historyPage),
+    reads: true
+  }),
+  connection: request('native.connection', { ...access, reads: true }),
+  signIn: request('native.sign-in', access),
+  cancelSignIn: request('native.cancel-sign-in', access),
+  signOut: request('native.sign-out', access),
+  runtime: request('native.runtime', { in: providerId, out: reply(runtimeReport), reads: true }),
+  capabilities: request('native.capabilities', { in: providerId, out: reply(nativeCapabilities), reads: true }),
+  overview: request('native.overview', { in: none, out: overview, reads: true }),
+  overviewChanged: event('native.overview-changed', overview),
+  rename: request('native.rename', { in: v.strictObject({ sessionId, name }), out: accepted }),
+  files: request('native.files', { in: sessionId, out: reply(v.array(filledEntry)), reads: true }),
+  inventory: request('native.inventory', { in: sessionId, out: reply(inventory), reads: true }),
+  automations: request('native.automations', { in: sessionId, out: reply(automationList), reads: true }),
+  automation: request('native.automation', { in: automationCommand, out: reply(automationList) }),
+  automationNotice: event('native.automation-notice', automationNotice),
+  skills: request('native.skills', {
+    in: sessionId,
+    out: v.union([
+      v.strictObject({
+        value: v.array(skillId),
+        versions: v.optional(v.array(v.strictObject({ id: skillId, version: identifier })))
+      }),
+      v.strictObject({ reason: nativeReason })
+    ]),
+    reads: true
+  }),
+  list: request('native.list', { in: none, out: reply(v.array(nativeSnapshot)), reads: true }),
+  folders: request('native.folders', {
+    in: none,
+    out: reply(v.array(v.strictObject({ key: identifier, path: v.string(), busy: v.boolean() }))),
+    reads: true
+  }),
+  open: request('native.open', {
+    in: v.union([providerId, v.strictObject({ providerId, folder: identifier })]),
+    out: current
+  }),
+  saveTransfer: request('native.save-transfer', { in: handoffDraft, out: accepted }),
+  transfer: request('native.transfer', { in: handoffRequest, out: reply(destination) }),
+  transferInfo: request('native.transfer-info', { in: sessionId, out: reply(handoffInfo), reads: true }),
+  terminalSource: request('native.terminal-source', { in: identifier, out: reply(destination), reads: true }),
+  fork: request('native.fork', {
+    in: v.strictObject({
+      sessionId,
+      commandId: identifier,
+      sequence,
+      text: nativeMessage.prompt,
+      name,
+      folder: v.optional(handoffFolder)
+    }),
+    out: current
+  }),
+  resume: request('native.resume', { in: sessionId, out: current }),
+  start: request('native.start', { in: draft, out: current }),
+  steer: request('native.steer', { in: nativeSteer, out: accepted }),
+  saveDraft: request('native.save-draft', { in: nativeDraftWrite, out: accepted }),
+  saveHistory: request('native.save-history', { in: sessionId, out: accepted }),
+  interrupt: request('native.interrupt', { in: nativeInterrupt, out: accepted }),
+  answer: request('native.answer', { in: nativeAnswer, out: accepted }),
+  close: request('native.close', { in: sessionId, out: accepted }),
+  deleteHistory: request('native.delete-history', { in: sessionId, out: accepted }),
+  changes: request('native.changes', { in: changeQuery, out: reply(nativeChangesResult), reads: true }),
+  team: request('native.team', { in: sessionId, out: reply(teamState), reads: true }),
+  teamEvidence: request('native.team-evidence', { in: changeQuery, out: reply(teamEvidence), reads: true }),
+  teamLaunch: request('native.team-launch', { in: teamLaunch, out: reply(sessionId) }),
+  changeFile: request('native.change-file', { in: changeRequest, out: accepted }),
+  gitStatus: request('native.git-status', { in: gitQuery, out: reply(gitStatus), reads: true }),
+  gitAction: request('native.git-action', { in: gitRequest, out: reply(gitOutcome) }),
+  review: request('native.review', {
+    in: v.strictObject({ sessionId, sequence }),
+    out: reply(nativeReview),
+    reads: true
+  }),
+  snapshot: request('native.snapshot', {
+    in: sessionId,
+    out: reply(
+      v.strictObject({
+        ...conversation.entries,
+        draft: v.optional(savedDraft),
+        observing: v.exactOptional(v.literal(true))
+      })
+    ),
+    reads: true
+  }),
+  replay: request('native.replay', {
+    in: v.strictObject({ sessionId, after: sequence }),
+    out: reply(v.union([conversation, v.strictObject({ events })])),
+    reads: true
+  }),
+  unsubscribe: message('native.unsubscribe', { in: sessionId, reads: true }),
+  resynced: event('native.resynced', nativeSnapshot, { key: 'sessionId' }),
+  updated: event('native.updated', nativeEvent, { key: 'sessionId' })
+}

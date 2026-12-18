@@ -5,7 +5,7 @@
  * Branch bleibt. Nur `git worktree remove` ohne `--force`. Reine Funktionen;
  * Fälle in `fixtures/git/worktree-remove.json`.
  */
-import type { OfferFacts } from './worktree-cleanup'
+import { offerHeld, type OfferFacts } from './worktree-cleanup'
 import type { WorktreeState } from './worktrees'
 
 /**
@@ -54,15 +54,15 @@ interface RemoveOfferFacts extends OfferFacts {
 
 /**
  * Wie „Worktree entfernen …“ dasteht: `offered` als Eintrag, `blocked`
- * gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals; freie
+ * gesperrt mit dem Wort, warum (sperrende Sessions, offene Terminals, eine fremde Sperre; freie
  * beendet die Rückfrage, Q38), `none` gar nicht, auch nie ohne Branch.
  */
 export function removeOffer(
   state: WorktreeState | null | undefined,
-  { baseCheckedOut, sessions, terminals, detached }: RemoveOfferFacts
+  { baseCheckedOut, detached, ...holds }: RemoveOfferFacts
 ): 'offered' | 'blocked' | 'none' {
   if (detached || !removable(state, baseCheckedOut)) return 'none'
-  return sessions > 0 || terminals > 0 ? 'blocked' : 'offered'
+  return offerHeld(holds) ? 'blocked' : 'offered'
 }
 
 /** Was der Hauptprozess unmittelbar vor dem ersten Schritt feststellt. */

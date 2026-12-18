@@ -1,6 +1,6 @@
 // Globale Namen der Seite, die Rückruffunktionen in `inPage(...)` und `page.evaluate(...)`
 // brauchen. Sie laufen im Fenster, nicht in Node: Die DOM-Typen sind für die .mjs-Dateien
-// unter tests/e2e/ nicht geladen (technik/106), geprüft werden `host` und das Geschirr.
+// unter tests/e2e/ nicht geladen (testing/23), geprüft werden `host` und das Geschirr.
 /** Ungeprüft, wie `any`; so geschrieben, weil die Lint-Regel `no-explicit-any` das Wort verbietet. */
 type Loose = ReturnType<typeof JSON.parse>
 

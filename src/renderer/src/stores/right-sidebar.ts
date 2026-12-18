@@ -1,3 +1,5 @@
+import { useStudioNotesStore } from './studio-notes'
+import { useEnvironmentStore } from './environment'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { SessionId } from '../../../shared/brands'
@@ -6,12 +8,13 @@ import { sessionByAnyId, type Session } from '../../../shared/session'
 import type { SidebarDragItem } from '../explorer/file-drag'
 import type { Content } from '../frame/layout'
 import { followSessionList } from '../frame/sidebar-follow'
-import { canOpen } from '../sessions/session-facts'
+import { openable } from '../sessions/session-facts'
 import { latest } from '../util/latest'
 import { useDrawerStore } from './drawer'
 import { useNewSessionStore } from './new-session'
 import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
+import { useStudioSidebarStore } from './studio-sidebar'
 import { isReadOnly, useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
 
@@ -25,14 +28,25 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   const terminals = useTerminalsStore()
   const shells = useShellsStore()
   const sessions = useSessionsStore()
+  const studioSidebar = useStudioSidebarStore()
+  /** Was der Nutzer hineingelegt hat; solange sie dem Tab des Studios folgt, gilt das nicht. */
   const selection = shallowRef<SidebarContent>()
   const starting = ref(false)
   const nextMove = latest()
 
-  const sessionId = computed(() => (selection.value?.kind === 'session' ? selection.value.id : undefined))
-  const shellId = computed(() => (selection.value?.kind === 'shell' ? selection.value.shell : undefined))
+  /** Was die Leiste zeigt: die Session des aktiven Tabs im Studio (design-studio/16) oder die Wahl des Nutzers. */
+  const current = computed<SidebarContent | undefined>(() => {
+    const followed = studioSidebar.state
+    if (followed.kind === 'off') return selection.value
+    if (followed.kind !== 'show') return undefined
+    return { kind: 'session', id: followed.session.id, reading: isReadOnly(followed.session) }
+  })
+  /** Die Leiste folgt gerade dem Tab des Studios, statt von Hand belegt zu sein. */
+  const followsTab = computed(() => studioSidebar.state.kind !== 'off')
+  const sessionId = computed(() => (current.value?.kind === 'session' ? current.value.id : undefined))
+  const shellId = computed(() => (current.value?.kind === 'shell' ? current.value.shell : undefined))
   const terminalId = computed(() => {
-    const item = selection.value
+    const item = current.value
     return item?.kind === 'session' && !item.reading && terminals.openIds.includes(item.id) ? item.id : undefined
   })
 
@@ -42,7 +56,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     view.retainedPanes.find(({ content }) => content?.kind === 'shell' && content.shell === id)
 
   const canMoveSession = (session: Session): boolean =>
-    (canOpen(session) || terminals.openIds.includes(session.id)) && !sessionPane(session.id)?.locked
+    openable(session, terminals.openIds) && !sessionPane(session.id)?.locked
   const canMoveShell = (id: string): boolean => !!shells.byId(id) && !shellPane(id)?.locked
   const isHere = (session: Session): boolean => isReadOnly(session) || terminals.openIds.includes(session.id)
   const knownSession = (id: SessionId) => sessions.sessions?.find((session) => session.id === id)
@@ -67,12 +81,25 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     if (session) void showSession(session)
   }
 
+  /** Von Hand belegt: Die Leiste folgt dem Tab erst beim nächsten Wechsel wieder, mit dem, was sie gerade zeigt. */
+  function takeOver(): void {
+    if (studioSidebar.state.kind === 'off') return
+    selection.value = current.value
+    studioSidebar.stop()
+  }
+
+  function showDocked() {
+    drawer.revealRight()
+    const notes = useStudioNotesStore()
+    if (notes.inSidebar) notes.sidebarTab = 'chat'
+  }
   function moveSession(session: Session): void {
     if (!canMoveSession(session)) return
+    takeOver()
     const pane = sessionPane(session.id)
     if (pane) void view.navigate({ type: 'move-to-sidebar', pane: pane.id })
     selection.value = terminals.contentFor(session)
-    drawer.revealRight()
+    showDocked()
   }
 
   async function showSession(session: Session): Promise<void> {
@@ -87,26 +114,33 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   function showShell(id: string): void {
     if (!canMoveShell(id)) return
     nextMove()
+    takeOver()
     const pane = shellPane(id)
     if (pane) void view.navigate({ type: 'move-to-sidebar', pane: pane.id })
     selection.value = { kind: 'shell', shell: id }
-    drawer.revealRight()
+    showDocked()
   }
 
-  /** Wie jedes „Neues Terminal“: in der Ansicht eines Worktrees in ihm (worktree-management/22). */
+  function createChatShell(cwd?: string): void {
+    const root = useEnvironmentStore().environment?.path
+    if (!root) return
+    showShell(shells.create(cwd && cwd !== root ? { worktree: cwd } : undefined))
+  }
+
   function createShell(): void {
     showShell(shells.create(shells.startHere()))
   }
 
   async function createSession(): Promise<void> {
     if (starting.value) return
-    const current = nextMove()
+    const latestMove = nextMove()
+    takeOver()
     starting.value = true
     try {
       await useNewSessionStore().startForSidebar((id: SessionId, confirmed) => {
-        if (!current()) return
+        if (!latestMove()) return
         selection.value = { kind: 'session', id, reading: false }
-        if (confirmed) drawer.revealRight()
+        if (confirmed) showDocked()
       })
     } finally {
       starting.value = false
@@ -124,12 +158,13 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   }
 
   async function toWorkspace(target?: WorkspaceDestination): Promise<boolean> {
+    takeOver()
     const item = selection.value
     if (!item) return false
-    const current = nextMove()
+    const latestMove = nextMove()
     const content = item.kind === 'session' ? { ...item, reading: !terminalId.value } : item
-    const moved = await placeInWorkspace(content, target, () => current() && selection.value === item)
-    if (moved && current()) drawer.closeRightDrawer()
+    const moved = await placeInWorkspace(content, target, () => latestMove() && selection.value === item)
+    if (moved && latestMove()) drawer.closeRightDrawer()
     return moved
   }
 
@@ -141,8 +176,16 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   /** Löst den Inhalt von der Seitenleiste; sein Terminal bleibt in der Umgebung. */
   function clear(): void {
     nextMove()
+    takeOver()
     selection.value = undefined
   }
+
+  // Ein Tabwechsel im Studio bricht ein laufendes Verschieben ab. Was der Nutzer
+  // hineingelegt hatte, bleibt gemerkt und steht außerhalb des Studios wieder da.
+  watch(
+    () => studioSidebar.switches,
+    () => nextMove()
+  )
 
   // Wer den Inhalt im Arbeitsbereich öffnet (auch über den Verlauf), holt ihn aus der Seitenleiste.
   view.onNavigated(() => {
@@ -167,6 +210,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   )
 
   return {
+    followsTab,
     sessionId,
     shellId,
     terminalId,
@@ -182,6 +226,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     clear,
     starting,
     createSession,
+    createChatShell,
     createShell
   }
 })

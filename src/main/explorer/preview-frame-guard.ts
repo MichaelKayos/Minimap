@@ -16,7 +16,7 @@ import { LINK_GUARD_SCRIPT } from './preview-frame-links'
 import type { PreviewTickets } from './preview-tickets'
 
 /** Eine Seite, deren Rahmen der Wächter bewacht. `WebContents` erfüllt das ohne Hülle. */
-export type FramedPage = Pick<CreatedPage, 'isDestroyed' | 'send' | 'on'>
+export type FramedPage = Pick<CreatedPage, 'id' | 'isDestroyed' | 'send' | 'on'>
 
 /** Die Hülle der App, soweit der Wächter sie braucht: `on` gibt den Abbau des Zuhörers zurück. */
 interface FramedApp extends Pick<AppShell, 'frameOf'> {
@@ -28,11 +28,13 @@ interface FrameGuardParts {
   tickets: Pick<PreviewTickets, 'targetOf' | 'isCurrent'>
   log: Pick<Logger, 'error'>
   now?: () => number
+  /** Gäste des Studios haben keine Vorschau; ihre Rahmen regelt ihre Quellpolicy (S9). */
+  isGuest?: (page: FramedPage) => boolean
 }
 
 /**
  * Bewacht die Rahmen jeder Seite, sobald sie entsteht, wie `guardEveryPage` die
- * Seite selbst (`page/page-guards.ts`, technik/182).
+ * Seite selbst (`page/page-guards.ts`, security/07).
  */
 export function guardPreviewFrames(app: FramedApp, parts: FrameGuardParts): Disposable {
   return app.on('web-contents-created', (_event, page) => guardFramesOf(page, app, parts))
@@ -50,10 +52,10 @@ export function guardPreviewFrames(app: FramedApp, parts: FrameGuardParts): Disp
 function guardFramesOf(
   page: FramedPage,
   { frameOf }: Pick<AppShell, 'frameOf'>,
-  { tickets, log, now = Date.now }: FrameGuardParts
+  { tickets, log, now = Date.now, isGuest = () => false }: FrameGuardParts
 ): void {
   page.on('did-frame-finish-load', (_event, isMainFrame, frameProcessId, frameRoutingId) => {
-    if (isMainFrame) return
+    if (isMainFrame || isGuest(page)) return
     const frame = frameOf(frameProcessId, frameRoutingId)
     if (!frame || !tickets.targetOf(frame.url)) return
     frame.executeJavaScript(LINK_GUARD_SCRIPT).then(
@@ -63,7 +65,7 @@ function guardFramesOf(
   })
   const limit = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   page.on('will-frame-navigate', (event) => {
-    if (event.isMainFrame) return
+    if (event.isMainFrame || isGuest(page)) return
     const decision = frameNavigation(event.url, tickets.isCurrent)
     if (decision.action === 'allow') return
     event.preventDefault()

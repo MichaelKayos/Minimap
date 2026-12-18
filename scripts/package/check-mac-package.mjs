@@ -1,4 +1,4 @@
-// Prüft die App für Apple Silicon nach build:mac (technik/45 und 184), dazu
+// Prüft die App für Apple Silicon nach build:mac (infrastructure/11 und security/08), dazu
 // ripgrep außerhalb des asar-Archivs, das auf einem Mac mit `--version` startet (suche/06).
 // node scripts/package/check-mac-package.mjs [Pfad zu Minimap.app]
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'

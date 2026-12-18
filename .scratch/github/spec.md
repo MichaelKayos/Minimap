@@ -33,4 +33,4 @@ Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht ver
 
 - Pakete über GitHub Releases verteilen: [release/02](../release/issues/02-pakete-veroeffentlichen.md).
 - Issue-Vorlagen unter `.github/ISSUE_TEMPLATE/`: [release/06](../release/issues/06-fehler-melden.md).
-- Die CI dieses Repositorys: Bereich [Technik](../technik/spec.md).
+- Die CI dieses Repositorys: Bereich [Technik](../architecture/spec.md).

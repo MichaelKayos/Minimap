@@ -138,9 +138,6 @@ export const board: Pick<
     label: 'Tickets by state'
   },
   board: {
-    back: 'Feature Backlog',
-    backTitle: 'Back to the Feature Backlog',
-    backToEpic: (title) => `Back to epic "${title}"`,
     newTicket: 'New ticket',
     newBug: 'New bug',
     search: 'Search tickets',

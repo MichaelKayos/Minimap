@@ -1,0 +1,87 @@
+.markdown-view[data-profile='file'] > .markdown-table {
+  max-width: 100%;
+  min-width: 0;
+}
+.table-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font: var(--text-s)/1.4 var(--sans);
+  overflow: auto;
+  padding: 4px 2px;
+  white-space: nowrap;
+  user-select: none;
+}
+.table-tools .button,
+.table-tools select {
+  flex: none;
+  font: inherit;
+  min-height: 28px;
+  padding: 3px 6px;
+}
+.table-hint {
+  color: var(--muted);
+}
+.table-feedback:not(:empty) {
+  position: sticky;
+  right: 2px;
+  color: var(--text);
+  background: var(--surface);
+  padding: 4px;
+}
+.markdown-table table,
+.table-dialog table {
+  max-height: 58vh;
+  overscroll-behavior: contain;
+}
+:is(.markdown-table, .table-dialog) th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  cursor: pointer;
+  background: var(--surface);
+  white-space: nowrap;
+}
+:is(.markdown-table, .table-dialog) th::after {
+  content: '↕';
+  display: inline-block;
+  width: 1em;
+  padding-left: 4px;
+}
+:is(.markdown-table, .table-dialog) th[aria-sort='ascending']::after {
+  content: '↑';
+}
+:is(.markdown-table, .table-dialog) th[aria-sort='descending']::after {
+  content: '↓';
+}
+:is(.markdown-table, .table-dialog) tr:focus-within,
+:is(.markdown-table, .table-dialog) tr:has([data-selected]) {
+  background: var(--selected);
+}
+:is(.markdown-table, .table-dialog) :is(td, th):focus-visible,
+:is(.markdown-table, .table-dialog) td[data-selected] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.table-dialog {
+  width: min(95vw, 1500px);
+  max-width: 95vw;
+  max-height: 94vh;
+}
+.table-dialog table {
+  display: block;
+  max-height: 78vh;
+  overflow: auto;
+  border-collapse: collapse;
+  font: var(--text-m)/1.6 var(--sans);
+}
+.table-dialog :is(td, th) {
+  padding: 6px 12px;
+  min-width: 8ch;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.table-dialog tr:hover {
+  background: var(--hover);
+}

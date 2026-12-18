@@ -1,4 +1,4 @@
-// Esc schließt nur das oberste Overlay (technik/137): für jede Paarung aus Dialog,
+// Esc schließt nur das oberste Overlay (user-interface/03): für jede Paarung aus Dialog,
 // Menü und Suche, über der Leseansicht. Echte Komponenten im selben Dokument und
 // mit derselben Pinia; Esc wie im Browser: `keydown` am Fokus, steigt bis zum
 // Fenster, und ist es nicht behandelt, `cancel` am obersten `<dialog>`.
@@ -88,7 +88,7 @@ function pressEscape(target: Element): void {
   if (!event.defaultPrevented && dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
 }
 
-describe('Esc schließt nur das oberste Overlay (technik/137)', () => {
+describe('Esc schließt nur das oberste Overlay (user-interface/03)', () => {
   it('ohne Overlay verlässt Esc die Leseansicht', async () => {
     const reading = mountLayer('Leseansicht')
     await flushPromises()

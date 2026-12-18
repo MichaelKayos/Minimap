@@ -54,6 +54,14 @@ export function referenceLabel(reference: InboxReference): string {
   return reference.path
 }
 
+/** Die Zeit einer Nachricht, kurz: heute die Uhrzeit, sonst das Datum. Liste der Inbox und Seitenleiste. */
+export function shortTime(timestamp: string, locale: string, now = new Date()): string {
+  const date = new Date(timestamp)
+  const options: Intl.DateTimeFormatOptions =
+    date.toDateString() === now.toDateString() ? { timeStyle: 'short' } : { dateStyle: 'short' }
+  return new Intl.DateTimeFormat(locale, options).format(date)
+}
+
 export function isIncoming(message: InboxMessage): boolean {
   return message.from !== INBOX_OWNER && message.to.includes(INBOX_OWNER)
 }

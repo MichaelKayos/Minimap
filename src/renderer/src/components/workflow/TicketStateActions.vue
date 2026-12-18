@@ -16,6 +16,7 @@ import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { startArrowClass } from '../../workflow/ticket-state'
 import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -40,7 +41,7 @@ const id = computed(() => `#${props.ticket.number}`)
 const entry = computed(() => ticketEntry(props.ticket))
 /** Die Vorlage des Starts, wenn es einen gibt. */
 const template = computed(() => (props.canStart ? workflowTemplates.defaultTemplate(entry.value) : undefined))
-const arrowClass = computed(() => (props.accent ? 'state-button accent' : 'state-button'))
+const arrowClass = computed(() => startArrowClass(props.accent))
 /** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const startTitle = computed(() => {

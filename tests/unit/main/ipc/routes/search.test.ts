@@ -18,7 +18,7 @@ function route() {
   const scopeOf = vi.fn() as unknown as ScopeOf
   const log = { error: vi.fn() }
   const files = {} as EnvironmentFiles
-  const searches: FileSearch = { startFileSearch: vi.fn(), stopFileSearch: vi.fn() }
+  const searches: FileSearch = { markdownOf: vi.fn(), startFileSearch: vi.fn(), stopFileSearch: vi.fn() }
   const texts: TextSearches = { startTextSearch: vi.fn(), stopTextSearch: vi.fn() }
   const harness = routeHarness<Page>((router) => routeSearch(router, files, registry, scopeOf, log, searches, texts))
   return { harness, texts, scopeOf, log }

@@ -13,6 +13,7 @@ import { MAX_STORED_PANES, type StoredLayout } from '@src/shared/contract/stored
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
 import { sid } from '@tests/fakes/session-id'
+import { tid } from '@tests/fakes/terminal-id'
 
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
@@ -75,7 +76,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       active: 0
     }
     fakeApi().app.layout.mockResolvedValue({ layout: withShells, missing: [] })
-    fakeApi().answer(shell.kept, () => [{ shellId: '2', shell: 'zsh', folder: '/u', ended: false }])
+    fakeApi().answer(shell.kept, () => [{ shellId: '2', terminalId: tid(2), shell: 'zsh', folder: '/u', ended: false }])
     useSessionsStore().sessions = []
     const view = useViewStore()
     void useLayoutMemoryStore().follow()
@@ -298,4 +299,42 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledTimes(1)
   })
+})
+it('wartet bei schneller nativer Übersicht mit dem Wiederherstellen auf die Terminal-Liste', async () => {
+  const api = fakeApi()
+  const agent = session({ id: 'aa34714f-80e9-4cec-9f7b-8c5c6e48b71e', kind: 'native', location: 'app', status: 'free' })
+  const terminal = session({ id: 'a', location: 'background' })
+  const layout: StoredLayout = {
+    root: {
+      kind: 'split',
+      direction: 'row',
+      shares: [50, 50],
+      children: [
+        { kind: 'pane', content: { kind: 'session', id: agent.id, reading: true } },
+        { kind: 'pane', content: { kind: 'session', id: terminal.id, reading: false } }
+      ]
+    },
+    active: 0
+  }
+  api.app.layout.mockResolvedValue({ layout, missing: [] })
+  api.native.overview.mockResolvedValue({ revision: 1, sessions: [agent] })
+  let finish!: () => void
+  api.sessions.list.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () => resolve({ revision: 1, sessions: [terminal] })
+    })
+  )
+  const store = useSessionsStore()
+  const view = useViewStore()
+  store.follow()
+  const restored = useLayoutMemoryStore().follow()
+  await flushPromises()
+  expect(store.sessions).toEqual([agent])
+  expect(view.parked).toBeUndefined()
+  finish()
+  await restored
+  expect(view.arrangementPanes.map((pane) => pane.content)).toEqual([
+    { kind: 'session', id: agent.id, reading: true },
+    { kind: 'session', id: terminal.id, reading: false }
+  ])
 })

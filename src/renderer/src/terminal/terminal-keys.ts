@@ -1,5 +1,5 @@
 import type { HostInfo } from '../../../shared/host'
-import { menuLettersWithCtrlShift } from '../../../shared/app-menu-commands'
+import { menuFunctionKeys, menuLettersWithCtrlShift } from '../../../shared/app-menu-commands'
 
 /** Was der Handler von einem Tastendruck wissen muss. */
 export interface KeyInput {
@@ -53,6 +53,8 @@ const PASS: TerminalAction = { kind: 'pass' }
 
 /** Strg+Umschalt+Buchstabe für das Menü. Strg+Buchstabe allein bleibt bei `claude`. */
 const MENU_LETTERS = menuLettersWithCtrlShift('win32')
+/** Funktionstasten des Menüs (F1: die Übersicht der Tastenkürzel); xterm.js schickte sonst eine Escape-Folge. */
+const MENU_FUNCTION_KEYS = menuFunctionKeys('win32')
 
 /**
  * Umschalt+Enter: eine neue Zeile in der Eingabe, ohne abzuschicken. Mit
@@ -79,6 +81,7 @@ const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
 export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
   if (event.type === 'keydown' && switchesPane(event)) return { kind: 'menu' }
   if (event.type !== 'keydown' || untouched(event)) return PASS
+  if (isMenuFunctionKey(event)) return { kind: 'menu' }
   if (event.ctrlKey && !event.altKey) return ctrlActionOf(event, hasSelection)
   if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
     return { kind: 'send', data: NEW_LINE }
@@ -100,6 +103,11 @@ function switchesPane(event: KeyInput): boolean {
     !event.isComposing &&
     event.key.startsWith('Arrow')
   )
+}
+
+/** Eine Funktionstaste des Menüs ohne Zusatztaste; mit Zusatztaste bleibt sie bei `claude`. */
+function isMenuFunctionKey(event: KeyInput): boolean {
+  return MENU_FUNCTION_KEYS.has(event.key) && !event.ctrlKey && !event.altKey && !event.shiftKey
 }
 
 /** Eingabe-Editor, Akzent-Taste, AltGr und Cmd bleiben bei xterm.js. */
@@ -153,13 +161,30 @@ export interface TerminalKeys {
 }
 
 /**
+ * In der reinen Shell bleiben die Funktionstasten des Menüs bei der Shell: F1 ist
+ * dort ihre Hilfe (PowerShell). Die Übersicht öffnen dort Menü und `?` außerhalb.
+ */
+function shellKeyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
+  return isMenuFunctionKey(event) ? PASS : keyActionOf(event, hasSelection)
+}
+
+/**
  * Unter Windows und Linux, wo die Kürzel der App Strg tragen. Unter macOS trägt
  * Cmd+V `metaKey`, das xterm.js nicht anfasst, und alles bleibt wie es ist,
- * auch das Ziehen aus dem Finder.
+ * auch das Ziehen aus dem Finder. `shell`: das Terminal einer reinen Shell
+ * (`ShellTerminal.vue`), sonst das einer Claude-Session.
  */
-export function terminalKeysFor(host: Pick<HostInfo, 'id'>): TerminalKeys | undefined {
+export function terminalKeysFor(
+  host: Pick<HostInfo, 'id'>,
+  terminal: 'session' | 'shell' = 'session'
+): TerminalKeys | undefined {
   if (host.id === 'darwin') return undefined
-  return { pasteImage: PASTE_IMAGE[host.id], keyActionOf, mouseActionOf, droppedPathsText }
+  return {
+    pasteImage: PASTE_IMAGE[host.id],
+    keyActionOf: terminal === 'shell' ? shellKeyActionOf : keyActionOf,
+    mouseActionOf,
+    droppedPathsText
+  }
 }
 
 /** Das Terminal ist bedienbar: im Vollbild und mit laufendem attach. */

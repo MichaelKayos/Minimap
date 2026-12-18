@@ -54,18 +54,16 @@ describe('resolveFolder', () => {
   })
 
   // Unter Linux sind NFC und NFD zwei Ordner. macOS legt den zweiten gar nicht erst an.
-  it.runIf(process.platform === 'linux')(
-    'lehnt einen Verweis auf den Nachbarn mit anderer Normalisierung ab (Linux)',
-    async () => {
-      const nfc = absolutePath(join(root, 'café'))
-      const nfd = absolutePath(join(root, 'café'))
-      await mkdir(nfc)
-      await mkdir(nfd)
-      await symlink(nfd, join(nfc, 'sibling'), 'dir')
-      await symlink(nfc, join(nfd, 'sibling'), 'dir')
+  it('lehnt einen Verweis auf den Nachbarn mit anderer Normalisierung ab (Linux)', async ({ skip }) => {
+    skip(process.platform !== 'linux', 'nur unter Linux: NFC und NFD sind nur dort zwei Ordner')
+    const nfc = absolutePath(join(root, 'café'))
+    const nfd = absolutePath(join(root, 'café'))
+    await mkdir(nfc)
+    await mkdir(nfd)
+    await symlink(nfd, join(nfc, 'sibling'), 'dir')
+    await symlink(nfc, join(nfd, 'sibling'), 'dir')
 
-      expect(await resolveFolder(environmentFiles, nfc, 'sibling')).toBeUndefined()
-      expect(await resolveFolder(environmentFiles, nfd, 'sibling')).toBeUndefined()
-    }
-  )
+    expect(await resolveFolder(environmentFiles, nfc, 'sibling')).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, nfd, 'sibling')).toBeUndefined()
+  })
 })

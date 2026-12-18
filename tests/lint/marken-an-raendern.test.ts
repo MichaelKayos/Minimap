@@ -1,4 +1,4 @@
-// Marken für Pfade nur an den Rändern (technik/187): `entryPath()` und `absolutePath()` aus einem `string` meldet
+// Marken für Pfade nur an den Rändern (architecture/103): `entryPath()` und `absolutePath()` aus einem `string` meldet
 // ESLint (`brandFromString` in eslint.config.js) überall außer in den Adaptern, beim Öffnen der Umgebung, bei den
 // Ordnern der App und in `shared/brands.ts`. `childEntry` gilt überall. Jeder Fall prüft den Text, als stünde er in
 // der genannten Datei.

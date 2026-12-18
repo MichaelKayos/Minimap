@@ -1,11 +1,14 @@
 import * as v from 'valibot'
 import { agentSymbols, type InboxMark } from '../../../shared/agent-inbox/view-memory'
 import { profileIdSchema, type AgentProfile, type InboxDiagnostic } from '../../../shared/agent-inbox/model'
+import type { InboxGrant } from '../../../shared/agent-inbox/access'
+import { presetRights, profilePresets, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
 import {
   inboxProfileEfforts,
   inboxProfileId,
   inboxProfileModels,
-  type InboxProfileFields
+  type InboxProfileFields,
+  type InboxProfileWrite
 } from '../../../shared/agent-inbox/profile-edit'
 import { modelAliases, models } from '../../../shared/new-session'
 import { FILE_REASONS, fileReasonText } from '../../../shared/file-problem'
@@ -15,7 +18,7 @@ const fileReason = v.picklist(FILE_REASONS)
 
 export type ProfileDialog = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; id: string; version: string }
 
-export function modelChoice(value: string | undefined): InboxProfileFields['model'] {
+export function modelChoice(value: string | undefined): (typeof inboxProfileModels)[number] {
   return (
     inboxProfileModels.find((model) => model === value) ??
     models.find((model) => modelAliases[model].model === value) ??
@@ -43,7 +46,7 @@ export function editableProfile(profile?: AgentProfile, repairId?: string): Inbo
     name: profile.name,
     description: profile.description ?? '',
     body: profile.body ?? '',
-    model: modelChoice(profile.model),
+    model: profile.provider === 'gemini' ? (profile.model ?? 'default') : modelChoice(profile.model),
     effort: inboxProfileEfforts.find((e) => e === profile.effort) ?? 'default',
     template: profile.template,
     activation: profile.activation,
@@ -96,4 +99,58 @@ export function displayState(
   if (paused) return 'paused'
   if (offline) return 'offline'
   return agent.activation === 'manual' ? 'manual' : 'available'
+}
+
+/** Felder für einen Agenten, den ein externes Postfach angefragt hat: aus, nur an den Menschen. */
+export function requestedFields(requested: NonNullable<InboxGrant['requested']>): InboxProfileFields {
+  return {
+    ...editableProfile(),
+    name: requested.name,
+    provider: 'mailbox',
+    activation: 'disabled',
+    capabilities: requested.capabilities ?? [],
+    allowedTargets: ['human:owner']
+  }
+}
+
+/**
+ * Die Felder nach „Weiter“ (infrastructure/27, aus `use-inbox-profile-editor.ts`): Eine Vorlage (`role`)
+ * setzt Name (falls leer), Beschreibung, Anweisung, Fähigkeiten und Rechte; ein externes Postfach
+ * bleibt aus, liest nur und hat keine Anweisung. Ohne Name und Vorlage geht es nicht weiter.
+ */
+export function preparedFields(
+  fields: InboxProfileFields,
+  role: ProfilePreset | '',
+  presets: Messages['inboxProfile']['presets']
+): InboxProfileFields | undefined {
+  const name = fields.name.trim()
+  if (!name && !role) return undefined
+  let next = { ...fields }
+  if (role) {
+    const [label, prompt] = presets[role]
+    next = {
+      ...next,
+      name: name || label || role,
+      description: label ?? '',
+      body: prompt ?? '',
+      capabilities: [...profilePresets[role]],
+      capabilityProfile: presetRights(role)
+    }
+  }
+  if (next.provider === 'mailbox') next = { ...next, activation: 'disabled', capabilityProfile: 'read-only', body: '' }
+  return next
+}
+
+/**
+ * Was „Speichern“ oder die Vorschau an den Hauptprozess gibt: anlegen oder ändern mit Kopien der
+ * Felder, für ein angefragtes Postfach unter dessen Kennung (`requestedActor` ohne `agent:`).
+ * Nichts in der Liste oder ohne Namen.
+ */
+export function profileCommand(
+  dialog: ProfileDialog,
+  fields: InboxProfileFields,
+  requestedActor: string | undefined
+): InboxProfileWrite | undefined {
+  if (dialog.kind === 'list' || !fields.name.trim()) return undefined
+  return { ...dialog, ...(requestedActor ? { id: requestedActor.slice(6) } : {}), fields: { ...fields } }
 }

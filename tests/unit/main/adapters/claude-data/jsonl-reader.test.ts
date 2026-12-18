@@ -270,3 +270,37 @@ describe('Job einer Session im Hintergrund', () => {
     ).toBeUndefined()
   })
 })
+
+describe('Abbruch des letzten Zugs (N11)', () => {
+  const interrupted = (...entries: string[]): boolean | undefined =>
+    summarizeTranscript(transcript(...entries)).lastTurnInterrupted
+  const forToolUse = lines.interrupted.replace(
+    '[Request interrupted by user]',
+    '[Request interrupted by user for tool use]'
+  )
+
+  it('endet mit der Marke des Abbruchs, auch nach Zeilen ohne Gespräch', () => {
+    expect(interrupted(lines.userString, lines.assistantText, lines.interrupted)).toBe(true)
+    expect(interrupted(lines.userString, lines.assistantToolUse, lines.userToolResult, forToolUse)).toBe(true)
+    expect(interrupted(lines.userString, lines.interrupted, lines.systemLine, lines.customTitle)).toBe(true)
+  })
+
+  it('ein Werkzeug-Ergebnis nach der Marke ändert nichts', () => {
+    expect(interrupted(lines.userString, lines.interrupted, lines.userToolResult)).toBe(true)
+  })
+
+  it('nicht: danach eine neue Eingabe oder eine Antwort', () => {
+    expect(interrupted(lines.interrupted, lines.userString)).toBeUndefined()
+    expect(interrupted(lines.interrupted, lines.userString, lines.assistantText)).toBeUndefined()
+  })
+
+  it('nicht: ein Lauf, der mit einer Antwort oder einem Werkzeug-Aufruf endet', () => {
+    expect(interrupted(lines.userString, lines.assistantText)).toBeUndefined()
+    expect(interrupted(lines.userString, lines.assistantToolUse, lines.userToolResult)).toBeUndefined()
+  })
+
+  it('nicht: „No response requested.“', () => {
+    const noResponse = lines.interrupted.replace('[Request interrupted by user]', 'No response requested.')
+    expect(interrupted(lines.userString, noResponse)).toBeUndefined()
+  })
+})

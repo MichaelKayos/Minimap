@@ -1,0 +1,37 @@
+/* Fiktives Kundenportal für den Anker-Korpus (SP-03). Gehört nicht zur App. */
+* { box-sizing: border-box; }
+body { margin: 0; color: #1d2733; background: #f6f7f9; font: 15px/1.45 system-ui, sans-serif; }
+.kp-top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #dfe3e8; }
+.kp-brand { font-weight: 700; color: #1b4d89; }
+.kp-nav { display: flex; gap: 14px; font-size: 14px; }
+.kp-nav a { color: #5a6675; text-decoration: none; }
+.kp-nav a[aria-current] { color: #1d2733; font-weight: 600; }
+.kp-main { padding: 24px; max-width: 1100px; }
+.kp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { margin: 0; font-size: 26px; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+.kp-btn { padding: 8px 14px; color: #fff; background: #1b4d89; border: 0; border-radius: 6px; font: 600 14px system-ui; cursor: pointer; text-decoration: none; }
+.kp-btn.ghost { color: #1b4d89; background: #fff; border: 1px solid #b9c6d6; }
+.kp-filters { display: flex; gap: 8px; margin-bottom: 8px; }
+.kp-input, .kp-select { padding: 8px 10px; color: #1d2733; background: #fff; border: 1px solid #c8d0da; border-radius: 6px; font: 14px system-ui; }
+.kp-filters .kp-input { flex: 1; min-width: 160px; }
+.kp-count { margin: 0 0 8px; color: #5a6675; font-size: 13px; }
+.kp-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe3e8; }
+.kp-table th, .kp-table td { padding: 10px 12px; border-bottom: 1px solid #edf0f3; text-align: left; font-size: 14px; }
+.kp-table th { color: #5a6675; font-weight: 600; }
+.kp-pill { padding: 2px 8px; color: #23613f; background: #e3f3ea; border-radius: 999px; font-size: 13px; }
+.kp-pill.lead { color: #7a4b0c; background: #fdf0dc; }
+.kp-link { color: #1b4d89; }
+.kp-pager { display: flex; align-items: center; gap: 12px; margin: 12px 0 24px; font-size: 14px; }
+.kp-panel { max-width: 460px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+.kp-form { display: grid; gap: 8px; }
+.kp-form label { font-size: 14px; }
+.kp-actions { display: flex; gap: 8px; margin-top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 600px) {
+  .kp-top .kp-nav { display: none; }
+  .kp-main { padding: 14px 16px; }
+  h1 { font-size: 22px; }
+  .kp-filters { flex-wrap: wrap; }
+  .kp-table th:nth-child(3), .kp-table td:nth-child(3) { display: none; }
+}

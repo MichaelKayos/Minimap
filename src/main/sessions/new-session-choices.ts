@@ -1,7 +1,8 @@
 /** Merkt sich in einer JSON-Datei je Umgebung die Wahl aus dem Dialog. */
 import type { AbsolutePath } from '../../shared/brands'
 import * as v from 'valibot'
-import { efforts, models, permissionModes, type NewSessionChoices } from '../../shared/new-session'
+import { agentProviderIdSchema, geminiModeSchema } from '../../shared/agent-provider'
+import { efforts, permissionModes, sessionModelSchema, type NewSessionChoices } from '../../shared/new-session'
 import { resolveFolder } from '../environment'
 import { asObject, isRecord } from '../../shared/util/as-object'
 import { orUndefined } from '../../shared/util/lenient'
@@ -13,9 +14,11 @@ const readAll = (data: AppData): Record<string, unknown> => asObject(data.read(A
 
 const choicesSchema = v.object({
   folder: v.optional(v.fallback(v.string(), ''), ''),
-  model: orUndefined(v.picklist(models)),
+  providerId: orUndefined(agentProviderIdSchema),
+  model: orUndefined(sessionModelSchema),
   effort: orUndefined(v.picklist(efforts)),
-  permissionMode: orUndefined(v.picklist(permissionModes))
+  permissionMode: orUndefined(v.picklist(permissionModes)),
+  mode: orUndefined(geminiModeSchema)
 })
 
 /** Übernimmt nur, was der Dialog auch anbietet. */

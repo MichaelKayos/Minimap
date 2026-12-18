@@ -3,7 +3,7 @@ import { contract } from '../../src/shared/contract'
 import { remoteFailure } from '../../src/shared/failure'
 import { createFakeApi } from './fake-api'
 
-describe('FakeApi.answer (technik/171)', () => {
+describe('FakeApi.answer (testing/29)', () => {
   it('beantwortet eine Anfrage über den Vertrag; die Funktion der API zählt den Aufruf', async () => {
     const api = createFakeApi()
     api.answer(contract.app.environment, () => ({ name: 'Polarstern', path: '/p/Polarstern' }))

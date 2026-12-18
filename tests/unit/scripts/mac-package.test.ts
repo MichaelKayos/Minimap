@@ -1,4 +1,4 @@
-// Ein minimales App-Bündel reicht für die Paketprüfung, auch ohne Mac (technik/45).
+// Ein minimales App-Bündel reicht für die Paketprüfung, auch ohne Mac (infrastructure/11).
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -11,7 +11,7 @@
  * nicht ohne Ende neu (Spec 4.4).
  *
  * Die Tabelle baut der Zusammenbau einmal (`app/compose.ts`) und reicht sie an
- * die Vorschau und an das Schema, nicht als Zustand auf Modulebene (technik/124).
+ * die Vorschau und an das Schema, nicht als Zustand auf Modulebene (architecture/65).
  */
 import { frameAddressOf, frameUrl, type PreviewTicket } from '../../shared/preview-frame'
 import type { AbsolutePath, EntryPath } from '../../shared/brands'

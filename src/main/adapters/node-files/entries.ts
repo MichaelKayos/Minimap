@@ -1,5 +1,5 @@
 /**
- * Die Einträge einer Umgebung lesen und schreiben (technik/109): Jeder Aufruf
+ * Die Einträge einer Umgebung lesen und schreiben (architecture/52): Jeder Aufruf
  * nimmt Umgebung und relativen Eintrag, löst ihn auf (`resolve.ts`), prüft,
  * dass er in der Umgebung liegt, und benutzt genau dieses Ziel. Fehler werden
  * hier zu Gründen (`FileReason`); Codes und Meldungen des Systems bleiben hier.

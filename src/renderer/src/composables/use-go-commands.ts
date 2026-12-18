@@ -1,4 +1,4 @@
-import type { SidebarTab } from '../../../shared/contract/app'
+import type { RibbonArea } from '../../../shared/ribbon-areas'
 import type { GoCommand } from '../../../shared/app-menu-commands'
 import type { Session } from '../../../shared/session'
 import { goHandlers, planGo, type PaneAction } from '../frame/go-commands'
@@ -8,9 +8,8 @@ import { useNoticesStore } from '../stores/notices'
 import { useOverlaysStore } from '../stores/overlays'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
-import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useMessages } from './use-i18n'
-import { useOpenSession } from './use-sidebar-actions'
+import { useOpenSession, useSidebarActions } from './use-sidebar-actions'
 import type { SessionId } from '../../../shared/brands'
 
 /** Der Schritt, den `planGo` nennt. */
@@ -23,8 +22,8 @@ type PlanHandlers = { [Do in GoPlan['do']]: (plan: Extract<GoPlan, { do: Do }>) 
 interface GoContext {
   /** Zurück ins Raster bzw. dorthin, wo das Vollbild geöffnet wurde; mit dem Fokus dort. */
   backToGrid(): Promise<void>
-  /** Der Reiter der Seitenleiste, mit dem Fokus in seinem Baum. */
-  showSidebarTab(tab: SidebarTab): Promise<void>
+  /** Wählt einen Ribbon-Bereich und zeigt, was der Plan nennt (`use-ribbon-areas.ts`). */
+  showArea(area: RibbonArea, step: { overview: boolean; focus: boolean; section?: 'sessions' }): Promise<unknown>
   /** Deckt die Session im Session-Baum auf. */
   reveal(sessionId: SessionId): void
   /** Die Sessions der Kacheln in der Folge des Rasters. */
@@ -44,8 +43,8 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
   const drag = useDragStore()
   const overlays = useOverlaysStore()
   const notices = useNoticesStore()
-  const navigation = useWorkflowNavigationStore()
   const t = useMessages()
+  const actions = useSidebarActions()
 
   /** Teilen, Vergrößern, Schließen und Nachbarfeld wählen am aktiven Feld (aus `planGo`). */
   function goInPane(action: PaneAction): void {
@@ -64,12 +63,12 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
       drag.closePicker()
       void context.backToGrid()
     },
-    features: () => {
+    area: ({ area, overview, focus, section }) => {
       // Auch aus dem Vollbild; die Anordnung bleibt dahinter behalten und fragt nichts.
       drag.closePicker()
-      navigation.showFeatures()
+      void context.showArea(area, { overview, focus, ...(section && { section }) })
     },
-    sidebarTab: (plan) => void context.showSidebarTab(plan.tab),
+    settings: () => void actions.settings(),
     openSession: (plan) => {
       // „Nächste Session, die dich braucht“: öffnen und im Baum aufdecken.
       openSession(plan.session)

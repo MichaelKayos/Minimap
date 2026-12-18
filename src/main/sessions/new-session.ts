@@ -4,15 +4,16 @@
  */
 import type { Disposable } from '../ports/disposable'
 import { reserveSessionFolder, type SessionFolderUse } from './session-folder'
+import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
-import { Failed, failureOf } from '../../shared/failure'
+import type { DirectTerminalSessions } from '../ports/agent-provider'
+import { Failed, failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { CopyNote, StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
 import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
-import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
+import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import {
   preparationCancelled,
   type NewWorktreeFailure,
@@ -22,14 +23,11 @@ import {
 import type { SetupOrigin } from '../../shared/git/worktree-setup'
 import { gitFolder } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
-import {
-  backgroundedAttachId,
-  bypassDisclaimerArguments,
-  commandNames,
-  newSessionArguments
-} from '../../shared/claude/claude-cli'
+import { launch } from './launch-background'
+import { launchDirect, prepareStartInput, type DirectStartOutcome } from './direct-start'
+import { backgroundWriter, type ManualWriter } from './background-writer'
 import { resolveFolder } from '../environment'
-import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
+import type { AttachId, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
@@ -39,7 +37,15 @@ import type { Page } from '../ports/page'
 export type { StartInput }
 
 /** Was der Start von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
-export interface NewSessionDependencies {
+export interface NewSessionDependencies extends ManualWriter {
+  literalPrompt?: boolean
+  terminalAllowed?: (root: string, cwd?: string, model?: string, instanceId?: string) => boolean
+  /** Bei verwalteten Starts unmittelbar vor dem CLI-Aufruf erneut prüfen. */
+  canLaunch?: () => Promise<boolean>
+  /** Direkter PTY-Start für Anbieter ohne Hintergrund-Attach. */
+  directTerminalFor?: ((providerId?: AgentProviderId) => DirectTerminalSessions | undefined) | undefined
+  /** Erzeugt eine eindeutige Session-ID für direkte PTY-Starts (Standard: UUID). */
+  createSessionId?: (() => SessionId) | undefined
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'startInBackground'>
   data: Pick<ClaudeData, 'startedSessionId' | 'bypassDisclaimerAccepted'>
@@ -94,6 +100,7 @@ export interface NewSessionDependencies {
         /** `.worktreeinclude` traf keine Datei (worktree-management/25). */
         nothing?: (() => void) | undefined
         approved?: readonly string[] | undefined
+        permitted?: ((folder: string) => boolean) | undefined
         /** Bricht Kopieren und Befehle ab (worktree-management/19). */
         signal?: AbortSignal | undefined
       }
@@ -110,6 +117,19 @@ export interface NewSessionDependencies {
      */
     agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
+  /**
+   * Das Studio-Werkzeug (design-studio/24): Für einen Start aus dem Studio die
+   * Datei für `--mcp-config`, danach `bind` mit der Session oder `cancel`.
+   * Fehlt es oder gibt es nichts, bleibt die Session auf dem Dateiweg.
+   */
+  studioTool?:
+    | {
+        start(
+          environment: AbsolutePath,
+          root: AbsolutePath
+        ): Promise<{ config: string; bind(session: SessionId): void; cancel(): void } | undefined>
+      }
+    | undefined
 }
 
 /**
@@ -122,76 +142,12 @@ export type RunInTerminal = (
   cwd: string,
   stop?: AbortSignal,
   env?: Readonly<Record<string, string>>
-) => Promise<ShellResult>
-
-/** Zusätzliche Umgebungsvariablen für `claude`, etwa die des Worktrees. */
-type ExtraEnvironment = Readonly<Record<string, string>> | undefined
-
-/** So oft schaut die App nach, ob der Hinweis zu `bypassPermissions` bestätigt ist. */
-const BYPASS_POLL_MS = 250
-
-/**
- * Vor einem Start mit `bypassPermissions` im Terminal: `claude --bg` verlangt
- * den bestätigten Hinweis, zeigt ihn aber nie selbst, auch nicht in einem
- * Terminal. Darum fragt die App erst ohne Terminal. Verlangt Claude Code den
- * Hinweis, zeigt es ihn interaktiv im Terminal; sobald der Nutzer bestätigt,
- * beendet die App diesen Prozess, und der Start geht weiter.
- *
- * Gibt die Session zurück, wenn sie schon ohne Terminal startete. `undefined`:
- * Der Start geht im Terminal weiter, etwa weil der Ordner noch bestätigt werden muss.
- */
-async function confirmBypassDisclaimer(
-  run: RunInTerminal,
-  { cli, data }: Pick<NewSessionDependencies, 'cli' | 'data'>,
-  input: StartInput,
-  cwd: string,
-  env: ExtraEnvironment
-): Promise<Backgrounded | undefined> {
-  try {
-    return await cli.startInBackground(input, cwd, env)
-  } catch (error) {
-    // Etwas anderes, etwa der Ordner: Der Start im Terminal fragt danach.
-    if (failureOf(error).kind !== 'bypass-disclaimer') return undefined
-  }
-  const accepted = new AbortController()
-  const timer = setInterval(() => {
-    if (data.bypassDisclaimerAccepted()) accepted.abort()
-  }, BYPASS_POLL_MS)
-  try {
-    await run(bypassDisclaimerArguments, cwd, accepted.signal, env)
-  } finally {
-    clearInterval(timer)
-  }
-  if (!data.bypassDisclaimerAccepted()) {
-    throw new Failed('cli-failed', messages().failures.newSession.bypassDeclined)
-  }
-  return undefined
-}
-
-/** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
-async function runInTerminal(
-  run: RunInTerminal,
-  dependencies: Pick<NewSessionDependencies, 'cli' | 'data'>,
-  input: StartInput,
-  cwd: string,
-  env: ExtraEnvironment
-): Promise<Backgrounded> {
-  if (input.permissionMode === 'bypassPermissions') {
-    const started = await confirmBypassDisclaimer(run, dependencies, input, cwd, env)
-    if (started) return started
-  }
-  const args = newSessionArguments(input)
-  const { stdout, exitCode } = await run(args, cwd, undefined, env)
-  const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
-  if (!attachId) {
-    throw new Failed('ended-in-terminal', messages().failures.newSession.endedInTerminal(commandNames.start, exitCode))
-  }
-  return { attachId, output: stripVTControlCharacters(stdout) }
-}
+) => Promise<ShellResult & { failure?: Failure }>
 
 /** Die Meldung einer gescheiterten Vorbereitung, als Text der Oberfläche. */
 function preparationMessage(result: Exclude<PrepareResult, { ok: true } | { approval: string[] }>): string {
   const text = messages().failures.newSession
+  if ('denied' in result) return messages().failures.common.executionDenied
   if ('cancelled' in result) return text.preparationCancelled
   if (result.step === 'copy')
     return 'ignored' in result ? text.ignoredUnknown : text.copyFailed(result.files.join(', '))
@@ -297,6 +253,7 @@ async function prepare(
   const prepared = await timeOperation('sessions:start.prepare', () =>
     worktrees.prepare(environmentPath, place.path, place.worktree, {
       phase: report.progress,
+      ...(report.permitted && { permitted: report.permitted }),
       output: report.output,
       // Nichts traf .worktreeinclude (worktree-management/25); die Datei des Tickets zählt hier nicht.
       nothing: () => report.copyNote('nothing'),
@@ -318,6 +275,7 @@ async function prepare(
 
 /** Was der Start meldet und womit er abgebrochen wird (worktree-management/19). */
 interface StartReport {
+  permitted?: ((folder: string) => boolean) | undefined
   progress: (phase: StartPhase) => void
   output: (text: string) => void
   signal?: AbortSignal | undefined
@@ -360,6 +318,8 @@ async function placeWithWorktree(
     throw cancelledPreparation()
   }
   const place = { path, worktree: await dependencies.worktrees.agentWorktreeOf(environmentPath, path) }
+  if (report.permitted && !report.permitted(path))
+    throw new Failed('invalid-input', messages().failures.common.executionDenied)
   const preparation = preparationOf(worktree)
   if (preparation) await prepare(dependencies, environmentPath, place, report, preparation.approved, notes)
   // Erst danach abgebrochen: `claude` startet nicht mehr.
@@ -367,44 +327,79 @@ async function placeWithWorktree(
   return place
 }
 
+type StartedOutcome = { sessionId: SessionId; attachId: AttachId; cwd: AbsolutePath } | DirectStartOutcome
+
+async function launchPrepared(
+  dependencies: NewSessionDependencies,
+  filled: StartInput,
+  cwd: AbsolutePath,
+  env: Readonly<Record<string, string>> | undefined,
+  options: {
+    toolConfig?: string | undefined
+    progress: (phase: StartPhase) => void
+    viaTerminal: RunInTerminal | undefined
+    accepted?: ReturnType<typeof backgroundWriter>['accepted'] | undefined
+  }
+): Promise<StartedOutcome> {
+  const direct = dependencies.directTerminalFor?.(filled.providerId)
+  if (direct) return launchDirect(dependencies, direct, filled, cwd, env, options.progress)
+  if (filled.providerId && filled.providerId !== DEFAULT_PROVIDER_ID)
+    return { failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
+  const launchInput = options.toolConfig ? { ...filled, mcpConfig: options.toolConfig } : filled
+  return launch(dependencies, launchInput, cwd, env, {
+    progress: options.progress,
+    viaTerminal: options.viaTerminal,
+    accepted: options.accepted
+  })
+}
+
 async function start(
   dependencies: NewSessionDependencies,
+  environmentPath: AbsolutePath,
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined,
   place: () => Promise<Place>
-): Promise<{ sessionId: SessionId; attachId: AttachId }> {
-  const { platform, cli, data, files, sessionIdOf } = dependencies
+): Promise<StartedOutcome> {
   const { path: root, worktree } = await place()
-  const cwd = await resolveFolder(files, root, input.folder)
+  const cwd = await resolveFolder(dependencies.files, root, input.folder)
   if (!cwd) {
-    throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
+    return { failure: { kind: 'invalid-input', message: messages().failures.newSession.notAFolder(input.folder) } }
   }
+  const allowed = () =>
+    !dependencies.terminalAllowed || dependencies.terminalAllowed(environmentPath, cwd, input.model, input.providerId)
+  const denied = () => ({
+    failure: { kind: 'invalid-input' as const, message: messages().failures.common.executionDenied }
+  })
+  if (!allowed()) return denied()
   // Was der Agent über seinen Worktree erfährt: Platzhalter jeder Vorlage, ohne Worktree leer, und die Variablen.
   const env = worktree && worktreeEnvironment(worktree)
-  const filled: StartInput =
-    input.prompt === undefined ? input : { ...input, prompt: fillWorktreePlaceholders(input.prompt, worktree) }
-  progress('launching')
-  const launchedAt = Date.now()
-  const { attachId, output } = await timeOperation('sessions:start.cli', () =>
-    viaTerminal ? runInTerminal(viaTerminal, dependencies, filled, cwd, env) : cli.startInBackground(filled, cwd, env)
-  )
-  // Die App führt jede Session unter ihrer vollen ID.
-  const text = messages().failures.newSession
-  progress('discovering')
-  if (platform.id === 'win32') {
-    const found = await timeOperation('sessions:start.job-state', () =>
-      data.startedSessionId(attachId, cwd, launchedAt)
-    )
-    if (found) return { sessionId: found, attachId }
-  }
-  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId)).catch(
-    (error: unknown) => {
-      throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
+  const filled = prepareStartInput(input, worktree, dependencies.literalPrompt)
+  // Aus dem Studio: das Werkzeug `report_result` nur bei diesem ersten Start (design-studio/24).
+  const tool = input.studio ? await dependencies.studioTool?.start(environmentPath, root) : undefined
+  let reservation: ReturnType<typeof backgroundWriter> | undefined
+  let bound = false
+  try {
+    if (dependencies.reserveManual) {
+      const lease = await dependencies.reserveManual(cwd)
+      if (!lease) return { failure: { kind: 'busy', message: messages().nativeChat.writer.busy } }
+      reservation = backgroundWriter(dependencies, cwd, lease)
+      if (!allowed()) return denied()
     }
-  )
-  if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
-  return { sessionId, attachId }
+    const started = await launchPrepared(dependencies, filled, cwd, env, {
+      toolConfig: tool?.config,
+      progress,
+      viaTerminal,
+      accepted: reservation?.accepted
+    })
+    if ('failure' in started) return started
+    tool?.bind(started.sessionId)
+    bound = true
+    return started
+  } finally {
+    reservation?.dispose()
+    if (!bound) tool?.cancel()
+  }
 }
 
 /**
@@ -446,6 +441,20 @@ export function startNewSession(
   signal?: AbortSignal,
   copyNote: (note: CopyNote) => void = () => {}
 ): Promise<StartSessionResult> {
+  const allowed = dependencies.terminalAllowed
+  if (
+    allowed &&
+    !allowed(
+      environmentPath,
+      worktree?.kind === 'existing' ? worktree.path : environmentPath,
+      input.model,
+      input.providerId
+    )
+  )
+    return Promise.resolve({
+      ok: false,
+      failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied }
+    })
   // Vor dem ersten `await`: Anhängen in der Umgebung und am Ort des Worktrees wartet ab jetzt.
   const done = dependencies.terminals.beginStart(
     owner,
@@ -456,24 +465,77 @@ export function startNewSession(
   const notes: StartNotes = {}
   const report = { progress, output, signal, copyNote, hold: done.hold }
   const place = () => placeWithWorktree(dependencies, environmentPath, worktree, report, notes)
-  const launched = start(dependencies, input, progress, viaTerminal, place).finally(() => notes.folderUse?.dispose())
-  return launched.then(
-    ({ sessionId, attachId }): StartSessionResult => {
-      done({ id: sessionId, attachId })
-      return { ok: true, sessionId }
-    },
-    (error: unknown): StartSessionResult => {
-      // Auch bei der Frage nach den Befehlen: Der Start endet, nichts wartet auf die Antwort.
-      done()
-      return {
-        ok: false,
-        failure: failureOf(error),
-        ...(notes.created !== undefined && { worktree: notes.created }),
-        ...(notes.approval !== undefined && { setup: notes.approval }),
-        ...(notes.origins !== undefined && { setupOrigins: notes.origins }),
-        ...(notes.incomplete !== undefined && { incomplete: notes.incomplete }),
-        ...(notes.gitMessage !== undefined && { gitMessage: notes.gitMessage })
+  return start(dependencies, environmentPath, input, progress, viaTerminal, place)
+    .finally(() => notes.folderUse?.dispose())
+    .then(
+      (result): StartSessionResult => {
+        if ('failure' in result) {
+          done()
+          return startFailure(result.failure, notes)
+        }
+        const launchContext = { root: environmentPath, cwd: result.cwd, model: input.model }
+        if ('directCommand' in result) {
+          done({ id: result.sessionId, direct: true, directCommand: result.directCommand, launch: launchContext })
+          return { ok: true, sessionId: result.sessionId }
+        }
+        done({ id: result.sessionId, attachId: result.attachId, launch: launchContext })
+        return { ok: true, sessionId: result.sessionId }
+      },
+      (error: unknown): StartSessionResult => {
+        // Auch bei der Frage nach den Befehlen: Der Start endet, nichts wartet auf die Antwort.
+        done()
+        return startFailure(failureOf(error), notes)
       }
-    }
+    )
+}
+
+function startFailure(failure: Failure, notes: StartNotes): Extract<StartSessionResult, { ok: false }> {
+  return {
+    ok: false,
+    failure,
+    ...(notes.created !== undefined && { worktree: notes.created }),
+    ...(notes.approval !== undefined && { setup: notes.approval }),
+    ...(notes.origins !== undefined && { setupOrigins: notes.origins }),
+    ...(notes.incomplete !== undefined && { incomplete: notes.incomplete }),
+    ...(notes.gitMessage !== undefined && { gitMessage: notes.gitMessage })
+  }
+}
+
+/** Verwendet dieselbe Reservierung und Vorbereitung, ohne eine CLI-Session anzulegen. */
+export async function provisionChatWorktree(
+  dependencies: NewSessionDependencies,
+  root: AbsolutePath,
+  worktree: Extract<WorktreeRequest, { kind: 'new' }>,
+  page: Page,
+  signal: AbortSignal,
+  permitted: (folder: string) => boolean
+) {
+  const done = dependencies.terminals.beginStart(
+    page,
+    root,
+    pathPlatformFor(dependencies.platform.id),
+    startFolders(dependencies.worktrees, root, worktree)
   )
+  const notes: StartNotes = {}
+  const report: StartReport = {
+    hold: done.hold,
+    progress: () => {},
+    output: () => {},
+    copyNote: () => {},
+    signal,
+    permitted
+  }
+  try {
+    const place = await placeWithWorktree(dependencies, root, worktree, report, notes)
+    if (!permitted(place.path)) throw new Failed('invalid-input', messages().failures.common.executionDenied)
+    return {
+      ok: true as const,
+      path: place.path,
+      ...(notes.ticket?.copied === false ? { missingTicket: notes.ticket.path } : {})
+    }
+  } catch (error) {
+    return startFailure(failureOf(error), notes)
+  } finally {
+    done()
+  }
 }

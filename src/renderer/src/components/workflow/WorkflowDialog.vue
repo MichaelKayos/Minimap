@@ -3,7 +3,7 @@
  * Der Rahmen der Dialoge des Workflows: modal, Fokus auf das erste Feld.
  * Tastatur wie in „Neue Session“: Esc bricht ab, Strg/Cmd+Enter bestätigt aus
  * jedem Feld, Enter allein bestätigt nie. Kopf und Fuß bleiben stehen, nur
- * die Felder scrollen. Gebaut auf `ModalDialog` (technik/137); mit `once` eine
+ * die Felder scrollen. Gebaut auf `ModalDialog` (user-interface/03); mit `once` eine
  * Rückfrage, die genau einmal beantwortet wird, auch über „Bestätigen“.
  */
 import { onMounted, useId, useTemplateRef } from 'vue'

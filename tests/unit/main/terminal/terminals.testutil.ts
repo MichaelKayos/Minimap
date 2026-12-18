@@ -4,6 +4,7 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import type { AttachTarget } from '@src/main/terminal/terminal-runtime'
 import { createTerminals, type Terminals } from '@src/main/terminal/terminals'
 import type { PtyPort } from '@src/main/ports/pty'
+import type { Logger } from '@src/main/ports/logger'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import type { AttachSessionResult } from '@src/shared/terminal'
 import { fakePage, type FakePage } from '@tests/fakes/page'
@@ -25,7 +26,7 @@ export const notAttached: AttachSessionResult = { ok: true, attached: false }
 export const log = { error: vi.fn(), info: vi.fn() }
 
 /** Plattform, Port und Protokoll des Falls; die Testdatei hält den Wert, weil Fälle ihn neu setzen. */
-export type Current = { platform: typeof platform; port: PtyPort; log: Pick<typeof log, 'info'> }
+export type Current = { platform: typeof platform; port: PtyPort; log: Pick<Logger, 'info'> }
 export type Scopes = ReturnType<typeof createWindowScopes>
 
 const usedPorts = new Set<PtyPort>()
@@ -63,7 +64,7 @@ export function attachVia(setCurrent: (next: Current) => void, terminalsOf: () =
     size: { cols: number; rows: number },
     owner: Page,
     port: PtyPort,
-    withLog: Pick<typeof log, 'info'>
+    withLog: Pick<Logger, 'info'>
   ): Promise<AttachSessionResult> {
     setCurrent({ platform: withPlatform, port, log: withLog })
     return terminalsOf().attachSession(session.id, size, owner, {

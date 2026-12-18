@@ -1,5 +1,5 @@
 /**
- * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
+ * Der Abbau der Sessions-Daten (architecture/81): Nach `dispose()` ist kein Zeitgeber
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
 import { absolutePath } from '@src/shared/brands'
@@ -13,6 +13,27 @@ import { resolve } from 'node:path'
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+it('teilt parallele Abfragen und ruft bei Deaktivierung weder Inventar noch CLI erneut auf', async () => {
+  vi.useFakeTimers()
+  let enabled = true
+  const path = absolutePath('/a')
+  const load = vi.fn(async () => [])
+  const { sessions, listAgents } = sessionsWithFakes(
+    () => [{ environment: { path, name: 'a' }, page: { isDestroyed: () => true } } as EnvironmentPage],
+    load,
+    { enabled: () => enabled }
+  )
+  await Promise.all([sessions.environmentList(path), sessions.environmentList(path)])
+  expect(load).toHaveBeenCalledOnce()
+  enabled = false
+  const count = listAgents.mock.calls.length
+  await vi.advanceTimersByTimeAsync(40000)
+  expect(await sessions.environmentList(path)).toMatchObject({ unavailable: true })
+  expect(load).toHaveBeenCalledOnce()
+  expect(listAgents).toHaveBeenCalledTimes(count)
+  sessions.dispose()
 })
 
 it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Abgleich', async () => {
@@ -51,7 +72,7 @@ it('eine Abfrage, die erst nach dem Abbau verlangt wird, fragt nicht laufend ab'
   expect(listAgents.mock.calls.length).toBeLessThanOrEqual(1)
 })
 
-it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antworten (technik/149)', async () => {
+it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antworten (architecture/82)', async () => {
   vi.useFakeTimers()
   const sent: SessionList[] = []
   const page = {
@@ -105,6 +126,8 @@ it('eine Session in einem aufgeräumten Worktree: Ihr Verlauf bleibt lesbar, For
   try {
     expect(await sessions.cwdInEnvironment(environment, sid('wt'))).toBe(cwd)
     expect(sessions.inRemovedWorktree(environment, cwd)).toBe(true)
+    expect(await sessions.attachCwd(environment, sid('wt'))).toBeUndefined()
+    expect(await sessions.attachCwd(environment, sid('wt'), cwd)).toBeUndefined()
     expect(sessions.inRemovedWorktree(environment, resolve('/demo/src'))).toBe(false)
   } finally {
     sessions.dispose()
@@ -122,6 +145,10 @@ it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhän
   try {
     expect(await inWorktree.sessions.cwdInEnvironment(environment, sid('wt'))).toBe(cwd)
     expect(await inWorktree.sessions.sessionInEnvironment(environment, sid('wt'))).toBe(true)
+    expect(await inWorktree.sessions.attachCwd(environment, sid('wt'))).toBe(cwd)
+    expect(await inWorktree.sessions.attachCwd(environment, sid('wt'), environment)).toBe(environment)
+    expect(await inWorktree.sessions.attachCwd(environment, sid('wt'), absolutePath(resolve('/fremd')))).toBeUndefined()
+    expect(await withoutGit.sessions.attachCwd(environment, sid('wt'))).toBeUndefined()
     expect(await withoutGit.sessions.cwdInEnvironment(environment, sid('wt'))).toBeUndefined()
     expect(await withoutGit.sessions.sessionInEnvironment(environment, sid('wt'))).toBe(false)
   } finally {
@@ -182,6 +209,37 @@ it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meld
     expect(sessionCwdsChanged).toHaveBeenCalledWith(environment.path)
     await sessions.pushNow()
     expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
+  } finally {
+    sessions.dispose()
+  }
+})
+
+it('eine Session, die der Autopilot gestartet hat, trägt „automatisch“ in Antwort und Meldung (always-on-agents/06)', async () => {
+  const environment = { path: absolutePath(resolve('/demo')), name: 'demo' }
+  const cwd = absolutePath(resolve('/demo/src'))
+  const listed = [
+    { sessionId: sid('auto'), cwd, summary: 'Automatisch', lastModified: 1 },
+    { sessionId: sid('hand'), cwd, summary: 'Von Hand', lastModified: 2 }
+  ]
+  const sent: SessionList[] = []
+  const page = {
+    id: 1,
+    send: (channel: string, value: SessionList) => {
+      if (channel === contract.changed.channel) sent.push(value)
+    },
+    isDestroyed: () => false
+  } as unknown as Page
+  const { sessions } = sessionsWithFakes(
+    () => [{ environment, page } as EnvironmentPage],
+    async () => listed
+  )
+  /** Die IDs der gekennzeichneten Sessions. */
+  const marked = (list: SessionList['sessions']) => list.filter(({ automatic }) => automatic).map(({ id }) => id)
+  try {
+    sessions.markAutomatic(sid('auto'))
+    expect(marked(await sessions.environmentSessions(environment.path))).toEqual(['auto'])
+    await sessions.pushNow()
+    expect(marked(sent.at(-1)?.sessions ?? [])).toEqual(['auto'])
   } finally {
     sessions.dispose()
   }

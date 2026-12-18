@@ -4,6 +4,10 @@
  * die Eingabe zum Vertrag? Sonst läuft der Handler nicht. Das Ergebnis prüft er
  * je nach Build (`../page/outgoing`): In Vitest wirft eine Abweichung, im
  * Entwicklungs- und E2E-Build kommt sie ins Protokoll.
+ *
+ * Jede Anfrage und jede Nachricht bekommt eine Kennung (architecture/120): Der
+ * Router führt Prüfung und Handler in `withRequest` aus, und jede Zeile des
+ * Protokolls, die währenddessen entsteht, trägt sie.
  */
 import * as v from 'valibot'
 import type { Entry, MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
@@ -62,13 +66,21 @@ function checked<In extends v.GenericSchema>(channel: string, schema: In, args: 
   return result.output
 }
 
+/** Führt `run` als Vorgang mit der Kennung `id` aus (`createRequestContext` in `../diagnostics`). */
+type WithRequest = <T>(id: string, run: () => T) => T
+
+/** Kurz genug zum Lesen, lang genug, dass sie sich in einem Protokoll nicht wiederholt. */
+const requestId = (): string => crypto.randomUUID().slice(0, 8)
+
 /** `log` bekommt jede abgewiesene Anfrage und jeden Fehler eines Handlers ohne Art. Die Eingabe selbst steht nicht darin. */
 export function createRouter<Event extends IpcEventLike>(
   ipc: RouterIpc<Event>,
   isAppFrame: (event: Event) => boolean,
   log: (operation: string, error: unknown) => void,
   /** Ein Handler für eine Nachricht ist gescheitert: Das Fenster, von dem sie kam, bekommt einen Hinweis. */
-  onMessageFailed: (sender: Event['sender'], error: unknown) => void = () => {}
+  onMessageFailed: (sender: Event['sender'], error: unknown) => void = () => {},
+  /** Der Kontext der Vorgänge; ohne ihn tragen die Zeilen keine Kennung. */
+  withRequest: WithRequest = (_id, run) => run()
 ): Router<Event> {
   function admit<In extends v.GenericSchema>(
     channel: string,
@@ -98,7 +110,8 @@ export function createRouter<Event extends IpcEventLike>(
     },
     handle(entry, handler) {
       const { channel } = entry
-      ipc.handle(channel, async (event, ...args) => {
+      ipc.handle(channel, (event, ...args) => withRequest(requestId(), () => answer(event, args)))
+      async function answer(event: Event, args: unknown[]) {
         let input
         try {
           input = admit(channel, entry.input, event, args)
@@ -113,7 +126,7 @@ export function createRouter<Event extends IpcEventLike>(
         } catch (error) {
           // Ein Fehler mit Art behält sie über IPC (U3), jeder andere kommt als
           // `unexpected` an: Die Oberfläche liest jede Ablehnung mit `remoteFailure`.
-          // Einen ohne Art protokolliert der Router (technik/164); die Oberfläche
+          // Einen ohne Art protokolliert der Router (reliability/09); die Oberfläche
           // zeigt dafür einen allgemeinen Satz und den rohen Text nur unter „Details“.
           if (failureOf(error).kind === 'unexpected') log(`Anfrage ${channel}`, error)
           throw ipcError(error)
@@ -122,7 +135,7 @@ export function createRouter<Event extends IpcEventLike>(
         // das kein Fehler des Handlers, und ein Test sieht ihn ohne Markierung.
         checkOutgoing(entry, output, (problem) => log(`Anfrage ${channel}`, problem))
         return output
-      })
+      }
       return { dispose: () => ipc.removeHandler(channel) }
     },
     on(entry, listener) {
@@ -138,12 +151,13 @@ export function createRouter<Event extends IpcEventLike>(
         }
         // Eine Nachricht hat niemanden, der auf einen Fehler wartet: Wirft der Handler
         // oder lehnt er ab, protokolliert der Router und meldet es dem Fenster.
+        // Das Protokoll wirft nicht (`diagnostics/logger.ts`); auch ein gescheiterter Hinweis steht darin (architecture/120).
         const failed = (error: unknown): void => {
+          log(`Nachricht ${channel}`, error)
           try {
-            log(`Nachricht ${channel}`, error)
             onMessageFailed(event.sender, error)
           } catch (reporting) {
-            console.error('Fehler einer Nachricht melden:', reporting)
+            log(`Hinweis ${channel}`, reporting)
           }
         }
         try {
@@ -153,8 +167,9 @@ export function createRouter<Event extends IpcEventLike>(
           failed(error)
         }
       }
-      ipc.on(channel, receive)
-      return { dispose: () => ipc.removeListener(channel, receive) }
+      const tagged = (event: Event, ...args: unknown[]): void => withRequest(requestId(), () => receive(event, ...args))
+      ipc.on(channel, tagged)
+      return { dispose: () => ipc.removeListener(channel, tagged) }
     }
   }
   return router

@@ -2,7 +2,8 @@
  * Regeln von „Workflow konfigurieren“ ohne Vue (Reiter „Workflow“): die
  * Änderungen am Entwurf (Name, Farbe, neue Spalte, Zuordnung), die Prüfung des
  * Basisordners, ob und warum gespeichert werden kann, was ein neuer Stand der
- * Konfiguration bei geändertem Entwurf heißt und die Pfeiltasten der Reiter.
+ * Konfiguration bei geändertem Entwurf heißt und die Reiter (Tasten:
+ * `util/tabs.ts`).
  */
 import { changeResolvedColumn, newColumnId } from '../../../shared/workflow/config'
 import type { ColumnColor, RootProblem, Ticket, TriageStatus, WorkflowConfig } from '../../../shared/workflow/model'
@@ -12,19 +13,6 @@ import { isDirty } from './config-form'
 
 export type ConfigTab = 'workflow' | 'templates'
 export const configTabs: readonly ConfigTab[] = ['workflow', 'templates']
-
-/** Die Spalte, die eine Pfeil-, Pos1- oder Ende-Taste meint; `undefined`: keine Reiter-Taste. */
-export function tabAfterKey(
-  key: string,
-  current: ConfigTab,
-  tabs: readonly ConfigTab[] = configTabs
-): ConfigTab | undefined {
-  const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0
-  if (!step && key !== 'Home' && key !== 'End') return undefined
-  const at =
-    key === 'Home' ? 0 : key === 'End' ? tabs.length - 1 : (tabs.indexOf(current) + step + tabs.length) % tabs.length
-  return tabs[at] ?? 'workflow'
-}
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
 export function usedStagesOf(tickets: readonly Pick<Ticket, 'status' | 'stage'>[]): string[] {

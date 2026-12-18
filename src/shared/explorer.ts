@@ -38,7 +38,7 @@ export interface ExplorerEntry {
 /** Der Inhalt eines Ordners, in der Reihenfolge des Dateisystems; sortiert die Oberfläche (`sortEntries`). */
 export interface ExplorerListing {
   folder: string
-  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (technik/149). */
+  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (architecture/82). */
   revision: number
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
   entries?: ExplorerEntry[]
@@ -62,8 +62,12 @@ export function sameListing(a: Omit<ExplorerListing, 'revision'>, b: Omit<Explor
   })
 }
 
-/** Von größeren Dateien liest die Vorschau nur den Anfang. */
+/** Schreibgrenze für alle Texte, zugleich Lesegrenze für gewöhnliche Textdateien. */
 export const PREVIEW_TEXT_BYTES = 1024 * 1024
+export const MARKDOWN_RENDER_BYTES = 5 * PREVIEW_TEXT_BYTES
+export const MARKDOWN_READ_BYTES = 20 * PREVIEW_TEXT_BYTES
+export const isMarkdownName = (fileName: string): boolean => /\.(md|markdown)$/i.test(fileName)
+
 /** Ein Bild lässt sich nicht anreißen. Bis zu dieser Größe zeigt die App es ganz. */
 export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024
 /** Bis zu dieser Größe zeigt die Vorschau eine HTML-Datei gerendert (Spec `html-vorschau` 4.1). */
@@ -83,10 +87,20 @@ export type FilePreview =
    * `truncated`: Das ist nur der Anfang, und der Text lässt sich nicht
    * bearbeiten. `hash` kennzeichnet die gelesenen Bytes: Beim Speichern prüft
    * die App damit, ob sich die Datei seitdem geändert hat.
+   * `markdownMode`: oberhalb der Schreibgrenze nur lesen, auch ohne Kürzung.
    * Nur bei `.html`/`.htm`: `frameUrl` ist die Adresse der gerenderten Ansicht,
    * `tooLargeToRender` heißt, die Datei ist größer als `PREVIEW_HTML_BYTES`.
    */
-  | { kind: 'text'; text: string; truncated: boolean; hash: string; frameUrl?: string; tooLargeToRender?: boolean }
+  | {
+      kind: 'text'
+      text: string
+      truncated: boolean
+      hash: string
+      readOnly?: boolean
+      markdownMode?: 'deferred' | 'large'
+      frameUrl?: string
+      tooLargeToRender?: boolean
+    }
   /** Eine Adresse im Fenster-Bereich. Sie gilt nur bis zur nächsten Änderung. */
   | { kind: 'image'; url: string }
   /** „Keine Vorschau“; das Standardprogramm kann die Datei trotzdem öffnen. */
@@ -95,7 +109,7 @@ export type FilePreview =
    * Es gibt nichts zu lesen und nichts zu öffnen. `outside`: ein Verweis auf ein
    * Ziel außerhalb der Umgebung.
    */
-  | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
+  | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable'; movedTo?: string }
 
 /** Der Stand der offenen Vorschau. */
 export interface PreviewUpdate {
@@ -115,7 +129,7 @@ export interface PreviewLinkRequest {
 /** Das Ergebnis von „Speichern“. */
 export type FileSaveResult =
   /** `hash` kennzeichnet die geschriebenen Bytes wie `FilePreview`. */
-  | { ok: true; hash: string }
+  | { ok: true; hash: string; historyFailed?: true }
   /**
    * `changed`: Die Datei ist nicht mehr so, wie der Editor sie geladen hat.
    * Geschrieben wurde nichts. `failed`: Es ließ sich nicht schreiben.

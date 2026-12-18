@@ -11,7 +11,7 @@ import { useMadeEpic } from '../../composables/use-made-epic'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import './choice-list.css'
-import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from '../../workflow/epic-field'
+import { epicChoiceReady, epicOptions, epicPickNotice, featureCountOf, NEW_EPIC } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
@@ -67,7 +67,7 @@ async function save(): Promise<void> {
   problem.value = undefined
   try {
     let epic = value.value
-    let epicTitle = options.value.find(({ id }) => id === epic)?.title ?? epic
+    let epicTitle = options.value.find(({ id }) => id === epic)?.title
     if (epic === NEW_EPIC) {
       const created = await madeEpic.make(newTitle.value, newDescription.value)
       if (!created.ok) {
@@ -90,9 +90,7 @@ async function save(): Promise<void> {
     }
     madeEpic.settle(epic)
     emit('close')
-    boardNotices.notifyPage(
-      epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value)
-    )
+    boardNotices.notifyPage(epicPickNotice(featureTitle.value, epic, epicTitle, words.value.pick))
   } finally {
     busy.value = false
   }

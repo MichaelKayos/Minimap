@@ -1,23 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { HistoryEntry, Session } from '../../../../shared/session'
-import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { textsToRender } from '../../sessions/message-markdown'
-import { latest } from '../../util/latest'
-import { readableError, type ReadableError } from '../../errors/readable-error'
+import { computed, ref } from 'vue'
+import type { Session } from '../../../../shared/session'
+import { useMessages } from '../../composables/use-i18n'
+import { useReadingHistory } from '../../composables/use-reading-history'
 import { handlesEscape } from '../../preview/escape'
-import {
-  canTakeOver as canTakeOverSession,
-  groupHistory,
-  isAtEnd,
-  mergeRendered,
-  topLineIndex
-} from '../../sessions/reading'
-import { createRenderer } from '../../preview/renderer'
-import { useSessionOf } from '../../composables/use-session-of'
+import { canTakeOver as canTakeOverSession, groupHistory, isAtEnd, liveLine } from '../../sessions/reading'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../../sessions/status'
+import { statusClass } from '../../sessions/status'
+import { sessionOf } from '../../sessions/session-facts'
 import SessionHeader from './SessionHeader.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
@@ -45,10 +36,13 @@ const emit = defineEmits<{ back: [] }>()
 const terminals = useTerminalsStore()
 const t = useMessages()
 const mainView = useViewStore()
-const session = useSessionOf(props)
-const history = shallowRef<HistoryEntry[]>()
-const failure = ref<ReadableError>()
+const session = computed(() => sessionOf(props.sessions, props.sessionId))
 const scroller = ref<HTMLElement>()
+const { history, failure, rendered } = useReadingHistory(
+  { id: () => props.sessionId, activity: () => session.value?.lastActivity },
+  scroller,
+  { history: (id) => api.sessions.history(id) }
+)
 const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 // Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
 const canTakeOver = computed(() => canTakeOverSession(session.value))
@@ -62,119 +56,12 @@ const onScroll = (): void => {
 }
 const toEnd = (): void => scroller.value?.scrollTo({ top: scroller.value.scrollHeight })
 
-/** Die erste Zeile des Verlaufs, die oben im Bild steht, mit ihrem Abstand zum Rand. */
-function topLine(el: HTMLElement): { index: number; offset: number } | undefined {
-  const top = el.getBoundingClientRect().top
-  const lines = Array.from(el.children)
-  const index = topLineIndex(
-    lines.map((line) => line.getBoundingClientRect().bottom),
-    top
-  )
-  return index === undefined ? undefined : { index, offset: lines[index]!.getBoundingClientRect().top - top }
-}
-
-/**
- * Wer unten liest, folgt dem Ende. Wer weiter oben liest, behält seine Stelle,
- * auch wenn darüber Nachrichten als Markdown erscheinen und ihre Höhe ändern.
- */
-async function keepingPlace(change: () => void): Promise<void> {
-  const el = scroller.value
-  const atEnd = !el || isAtEnd(el)
-  const place = !atEnd && el ? topLine(el) : undefined
-  change()
-  await nextTick()
-  const now = scroller.value
-  if (!now) return
-  if (atEnd) {
-    now.scrollTop = now.scrollHeight
-    return
-  }
-  const line = place && now.children[place.index]
-  if (!line) return
-  now.scrollTop += line.getBoundingClientRect().top - now.getBoundingClientRect().top - place.offset
-}
-
-/**
- * Die Nachrichten als Markdown, je Text das HTML oder `null`, wenn es nicht
- * ging. Bis dahin stehen sie als Klartext da.
- */
-const rendered = shallowRef(new Map<string, string | null>())
-
 /** Nach einem Fehler steht nur die Meldung da, nicht der Verlauf von davor. */
 const shownRows = computed(() => (failure.value ? [] : groupHistory(history.value ?? [])))
-/**
- * Am Ende des Verlaufs, wo man liest: was die Session gerade tut. Bei *braucht
- * dich* dazu, worauf sie wartet. Beendete brauchen das nicht.
- */
-const live = computed(() => {
-  const status = session.value?.status
-  if (!status || status === 'ended' || failure.value || !history.value?.length) return undefined
-  const waiting = waitingWord(session.value)
-  const detail = waiting
-    ? `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. ${t.value.files.reading.answerThere}`
-    : statusHint(status)
-  return { status, word: sessionStatusWord(status), detail }
-})
-/**
- * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
- * scheiterten. Die Darstellung fügt eigenen Text ein (etwa „Bild:“): Nach dem
- * Umschalten kommen alle noch einmal dran, das alte HTML bleibt bis dahin stehen.
- */
-let current = new Set<string>()
-/**
- * So viele Nachrichten stellt der Arbeits-Thread auf einmal dar. Wenige: Läuft
- * ein Auftrag in die Zeitgrenze, bleiben nur sie Klartext.
- */
-const BATCH_SIZE = 5
-let rendering = false
-const renderer = createRenderer((job, result) => {
-  rendering = false
-  if (job.kind !== 'markdowns') return
-  const shown = new Set(history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : [])))
-  const merged = mergeRendered({
-    before: { rendered: rendered.value, current },
-    shown,
-    texts: job.texts,
-    htmls: result.htmls,
-    jobLanguage: job.uiLanguage,
-    language: currentLanguage()
-  })
-  current = merged.current
-  void keepingPlace(() => (rendered.value = merged.rendered))
-  renderMore()
-})
-// Immer nur ein Auftrag zugleich: So stellt ein Live-Update nichts doppelt dar.
-function renderMore(): void {
-  if (rendering || !history.value) return
-  const texts = textsToRender(history.value, current, BATCH_SIZE)
-  if (!texts.length) return
-  rendering = true
-  renderer.render({ kind: 'markdowns', texts, uiLanguage: currentLanguage() })
-}
-watch(currentLanguage, () => {
-  current = new Set()
-  renderMore()
-})
-
-const nextRequest = latest()
-async function load(): Promise<void> {
-  const isLatest = nextRequest()
-  try {
-    const entries = await api.sessions.history(props.sessionId)
-    // Eine spätere Abfrage ist neuer.
-    if (!isLatest()) return
-    await keepingPlace(() => {
-      history.value = entries
-      failure.value = undefined
-    })
-    renderMore()
-  } catch (error) {
-    if (isLatest()) failure.value = readableError(error)
-  }
-}
-
-// Das Transkript ändert sich mit der Aktivität der Session.
-watch([() => props.sessionId, () => session.value?.lastActivity], load, { immediate: true })
+/** Am Ende des Verlaufs, wo man liest: was die Session gerade tut. */
+const live = computed(() =>
+  liveLine(session.value, !failure.value && !!history.value?.length, t.value.files.reading.answerThere)
+)
 
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`).
@@ -188,7 +75,6 @@ function onKeydown(event: KeyboardEvent): void {
   emit('back')
 }
 useWindowKey(onKeydown)
-onUnmounted(() => renderer.close())
 </script>
 
 <template>

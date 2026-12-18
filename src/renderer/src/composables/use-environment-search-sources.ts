@@ -8,7 +8,7 @@ import { sessionSource } from '../search/sources/sessions'
 import { shellSource } from '../search/sources/shells'
 import { ticketSource } from '../search/sources/tickets'
 import { worktreeSource } from '../search/sources/worktrees'
-import { canOpen } from '../sessions/session-facts'
+import { openable as openableIn } from '../sessions/session-facts'
 import { useDrawerStore } from '../stores/drawer'
 import { useGitBranchStore } from '../stores/git-branch'
 import { useInboxStore } from '../stores/inbox'
@@ -47,7 +47,7 @@ export function useEnvironmentSearchSources(): readonly SearchSource[] {
   const drawer = useDrawerStore()
   const sidebar = useSidebarActions()
 
-  const openable = (session: Session): boolean => canOpen(session) || terminals.openIds.includes(session.id)
+  const openable = (session: Session): boolean => openableIn(session, terminals.openIds)
   const threads = (): InboxThread[] => inbox.rows.map(({ thread }) => thread)
 
   // Die Chats erst, wenn die Inbox ihren ersten Stand hat; sonst fände eine frühe Suche keinen Chat.

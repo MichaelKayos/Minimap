@@ -1,4 +1,4 @@
-import { setTimeout as pause } from 'node:timers/promises'
+import { resumeQuestion } from './inbox-resume'
 import type { AttachId } from '../../shared/claude/claude-cli'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { sameFolder, pathPlatformFor } from '../../shared/path-containment'
@@ -12,6 +12,7 @@ import type { Sessions } from '../sessions'
 import type { Terminals } from '../terminal'
 
 type Parts = {
+  automation?: (root: string, cwd: string) => boolean
   runs?: AutopilotQuestionRuns | undefined
   providerSessions?: AgentSessions | undefined
   files: Pick<EnvironmentFiles, 'folderAt'>
@@ -19,6 +20,29 @@ type Parts = {
   platform: PlatformId
   sessions(): Sessions
   terminals: Pick<Terminals, 'withBackgroundLease'>
+  /** Vor jedem Wecken: ein neues Token für das Studio-Werkzeug der Session (design-studio/24). */
+  wake?: ((session: SessionId) => Promise<void>) | undefined
+}
+
+/**
+ * Fortsetzen mit `claude --bg --resume` weckt die Session wie jedes Fortsetzen:
+ * Erst wenn sie noch gestoppt ist, bekommt sie ein neues Token (S10), sonst
+ * hinge ihr MCP-Prozess an einem verbrauchten (`no-token`).
+ */
+export function wakingBackground(
+  background: InboxBackgroundControl,
+  wake: ((session: SessionId) => Promise<void>) | undefined
+): InboxBackgroundControl {
+  if (!wake) return background
+  return {
+    stop: (attachId, cwd) => background.stop(attachId, cwd),
+    resume: (sessionId, attachId, cwd, answer, stillStopped) =>
+      background.resume(sessionId, attachId, cwd, answer, async () => {
+        if (!(await stillStopped())) return false
+        await wake(sessionId)
+        return true
+      })
+  }
 }
 
 async function knownWorktree(
@@ -73,53 +97,8 @@ function liveBackgroundState(listed: ListedNow): BackgroundState {
     : { state: 'busy' }
 }
 
-async function stillStopped(
-  read: () => Promise<BackgroundState>,
-  attachId: AttachId | undefined,
-  live: () => boolean
-): Promise<boolean> {
-  if (!live()) return false
-  const fresh = await read()
-  return live() && matchesStoppedJob(fresh, attachId)
-}
-
-function matchesStoppedJob(state: BackgroundState, attachId: AttachId | undefined): boolean {
-  return state.state === 'stopped' && state.attachId === attachId
-}
-
-async function observeResumedJob(
-  sessions: Parts['sessions'],
-  background: InboxBackgroundControl,
-  run: AutopilotQuestionRun,
-  attachId: AttachId
-): Promise<boolean | undefined> {
-  const actual = await sessions().sessionIdOfAttachId(attachId)
-  if (actual === run.sessionId) return true
-  if (!actual || attachId === run.stoppedId) return undefined
-  await background.stop(attachId, run.cwd)
-  return false
-}
-
-async function confirmResume(
-  sessions: Parts['sessions'],
-  background: InboxBackgroundControl,
-  run: AutopilotQuestionRun,
-  { attachId, copy }: { attachId: AttachId; copy: boolean }
-): Promise<boolean> {
-  if (copy) {
-    await background.stop(attachId, run.cwd)
-    return false
-  }
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const confirmed = await observeResumedJob(sessions, background, run, attachId)
-    if (confirmed !== undefined) return confirmed
-    await pause(150)
-  }
-  return false
-}
-
 function backgroundSessions(
-  { files, platform, sessions, terminals }: Parts,
+  { files, platform, sessions, terminals, automation }: Parts,
   provider: Pick<AgentSessions, 'listAgents'>,
   background: InboxBackgroundControl
 ): AutopilotQuestionSessions {
@@ -136,14 +115,7 @@ function backgroundSessions(
     async stop(run, attachId) {
       return 'value' in (await background.stop(attachId, run.cwd))
     },
-    async resume(root, run, live) {
-      const { stoppedId, answer } = run
-      if (!answer || !stoppedId) return false
-      const result = await background.resume(run.sessionId, stoppedId, run.cwd, answer.body, () =>
-        stillStopped(() => inspect(root, run), stoppedId, live)
-      )
-      return 'reason' in result ? false : confirmResume(sessions, background, run, result.value)
-    }
+    resume: resumeQuestion({ sessions, automation, inspect, background })
   }
 }
 
@@ -152,7 +124,11 @@ export function appAutopilotQuestions(parts: Parts) {
   if (!runs || !providerSessions?.inboxBackground) return undefined
   return createAutopilotQuestions({
     runs,
-    sessions: backgroundSessions(parts, providerSessions, providerSessions.inboxBackground),
+    sessions: backgroundSessions(
+      parts,
+      providerSessions,
+      wakingBackground(providerSessions.inboxBackground, parts.wake)
+    ),
     inbox
   })
 }

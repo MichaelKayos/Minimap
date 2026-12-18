@@ -2,7 +2,7 @@
  * Das Menü der App, je Sprache und Plattform. Das App-Menü gibt es nur unter
  * macOS; unter Windows beendet „Datei → Beenden“ die App.
  *
- * Die Befehle kommen aus dem Register (`shared/app-menu-commands.ts`, technik/140,
+ * Die Befehle kommen aus dem Register (`shared/app-menu-commands.ts`, user-interface/05,
  * app-rahmen/49): Kennung, Titel, Kürzel, Untermenü, Abschnitt, ob sie wählbar
  * sind und ob sie ans Fenster gehen. Ein neuer Befehl erscheint von selbst in
  * seinem Untermenü. Die Standard-Einträge kommen über ihre `role`, damit
@@ -146,7 +146,8 @@ export function menuTemplate(
     ? []
     : [
         { role: 'reload', label: m.view.reload },
-        { role: 'forceReload', label: m.view.forceReload },
+        // Nicht Umschalt+Mod+R wie in Electron: Das ist „Zurück zum Raster“ (git/06, G6).
+        { role: 'forceReload', label: m.view.forceReload, accelerator: 'CmdOrCtrl+Alt+Shift+R' },
         { role: 'toggleDevTools', label: m.view.devTools },
         separator
       ]

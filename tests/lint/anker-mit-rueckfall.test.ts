@@ -1,5 +1,5 @@
 // Kein `anchor(`, `anchor-name`, `position-anchor` oder `position-area` im Renderer ohne Rückfall
-// (technik/145): Wo CSS Anchor Positioning fehlt (Safari vor 27, WebKitGTK), setzt
+// (user-interface/08): Wo CSS Anchor Positioning fehlt (Safari vor 27, WebKitGTK), setzt
 // `placeWithoutAnchor` die Position. Verlangt wird ein echter Aufruf, kein Wort im Kommentar.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

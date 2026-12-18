@@ -1,0 +1,58 @@
+/*
+ * Gemeinsame Kopfzeile für Felder (EmptyPane.vue, GitDiffPane.vue,
+ * GitRemoteBranchesPane.vue): Höhe, aktiver Rahmen, Titel und Fakten-Zeile.
+ */
+.pane-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--base);
+}
+
+.pane-shell .bar {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 var(--header-height, 62px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+}
+
+.pane-shell .bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+.pane-shell .identity {
+  min-width: 0;
+}
+
+.pane-shell .title {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  line-height: 1.3;
+}
+
+.pane-shell .facts {
+  display: flex;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.pane-shell .fact + .fact::before {
+  margin-inline-end: 6px;
+  content: '·';
+}
+
+.pane-shell .mono {
+  font-family: var(--mono);
+}

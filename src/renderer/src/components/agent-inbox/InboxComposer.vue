@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import InboxContinuation from './InboxContinuation.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick } from 'vue'
-import { authoredMessageKinds, type ChatDraft } from '../../../../shared/agent-inbox/chat-writes'
-import { initialRecipients, activeRecipients } from '../../agent-inbox/composer'
-import { INBOX_OWNER, nameOf, type InboxThread } from '../../agent-inbox/threads'
+import { authoredMessageKinds } from '../../../../shared/agent-inbox/chat-writes'
+import { nameOf, type InboxThread } from '../../agent-inbox/threads'
+import { kindPatch } from '../../agent-inbox/composer'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useInboxComposer } from '../../composables/use-inbox-composer'
 import { useInboxChatWrites } from '../../stores/inbox-chat-writes'
 import { useInboxDraftStore } from '../../stores/inbox-drafts'
 import { useInboxStore } from '../../stores/inbox'
@@ -29,28 +30,19 @@ const advanced = ref(false)
 const expanded = ref(false)
 const mention = ref<number>()
 const emit = defineEmits<{ jump: [id: string] }>()
-const quote = computed(() => props.thread.messages.find((m) => m.id === draft.value.replyTo))
-const busy = ref(false)
-const failed = ref(false)
-const all = computed(() => activeRecipients(props.thread, inbox.recipients))
-const options = computed(() => [
-  ...all.value,
-  ...props.thread.participants.filter((id) => id.startsWith('human:') && id !== INBOX_OWNER)
-])
-const draft = computed<ChatDraft>(
-  () =>
-    store.values.get(props.thread.id) ?? {
-      body: '',
-      to: initialRecipients(props.thread, all.value),
-      kind: 'message',
-      expectsResponse: false,
-      references: []
+const { busy, failed, all, options, draft, receivers, canSend, patch, removeRecipient, send, saveDraft, ...composer } =
+  useInboxComposer(
+    () => props.thread,
+    () => inbox.recipients,
+    {
+      get: (threadId) => store.values.get(threadId),
+      set: (threadId, value) => store.set(threadId, value),
+      save: (threadId) => store.save(threadId),
+      clear: (threadId) => store.clear(threadId),
+      send: (input) => writes.send(input)
     }
-)
-const receivers = computed(() =>
-  draft.value.round ? all.value : draft.value.to.filter((id) => options.value.includes(id))
-)
-const canSend = computed(() => !busy.value && !!draft.value.body.trim() && receivers.value.length > 0)
+  )
+const quote = computed(() => props.thread.messages.find((m) => m.id === draft.value.replyTo))
 
 const name = (id: string) => nameOf(id, inbox.recipients, t.value.inbox.owner)
 const shortcut = computed(() => (api.host.id === 'darwin' ? words.value.shortcut.mac : words.value.shortcut.other))
@@ -60,33 +52,17 @@ const placeholder = computed(() =>
   )
 )
 
-function patch(change: Partial<ChatDraft>): void {
-  store.set(props.thread.id, { ...draft.value, ...change, idempotencyKey: crypto.randomUUID() })
-}
-
 const continuation = computed({ get: () => draft.value.continuation, set: (value) => patch({ continuation: value }) })
 const body = computed({ get: () => draft.value.body, set: (value) => patch({ body: value }) })
-const kind = computed({
-  get: () => draft.value.kind,
-  set: (value) =>
-    patch(value === 'message' ? { kind: value, expectsResponse: false, continuation: 'none' } : { kind: value })
-})
+const kind = computed({ get: () => draft.value.kind, set: (value) => patch(kindPatch(value)) })
 const expects = computed({ get: () => draft.value.expectsResponse, set: (value) => patch({ expectsResponse: value }) })
 
-function removeRecipient(id: string): void {
-  patch({ to: receivers.value.filter((entry) => entry !== id), round: false })
-}
-
 async function addRecipient(id: string) {
-  const at = mention.value
-  const text = body.value
-  const inserted = '@' + id.slice(id.indexOf(':') + 1) + ' '
-  const next = at === undefined ? text : text.slice(0, at) + inserted + text.slice(at + 1)
-  patch({ body: next, to: Array.from(new Set([...receivers.value, id])), round: false })
+  const caret = composer.addRecipient(id, mention.value)
   close()
   await nextTick()
   editor.value?.focus({ preventScroll: true })
-  if (at !== undefined) editor.value?.setSelectionRange(at + inserted.length, at + inserted.length)
+  if (caret !== undefined) editor.value?.setSelectionRange(caret, caret)
 }
 
 function startMention(event: Event) {
@@ -97,46 +73,15 @@ function startMention(event: Event) {
 }
 
 async function reply(message: InboxMessage, forward = false) {
-  const target = options.value.includes(message.from) ? [message.from] : []
-  patch({
-    replyTo: message.id,
-    expectsResponse: false,
-    continuation: 'none',
-    kind: 'message',
-    to: forward ? [] : target,
-    round: false,
-    body: forward ? [body.value, message.body].filter(Boolean).join('\n\n') : body.value
-  })
+  composer.reply(message, forward)
   await nextTick()
   editor.value?.focus()
 }
 defineExpose({ reply })
 
 function startRound(): void {
-  patch({ round: true, to: all.value })
+  composer.startRound()
   close()
-}
-
-async function send(): Promise<void> {
-  if (!canSend.value) return
-  const threadId = props.thread.id
-  busy.value = true
-  failed.value = false
-  if (!draft.value.idempotencyKey) patch({})
-  const sent = draft.value
-  await store.save(threadId)
-  if (store.values.get(threadId) !== sent) {
-    busy.value = false
-    return
-  }
-  const result = await writes.send({ ...sent, to: receivers.value, threadId })
-  if ('reason' in result) failed.value = true
-  else if (store.values.get(threadId) === sent) await store.clear(threadId)
-  busy.value = false
-}
-
-async function saveDraft(): Promise<void> {
-  if (!busy.value && !(await store.save(props.thread.id))) failed.value = true
 }
 
 onMounted(() => void store.load(props.thread.id))

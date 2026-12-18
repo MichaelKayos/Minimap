@@ -15,6 +15,8 @@ export default defineConfig({
     }
   },
   renderer: {
+    // Die App erlaubt keine data:-Schriften. Auch die kleinste KaTeX-Schrift bleibt eine lokale Datei.
+    build: { minify: 'oxc', assetsInlineLimit: (file) => (/KaTeX_[^/]+\.woff2$/i.test(file) ? false : undefined) },
     // Der Bericht über den Einstieg (scripts/quality/entry-report.mjs) speist das Budget (scripts/quality/entry-budget.mjs); auch für die Arbeits-Threads, die Pakete wie shiki bündeln.
     plugins: [vue(), entryReportPlugin()],
     // Nur der E2E-Build gibt Tests Zugriff auf xterm.js (tests/e2e/build/electron.vite.config.ts).

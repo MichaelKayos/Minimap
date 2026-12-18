@@ -1,2 +1,2 @@
-/** Einstieg von src/main/settings: nur, was andere Ordner brauchen (codebase-quality/77). */
+/** Einstieg von src/main/settings: nur, was andere Ordner brauchen (architecture/108). */
 export { createSettings, type Settings } from './settings'

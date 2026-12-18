@@ -21,12 +21,7 @@
  * Die Fälle stehen in `fixtures/session-access/cases.json`.
  */
 import { cwdMatches, type PathPlatform } from '../path-containment'
-import {
-  waitingOnWriters,
-  next as nextTerminals,
-  noTerminals,
-  type LifecycleEvent
-} from '../terminal/terminal-lifecycle'
+import { waitingOnWriters, next as nextTerminals, type LifecycleEvent } from '../terminal/terminal-lifecycle'
 import type {
   AccessEffect,
   AccessEvent,
@@ -40,20 +35,12 @@ import type {
 } from './session-access-model'
 import type { SessionId } from '../brands'
 
+import { beginTyping, endTyping } from './session-typing'
 import { cancelResume, resumeBegin } from './session-resume-access'
 
 export type { AccessEffect, AccessEvent, SessionAccess } from './session-access-model'
 
-export const noAccess: SessionAccess = {
-  terminals: noTerminals,
-  starts: {},
-  reserved: {},
-  resuming: {},
-  stopping: {},
-  rounds: {},
-  renaming: {},
-  attaching: {}
-}
+export { noAccess } from './session-access-model'
 
 const same = (state: SessionAccess): AccessStep => ({ state, effects: [] })
 
@@ -112,12 +99,18 @@ function deny(
   }
 }
 
+/** Übernimmt `attachId` und `direct` aus einer Reservierung oder einem Fortsetzen. */
+const directOrAttach = (source: { attachId?: Attempt['attachId']; direct?: true | undefined }) => ({
+  ...(source.attachId !== undefined && { attachId: source.attachId }),
+  ...(source.direct && { direct: true as const })
+})
+
 /** Die neue Session gehört einem anderen Fenster; sonst nimmt das Anhängen die Reservierung. */
 function afterStarts(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
   const reservation = state.reserved[attempt.sessionId]
   if (reservation && reservation.owner !== attempt.owner) return deny(state, id, 'reserved')
   const taken = { ...state, reserved: without(state.reserved, attempt.sessionId) }
-  const own = reservation && { attachId: reservation.attachId, own: true as const }
+  const own = reservation && { ...directOrAttach(reservation), own: true as const, launch: reservation.launch }
   return advance(
     withAttempt(taken, id, { ...attempt, ...own, phase: 'resumes', resumes: resumesInProgress(state) }),
     id
@@ -128,7 +121,11 @@ function afterStarts(state: SessionAccess, id: number, attempt: Attempt): Access
 function afterResumes(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
   const resume = state.resuming[attempt.sessionId]
   if (resume && resume.owner !== attempt.owner) return deny(state, id, 'resuming')
-  const own = resume?.attachId !== undefined && { attachId: resume.attachId, own: true as const }
+  const own = (resume?.attachId !== undefined || resume?.direct) && {
+    ...directOrAttach(resume),
+    own: true as const,
+    launch: undefined
+  }
   return advance(
     withAttempt(state, id, { ...attempt, ...own, ...(resume && { resumeClaim: resume.id }), phase: 'stop' }),
     id
@@ -141,14 +138,7 @@ function lookUp(state: SessionAccess, id: number, attempt: Attempt): AccessStep 
   const generation = fresh.generation + 1
   return {
     state: withAttempt(state, id, { ...fresh, phase: 'lookup', generation }),
-    effects: [
-      {
-        kind: 'look-up',
-        attempt: id,
-        generation,
-        ...(fresh.attachId !== undefined && { attachId: fresh.attachId })
-      }
-    ]
+    effects: [{ kind: 'look-up', attempt: id, generation, ...directOrAttach(fresh) }]
   }
 }
 
@@ -164,7 +154,7 @@ function admissionBlocked(state: SessionAccess, id: number, attempt: Attempt): A
 }
 
 function forgetCheck(attempt: Attempt): Attempt {
-  return { ...attempt, attachId: undefined, own: undefined }
+  return { ...attempt, attachId: undefined, direct: undefined, own: undefined, launch: undefined }
 }
 
 function beforeReady(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
@@ -251,9 +241,10 @@ function lookedUp(state: SessionAccess, { attempt: id, generation, attachId, fai
     effects: [
       {
         kind: 'check',
+        ...(found.launch && { launch: found.launch }),
         attempt: id,
         generation,
-        ...(found.attachId !== undefined && { attachId: found.attachId }),
+        ...directOrAttach(found),
         own: !!found.own
       }
     ]
@@ -282,13 +273,15 @@ function admit(state: SessionAccess, { attempt: id, generation, attachId, size }
   if (attempt?.phase !== 'ready' || attempt.generation !== generation) return same(state)
   const blocked = admissionBlocked(state, id, attempt)
   if (blocked) return blocked
-  const { sessionId, owner } = attempt
+  const { sessionId, owner, direct, connection } = attempt
   const admitted = terminal(withAttempt(state, id, { ...attempt, phase: 'over' }), {
     type: 'attach',
     sessionId,
-    attachId,
+    ...(attachId !== undefined && { attachId }),
     owner,
-    size
+    size,
+    ...(direct && { direct }),
+    ...(connection !== undefined && { connection })
   })
   return { state: admitted.state, effects: [...admitted.effects, { kind: 'attach-admitted' }] }
 }
@@ -320,21 +313,27 @@ function startDone(state: SessionAccess, { start, session }: Of<'start-done'>): 
   // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
   const reserve = owner !== undefined && session && !(session.id in state.terminals.attached)
   const reserved = reserve
-    ? { ...remaining, reserved: { ...state.reserved, [session.id]: { owner, attachId: session.attachId } } }
+    ? {
+        ...remaining,
+        reserved: {
+          ...state.reserved,
+          [session.id]: { owner, ...directOrAttach(session), ...(session.launch && { launch: session.launch }) }
+        }
+      }
     : remaining
   return advanceAll(reserved, 'starts')
 }
 
-function resumeDone(state: SessionAccess, { resume: id, sessionId, keep, attachId }: Of<'resume-done'>): AccessStep {
+function resumeDone(
+  state: SessionAccess,
+  { resume: id, sessionId, keep, attachId, direct }: Of<'resume-done'>
+): AccessStep {
   const resume = state.resuming[sessionId]
   if (resume?.id !== id) return same(state)
   // Hat ihr Fenster sie inzwischen angehängt, ist nichts mehr zu reservieren.
   const stays = keep && !resume.abandoned && !(sessionId in state.terminals.attached)
   const resuming = stays
-    ? {
-        ...state.resuming,
-        [sessionId]: { ...resume, stage: 'done' as const, ...(attachId !== undefined && { attachId }) }
-      }
+    ? { ...state.resuming, [sessionId]: { ...resume, stage: 'done' as const, ...directOrAttach({ attachId, direct }) } }
     : without(state.resuming, sessionId)
   return advanceAll({ ...state, resuming }, 'resumes')
 }
@@ -386,11 +385,6 @@ function stopDone(state: SessionAccess, { sessionId, stopped }: Of<'stop-done'>)
   return andThen(done, (current) => advanceAll(current, 'stop'))
 }
 
-function renameBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
-  if (sessionId in state.renaming) return { state, effects: [{ kind: 'rename-refused', sessionId }] }
-  return { state: { ...state, renaming: { ...state.renaming, [sessionId]: true } }, effects: [] }
-}
-
 /**
  * Was ein Fenster hält, endet mit seinem Bereich: Terminals und Starts im
  * Lebenszyklus, Reservierungen, abgeschlossene Fortsetzen. Ein laufendes
@@ -420,6 +414,8 @@ function windowGone(state: SessionAccess, { owner, reload }: { owner: number; re
  * Schreiber aus `ending` fallen und gibt das Fortsetzen oder Anhängen frei.
  */
 function terminal(state: SessionAccess, event: LifecycleEvent): AccessStep {
+  // Zwischen automatisiertem Einfügen und Enter darf keine manuelle Eingabe an dasselbe PTY gelangen.
+  if (event.type === 'write' && !event.automated && state.typing[event.sessionId] === 'prompt') return same(state)
   const step = nextTerminals(state.terminals, event)
   const settled = step.effects.flatMap((effect) =>
     effect.kind === 'settled' && effect.pty in state.terminals.ending ? [effect.pty] : []
@@ -480,8 +476,10 @@ const handlers: Handlers = {
   'resume-done': resumeDone,
   'stop-begin': stopBegin,
   'stop-done': stopDone,
-  'rename-begin': renameBegin,
-  'rename-done': (state, { sessionId }) => same({ ...state, renaming: without(state.renaming, sessionId) }),
+  'rename-begin': (state, { sessionId }) => beginTyping(state, sessionId, 'rename'),
+  'rename-done': (state, { sessionId }) => endTyping(state, sessionId, 'rename'),
+  'prompt-begin': (state, { sessionId }) => beginTyping(state, sessionId, 'prompt'),
+  'prompt-done': (state, { sessionId }) => endTyping(state, sessionId, 'prompt'),
   'attach-begin': attachBegin,
   'looked-up': lookedUp,
   checked,

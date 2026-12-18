@@ -48,3 +48,16 @@ const ACTIONS: Record<CanvasNotice['kind'], NoticeAction[]> = {
 export function noticeActions(kind: CanvasNotice['kind'] | undefined): NoticeAction[] {
   return kind ? ACTIONS[kind] : []
 }
+
+/**
+ * Der Hinweis über der Fläche, solange eine Datei im Standardprogramm aufgeht (`status`), oder
+ * wenn es nicht ging (`alert`, mit dem Grund); sonst keiner.
+ */
+export function openBanner(
+  opening: boolean,
+  failure: string,
+  texts: { opening: string; openFailed(reason: string): string }
+) {
+  if (opening) return { role: 'status', busy: true, text: texts.opening }
+  return failure ? { role: 'alert', busy: undefined, text: texts.openFailed(failure) } : undefined
+}

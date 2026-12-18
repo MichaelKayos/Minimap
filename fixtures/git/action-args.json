@@ -1,0 +1,41 @@
+{
+  "comment": "Argumente der schreibenden Git-Befehle (ADR 0022, git-integration/04). `command` ist ein Name aus `writeArgs`, `args` seine Parameter; bei `visible` die Aktion für `visibleArgs`. `expected: null`: Der Befehl startet nicht.",
+  "write": [
+    { "name": "Bestätigten Stash entfernen", "command": "stashDrop", "args": [2], "expected": ["--no-replace-objects", "stash", "drop", "stash@{2}"] },
+    { "name": "Kein negativer Listenplatz", "command": "stashDrop", "args": [-1], "expected": null },
+    { "name": "vormerken, wörtlich nach --", "command": "stage", "args": [["src/a.ts", "st*"]], "expected": ["--literal-pathspecs", "add", "--", "src/a.ts", "st*"] },
+    { "name": "Datei mit führendem Strich bleibt Pfad", "command": "stage", "args": [["-rf"]], "expected": ["--literal-pathspecs", "add", "--", "-rf"] },
+    { "name": "vormerken ohne Datei startet nicht", "command": "stage", "args": [[]], "expected": null },
+    { "name": "vormerken mit Pfad aus dem Ordner heraus", "command": "stage", "args": [["../x"]], "expected": null },
+    { "name": "zurücknehmen", "command": "unstage", "args": [["a b.md"]], "expected": ["--literal-pathspecs", "restore", "--staged", "--", "a b.md"] },
+    { "name": "wechseln ohne Raten eines Remote-Branches", "command": "switchBranch", "args": ["feature/x"], "expected": ["switch", "--no-guess", "feature/x"] },
+    { "name": "wechseln auf Option", "command": "switchBranch", "args": ["--detach"], "expected": null },
+    { "name": "anlegen ohne Upstream", "command": "createBranch", "args": ["neu"], "expected": ["switch", "--no-track", "-c", "neu"] },
+    { "name": "Remote-Branch auschecken (I25)", "command": "trackBranch", "args": ["origin", "feature/y"], "expected": ["switch", "--track", "origin/feature/y"] },
+    { "name": "Remote mit ..", "command": "trackBranch", "args": ["..", "main"], "expected": null },
+    { "name": "Branch löschen, zusammengeführt", "command": "deleteLocalBranch", "args": ["alt", false], "expected": ["branch", "-d", "--", "alt"] },
+    { "name": "Branch löschen mit -D (I5)", "command": "deleteLocalBranch", "args": ["alt", true], "expected": ["branch", "-D", "--", "alt"] },
+    { "name": "verfolgte Dateien verwerfen", "command": "restoreFiles", "args": [["a.ts"]], "expected": ["--literal-pathspecs", "restore", "--", "a.ts"] },
+    { "name": "Stash mit Nachricht (I11)", "command": "stashPush", "args": ["main"], "expected": ["stash", "push", "-u", "-m", "main"] },
+    { "name": "Stash ohne Nachricht", "command": "stashPush", "args": [], "expected": ["stash", "push", "-u"] },
+    { "name": "Stash nach Objekt-ID", "command": "stashApply", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], "expected": ["--no-replace-objects", "stash", "apply", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] },
+    { "name": "Keine Listenposition", "command": "stashApply", "args": [2], "expected": null },
+    { "name": "Kein verschiebbarer Verweis", "command": "stashApply", "args": ["stash@{2}"], "expected": null },
+    { "name": "Keine kurze Objekt-ID", "command": "stashApply", "args": ["aaaaaaa"], "expected": null },
+    { "name": "Keine Option", "command": "stashApply", "args": ["--index"], "expected": null },
+    { "name": "Merge abbrechen", "command": "abortOperation", "args": ["merge"], "expected": ["merge", "--abort"] },
+    { "name": "Rebase fortsetzen ohne Editor", "command": "continueOperation", "args": ["rebase"], "expected": ["-c", "core.editor=true", "rebase", "--continue"] }
+  ],
+  "visible": [
+    { "name": "Fetch", "action": { "kind": "fetch" }, "expected": ["fetch"] },
+    { "name": "Pull nur vorspulen (I8)", "action": { "kind": "pull", "mode": "ff-only" }, "expected": ["pull", "--ff-only"] },
+    { "name": "Pull mit Merge", "action": { "kind": "pull", "mode": "merge" }, "expected": ["pull", "--no-rebase", "--no-edit"] },
+    { "name": "Pull mit Rebase", "action": { "kind": "pull", "mode": "rebase" }, "expected": ["pull", "--rebase"] },
+    { "name": "Push ohne geprüftes Ziel", "action": { "kind": "push" }, "expected": null },
+    { "name": "Force Push ohne geprüftes Ziel", "action": { "kind": "force-push" }, "expected": null },
+    { "name": "erster Push (I14)", "action": { "kind": "push-upstream", "remote": "origin", "branch": "neu" }, "expected": ["push", "--porcelain", "-u", "origin", "refs/heads/neu:refs/heads/neu"] },
+    { "name": "erster Push mit + wäre Force", "action": { "kind": "push-upstream", "remote": "origin", "branch": "+neu" }, "expected": null },
+    { "name": "Remote-Branch löschen (I19)", "action": { "kind": "delete-remote-branch", "remote": "origin", "branch": "alt" }, "expected": null },
+    { "name": "Remote-Branch mit Refspec", "action": { "kind": "delete-remote-branch", "remote": "origin", "branch": "a:b" }, "expected": null }
+  ]
+}

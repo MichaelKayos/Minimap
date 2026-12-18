@@ -19,7 +19,7 @@ import {
 
 useExplorerDom()
 
-/** Der Zähler der Stände; jeder Stand im Test ist neuer als der davor (technik/149). */
+/** Der Zähler der Stände; jeder Stand im Test ist neuer als der davor (architecture/82). */
 let listingRevision = 0
 const { mountTree, open } = explorerTree(() => ++listingRevision)
 

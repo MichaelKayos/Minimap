@@ -12,12 +12,15 @@ import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { sid } from '@tests/fakes/session-id'
+import { targets } from '@src/shared/provider-settings'
+import { useProviderSettingsStore } from '@src/renderer/src/stores/provider-settings'
+import { terminalEnd, tid } from '@tests/fakes/terminal-id'
+
+/** Ein Ende des Start-Terminals, nach dem der Helfer nicht von selbst neu startet; `own` ist seine Verbindung. */
+const [lost, own] = [{ kind: 'host-lost', restartBlocked: true } as const, '6f1d1c55-3c3e-4a1e-9a43-1f0f6d2b7c11']
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
-beforeEach(() => {
-  api = fakeApi()
-})
 
 const trust = { kind: 'workspace-trust', message: 'Ordner vertrauen?' } as const
 const ticket: TicketLink = { path: '.scratch/alpha/issues/01-t.md', stage: 'build' }
@@ -26,6 +29,7 @@ let newSessions: ReturnType<typeof useNewSessionStore>
 let terminals: ReturnType<typeof useTerminalsStore>
 let mainView: ReturnType<typeof useViewStore>
 beforeEach(() => {
+  api = fakeApi()
   vi.clearAllMocks()
   setActivePinia(createPinia())
   newSessions = useNewSessionStore()
@@ -34,6 +38,27 @@ beforeEach(() => {
 })
 
 describe('Start an einem Ticket (workflow-board/53)', () => {
+  it.each(['direct', 'folder', 'last', 'missing'] as const)(
+    'startet bei %s nicht ungefragt den Hintergrundanbieter',
+    async (mode) => {
+      const value = {
+        primary: mode === 'direct' ? targets.direct : targets.background,
+        folder: mode === 'folder' ? targets.chat : null,
+        last: mode === 'last' ? targets.direct : null,
+        remember: true,
+        direct: true,
+        disabled: [],
+        file: null,
+        policy: null
+      }
+      api.providers.preferences.mockResolvedValue(mode === 'missing' ? { reason: 'storage' } : { value })
+      api.providers.targets.mockResolvedValue(Object.values(targets))
+      api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('falsch') })
+      await newSessions.startNewSession()
+      expect(api.newSession.start).not.toHaveBeenCalled()
+      expect(useDialogsStore().open?.kind).toBe('new-session')
+    }
+  )
   it('zeigt die Session im Vollbild und verknüpft danach das Ticket', async () => {
     const link = vi.fn()
     newSessions.onTicketSessionStarted(link)
@@ -82,11 +107,9 @@ describe('„In Minimap bestätigen“', () => {
       newSessions.confirmNewSession()
       const requestId = terminals.newSession!.requestId
       api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'Fehler' } })
-      newSessions.startInTerminal({ cols: 80, rows: 24 })
-      api.emit('newSession.terminalExit', {
-        requestId: requestId + Number(foreign),
-        exit: { kind: 'host-lost', restartBlocked: true }
-      })
+      newSessions.startInTerminal({ size: { cols: 80, rows: 24 }, connection: own })
+      const connection = foreign ? '0b4f3c2e-8d5e-4c77-9a7e-2f4f0e6b1a10' : own
+      api.emitFor('terminal.exit', tid(5), terminalEnd('start', { connection }, lost, 5))
       await vi.waitFor(() => expect(terminals.newSession?.failure).toBeDefined())
       expect(api.terminal.reconnect).not.toHaveBeenCalled()
       expect(terminals.newSession?.build.restartBlocked).toBe(foreign ? undefined : true)
@@ -104,10 +127,9 @@ describe('„In Minimap bestätigen“', () => {
     newSessions.follow()
     failed(trust)
     newSessions.confirmNewSession()
-    const requestId = terminals.newSession!.requestId
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
-    newSessions.startInTerminal({ cols: 80, rows: 24 })
-    api.emit('newSession.terminalExit', { requestId, exit: { kind: 'host-lost', restartBlocked: true } })
+    newSessions.startInTerminal({ size: { cols: 80, rows: 24 }, connection: own })
+    api.emitFor('terminal.exit', tid(5), terminalEnd('start', { connection: own }, lost, 5))
     await vi.waitFor(() => expect(terminals.newSession).toBeUndefined())
     expect(terminals.openIds).toEqual(['neu'])
     expect(terminals.builds.get(sid('neu'))?.restartBlocked).toBeUndefined()
@@ -139,7 +161,7 @@ describe('„In Minimap bestätigen“', () => {
     await sidebar.createSession()
     expect(terminals.newSession?.inTerminal).toBe(true)
     expect(drawer.rightDrawerVisible).toBe(false)
-    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    newSessions.startInTerminal({ size: { cols: 80, rows: 24 } })
 
     await vi.waitFor(() => expect(sidebar.terminalId).toBe('neu'))
     expect(drawer.rightDrawerVisible).toBe(true)
@@ -150,6 +172,7 @@ describe('„In Minimap bestätigen“', () => {
 
 describe('Gleichzeitige Starts', () => {
   it('die Session in der rechten Seitenleiste lässt den laufenden Start im Vollbild unberührt', async () => {
+    await useProviderSettingsStore().load()
     const sidebar = useRightSidebarStore()
     let finish!: () => void
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('rechts') }).mockReturnValueOnce(
@@ -252,7 +275,8 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
 })
 
 describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await useProviderSettingsStore().load()
     void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
   })
@@ -378,7 +402,8 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
   const canvas = { kind: 'file', path: 'plan.canvas' } as const
   const file = { kind: 'file', path: 'a.md' } as const
   const arrangement = () => mainView.arrangementPanes.map(({ content }) => content)
-  beforeEach(() => {
+  beforeEach(async () => {
+    await useProviderSettingsStore().load()
     void mainView.navigate({ type: 'show', content: file })
     void mainView.navigate({ type: 'split', edge: 'right', content: canvas })
   })
@@ -393,7 +418,7 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
     expect(arrangement()).toEqual([file, canvas])
     // Der Start im Terminal gelingt: Die Session kommt in ein neues Feld der Anordnung.
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
-    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    newSessions.startInTerminal({ size: { cols: 80, rows: 24 } })
     await vi.waitFor(() => expect(mainView.activeTerminal).toBe('neu'))
     expect(arrangement()).toEqual([file, canvas, { kind: 'session', id: 'neu', reading: false }])
   })
@@ -429,7 +454,8 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
 })
 
 describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await useProviderSettingsStore().load()
     void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
   })
 

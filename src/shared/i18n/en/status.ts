@@ -25,6 +25,16 @@ export const status: StatusMessages = {
     cli: 'CLI'
   },
   originBackground: 'Background',
+  originAutomatic: 'automatic',
+  autopilotRun: {
+    running: 'running',
+    'in-review': 'in review',
+    'check-red': 'check red',
+    'needs-you': 'needs you',
+    stuck: 'stuck',
+    'prepare-failed': 'preparation failed',
+    'start-failed': 'start failed'
+  },
   sessionHint: {
     'needs-you': "needs you: can't continue without you, for example a permission or a question",
     free: 'ready: done, waiting for your next message',

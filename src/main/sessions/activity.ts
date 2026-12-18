@@ -19,6 +19,7 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { Logger } from '../ports/logger'
 import { createDeviationLog } from './deviation-log'
 import type { SessionId } from '../../shared/brands'
+import type { pendingBackground } from './background-writer'
 
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
@@ -31,6 +32,8 @@ export type Whereabouts =
   | { running: false; stoppedAttachId?: AttachId | undefined }
 
 export interface ActivityWatch {
+  /** Hat eine Abfrage gelungen, gilt ihr Stand noch? Vorher ist über keine Session etwas bekannt. */
+  known(): boolean
   /**
    * Eine nicht gelistete Session ist beendet. Ohne eine gelungene Abfrage ist
    * über keine Session etwas bekannt.
@@ -83,7 +86,7 @@ export interface ActivityWatch {
    */
   forgetLocation(sessionId: SessionId): void
   /**
-   * Beendet die Abfrage mit dem Abbau (technik/148): Der geplante Lauf entfällt,
+   * Beendet die Abfrage mit dem Abbau (architecture/81): Der geplante Lauf entfällt,
    * und ein laufender plant danach keinen neuen und meldet nichts mehr.
    */
   dispose(): void
@@ -117,6 +120,7 @@ function byAttachId(snapshot: Map<SessionId, TrackedActivity>): Map<string, Sess
 export function watchActivity(
   sources: {
     cli: Pick<ClaudeCli, 'listAgents'>
+    background?: ReturnType<typeof pendingBackground>
     data: Pick<ClaudeData, 'readHostApp'>
     log: Pick<Logger, 'error' | 'info'>
   },
@@ -291,8 +295,8 @@ export function watchActivity(
     }
     const listed = (await shared).get(sessionId)
     if (!listed) return undefined
-    const { status, location, hostApp, name, attachId } = listed
-    return { status, location, hostApp, name, attachId }
+    const { status, location, hostApp, name, attachId, cwd } = listed
+    return { status, location, hostApp, name, attachId, ...(cwd && { cwd }) }
   }
 
   function detailsOf(sessionId: SessionId): ListedDetails {
@@ -310,6 +314,8 @@ export function watchActivity(
     } catch (error) {
       sources.log.error('Fokus der Fenster abfragen', error)
     }
+    if (!event && failures >= MAX_FAILURES)
+      return Math.max(0, Math.min(60_000, (failures - MAX_FAILURES + 1) * 5000) - (now - lastPollAt))
     return nextPollInMs({ focused: hasFocus, quietForMs: now - changedAt, sinceLastPollMs: now - lastPollAt, event })
   }
 
@@ -358,7 +364,9 @@ export function watchActivity(
   /** Fragt den Stand ab. `true`: Ein vergessener Ort gilt wieder. */
   async function refresh(startedAt: number): Promise<boolean> {
     try {
+      const reconcile = sources.background?.begin()
       sessions = await query(startedAt)
+      if (!disposed && reconcile) await reconcile(sessions, () => list(true))
       failures = 0
       return settle(startedAt)
     } catch (error) {
@@ -375,6 +383,7 @@ export function watchActivity(
   void poll()
 
   return {
+    known: () => sessions !== undefined,
     activityOf(sessionId) {
       const activity = sessions?.get(sessionId)
       const known: Activity =
@@ -414,9 +423,17 @@ export function watchActivity(
     },
     async sessionIdOf(attachId: string) {
       // Nicht die laufende Abfrage: Sie kann älter als die Session sein.
+      const reconcile = sources.background?.discovery(attachId)
       const listed = await query(Date.now())
       // Auch das Anhängen danach darf keine ältere Abfrage mehr mitbenutzen.
       attachQuery = undefined
+      // Ein kurzer Auftrag kann vor dem nächsten Takt enden. Erst den frischen
+      // Stand sichtbar machen, dann die zugehörige Startreservierung abgeben.
+      if (reconcile && !disposed && latest?.snapshot === listed) {
+        sessions = listed
+        await reconcile(listed, () => list(true))
+        if (!disposed) changed()
+      }
       return byAttachId(listed).get(attachId)
     },
     detailsOf,

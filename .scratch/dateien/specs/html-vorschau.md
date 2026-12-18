@@ -60,7 +60,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
   - `Content-Type: text/html; charset=utf-8`
   - `Content-Security-Policy: sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'`
   - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `X-DNS-Prefetch-Control: off`
-- CSP der App, im `<meta>` und als Kopfzeile des Schemas `app://` (technik/181): nur `frame-src minimap-preview: http: https:` kommt dazu, statt `'none'` (Entscheidung des Nutzers, 9. Dezember 2026). Mit `frame-src minimap-preview:` allein sperrt Chromium einen Link nach außen schon an dieser CSP, bevor `will-frame-navigate` feuert; der Wächter erfährt nichts, und der Rahmen endet auf einer Fehlerseite (Befund in Ticket 17). `http`/`https` lässt die Navigation bis zum Wächter kommen, der sie verhindert. Für Skripte wird nichts gelockert.
+- CSP der App, im `<meta>` und als Kopfzeile des Schemas `app://` (security/06): nur `frame-src minimap-preview: http: https:` kommt dazu, statt `'none'` (Entscheidung des Nutzers, 9. Dezember 2026). Mit `frame-src minimap-preview:` allein sperrt Chromium einen Link nach außen schon an dieser CSP, bevor `will-frame-navigate` feuert; der Wächter erfährt nichts, und der Rahmen endet auf einer Fehlerseite (Befund in Ticket 17). `http`/`https` lässt die Navigation bis zum Wächter kommen, der sie verhindert. Für Skripte wird nichts gelockert.
 
 ### 4.2 Anzeigen
 

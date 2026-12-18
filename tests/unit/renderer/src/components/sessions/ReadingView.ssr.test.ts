@@ -35,7 +35,7 @@ describe('ReadingView', () => {
       sessions: [session({ location: 'terminal', hostApp: 'vscode' } as Partial<Session>)]
     })
     expect(html).toContain('In VS Code')
-    expect(html).not.toContain('class="button copy"')
+    expect(html).not.toContain('class="button copy small"')
     expect(html).not.toContain('<button type="button" class="button">Übernehmen</button>')
   })
 

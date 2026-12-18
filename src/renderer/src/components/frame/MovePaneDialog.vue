@@ -24,12 +24,21 @@ const targets = computed(() =>
   view.panes.flatMap((pane, index) => (pane.id === props.pane ? [] : [{ id: pane.id, title: fieldTitle(pane, index) }]))
 )
 
+const titleByKind: Record<NonNullable<Pane['content']>['kind'], (content: never) => string> = {
+  file: (content: Extract<NonNullable<Pane['content']>, { kind: 'file' }>) => content.path,
+  ticketCopy: (content: Extract<NonNullable<Pane['content']>, { kind: 'ticketCopy' }>) => content.path,
+  worktreeFile: (content: Extract<NonNullable<Pane['content']>, { kind: 'worktreeFile' }>) => content.path,
+  gitDiff: (content: Extract<NonNullable<Pane['content']>, { kind: 'gitDiff' }>) => content.target.path,
+  worktreeDiff: (content: Extract<NonNullable<Pane['content']>, { kind: 'worktreeDiff' }>) => content.target.path,
+  gitRemoteBranches: () => t.value.gitBranches.remote.title,
+  workflowRun: (content: Extract<NonNullable<Pane['content']>, { kind: 'workflowRun' }>) => content.title,
+  shell: (content: Extract<NonNullable<Pane['content']>, { kind: 'shell' }>) => shells.titleOf(content.shell),
+  session: (content: Extract<NonNullable<Pane['content']>, { kind: 'session' }>) =>
+    titleOf(sessions.sessions?.find(({ id }) => id === content.id))
+}
+
 function fieldTitle({ content }: Pane, index: number): string {
-  // Datei, Worktree-Kopie oder Datei eines Worktrees: ihr Pfad.
-  if (content && 'path' in content) return content.path
-  if (content?.kind === 'shell') return shells.titleOf(content.shell)
-  if (content?.kind === 'session') return titleOf(sessions.sessions?.find(({ id }) => id === content.id))
-  return words.value.field(index + 1)
+  return content ? titleByKind[content.kind](content as never) : words.value.field(index + 1)
 }
 
 function move(): void {

@@ -69,7 +69,7 @@ export function titleOf(session: Pick<Session, 'title' | 'lastMessage' | 'recent
   return sessionTitle(session, m().environment.common.untitled)
 }
 
-type SessionOrigin = Pick<Session, 'origin' | 'location'>
+type SessionOrigin = Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>
 type OriginIcon = 'app' | 'code' | 'terminal' | 'layers'
 
 const originIcons: Record<Origin, OriginIcon> = { app: 'app', vscode: 'code', cli: 'terminal' }
@@ -81,14 +81,19 @@ export function originIcon({ origin, location }: SessionOrigin): OriginIcon | un
 }
 
 /**
- * Woher die Session kommt, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“.
+ * Woher die Session kommt, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“,
+ * bei Sessions des Autopiloten mit „automatisch“ (always-on-agents/06, Q17).
  * „–“, wenn sich nichts sagen lässt, wie zuvor beim Ort: So hat es der Nutzer
  * für die Herkunft entschieden (.scratch/sessions/issues/36-herkunft-im-raster.md),
  * abweichend von L3. Alle Stellen der Oberfläche nehmen diesen Text.
  */
-export function originWord({ origin, location }: SessionOrigin): string {
+export function originWord({ origin, location, automatic }: SessionOrigin): string {
   const words = m().status
-  const word = [origin && words.origin[origin], location === 'background' && words.originBackground]
+  const word = [
+    origin && words.origin[origin],
+    location === 'background' && words.originBackground,
+    automatic && words.originAutomatic
+  ]
     .filter(Boolean)
     .join(' · ')
   return word || '–'
@@ -99,7 +104,8 @@ export function originWord({ origin, location }: SessionOrigin): string {
  * letzte Nachricht, sonst Herkunft und Modell.
  */
 export function switcherDetail(
-  session: Pick<Session, 'status' | 'lastMessage' | 'origin' | 'location' | 'model'>
+  session: Pick<Session, 'status' | 'lastMessage' | 'origin' | 'location' | 'model'> &
+    Partial<Pick<Session, 'automatic'>>
 ): string {
   if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
   return [originWord(session), session.model].filter(Boolean).join(' · ')

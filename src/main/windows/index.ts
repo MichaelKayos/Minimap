@@ -1,4 +1,4 @@
-/** Einstieg von src/main/windows: nur, was andere Ordner brauchen (codebase-quality/77). */
+/** Einstieg von src/main/windows: nur, was andere Ordner brauchen (architecture/108). */
 export { createLayoutStore, missingFiles, missingPaths, type LayoutStore, type LayoutWriter } from './layout-store'
 export { createWorkspaceLibrary, type WorkspaceLibraryStore } from './workspace-library'
 export { createLeave, type Leave } from './leave'

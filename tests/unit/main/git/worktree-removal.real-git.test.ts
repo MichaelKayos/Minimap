@@ -1,35 +1,16 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { gitCliOn } from '@src/main/adapters/git-cli/git-cli'
-import { gitEnvironment, spawnGit } from '@src/main/adapters/platform/git-launch'
+import { describe, expect, it, vi } from 'vitest'
 import { cleanUpPreview } from '@src/main/git/worktree-cleanup'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { fakeWorktreeFiles } from '@tests/fakes/worktree-files'
+import { realGitRepo } from './real-git'
 
-/** Eine eigene Git-Konfiguration, auch bei Aufruf aus einem Git-Hook. */
 async function setup() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
-  onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 3 }))
-  const repo = root.replaceAll('\\', '/') + '/repo'
+  const { repo, cli, git } = await realGitRepo()
   const path = repo + '-wt'
-  await mkdir(repo)
-  const env = gitEnvironment({
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: join(root, 'gitconfig'),
-    HOME: root,
-    XDG_CONFIG_HOME: root
-  })
-  const cli = gitCliOn({ runGit: (args, options) => spawnGit('git', args, { ...options, env }) })
-  async function git(...args: string[]) {
-    const run = await spawnGit('git', args, { cwd: repo, timeoutMs: 10000, env })
-    expect(run).toMatchObject({ exitCode: 0 })
-  }
-  await git('init', '-b', 'main')
   await git('config', 'status.showUntrackedFiles', 'no')
   await writeFile(join(repo, 'alt.txt'), 'alt')
   await writeFile(join(repo, '.gitignore'), '.env\n')

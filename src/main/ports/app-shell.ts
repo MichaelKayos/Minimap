@@ -1,5 +1,5 @@
 /**
- * Port „Hülle der App“ (technik/123): was der Zusammenbau (`app/compose.ts`)
+ * Port „Hülle der App“ (architecture/64): was der Zusammenbau (`app/compose.ts`)
  * von der Laufzeit braucht, um den Hauptprozess zu starten. Eine Instanz je
  * Profil, Pfade und Angaben der App, „bereit“, IPC, Rechte der Seiten, die
  * Ereignisse des Lebenszyklus, das Thema, die Sprachen und die Bildschirme des Systems. Fenster und

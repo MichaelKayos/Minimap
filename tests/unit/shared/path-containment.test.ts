@@ -24,7 +24,7 @@ describe('cwdMatches', () => {
   })
 })
 
-// Unter win32 nur gegen `path.win32`-Regeln ohne echtes Windows-Dateisystem geprüft (technik/113).
+// Unter win32 nur gegen `path.win32`-Regeln ohne echtes Windows-Dateisystem geprüft (architecture/56).
 describe('entryNamesAllowed', () => {
   it.each(table.entryNamesAllowed)('$platform: $note', ({ platform, entry, expected }) => {
     expect(entryNamesAllowed(entry, platform as PathPlatform)).toBe(expected)
@@ -43,12 +43,19 @@ describe('sameFolder', () => {
     expect(sameFolder('/repo', '/repo/sub', 'posix')).toBe(false)
     expect(sameFolder('/repo/sub', '/repo', 'posix')).toBe(false)
   })
+
+  it('Schreibung: unter Linux exakt, unter macOS und Windows nachsichtig (testing/64)', () => {
+    expect(sameFolder('/Repo', '/repo', 'posix')).toBe(false)
+    expect(sameFolder('/Repo', '/repo', 'darwin')).toBe(true)
+    expect(sameFolder('C:\\Repo', 'c:\\repo', 'win32')).toBe(true)
+  })
 })
 
 describe('folderKey', () => {
   it('unter Windows mit `/` und klein, sonst wie er ist', () => {
     expect(folderKey('C:\\Repo.worktrees\\A', 'win32')).toBe('c:/repo.worktrees/a')
     expect(folderKey('/Repo/A', 'posix')).toBe('/Repo/A')
+    expect(folderKey('/Users/a/Repo', 'darwin')).toBe('/Users/a/Repo')
   })
 })
 

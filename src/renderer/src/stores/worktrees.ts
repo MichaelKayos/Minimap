@@ -1,18 +1,18 @@
 import { defineStore } from 'pinia'
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
 import type { CleanUpReason, DeleteBranchReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
 import type { RemoveWorktreeReason } from '../../../shared/git/worktree-remove'
 import { promptForWorktree } from '../../../shared/git/worktree-agent'
-import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
+import { preselectWorktree } from '../../../shared/git/worktree-preselect'
 import { worktreeName, type WorktreeSupport, type WorktreeView } from '../../../shared/git/worktrees'
+import type { AgentProviderId } from '../../../shared/agent-provider'
 import type { SessionId } from '../../../shared/brands'
-import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
-import { sessionLookup } from '../../../shared/workflow/board'
+import type { SessionModel, WorktreeRequest } from '../../../shared/new-session'
 import { followOnce } from '../composables/use-followers'
 import { currentLanguage, m } from '../composables/use-i18n'
-import type { SessionLink } from '../sessions/dialog-preset'
+import { applyProviderOverrides, type LaunchRequest, type SessionLink } from '../sessions/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../errors/report-error'
 import { pathPlatformFor } from '../../../shared/path-containment'
@@ -21,7 +21,6 @@ import {
   NEW_WORKTREE,
   NO_WORKTREE,
   entryChoice,
-  existingWorktreeNote,
   switchKey,
   worktreeRequest,
   worktreeSubject,
@@ -30,27 +29,7 @@ import {
 } from '../sessions/worktree-choice'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
-import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
-import { useTerminalsStore } from './terminals'
-
-/**
- * Die Rückfrage vor einem Start in einem Worktree, in dem schon eine Session
- * läuft (worktree-management/05, Q12): der Start, wie er gedacht war, und die
- * Session, zu der „Zur Session wechseln“ führt.
- */
-export interface WorktreeBusyQuestion {
-  path: string
-  sessionId: string
-  request: NewSessionRequest
-  ticket?: SessionLink | undefined
-  /** Wofür „Neuen Worktree“ einen anlegt. */
-  subject: StartSubject
-  /** Gibt es „Neuen Worktree“? Nicht für das Zusammenführen: Es gehört in genau diesen Worktree. */
-  offersNew: boolean
-  /** Der Absatz für den Agenten, den die Vorschau für diesen Worktree einsetzte; „Neuen Worktree“ tauscht ihn aus. */
-  shown?: string | undefined
-}
 
 /** Warum Git etwas nicht entfernte, mit seiner ersten Zeile, wenn es eine gab (worktree-management/17). */
 interface GitRefusal<Reason extends string> {
@@ -96,9 +75,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   const available = computed(() => support.value === 'git')
   /** Der Schalter je Einstieg (`switchKey`), wenn der Nutzer ihn umgelegt hat; bis zum Schließen des Fensters. */
   const toggled = reactive(new Map<string, boolean>())
-  /** Die offene Rückfrage (Q12). */
-  const busyQuestion = shallowRef<WorktreeBusyQuestion>()
-  /** Beginnt zu beobachten, einmal je Fenster; der Bereich der Umgebung meldet ab (technik/179). */
+  /** Beginnt zu beobachten, einmal je Fenster; der Bereich der Umgebung meldet ab (architecture/100). */
   const follow = followOnce(() => {
     const stops = [
       api.git.onWorktreeSupport((now) => (support.value = now)),
@@ -343,11 +320,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    * Aufbau zeigt ab dem Klick „Worktree wird angelegt“; darin liest er Basis und
    * Namen und mit `rest` den übrigen Auftrag. Geht kein neuer, scheitert der Schritt.
    */
-  function startInNew(
-    subject: StartSubject,
-    rest: () => Promise<NewSessionRequest>,
-    ticket?: SessionLink
-  ): Promise<void> {
+  function startInNew(subject: StartSubject, rest: () => Promise<LaunchRequest>, ticket?: SessionLink): Promise<void> {
     return useNewSessionStore().startPrepared(async () => {
       const worktree = await newWorktree(subject)
       if (typeof worktree === 'string') return { failure: { kind: 'invalid-input', message: worktree } }
@@ -356,7 +329,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /** Der Auftrag mit dem Absatz für den Agenten, an einer Stelle für alle Einstiege (Q24). */
-  function withParagraph(request: NewSessionRequest, subject: StartSubject, shown?: string): NewSessionRequest {
+  function withParagraph(request: LaunchRequest, subject: StartSubject, shown?: string): LaunchRequest {
     const prompt = promptForWorktree(request.prompt, {
       inWorktree: request.worktree !== undefined,
       ticket: subject.ticket,
@@ -367,60 +340,19 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /**
-   * Startet, aber fragt zuerst, wenn im gewählten Worktree schon eine Session
-   * läuft (Q12). Jeder Einstieg startet hierüber, auch das Zusammenführen; ein
-   * neuer Versuch nach einem Fehler nicht, er fragt nicht noch einmal. Ohne
-   * Vorschau bekommt der Auftrag hier den Absatz für den Agenten (`paragraph`).
+   * Startet, auch wenn im gewählten Ordner schon Sessions laufen: Die
+   * Ordnerwahl hat es vorher gezeigt (ADR 0024). Jeder Einstieg startet
+   * hierüber, auch das Zusammenführen. Ohne Vorschau bekommt der Auftrag hier
+   * den Absatz für den Agenten (`paragraph`).
    */
   async function start(
-    request: NewSessionRequest,
+    request: LaunchRequest,
     ticket?: SessionLink,
     subject: StartSubject = {},
     paragraph: ParagraphMode = 'append'
   ): Promise<void> {
     const asked = paragraph === 'append' ? withParagraph(request, subject) : request
-    const path = asked.worktree?.kind === 'existing' ? asked.worktree.path : undefined
-    const running = path === undefined ? undefined : sessionInWorktree(path, useSessionsStore().sessions ?? [])
-    if (path !== undefined && running) {
-      const shown =
-        paragraph === 'shown'
-          ? existingWorktreeNote(path, worktrees.value, subject.ticket, currentLanguage())
-          : undefined
-      busyQuestion.value = {
-        path,
-        sessionId: running.id,
-        request: asked,
-        ticket,
-        subject,
-        offersNew: paragraph !== 'none',
-        shown
-      }
-      return
-    }
     await useNewSessionStore().startNewSession(asked, ticket)
-  }
-
-  /** Die Antwort auf die Rückfrage: zur Session, trotzdem hier, in einem neuen Worktree oder nichts. */
-  async function answerBusy(answer: 'open' | 'here' | 'new' | 'cancel'): Promise<void> {
-    const question = busyQuestion.value
-    busyQuestion.value = undefined
-    if (!question || answer === 'cancel') return
-    if (answer === 'open') {
-      // Wie bei der Rückfrage am Ticket: auch eine Session, die inzwischen unter neuer ID weiterläuft.
-      const session = sessionLookup(useSessionsStore().sessions ?? [])(question.sessionId)
-      if (session) void useTerminalsStore().openSession(session)
-      return
-    }
-    try {
-      const extra = answer === 'new' ? await requestFor(NEW_WORKTREE, question.subject) : {}
-      if (!extra) return
-      const request = { ...question.request, ...extra }
-      // Der Absatz nennt den neuen Worktree, nicht den, in dem schon eine Session läuft.
-      const next = answer === 'new' ? withParagraph(request, question.subject, question.shown) : request
-      await useNewSessionStore().startNewSession(next, question.ticket)
-    } catch (error) {
-      reportError('Neue Session nach der Rückfrage starten', error)
-    }
   }
 
   /**
@@ -431,18 +363,28 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   async function startAt(
     subject: StartSubject,
     preferNew: boolean,
-    session: { name: string; prompt: string },
+    session: {
+      name: string
+      prompt: string
+      providerId?: AgentProviderId | undefined
+      model?: SessionModel | undefined
+    },
     ticket?: SessionLink
   ): Promise<void> {
+    const { providerId, model, ...text } = session
     const choice = choiceFor(subject, preferNew)
     if (choice === NEW_WORKTREE) {
-      const rest = async () => ({ ...(await api.newSession.choices()), folder: '', ...session })
+      const rest = async () => ({
+        ...applyProviderOverrides(await api.newSession.choices(), { providerId, model }),
+        folder: '',
+        ...text
+      })
       return startInNew(subject, rest, ticket)
     }
     const extra = await requestFor(choice, subject)
     if (!extra) return
-    const choices = await api.newSession.choices()
-    await start({ ...choices, folder: '', ...session, ...extra }, ticket, subject)
+    const choices = applyProviderOverrides(await api.newSession.choices(), { providerId, model })
+    await start({ ...choices, folder: '', ...text, ...extra }, ticket, subject)
   }
 
   /**
@@ -493,12 +435,10 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     worktrees,
     support,
     available,
-    busyQuestion,
     choiceFor,
     toggle,
     requestFor,
     start,
-    answerBusy,
     quickStart,
     quickStartFree,
     quickStartIn,

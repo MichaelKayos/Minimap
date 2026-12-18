@@ -11,7 +11,7 @@ stage: verify
 
 **Status:** resolved
 
-Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.6. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
+Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.6. Plan: [Fundament](../../architecture/specs/fundament.md), Welle 0.
 
 ## Was passiert
 

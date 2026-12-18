@@ -7,7 +7,6 @@ import { useWorktreesStore } from '../../stores/worktrees'
 import WorktreeMergePicker from '../sessions/WorktreeMergePicker.vue'
 import AskDialog from './AskDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
-import WorktreeBusyDialog from './WorktreeBusyDialog.vue'
 import WorktreePrepareHost from './WorktreePrepareHost.vue'
 
 // Die Rückfragen beim Aufräumen eines Worktrees gehören nicht zum ersten Bild.
@@ -21,7 +20,6 @@ const worktrees = useWorktreesStore()
 
 <template>
   <WorktreeMergePicker v-if="worktrees.merging !== undefined" :key="worktrees.merging" :path="worktrees.merging" />
-  <WorktreeBusyDialog v-if="worktrees.busyQuestion" :question="worktrees.busyQuestion" />
   <ConfirmDialog
     v-if="dialogs.question"
     :key="dialogs.question.id"

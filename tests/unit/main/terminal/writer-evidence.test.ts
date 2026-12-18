@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '@src/main/page/window-scope'
+import { createSessionOwnership } from '@src/main/providers'
 import { createTerminals } from '@src/main/terminal/terminals'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import { fakePage } from '@tests/fakes/page'
@@ -29,7 +30,9 @@ function world({
   const ptys = fakePtyPort(options)
   const scopes = createWindowScopes(vi.fn())
   const log = { info: vi.fn() }
+  const ownership = createSessionOwnership()
   const terminals = createTerminals({
+    ownership,
     attachSession: (id) =>
       claudeTerminal?.(['attach', id]) ?? { file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null },
     pty: ptys.port,
@@ -44,10 +47,69 @@ function world({
       lookUp: async () => target.attachId,
       check: async () => target
     })
-  return { ptys, scopes, terminals, a, b, attach, log }
+  return { ptys, scopes, terminals, a, b, attach, log, ownership }
 }
 
 describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
+  it('bindet die Workflow-Anweisung an denselben Schreiber wie die Umbenennung und den nativen Chat', () => {
+    const { terminals, ownership } = world()
+    const chat = ownership.reserve(sessionId)!
+    expect(terminals.beginPrompt(sessionId)).toBe(false)
+    chat.release(true)
+    expect(terminals.beginPrompt(sessionId)).toBe(true)
+    expect(terminals.beginRename(sessionId)).toBe(false)
+    expect(ownership.reserve(sessionId)).toBeUndefined()
+    terminals.endPrompt(sessionId)
+    expect(terminals.beginRename(sessionId)).toBe(true)
+    expect(terminals.beginPrompt(sessionId)).toBe(false)
+    terminals.endRename(sessionId)
+    expect(ownership.reserve(sessionId)).toBeDefined()
+  })
+  it('sperrt während der Hintergrundarbeit beide Fenster und den gemeinsamen Anbieterzugriff', async () => {
+    const app = world()
+    const done = deferred<string>()
+    const first = app.terminals.withBackgroundLease(sessionId, () => done.promise)
+    const duplicate = vi.fn(async () => 'zweite Antwort')
+    expect(app.ownership.reserve(sessionId)).toBeUndefined()
+    expect(await app.terminals.withBackgroundLease(sessionId, duplicate)).toBeUndefined()
+    expect(duplicate).not.toHaveBeenCalled()
+    expect(await app.attach(app.a)).toEqual({ ok: true, attached: false })
+    expect(await app.attach(app.b)).toEqual({ ok: true, attached: false })
+    expect(app.ptys.spawned).toHaveLength(0)
+    done.resolve('erste Antwort')
+    expect(await first).toBe('erste Antwort')
+    expect(await app.attach(app.b)).toEqual(attached)
+    expect(await app.terminals.withBackgroundLease(sessionId, duplicate)).toBeUndefined()
+    app.ptys.last().exit({ kind: 'host-lost' })
+    expect(await app.terminals.withBackgroundLease(sessionId, duplicate)).toBeUndefined()
+    expect(duplicate).not.toHaveBeenCalled()
+  })
+
+  it('gibt eine abgelehnte Hintergrundreservierung nach Ende der fremden Bindung wieder frei', async () => {
+    const app = world()
+    const other = app.ownership.reserve(sessionId)
+    const work = vi.fn(async () => true)
+    expect(await app.terminals.withBackgroundLease(sessionId, work)).toBeUndefined()
+    expect(work).not.toHaveBeenCalled()
+    other?.release(true)
+    expect(await app.terminals.withBackgroundLease(sessionId, work)).toBe(true)
+    expect(work).toHaveBeenCalledOnce()
+    expect(app.ownership.reserve(sessionId)).toBeDefined()
+  })
+
+  it('reserviert vor der ersten Abfrage und hält die Bindung über das Fensterende hinaus', async () => {
+    const app = world()
+    const pending = app.attach()
+    expect(app.ownership.reserve(sessionId)).toBeUndefined()
+    await expect(pending).resolves.toEqual(attached)
+    await expect(app.attach(app.b)).resolves.toEqual({ ok: true, attached: false })
+    app.scopes.endScopeOf(app.a)
+    expect(app.ownership.reserve(sessionId)).toBeUndefined()
+    app.ptys.last().exit()
+    expect(app.ownership.reserve(sessionId)).toBeDefined()
+    await expect(app.attach(app.b)).resolves.toEqual({ ok: true, attached: false })
+    expect(app.ptys.spawned).toHaveLength(1)
+  })
   it('beendet das Warten begrenzt und lässt erst nach dem tatsächlichen Exit einen neuen Schreiber zu', async () => {
     vi.useFakeTimers()
     try {
@@ -84,6 +146,7 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
     const app = world()
     await app.attach()
     app.ptys.last().exit({ kind })
+    expect(app.ownership.reserve(sessionId)).toBeUndefined()
     expect(app.terminals.isAttached(sessionId)).toBe(false)
     await expect(app.attach(app.b)).resolves.toMatchObject({ ok: false, failure: busy })
     expect(app.ptys.spawned).toHaveLength(1)
@@ -133,7 +196,7 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
   it('schließt beim Bereichsende das Ergebnis des wartenden Fortsetzens ab', async () => {
     const app = world()
     await app.attach()
-    app.terminals.detachTerminal(sessionId, app.a)
+    app.terminals.close({ kind: 'session', sessionId }, app.a)
     const run = vi.fn(async () => ({}))
     const result = app.terminals.beginResume(sessionId, app.b, run)
     app.scopes.endScopeOf(app.b)
@@ -162,7 +225,7 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
   it('gibt einem Beenden vor einem wartenden Fortsetzen Vorrang', async () => {
     const app = world()
     await app.attach()
-    app.terminals.detachTerminal(sessionId, app.a)
+    app.terminals.close({ kind: 'session', sessionId }, app.a)
     const run = vi.fn(async () => ({}))
     const waiting = app.terminals.beginResume(sessionId, app.b, run)
     const held = deferred<typeof stopped>()

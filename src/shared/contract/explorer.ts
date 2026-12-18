@@ -47,6 +47,11 @@ const deleteOutcomes = schemaOf<DeleteOutcome[]>()(
 )
 
 export const explorer = {
+  linkTarget: request('explorer.link-target', {
+    in: entry,
+    reads: true,
+    out: v.nullable(v.object({ path: v.string(), kind: v.picklist(['folder', 'file']) }))
+  }),
   /**
    * Die Ordner, die der Explorer gerade zeigt, relativ zur Umgebung. Für jeden
    * neuen kommt sein Inhalt über `listing`, danach bei jeder Änderung. Dort
@@ -76,6 +81,7 @@ export const explorer = {
       canInsert: v.boolean(),
       insertTitle: v.optional(v.pipe(v.string(), v.maxLength(MAX_INSERT_TITLE))),
       canOpenBeside: v.boolean(),
+      reload: v.optional(v.boolean()),
       paneLocked: v.optional(v.boolean()),
       paneLayout: v.optional(v.picklist(['free'])),
       inPane: v.optional(v.boolean()),
@@ -88,6 +94,8 @@ export const explorer = {
   /** „Feld aktivieren“: Die Datei steht schon in einem Feld (`inPane`). */
   activateChosen: event('explorer.activate-chosen', v.string()),
   paneLockChosen: event('explorer.pane-lock-chosen', v.string()),
+  /** „Neu laden“ im Kopfmenü der Vorschau (`reload`). */
+  reloadChosen: event('explorer.reload-chosen', v.string()),
   paneLayoutChosen: event(
     'explorer.pane-layout-chosen',
     v.object({ path: v.string(), action: v.picklist(['move', 'balance']) })
@@ -96,6 +104,8 @@ export const explorer = {
   newSessionChosen: event('explorer.new-session-chosen', v.string()),
   /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */
   terminalChosen: event('explorer.terminal-chosen', v.string()),
+  /** „Im Studio öffnen“ an einer HTML-Datei (design-studio/08): ihr Pfad relativ zur Umgebung. */
+  studioChosen: event('explorer.studio-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', v.string()),
   /**

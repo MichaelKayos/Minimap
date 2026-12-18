@@ -122,7 +122,7 @@ Läufe (macOS, `caffeinate -di`): `npm run check` grün (5422 bestanden), `npm r
 
 **10. Dezember 2026, Merge von `feature/new-areas-codebase-quality-session-templates` (PR 27):** Die Basis hatte den Hauptprozess umgebaut. Was sich für die Vorschau ändert:
 
-- **Wächter:** `guardPreviewFrames` hängt jetzt wie `guardEveryPage` an `web-contents-created` und gilt so für jede Seite (technik/182), nicht mehr nur für Fenster aus `createWindows`. Den geladenen Rahmen liefert der Port (`AppShell.frameOf`).
-- **CSP der App:** Die Basis hatte `frame-src 'none'` gesetzt, im `<meta>` und als Kopfzeile von `app://` (technik/181). Beide tragen jetzt `frame-src minimap-preview: http: https:` nach der Entscheidung vom 9. Dezember; `object-src 'none'` bleibt.
+- **Wächter:** `guardPreviewFrames` hängt jetzt wie `guardEveryPage` an `web-contents-created` und gilt so für jede Seite (security/07), nicht mehr nur für Fenster aus `createWindows`. Den geladenen Rahmen liefert der Port (`AppShell.frameOf`).
+- **CSP der App:** Die Basis hatte `frame-src 'none'` gesetzt, im `<meta>` und als Kopfzeile von `app://` (security/06). Beide tragen jetzt `frame-src minimap-preview: http: https:` nach der Entscheidung vom 9. Dezember; `object-src 'none'` bleibt.
 - **Felder statt Hälften:** Ein Ticket gilt für ein Feld (`PaneId`) und endet auch, wenn das Feld schließt.
 - **Nummern:** Das ADR heißt jetzt 0018, das Folgeticket zu WebRTC 33; 0016 und 28 waren in der Basis schon vergeben.

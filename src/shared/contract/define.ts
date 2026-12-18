@@ -25,7 +25,7 @@ export const nothing = v.void()
  * Ob ein Eintrag Daten ändert, steht an ihm selbst: `reads: true` heißt, er
  * ändert nichts im Backend. Er liest, oder er bedient nur dieses Fenster und
  * seine eigene Fläche (Menü, Dialog, Beobachten, das Terminal der Fläche). Nur
- * solche Einträge darf eine Komponente rufen (technik/138); die Lint-Regel
+ * solche Einträge darf eine Komponente rufen (architecture/77); die Lint-Regel
  * `componentApi` in `eslint.config.js` und ihr Test lesen diese Angabe. Ohne
  * Angabe gilt ein Eintrag als ändernd.
  */

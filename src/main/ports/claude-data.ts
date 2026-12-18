@@ -32,4 +32,10 @@ export interface SessionPreferences {
     shell: Record<string, string | undefined>,
     chosenModel?: Model
   ): Promise<ClaudeDefaults>
+  /**
+   * Blendet die Konfiguration von Claude Code für `startFolder` den Modus `auto`
+   * aus (`disableAutoMode`)? Für den Autopiloten (always-on-agents/03, Q15).
+   * `shell` wie bei `claudeDefaults`. Nur gelesen, nie geändert.
+   */
+  autoModeHidden(startFolder: string, shell: Record<string, string | undefined>): Promise<boolean>
 }

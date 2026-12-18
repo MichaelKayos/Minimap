@@ -62,6 +62,8 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
       join(folder, 'Seite.html'),
       '<!doctype html><a id="weg" href="https://example.invalid/ziel">Ziel</a>'
     )
+    // Ein neuer Ordner beginnt im Workspace (app-rahmen/65): erst Dateien im Ribbon.
+    await find('#ribbon-explorer').click()
     await find('[role="treeitem"]*=Seite.html').click()
     const preview = find('[aria-label="File content"]')
     await expect(find('button=Rendered')).toBeVisible()

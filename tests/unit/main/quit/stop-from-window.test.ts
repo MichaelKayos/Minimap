@@ -38,7 +38,7 @@ const background: ListedNow = { location: 'background', attachId: checkedAttachI
 const dialog = { message: vi.fn(async () => 0) }
 
 /** Beide Wege unabhängig vom System, auf dem der Test läuft. */
-function dependencies(host: 'win32' | 'darwin') {
+function dependencies(host: 'win32' | 'darwin' | 'linux') {
   const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
   return {
     platform,
@@ -204,6 +204,42 @@ describe('Beenden aus einem Fenster', () => {
     vi.mocked(askStop).mockResolvedValue(false)
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
     expect(askStop).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Beenden-Frage bei offenem Terminal je System (testing/64)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    useLanguage('de')
+  })
+
+  it.each(['darwin', 'linux'] as const)(
+    '%s: beendet eine ruhende Session mit offenem Terminal ohne Rückfrage',
+    async (host) => {
+      const deps = dependencies(host)
+      vi.mocked(hasTerminalWork).mockReturnValue(true)
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
+      expect(askStop).not.toHaveBeenCalled()
+      expect(deps.listedNow).toHaveBeenCalledExactlyOnceWith(id)
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    }
+  )
+
+  it('win32: fragt bei einer ruhenden Session mit offenem Terminal vor dem Trennen nach', async () => {
+    const deps = dependencies('win32')
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    vi.mocked(askStop).mockResolvedValue(false)
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
+    expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
+      {
+        message: '„Entwurf“ beenden?',
+        detail: 'Die Terminalverbindung wird getrennt. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+      }
+    ])
+    expect(closeTerminal).not.toHaveBeenCalled()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 })
 

@@ -142,9 +142,6 @@ export const board = {
     label: 'Tickets je Zustand'
   },
   board: {
-    back: 'Feature Backlog',
-    backTitle: 'Zurück zum Feature Backlog',
-    backToEpic: (title: string) => `Zurück ins Epic „${title}“`,
     newTicket: 'Neues Ticket',
     newBug: 'Neuer Bug',
     search: 'Tickets suchen',
@@ -206,7 +203,7 @@ export const board = {
     openShort: 'Öffnen',
     dropHint: 'Karten hierher ziehen',
     moveEdge: (id: string) => `${id} lässt sich in diese Richtung nicht weiter verschieben.`,
-    /** Alt+← und Alt+→ auf einer Karte; nur als Titel im Befehls-Register (technik/140). */
+    /** Alt+← und Alt+→ auf einer Karte; nur als Titel im Befehls-Register (user-interface/05). */
     moveBack: 'Ticket eine Spalte zurück',
     moveForward: 'Ticket eine Spalte weiter',
     moveRefused: (id: string, reason: string) => `${id}: ${reason}`,

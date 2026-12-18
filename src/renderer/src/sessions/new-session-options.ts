@@ -5,6 +5,7 @@
  * Zeile Erklärung aus dem Katalog (U11).
  */
 import type { Messages } from '../../../shared/i18n'
+import { DEFAULT_PROVIDER_ID, GEMINI_MODES, type GeminiMode } from '../../../shared/agent-provider'
 import {
   efforts,
   modelAliases,
@@ -14,14 +15,15 @@ import {
   type Effort,
   type Model,
   type NewSessionChoices,
-  type PermissionMode
+  type PermissionMode,
+  type SessionModel
 } from '../../../shared/new-session'
 
 export interface Option<Value extends string> {
   /** `''` heißt „Standard“: kein Schalter. */
   value: Value | ''
   label: string
-  /** Was die Wahl tut, eine Zeile. Nur bei Berechtigungen. */
+  /** Was die Wahl tut, eine Zeile. Nur bei Berechtigungen und Gemini-Modi. */
   explanation?: string | undefined
   /** Nur bei `bypassPermissions`. */
   warning?: string | undefined
@@ -29,8 +31,10 @@ export interface Option<Value extends string> {
 
 export interface NewSessionOptions {
   models: Option<Model>[]
+  geminiModels: Option<SessionModel>[]
   efforts: Option<Effort>[]
   permissionModes: Option<PermissionMode>[]
+  geminiModes: Option<GeminiMode>[]
 }
 
 export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults): NewSessionOptions {
@@ -49,8 +53,10 @@ export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults):
     ]
   }
   const modeOf = (mode: PermissionMode) => text.permissionModes[mode]
+  const geminiModeOf = (mode: GeminiMode) => text.geminiModes[mode]
   return {
     models: list(models, (model) => modelAliases[model].name, defaults.model),
+    geminiModels: [{ value: '', label: text.standard(undefined) }],
     efforts: list(efforts, (effort) => effort, defaults.effort),
     permissionModes: list(permissionModes, (mode) => modeOf(mode).name, defaults.permissionMode).map((option) =>
       option.value === ''
@@ -60,15 +66,33 @@ export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults):
             explanation: modeOf(option.value).explanation,
             ...(option.value === 'bypassPermissions' ? { warning: text.bypassWarning } : {})
           }
-    )
+    ),
+    geminiModes: [
+      { value: '', label: text.standard(undefined) },
+      ...GEMINI_MODES.map((mode) => ({
+        value: mode,
+        label: geminiModeOf(mode).name,
+        explanation: geminiModeOf(mode).explanation
+      }))
+    ]
   }
 }
 
 /** Ob die gemerkte Wahl irgendwo vom Standard abweicht. */
 export const differsFromStandard = (choices: NewSessionChoices): boolean =>
-  !!(choices.folder || choices.model || choices.effort || choices.permissionMode)
+  !!(
+    choices.folder ||
+    (choices.providerId && choices.providerId !== DEFAULT_PROVIDER_ID) ||
+    choices.model ||
+    choices.effort ||
+    choices.permissionMode ||
+    choices.mode
+  )
 
 /** Die gemerkte Wahl, blass auf der Karte „Neue Session“ (U10): „opus · plan · src/api“. */
 export function choiceSummary(choices: NewSessionChoices): string {
-  return [choices.model, choices.effort, choices.permissionMode, choices.folder].filter(Boolean).join(' · ')
+  const provider = choices.providerId && choices.providerId !== DEFAULT_PROVIDER_ID ? choices.providerId : undefined
+  return [provider, choices.model, choices.mode, choices.effort, choices.permissionMode, choices.folder]
+    .filter(Boolean)
+    .join(' · ')
 }

@@ -5,7 +5,7 @@ import { conptyPrologue } from '@src/main/adapters/node-pty/win32/da1'
 
 /**
  * Die gemessenen Stücke des Vorspanns und Ausgabe des Programms, auch für eine
- * zweite Implementierung (technik/62). `expected: null`: Ausgabe des Programms.
+ * zweite Implementierung (testing/12). `expected: null`: Ausgabe des Programms.
  */
 interface PrologueCase {
   input: string

@@ -13,7 +13,7 @@ export interface WindowKeyOptions {
 }
 
 /**
- * Tasten am Fenster (technik/137), der einzige Weg zu `window.addEventListener('keydown', …)`
+ * Tasten am Fenster (user-interface/03), der einzige Weg zu `window.addEventListener('keydown', …)`
  * in der Oberfläche (Lint). Fragt den Stapel der Overlays: Die Taste bekommt nur,
  * wem sie gehört. Angemeldet wird beim Einhängen, damit die Reihenfolge am Fenster
  * die des Dokuments bleibt (Kinder vor Eltern); abgemeldet mit dem Besitzer.

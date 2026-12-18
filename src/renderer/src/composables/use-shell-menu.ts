@@ -15,7 +15,7 @@ export function useShellMenu() {
   return (id: string, beforeRename?: () => void) => {
     const shell = shells.byId(id)
     const state = {
-      ended: shell?.state === 'ended',
+      ended: shell?.state === 'ended' && !shell.agent,
       restartBlocked: shell?.end?.kind === 'restart-blocked',
       locked: shells.isLocked(id),
       canMoveToSidebar: sidebar.canMoveShell(id)

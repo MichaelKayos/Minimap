@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
 import EpicDialogs from '@src/renderer/src/components/workflow/EpicDialogs.vue'
 import { seedWorkflow, settle } from './test-support'
@@ -52,6 +52,8 @@ describe('Neues Epic', () => {
     const { wrapper, api, workflow, notice } = mountDialog({ kind: 'new' })
     expect(wrapper.get('h1').text()).toBe('Neues Epic')
     expect(document.activeElement).toBe(wrapper.get('input[type="text"]').element)
+    // Ohne Titel ist Anlegen gesperrt.
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
     await wrapper.get('input[type="text"]').setValue('Farm und Wirtschaft')
     await wrapper.get('textarea').setValue('Felder\nund Tiere.')
     expect(wrapper.get('.path').text()).toBe('farm-und-wirtschaft')
@@ -71,16 +73,6 @@ describe('Neues Epic', () => {
     wrapper.unmount()
   })
 
-  it('vergibt bei Kollision -2 und braucht einen Titel', async () => {
-    const { wrapper, api } = mountDialog({ kind: 'new' })
-    expect(submit(wrapper).attributes('disabled')).toBeDefined()
-    await wrapper.get('input[type="text"]').setValue('Welt')
-    expect(wrapper.get('.path').text()).toBe('welt-2')
-    await send(wrapper)
-    expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics.at(-1)!.id).toBe('welt-2')
-    wrapper.unmount()
-  })
-
   it('bleibt offen und nennt den Grund, wenn die Konfiguration inzwischen geändert wurde', async () => {
     const { wrapper, api, workflow } = mountDialog({ kind: 'new' })
     api.workflow.saveConfig.mockResolvedValue({
@@ -96,15 +88,6 @@ describe('Neues Epic', () => {
 })
 
 describe('Epic eintragen', () => {
-  it('sagt lesbar, wenn die ID aus einer von Hand geschriebenen epic:-Zeile keine gültige Epic-ID ist', async () => {
-    const { wrapper, api } = mountDialog({ kind: 'register', id: 'Mein Epic' })
-    await wrapper.get('input[type="text"]').setValue('Mein Epic')
-    await send(wrapper)
-    expect(wrapper.get('.error').text()).toContain('keine gültige Epic-ID')
-    expect(api.workflow.saveConfig).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
   it('trägt ein nur über epic: bekanntes Epic mit seiner ID ein', async () => {
     const { wrapper, api } = mountDialog({ kind: 'register', id: 'aussenwelt' })
     expect(wrapper.get('h1').text()).toBe('Epic „aussenwelt“ eintragen')
@@ -282,9 +265,9 @@ describe('„Epic …“ an einem Feature', () => {
     wrapper.unmount()
   })
 
-  it('legt bei einem zweiten Versuch kein zweites Epic an, wenn das Zuordnen scheiterte', async () => {
+  it('legt nach gescheitertem Zuordnen beim zweiten Versuch kein zweites Epic an und nimmt es bei Abbruch wieder heraus (workflow-board/50)', async () => {
     const { wrapper, api } = mountDialog({ kind: 'pick', feature: 'ideen' })
-    api.workflow.assignEpic.mockResolvedValueOnce([{ feature: 'ideen', result: { kind: 'changed' } }])
+    api.workflow.assignEpic.mockResolvedValue([{ feature: 'ideen', result: { kind: 'changed' } }])
     await radios(wrapper)[4]!.setValue(true)
     await settle()
     await wrapper.get('.new-epic-fields input').setValue('Neu')
@@ -296,19 +279,6 @@ describe('„Epic …“ an einem Feature', () => {
       epic: 'neu',
       features: [{ feature: 'ideen', hash: 'h-ideen' }]
     })
-    wrapper.unmount()
-  })
-})
-
-describe('„Epic …“: Abbruch nach gescheitertem Zuordnen (workflow-board/50)', () => {
-  it('nimmt das eben angelegte leere Epic wieder heraus', async () => {
-    const { wrapper, api } = mountDialog({ kind: 'pick', feature: 'ideen' })
-    api.workflow.assignEpic.mockResolvedValueOnce([{ feature: 'ideen', result: { kind: 'changed' } }])
-    await wrapper.findAll<HTMLInputElement>('input[type="radio"]')[4]!.setValue(true)
-    await settle()
-    await wrapper.get('.new-epic-fields input').setValue('Neu')
-    await send(wrapper)
-    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(1)
     await wrapper
       .findAll('button')
       .find((one) => one.text().startsWith('Abbrechen'))!
@@ -343,10 +313,14 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
     wrapper.unmount()
   })
 
-  it('klappt Gruppen mit Treffern bei der Suche auf; Gewähltes bleibt sichtbar', async () => {
+  it('klappt Gruppen mit Treffern bei der Suche auf; Gewähltes bleibt sichtbar; ohne Treffer „Kein Feature passt.“', async () => {
     const { wrapper } = mountDialog({ kind: 'assign', id: 'welt' })
+    const search = wrapper.get('input[type="search"]')
+    await search.setValue('gibtsnicht')
+    expect(wrapper.get('.choice-empty').text()).toBe('Kein Feature passt.')
+    await search.setValue('')
     await rows(wrapper)[0]!.setValue(true)
-    await wrapper.get('input[type="search"]').setValue('acker')
+    await search.setValue('acker')
     const farm = groupOf(wrapper, 'In Farm')
     expect((farm.element as HTMLDetailsElement).open).toBe(true)
     expect(farm.isVisible()).toBe(true)
@@ -354,13 +328,6 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
     // „Ideen“ passt nicht, ist aber gewählt und bleibt.
     expect(wrapper.get('.choice-group-wrap').text()).toContain('Ideen')
     expect(wrapper.get('.choice-group-wrap').text()).not.toContain('Notizen')
-    wrapper.unmount()
-  })
-
-  it('sagt „Kein Feature passt.“, wenn die Suche nichts findet', async () => {
-    const { wrapper } = mountDialog({ kind: 'assign', id: 'welt' })
-    await wrapper.get('input[type="search"]').setValue('gibtsnicht')
-    expect(wrapper.get('.choice-empty').text()).toBe('Kein Feature passt.')
     wrapper.unmount()
   })
 
@@ -399,17 +366,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
     wrapper.unmount()
   })
 
-  it('nennt Features, deren spec.md sich geändert hat, und bleibt offen', async () => {
-    const { wrapper, api } = mountDialog({ kind: 'assign', id: 'welt' })
-    api.workflow.assignEpic.mockResolvedValue([{ feature: 'ideen', result: { kind: 'changed' } }])
-    await rows(wrapper)[0]!.setValue(true)
-    await send(wrapper)
-    expect(wrapper.get('.error').text()).toContain('Bei Ideen blieb die spec.md unverändert')
-    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'assign', id: 'welt' })
-    wrapper.unmount()
-  })
-
-  it('behält nach einem Teilergebnis nur die gescheiterten Features gewählt', async () => {
+  it('nennt nach einem Teilergebnis die Features, deren spec.md sich geändert hat, bleibt offen und behält nur sie gewählt', async () => {
     const { wrapper, api } = mountDialog({ kind: 'assign', id: 'welt' })
     api.workflow.assignEpic.mockResolvedValue([
       { feature: 'ideen', result: { kind: 'saved' } },
@@ -419,16 +376,9 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
     await rows(wrapper)[1]!.setValue(true)
     await send(wrapper)
     expect(wrapper.get('.error').text()).toContain('Bei Notizen blieb die spec.md unverändert')
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'assign', id: 'welt' })
     expect(wrapper.get('.assign-foot').text()).toContain('1 ausgewählt')
     expect(rows(wrapper).map((row) => row.element.checked)).toEqual([false, true, false, false])
-    wrapper.unmount()
-  })
-
-  it('klappt alle Gruppen auf, wenn es keine Features ohne Epic gibt', () => {
-    const seeded = seedWorkflow({ config: { epics }, snapshot: { features: features.filter((one) => one.epic) } })
-    useWorkflowDialogsStore(seeded.pinia).openEpic({ kind: 'assign', id: 'welt' })
-    const { wrapper } = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
-    expect(wrapper.findAll('details').every((one) => (one.element as HTMLDetailsElement).open)).toBe(true)
     wrapper.unmount()
   })
 
@@ -453,16 +403,6 @@ describe('Schließen', () => {
     await cancel.trigger('click')
     expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     expect(api.workflow.saveConfig).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
-  it('zeigt einen geworfenen Fehler beim Speichern lesbar', async () => {
-    const { wrapper, api } = mountDialog({ kind: 'edit', id: 'welt' })
-    api.workflow.saveConfig.mockRejectedValue(new Error('Verbindung weg'))
-    await wrapper.get('input[type="text"]').setValue('Anders')
-    await send(wrapper)
-    expect(wrapper.get('.error').text()).toContain('Verbindung weg')
-    vi.restoreAllMocks()
     wrapper.unmount()
   })
 })

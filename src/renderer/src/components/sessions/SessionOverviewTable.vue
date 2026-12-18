@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { Build } from '../../sessions/start-steps'
 import { shortModel } from '../../sessions/model-name'
-import { hasId, isSettled, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
-import { canOpen, hasFailed, isStarting, startStatusText, startTitle } from '../../sessions/session-facts'
+import { isSettled, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
+import { hasFailed, isStarting, openable, startStatusText, startTitle } from '../../sessions/session-facts'
 import { endingStatus, sessionStatusTitle, statusClass } from '../../sessions/status'
 import { tileWorktree } from '../../sessions/worktree-facts'
 import { contextLine, type SessionOverviewRow as OverviewRow } from '../../sessions/overview-rows'
@@ -55,7 +55,7 @@ const rows = computed(() =>
       session,
       title: startTitle(session, build, provisional),
       ...statusOf(session, build),
-      openable: provisional || canOpen(session) || (hasId(session) && terminalStore.openIds.includes(session.id)),
+      openable: provisional || openable(session, terminalStore.openIds),
       menu: isSettled(session, provisional) ? session : undefined,
       inWorkspace: !!session.id && view.sessionsInArrangement.has(session.id),
       worktree,

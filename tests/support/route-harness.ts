@@ -1,6 +1,6 @@
 /**
  * Routen des Hauptprozesses im Test, auf dem echten Router (`src/main/ipc/router.ts`,
- * technik/171): `register` meldet die Routen an wie der Zusammenbau, `call`
+ * testing/29): `register` meldet die Routen an wie der Zusammenbau, `call`
  * und `send` schicken eine Anfrage oder Nachricht wie aus einem Fenster. Die
  * Eingabe prüft der Router wie im Build; ein Ergebnis außerhalb des Vertrags
  * lässt `call` werfen (in Vitest wirft `checkOutgoing`). Eine Ablehnung mit

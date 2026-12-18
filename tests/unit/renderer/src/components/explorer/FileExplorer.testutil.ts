@@ -31,7 +31,7 @@ export const ROW_PX = 28
 const originalHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
 export type Wrapper = VueWrapper
 
-/** Der Baum, wie in der Umgebung: Dem Hauptprozess folgt der Store in der Liste von `EnvironmentView` (technik/179). */
+/** Der Baum, wie in der Umgebung: Dem Hauptprozess folgt der Store in der Liste von `EnvironmentView` (architecture/100). */
 export function mountExplorer(options: Parameters<typeof mountWithApp<typeof FileExplorer>>[1]) {
   const mounted = mountWithApp(FileExplorer, options)
   useExplorerStore(mounted.pinia).follow()
@@ -85,7 +85,7 @@ export function useExplorerDom(): void {
 
 /**
  * Baum und Ordner mit Ständen aus `nextRevision`: Die Testdatei hält den Zähler, weil Fälle ihn
- * auch selbst erhöhen; jeder Stand im Test ist neuer als der davor (technik/149).
+ * auch selbst erhöhen; jeder Stand im Test ist neuer als der davor (architecture/82).
  */
 export function explorerTree(nextRevision: () => number) {
   async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32' | 'darwin' } = {}) {

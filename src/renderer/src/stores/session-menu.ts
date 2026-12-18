@@ -20,14 +20,14 @@ import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 import { useWorkflowStateStore } from './workflow-state'
-import { canOpen } from '../sessions/session-facts'
+import { canOpen, openable } from '../sessions/session-facts'
 import { canOpenBeside } from '../sessions/session-tree'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen
- * Hinweisen, Umbenennen, Fortsetzen. Aus dem Terminals-Store gezogen (technik/136).
+ * Hinweisen, Umbenennen, Fortsetzen. Aus dem Terminals-Store gezogen (user-interface/02).
  * Kachel (natives Menü) und Session-Baum (`ContextMenu.vue`) zeigen dasselbe
- * Menü aus dem Register (`sessionMenuCommands`, technik/140); den Zustand dafür
+ * Menü aus dem Register (`sessionMenuCommands`, user-interface/05); den Zustand dafür
  * trägt `entries` hier zusammen.
  */
 export const useSessionMenuStore = defineStore('sessionMenu', () => {
@@ -102,8 +102,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   /** Das Menü einer Session nach dem heutigen Stand. */
   function entries(session: Session, place: SessionMenuState['place']): MenuEntry<SessionMenuCommandId>[] {
     const state: SessionMenuState = {
+      native: session.kind === 'native',
       place,
-      openable: canOpen(session) || terminals.openIds.includes(session.id),
+      openable: openable(session, terminals.openIds),
       // Nur, was in keinem Feld steht (app-rahmen/39).
       canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: view.sessionsInPanes.has(session.id) }),
       canMoveToSidebar: sidebar.canMoveSession(session),
@@ -111,7 +112,11 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       ended: session.location === 'nowhere',
       resuming: terminals.resuming.has(session.id),
       // Aus einem entfernten Worktree nur lesbar (worktree-management/11).
-      startBlocked: session.worktreeRemoved ? m().environment.worktree.removed : startup.sessionBlockText,
+      startBlocked: session.worktreeRemoved
+        ? m().environment.worktree.removed
+        : session.kind === 'native'
+          ? undefined
+          : startup.sessionBlockText,
       stop: stopOption(session),
       stopping: notices.pendingStops.has(session.id),
       ticket: !!ticketOf(session),

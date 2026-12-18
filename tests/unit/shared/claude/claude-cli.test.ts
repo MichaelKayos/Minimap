@@ -43,10 +43,10 @@ const calls = {
   backgroundedAttachId,
   announcedCopy,
   backgroundFailureKind: (stderr: string) =>
-    backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure?.kind
+    backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).kind
 }
 
-// Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (technik/105).
+// Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (testing/22).
 const expectations = import.meta.glob<RecordingCase[]>('../../../fixtures/claude-cli/expected/*.json', {
   import: 'default',
   eager: true
@@ -71,7 +71,7 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
     const stderr =
       '--bg with bypassPermissions requires accepting the disclaimer first. ' +
       'Run `claude --dangerously-skip-permissions` once interactively.\r\n'
-    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure).toMatchObject({
+    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german)).toMatchObject({
       kind: 'bypass-disclaimer'
     })
   })
@@ -82,7 +82,7 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
       { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 },
       german
     )
-    expect(failure.failure).toMatchObject({
+    expect(failure).toMatchObject({
       kind: 'cli-failed',
       message: expect.stringContaining('Could not start the daemon.')
     })
@@ -109,6 +109,34 @@ describe('Argumente für eine neue Claude-Session', () => {
   it('grenzt einen Einwort-Prompt von einem Unterbefehl ab', () => {
     expect(newSessionArguments({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
     expect(newSessionArguments({ folder: '' })).toEqual(['--bg'])
+  })
+
+  it('aus dem Studio: nur der Server „studio“ und nur seine Werkzeuge, vor dem Prompt (design-studio/24, 20)', () => {
+    expect(
+      newSessionArguments({
+        folder: '',
+        model: 'haiku',
+        studio: true,
+        mcpConfig: '/daten/studio-tool/k.json',
+        prompt: 'Los'
+      })
+    ).toEqual([
+      '--bg',
+      '--model=haiku',
+      '--mcp-config',
+      '/daten/studio-tool/k.json',
+      '--strict-mcp-config',
+      '--allowedTools',
+      'mcp__studio__report_result',
+      'mcp__studio__check_snapshot',
+      'mcp__studio__check_expect',
+      'mcp__studio__check_capture',
+      'mcp__studio__check_open',
+      'mcp__studio__check_click',
+      '--',
+      'Los '
+    ])
+    expect(newSessionArguments({ folder: '', studio: true, prompt: 'Los' })).toEqual(['--bg', '--', 'Los '])
   })
 })
 

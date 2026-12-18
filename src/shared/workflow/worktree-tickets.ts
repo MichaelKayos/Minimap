@@ -17,6 +17,8 @@
  */
 import type { WorktreeOwner, WorktreeView } from '../git/worktrees'
 import { worktreeName } from '../git/worktrees'
+import { compareText } from '../util/compare'
+import { isDone } from './board'
 import type { Ticket, WorkflowSnapshot } from './model'
 
 /**
@@ -47,9 +49,6 @@ interface HeldCopy {
   differs: boolean
 }
 
-/** Nach Zeichen, ohne Sprache des Systems: überall dieselbe Reihenfolge. */
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-
 /**
  * Die Worktrees, deren Tickets zählen, in der Reihenfolge bei Gleichstand (nach
  * Name, dann Pfad). Zusammengeführte und fehlende nicht: Dann gilt wieder der
@@ -59,7 +58,7 @@ export function boardWorktrees(views: readonly ViewWithChanges[]): BoardWorktree
   return views
     .filter(({ state }) => state?.kind !== 'merged' && state?.kind !== 'missing')
     .map(({ path, owner, changed, committed }) => ({ path, owner, changed: changed ?? [], committed: committed ?? [] }))
-    .sort((a, b) => compare(worktreeName(a.path), worktreeName(b.path)) || compare(a.path, b.path))
+    .sort((a, b) => compareText(worktreeName(a.path), worktreeName(b.path)) || compareText(a.path, b.path))
 }
 
 /**
@@ -141,10 +140,23 @@ export function chooseCopies<T extends TicketKey & Pick<Ticket, 'markdown'>>(
 }
 
 /**
+ * Die Tickets, deren Fassung aus einem Worktree stammt und die im Hauptordner
+ * erledigt sind (`WorkflowSnapshot.doneInMain`, always-on-agents Q50).
+ */
+function doneInMain(main: readonly Ticket[], chosen: readonly Ticket[]): string[] {
+  const inMain = new Map(main.map((ticket) => [ticket.path, ticket]))
+  return chosen.flatMap(({ path, worktree }) => {
+    const original = worktree === undefined ? undefined : inMain.get(path)
+    return original && isDone(original) ? [path] : []
+  })
+}
+
+/**
  * Der Stand des Boards aus dem Hauptordner und den Worktrees: Tickets nach
  * `chooseCopies`, Features des Hauptordners und dazu die, die es nur in einem
- * Worktree gibt. Basisordner, Problem und Unlesbares kommen aus dem Hauptordner.
- * Ohne Worktrees derselbe Stand.
+ * Worktree gibt, und welche Fassungen aus einem Worktree im Hauptordner erledigt
+ * sind (`doneInMain`). Basisordner, Problem und Unlesbares kommen aus dem
+ * Hauptordner. Ohne Worktrees derselbe Stand.
  */
 export function mergeWorktreeSnapshots(
   main: WorkflowSnapshot,
@@ -164,5 +176,5 @@ export function mergeWorktreeSnapshots(
       features.push(feature)
     }
   }
-  return { ...main, features, tickets }
+  return { ...main, features, tickets, doneInMain: doneInMain(main.tickets, tickets) }
 }

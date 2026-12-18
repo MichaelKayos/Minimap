@@ -6,6 +6,7 @@
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 import { createEditModel } from './use-edit-model'
 import { createAutoSaver } from '../preview/auto-saver'
+import { failedSave } from '../preview/file-view'
 import type { EditGuard } from '../explorer/edit-guard'
 
 interface SaveRequest {
@@ -13,11 +14,6 @@ interface SaveRequest {
   text: string
   expectedHash: string | null
   overwrite: boolean
-}
-
-/** Scheitert der Aufruf selbst, ist es ein gescheitertes Speichern mit Grund. */
-export function failedSave(error: unknown): FileSaveResult {
-  return { ok: false, reason: 'failed', message: error instanceof Error ? error.message : String(error) }
 }
 
 interface EditorSessionOptions {

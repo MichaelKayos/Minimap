@@ -104,10 +104,21 @@ function effortOf(
   return undefined
 }
 
+const permissionsOf = (file: SettingsFile): Record<string, unknown> => asObject(file.content['permissions'])
+
+/** Schaltet eine der Dateien den Modus mit `key` ab (`disableAutoMode`, `disableBypassPermissionsMode`)? */
+const modeDisabled = (files: readonly SettingsFile[], key: string): boolean =>
+  files.some((file) => permissionsOf(file)[key] === 'disable' || file.content[key] === 'disable')
+
+/**
+ * Blendet die Claude-Konfiguration den Modus `auto` aus (`disableAutoMode`)?
+ * Dann startet der Autopilot mit „Änderungen annehmen“ (always-on-agents/03, Q15).
+ */
+export const autoModeHidden = (files: readonly SettingsFile[]): boolean => modeDisabled(files, 'disableAutoMode')
+
 function permissionModeOf(files: readonly SettingsFile[]): string | undefined {
-  const permissions = (file: SettingsFile): Record<string, unknown> => asObject(file.content['permissions'])
   const mode = first(files, (file) => {
-    const value = asText(permissions(file)['defaultMode'])
+    const value = asText(permissionsOf(file)['defaultMode'])
     // „default“ ist ein anderer Name für „manual“.
     const named = value === 'default' ? 'manual' : value
     if (!(permissionModes as readonly string[]).includes(named ?? '')) return undefined
@@ -115,10 +126,8 @@ function permissionModeOf(files: readonly SettingsFile[]): string | undefined {
     const fromProject = file.scope === 'local' || file.scope === 'project'
     return fromProject && (named === 'auto' || named === 'bypassPermissions') ? undefined : named
   })
-  const disabled = (key: string): boolean =>
-    files.some((file) => permissions(file)[key] === 'disable' || file.content[key] === 'disable')
-  if (mode === 'auto' && disabled('disableAutoMode')) return undefined
-  if (mode === 'bypassPermissions' && disabled('disableBypassPermissionsMode')) return undefined
+  if (mode === 'auto' && autoModeHidden(files)) return undefined
+  if (mode === 'bypassPermissions' && modeDisabled(files, 'disableBypassPermissionsMode')) return undefined
   return mode
 }
 

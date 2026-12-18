@@ -1,0 +1,232 @@
+import { triggerSchema, waitSchema } from './triggers'
+import * as v from 'valibot'
+import { parseCondition, templateReferences } from './bindings'
+import { readWorkflow, type WorkflowDefinition, type WorkflowNode, type WorkflowProblem } from './model'
+import {
+  confirmedPrompt,
+  definitionSettingsSchema,
+  taskSettingsSchema,
+  type TaskSettings,
+  type WorkflowField
+} from './settings'
+
+type FindingCode =
+  | WorkflowProblem['reason']
+  | 'missingName'
+  | 'missingStart'
+  | 'multipleStarts'
+  | 'unsupportedCompletion'
+  | 'missingEnd'
+  | 'unreachable'
+  | 'openPath'
+  | 'dependencyCycle'
+  | 'invalidSettings'
+  | 'missingCompletion'
+  | 'invalidCondition'
+  | 'typeMismatch'
+interface WorkflowFinding {
+  elementId: string
+  code: FindingCode
+  severity: 'warning' | 'error'
+}
+type Report = (id: string, code: FindingCode) => void
+type Fields = Map<string, WorkflowField['type']>
+type Edges = Map<string, string[]>
+
+function connect(edges: Edges, source: string, target: string) {
+  const next = edges.get(source)
+  if (next) next.push(target)
+  else edges.set(source, [target])
+}
+
+/** Wegen getrennter Teilprozessgrenzen in readWorkflow reicht je ein Durchlauf über alle Starts und Enden. */
+function reachable(seeds: string[], edges: Edges) {
+  const seen = new Set(seeds)
+  for (const id of seen) {
+    for (const next of edges.get(id) ?? []) seen.add(next)
+  }
+  return seen
+}
+
+function checkEvents(def: WorkflowDefinition, starts: WorkflowNode[], ends: WorkflowNode[], report: Report) {
+  const started = new Set<string | undefined>()
+  for (const start of starts) {
+    if (started.has(start.parentId)) report(start.parentId ?? def.id, 'multipleStarts')
+    started.add(start.parentId)
+  }
+  const ended = new Set(ends.map((n) => n.parentId))
+  const scopes = [undefined, ...def.nodes.filter((n) => n.kind === 'subprocess').map((n) => n.id)]
+  for (const parent of scopes) {
+    if (!started.has(parent)) report(parent ?? def.id, 'missingStart')
+    if (!ended.has(parent)) report(parent ?? def.id, 'missingEnd')
+  }
+}
+
+function checkPaths(def: WorkflowDefinition, report: Report) {
+  const forward: Edges = new Map()
+  const backward: Edges = new Map()
+  for (const flow of def.flows) {
+    connect(forward, flow.sourceId, flow.targetId)
+    connect(backward, flow.targetId, flow.sourceId)
+  }
+  const starts = def.nodes.filter((n) => n.kind === 'start')
+  const ends = def.nodes.filter((n) => n.kind === 'end')
+  checkEvents(def, starts, ends, report)
+  const reached = reachable(
+    starts.map((n) => n.id),
+    forward
+  )
+  const closed = reachable(
+    ends.map((n) => n.id),
+    backward
+  )
+  for (const node of def.nodes) {
+    if (!reached.has(node.id)) report(node.id, 'unreachable')
+    if (!closed.has(node.id)) report(node.id, 'openPath')
+  }
+}
+
+/** Nur Abhängigkeiten müssen azyklisch sein. BPMN-Schleifen mit Ausgang bleiben erlaubt. */
+function dependencies(tasks: TaskSettings['taskList'], report: Report) {
+  const counts = new Map(tasks.map((t) => [t.id, t.dependsOn.length]))
+  const next: Edges = new Map()
+  for (const task of tasks) {
+    for (const id of task.dependsOn) {
+      if (!counts.has(id)) {
+        report(task.id, 'invalidReference')
+        return
+      }
+      connect(next, id, task.id)
+    }
+  }
+  const ready = tasks.filter((t) => !t.dependsOn.length).map((t) => t.id)
+  for (const id of ready) {
+    counts.delete(id)
+    for (const other of next.get(id) ?? []) {
+      const remaining = (counts.get(other) ?? 0) - 1
+      if (remaining === 0) ready.push(other)
+      counts.set(other, remaining)
+    }
+  }
+  for (const id of counts.keys()) report(id, 'dependencyCycle')
+}
+
+function addFields(fields: Fields, scope: string, items: WorkflowField[]) {
+  for (const item of items) fields.set(scope + '.' + item.name, item.type)
+}
+
+function allowedEvents(node: WorkflowNode, settings: TaskSettings) {
+  const trigger = settings['trigger']
+  if (trigger !== undefined && (node.kind !== 'start' || node.parentId || !v.is(triggerSchema, trigger))) return false
+  const wait = settings['wait']
+  if (wait === undefined) return true
+  return (
+    node.kind === 'human' &&
+    settings.completion === 'result' &&
+    !settings.outputs.length &&
+    !settings.humanFields?.length &&
+    v.is(waitSchema, wait)
+  )
+}
+
+function checkTask(node: WorkflowNode, settings: TaskSettings, report: Report) {
+  const { completion, taskList } = settings
+  if (!allowedEvents(node, settings)) report(node.id, 'invalidSettings')
+  if (['human', 'prompt', 'agent', 'service'].includes(node.kind) && !completion) report(node.id, 'missingCompletion')
+  if (node.kind === 'agent' && !node.agentId) report(node.id, 'invalidReference')
+  if (node.kind === 'call' && (!node.calledWorkflowId || !node.calledVersion)) report(node.id, 'invalidReference')
+  if (new Set(taskList.map((t) => t.id)).size !== taskList.length) report(node.id, 'duplicateId')
+  else dependencies(taskList, (_, code) => report(node.id, code))
+}
+
+function checkTaskRules(node: WorkflowNode, settings: TaskSettings, sources: Map<string, string>, report: Report) {
+  if (node.kind === 'prompt' && settings.completion && !confirmedPrompt(settings.completion))
+    report(node.id, 'unsupportedCompletion')
+  for (const field of ['onError', 'onTimeout']) {
+    const flow = settings[field]
+    if (flow !== undefined && (typeof flow !== 'string' || sources.get(flow) !== node.id))
+      report(node.id, 'invalidReference')
+  }
+}
+
+function readTasks(def: WorkflowDefinition, fields: Fields, report: Report) {
+  const tasks = new Map<string, TaskSettings>()
+  const sources = new Map(def.flows.map((flow) => [flow.id, flow.sourceId]))
+  for (const node of def.nodes) {
+    const read = v.safeParse(taskSettingsSchema, node.settings ?? {})
+    if (!read.success) {
+      report(node.id, 'invalidSettings')
+      continue
+    }
+    const settings = read.output
+    tasks.set(node.id, settings)
+    checkTask(node, settings, report)
+    checkTaskRules(node, settings, sources, report)
+    if (settings.outputs.length && ['start', 'vars'].includes(node.id)) report(node.id, 'invalidReference')
+    else addFields(fields, node.id, settings.outputs)
+  }
+  return tasks
+}
+
+function checkInputs(id: string, settings: TaskSettings, fields: Fields, report: Report) {
+  for (const input of settings.inputs) {
+    if (!input.binding) continue
+    const type = fields.get(input.binding)
+    if (!type) report(id, 'invalidReference')
+    else if (type !== input.type) report(id, 'typeMismatch')
+  }
+  for (const name of templateReferences(settings.prompt ?? '') ?? []) {
+    if (!fields.has(name)) report(id, 'invalidReference')
+  }
+}
+
+function checkConditions(def: WorkflowDefinition, fields: Fields, report: Report) {
+  for (const flow of def.flows) {
+    if (flow.condition === undefined) continue
+    const parsed = parseCondition(flow.condition)
+    if (!parsed) {
+      report(flow.id, 'invalidCondition')
+      continue
+    }
+    const type = fields.get(parsed.reference)
+    if (!type) report(flow.id, 'invalidReference')
+    else if (type !== typeof parsed.value) report(flow.id, 'typeMismatch')
+  }
+}
+
+function checkSettings(def: WorkflowDefinition, report: Report) {
+  const fields: Fields = new Map()
+  const settings = v.safeParse(definitionSettingsSchema, def.settings ?? {})
+  if (settings.success) {
+    addFields(fields, 'start', settings.output.startFields)
+    addFields(fields, 'vars', settings.output.variables)
+  } else report(def.id, 'invalidSettings')
+  const tasks = readTasks(def, fields, report)
+  dependencies(
+    Array.from(tasks, ([id, task]) => ({ id, dependsOn: task.dependsOn })),
+    report
+  )
+  for (const [id, task] of tasks) checkInputs(id, task, fields, report)
+  checkConditions(def, fields, report)
+}
+
+/** Reine Modellprüfung. Speichern eines Entwurfs erfordert nur readWorkflow. Rechte prüft der Hauptprozess. */
+export function validateWorkflow(definition: WorkflowDefinition) {
+  const findings: WorkflowFinding[] = []
+  const seen = new Map<string, Set<FindingCode>>()
+  const report: Report = (elementId, code) => {
+    const codes = seen.get(elementId) ?? new Set<FindingCode>()
+    if (codes.has(code)) return
+    seen.set(elementId, codes.add(code))
+    findings.push({ elementId, code, severity: code === 'missingName' ? 'warning' : 'error' })
+  }
+  const read = readWorkflow(definition)
+  if ('reason' in read) report('id' in read ? read.id : definition.id, read.reason)
+  else {
+    if (!definition.name.trim()) report(definition.id, 'missingName')
+    checkPaths(read.definition, report)
+    checkSettings(read.definition, report)
+  }
+  const allowed = !findings.some((f) => f.severity === 'error')
+  return { findings, canPublish: allowed, canStart: allowed }
+}

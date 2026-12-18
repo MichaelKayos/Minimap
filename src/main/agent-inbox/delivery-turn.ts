@@ -17,7 +17,8 @@ async function collectTurn(
   turns: AgentTurns,
   input: TurnInput,
   signal: AbortSignal,
-  onText: (chunk: string) => void
+  onText: (chunk: string) => void,
+  onSessionBound?: (sessionId: SessionId) => void
 ): Promise<TurnOutcome> {
   try {
     let permissionRequired = false
@@ -27,6 +28,10 @@ async function collectTurn(
       const event = decoded.output
       if (event.kind === 'text-delta' && !signal.aborted) onText(event.text)
       if (event.kind === 'permission-required') permissionRequired = true
+      if (event.kind === 'session-bound' && input.session.kind === 'new') {
+        onSessionBound?.(event.sessionId)
+        continue
+      }
       const ended = terminalOutcome(event, input.session.id, permissionRequired)
       if (ended) return ended
     }
@@ -50,13 +55,14 @@ async function collectWithRebuild(
   input: TurnInput,
   signal: AbortSignal,
   onText: (chunk: string) => void,
-  rebuild: () => Promise<TurnInput | undefined>
+  rebuild: () => Promise<TurnInput | undefined>,
+  onSessionBound?: (sessionId: SessionId) => void
 ): Promise<TurnOutcome> {
-  const outcome = await collectTurn(turns, input, signal, onText)
+  const outcome = await collectTurn(turns, input, signal, onText, onSessionBound)
   if (input.session.kind !== 'resume' || !('reason' in outcome) || outcome.reason !== 'session-not-found')
     return outcome
   const next = await rebuild()
-  return next && !signal.aborted ? collectTurn(turns, next, signal, onText) : outcome
+  return next && !signal.aborted ? collectTurn(turns, next, signal, onText, onSessionBound) : outcome
 }
 
 export async function runInboxTurn(
@@ -71,6 +77,9 @@ export async function runInboxTurn(
     profile,
     controller: { signal }
   } = turn
+  const bindSession = (sessionId: SessionId) => {
+    turn.boundSessionId = sessionId
+  }
   if (!row.managed)
     return collectWithRebuild(
       turns,
@@ -80,11 +89,12 @@ export async function runInboxTurn(
         turn.prefix = (turn.prefix + chunk).slice(0, 65536)
         callbacks.changed()
       },
-      callbacks.rebuild
+      callbacks.rebuild,
+      bindSession
     )
   if (!runtime.managed) return { reason: 'permission-required' }
   return runtime.managed.execute({ input, row, profile, signal, live: callbacks.live }, (candidate) =>
-    collectTurn(turns, candidate, signal, () => undefined)
+    collectTurn(turns, candidate, signal, () => undefined, bindSession)
   )
 }
 
@@ -129,10 +139,14 @@ export type InboxAnswer = {
   decision: Exclude<TurnDecision, { kind: 'no_reply' }>
 }
 
+type DeliveryTurnProvider = Pick<AgentProvider, 'turns' | 'authStatus'>
+
 export interface DeliveryRuntime {
   managed?: ManagedInbox
   dispatch?: InboxDispatch
-  provider: Pick<AgentProvider, 'turns' | 'authStatus'>
+  provider: DeliveryTurnProvider
+  /** Optionale Multi-Provider-Auflösung je Profil-Anbieter; ohne sie gilt `provider`. */
+  providerFor?(provider: AgentProfile['provider']): DeliveryTurnProvider | undefined
   writeAnswer?(
     root: AbsolutePath,
     answer: InboxAnswer,
@@ -185,6 +199,7 @@ export type ActiveTurn = {
   prefix: string
   profile: AgentProfile
   deadline: TurnDeadline
+  boundSessionId?: SessionId
   stop?: Stop
   grace?: NodeJS.Timeout
   completion?: Promise<void>
@@ -347,8 +362,15 @@ export function turnTemplate(
   return profile.template ? runtime.templateOf?.(root, profile.template).catch(() => undefined) : undefined
 }
 
-export async function readProviderStatus(provider: DeliveryRuntime['provider']) {
-  return provider.turns ? provider.authStatus().catch(() => 'unknown' as const) : 'unavailable'
+export function resolveDeliveryProvider(
+  runtime: Pick<DeliveryRuntime, 'provider' | 'providerFor'>,
+  provider: AgentProfile['provider']
+): DeliveryTurnProvider | undefined {
+  return runtime.providerFor ? runtime.providerFor(provider) : runtime.provider
+}
+
+export async function readProviderStatus(provider: DeliveryTurnProvider | undefined) {
+  return provider?.turns ? provider.authStatus().catch(() => 'unknown' as const) : 'unavailable'
 }
 
 /** V2 veröffentlicht den Abschluss mit dem reservierten Anspruch. Ein fehlender

@@ -9,6 +9,8 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 
 ## Spezifikationen
 
+- [Markdown lesen, bearbeiten und prüfen](specs/markdown-experience.md) mit [Prüfstand und Tickets](specs/markdown-experience-stand.md) und [interaktivem Clickdummy](prototype/markdown-experience/index.html). Die Lesebreite ist wählbar.
+
 - [HTML-Vorschau: HTML-Dateien gerendert ansehen](specs/html-vorschau.md) (früher `html-vorschau`): HTML-Dateien erscheinen in der Vorschau gerendert wie im Browser, mit laufenden Skripten und einem Umschalter zum Quelltext.
 - [Markdown in ganzer Breite](specs/markdown-breite.md) (früher `markdown-breite`): Die Vorschau einer Markdown-Datei nutzt die ganze verfügbare Breite statt einer festen Lesebreite.
 

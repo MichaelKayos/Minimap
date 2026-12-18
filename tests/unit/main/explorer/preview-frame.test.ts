@@ -172,7 +172,7 @@ describe('FRAME_CSP', () => {
     const plan = await readFile(join(__dirname, '../../../../.scratch/dateien/specs/html-vorschau-plan.md'), 'utf8')
     expect(plan).toContain(`CSP der Antwort, wörtlich: \`${FRAME_CSP}\``)
     expect(FRAME_CSP).toBe(
-      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'"
+      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'"
     )
   })
 })

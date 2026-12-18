@@ -32,7 +32,7 @@ function open(props: Record<string, unknown> = {}, onAnswer = vi.fn()) {
 
 const cancel = (dialog: HTMLDialogElement): void => void dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
 
-describe('ModalDialog, die Basis jedes <dialog> (technik/137)', () => {
+describe('ModalDialog, die Basis jedes <dialog> (user-interface/03)', () => {
   it('öffnet modal und liegt im Stapel, solange er da ist', () => {
     const { dialog, wrapper, pinia } = open({ class: 'probe' })
     expect(dialog.open).toBe(true)

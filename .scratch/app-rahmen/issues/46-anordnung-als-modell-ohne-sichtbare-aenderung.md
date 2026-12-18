@@ -14,7 +14,7 @@ references:
 
 ## Ausgangslage
 
-Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“ und „Aufbau“. Stand 2026-12-09 (nach technik/136):
+Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“ und „Aufbau“. Stand 2026-12-09 (nach user-interface/02):
 
 - Die offene Ansicht samt zweiter Hälfte hält der Store `stores/view.ts`; Änderungen laufen über den Reducer `next(view, ViewEvent)` in `main-view.ts`. `split-view.ts` enthält nur noch Zeichenlogik.
 - `Half` steckt in 18 Dateien unter `src/` (falsche Treffer: `workflow/ticket-view.ts`, `shared/i18n/en/files.ts`):
@@ -59,7 +59,7 @@ Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `fo
 - [x] Die Slots von Vorschau und Canvas sind Feld-IDs; der Hauptprozess prüft sie und räumt Wächter beim Schließen eines Feldes ab (Unit-Test)
 - [x] Alle bestehenden E2E-Tests zur Teilung laufen mit `npm run test:e2e` unverändert grün (`tests/e2e/minimap.e2e.mjs`: „Datei neben das Vollbild ziehen“ für dateien/06 und 05, „Session aus dem Raster-Popup daneben ziehen“ für sessions/24, „schreibt nur in die aktive Hälfte“; `tests/e2e/session-baum.e2e.mjs` „Daneben öffnen“). 17 und 30 sind nur als Unit-Tests abgedeckt; diese bleiben grün. Fehlschläge, die schon vorher bestanden (etwa dateien/26, erste Taste nach dem Neuladen), stehen mit Nachweis unter Comments
 - [x] Für den Nutzer ändert sich nichts. Dateien/06, sessions/24 und 05 gelten weiter, der Code-Review vergleicht mit ihren Kriterien
-- [x] `npm run check` grün, auch mit den fallow-Grenzen und den tsconfig-Schaltern aus codebase-quality/63, 67, 68
+- [x] `npm run check` grün, auch mit den fallow-Grenzen und den tsconfig-Schaltern aus quality/26, quality/30, quality/31
 
 ## Comments
 

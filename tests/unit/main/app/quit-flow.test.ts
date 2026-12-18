@@ -78,7 +78,7 @@ function setup(
     ask: vi.fn(ask),
     quiet: vi.fn(quiet),
     steps: () => list,
-    log: { error: vi.fn() },
+    log: { error: vi.fn(), info: vi.fn() },
     stepLimitMs: 10_000,
     allowedLimitMs: 10_000
   }
@@ -99,6 +99,14 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
     expect(log).toEqual(['before-quit angehalten', 'app.quit', 'eins', 'zwei', 'beendet'])
     expect(options.ask).toHaveBeenCalledOnce()
     expect(app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('schreibt das Beenden als Zeile `info`, wenn die Schritte beginnen, mit ihrer Zahl (architecture/120)', async () => {
+    const { requestQuit, quitted, options } = setup(() => [{ name: 'eins', run: () => undefined }])
+    requestQuit()
+    expect(options.log.info).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(options.log.info.mock.calls).toEqual([['app.quit', { steps: 1 }]])
   })
 
   it('ein zweites Beenden während der Frage geht nicht verloren: Nach „Abbrechen“ fragt sie noch einmal', async () => {

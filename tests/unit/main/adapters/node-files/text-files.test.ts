@@ -95,9 +95,12 @@ async function verify(target: string, example: Case): Promise<void> {
     expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
 }
 
-describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => {
+describe('writeTextAt (Fälle aus fixtures/text-files.json, reliability/03)', () => {
   it.for(fixture.cases as unknown as Case[])('$name', async (example, context) => {
-    if (example.skipOn?.includes(process.platform)) context.skip()
+    context.skip(
+      !!example.skipOn?.includes(process.platform),
+      `gilt nicht unter ${process.platform} (skipOn der Fixture)`
+    )
     const target = join(folder, 'a.md')
     await arrange(target, example)
     const { expect: condition, text, times = 1 } = example.call
@@ -130,7 +133,7 @@ describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => 
   })
 })
 
-describe('Einträge der Umgebung (technik/109)', () => {
+describe('Einträge der Umgebung (architecture/52)', () => {
   it('liest Text mit Version und nennt sonst einen Grund', async () => {
     await writeFile(join(folder, 'a.md'), '\uFEFFalt\r\n')
     await writeFile(join(folder, 'bin'), new Uint8Array([0x41, 0]))
@@ -168,7 +171,7 @@ describe('Einträge der Umgebung (technik/109)', () => {
     expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'locked' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EIO'))
     expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'failed' })
-    // Rechte und Laufwerk (technik/111).
+    // Rechte und Laufwerk (architecture/54).
     vi.mocked(fs.rename).mockRejectedValue(busy('ENOSPC'))
     expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'no-space' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EROFS'))

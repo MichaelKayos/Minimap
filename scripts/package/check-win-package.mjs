@@ -45,7 +45,7 @@ const ripgrep =
   ripgrepRunProblem(ripgrepProgram(join(unpacked, 'resources'), 'win32-x64'), 'win32-x64')
 if (ripgrep) problems.push(ripgrep)
 
-// Electron-Fuses des Programms (technik/102).
+// Electron-Fuses des Programms (security/03).
 const exe = join(unpacked, 'Minimap.exe')
 if (existsSync(exe)) problems.push(...fuseProblems(exe))
 else problems.push(`Im Paket fehlt ${exe}`)

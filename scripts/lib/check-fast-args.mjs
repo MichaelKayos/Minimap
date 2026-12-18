@@ -1,4 +1,4 @@
-// Die Argumente von `npm run check:fast` (technik/190): welche Änderungen vitest prüfen soll.
+// Die Argumente von `npm run check:fast` (infrastructure/15): welche Änderungen vitest prüfen soll.
 
 /**
  * Die Argumente für `vitest run`, die die geänderten Tests wählen.

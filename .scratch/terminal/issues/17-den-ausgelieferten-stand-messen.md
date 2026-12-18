@@ -25,14 +25,14 @@ Die zehn Sessions für die Messung legt ein kleines Skript an und beendet sie da
 
 **Status:** ready-for-human — Luis misst mit zehn Sessions auf einem Rechner mit genug freiem Speicher (Hauptschleife, Speicher nach zehn Minuten), die App aus dem Explorer gestartet
 
-- [ ] Alle zehn Größen gemessen, Tabelle mit Mittel und schlechtestem Wert unter „Comments“, Aufzeichnungen liegen unter `../technik/assets/feinschliff/`
+- [ ] Alle zehn Größen gemessen, Tabelle mit Mittel und schlechtestem Wert unter „Comments“, Aufzeichnungen liegen unter `../quality/assets/feinschliff/`
 - [x] `terminal/specs/windows-terminal.md` Abschnitt 6 hat die Spalte „Nachher“. Wo ein Ziel verfehlt ist, steht es dort offen, mit Grund
 - [x] Die offenen Mess-Kriterien in `sessions/28`, `terminal/09`, `terminal/10` und Kriterium 4 in `/10` sind abgehakt oder mit Zahl als verfehlt notiert
 - [x] Alle für die Messung angelegten Sessions sind beendet (`claude agents --json` zeigt keine in `D:\Projects\test`)
 
 ## Comments
 
-- Gemessen 4. Dezember 2026 auf Maschine 1 (Windows 11, 8 GB), `dist/win-unpacked/Minimap.exe` aus `npm run build:win` auf `4c60fac`, echtes `claude` in `D:\Projects\test`, Diagnose-Aufzeichnung der App (Menü Hilfe). Gesteuert über CDP und den Inspector des Hauptprozesses (`../technik/assets/feinschliff/24-messung/m24.mjs`), ausgewertet mit `a24.mjs`. Aufzeichnungen und Messlauf: `../technik/assets/feinschliff/24-messung/` (nur `operations.jsonl`; die Chromium-Spuren mit je rund 19 MB liegen nicht im Repo).
+- Gemessen 4. Dezember 2026 auf Maschine 1 (Windows 11, 8 GB), `dist/win-unpacked/Minimap.exe` aus `npm run build:win` auf `4c60fac`, echtes `claude` in `D:\Projects\test`, Diagnose-Aufzeichnung der App (Menü Hilfe). Gesteuert über CDP und den Inspector des Hauptprozesses (`../quality/assets/feinschliff/24-messung/m24.mjs`), ausgewertet mit `a24.mjs`. Aufzeichnungen und Messlauf: `../quality/assets/feinschliff/24-messung/` (nur `operations.jsonl`; die Chromium-Spuren mit je rund 19 MB liegen nicht im Repo).
 - **Abweichungen vom Weg im Ticket:**
   - Nicht aus dem Explorer gestartet, sondern mit `Start-Process` und einer Umgebung ohne `WT_*`, `VSCODE_*`, `CLAUDE*`, `TERM*`, `ELECTRON_*`, `NODE_OPTIONS` (wie aus dem Explorer). Zugriff auf den Explorer hat dieser Agent nicht.
   - Mit `--disable-features=CalculateNativeWinOcclusion`: Ohne liefert Chromium im verdeckten Fenster keine Bilder, und die Zeit bis zum Bild wäre die Zeit, bis jemand das Fenster ansieht.

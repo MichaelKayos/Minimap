@@ -1,5 +1,5 @@
 /**
- * Der Vertrag als Manifest in JSON Schema (technik/125): je Kanal seine Art,
+ * Der Vertrag als Manifest in JSON Schema (architecture/66): je Kanal seine Art,
  * die Eingabe und das Ergebnis oder der Wert. Nur die Prüfung, dass es geht,
  * etwa für ein Backend in Rust; kein Codegen. `tests/unit/main/ipc/contract-manifest.test.ts`
  * baut es und schreibt es mit `MINIMAP_MANIFEST=<datei>` in eine Datei.
@@ -26,7 +26,7 @@ const config: ConversionConfig = {
   // Der Baum wird vor dem rekursiven Schema geprüft. Für beide Richtungen beschreibt das letzte Schema seinen Aufbau.
   typeMode: 'output',
   // Eine eigene Prüfung lässt sich nicht beschreiben; der Typ davor gilt.
-  // Eine Marke (technik/185) gibt es nur für den Übersetzer, im JSON ist sie der Typ davor.
+  // Eine Marke (architecture/101) gibt es nur für den Übersetzer, im JSON ist sie der Typ davor.
   ignoreActions: ['brand', 'check', 'trim'],
   overrideSchema: ({ valibotSchema }) => {
     switch (valibotSchema.type) {

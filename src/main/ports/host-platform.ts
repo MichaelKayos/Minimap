@@ -5,9 +5,16 @@
  */
 import type { ClaudeProcess, ShellResult } from './claude-cli'
 import type { GitRun } from './git-cli'
+import type { GitInstallation } from '../../shared/git/git-requirement'
 
 /** Wie `git` laufen soll. */
 interface GitRunOptions {
+  /** Die Versionsprüfung liest den tatsächlich verwendeten Programmpfad. */
+  inspect?: (file: string) => void
+  refresh?: boolean
+  expectedFile?: string
+  /** Gilt nur bis zum Start. Eine schon begonnene Änderung darf sich abschließen. */
+  beforeStart?: { current(): boolean; validate(): Promise<boolean> }
   cwd?: string
   /** Danach wird der Prozess beendet; das Ergebnis ist dann `timeout`. */
   timeoutMs: number
@@ -32,14 +39,19 @@ export interface ShellCommand {
 }
 
 export interface HostPlatform extends ClaudeProcess {
+  gitSupport?: {
+    check(refresh?: boolean): Promise<GitInstallation>
+    ready(): boolean
+    onChange?(listener: (status: GitInstallation) => void): { dispose(): void }
+  }
   /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
   readonly id: PlatformId
   /** Prüft, ob Claude Code in der Benutzerumgebung erreichbar ist. */
   findClaude(): Promise<ShellResult>
   /**
    * Startet `git` aus dem PATH der Benutzerumgebung, ohne Shell und ohne Rückfrage
-   * nach Zugangsdaten. Nur der Adapter des Ports `GitCli` ruft das, mit den Befehlen
-   * aus ADR 0016 und 0017. Unter macOS zählt `/usr/bin/git` nur mit den Command Line Tools.
+   * nach Zugangsdaten. Nur die Adapter von `GitCli` und `NativeIndex` rufen das mit den
+   * Befehlen aus ADR 0016, 0017, 0020 und 0021 auf. Unter macOS zählt `/usr/bin/git` nur mit den Command Line Tools.
    */
   runGit(args: readonly string[], options: GitRunOptions): Promise<GitRun>
   /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */
@@ -62,4 +74,11 @@ export interface HostPlatform extends ClaudeProcess {
    * `.scratch/terminal/specs/shell.md`, Entscheidungen 5 und 13).
    */
   shellTerminal(): ShellCommand
+  /**
+   * Wie `git` sichtbar in einem Terminal startet, für Fetch, Pull und Push
+   * (ADR 0022, I6): dasselbe `git` wie bei `runGit`, mit der Umgebung einer
+   * Shell (ssh-agent, Credential-Helper des Systems); anders als dort darf es
+   * nach Zugangsdaten fragen. `args` ist leer. `undefined` ohne nutzbares `git`.
+   */
+  gitTerminal(): Promise<ShellCommand | undefined>
 }

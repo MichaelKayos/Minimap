@@ -1,13 +1,13 @@
 import { effectScope, getCurrentInstance, onMounted, onScopeDispose, ref, type Ref } from 'vue'
 
-/** Ein Store, der dem Hauptprozess folgt (technik/179). */
+/** Ein Store, der dem Hauptprozess folgt (architecture/100). */
 export interface Follower {
   follow(): void
 }
 
 /**
  * Lässt die Stores der Liste dem Hauptprozess folgen, in einem eigenen `effectScope`
- * (technik/179). Er hängt am Scope des Aufrufers (`App`, `EnvironmentView`) und endet
+ * (architecture/100). Er hängt am Scope des Aufrufers (`App`, `EnvironmentView`) und endet
  * mit ihm: Jeder Store meldet sich dann ab und kann einem neuen Besitzer folgen. In einer
  * Komponente beginnt das Folgen beim Einhängen, beim Rendern ohne DOM also nie.
  */

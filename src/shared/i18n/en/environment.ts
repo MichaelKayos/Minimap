@@ -32,7 +32,8 @@ export const environment: EnvironmentMessages = {
     forwardTitle: (shortcut: string) => `Forward (${shortcut})`
   },
   app: {
-    opening: 'Opening Minimap …'
+    opening: 'Opening Minimap …',
+    loadingProject: (name: string) => `Loading the project view for “${name}” …`
   },
   background: {
     claude: 'Checking Claude Code …',
@@ -127,17 +128,19 @@ export const environment: EnvironmentMessages = {
       clean: 'clean',
       dirty: 'uncommitted changes',
       ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
-      ticketDone: (count) => (count === 1 ? 'Ticket done · 1 commit ahead' : `Ticket done · ${count} commits ahead`),
-      baseAhead: (count) => `base ${count} ahead`,
+      ticket: { open: 'Ticket open', review: 'Ticket in review', done: 'Ticket done' },
+      behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),
       merged: 'merged',
       mergedSquash: 'merged (squash)',
       missing: 'missing',
-      missingLockedElsewhere: 'missing · locked elsewhere',
-      unprepared: 'not prepared'
+      lockedElsewhere: 'locked elsewhere',
+      unprepared: 'not prepared',
+      unknown: 'State unknown',
+      mergedInto: (base) => `merged into ${base}`,
+      mainFolderOn: (branch) => (branch === null ? 'main folder without branch' : `main folder on ${branch}`),
+      baseOf: (count) => (count === 1 ? 'Base of 1 worktree' : `Base of ${count} worktrees`)
     },
     removed: 'Worktree removed',
-    mergedElsewhere: (base, mainBranch) =>
-      `merged into ${base} · ${mainBranch === null ? 'main folder without branch' : `main folder on ${mainBranch}`}`,
     view: {
       ended: (count) => `${count} ended`
     },
@@ -160,11 +163,27 @@ export const environment: EnvironmentMessages = {
         conflict: 'conflict'
       },
       staging: { staged: 'staged', partly: 'partly staged' },
+      renamedTo: 'to',
       binary: 'binary',
       lines: (added, deleted) => `${added} added, ${deleted} removed`,
-      behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),
-      locked: 'locked',
-      openFailed: 'The file could not be opened.'
+      openFailed: 'The file could not be opened.',
+      filter: 'Filter files',
+      filterOf: (heading) => `Filter ${heading.toLowerCase()}`,
+      matches: (shown, total) => `${shown} of ${total}`,
+      noMatches: 'No matches',
+      diff: 'Diff',
+      diffOf: (path) => `Diff of ${path}`,
+      diffInCommit: (path, commit) => `Diff of ${path} in ${commit}`,
+      commit: (hash) => `Commit ${hash}`,
+      commitFailed: { unknown: 'Unknown worktree', unlisted: 'No longer listed', git: 'Git unreadable' },
+      openFile: 'Open file',
+      diffWords: { binary: 'Binary file', empty: 'Unchanged', truncated: 'Truncated' },
+      diffFailed: {
+        unknown: 'Unknown worktree',
+        unlisted: 'No longer changed',
+        unreadable: 'File unreadable',
+        git: 'Git unreadable'
+      }
     }
   },
   tile: {
@@ -277,6 +296,7 @@ export const environment: EnvironmentMessages = {
   /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
   shell: {
     newTerminal: 'New terminal',
+    agentOpen: 'Terminal open',
     rename: 'Rename terminal',
     name: 'Terminal name',
     /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */

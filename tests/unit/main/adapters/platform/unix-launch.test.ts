@@ -3,7 +3,7 @@ import type { DirectRun, LoginShell } from '@src/main/adapters/platform/unix'
 import { createUnixPlatform, loginShellResult, type UnixFlavor } from '@src/main/adapters/platform/unix'
 import table from '@fixtures/platform/unix-launch.json'
 
-// Die Startregel der POSIX-Plattformen als Tabelle (technik/105), auch für eine
+// Die Startregel der POSIX-Plattformen als Tabelle (testing/22), auch für eine
 // zweite Implementierung: Quoting der Argumente, Shell-Argumente mit Marke und
 // die Ersatz-Locale. Welche Shell und welche Locale, steht je Fall in der Tabelle.
 

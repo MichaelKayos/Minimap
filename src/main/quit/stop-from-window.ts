@@ -102,7 +102,7 @@ async function stopListed(
 
 /**
  * „Beenden“ aus einem Fenster. Die Sessions, für die eine Rückfrage oder das Beenden noch läuft, gehören zu diesem
- * Objekt, im Zusammenbau gebaut (technik/170).
+ * Objekt, im Zusammenbau gebaut (architecture/94).
  */
 export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
   const requested = new Set<string>()
@@ -125,8 +125,9 @@ export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
     }
     try {
       const fresh = deps.platform.id === 'win32'
+      const isDirect = deps.terminals.isDirectTerminal?.(sessionId) ?? false
       const result =
-        fresh && deps.terminals.hasTerminalWork(sessionId)
+        isDirect || (fresh && deps.terminals.hasTerminalWork(sessionId))
           ? await stopWithTerminal(request)
           : await stopListed(request, fresh)
       return result.ok ? result : failed(result.failure)

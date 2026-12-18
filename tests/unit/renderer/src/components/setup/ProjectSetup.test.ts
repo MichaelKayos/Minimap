@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { SetupPlan, SetupStatus } from '@src/shared/setup/model'
 import ProjectSetup from '@src/renderer/src/components/setup/ProjectSetup.vue'
+// Das echte Modul vor dem Test laden. Vue rendert den Dialog weiterhin erst beim Öffnen.
+import '@src/renderer/src/components/setup/SetupDialog.vue'
 
 const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
   configured: false,
@@ -12,7 +14,7 @@ const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
 })
 const plan: SetupPlan = { kind: 'ready', root: '.scratch', rootLocked: false, agentFile: 'AGENTS.md', items: [] }
 
-// Der Dialog lädt erst beim Öffnen nach (defineAsyncComponent): erst warten, bis der Import da ist.
+// Auch mit vorgeladenem Modul löst Vue den dynamischen Import erst beim Öffnen auf.
 async function settle() {
   await flushPromises()
   await vi.dynamicImportSettled()

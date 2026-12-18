@@ -81,7 +81,7 @@ describe('Bilder am Ticket lesen (workflow-board/42)', () => {
     })
   })
 
-  it('liest kein Bild über einen Verweis nach außen (technik/71)', async ({ skip }) => {
+  it('liest kein Bild über einen Verweis nach außen (architecture/37)', async ({ skip }) => {
     const assets = join(environment, '.scratch/a/issues/assets')
     await symlink(outside, join(assets, 'raus'), process.platform === 'win32' ? 'junction' : 'dir')
     // Durch den Ordner-Verweis liegt der Pfad draußen: Für die Umgebung gibt es ihn nicht.

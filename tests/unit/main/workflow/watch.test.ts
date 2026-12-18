@@ -32,7 +32,7 @@ const log = { error: vi.fn(), info: vi.fn() }
 import { createBoardWatch, type BoardWatch } from '@src/main/workflow/watch'
 import type { BoardWorktree } from '@src/shared/workflow/worktree-tickets'
 
-/** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
+/** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (architecture/94). Das Lesen ist ersetzt. */
 let watch: BoardWatch
 const onRepoConfigChange: BoardWatch['onRepoConfigChange'] = (listener) => watch.onRepoConfigChange(listener)
 const onTemplatesChange: BoardWatch['onTemplatesChange'] = (folder, listener) =>
@@ -104,7 +104,7 @@ describe('Wächter des Workflow-Boards', () => {
     expect(heard).toEqual([['/env', contents]])
   })
 
-  it('meldet nach dem Freigeben des Zuhörers nichts mehr (technik/165)', async () => {
+  it('meldet nach dem Freigeben des Zuhörers nichts mehr (reliability/10)', async () => {
     const heard: string[] = []
     const listener = onRepoConfigChange((environment) => heard.push(environment))
     listener.dispose()
@@ -132,7 +132,7 @@ describe('Wächter des Workflow-Boards', () => {
     expect(config.closed).toBe(true)
   })
 
-  it('gibt aufeinanderfolgenden Ständen eines Fensters steigende revision, auch nach einem Wechsel des Basisordners (technik/149)', async () => {
+  it('gibt aufeinanderfolgenden Ständen eines Fensters steigende revision, auch nach einem Wechsel des Basisordners (architecture/82)', async () => {
     showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('eins', 'zwei')
@@ -186,7 +186,7 @@ describe('Wächter des Workflow-Boards', () => {
     expect(snapshots().at(-1)).toEqual(current)
   })
 
-  it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (technik/121)', async () => {
+  it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (performance/01)', async () => {
     const heard: [string, Page][] = []
     onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))
     const first = { ...contents, id: 1 } as unknown as WebContents

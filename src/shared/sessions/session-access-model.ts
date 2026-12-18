@@ -4,6 +4,18 @@ import type { PathPlatform } from '../path-containment'
 import type { TerminalSize } from '../terminal'
 import type { Lifecycle, LifecycleEffect, LifecycleEvent } from '../terminal/terminal-lifecycle'
 import type { SessionId } from '../brands'
+import { noTerminals } from '../terminal/terminal-lifecycle'
+
+export const noAccess: SessionAccess = {
+  terminals: noTerminals,
+  starts: {},
+  reserved: {},
+  resuming: {},
+  stopping: {},
+  rounds: {},
+  typing: {},
+  attaching: {}
+}
 
 /** Ein Start einer neuen Session (`claude --bg`), bis sein Ergebnis da ist. */
 interface Start {
@@ -14,10 +26,27 @@ interface Start {
   readonly platform: PathPlatform
 }
 
-/** Eine neue Session, die nur ihr Fenster anhängen darf, mit der kurzen ID aus dem Start. */
+/** Nur aus dem geprüften Start im Hauptprozess. Bei neuem Nachschlagen entfällt der Nachweis. */
+export interface LaunchContext {
+  readonly root: string
+  readonly cwd: string
+  readonly model?: string | undefined
+}
+
+export interface StartedJob {
+  readonly id: SessionId
+  readonly attachId?: AttachId | undefined
+  /** Direkte PTY-Session ohne Hintergrund-Attach. */
+  readonly direct?: true | undefined
+  readonly launch?: LaunchContext
+}
+
+/** Eine neue Session, die nur ihr Fenster anhängen darf, mit der kurzen ID aus dem Start oder direktem PTY. */
 interface Reservation {
+  readonly launch?: LaunchContext
   readonly owner: number
-  readonly attachId: AttachId
+  readonly attachId?: AttachId | undefined
+  readonly direct?: true | undefined
 }
 
 /**
@@ -35,6 +64,8 @@ export interface Resume {
   readonly ending: readonly number[]
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
   readonly attachId?: AttachId
+  /** Direkte PTY-Session ohne Hintergrund-Attach. */
+  readonly direct?: true | undefined
   /** Die Seite, die fortsetzen wollte, ist weg. Danach bleibt nichts reserviert. */
   readonly abandoned?: true
 }
@@ -57,8 +88,10 @@ export interface Attempt {
   /** Die endenden PTYs der Session, auf die es wartet. */
   readonly ending: readonly number[]
   readonly attachId?: AttachId | undefined
+  readonly direct?: true | undefined
   /** Die kurze ID kam aus einem eigenen Start oder Fortsetzen. */
   readonly own?: true | undefined
+  readonly launch?: LaunchContext | undefined
   /** Die Reservierung aus dem Fortsetzen, die dieses Anhängen hält. */
   readonly resumeClaim?: number
   /** Die Runde des Beendens, als das Anhängen angefragt wurde. */
@@ -77,7 +110,8 @@ export interface SessionAccess {
   readonly stopping: Readonly<Record<string, true>>
   /** Je Session, wie oft ein Beenden begonnen hat. */
   readonly rounds: Readonly<Record<string, number>>
-  readonly renaming: Readonly<Record<string, true>>
+  /** Nur eine automatisierte Eingabe je Terminal. */
+  readonly typing: Readonly<Record<string, 'rename' | 'prompt'>>
   /** Die Anhängen, nach Nummer. */
   readonly attaching: Readonly<Record<string, Attempt>>
 }
@@ -98,7 +132,7 @@ export type AccessEvent =
   | {
       readonly type: 'start-done'
       readonly start: number
-      readonly session?: { readonly id: SessionId; readonly attachId: AttachId }
+      readonly session?: StartedJob
     }
   | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: SessionId; readonly owner: number }
   /** `keep`: Die Session bleibt dem Fenster reserviert (gelungen, Seite noch da). */
@@ -108,9 +142,12 @@ export type AccessEvent =
       readonly sessionId: SessionId
       readonly keep: boolean
       readonly attachId?: AttachId
+      readonly direct?: true
     }
   | { readonly type: 'stop-begin'; readonly sessionId: SessionId }
   | { readonly type: 'stop-done'; readonly sessionId: SessionId; readonly stopped?: true }
+  | { readonly type: 'prompt-begin'; readonly sessionId: SessionId }
+  | { readonly type: 'prompt-done'; readonly sessionId: SessionId }
   | { readonly type: 'rename-begin'; readonly sessionId: SessionId }
   | { readonly type: 'rename-done'; readonly sessionId: SessionId }
   /** `environment`: die Umgebung des Fensters, wenn bekannt; `folders`: die Ordner ihrer Worktrees. */
@@ -138,7 +175,7 @@ export type AccessEvent =
       readonly type: 'attach-admit'
       readonly attempt: number
       readonly generation: number
-      readonly attachId: AttachId
+      readonly attachId?: AttachId | undefined
       readonly size: TerminalSize
     }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
@@ -155,13 +192,21 @@ export type AccessEvent =
 
 export type AccessOwnEffect =
   /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */
-  | { readonly kind: 'look-up'; readonly attempt: number; readonly generation: number; readonly attachId?: AttachId }
-  /** Prüfen; `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt. */
   | {
-      readonly kind: 'check'
+      readonly kind: 'look-up'
       readonly attempt: number
       readonly generation: number
       readonly attachId?: AttachId
+      readonly direct?: true
+    }
+  /** Prüfen; `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt. */
+  | {
+      readonly kind: 'check'
+      readonly launch?: LaunchContext
+      readonly attempt: number
+      readonly generation: number
+      readonly attachId?: AttachId
+      readonly direct?: true
       readonly own: boolean
     }
   /** Der Ausführer darf mit dem geprüften Kontext um die Freigabe bitten. */
@@ -187,6 +232,7 @@ export type AccessOwnEffect =
   | { readonly kind: 'stop-run'; readonly sessionId: SessionId }
   | { readonly kind: 'stop-joined'; readonly sessionId: SessionId }
   | { readonly kind: 'stop-refused'; readonly sessionId: SessionId }
+  | { readonly kind: 'prompt-refused'; readonly sessionId: SessionId }
   | { readonly kind: 'rename-refused'; readonly sessionId: SessionId }
 
 export type AccessEffect = LifecycleEffect | AccessOwnEffect

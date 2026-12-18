@@ -6,6 +6,7 @@
  * läuft: Sie enden mit der App, die Rückfrage nennt sie im Titel (terminal/44). Alles andere läuft im Hintergrund weiter (F-3). Gefragt
  * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
+import type { SessionId } from '../../shared/brands'
 import { failureOf, type Failure } from '../../shared/failure'
 import { runsInBackground, type Session } from '../../shared/session'
 import { sessionTitle } from '../../shared/session-title'
@@ -19,25 +20,32 @@ import type { WindowRegistry } from '../ports/window-registry'
 export type QuitDependencies = StopDependencies &
   QuitQuestionHost & {
     /** Die Rückfragen, mit ihrem Zustand aus dem Zusammenbau. */
-    leave: Pick<Leave, 'askToLeave'>
+    leave: Pick<Leave, 'askToLeave' | 'stillAllowed'>
     quitQuestion: Pick<QuitQuestions, 'askQuit'>
     /** Die Sessions aller offenen Umgebungs-Fenster. */
     openSessions(): Promise<Session[]>
     /** Wie viele Shells aller Fenster gerade ein Programm laufen lassen (terminal/44); sie enden mit der App. */
     runningShells(): Promise<number>
+    runningNative?(): number
     runningInboxTurns?(): number
     windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
     log: Pick<Logger, 'error'>
   }
 
-/** Nur was im Raster steht und im Hintergrund läuft, ob angehängt oder nicht. */
-function countsForQuit({ archived, status, location }: Session): boolean {
-  return !archived && status === 'running' && runsInBackground(location)
+/** Nur was im Raster steht und im Hintergrund läuft, oder als direktes App-Terminal offen ist. */
+function countsForQuit(
+  { id, archived, status, location }: Session,
+  isDirect: (sessionId: SessionId) => boolean
+): boolean {
+  if (archived) return false
+  if (isDirect(id) && location === 'app') return status !== 'ended'
+  return status === 'running' && runsInBackground(location)
 }
 
 /** Nach der ID, auch wenn zwei Fenster dieselbe Session zeigen. */
 async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
-  const counted = (await deps.openSessions()).filter(countsForQuit)
+  const isDirect = (sessionId: SessionId): boolean => deps.terminals.isDirectTerminal?.(sessionId) ?? false
+  const counted = (await deps.openSessions()).filter((session) => countsForQuit(session, isDirect))
   return [...new Map(counted.map((session) => [session.id, session])).values()]
 }
 
@@ -68,6 +76,11 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
         failures.push(messages().dialogs.quit.stopFailedItem(title, failure.message))
       }
       try {
+        if (deps.terminals.isDirectTerminal?.(session.id)) {
+          const result = await stopRunning(deps, session.id)
+          if (!result.ok) failed(result.failure)
+          return
+        }
         const running = await runningOf(deps, session.id)
         const result = running && (await stopRunning(deps, running.id))
         if (result && !result.ok) failed(result.failure)
@@ -90,9 +103,12 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * Jedes Fenster mit ungespeicherten Änderungen fragt selbst nach, eines nach
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
-async function noUnsavedChanges({ dialog, windows, scopeOf, leave }: QuitDependencies): Promise<boolean> {
+async function noUnsavedChanges(
+  { dialog, windows, scopeOf, leave }: QuitDependencies,
+  transition: symbol
+): Promise<boolean> {
   for (const { page } of windows.environmentPages()) {
-    if (!(await leave.askToLeave(page, dialog, scopeOf))) return false
+    if (!(await leave.askToLeave(page, dialog, scopeOf, transition))) return false
   }
   return true
 }
@@ -100,7 +116,13 @@ async function noUnsavedChanges({ dialog, windows, scopeOf, leave }: QuitDepende
 /** `true`: Die App darf sich beenden. `false`: Sie bleibt offen. */
 export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   // Zuerst die Dateien: Ein „Abbrechen“ dort lässt auch die Sessions in Ruhe.
-  if (!(await noUnsavedChanges(deps))) return false
+  const transition = Symbol()
+  if (!(await noUnsavedChanges(deps, transition))) return false
+  const valid = () => deps.windows.environmentPages().every(({ page }) => deps.leave.stillAllowed(page, transition))
+  return (await finishQuit(deps, valid)) && valid()
+}
+
+async function finishQuit(deps: QuitDependencies, valid: () => boolean): Promise<boolean> {
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
   if (!(await deps.terminals.stopsSucceeded())) return false
@@ -117,10 +139,13 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
     })
   ])
   const turns = deps.runningInboxTurns?.() ?? 0
-  if (!running.length && !shells && !turns) return true
-  const choice = await (turns
-    ? deps.quitQuestion.askQuit(running.length, deps, shells, turns)
-    : deps.quitQuestion.askQuit(running.length, deps, shells))
-  if (choice === 'stop') return stopAll(deps, running)
+  const native = deps.runningNative?.() ?? 0
+  if (!running.length && !shells && !turns && !native) return true
+  const choice = await (native
+    ? deps.quitQuestion.askQuit(running.length, deps, shells, turns, native)
+    : turns
+      ? deps.quitQuestion.askQuit(running.length, deps, shells, turns)
+      : deps.quitQuestion.askQuit(running.length, deps, shells))
+  if (choice === 'stop') return valid() && stopAll(deps, running)
   return choice === 'keep'
 }

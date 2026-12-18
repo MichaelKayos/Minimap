@@ -36,7 +36,9 @@ export function inboxTurnContext(
     },
     async templateOf(root: AbsolutePath, id: string): Promise<string | undefined> {
       const { repo, local } = await readTemplateLists(files, root, localTemplates({ appFiles }))
-      return mergeTemplates(repo, local).find((template) => template.id === id)?.prompt
+      const selected = mergeTemplates(repo, local).find((template) => template.id === id)
+      // Das Turn-Profil kann die Anforderungen einer interaktiven Vorlage nicht belegen.
+      return selected?.agent ? undefined : selected?.prompt
     }
   }
 }

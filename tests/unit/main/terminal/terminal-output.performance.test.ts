@@ -2,16 +2,27 @@
  * Leistungsvertrag der Ausgabe (terminal/53, Konvention: `*.performance.test.ts`
  * zählt Vorgänge und misst nie Zeit). Gezählt wird, wie oft `webContents.send` die
  * Ausgabe eines Terminals an die Oberfläche schickt: der Weg von node-pty über
- * `unixPty` (mit `outputBatcher`) und die Terminals bis zur Seite (codebase-quality/92).
+ * `unixPty` (mit `outputBatcher`) und die Terminals bis zur Seite (quality/40).
  * Die Zahlen sind der Stand von heute (Takt `OUTPUT_BATCH_MS`, seit terminal/62
  * dazu `EAGER_SENDS` sofortige Sendungen kleiner Ausgabe je Stoß), nicht eine
  * Grenze, die jemand gewählt hat.
+ *
+ * Seit terminal/78 gilt die Flusskontrolle (`output-flow.ts`) auch für
+ * `claude attach`: Liegen mehr als `highChars` unbestätigt unterwegs, hält die
+ * PTY an. Darum bestätigt die Seite hier jede Sendung, wie ein Fenster, das
+ * mitkommt; so bleiben die Zahlen der Stöße dieselben wie vorher, denn die
+ * Quittung ändert nichts am Bündeln. Neu ist der Fall einer Seite, die nicht
+ * bestätigt: Er zählt, wie die Flusskontrolle die Sendungen begrenzt. Dafür
+ * hält das node-pty der Attrappe beim `pause` die Ausgabe zurück, wie node-pty
+ * das Lesen der PTY anhält.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { terminal } from '@src/shared/contract/terminal'
+import type { TerminalId } from '@src/shared/brands'
+import { OUTPUT_FLOW } from '@src/shared/terminal/output-flow'
 import { aid, sid } from '@tests/fakes/session-id'
 import { fakePage } from '@tests/fakes/page'
 
@@ -23,15 +34,23 @@ const MEGABYTE = 1024 * 1024
 /** So viel liefert node-pty je Lesen höchstens (Größenordnung). */
 const READ_BYTES = 64 * 1024
 
-/** node-pty, wie der Adapter es sieht: Der Test liefert die Ausgabe; alles andere tut nichts. */
+/** node-pty, wie der Adapter es sieht: Der Test liefert die Ausgabe, angehalten wartet sie bis `resume`; alles andere tut nichts. */
 function fakeNodePty() {
   const listeners: ((data: string) => void)[] = []
+  let paused = false
+  let held: string[] = []
+  const deliver = (data: string) => listeners.forEach((listener) => listener(data))
   const spawn: NodePtySpawn = () => ({
     pid: 4242,
     write: () => {},
     resize: () => {},
-    pause: () => {},
-    resume: () => {},
+    pause: () => void (paused = true),
+    resume() {
+      paused = false
+      const waiting = held
+      held = []
+      waiting.forEach(deliver)
+    },
     kill: () => {},
     onData(listener: (data: string) => void) {
       listeners.push(listener)
@@ -39,13 +58,16 @@ function fakeNodePty() {
     },
     onExit: () => ({ dispose: () => {} })
   })
-  return { spawn, read: (data: string) => listeners.forEach((listener) => listener(data)) }
+  return { spawn, read: (data: string) => (paused ? held.push(data) : deliver(data)) }
 }
 
-/** Ein Terminal an einer Seite; `sent` sind die Sendungen mit Ausgabe, die bei der Oberfläche ankommen. */
-async function counting() {
+/**
+ * Ein Terminal an einer Seite; `sent` sind die Sendungen mit Ausgabe, die bei der Oberfläche ankommen.
+ * Mit `acks` bestätigt die Seite jede Sendung sofort (Flusskontrolle, terminal/78).
+ */
+async function counting({ acks = true }: { acks?: boolean } = {}) {
   vi.useFakeTimers()
-  const log = { error: vi.fn(), info: vi.fn() }
+  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const node = fakeNodePty()
   const scopes = createWindowScopes(vi.fn())
   const terminals = createTerminals({
@@ -61,6 +83,11 @@ async function counting() {
     scopeOf: scopes.scopeOf
   })
   const page = fakePage(1)
+  if (acks)
+    page.send.mockImplementation((channel, value) => {
+      const { terminalId, data } = value as { terminalId: TerminalId; data: string }
+      if (channel === terminal.data.channel && data) terminals.ack({ terminalId }, data.length, page)
+    })
   const target = { id: sid('leistung'), attachId: aid('abc'), cwd: '' }
   await terminals.attachSession(target.id, { cols: 80, rows: 24 }, page, {
     lookUp: async () => target.attachId,
@@ -119,5 +146,19 @@ describe('Leistungsvertrag: Sendungen je Tastendruck (terminal/62)', () => {
       await vi.advanceTimersByTimeAsync(96.5)
     }
     expect(sent()).toHaveLength(400)
+  })
+})
+
+describe('Leistungsvertrag: Flusskontrolle für claude attach (terminal/78)', () => {
+  it('eine Seite, die nicht bestätigt, bekommt von einem Stoß über 160 ms nur zwei Sendungen, bis sie bestätigt', async () => {
+    const { sent, push } = await counting({ acks: false })
+    for (let read = 0; read < MEGABYTE / READ_BYTES; read++) {
+      push('x'.repeat(READ_BYTES))
+      await vi.advanceTimersByTimeAsync(10)
+    }
+    // Nach zwei Lesen zu 64 KiB liegen mehr als `highChars` unbestätigt unterwegs: Die PTY hält an.
+    expect(2 * READ_BYTES).toBeGreaterThan(OUTPUT_FLOW.highChars)
+    expect(sent()).toHaveLength(2)
+    expect(sent().join('')).toHaveLength(2 * READ_BYTES)
   })
 })

@@ -98,7 +98,7 @@ function showMenu(event: MouseEvent, id: string): void {
           <td class="actions">
             <div class="row-actions">
               <button
-                v-if="shell.state === 'ended'"
+                v-if="shell.state === 'ended' && !shell.agent"
                 type="button"
                 class="icon-button"
                 :aria-label="words.terminalAction(shellReopenLabel(shell), title)"

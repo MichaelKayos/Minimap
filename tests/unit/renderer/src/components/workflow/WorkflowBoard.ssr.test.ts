@@ -230,4 +230,22 @@ describe('WorkflowBoard: Tickets aus einem Worktree (worktree-management/12)', (
     expect(hints(html)).toHaveLength(1)
     expect(html).toContain('<bdi class="worktree-name">alpha-01-ein-langer-name</bdi>')
   })
+
+  it('zählt einen Blocker nur mit seinem Stand im Hauptordner als erledigt (Q58)', async () => {
+    // `01` ist nur im Worktree resolved, `02` im Hauptordner (doneInMain), im Worktree noch offen.
+    const onlyInWorktree = ticket('01', { status: 'resolved', worktree: '/wt/alpha-01' })
+    const doneInMain = ticket('02', { stage: 'build', worktree: '/wt/alpha-02' })
+    setup([
+      onlyInWorktree,
+      doneInMain,
+      ticket('03', { stage: 'ready', blockedBy: ['01'] }),
+      ticket('04', { stage: 'verify', blockedBy: ['02'] })
+    ])
+    workflow.snapshot = { ...workflow.snapshot!, doneInMain: [doneInMain.path] }
+    const html = await render()
+    const blocked = /class="(?:state blocked|blocked state)"/
+    expect(column(html, 'ready')).toMatch(blocked)
+    expect(column(html, 'verify')).not.toMatch(blocked)
+    expect(html).toMatch(/<strong>1<\/strong> blockiert/)
+  })
 })

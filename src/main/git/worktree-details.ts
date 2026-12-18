@@ -2,7 +2,7 @@
  * Was in einem Worktree passiert ist (worktree-management/16): für die Ansicht
  * eines Worktrees die Commits seines Branches seit der Abzweigung, die dort
  * committeten Dateien, was noch offen ist, und wie weit er der Basis voraus
- * und hinterher ist. Nur lesend (ADR 0016, Zweck „Zustand“); alles beginnt
+ * ist. Nur lesend (ADR 0016, Zweck „Zustand“); alles beginnt
  * mit einem frischen `git worktree list` wie beim Aufräumen. Was Git zu einem
  * Teil nicht lesbar sagt, fehlt einzeln (`null`); nur ohne Worktree gibt es
  * einen Grund statt der Ansicht.
@@ -24,25 +24,22 @@ import type { WorktreeMemory } from './worktree-memory'
 
 type WorktreeDetailsResult = ({ ok: true } & WorktreeDetails) | { ok: false; reason: WorktreeDetailsReason }
 
+/** Ohne Basis oder Spitze gibt es nichts dazwischen. */
+const NO_RANGE = { ahead: null, commits: null, files: null, fileCount: 0 } as const
+
 /** Was `git status` im Ordner sagt; `undefined`, wenn nichts Lesbares. */
 async function statusIn(folder: string, cli: GitCli) {
   const run = await cli.status(folder)
   return 'reason' in run || run.exitCode !== 0 ? undefined : uncommittedOf(run.stdout)
 }
 
-/** Der Hauptordner (Q29): Er hat keine Basis, also nur seinen Commit und was offen ist. */
+/** Der Hauptordner (Q29): Er hat keine Basis, also nur, was offen ist. */
 async function mainFolderDetails(environmentPath: string, cli: GitCli): Promise<WorktreeDetailsResult> {
   const status = await statusIn(environmentPath, cli)
   if (!status) return { ok: false, reason: 'git' }
   return {
     ok: true,
-    head: status.head,
-    locked: false,
-    ahead: null,
-    behind: null,
-    commits: null,
-    files: null,
-    fileCount: 0,
+    ...NO_RANGE,
     uncommitted: status.files
   }
 }
@@ -51,34 +48,40 @@ async function mainFolderDetails(environmentPath: string, cli: GitCli): Promise<
  * Die offenen Dateien im Ordner des Worktrees; `null`, wenn Git nichts Lesbares
  * sagt. Fehlt der Ordner, startet kein `status` (Git scheiterte dort wie ein fehlendes Programm).
  */
-async function uncommittedIn(folder: string, { cli, files }: Pick<CleanUpSources, 'cli' | 'files'>) {
+export async function uncommittedIn(folder: string, { cli, files }: Pick<CleanUpSources, 'cli' | 'files'>) {
   if ((await files.kind(folder)) !== 'directory') return null
   return (await statusIn(folder, cli))?.files ?? null
 }
 
-/** Woran gemessen wird: die Basis und der Branch, ohne Branch der Commit; ohne eines von beiden nichts. */
-function rangeOf(base: string | null | undefined, entry: WorktreeEntry) {
+/**
+ * Woran gemessen wird: die Basis (wie beim Zustand die gemerkte, sonst der Branch
+ * des Hauptordners) und der Branch, ohne Branch der Commit; ohne eines von beiden nichts.
+ */
+export function rangeOf(
+  environmentPath: string,
+  { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
+  memory: Pick<WorktreeMemory, 'recall'>
+) {
+  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch
   const tip = entry.branch ?? entry.head
   return base && tip ? { base, tip } : undefined
 }
 
 /** Was zwischen Basis und Branch steht, aus dem Hauptordner; ohne Basis oder Spitze nichts davon. */
 async function readRange(environmentPath: string, range: { base: string; tip: string } | undefined, cli: GitCli) {
-  if (!range) return { commits: null, files: null, fileCount: 0, ahead: null, behind: null }
+  if (!range) return NO_RANGE
   const { base, tip } = range
-  const [log, diff, ahead, behind] = await Promise.all([
+  const [log, diff, ahead] = await Promise.all([
     cli.commitLog(environmentPath, base, tip),
     cli.changedFiles(environmentPath, base, tip),
-    cli.countCommits(environmentPath, base, tip),
-    cli.countCommits(environmentPath, tip, base)
+    cli.countCommits(environmentPath, base, tip)
   ])
   const files = changedFilesOf(diff)
   return {
     commits: commitLogOf(log) ?? null,
     files: files?.slice(0, MAX_DETAIL_FILES) ?? null,
     fileCount: files?.length ?? 0,
-    ahead: commitCountOf(ahead) ?? null,
-    behind: commitCountOf(behind) ?? null
+    ahead: commitCountOf(ahead) ?? null
   }
 }
 
@@ -91,23 +94,19 @@ export async function worktreeDetails(
   environmentPath: string,
   path: string | null,
   sources: CleanUpSources,
-  memory: Pick<WorktreeMemory, 'recall' | 'isOwn'>
+  memory: Pick<WorktreeMemory, 'recall'>
 ): Promise<WorktreeDetailsResult> {
   const { cli } = sources
   if (path === null) return mainFolderDetails(environmentPath, cli)
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
-  const { main, entry } = found
-  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch
+  const { entry } = found
   const [uncommitted, range] = await Promise.all([
     uncommittedIn(entry.path, sources),
-    readRange(environmentPath, rangeOf(base, entry), cli)
+    readRange(environmentPath, rangeOf(environmentPath, found, memory), cli)
   ])
   return {
     ok: true,
-    head: entry.head,
-    // Minimap sperrt jeden Worktree, den sie anlegt: Erwähnenswert ist nur eine fremde Sperre.
-    locked: entry.locked && !memory.isOwn(environmentPath, entry.path),
     ...range,
     uncommitted
   }

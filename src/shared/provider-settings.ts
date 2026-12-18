@@ -1,0 +1,58 @@
+import * as v from 'valibot'
+import { instanceId, providerTarget, type ProviderTarget } from './sessions/provider-offer'
+import { environmentPolicy } from './sessions/provider-policy'
+
+export const targets = {
+  background: v.parse(providerTarget, { instanceId: 'claude', kind: 'terminal' }),
+  direct: v.parse(providerTarget, { instanceId: 'codex', kind: 'terminal' }),
+  claudeChat: v.parse(providerTarget, { instanceId: 'claude', kind: 'native' }),
+  chat: v.parse(providerTarget, { instanceId: 'codex', kind: 'native' }),
+  gemini: v.parse(providerTarget, { instanceId: 'gemini', kind: 'terminal' })
+}
+export function sameTarget(a: ProviderTarget, b: ProviderTarget) {
+  return a.instanceId === b.instanceId && a.kind === b.kind
+}
+export const globalPreferences = v.strictObject({
+  primary: providerTarget,
+  remember: v.boolean(),
+  direct: v.boolean(),
+  disabled: v.pipe(v.array(instanceId), v.maxLength(100))
+})
+const fields = {
+  ...globalPreferences.entries,
+  folder: v.nullable(providerTarget),
+  policy: v.nullable(environmentPolicy)
+}
+export const savePreferences = v.strictObject({ ...fields, expected: v.strictObject(fields), confirm: v.boolean() })
+export type SavePreferences = v.InferOutput<typeof savePreferences>
+export const executableFile = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(32767),
+  v.regex(/^(?:[a-zA-Z]:[\\/]|\/|\\\\)[^\0\r\n]+$/)
+)
+export const preferences = v.strictObject({
+  ...fields,
+  last: v.nullable(providerTarget),
+  file: v.nullable(executableFile)
+})
+export type ProviderPreferences = v.InferOutput<typeof preferences>
+const settingsReason = v.picklist([
+  'stale',
+  'storage',
+  'invalid-options',
+  'confirm-disable',
+  'canceled',
+  'incompatible',
+  'not-installed',
+  'unavailable'
+])
+export const preferencesReply = v.union([
+  v.strictObject({ value: preferences }),
+  v.strictObject({ reason: settingsReason })
+])
+export const executableAction = v.picklist(['test', 'choose', 'reset'])
+export const executableReply = v.union([
+  v.strictObject({ value: v.nullable(executableFile) }),
+  v.strictObject({ reason: settingsReason })
+])

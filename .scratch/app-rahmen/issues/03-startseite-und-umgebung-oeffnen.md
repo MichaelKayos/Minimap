@@ -4,7 +4,7 @@
 
 **What to build:** Der Nutzer öffnet einen Projektordner als **Umgebung**. Auf der Startseite stehen die zuletzt geöffneten Umgebungen als Karten. Jede Umgebung öffnet ein eigenes Fenster mit dem Grundaufbau: links Platz für den Explorer, rechts das (noch leere) Raster mit der Kachel „＋ Neue Session“. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 5.1 und 5.2.
 
-**Blocked by:** technik/05 (Gerüst und Installation)
+**Blocked by:** infrastructure/02 (Gerüst und Installation)
 
 **Status:** resolved
 

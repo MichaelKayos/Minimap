@@ -1,10 +1,9 @@
 import * as v from 'valibot'
 import { turnDecisionSchema, type TurnEvent, type TurnFailureReason } from '../../../shared/agent-provider'
-import type { SessionId } from '../../../shared/brands'
 import { sessionIdSchema } from '../../../shared/brands'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
-import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { ClaudePrintResult } from '../../ports/claude-cli'
+import { TurnOutputBase } from '../turn-stream'
 
 const counter = v.pipe(v.number(), v.integer(), v.minValue(0))
 const envelope = v.object({ type: v.string(), subtype: v.optional(v.string()) })
@@ -21,52 +20,15 @@ const finalResult = v.object({
   result: v.optional(v.string(), ''),
   usage: v.optional(v.object({ input_tokens: counter, output_tokens: counter }))
 })
-const MAX_LINE = 512 * 1024
-const MAX_TEXT = 64 * 1024
 type PrintResultEvent = v.InferOutput<typeof finalResult>
 
 const failure = (reason: TurnFailureReason): TurnEvent => ({ kind: 'failure', reason })
 
-export class ClaudeTurnOutput {
-  private remaining = ''
-  private diagnostic = ''
-  private emittedText = 0
-  private sawExecution = false
-  private bound = false
-  private invalid = false
+export class ClaudeTurnOutput extends TurnOutputBase {
   private final: PrintResultEvent | undefined
 
-  private readonly session: { kind: 'new' | 'resume'; id: SessionId }
-  private readonly emit: (event: TurnEvent) => void
-
-  constructor(session: { kind: 'new' | 'resume'; id: SessionId }, emit: (event: TurnEvent) => void) {
-    this.session = session
-    this.emit = emit
-  }
-
   read(chunk: string): void {
-    const lines = (this.remaining + chunk).split('\n')
-    this.remaining = lines.pop() ?? ''
-    if (this.remaining.length > MAX_LINE) {
-      this.invalid = true
-      this.remaining = ''
-    }
-    for (const line of lines) this.line(line.trim())
-  }
-
-  private line(line: string): void {
-    if (!line) return
-    if (line.length > MAX_LINE) {
-      this.invalid = true
-      return
-    }
-    const value = parsedJson(line)
-    const header = v.safeParse(envelope, value)
-    if (!header.success) {
-      this.diagnostic = (this.diagnostic + line + '\n').slice(-8192)
-      return
-    }
-    this.decode(header.output, value)
+    this.reader.readJson(chunk, envelope, (header, value) => this.decode(header, value))
   }
 
   private decode(header: v.InferOutput<typeof envelope>, value: unknown): void {
@@ -107,13 +69,11 @@ export class ClaudeTurnOutput {
   private delta(value: unknown): void {
     const read = v.safeParse(chunk, value)
     if (!read.success || this.invalid || !this.bound) return
-    const text = read.output.event.delta.text.slice(0, MAX_TEXT - this.emittedText)
-    this.emittedText += text.length
-    if (text) this.emit({ kind: 'text-delta', text })
+    this.emitTextDelta(read.output.event.delta.text)
   }
 
   end(result: ClaudePrintResult): TurnEvent {
-    this.line(this.remaining.trim())
+    this.reader.flushJson(envelope, (header, value) => this.decode(header, value))
     if ('reason' in result) return failure(result.reason === 'unsupported' ? 'not-installed' : result.reason)
     if (!this.matchesSession()) return failure('invalid-result')
     if (this.final?.permission_denials.length) {
@@ -125,7 +85,7 @@ export class ClaudeTurnOutput {
   }
 
   private matchesSession(): boolean {
-    return !this.invalid && (!this.final || this.final.session_id === this.session.id)
+    return !this.invalid && !this.reader.invalid && (!this.final || this.final.session_id === this.session.id)
   }
 
   private success(): TurnEvent {
@@ -138,7 +98,7 @@ export class ClaudeTurnOutput {
   }
 
   private exitFailure(result: Extract<ClaudePrintResult, { exitCode: number }>): TurnEvent {
-    const diagnostic = stripVTControlCharacters([result.stderr, this.diagnostic].join('\n'))
+    const diagnostic = stripVTControlCharacters([result.stderr, this.reader.diagnostic].join('\n'))
     if (result.exitCode === 1 && this.sessionMissing(diagnostic)) return failure('session-not-found')
     const failed = [diagnostic, ...(this.final?.errors ?? []), this.final?.result].join('\n')
     const reason = serviceFailure(failed) ?? (this.sawExecution || this.bound ? 'unclear' : 'failed')

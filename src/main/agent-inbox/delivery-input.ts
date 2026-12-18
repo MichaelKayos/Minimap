@@ -1,7 +1,7 @@
 import { hasDeliveryRequests } from './scan'
 import type { DeliveryRecord, DeliveryJournal } from './delivery-journal'
 import { isChainLimit } from '../../shared/agent-inbox/delivery'
-import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import { authorized, routeRecipients, transition } from './delivery-policy'
 
 type Chat = InboxSnapshot['threads'][number]
@@ -141,6 +141,17 @@ export class DeliveryInput {
         journal.deliveries.values(),
         row.checkout
       )
+    )
+  }
+
+  /** Ein ungeklärter Checkout allein entzieht einem laufenden Auftrag keine Rechte. */
+  revokesDelivery(row: DeliveryRecord, previous: AgentProfile, journal: JournalRows): boolean {
+    if (this.checkout === undefined) return false
+    const current = this.profile(row.recipient)
+    return (
+      !this.canDeliver(row, journal) ||
+      current?.capabilityProfile !== previous.capabilityProfile ||
+      previous.allowedTargets.some((target) => !current.allowedTargets.includes(target))
     )
   }
 

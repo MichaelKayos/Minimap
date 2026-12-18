@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ruleKeeps, type WatchRule } from '@src/main/ports/file-watcher'
 import cases from '@fixtures/file-watcher/rule-keeps.json'
 
-// Welche Pfade eine `WatchRule` behält, als Tabelle (technik/105), damit auch
+// Welche Pfade eine `WatchRule` behält, als Tabelle (testing/22), damit auch
 // ein anderer Wächter dieselbe Regel liest.
 describe('ruleKeeps', () => {
   it.each(cases as { name: string; rule: WatchRule; parts: string[]; expected: boolean }[])(

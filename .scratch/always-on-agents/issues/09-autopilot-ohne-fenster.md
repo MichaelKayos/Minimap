@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 04
+**Blocked by:** 04, app-rahmen/79
 
 **Status:** needs-triage
 
@@ -16,3 +16,5 @@ Plan: [spec.md](../spec.md), Q10 (später).
 - [ ] Der Wächter läuft ohne offenes Fenster weiter und hält dieselben Regeln ein.
 
 ## Comments
+
+2026-12-15: Entschieden im Grilling zu ADR 0024/0025: Schließen verbirgt das Fenster, ein Tray hält die App; ein verborgenes Fenster zählt als offener Ordner, der Autopilot beobachtet weiter. Umsetzung in [app-rahmen/78–81](../../app-rahmen/spec.md), siehe [ADR 0025](../../../docs/adr/0025-schliessen-legt-das-fenster-in-den-tray.md). Ein Ordner ohne Fenster wird weiter nicht beobachtet.

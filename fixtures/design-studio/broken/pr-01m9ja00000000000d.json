@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "id": "pr-01m9ja00000000000d",
+  "name": "Kundenportal (fremd)",
+  "created_at": "2026-12-11T12:31:00Z",
+  "source": { "kind": "url", "origin": "https://kunden.example.com", "route": "/kunden?token=1" }
+}

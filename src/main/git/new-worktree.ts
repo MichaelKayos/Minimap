@@ -90,6 +90,10 @@ async function settingOf(environmentPath: string, sources: NewWorktreeSources): 
   }
 }
 
+function previewMatches(actual: { branch: string; path: string }, expected?: { branch: string; path: string }) {
+  return !expected || (actual.branch === expected.branch && actual.path === expected.path)
+}
+
 /** Name, Branch und Ort, die jetzt frei sind; nichts, wenn keiner frei ist. */
 function freeNames(
   environmentPath: string,
@@ -235,7 +239,7 @@ export async function createWorktree(
     { branches, linked: found.list.linked },
     { platform: sources.platform, location }
   )
-  if (!names) return { reason: 'exists' }
+  if (!names || !previewMatches(names, request.expected)) return { reason: 'exists' }
   const added = { path: names.path, branch: names.branch, base: request.base }
   // Ohne Signal kein drittes Argument: Der Aufruf bleibt, wie er war.
   const run = await sources.cli.addWorktree(environmentPath, added, ...(signal ? [signal] : []))

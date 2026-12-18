@@ -9,13 +9,13 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Gefunden bei `technik/61` (SDK-Auflistung gegen ein Fixture-Home), siehe dort unter Comments.
+Gefunden bei `testing/11` (SDK-Auflistung gegen ein Fixture-Home), siehe dort unter Comments.
 
 ## Befund
 
 - Minimap gibt den `cwd` der Session als `dir` an das Agent SDK: `src/main/archive.ts:27` (`deps.archive(session.id, session.cwd)`) und `src/main/rename/rename.ts:160` (`renameEnded(deps, session.id, session.cwd, name)`), weiter über `src/main/adapters/claude-data/index.ts:34-35` an `renameSession(id, title, { dir })` und `archiveSession(id, { dir })`.
 - Mit `dir` sucht das SDK die Session nur im Projektordner, den es aus `dir` kodiert. Liegt das Transkript in einem anderen Ordner (der Ordnername passt nicht zum `cwd`), scheitert der Aufruf mit „not found in project directory for …“.
-- Nachgestellt mit dem Fixture-Home aus `technik/61`: Die Sessions in `projects/D--demo` haben den `cwd` `/Users/alice/code/demo`. Ausprobiert nur mit einem Wegwerf-Skript gegen eine Temp-Kopie (SDK 0.3.332), kein Test im Repository.
+- Nachgestellt mit dem Fixture-Home aus `testing/11`: Die Sessions in `projects/D--demo` haben den `cwd` `/Users/alice/code/demo`. Ausprobiert nur mit einem Wegwerf-Skript gegen eine Temp-Kopie (SDK 0.3.332), kein Test im Repository.
 - Offen: wann das in der Praxis vorkommt (etwa ein Ordner, der nach dem Start der Session umbenannt oder verschoben wurde, ein `cd` in der Session, ein Home von einem anderen System). Bei der Triage klären und hier festhalten.
 
 ## Entwurf (Triage 2026-12-08, vom Nutzer freigegeben)
@@ -31,7 +31,7 @@ Gefunden bei `technik/61` (SDK-Auflistung gegen ein Fixture-Home), siehe dort un
 
 ## Abnahmekriterien
 
-- [x] Ein Test gegen das Fixture-Home aus `technik/61` (`tests/unit/main/adapters/claude-data/sdk-listing.test.ts`, gleiche Schutzregeln: nie das echte `~/.claude`) benennt eine Session in einem verlegten Ordner um und archiviert sie; der erwartete Inhalt steht als JSON neben den anderen erwarteten Werten.
+- [x] Ein Test gegen das Fixture-Home aus `testing/11` (`tests/unit/main/adapters/claude-data/sdk-listing.test.ts`, gleiche Schutzregeln: nie das echte `~/.claude`) benennt eine Session in einem verlegten Ordner um und archiviert sie; der erwartete Inhalt steht als JSON neben den anderen erwarteten Werten.
 - [x] Sessions in passenden Ordnern verhalten sich unverändert (bestehende Fälle grün).
 - [x] `npm run check` grün.
 

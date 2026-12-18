@@ -16,7 +16,14 @@ import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import { epicChanged, epicChoiceReady, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
-import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from '../../workflow/feature-dialogs'
+import {
+  canSaveEdit,
+  canSunset,
+  editDirty,
+  editEffect,
+  featureEditRequest,
+  restoresTickets
+} from '../../workflow/feature-dialogs'
 import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -106,13 +113,9 @@ async function save(): Promise<void> {
     }
     const epicId = chosen.id
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await writes.saveFeature({
-      feature: feature.id,
-      hash: feature.specHash,
-      title: title.value.trim(),
-      description: description.value,
-      ...(epicDirty.value ? { epic: epicId } : {})
-    })
+    const result = await writes.saveFeature(
+      featureEditRequest(feature, title.value, description.value, { changed: epicDirty.value, id: epicId })
+    )
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
       madeEpic.settle(epicId)

@@ -1,3 +1,4 @@
+import { useFileJumps } from '../composables/use-file-jumps'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { PaneId } from '../../../shared/pane'
@@ -28,10 +29,12 @@ import {
   fileOf,
   layoutOf,
   leftContents,
+  overviewWorktreeOf,
   readingOf,
   retainedLayoutOf,
   terminalOf,
   viaOf,
+  worktreeHereOf,
   type Frame,
   type NavigationStep,
   type Step
@@ -41,15 +44,10 @@ import { createViewTransitions, type WorkspaceHistory } from '../frame/view-tran
 import type { LineTarget } from '../preview/line-target'
 import type { View } from '../frame/view-history'
 import { arrange, sideFor } from '../sessions/split-view'
-import { useLeaveGuardsStore } from './leave-guards'
+import { useNavigationGuards } from './leave-guards'
 import type { SessionId } from '../../../shared/brands'
 
 export type { DropTarget } from '../frame/edge-drop'
-
-/** Ein Sprung zur Zeile (terminal/60), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
-interface Jump extends LineTarget {
-  path: string
-}
 
 /** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
 export interface ViewChange {
@@ -62,7 +60,7 @@ export interface ViewChange {
 }
 
 /**
- * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.
+ * Was der Hauptbereich zeigt (user-interface/02): die eine `View` dieses Fensters.
  * Alles andere liest sie hier ab. `navigate` und `switchWorkspace` planen eine Änderung:
  * erst rechnet der Reducer (`advance` in `main-view.ts`), dann fragen die
  * Wächter, falls ein Feld mit Ungespeichertem geht, dann steht der neue Stand,
@@ -71,7 +69,6 @@ export interface ViewChange {
  * zählt dieser Store hoch.
  */
 export const useViewStore = defineStore('view', () => {
-  const guards = useLeaveGuardsStore()
   const view = shallowRef<View>({ kind: 'grid' })
   /** Über dieser Randzone schwebt gerade etwas, das man zieht. Noch ist nichts geteilt. */
   const hovering = ref<DropTarget>()
@@ -111,7 +108,7 @@ export const useViewStore = defineStore('view', () => {
    * Schreibmarke: nicht im Inhalt des Feldes und nicht in `View`, also weder
    * im Verlauf noch in `layouts.json`, und kein Wechsel der Ansicht.
    */
-  const jumps = shallowRef<ReadonlyMap<PaneId, Jump>>(new Map())
+  const { queueJump, jumpOf, takeJump, dropStaleJumps } = useFileJumps()
   /** Wer nach jedem Wechsel Eintritt und Austritt behandelt (Terminals, Board, Verlauf). */
   const listeners = new Set<(change: ViewChange) => void>()
 
@@ -130,7 +127,7 @@ export const useViewStore = defineStore('view', () => {
     maximized.value = after.maximized
     paneCount = after.paneCount
     if (!workspaceHistory && after.view === before.view && after.parked === before.parked) return
-    dropStaleJumps()
+    dropStaleJumps(retainedPanes.value)
     const change = {
       before: before.view,
       after: after.view,
@@ -144,7 +141,7 @@ export const useViewStore = defineStore('view', () => {
   const { navigate, switchWorkspace } = createViewTransitions({
     frameNow,
     commit,
-    guards,
+    guards: useNavigationGuards(),
     restored: () => {
       restorations.value += 1
     },
@@ -226,8 +223,10 @@ export const useViewStore = defineStore('view', () => {
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Die Seite statt des Rasters (`pages.ts`): Archiv, Beendete, Features oder Board; nicht unter einem Vollbild. */
   const page = computed(() => pageOf(view.value))
-  /** Statt des ganzen Rasters die Sessions eines Worktrees; `path` `null` heißt Hauptordner (worktree-management/09). */
-  const worktree = computed(() => (view.value.kind === 'worktree' ? { path: view.value.path } : undefined))
+  /** Der gezeigte Worktree, auch unter dem Diff aus seiner Ansicht; `path` `null` heißt Hauptordner (worktree-management/09, 30). */
+  const worktree = computed(() => worktreeHereOf(view.value))
+  /** Derselbe Worktree, auch hinter einem Overlay: was die Übersicht zeigt (worktree-management/30). */
+  const overviewWorktree = computed(() => overviewWorktreeOf(view.value))
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
@@ -240,12 +239,15 @@ export const useViewStore = defineStore('view', () => {
 
   /**
    * Ob das Feld ein ✕ „Feld schließen“ hat: in einer Teilung immer, allein im
-   * Vollbild, wenn es etwas zeigt (es bleibt leer stehen), sonst eine Shell.
+   * Vollbild, wenn es etwas zeigt (es bleibt leer stehen), sonst eine Shell
+   * oder ein Overlay.
    */
   function canClosePane(pane: PaneId | undefined): boolean {
     if (pane === undefined) return false
     const content = contentOf(pane)
-    return isSplit.value || (view.value.kind === 'open' ? content !== undefined : content?.kind === 'shell')
+    const now = view.value
+    if (isSplit.value || (now.kind === 'detail' && now.under)) return true
+    return now.kind === 'open' ? content !== undefined : content?.kind === 'shell'
   }
 
   /** Das Feld mit der Session, als Terminal oder Leseansicht. */
@@ -352,6 +354,19 @@ export const useViewStore = defineStore('view', () => {
     return navigate({ type: 'detail', content })
   }
 
+  /** Über dem Workspace mit dem ganzen Platz; ✕ oder Esc holen die Anordnung zurück (`openOverlay`). */
+  function showOverlay(content: Content): Promise<boolean> {
+    return navigate({ type: 'overlay', content })
+  }
+
+  /** Schließt das Overlay mit dem Feld `pane`; `true`, wenn es offen war (für Esc). */
+  function closeOverlay(pane: PaneId): boolean {
+    const now = view.value
+    if (now.kind !== 'detail' || !now.under || now.layout.active !== pane) return false
+    void navigate({ type: 'close-pane', pane: now.layout.active })
+    return true
+  }
+
   /** Die Seite, an der ein neues Feld neben dem aktiven entsteht, auch in der behaltenen Anordnung; ohne Anordnung rechts. */
   function side(): Edge {
     return arrangement.value ? sideFor(arrangement.value, viewport.value) : 'right'
@@ -378,34 +393,7 @@ export const useViewStore = defineStore('view', () => {
   /** Das Feld, das die Datei zeigt (zuerst das aktive), springt zu `target`. */
   function jumpTo(path: string, target: LineTarget): void {
     const pane = activeFile.value === path ? activePane.value : paneOfFile(path)
-    if (pane !== undefined) jumps.value = new Map(jumps.value).set(pane, { ...target, path })
-  }
-
-  /** Der Sprung, der im Feld auf seine Vorschau wartet. */
-  function jumpOf(pane: PaneId): Jump | undefined {
-    return jumps.value.get(pane)
-  }
-
-  /**
-   * Sprünge, deren Feld gegangen ist oder eine andere Datei zeigt, verfallen:
-   * Sonst spränge die Datei später, wieder geladen, zu einer alten Zeile.
-   */
-  function dropStaleJumps(): void {
-    if (!jumps.value.size) return
-    const shown = new Map(retainedPanes.value.map(({ id, content }) => [id, content]))
-    const kept = [...jumps.value].filter(([pane, { path }]) => {
-      const content = shown.get(pane)
-      return content?.kind === 'file' && content.path === path
-    })
-    if (kept.length < jumps.value.size) jumps.value = new Map(kept)
-  }
-
-  /** Die Vorschau hat den Sprung ausgeführt oder verworfen: Er gilt nur einmal. */
-  function takeJump(pane: PaneId, jump: Jump): void {
-    if (jumps.value.get(pane) !== jump) return
-    const rest = new Map(jumps.value)
-    rest.delete(pane)
-    jumps.value = rest
+    if (pane !== undefined) queueJump(pane, path, target)
   }
 
   /**
@@ -533,6 +521,7 @@ export const useViewStore = defineStore('view', () => {
     newSessionShown,
     page,
     worktree,
+    overviewWorktree,
     workflowView,
     epic,
     /** Nur zum Lesen: Ändern geht über `hover`. */
@@ -549,7 +538,10 @@ export const useViewStore = defineStore('view', () => {
     activateNeighbour,
     open,
     showDetail,
+    showOverlay,
+    closeOverlay,
     showFile,
+    queueJump,
     jumpOf,
     takeJump,
     showFileBeside,

@@ -17,13 +17,13 @@ beforeAll(async () => {
 
 afterAll(() => rm(root, { recursive: true, force: true }))
 
-describe('Auflösen über den Datei-Port (technik/71)', () => {
+describe('Auflösen über den Datei-Port (architecture/37)', () => {
   it('lehnt einen Pfad ab, der kein Text ist', async () => {
     expect(await resolve(env, 42)).toEqual({ kind: 'outside' })
     expect(await resolve(env, undefined)).toEqual({ kind: 'outside' })
   })
 
-  // Beide prüfen gegen die Umgebung, wie sie dasteht (technik/111): Hinter einem Verweis liegt sie nicht in sich selbst.
+  // Beide prüfen gegen die Umgebung, wie sie dasteht (architecture/54): Hinter einem Verweis liegt sie nicht in sich selbst.
   it('nimmt die Umgebung bei resolve und checkReference, wie sie dasteht', async () => {
     const alias = join(root, 'env-verweis')
     await symlink(env, alias, process.platform === 'win32' ? 'junction' : 'dir')

@@ -93,6 +93,20 @@ export interface FileLinkSetup {
 }
 
 /**
+ * Wogegen Dateipfade im Terminal einer Session gelten (infrastructure/27, aus `use-session-links.ts`):
+ * nur im Vollbild und mit Ordner der Umgebung, dann relativ zu ihm und zum Arbeitsordner.
+ */
+export function fileLinkContext(state: {
+  fullscreen: boolean
+  root: string | undefined
+  cwd: string | undefined
+  platform: PathContext['platform']
+}): PathContext | undefined {
+  if (!state.fullscreen || !state.root) return undefined
+  return { root: state.root, cwd: state.cwd, platform: state.platform }
+}
+
+/**
  * Öffnet die Datei, wenn sie jetzt noch da ist und die Links noch gelten,
  * unter dem Eintrag, wie er auf der Platte steht; sonst geschieht nichts.
  */

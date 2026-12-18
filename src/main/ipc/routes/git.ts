@@ -1,6 +1,7 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
 import {
+  readMarkdownHead,
   createPrepareAgain,
   type BranchWatch,
   type GitCheckoutWatch,
@@ -27,11 +28,15 @@ import { gitFolder } from '../../../shared/git/worktrees'
 
 /** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17, 18). */
 interface WorktreeRouteParts {
+  setupAllowed?: (root: string, folder: string, providerId?: string) => boolean
   worktrees: Pick<
     Worktrees,
     | 'show'
+    | 'announceNextLook'
     | 'rootsOf'
     | 'details'
+    | 'commitContent'
+    | 'diff'
     | 'fileIn'
     | 'fileForPreview'
     | 'cleanUpPreview'
@@ -67,7 +72,7 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { worktrees, platform, shell, sessions, terminals, stop, approvals, previews }: WorktreeRouteParts
+  { worktrees, platform, shell, sessions, terminals, stop, approvals, previews, setupAllowed }: WorktreeRouteParts
 ): Disposable {
   // Was einen Worktree hält und wie Minimap eine freie Session darin beendet (worktree-management/18).
   const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
@@ -88,6 +93,10 @@ export function routeGit(
     }
   }
   return router.area(git, {
+    markdownHead: (path, sender) => {
+      const root = registry.environmentOf(sender)?.path
+      return root ? readMarkdownHead(gitFiles, gitCli, root, path) : { reason: 'noRepository' as const }
+    },
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
       if (environment) branches.showGitBranch(environment.path, sender, scopeOf, gitFiles)
@@ -110,6 +119,18 @@ export function routeGit(
     worktreeDetails: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
+    },
+    worktreeCommit: async ({ worktree, hash }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.commitContent(environment.path, worktree, hash) : { ok: false, reason: 'unknown' }
+    },
+    worktreeDiff: async (target, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return { ok: false, reason: 'unknown' }
+      // Ihr Inhalt ändert sich, ohne dass die Listen der Beobachter es zeigen. Vor dem Lesen, damit keine Änderung dazwischenfällt.
+      if (target.comparison.kind === 'uncommitted')
+        (target.worktree === null ? checkouts : worktrees).announceNextLook(sender, scopeOf)
+      return worktrees.diff(environment.path, target)
     },
     // Nur eine Datei in einem Worktree, den das Fenster kennt, die kein Programm startet; welcher Pfad, bestimmt der Hauptprozess.
     openWorktreeFile: async ({ path, file }, sender) => {
@@ -160,14 +181,22 @@ export function routeGit(
       const commands = environment && approvals.commandsOf(environment.path)
       return commands ? { commands } : {}
     },
-    prepareWorktree: async ({ path, requestId, approved }, sender) => {
+    prepareWorktree: async ({ path, requestId, approved, chat }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
+      const permitted = (folder: string) =>
+        !sender.isDestroyed() &&
+        registry.environmentOf(sender)?.path === environment.path &&
+        folder === path &&
+        (setupAllowed?.(environment.path, folder, chat?.providerId) ?? !chat)
+      if (!permitted(path)) return { ok: false, reason: 'denied' }
       const running = preparations.begin(sender, requestId)
       try {
         return await prepareAgain.run(environment.path, path, activity, {
           phase: (phase) => publish(sender, git.preparation, { requestId, phase }),
           approved,
+          branch: chat?.branch,
+          permitted,
           signal: running.signal
         })
       } finally {

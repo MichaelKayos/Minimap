@@ -1,4 +1,4 @@
-/** Das Rechtsklick-Menü einer Datei oder eines Ordners (natives Menü) im Befehls-Register (technik/140). */
+/** Das Rechtsklick-Menü einer Datei oder eines Ordners (natives Menü) im Befehls-Register (user-interface/05). */
 import type { Group } from './commands'
 import type { HostInfo } from './host'
 
@@ -26,6 +26,8 @@ export interface EntryMenuOffer {
    * „Darunter öffnen“ sind aus.
    */
   inPane?: boolean | undefined
+  /** „Neu laden“ steht im Menü: nur im Kopfmenü der Vorschau einer Datei. */
+  reload?: boolean | undefined
   /** Sperre des Feldes; nur im Menü der Vorschau, die das Feld zeigt. */
   paneLocked?: boolean | undefined
   /** Geteilter Workspace im Kopfmenü der Datei. */
@@ -34,6 +36,8 @@ export interface EntryMenuOffer {
   canOpenDefault: boolean
   /** Der Eintrag ist ein Ordner der Umgebung: „Terminal hier öffnen“ steht im Menü (terminal/46). Entscheidet der Hauptprozess. */
   folder?: boolean | undefined
+  /** Die Datei ist HTML: „Im Studio öffnen“ steht im Menü (design-studio/08). Entscheidet der Hauptprozess. */
+  studio?: boolean | undefined
 }
 
 interface EntryMenuState extends EntryMenuOffer {
@@ -56,9 +60,13 @@ export const entryMenuCommands = {
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },
+  // Eine HTML-Datei als Prototyp im Reiter „Studio“, angelegt beim ersten Mal (design-studio/08).
+  'entry-studio': { title: (m) => m.studio.openInStudio, visible: (s) => !!s.studio },
   // Auch ohne Claude Code (Entscheidung 4).
   'entry-terminal-here': { title: (m) => m.dialogs.entryMenu.terminalHere, visible: (s) => !!s.folder },
   'entry-activate': { title: (m) => m.dialogs.entryMenu.activatePane, visible: (s) => !!s.inPane },
+  // Liest die Datei der Vorschau sofort neu, ohne auf den nächsten Blick des Wächters zu warten.
+  'entry-reload': { title: (m) => m.dialogs.entryMenu.reload, visible: (s) => !!s.reload },
   'entry-lock-pane': {
     title: (m, s) => (s.paneLocked ? m.environment.pane.unlock : m.environment.pane.lock),
     visible: (s) => s.paneLocked !== undefined

@@ -1,48 +1,45 @@
 /**
  * Wie „Aufräumen“ und „Worktree entfernen …“ in Reiter, Menü ⋯ und Kopf der
  * Worktree-Ansicht dastehen (worktree-management/18, Spec Q38, Q39): als
- * Knopf, gesperrt mit dem Wort, warum („Aufräumen · 1 Session läuft“), oder gar
+ * Aktion, gesperrt mit dem Wort, warum („Aufräumen · 1 Session läuft“), oder gar
  * nicht; bei „zusammengeführt“ neben der Basis statt „Aufräumen“ „Worktree
- * entfernen …“ und das Wort „zusammengeführt in main · Hauptordner auf x“.
+ * entfernen …“. Dazu, was davon der eine Schritt ist und was Werkzeug (worktree-management/28).
  * Die Regeln stehen in `src/shared/git/`; hier nur, was die Oberfläche zeigt.
  * Reine Funktionen.
  */
-import { cleanUpOffer } from '../../../shared/git/worktree-cleanup'
-import { heldAtAll, worktreeHolds, type WorktreeHolds } from '../../../shared/git/worktree-holds'
-import { ticketDone } from '../../../shared/git/worktree-preselect'
-import { removeOffer } from '../../../shared/git/worktree-remove'
+import type { TicketProgress } from '../../../shared/git/worktree-preselect'
+import {
+  heldBy,
+  worktreeOffers,
+  worktreeStep,
+  type Held,
+  type WorktreeOffers,
+  type WorktreeStepId
+} from '../../../shared/git/worktree-step'
 import type { WorktreeView } from '../../../shared/git/worktrees'
-import type { MenuEntry, WorktreeMenuCommandId, WorktreeMenuState } from '../../../shared/commands'
+import {
+  mainFolderCommands,
+  menuEntries,
+  worktreeMenuCommands,
+  type MenuEntry,
+  type WorktreeMenuCommandId,
+  type WorktreeMenuState
+} from '../../../shared/commands'
+import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
-
-export interface WorktreeOffers {
-  cleanUp: ReturnType<typeof cleanUpOffer>
-  remove: ReturnType<typeof removeOffer>
-  /** Was den Worktree hält; `ending` nennt die Rückfrage unter „Wird beendet“. */
-  holds: WorktreeHolds
-  /** Was sperrt, als Wort („1 Session läuft · 1 Terminal offen“); leer, wenn nichts sperrt. */
-  held: string
-  /**
-   * „Vorbereiten“ (worktree-management/20): nur bei „nicht vorbereitet“ mit Ordner;
-   * gesperrt, solange irgendetwas ihn hält, auch eine freie Session (`heldAtAll`).
-   */
-  prepare: 'offered' | 'blocked' | 'none'
-  /** Was „Vorbereiten“ sperrt, als Wort; freie Sessions zählen mit. */
-  prepareHeld: string
-}
+import { sessionsIn } from './worktree-list'
 
 /** Was sperrt, als Wort in der Sprache der App; leer, wenn nichts sperrt. */
-export function heldWord({ sessions, terminals }: Pick<WorktreeHolds, 'sessions' | 'terminals'>): string {
+export function heldWord({ sessions, terminals, lockedByOther }: Held): string {
   const words = m().sidebar.worktreeList.held
-  return [sessions ? words.sessions(sessions) : '', terminals ? words.terminals(terminals) : '']
+  return [
+    sessions ? words.sessions(sessions) : '',
+    terminals ? words.terminals(terminals) : '',
+    lockedByOther ? m().environment.worktree.states.lockedElsewhere : ''
+  ]
     .filter(Boolean)
     .join(' · ')
-}
-
-/** Der Eintrag mit dem Wort, warum er gesperrt ist: „Aufräumen · 1 Session läuft“. */
-export function withHeld(label: string, held: string): string {
-  return held ? `${label} · ${held}` : label
 }
 
 /**
@@ -50,10 +47,8 @@ export function withHeld(label: string, held: string): string {
  * eine Regel „gesperrt → Name mit Wort“ für Menü ⋯, Reiter und Kopf der Ansicht.
  */
 export function heldOf(id: string, offers: WorktreeOffers): string {
-  if (id === 'worktree-clean-up') return offers.cleanUp === 'blocked' ? offers.held : ''
-  if (id === 'worktree-remove') return offers.remove === 'blocked' ? offers.held : ''
-  if (id === 'worktree-prepare') return offers.prepare === 'blocked' ? offers.prepareHeld : ''
-  return ''
+  const held = heldBy(id, offers)
+  return held ? heldWord(held) : ''
 }
 
 /**
@@ -64,16 +59,8 @@ export function heldOf(id: string, offers: WorktreeOffers): string {
 export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: WorktreeOffers): MenuEntry<Id>[] {
   return entries.map((entry) => {
     const held = heldOf(entry.id, offers)
-    return held ? { ...entry, label: withHeld(entry.label, held) } : entry
+    return held ? { ...entry, label: `${entry.label} · ${held}` } : entry
   })
-}
-
-/** Ticket erledigt, Commits nicht zusammengeführt (Q17): „Zusammenführen …“ ist der nächste Schritt. */
-export function mergeNext(
-  worktree: Pick<WorktreeView, 'state' | 'owner'>,
-  tickets: Parameters<typeof ticketDone>[1]
-): boolean {
-  return worktree.state?.kind === 'ahead' && ticketDone(worktree.owner, tickets)
 }
 
 /** Was das Menü ⋯ und der Kopf der Ansicht über einen Worktree wissen, aus seinen Angeboten. */
@@ -89,7 +76,7 @@ export function worktreeMenuState(
     missing,
     merged: worktree.state?.kind === 'merged',
     cleanable: offers.cleanUp === 'offered',
-    mergedElsewhere: offers.cleanUp === 'elsewhere',
+    cleanUpHeld: offers.cleanUp === 'blocked',
     removable: missing && !worktree.lockedByOther,
     folderRemovable: offers.remove === 'offered',
     removeHeld: offers.remove === 'blocked',
@@ -99,56 +86,83 @@ export function worktreeMenuState(
   }
 }
 
-/** Was der Kopf der Ansicht aus dem Menü ⋯ als Knopf zeigt; Öffnen und Zusammenführen stehen dort fest. */
-const HEADER_ACTIONS: ReadonlySet<string> = new Set<WorktreeMenuCommandId>([
-  'worktree-prepare',
-  'worktree-clean-up',
-  'worktree-remove',
-  'worktree-remove-entry'
-])
-
-/**
- * Die Knöpfe im Kopf der Ansicht eines Worktrees: dieselben Einträge wie im
- * Menü ⋯ (dieselbe Sichtbarkeit, dieselben Namen mit Wort), nur ruhiger: Ein
- * gesperrter Eintrag steht nur da, wenn ein Wort sagt, warum, und ein
- * gesperrtes „Worktree entfernen …“ nur, wo es „Aufräumen“ ersetzt (Q39).
- */
-export function headerActions<Id extends string>(entries: MenuEntry<Id>[], offers: WorktreeOffers): MenuEntry<Id>[] {
-  return entries.filter(({ id, enabled }) => {
-    if (!HEADER_ACTIONS.has(id)) return false
-    if (enabled) return true
-    if (id === 'worktree-remove' && offers.cleanUp !== 'elsewhere') return false
-    return heldOf(id, offers) !== ''
-  })
+/** Die Einträge eines Worktrees, aufgeteilt in den einen Schritt und alles andere. */
+export interface WorktreeActions {
+  /** Alle Einträge in der Folge des Menüs ⋯: der Schritt zuerst, dann die des Registers. */
+  entries: MenuEntry<WorktreeMenuCommandId>[]
+  /** Der Schritt mit seinem Namen, gesperrt mit dem Wort, warum; fehlt er, ist nichts hervorgehoben (Q45). */
+  step: MenuEntry<WorktreeMenuCommandId> | undefined
+  /** Die Werkzeuge neben dem Schritt: alle anderen Einträge. */
+  tools: MenuEntry<WorktreeMenuCommandId>[]
 }
 
 /**
- * Was an einem Worktree geht: aus seinem Zustand, ob der Hauptordner auf der
- * Basis steht (`offBase`, gemessen im Hauptprozess wie beim Aufräumen), den
- * Sessions, die im Raster stehen (`running`), und den offenen Terminals darin.
+ * Der Schritt als erster Eintrag (worktree-management/32), darunter ein Strich und
+ * der Rest wie im Register. Der Strich vor dem Schritt geht auf den Eintrag über,
+ * der ihm folgte; sonst verlöre dessen Abschnitt seinen.
  */
-export function worktreeOffers(
-  worktree: Pick<WorktreeView, 'state' | 'offBase' | 'unprepared' | 'branch'>,
-  running: readonly Session[],
-  openShells: number
-): WorktreeOffers {
-  const holds = worktreeHolds(running, openShells)
-  const facts = { baseCheckedOut: !worktree.offBase, ...holds }
+function stepFirst(
+  entries: MenuEntry<WorktreeMenuCommandId>[],
+  step: MenuEntry<WorktreeMenuCommandId> | undefined
+): MenuEntry<WorktreeMenuCommandId>[] {
+  if (!step) return entries
+  const at = entries.indexOf(step)
+  const rest = entries.toSpliced(at, 1).map((entry, index) => {
+    const inherited = index === at && step.separated
+    return { ...entry, separated: index === 0 || entry.separated || inherited }
+  })
+  return [{ ...step, separated: false }, ...rest]
+}
+
+/**
+ * Teilt die Einträge des Menüs ⋯ (`heldLabels`) in Schritt und Werkzeuge
+ * (worktree-management/28). Was zum Zustand nicht passt, fehlt schon im Register.
+ */
+export function splitStep(
+  entries: MenuEntry<WorktreeMenuCommandId>[],
+  step: WorktreeStepId | undefined
+): WorktreeActions {
+  const first = entries.find(({ id }) => id === step)
   return {
-    cleanUp: cleanUpOffer(worktree.state, facts),
-    remove: removeOffer(worktree.state, { ...facts, detached: worktree.branch === null }),
-    holds,
-    held: heldWord(holds),
-    prepare: prepareOffer(worktree, holds),
-    prepareHeld: heldWord({ sessions: holds.sessions + holds.ending.length, terminals: holds.terminals })
+    entries: stepFirst(entries, first),
+    step: first,
+    tools: entries.filter(({ id }) => id !== step)
   }
 }
 
-/** „Vorbereiten“: nur bei „nicht vorbereitet“, wenn der Ordner da ist; gesperrt, solange etwas ihn hält. */
-function prepareOffer(
-  { state, unprepared }: Pick<WorktreeView, 'state' | 'unprepared'>,
-  holds: WorktreeHolds
-): WorktreeOffers['prepare'] {
-  if (!unprepared || !state || state.kind === 'missing') return 'none'
-  return heldAtAll(holds) ? 'blocked' : 'offered'
+/** Woraus Menü ⋯ und Kopf der Ansicht entstehen; die Hülle reicht Stores und `api.host` als Werte herein. */
+export interface WorktreeMenuSources {
+  messages: Messages
+  host: WorktreeMenuState['host']
+  /** Was die App an Worktrees überhaupt anbietet (`useWorktreesStore().offers`). */
+  features: WorktreeMenuState['offers']
+}
+
+/** Was an einem Worktree hängt: die Sessions im Raster, seine offenen Terminals und das Ticket im Board. */
+interface WorktreeHolders {
+  inRaster: readonly Session[] | undefined
+  openShells: number
+  progress: TicketProgress | undefined
+}
+
+/**
+ * Die Einträge eines Worktrees für Kopf der Ansicht und Menü ⋯ (worktree-management/18, 28):
+ * aus dem Register, mit dem Wort, warum einer gesperrt ist, aufgeteilt in den einen Schritt
+ * und die Werkzeuge.
+ */
+export function worktreeActions(
+  worktree: WorktreeView,
+  holders: WorktreeHolders,
+  sources: WorktreeMenuSources
+): WorktreeActions {
+  const offers = worktreeOffers(worktree, sessionsIn(holders.inRaster, worktree.path), holders.openShells)
+  const state = worktreeMenuState(worktree, offers, sources.features, sources.host)
+  const entries = heldLabels(menuEntries(worktreeMenuCommands, sources.messages, state, sources.host), offers)
+  return splitStep(entries, worktreeStep(worktree, offers, holders.progress))
+}
+
+/** Beim Hauptordner nur die Werkzeuge (worktree-management/31): kein Schritt, nichts zum Aufräumen. */
+export function mainFolderTools({ messages, host, features }: WorktreeMenuSources): WorktreeActions['tools'] {
+  const state = { missing: false, merged: false, cleanable: false, removable: false, host, offers: features }
+  return menuEntries(mainFolderCommands, messages, state, host)
 }

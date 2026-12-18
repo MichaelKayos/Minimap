@@ -1,0 +1,70 @@
+/*
+ * Die Gruppe „Anbieter“ der Seite Einstellungen (app-rahmen/76): `SettingsProviders.vue` und
+ * `ProviderDefaults.vue` laden die Datei scoped. Überschriften `h3` und Abstände aus `settings.css`.
+ */
+section {
+  display: grid;
+  gap: 10px;
+}
+h3 {
+  margin-bottom: 0;
+}
+label,
+.instances {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Beschriftung über dem Auswahlfeld wie `.field` in styles/forms.css. */
+label.field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+.caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.instances,
+.actions {
+  flex-wrap: wrap;
+}
+.instances {
+  column-gap: 24px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 10px;
+}
+select {
+  max-width: 100%;
+  width: 100%;
+}
+small[role='status'] {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+[role='alert'] {
+  color: var(--red);
+}
+.policy {
+  display: grid;
+  gap: 8px;
+}

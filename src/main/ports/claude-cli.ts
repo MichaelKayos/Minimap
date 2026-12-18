@@ -2,10 +2,9 @@
  * Naht „Claude-CLI“: was die App von `claude` will, und was der Adapter dafür
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
-import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
-import type { SessionId } from '../../shared/brands'
+import type { AttachId, ListedAgent, ShellResult } from '../../shared/claude/claude-cli'
 import type { Refused } from '../../shared/file-problem'
-import type { Backgrounded, SessionListingOptions, TerminalCommand } from './agent-provider'
+import type { AgentSessions, SessionListingOptions, TerminalCommand } from './agent-provider'
 
 export type { Backgrounded, TerminalCommand } from './agent-provider'
 
@@ -21,9 +20,15 @@ interface ClaudeRunOptions {
 }
 
 export interface ClaudePrintOptions {
+  /** Vor dem ersten Byte auf stdin muss die schreibende CLI ihre Belegung nachweisen.
+   * Nur das Ende des Kindes bestätigt die Freigabe, nicht der Verlust des Workers. */
+  beforeInput?: (pid: number | undefined, exited: Promise<void>) => Promise<boolean>
   inboxTurn?: string | undefined
   cwd?: string | undefined
   stdin: string
+  /** Hält stdin nach der ersten Eingabe offen. Eine Zeile enthält ihr Zeilenende, null schließt.
+   * true heißt zur Übertragung angenommen, nicht von der CLI bestätigt. */
+  onInput?: (write: (line: string | null) => boolean) => void
   deadline: number
   signal: AbortSignal
 }
@@ -46,7 +51,7 @@ export interface ClaudeProcess {
   claudeTerminal(args: readonly string[]): TerminalCommand
 }
 
-export interface ClaudeCli {
+export interface ClaudeCli extends Pick<AgentSessions, 'startInBackground' | 'resumeInBackground'> {
   /** `claude agents --json` ungelesen, für die Prüfung beim Start. */
   probeList(): Promise<ShellResult>
   /** `claude attach --help` ungelesen, für die Prüfung beim Start. */
@@ -58,17 +63,6 @@ export interface ClaudeCli {
    * `onUnreadable` hört die Zahl der Einträge, die sich nicht lesen ließen.
    */
   listAgents(options?: SessionListingOptions): Promise<ListedAgent[]>
-  /** `env` kommt zu den Variablen der Plattform dazu, etwa die des Worktrees (worktree-management/07). */
-  startInBackground(input: StartInput, cwd: string, env?: Readonly<Record<string, string>>): Promise<Backgrounded>
-  /**
-   * `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet.
-   * `env` wie bei `startInBackground`: Eine Session im Worktree behält ihre Variablen.
-   */
-  resumeInBackground(
-    sessionId: SessionId,
-    cwd: string,
-    env?: Readonly<Record<string, string>>
-  ): Promise<Backgrounded & { copy: boolean }>
   stop(attachId: AttachId): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

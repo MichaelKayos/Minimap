@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "id": "pr-01m9fht620fjwa6c2v",
+  "name": "Kundenportal (Dev)",
+  "created_at": "2026-12-10T08:41:12Z",
+  "source": { "kind": "url", "origin": "http://localhost:5173", "route": "/kunden" }
+}

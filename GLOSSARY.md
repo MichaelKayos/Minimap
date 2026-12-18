@@ -13,9 +13,21 @@ _Avoid_: Workspace, Projekt, Repo
 _English_: Environment (im Code). _Not_: Workspace, Project
 
 **Session**:
-Eine lokale Claude-Code-Unterhaltung, die in einer Umgebung gestartet wurde, egal ob aus der App oder von außerhalb.
+Eine dauerhaft identifizierbare Arbeitseinheit in Minimap. Sie kann von außerhalb stammen und mehrere Prozesse überleben. Bisherige Claude-Sessions behalten ihre Verweise.
 _Avoid_: Agent, Chat, Konversation
 _English_: Session. _Not_: Chat, Conversation
+
+**Agentenanbieter** (_English_: provider):
+Agentenlaufzeit wie Claude Code oder Codex. Eine **Instanz** bezeichnet eine konfigurierte Installation oder ein Profil. Das **Konto** bezeichnet die angemeldete Identität. Der **Speicherbereich** bestimmt, in welchem Datenbestand ein Gespräch liegt.
+
+**Gespräch** (_English_: conversation):
+Verlauf beim Anbieter, etwa ein Codex-Thread. Seine externe Kennung ist von der Minimap-ID getrennt. Die **Bindung** hält die Zuordnung fest.
+
+**Session-Art** (_English_: interface):
+Terminal oder nativer Chat. Eine **Ansicht** zeigt die Session steuernd oder beobachtend. Eine **Laufzeit** ist die konkrete Ausführung, ein **Turn** ein einzelner Auftrag darin.
+
+**Übergabe zwischen Anbietern** (_English_: handoff):
+Ausgewählter Kontext geht an eine neue verknüpfte Session. Ein Wechsel der Session-Art behält bei bestätigter Übernahme dasselbe Gespräch. Siehe [ADR 0020](docs/adr/0020-agent-provider.md).
 
 **Gestartet aus**:
 Eine Session, die eine andere mit `claude --bg` gestartet hat, ist deren *startende Session*. Minimap liest das aus ihrem Transkript (der Aufruf und die Antwort „backgrounded · <kurze ID>“) und merkt es sich; der Session-Baum hängt die gestartete eingerückt darunter. Hat nichts mit *Subagent* zu tun. Im Code `startedFrom`.
@@ -52,19 +64,29 @@ Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des System
 _Avoid_: Terminal (allein; das ist auch die Ansicht einer Session), Konsole, Shell-Session
 _English_: Shell; die Oberfläche sagt *terminal* („New terminal“, Gruppe „Terminals“), Zustände *open*, *exited (code n)*, *exited (signal n)*, *ended by Minimap*, *connection lost*, *failed to start*
 
+**Terminal-Kennung**:
+Die eine Kennung eines laufenden Terminals jeder Art (Session mit `claude attach` oder direkt, Shell, Start-Terminal), mit der das Fenster schreibt, die Größe ändert, bestätigt und schließt und unter der Ausgabe und Ende kommen (`terminal.*`). Nur der Kern vergibt sie, beim Öffnen, und meldet sie dem Fenster mit `terminal.opened` für die Verbindung, die es dabei nannte; sie bleibt, solange das Terminal lebt, auch über ein Neuladen. Die Nummer einer Shell (`shellId`) und die `requestId` eines Starts nennt nur das Fenster; sie gelten nur für das Öffnen und für das Verwerfen, bevor die Kennung da ist. Im Code `TerminalId` (`src/shared/brands.ts`), terminal/77, ADR 0026.
+_Avoid_: PTY-Nummer, Terminal-ID der Session
+_English_: terminal id
+
 **Herkunft** (_English_: Origin):
 Aus welcher Oberfläche eine Session gestartet wurde: *App* (Claude Desktop), *VS Code* oder *CLI*. Sie steht im Transkript (`entrypoint`) und ist darum auch bei beendeten Sessions bekannt. Die Herkunft ist unabhängig von Ort und Status. Bei Hintergrund-Sessions kommt der Ort als Zusatz dazu („CLI · Hintergrund“). Die Oberfläche nennt die Herkunft; Anhängen, Umbenennen und Übernehmen hängen weiter vom Ort ab.
 _Avoid_: Quelle, Client
 
 **Worktree**:
-Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>/feature`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *offene Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
+Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>/feature`, `minimap/session-<kurz>`). Sein Zustand steht immer in Worten: *sauber*, *offene Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*, dazu *Ticket offen*, *Ticket in Prüfung* oder *Ticket erledigt*, *n Commits zurück*, *fremd gesperrt*, *zusammengeführt in …* (der Hauptordner steht nicht auf der Basis, dazu *Hauptordner auf …*) und *nicht vorbereitet*; vor dem ersten Lesen *Zustand unbekannt*. Sein *Schritt* ist die eine Aktion, die als Nächstes dran ist (Vorbereiten, Zusammenführen …, Aufräumen, Worktree entfernen … oder Eintrag entfernen …), gesperrt mit dem Grund als Wort, oder keine. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
 _Avoid_: Arbeitsbereich, Workspace, Sandbox, Kopie (allein; das ist eine Umsetzung)
 _English_: Worktree
 
 **Hauptordner**:
-Der Ordner, den das Fenster zeigt, im Unterschied zu seinen Worktrees. Bei Git der Haupt-Checkout.
+Der Ordner, den das Fenster zeigt, im Unterschied zu seinen Worktrees. Bei Git der Haupt-Checkout. Steht er auf dem Branch, von dem Worktrees abzweigen, heißt es *Basis von n Worktrees*.
 _Avoid_: Main-Checkout (in der Oberfläche), Original
 _English_: Main folder
+
+**Worktree-Schritt**:
+Die eine Aktion, die an einem Worktree als Nächstes dran ist: Vorbereiten, Zusammenführen …, Aufräumen, Worktree entfernen … oder Eintrag entfernen …, aus seinem Zustand und dem Stand des Tickets. Gesperrt, solange Sessions oder Terminals ihn halten; der Grund steht als Wort dabei. Im Kopf der Ansicht, in der Reiterzeile und im Menü ⋯ derselbe. Im Code `WorktreeStepId` (`src/shared/git/worktree-step.ts`).
+_Avoid_: Schritt allein (das ist ein Teil des Session-Starts), Phase
+_English_: Worktree step
 
 **Basis** (eines Worktrees):
 Der Branch, von dem ein Worktree abzweigt und in den seine Arbeit zurückgeht; ab Werk der im Hauptordner ausgecheckte. Minimap merkt sich die Basis; an ihr misst sie *n Commits voraus* und *zusammengeführt*.
@@ -123,7 +145,7 @@ _English_: Merge
 **Feature**:
 Ein Ordner im Basisordner des Workflows (Standard `.scratch/`) mit `spec.md`, `map.md` oder `issues/`. Sein Name kommt aus dem Titel der `spec.md`, sonst aus dem Ordnernamen. Im Code `Feature` (`src/shared/workflow/`).
 In diesem Repo ist jedes Feature ein **Bereich** (_English_: area): ein Ordner je Teil des Produkts, etwa `sessions` oder `workflow-board`. Ein Plan für eine größere Arbeit ist kein eigenes Feature, sondern liegt im Bereich unter `specs/`; neue Tickets kommen in den Bereich, den sie ändern. Welche Bereiche es gibt, sagen die Ordner unter `.scratch/` selbst.
-_Avoid_: Vorhaben, Projekt; „Epic“ für ein einzelnes Feature (siehe *Epic*); „Bereich“ für etwas anderes als einen solchen Ordner (siehe *Fenster-Bereich*)
+_Avoid_: Vorhaben, Projekt; „Epic“ für ein einzelnes Feature (siehe *Epic*); „Bereich“ allein für etwas anderes als einen solchen Ordner (siehe *Fenster-Bereich*, *Ribbon-Bereich*)
 _English_: Feature; in diesem Repo area
 
 **Epic**:
@@ -133,7 +155,7 @@ _Avoid_: Gruppe, Themenfeld, Vorhaben, Projekt; Epic als Ordner unter `.scratch/
 _English_: Epic
 
 **Feature Backlog**:
-Die Seite mit allen Features und Epics eines Ordners, erreichbar über den gleichnamigen Reiter der Seitenleiste. Sie zeigt die Abschnitte **Epics** (je Epic eine Karte mit Stand und den Features, die dich brauchen oder laufen) und **Weitere Features** (Features ohne Epic), beide einklappbar; ein Klick auf ein Feature öffnet sein *Workflow-Board*. Früher hieß die Seite „Features“.
+Die Seite mit allen Features und Epics eines Ordners, erreichbar über den gleichnamigen **Ribbon-Bereich**. Sie zeigt die Abschnitte **Epics** (je Epic eine Karte mit Stand und den Features, die dich brauchen oder laufen) und **Weitere Features** (Features ohne Epic), beide einklappbar; ein Klick auf ein Feature öffnet sein *Workflow-Board*. Früher hieß die Seite „Features“.
 _Avoid_: Features (als Name der Seite), Übersicht (im sichtbaren Text), Backlog (allein)
 _English_: Feature Backlog
 
@@ -143,7 +165,7 @@ _Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Boa
 _English_: Ticket
 
 **Session-Baum**:
-Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Sessions am Feature selbst (`sessions:` in seiner `spec.md`) stehen direkt unter seiner Überschrift vor den Tickets; hängt eine Session an Ticket und Feature, steht sie beim Ticket. Jede oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen und hängt danach nur noch dort; auf „Ohne Ticket“ gezogen ist sie gelöst. Dasselbe über „Verknüpfen …“ bzw. „Verknüpfung ändern …“ im Kontextmenü und neben dem Chip an Kachel und Kopf; eine neue Session schon beim Start über „Verknüpfen mit“ im Dialog „Neue Session“. Daneben der Reiter **Explorer**.
+Der Abschnitt „Sessions“ in der Seitenleiste des **Ribbon-Bereichs** Workspace, unter der Liste der Workspaces (früher ein eigener Bereich Sessions, davor der Reiter „Work“); sein Name führt zu „Alle Sessions“, „Gehe zu › Sessions“ (Strg+Umschalt+S) bringt den Fokus hinein. Er zeigt die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Sessions am Feature selbst (`sessions:` in seiner `spec.md`) stehen direkt unter seiner Überschrift vor den Tickets; hängt eine Session an Ticket und Feature, steht sie beim Ticket. Jede oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen und hängt danach nur noch dort; auf „Ohne Ticket“ gezogen ist sie gelöst. Dasselbe über „Verknüpfen …“ bzw. „Verknüpfung ändern …“ im Kontextmenü und neben dem Chip an Kachel und Kopf; eine neue Session schon beim Start über „Verknüpfen mit“ im Dialog „Neue Session“. Die *Anzeige* im Menü Filtern wählt je Ordner **Gruppiert** (so) oder **Ohne Gruppierung**: eine flache Liste nach Status und jüngster Aktivität, ohne Feature- und Ticketzeilen, hinter dem Titel leise „Feature › Ticketnummer“ (app-rahmen/73; im Code `sessionTreeGrouping`, `flatSessionList`). Daneben der Bereich des Ribbons **Dateien** mit dem Explorer.
 _Avoid_: Session-Liste, Sidebar (in der Oberfläche heißt sie „Seitenleiste“)
 _English_: Session tree
 
@@ -158,7 +180,7 @@ _Avoid_: Lane, Stage, Phase (im Text; `stage` ist nur das Feld)
 _English_: column; Prüfspalte: review column
 
 **Vorlage** (Session-Vorlage):
-Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit Name, Beschreibung, den *Einstiegen*, an denen sie angeboten wird (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Neue Session im Feature), der Standard-Markierung je Einstieg und der Zielspalte. Eine Datei `<id>.md` in `.minimap/templates/` (*Repo*, für alle im Team) oder in `templates/` im Benutzerdatenordner (*Lokal*, nur auf diesem Rechner); bei gleicher ID gilt die lokale. Dazu kommt ein eingebauter Satz (*Vorgabe*). Format in `docs/agents/issue-tracker.md`, im Code `SessionTemplate` (`src/shared/workflow/templates.ts`).
+Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit Name, Beschreibung, den *Einstiegen*, an denen sie angeboten wird (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Neue Session im Feature, Session im Epic, Session ohne Feature, Worktree zusammenführen; ohne Klick `auto-ticket` und `auto-bug-ticket`, an denen der *Autopilot* startet), der Standard-Markierung je Einstieg und der Zielspalte. Eine Datei `<id>.md` in `.minimap/templates/` (*Repo*, für alle im Team) oder in `templates/` im Benutzerdatenordner (*Lokal*, nur auf diesem Rechner); bei gleicher ID gilt die lokale. Dazu kommt ein eingebauter Satz (*Vorgabe*). Format in `docs/agents/issue-tracker.md`, im Code `SessionTemplate` (`src/shared/workflow/templates.ts`).
 _Avoid_: Prompt (das ist nur ihr Text), Preset, Muster
 _English_: Template (in der Oberfläche), Session template
 
@@ -187,10 +209,74 @@ Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das wede
 _Avoid_: verwaist, kaputt
 _English_: Stuck
 
-**Agent** (Agent Inbox):
-Eine benannte Rolle, an die man in der Inbox schreibt: ein Profil `.minimap/agents/<id>.md` mit stabiler ID, Beschreibung, Rollenprompt, Provider, erlaubten Empfängern (`allowed_targets`) und Rechten (`capability_profile`). Je Agent und *Chat* gehört genau eine kurzlebige Claude-Session dazu, die nur die Inbox fortsetzt und die in Raster und Session-Baum nicht erscheint. Ein Agent ist keine Session und kein Subagent. Plan in `.scratch/agent-inbox/spec.md`. Im Code `AgentProfile`.
-_Avoid_: Bot, Assistent; Agent als Wort für eine Session
+**Akteur** (Produktstudio):
+Ein Beteiligter mit eigener Identität, der in einem betrachteten System eine **Rolle** einnimmt. Das kann ein Mensch, ein KI-Teammitglied, ein anderes System oder eine Maschine sein.
+_English_: Actor
+
+**KI-Teammitglied** (Produktstudio):
+Ein **Agent**, der als **Akteur** an einer Aufgabe mitarbeitet. Alex bleibt derselbe Agent, wenn er vom Interview in einen Workshop wechselt. Seine Rolle und die erlaubten Handlungen gelten im jeweiligen Zusammenhang.
+_English_: AI team member
+
+**Agent** (Agents):
+Ein adressierbarer Beteiligter mit stabiler Identität. Ein Agent kann in unterschiedlichen Rollen auftreten. Gleichnamige Profile begründen keine gemeinsame Identität.
 _English_: Agent
+
+**Agentenauftrag** (Agents):
+Eine abgegrenzte Aufgabe für einen Agenten in einem Projektordner. Der Auftrag kann auf eine Rückfrage oder Freigabe warten und umfasst gegebenenfalls mehrere Ausführungsversuche.
+_English_: Agent run
+
+**Konsultation** (Agents):
+Ein Agent holt zu einer bestimmten Frage einen zweiten Agenten hinzu und bleibt für die ursprüngliche Aufgabe verantwortlich. Der hinzugezogene Agent erhält den dafür freigegebenen Ausschnitt.
+_English_: Consultation
+
+**Rolle** (Produktstudio):
+Die Aufgabe oder Verantwortung eines **Akteurs** in einem bestimmten Zusammenhang. Mehrere Akteure können dieselbe Rolle übernehmen, ein Akteur kann je nach Ablauf mehrere Rollen haben.
+_English_: Role
+
+**Persona** (Produktstudio):
+Ein Modell einer Nutzerperspektive mit Zielen, Arbeitsbedingungen und Bedürfnissen. Dieselbe **Persona** kann in unterschiedlichen **Rollen** auftreten.
+_English_: Persona
+
+**Forschungsnotiz** (Produktstudio):
+Eine einzelne Aussage oder Beobachtung mit ihrer Herkunft. Sie kann keiner, einer oder mehreren **Personas** zugeordnet sein.
+_English_: Research note
+
+**Feature-Refinement** (Produktstudio):
+Ein Interview zur Klärung einer Idee, in dem eine bearbeitbare **Feature-Definition** entsteht. Die erste gesendete Nachricht beginnt das Interview.
+_English_: Feature refinement
+
+**Feature-Definition** (Produktstudio):
+Der bearbeitbare Entwurf aus dem **Feature-Refinement** mit Problem, Zielgruppe, gewünschtem Ergebnis, Annahmen und offenen Fragen. Die bestätigte Fassung ist die Grundlage einer Runde **Feature Research**.
+_English_: Feature definition
+
+**Feature Research** (Produktstudio):
+Die ausdrücklich gestartete Untersuchung einer **Feature-Definition**. Mit der ersten Runde beginnt der Lebenszyklus eines neuen **Features** oder die Arbeit an einem gewählten bestehenden Feature wird fortgesetzt.
+_English_: Feature research
+
+**Research-Pool** (Produktstudio):
+Die gemeinsame Sammlung der **Forschungsnotizen**, einschließlich der noch keiner **Persona** zugeordneten Notizen.
+_English_: Research pool
+
+**Perspektivwechsel** (Produktstudio):
+Ein **Akteur** betrachtet eine Aufgabe für eine begrenzte Zeit aus der Sicht einer **Persona**. Er bleibt als Urheber seines Beitrags erkennbar.
+_English_: Perspective switch
+
+**Simulierte Persona** (Produktstudio):
+Eine **Persona**, die in einer Sitzung als eigenständig ansprechbarer **Akteur** auftritt. Ihre Beiträge sind Simulationen.
+_English_: Simulated persona
+
+**Gruppe** (Produktstudio):
+Eine Zusammenfassung von **Akteuren** nach einem gemeinsamen Merkmal. Ein Akteur kann mehreren Gruppen angehören.
+_English_: Group
+
+**Team** (Produktstudio):
+Ein Zusammenschluss von **Akteuren**, die mit verteilten **Rollen** an einem gemeinsamen Ziel arbeiten. Ein Akteur kann in verschiedenen Teams unterschiedliche Rollen übernehmen.
+_English_: Team
+
+**Agentenprofil** (Agent Inbox):
+Die im Projekt adressierbare Beschreibung eines **Agenten** in der Inbox: ein Profil `.minimap/agents/<id>.md` mit stabiler ID, Beschreibung, Rollenprompt, Provider, erlaubten Empfängern (`allowed_targets`) und Rechten (`capability_profile`). Je Agent und *Chat* gehört genau eine kurzlebige Claude-Session dazu, die nur die Inbox fortsetzt und die in Raster und Session-Baum nicht erscheint. Ein Agent ist keine Session und kein Subagent. Plan in `.scratch/agent-inbox/spec.md`. Im Code `AgentProfile`.
+_Avoid_: Bot, Assistent; Agent als Wort für eine Session
+_English_: Agent profile
 
 **Chat** (Agent Inbox):
 Ein dauerhaftes Gespräch in der Inbox zwischen dem Nutzer und *Agenten*: ein Ordner `.minimap/chats/<uuid>/` mit `thread.md` und einer Datei je *Nachricht*. Ein Chat ist keine Session. Im Code `Thread`.
@@ -233,16 +319,33 @@ _Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im
 Die Ansicht im Hauptbereich, in der der Nutzer in einem oder mehreren Feldern mit Sessions und Dateien arbeitet. „Workspace“ über „Alle Sessions“ zeigt die Zahl der Felder und öffnet die aktuelle Anordnung. Aus der Session-Übersicht führt „Workspace öffnen“ zurück in den Workspace, sobald eine Anordnung gemerkt ist.
 
 **Detailansicht** (_English_: Item detail):
-Zeigt eine Session oder ein Terminal aus der Session-Übersicht oder der Seitenleiste oder eine Datei aus dem Explorer im ganzen Hauptbereich. Die Anordnung des Workspace bleibt dabei erhalten.
+Zeigt eine Session oder ein Terminal aus der Session-Übersicht oder der Seitenleiste oder eine Datei aus dem Explorer im ganzen Hauptbereich. Die Anordnung des Workspace bleibt dabei erhalten. Diffs und Remote-Branches aus der Git-Leiste erscheinen so als Overlay über der Ansicht davor (`showOverlay`): Ein weiterer Klick ersetzt den Inhalt, ✕ oder Esc führen zur Ansicht davor zurück, Teilen übernimmt es als Feld in die Anordnung.
 
 **Anordnung** (_English_: Layout):
 Die Aufteilung der Felder im Workspace und die Auswahl des aktiven Felds. Mit einem Feld erscheint der Workspace im Vollbild. Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
 _Avoid_: Split, geteilte Ansicht, Layout im Deutschen
 
+**Git-Leiste**:
+Die eigene Spalte ganz rechts, die sich über Branch und Zustand in der Statusleiste öffnet: Änderungen im Hauptordner, Verlauf des aktuellen Branches als Graph, Diff je Commit und Datei; mit Git Integration dazu die üblichen Git-Schritte (vormerken, committen, Fetch, Pull, Push, Branches, Stashes). Nur im Hauptordner, nicht in Worktrees. Entscheidung in [ADR 0022](docs/adr/0022-git-leiste-liest-und-schreibt.md), Pläne in `.scratch/git/spec.md` und `.scratch/git-integration/spec.md`.
+_Avoid_: Git-Seitenleiste (die rechte Seitenleiste ist eine andere)
+_English_: Git bar
+
 **Titelzeile**:
 Die oberste Zeile jedes Fensters (40 px), die Minimap selbst zeichnet, statt Titelleiste und Menüleiste des Systems: Menü (☰, nicht unter macOS), Knopf der Seitenleiste, Zurück und Vor, Umschalter des Ordners, „Projekt einrichten …“, die Lupe der Suche, der Knopf der rechten Seitenleiste und die Fensterknöpfe des Systems (`titleBarOverlay`; unter macOS die Ampel). Freie Stellen sind Ziehfläche. Entscheidung in ADR 0012, im Code `TitleBar.vue`.
 _Avoid_: Kopfzeile (so hieß die frühere Leiste der Umgebung), Header, Titelleiste (die des Systems)
 _English_: title bar
+
+**Ribbon** (_English_: ribbon):
+Die schmale Leiste links in jedem Umgebungsfenster, die Hauptnavigation: je **Ribbon-Bereich** ein Symbol, unten Einstellungen und Ein-/Ausklappen; ausgeklappt mit Beschriftung. Ein Klick wählt den Bereich, ein Klick auf den gewählten klappt die Seitenleiste ein oder aus. Unten öffnet **Einstellungen** die gleichnamige Seite im Hauptbereich. Das Ausklappen gilt für alle Ordner (`ribbonExpanded`), ebenso die eigene Reihenfolge der Bereiche und welche ausgeblendet sind (`ribbonOrder`, `ribbonHidden`; `src/renderer/src/frame/ribbon-order.ts`); Einstellungen und Ein-/Ausklappen stehen fest. Im schmalen Fenster (bis 760 px) steht es immer eingeklappt und öffnet die Seitenleiste als Schublade über dem Hauptbereich. Eingeklappt tragen Workspace (für die Sessions) und Inbox die Zahl dessen, was dich braucht, auf dem Symbol; ihre Summe steht als Wort in der Titelzeile, ausgeklappt steht unter jedem Namen sein Zähler als Wort (Zählregel in `src/renderer/src/frame/ribbon-counts.ts`). Plan in `.scratch/app-rahmen/specs/seitenleiste.md`.
+_Avoid_: Activity Bar, Symbolleiste, Navigationsleiste
+
+**Ribbon-Bereich** (_English_: ribbon area):
+Ein Eintrag des Ribbons, ohne eigene Wahl in dieser Reihenfolge: Workspace, Feature Backlog, Inbox, Workflows, Dateien, Worktrees, Studio. Ein ausgeblendeter Bereich fehlt nur im Ribbon; „Gehe zu“, Suche und Kürzel öffnen ihn weiter. Der frühere Bereich Sessions ist im Workspace aufgegangen; ein gemerktes `sessions` gilt als Workspace, in Reihenfolge und Ausblenden fällt es weg. Jeder hat seinen Inhalt in der Seitenleiste und einen Befehl unter „Gehe zu“; alle außer Dateien und Worktrees haben eine Übersichtsseite im Hauptbereich. Die Seitenleiste merkt sich den gewählten je Ordner (`sidebarTabs`), ohne gemerkten gilt Workspace. Öffnet der Hauptbereich die Übersicht eines anderen Bereichs, etwa über „Gehe zu“, die Suche oder Zurück, folgt der gewählte, außer Dateien oder Worktrees sind gewählt. Oben in der Seitenleiste steht die Kopfzeile des Bereichs: sein Name und höchstens seine Aktionen. Im Workspace steht neben dem Namen der aktive Workspace als Text mit Chevron, der den Umschalter mit allen Workspaces öffnet (früher in der Statusleiste); das Plus „Neuer Workspace …“ speichert die aktuelle Anordnung unter neuem Namen als Workspace und macht ihn aktiv (ohne Anordnung ist es aus). Beim Abschnitt Sessions des Workspace, bei Feature Backlog, Inbox, Workflows und Studio führt der Name zur Übersicht, mit einem Pfeil zurück davor, solange ein Eintrag offen ist (`SidebarHeading.vue`, `src/renderer/src/frame/sidebar-heading.ts`). Darunter listet Workspace seine Workspaces (Aktuelle Anordnung, ungespeicherte Ansicht, gespeicherte Ansichten; nicht die Vorlagen), unter dem aktiven eingerückt die Felder seiner Anordnung, und darunter den Session-Baum; Feature Backlog die sichtbaren Features, Inbox zuerst „Braucht dich“ und dann die übrigen Unterhaltungen, Workflows die Workflows mit ihren laufenden Läufen; ein Klick öffnet den Eintrag im Hauptbereich (`SidebarPlaceList.vue`, `src/renderer/src/frame/sidebar-lists.ts`, `src/renderer/src/frame/sidebar-activity-rows.ts`). Im Code `RibbonArea` (`src/shared/ribbon-areas.ts`). Wo der Ribbon gemeint ist, darf es kurz „Bereich des Ribbons“ heißen, nie „Bereich“ allein: Das ist ein Ordner unter `.scratch/` (siehe *Feature*).
+_Avoid_: Bereich (allein), Reiter (so hießen die vier Einträge des früheren Umschalters), Tab, Ort
+
+**Seite Einstellungen** (_English_: Settings page):
+Die Seite im Hauptbereich hinter **Einstellungen** unten im Ribbon und „Gehe zu“: Gruppen Allgemein (Sprache, Automatisch speichern), Dokumente (Lesedarstellung, Lokale Historie, Freigaben externer Bilder), Anbieter (Vorgaben „Für alle Ordner“ und „Für diesen Ordner“, Tastenkürzel, Installationen, Regeln für diesen Ordner; mit **Speichern**, app-rahmen/76) und Dieser Ordner (Verweise auf Inbox, Autopilot und Workflow). Allgemein und Dokumente gelten für alle Ordner, Dieser Ordner und die Freigaben für den geöffneten. Solange sie steht, zeigt die Seitenleiste ihre **Gliederung**: je Gruppe ein Sprungziel, die sichtbare markiert. Innerer Zustand (Breiten, gemerkte Bereiche, Darstellungsumschalter) steht nicht darauf. Die Gruppen in `src/renderer/src/settings/settings-groups.ts`, die Seite `SettingsPage.vue`.
+_Avoid_: Präferenzen, Optionen, Einstellungsdialog
 
 **Suche** (_English_: Search):
 Das Overlay für die ganze App, geöffnet mit Mod+K oder der Lupe in der Titelzeile: findet Sessions, Tickets, Dateien, Aktionen, Chats und Text im offenen Ordner und führt Befehle aus. Mod+F öffnet sie mit „Sessions“, `/` im Session-Baum ebenso; die Seitenleiste hat kein eigenes Suchfeld mehr. Filter auf Board, Feature Backlog und Inbox sind keine Suche, sie grenzen eine Ansicht ein; dort fokussiert Mod+F den Filter. Plan in `.scratch/suche/specs/app-suche.md`.
@@ -282,6 +385,10 @@ _Avoid_: Berechtigung, Zugriff, Permission
 Die Regel, ab wann das Terminal statt der Schritte gezeigt wird: nach der ersten echten Ausgabe von `claude` 150 ms lang nichts Neues, oder 50 ms nach dem Ende einer synchronisierten Ausgabe (`ESC[?2026l`), spätestens 2 s nach der ersten Ausgabe. Platzhalter wie „Attaching…“, „Session is starting“ und „Starting background service…“ zählen nicht als Ausgabe; kommt 20 s lang nichts anderes, wird gezeigt, was da ist. Im Code `src/shared/screen-settle.ts`, in der Aufzeichnung `terminal:settled`.
 _Avoid_: erstes Bild (zählt schon die Platzhalter), fertig geladen
 
+**Clickdummy-Werkbank**:
+Das Werkzeug unter `scripts/clickdummy/`, mit dem Clickdummies aus den echten Vue-Komponenten, Stores, Texten und Stilen der App entstehen, mit dem falschen Transport und den Beispieldaten von `npm run dev:web`. Ein Clickdummy ist ein Einstieg `.scratch/<bereich>/prototype/<thema>/main.ts` mit `mountClickdummy` aus dem Kit; das Panel „Prototyp“ zeigt Zustände, Randfälle, Lastdaten und das Protokoll der Schreibzugriffe. `npm run clickdummy -- <bereich>/<thema>` öffnet ihn mit Neuladen, `npm run clickdummy:build -- <bereich>/<thema>` baut ihn als eine HTML-Datei. Kein Produktfeature: `src/` importiert nie daraus. Ein Entwurf als `.vue` zieht beim Bau des Tickets nach `src/` um. Rezept `docs/howto/clickdummy.md`, Plan `.scratch/user-interface/specs/clickdummy-werkbank.md`.
+_Avoid_: Storybook, Komponentenkatalog, Prototyp-Feature
+
 **PTY-Helfer**:
 Unter Windows der eine Hilfsprozess, in dem alle Terminals der App laufen (`utilityProcess` „Minimap ConPTY“, `src/main/adapters/node-pty/win32/`). Er startet mit der App, bündelt die Ausgabe und beantwortet die DA1-Abfrage des ConPTY. Endet er unerwartet, verlieren alle Terminals ihre Verbindung, und die App verbindet sie einmal von selbst neu. Unter macOS gibt es ihn nicht. Siehe ADR 0008.
 _Avoid_: ConPTY (das ist die Schicht von Windows darunter), Worker, Pty-Host
@@ -305,6 +412,18 @@ _Avoid_: Bootstrap, Container, Composition Root (im deutschen Text)
 **Fenster-Bereich**:
 Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin; nur die Shells überstehen das Neuladen und gehören dann dem neuen Bereich. Im Code `WindowScope`.
 _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
+
+**Job** (der E2E-Suite):
+Eine Aufgabe, für die ein Entwickler Minimap einsetzt, als Job-Story „Wenn …, will ich …, damit …“, etwa „Mit einer Session arbeiten“. Zwölf Jobs bilden den Katalog in `docs/e2e-teststrategie.md`; je Job ein Ordner `tests/e2e/jobs/<NN>-<job>/` mit `job.md`. Ein Job hängt nicht an Ansichten oder Tickets. Siehe ADR 0022.
+_Avoid_: Feature, Bereich (der ist ein Ordner unter `.scratch/`), Auftrag (das ist der Hintergrund-Job von Claude Code)
+
+**Use Case** (der E2E-Suite):
+Ein abgegrenzter Weg, einen *Job* zu erledigen, mit Auslöser und Ergebnis. Im Code eine Datei `<use-case>.e2e.mjs` mit `test.describe('<Job> › <Use Case>')`.
+_Avoid_: Szenario, Fall
+
+**Journey**:
+Ein Durchlauf eines *Use Case* mit fester Ausgangslage, vom Auslöser des Nutzers bis zum sichtbaren Ergebnis, über mindestens eine echte Grenze (Fenster, IPC, Dateisystem, PTY). Im Code ein `test(…)`, benannt nach dem Ergebnis, mit höchstens zwölf `test.step`. Was keine Grenze überquert, ist keine Journey, sondern ein Unit- oder Komponententest.
+_Avoid_: E2E-Fall (so hießen die Tests vor der Ordnung nach Jobs, ADR 0022), Flow, Szenario
 
 **Kurze ID**:
 Die ID, unter der Claude Code eine Session im Hintergrund für `claude attach`, `stop` und `rm` führt, etwa `0b2bcfa8`. Die volle ID (`SessionId`) nennen Transkripte und `claude agents`; die kurze nur Sessions im Hintergrund. Im Code `AttachId`, geprüft nur im Adapter `adapters/claude-cli/`.

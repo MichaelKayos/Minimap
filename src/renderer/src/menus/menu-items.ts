@@ -1,6 +1,6 @@
 /**
  * Die Einträge von `ContextMenu.vue` aus dem Register (`shared/commands.ts`,
- * technik/140); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
+ * user-interface/05); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
  * hinein, ausgeführt über `execute` (app-rahmen/49).
  */
 import { execute, type CommandId, type MenuEntry } from '../../../shared/commands'

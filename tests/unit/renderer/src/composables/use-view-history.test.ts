@@ -5,6 +5,8 @@ import { defineComponent, h } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
 import { openView } from '@tests/unit/builders'
 import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import { useReadingPositionsStore } from '@src/renderer/src/stores/reading-positions'
+import { useOpenFile } from '@src/renderer/src/composables/use-open-file'
 import { useViewHistory } from '@src/renderer/src/composables/use-view-history'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
@@ -42,12 +44,118 @@ async function start(api: FakeApiOverrides = {}, withTitleBar = false) {
 }
 
 describe('useViewHistory (app-rahmen/30)', () => {
+  it('behält beim Wechsel zwischen Workflows und Inbox die Auswahl im Verlauf', async () => {
+    const { shown, history } = await start()
+    await shown.navigate({ type: 'workflows', definition: 'freigabe' })
+    await shown.navigate({ type: 'page', kind: 'inbox' })
+    await history.back()
+    expect(shown.view).toEqual({ kind: 'workflows', definition: 'freigabe' })
+    await history.forward()
+    expect(shown.page).toBe('inbox')
+  })
+
   it('hält die Ansicht beim Einhängen fest und jeden Wechsel danach', async () => {
     const { shown, history } = await start()
     expect(history.hasBack).toBe(false)
     await shown.showFile('a.md')
     await flushPromises()
     expect(history.hasBack).toBe(true)
+  })
+
+  it('kehrt von B über dessen Abschnitt zur Lesestelle in A zurück und wieder vor', async () => {
+    const { shown, history } = await start({ app: { missingFiles: async () => [] } })
+    const positions = useReadingPositionsStore()
+    const open = useOpenFile()
+    await shown.showFile('A.md')
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    positions.attach('A.md', a)
+    a.scrollTop = 130
+    await open('B.md', undefined, shown.activePane, 'here')
+    positions.attach('B.md', b)
+    b.scrollTop = 42
+    history.jump()
+    b.scrollTop = 330
+    b.dispatchEvent(new Event('scroll'))
+    b.scrollTop = 380
+    b.dispatchEvent(new Event('scroll'))
+    const layout = shown.arrangement
+    await history.back()
+    expect(shown.activeFile).toBe('B.md')
+    expect(shown.arrangement).toBe(layout)
+    expect(b.scrollTop).toBe(42)
+    a.scrollTop = 0
+    await history.back()
+    expect(shown.activeFile).toBe('A.md')
+    expect(a.scrollTop).toBe(130)
+    await history.forward()
+    expect(shown.activeFile).toBe('B.md')
+    expect(b.scrollTop).toBe(42)
+    await history.forward()
+    expect(b.scrollTop).toBe(380)
+    expect(history.hasForward).toBe(false)
+  })
+
+  it('merkt beim Link zum vorhandenen Feld den Ursprung, lässt reine Fokuswechsel aber zusammen', async () => {
+    const { shown, history } = await start({ app: { missingFiles: async () => [] } })
+    const open = useOpenFile()
+    await shown.showFile('A.md')
+    const pane = shown.activePane!
+    await open('B.md', undefined, pane, 'beside')
+    const other = shown.activePane!
+    expect(other).not.toBe(pane)
+    await open('A.md', undefined, other, 'here')
+    expect(shown.activeFile).toBe('A.md')
+    await history.back()
+    expect(shown.activeFile).toBe('B.md')
+    expect(shown.panes).toHaveLength(2)
+    await history.forward()
+    expect(shown.activeFile).toBe('A.md')
+    expect(shown.panes).toHaveLength(2)
+  })
+
+  it.each([true, false])(
+    'entfernt beim Zurück nur die gelöschte Datei und behält die Lesestelle ihres Nachbarn (gelöschte Vorschau fertig: %s)',
+    async (ready) => {
+      const { shown, history } = await start({ app: { missingFiles: async () => ['weg.md'] } })
+      const positions = useReadingPositionsStore()
+      const open = useOpenFile()
+      await shown.showFile('A.md')
+      const reader = document.createElement('div')
+      positions.attach('A.md', reader)
+      reader.scrollTop = 135
+      await open('weg.md', undefined, shown.activePane, 'beside')
+      const gone = document.createElement('div')
+      if (ready) positions.attach('weg.md', gone)
+      gone.scrollTop = 246
+      await open('C.md', undefined, shown.activePane, 'beside')
+      expect(shown.panes).toHaveLength(3)
+      reader.scrollTop = 0
+      gone.scrollTop = 0
+      await history.back()
+      expect(shown.panes).toHaveLength(1)
+      expect(shown.activeFile).toBe('A.md')
+      expect(reader.scrollTop).toBe(135)
+      expect(gone.scrollTop).toBe(0)
+      await history.back()
+      expect(shown.view.kind).toBe('grid')
+      await history.forward()
+      expect(shown.activeFile).toBe('A.md')
+      await history.forward()
+      expect(shown.panes).toHaveLength(2)
+      expect(shown.activeFile).toBe('C.md')
+      expect(shown.paneOfFile('weg.md')).toBeUndefined()
+    }
+  )
+
+  it('behält das aktuelle Dokument, falls der frühere Lesestand nicht mehr existiert', async () => {
+    const { shown, history } = await start({ app: { missingFiles: async () => ['A.md'] } })
+    await shown.showFile('A.md')
+    useReadingPositionsStore().attach('A.md', document.createElement('div'))
+    await useOpenFile()('B.md', undefined, shown.activePane, 'here')
+    await history.back()
+    expect(shown.activeFile).toBe('B.md')
+    expect(history.hasForward).toBe(false)
   })
 
   it('Vor zu einer Datei, die es nicht mehr gibt, landet beim Raster', async () => {

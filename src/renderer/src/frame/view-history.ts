@@ -3,7 +3,7 @@
  * der Titelzeile, wie in einem Browser. Reine Logik ohne Vue: Der Verlauf ist
  * ein unveränderlicher Stand, jede Funktion liefert den nächsten. Die gezeigte
  * Ansicht hält `stores/view.ts`; Zurück und Vor setzen sie dort
- * (`use-view-history.ts`, technik/136).
+ * (`use-view-history.ts`, user-interface/02).
  */
 import {
   evenShares,
@@ -15,7 +15,7 @@ import {
   type Layout,
   type LayoutNode
 } from './layout'
-import type { SimplePage } from './pages'
+import type { SimplePage, WorkflowTarget } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
 type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
@@ -33,19 +33,30 @@ export type View =
   | { kind: 'grid' }
   /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
   | { kind: SimplePage }
+  | ({ kind: 'workflows' } & WorkflowTarget)
   /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
   | { kind: 'worktree'; path: string | null }
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
   | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true }
-  | { kind: 'detail'; layout: Layout; via?: Via }
+  /** Mit `under` ein Overlay: Schließen führt zu dieser Ansicht zurück statt ins Raster. */
+  | { kind: 'detail'; layout: Layout; via?: Via; under?: View }
   | { kind: 'starting'; via?: Via }
 
 /** Wie viele Ansichten der Verlauf behält; die ältesten fallen heraus. */
 export const MAX_ENTRIES = 50
 
+export interface ReadingPosition {
+  source?: { anchor: number; head: number }
+  path: string
+  top: number
+}
+
+/** Nur der Verlauf merkt sich die Position. Die Anordnung bleibt davon unabhängig. */
+export type ViewHistoryEntry = View & { reading?: ReadingPosition }
+
 export interface History {
-  entries: readonly View[]
+  entries: readonly ViewHistoryEntry[]
   /** Die Ansicht, die gerade zu sehen ist: ein Index in `entries`. */
   index: number
 }
@@ -83,7 +94,10 @@ function sharesOf(node: LayoutNode): unknown {
   return node.kind === 'pane' ? null : [node.shares, node.children.map(sharesOf)]
 }
 
-function sameEntry(a: View, b: View): boolean {
+function sameEntry(a: ViewHistoryEntry, b: ViewHistoryEntry): boolean {
+  if (a.reading?.path !== b.reading?.path || a.reading?.top !== b.reading?.top) return false
+  if (a.reading?.source?.anchor !== b.reading?.source?.anchor || a.reading?.source?.head !== b.reading?.source?.head)
+    return false
   if (viewKey(a) !== viewKey(b)) return false
   if (a.kind !== 'open' || b.kind !== 'open' || !a.restoreShares || !b.restoreShares) return true
   return JSON.stringify(sharesOf(a.layout.root)) === JSON.stringify(sharesOf(b.layout.root))
@@ -100,6 +114,20 @@ export type Resolves = (view: View) => boolean
 export function contentsOf(view: View): Content[] {
   if (view.kind !== 'open' && view.kind !== 'detail') return []
   return panes(view.layout).flatMap((pane) => (pane.content ? [pane.content] : []))
+}
+
+/** Fehlende Dateien verlieren ihre Lesestelle. Fällt die Anordnung auf den nächsten
+ * Verlaufseintrag zusammen, gilt dessen Lesestelle auch für den gemeinsamen Eintrag. */
+export function restoredReading(history: History, view: View, direction: -1 | 1): ReadingPosition | undefined {
+  const target = history.entries[history.index]
+  if (!target) return undefined
+  const reading = target.reading
+  if (reading && contentsOf(view).some((item) => item.kind === 'file' && item.path === reading.path)) return reading
+  if (viewKey(target) === viewKey(view)) return undefined
+  const neighbor = history.entries[history.index + direction]
+  if (!neighbor?.reading) return undefined
+  const { reading: position, ...adjacent } = neighbor
+  return sameEntry(adjacent, view) ? position : undefined
 }
 
 /**
@@ -145,6 +173,19 @@ export function pushWorkspace(history: History, before: View, after: View): Hist
   return append(anchored, target, MAX_ENTRIES)
 }
 
+/** Vor dem Wechsel die aktuelle Lesestelle vermerken, ohne den Vorwärtsverlauf anzutasten. */
+export function remember(history: History, reading: ReadingPosition): History {
+  const entries = history.entries.slice()
+  entries[history.index] = { ...entries[history.index]!, reading }
+  return { ...history, entries }
+}
+
+/** Ein bewusster Sprung trennt zwei Stellen desselben Dokuments oder zwei schon offene Felder. */
+export function addJump(history: History): History {
+  const current = history.entries[history.index]
+  return current ? append(history, current, MAX_ENTRIES) : history
+}
+
 function append(history: History, view: View, max: number): History {
   const kept = [...history.entries.slice(0, history.index + 1), view]
   const entries = kept.slice(Math.max(0, kept.length - max))
@@ -167,7 +208,11 @@ export const canForward = (history: History, resolves: Resolves): boolean =>
  * Ein Schritt zurück (-1) oder vor (1). Einträge, die es nicht mehr gibt,
  * werden übersprungen. Gibt es keinen, bleibt alles, wie es ist (`undefined`).
  */
-export function go(history: History, step: -1 | 1, resolves: Resolves): { history: History; view: View } | undefined {
+export function go(
+  history: History,
+  step: -1 | 1,
+  resolves: Resolves
+): { history: History; view: ViewHistoryEntry } | undefined {
   const index = reachable(history, step, resolves)
   if (index === undefined) return undefined
   return { history: { ...history, index }, view: history.entries[index]! }

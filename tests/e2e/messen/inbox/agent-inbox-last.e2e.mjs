@@ -13,8 +13,9 @@ import {
   publish,
   showInbox,
   snapshot
-} from '../../fake/support/inbox-fixture.mjs'
-import { nordlicht } from '../../fake/support/nordlicht.mjs'
+} from '../../support/inbox-fixture.mjs'
+import { nordlicht } from '../../support/nordlicht.mjs'
+import { backToGrid } from '../../support/shared.mjs'
 
 const threads = 100
 const messagesPerThread = 100
@@ -104,10 +105,10 @@ async function switchThread(number) {
   })
 }
 async function reopen() {
-  await find('button.view-row*=Alle Sessions').click()
+  await backToGrid()
   await expect(find('.inbox')).not.toBeVisible()
   return elapsed(async () => {
-    await find('button.view-row*=Inbox').click()
+    await showInbox()
     await expect(find('.chat-pane input.search')).toBeEditable({ timeout: sampleTimeoutMs })
     await expect(find('.timeline')).toBeVisible({ timeout: sampleTimeoutMs })
   })

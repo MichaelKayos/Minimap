@@ -197,6 +197,22 @@ describe('poll', () => {
     poller.close()
   })
 
+  it('sagt, wenn ein Blick gleich blieb, nicht bei anderem und ohne Ergebnis', async () => {
+    let state: string | undefined = 'eins'
+    const unchanged = vi.fn()
+    const poller = poll({ look: async () => state, apply: async () => true, unchanged, ms: 100, failed: vi.fn() })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(unchanged).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(unchanged).toHaveBeenCalledTimes(1)
+    state = undefined
+    await vi.advanceTimersByTimeAsync(100)
+    state = 'zwei'
+    await vi.advanceTimersByTimeAsync(100)
+    expect(unchanged).toHaveBeenCalledTimes(1)
+    poller.close()
+  })
+
   it('übergeht einen Blick ohne Ergebnis, versucht verworfenes Lesen erneut und sieht mit now sofort nach', async () => {
     // Beim ersten Mal schreibt die App gerade: kein Blick.
     const look = vi.fn(async () => (look.mock.calls.length === 1 ? undefined : 'a'))

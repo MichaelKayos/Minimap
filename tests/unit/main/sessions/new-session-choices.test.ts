@@ -48,6 +48,33 @@ describe('toChoices', () => {
     expect(toChoices(undefined)).toEqual({ folder: '', model: undefined, effort: undefined, permissionMode: undefined })
     expect(toChoices({ folder: 3 }).folder).toBe('')
   })
+
+  it('übernimmt providerId und mode und bleibt für alte Einträge ohne diese Felder rückwärtskompatibel', () => {
+    expect(toChoices({ folder: 'app', providerId: 'gemini', mode: 'plan' })).toEqual({
+      folder: 'app',
+      providerId: 'gemini',
+      model: undefined,
+      effort: undefined,
+      permissionMode: undefined,
+      mode: 'plan'
+    })
+    expect(toChoices({ folder: 'app', providerId: 'ungueltig', mode: 'falsch' })).toEqual({
+      folder: 'app',
+      providerId: undefined,
+      model: undefined,
+      effort: undefined,
+      permissionMode: undefined,
+      mode: undefined
+    })
+    expect(toChoices({ folder: 'app', model: 'sonnet' })).toEqual({
+      folder: 'app',
+      providerId: undefined,
+      model: 'sonnet',
+      effort: undefined,
+      permissionMode: undefined,
+      mode: undefined
+    })
+  })
 })
 
 describe('rememberedChoices', () => {

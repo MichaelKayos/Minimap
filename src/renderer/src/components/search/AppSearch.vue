@@ -168,7 +168,6 @@ function picked(hit: SearchHit, event: MouseEvent): void {
   flex: 1;
   min-height: 0;
   max-height: min(420px, 56vh);
-  scrollbar-width: thin;
 }
 
 .hit {

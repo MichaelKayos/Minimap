@@ -1,5 +1,5 @@
 {
-  "$comment": "Fälle für jeden Adapter des Datei-Ports (technik/112), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
+  "$comment": "Fälle für jeden Adapter des Datei-Ports (architecture/55), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
   "trees": {
     "basic": [
       { "path": "env/a.md", "kind": "file", "text": "eins" },
@@ -254,7 +254,7 @@
       "steps": [{ "call": "update", "args": ["lesen.md"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "read-only" } }]
     },
     {
-      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (technik/166)",
+      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (architecture/90)",
       "tree": [
         { "path": "env/a.md", "kind": "file", "text": "eins" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
@@ -272,7 +272,7 @@
       ]
     },
     {
-      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (technik/166)",
+      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (architecture/90)",
       "tree": [
         { "path": "env/a.md", "kind": "file", "text": "eins" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
@@ -294,7 +294,7 @@
       ]
     },
     {
-      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (technik/166)",
+      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (architecture/90)",
       "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
       "steps": [
         { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "eins" }, "changeCalls": 1, "result": { "text": "eins", "version": "$v", "written": true } },

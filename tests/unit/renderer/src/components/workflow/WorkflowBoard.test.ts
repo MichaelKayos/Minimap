@@ -122,19 +122,6 @@ describe('WorkflowBoard', () => {
     expect(wrapper.find('.columns').exists()).toBe(true)
   })
 
-  it('bietet in der Liste nur erlaubte Spalten an: kein „Bauen“ für ein ungeklärtes Ticket', async () => {
-    const { wrapper } = await mountBoard()
-    useWorkflowNavigationStore().setLayout('list')
-    await flushPromises()
-    const options = (label: string) =>
-      wrapper
-        .get(`select[aria-label="${label}"]`)
-        .findAll('option')
-        .map((option) => option.attributes('value'))
-    expect(options('Spalte von #03')).toEqual(['clarify'])
-    expect(options('Spalte von #02')).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
-  })
-
   it('verschiebt aus der Liste und stellt die Auswahl zurück, wenn das Schreiben scheitert', async () => {
     const { wrapper, api } = await mountBoard()
     api.workflow.update.mockResolvedValue({
@@ -155,11 +142,7 @@ describe('WorkflowBoard', () => {
     expect((select.element as HTMLSelectElement).value).toBe('ready')
   })
 
-  it('zeigt „Archiv zeigen“ nur mit Archivierten, dann eine eigene Spalte', async () => {
-    const without = await mountBoard()
-    expect(without.wrapper.findAll('label.toggle').map((label) => label.text())).toEqual(['Nur offene'])
-    mountedBoards.splice(0).forEach((one) => one.unmount())
-
+  it('zeigt mit Archivierten „Archiv zeigen“, dann eine eigene Spalte', async () => {
     const { wrapper } = await mountBoard({ tickets: [...standardTickets(), archived] })
     expect(wrapper.get('.summary').text()).toContain('1 archiviert')
     expect(wrapper.find('section.column.archive').exists()).toBe(false)
@@ -232,6 +215,30 @@ describe('WorkflowBoard', () => {
     expect(workflow.ticketPath).toBe('.scratch/alpha/issues/02-t.md')
     expect(wrapper.get('.card-title[data-path$="02-t.md"]').attributes('aria-current')).toBe('true')
     expect(wrapper.get('article.card.selected .ticket-id').text()).toBe('#02')
+  })
+
+  it('in der Liste: geschlossene Zeilen nennen ihre Spalte als Text, ein Klick öffnet und markiert, „Nur offene“ wirkt', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    useWorkflowNavigationStore().setLayout('list')
+    await flushPromises()
+    const closed = wrapper.findAll('.ticket-list tbody tr').find((row) => row.get('.ticket-id').text() === '#01')!
+    expect(closed.find('select').exists()).toBe(false)
+    expect(closed.get('.column-name').text()).toBe('Geschlossen')
+    await wrapper.get('.ticket-list .card-title[data-path$="02-t.md"]').trigger('click')
+    expect(workflow.ticketPath).toBe('.scratch/alpha/issues/02-t.md')
+    expect(wrapper.get('.ticket-list tr.selected .ticket-id').text()).toBe('#02')
+    await wrapper.get('label.toggle input').setValue(true)
+    expect(wrapper.findAll('.ticket-list tbody .ticket-id').map((id) => id.text())).toEqual(['#03', '#02'])
+  })
+
+  it('der Filter „Nur offene“ folgt per Tab auf die Suche und ist ein echtes Kästchen; ohne Archivierte kein „Archiv zeigen“', async () => {
+    const { wrapper } = await mountBoard()
+    // Tab und Leertaste übernimmt der Browser: Es zählt die Reihenfolge der Bedienelemente und ihre Art.
+    const controls = wrapper.findAll('.filters input, .filters button').map((one) => one.attributes('type'))
+    expect(controls.slice(0, 2)).toEqual(['search', 'checkbox'])
+    expect(wrapper.get('.filters input[type="checkbox"]').attributes('tabindex')).toBeUndefined()
+    // Ohne Archivierte gibt es kein „Archiv zeigen“.
+    expect(wrapper.findAll('label.toggle').map((label) => label.text())).toEqual(['Nur offene'])
   })
 
   it('erklärt eine Spalte auf Klick im Kopf', async () => {

@@ -122,6 +122,15 @@ export function startWrite(
   return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
 }
 
+/** Nur das Fenster des Starts bestätigt seine Ausgabe (terminal/78). */
+export function startAck(
+  state: Lifecycle,
+  { owner, requestId, chars }: { owner: number; requestId: number; chars: number }
+): LifecycleStep {
+  const pty = liveStart(state, owner, requestId)
+  return { state, effects: pty === undefined ? [] : [{ kind: 'acked', pty, chars }] }
+}
+
 export function startResize(
   state: Lifecycle,
   { owner, requestId, size }: { owner: number; requestId: number; size: TerminalSize }
@@ -174,14 +183,20 @@ const back = ({ away: _away, ...shell }: Shell): Shell => shell
  * ist keine Session. Gibt es die Nummer schon, öffnet die neue Seite sie nach
  * dem Neuladen wieder (`reopenShell`).
  */
-export function openShell(state: Lifecycle, { owner, shellId, size, connection }: Of<'shell-open'>): LifecycleStep {
+export function openShell(
+  state: Lifecycle,
+  { owner, shellId, size, connection, awaitView }: Of<'shell-open'>
+): LifecycleStep {
   const known = liveShell(state, owner, shellId)
   if (known !== undefined) return reopenShell(state, known, size, connection)
   const pty = state.nextId
-  const shell: Shell = { owner, shellId, started: false }
+  const shell: Shell = { owner, shellId, started: false, ...(awaitView && { away: true as const }) }
+  const effects: LifecycleEffect[] = [{ kind: 'spawn', pty, size }]
+  // Bis die Kachel steht, geht die erste Ausgabe durch denselben Puffer wie beim Neuladen.
+  if (awaitView) effects.push({ kind: 'set-timer', pty, timer: 'reconnect', ms: RECONNECT_WITHIN_MS })
   return {
     state: withOwned({ ...state, nextId: pty + 1 }, 'shells', pty, shell),
-    effects: [{ kind: 'spawn', pty, size }]
+    effects
   }
 }
 
@@ -198,7 +213,7 @@ function reopenShell(state: Lifecycle, pty: number, size: TerminalSize, connecti
     return {
       state,
       effects: [
-        { kind: 'shell-replay', pty, ...receiver },
+        { kind: 'replay', pty, ...receiver },
         { kind: 'shell-exit', pty, exit: shell.exited }
       ]
     }
@@ -208,7 +223,7 @@ function reopenShell(state: Lifecycle, pty: number, size: TerminalSize, connecti
     state: withOwned(state, 'shells', pty, back(shell)),
     effects: [
       { kind: 'clear-timer', pty, timer: 'reconnect' },
-      { kind: 'shell-replay', pty, rows: size.rows, ...receiver },
+      { kind: 'replay', pty, rows: size.rows, ...receiver },
       { kind: 'resize', pty, size }
     ]
   }
@@ -230,14 +245,14 @@ export function shellResize(state: Lifecycle, { owner, shellId, size, connection
 export function shellAck(state: Lifecycle, { owner, shellId, chars, connection }: Of<'shell-ack'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
   const receiver = connection === undefined ? {} : { connection }
-  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars, ...receiver }] }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'acked', pty, chars, ...receiver }] }
 }
 
 /** Eine endende Shell hat kein Fenster mehr; lädt ihr Fenster neu, kommt die Ausgabe nur in den Puffer. */
 export function shellOutput(state: Lifecycle, pty: number, data: string): LifecycleStep {
   const shell = state.shells[pty]!
   if (shell.ending || shell.exited) return same(state)
-  return { state, effects: [shell.away ? { kind: 'shell-hold', pty, data } : { kind: 'show', pty, data }] }
+  return { state, effects: [shell.away ? { kind: 'hold', pty, data } : { kind: 'show', pty, data }] }
 }
 
 /**
@@ -258,7 +273,7 @@ export function holdShells(done: LifecycleStep, owner: number): LifecycleStep {
         effects: [
           ...step.effects,
           { kind: 'set-timer', pty, timer: 'reconnect', ms: RECONNECT_WITHIN_MS },
-          { kind: 'shell-away', pty }
+          { kind: 'away', pty }
         ]
       }),
       done
@@ -284,13 +299,6 @@ export function endShells(done: LifecycleStep, which: (entry: Owned) => boolean)
 export function shellUnclaimed(state: Lifecycle, pty: number): LifecycleStep {
   const shell = state.shells[pty]!
   return shell.away ? endOwned(withOwned(state, 'shells', pty, back(shell)), 'shells', pty) : same(state)
-}
-
-/** Das Fenster vergisst eine beendete Shell; eine offene beendet es so nicht. */
-export function shellForget(state: Lifecycle, { owner, shellId }: { owner: number; shellId: string }): LifecycleStep {
-  const pty = liveShell(state, owner, shellId)
-  if (pty === undefined || !state.shells[pty]!.exited) return same(state)
-  return { state: { ...state, shells: without(state.shells, pty) }, effects: [] }
 }
 
 /**

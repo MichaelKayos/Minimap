@@ -145,9 +145,33 @@
   }
 }
 
+/*
+ * Eine Liste der Seitenleiste in Abschnitten, mit Überschrift je Abschnitt: Worktrees
+ * (WorktreeList.vue) und Studio (StudioPanel.vue). Überschrift und Zeilen beginnen bei
+ * 16 px wie die Kopfzeile des Bereichs (app-rahmen/66, Entscheidung 6).
+ */
+.side-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+  list-style: none;
+}
+
+.side-section {
+  margin: 12px 0 4px;
+  padding: 0 16px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
 .checking {
   justify-content: center;
-  padding: 64px 24px;
+  min-height: 100%;
+  padding: 0 24px;
+  overflow-wrap: anywhere;
   text-align: center;
   color: var(--muted);
 }
@@ -226,6 +250,21 @@
 .menu-shortcut {
   color: var(--muted);
   font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die aufgeklappte Ausgabe eines Schritts in Mono: im Aufbau einer Session
+ * (sessions/StartSteps.vue) und unter „Hängengeblieben“ im Dialog „Autopilot“.
+ * Fläche, Abstände und Höhe setzt jede Stelle selbst.
+ */
+.output-block {
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
 }
 
 /*
@@ -316,7 +355,7 @@
   inset: 12px;
   overflow: hidden;
   /*
-   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS lag sonst die
    * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
    * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
    */
@@ -324,7 +363,7 @@
 }
 
 /*
- * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * Aus 13px werden je nach Schrift etwa 8,1 bis 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
  * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
  */
 .terminal-surface.preview {
@@ -339,7 +378,7 @@
   /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
   width: calc(100cqw - var(--terminal-frame-inset, 40px));
   height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
-  transform: scale(0.64);
+  transform: scale(var(--terminal-preview-scale, 0.64));
   transform-origin: left bottom;
 }
 

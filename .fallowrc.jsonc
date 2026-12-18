@@ -26,6 +26,12 @@
     "tests/web/*.web.mjs",
     "tests/web/entry.ts",
     "vite.config.web.ts",
+    // Clickdummy-Werkbank (user-interface/14, 16): serve.mjs und build.mjs starten Vite mit vite.config.ts, das den Einstieg des Clickdummys
+    // an index.html hängt. Das Beispiel ist ein solcher Einstieg; die Clickdummys unter .scratch/ liest fallow nicht.
+    "scripts/clickdummy/serve.mjs",
+    "scripts/clickdummy/build.mjs",
+    "scripts/clickdummy/vite.config.ts",
+    "scripts/clickdummy/beispiel/main.ts",
     "tests/e2e/**/*.e2e.mjs",
     "tests/e2e/build/main*.ts",
     "tests/e2e/fixtures/*.cjs",
@@ -33,7 +39,7 @@
     // Eigener Electron-Einstieg und das Programm für Prozessbäume mit echtem ConPTY.
     "tests/pty/windows-main.ts",
     "tests/pty/windows-tree.cjs",
-    // Mutationstests von Hand (codebase-quality/86): Stryker liest seine Konfiguration und die von Vitest selbst.
+    // Mutationstests von Hand (testing/103): Stryker liest seine Konfiguration und die von Vitest selbst.
     "stryker.config.mjs",
     "vitest.mutation.config.ts"
   ],
@@ -43,32 +49,57 @@
   // (anders als bei ignoreDependencies). Weder rules noch overrides taugen dafür: Die Regel gilt für das
   // ganze Projekt und schaltet sich nur für alle Pakete zugleich ab.
   // Die einzige Liste: scripts/package/licenses.mjs liest sie für die Lizenzdatei, und scripts/quality/entry-budget.mjs
-  // prüft nach `npm run build`, dass jedes gebündelte Paket aus devDependencies hier steht (codebase-quality/74).
+  // prüft nach `npm run build`, dass jedes gebündelte Paket aus devDependencies hier steht (quality/33).
   "framework": [
     {
       "name": "vite-gebuendelte-ui-pakete",
       "detection": { "type": "fileExists", "pattern": "package.json" },
       "toolingDependencies": [
         "vue",
+        "@lucide/vue",
+        "@tanstack/ai",
+        "@tanstack/ai-vue",
         "pinia",
         "@xterm/xterm",
         "@xterm/addon-fit",
         "@xterm/addon-web-links",
         "@xterm/addon-webgl",
         "@xyflow/vue",
+        "@codemirror/autocomplete",
+        "@codemirror/commands",
+        "@codemirror/lang-markdown",
+        "@codemirror/language",
+        "@codemirror/search",
+        "@codemirror/state",
+        "@codemirror/view",
         "shiki",
+        "fflate",
         "markdown-it",
+        "@mdit/plugin-dl",
+        "@mdit/plugin-mark",
+        "@mdit/plugin-footnote",
+        "@mdit/plugin-sup",
+        "@mdit/plugin-sub",
+        "@mdit/plugin-emoji",
+        "@mdit/plugin-tasklist",
+        "@mdit/plugin-tex",
+        "katex",
+        "ignore",
         "pele"
       ]
     }
   ],
+  // vue-tsc läuft in `npm run typecheck` als `node --max-old-space-size=4096 node_modules/vue-tsc/bin/vue-tsc.js`
+  // (größerer Heap, plattformneutral; app-rahmen/75). Diesen Aufruf über den Pfad erkennt fallow nicht als Nutzung
+  // des Pakets und meldete es sonst als ungenutzte devDependency.
+  "ignoreDependencies": ["vue-tsc"],
   // Die Kataloge de/ und en/ haben absichtlich dieselben Exportnamen. Nur dafür; andere doppelte
-  // Exporte bleiben gemeldet (codebase-quality/05, Entscheidung 4).
+  // Exporte bleiben gemeldet (quality/12, Entscheidung 4).
   "ignoreExports": [
     { "file": "src/shared/i18n/de/**", "exports": ["*"] },
     { "file": "src/shared/i18n/en/**", "exports": ["*"] }
   ],
-  // Schwellen ausdrücklich (fallow-Standard, codebase-quality/05, Entscheidungen 5 und 6):
+  // Schwellen ausdrücklich (fallow-Standard, quality/12, Entscheidungen 5 und 6):
   // Duplikate ab 5 Zeilen / 50 Tokens, Komplexität zyklomatisch 20, kognitiv 15.
   // Tests bleiben bei der Duplikat-Prüfung außen vor, in der Prüfung auf toten Code aber drin.
   "duplicates": {
@@ -79,10 +110,10 @@
   "health": {
     "maxCyclomatic": 20,
     "maxCognitive": 15,
-    // CRAP-Schwelle (fallow-Standard), bestätigt in codebase-quality/17. fallow meldet ab 30,0
-    // einschließlich; die Coverage dafür schreibt `npm test` (codebase-quality/13).
+    // CRAP-Schwelle (fallow-Standard), bestätigt in quality/23. fallow meldet ab 30,0
+    // einschließlich; die Coverage dafür schreibt `npm test` (quality/19).
     "maxCrap": 30,
-    // Ausnahme nach Entscheidung des Nutzers vom 2026-12-08 (codebase-quality/17, Option a): E2E-Code und
+    // Ausnahme nach Entscheidung des Nutzers vom 2026-12-08 (quality/23, Option a): E2E-Code und
     // die Mess- und Rauchtest-Skripte laufen nur gegen Playwright, ConPTY oder die gepackte App. Vitest-Coverage
     // erreicht sie nicht, ihr CRAP-Wert bliebe darum immer geschätzt. Sie zählen für Komplexität und CRAP nicht.
     "ignore": [
@@ -96,18 +127,18 @@
       "scripts/package/smoke-win-package.mjs"
     ]
   },
-  // Grenzen der Architektur (codebase-quality/63, 75): Zonen und Richtungen nach docs/review/spec.md, 2.1.
+  // Grenzen der Architektur (quality/26, architecture/107): Zonen und Richtungen nach docs/review/spec.md, 2.1.
   // fallow besitzt jede Richtung zwischen Zonen allein; ESLint prüft nur noch, welche Module (electron, node:fs,
   // node-pty, vue …) wo stehen dürfen (Tabelle allowedModules in eslint.config.js, docs/architecture.md).
   // Die erste passende Zone gewinnt; darum stehen die genaueren vorn. Importe innerhalb einer Zone sind frei.
   //
-  // Ausnahme Hauptprozess: Dass Funktionen Adapter nur als Typ importieren (codebase-quality/67), prüft ESLint,
+  // Ausnahme Hauptprozess: Dass Funktionen Adapter nur als Typ importieren (quality/30), prüft ESLint,
   // weil die Ratsche in eslint-suppressions.json pro Datei zählt, was eine Zonenliste nicht kann. Darum darf
   // "main" hier Adapter importieren: Das ist keine Freigabe.
   // Die Ordner in "main" (Einstiegsdatei, Ordnung ohne Kreis, Board und Einrichtung ohne Explorer) prüft ein
-  // zweiter Lauf mit .fallowrc.main.jsonc (codebase-quality/77).
+  // zweiter Lauf mit .fallowrc.main.jsonc (architecture/108).
   //
-  // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92) und erben die Richtungen
+  // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (testing/18) und erben die Richtungen
   // ihres Ordners: Ein Test unter tests/unit/shared kennt kein main. Dazu dürfen sie Testhilfen (Zone "tests").
   // Der Quelltext darf keine Zone unter tests/ importieren.
   "boundaries": {
@@ -119,10 +150,10 @@
       // Der Einstieg src/main/index.ts gehört zum Zusammenbau und darf alles kennen.
       { "name": "app", "patterns": ["src/main/app/**", "src/main/index.ts"] },
       // Funktionen und der übrige Hauptprozess importieren nichts aus src/main/ipc: Was sie von einer Seite
-      // wissen, steht in src/main/page (technik/133).
+      // wissen, steht in src/main/page (architecture/74).
       { "name": "main", "patterns": ["src/main/**"] },
       { "name": "preload", "patterns": ["src/preload/**"] },
-      // Die Oberfläche in Schichten (technik/143): Einstieg, API-Zugang, Stores, Composables, Komponenten
+      // Die Oberfläche in Schichten (architecture/78): Einstieg, API-Zugang, Stores, Composables, Komponenten
       // und reine Module. Der Einstieg main.ts ist die Wurzel der Importe: Keine Zone darf ihn importieren.
       // index.html lädt ihn per <script>.
       { "name": "renderer-entry", "patterns": ["src/renderer/index.html", "src/renderer/src/main.ts"] },
@@ -131,16 +162,16 @@
       { "name": "renderer-app", "patterns": ["src/renderer/src/app/**"] },
       { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
       // Die Sprache (m(), currentLocale()) ist das eine Composable, das reine Module importieren dürfen
-      // (Ordnerregel der Oberfläche in docs/architecture.md, codebase-quality/80).
+      // (Ordnerregel der Oberfläche in docs/architecture.md, architecture/109).
       { "name": "renderer-language", "patterns": ["src/renderer/src/composables/use-i18n.ts"] },
       { "name": "renderer-composables", "patterns": ["src/renderer/src/composables/**"] },
       // Komponente ist nur eine .vue-Datei. Ein .ts unter components/ fällt in die Zone der reinen Module,
-      // wie bei ESLint (allowedModules.vue): Dort gilt es als reines Modul (codebase-quality/80).
+      // wie bei ESLint (allowedModules.vue): Dort gilt es als reines Modul (architecture/109).
       { "name": "renderer-components", "patterns": ["src/renderer/src/components/**/*.vue"] },
       // Reine Module: alle übrigen Ordner (canvas, preview, search, frame, sessions …). Ohne vue und pinia
       // (das prüft ESLint, es sind Module), ohne Store, Komponente und Composable außer der Sprache.
       { "name": "renderer", "patterns": ["src/renderer/**"] },
-      // Die Spiegel unter tests/unit/ (technik/92).
+      // Die Spiegel unter tests/unit/ (testing/18).
       { "name": "test-shared", "patterns": ["tests/unit/shared/**"] },
       { "name": "test-ports", "patterns": ["tests/unit/main/ports/**"] },
       { "name": "test-adapters", "patterns": ["tests/unit/main/adapters/**"] },
@@ -274,6 +305,11 @@
     // Werkzeug der Agenten (Skills, Einstellungen, Worktrees), kein App-Code.
     ".claude/**",
     // Doku und GitHub-Pages-Seite sind kein App-Code.
-    "docs/**"
+    "docs/**",
+    // Stylesheets der HTML-Fixtures (fixtures/design-studio/kundenportal): Die Seiten laden sie per <link>,
+    // das fallow in HTML-Dateien außerhalb der Einstiege nicht verfolgt. Testdaten, kein App-Code.
+    "fixtures/**/*.css",
+    // Proben der typbasierten Regeln (tests/lint/typbasiert.test.ts): oxlint liest sie als Dateien, kein Import.
+    "tests/lint/typbasiert-proben/**"
   ]
 }

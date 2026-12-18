@@ -2,10 +2,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { openView } from '@tests/unit/builders'
+import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
 import { lineTop } from '@src/renderer/src/preview/line-target'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { worker } from './file-preview-worker.testutil'
-import { open, text } from './file-preview.testutil'
+import { open, text, sourceEditor } from './file-preview.testutil'
 
 vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 
@@ -20,6 +22,34 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
   const viewportOf400 = () => vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
   afterEach(() => vi.restoreAllMocks())
 
+  it('kehrt vom internen Zeilenbereich zur genauen Lesestelle zurück und wieder vor', async () => {
+    const path = 'docs/Plan.md'
+    worker.html = () => '<p>Plan</p>'
+    const { wrapper, pinia } = await open(text(lines), { path })
+    const history = useViewHistoryStore(pinia)
+    const current = openView({ kind: 'file', path })
+    history.attach({ resolves: () => true, show: async () => true, current: () => current })
+    history.record(current)
+    const body = wrapper.get('.body').element
+    body.scrollTop = 321
+    useViewStore(pinia).queueJump('p1', path, { line: 42, endLine: 60, withinDocument: true })
+    await flushPromises()
+    expect(history.hasBack).toBe(true)
+    const before = (await sourceEditor(wrapper)).state.selection.main
+    expect(before.from).toBe(startOf(lines, 42))
+    expect(before.to).toBe(startOf(lines, 61) - 1)
+    body.scrollTop = 0
+    await history.back()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'MarkdownView' }).exists()).toBe(true)
+    expect(wrapper.get('.body').element.scrollTop).toBe(321)
+    expect(history.hasBack).toBe(false)
+    await history.forward()
+    await flushPromises()
+    const after = (await sourceEditor(wrapper)).state.selection.main
+    expect([after.from, after.to]).toEqual([before.from, before.to])
+  })
+
   /** Die Datei steht im Feld `p1`, wie nach `showFile` aus dem Raster. */
   async function withJump(path: string, target: { line: number; column?: number }) {
     const pinia = createPinia()
@@ -29,6 +59,15 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
     expect(view.paneOfFile(path)).toBe('p1')
     return { pinia, view }
   }
+
+  it('markiert den gesamten Zeilenbereich ohne Fokuswechsel im Hintergrund', async () => {
+    const { pinia, view } = await withJump('docs/notiz.txt', { line: 1 })
+    view.queueJump('p1', 'docs/notiz.txt', { line: 42, endLine: 60, background: true })
+    const { area } = await open(text(lines), { pinia, attach: true })
+    expect(area().selectionStart).toBe(startOf(lines, 42))
+    expect(area().selectionEnd).toBe(startOf(lines, 61) - 1)
+    expect(document.activeElement).not.toBe(area())
+  })
 
   it('öffnet an der Zeile: Schreibmarke am Zeilenanfang, Zeile im oberen Drittel', async () => {
     viewportOf400()
@@ -86,8 +125,8 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
     expect(view.jumpOf('p1')).toBeUndefined()
 
     // Auch der Quelltext springt danach nicht mehr.
-    await wrapper.findAll('.modes button')[1]!.trigger('click')
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).selectionStart).not.toBe('# Titel\n\n'.length)
+    await wrapper.get('[data-mode=source]').trigger('click')
+    expect((await sourceEditor(wrapper)).state.selection.main.head).not.toBe('# Titel\n\n'.length)
   })
 
   it('übergeht die Zeile bei einem Bild, ohne Meldung', async () => {

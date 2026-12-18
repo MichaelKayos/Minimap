@@ -63,6 +63,12 @@ export const stubs = {
   SidePanel: SidePanelStub
 }
 
+/**
+ * Lädt die Seite Inbox vorab, die MainPages erst beim Öffnen nachlädt (defineAsyncComponent).
+ * Als `beforeAll` gehört das erste, kalte Laden nicht in die Frist der Fälle, die nur ihr Öffnen prüfen.
+ */
+export const loadInbox = (): Promise<unknown> => import('@src/renderer/src/components/agent-inbox/InboxView.vue')
+
 export const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
 
 export const review = session({ id: 'a', title: 'Review', status: 'needs-you', location: 'background' })

@@ -44,20 +44,6 @@ export const noEnvironments = (environments: RecentEnvironment[] | undefined): b
 export const overviewFailed = (unavailable: boolean, cards: StartCard[] | undefined): boolean =>
   unavailable && !!cards?.length
 
-/** Die Tasten, mit denen man durch die Liste geht. */
-const MOVES = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
-
-/**
- * Pfeil hoch und runter, Pos1 und Ende gehen durch die Liste und bleiben an
- * ihren Enden stehen. Gibt den neuen Index zurück, oder nichts, wenn die Taste
- * nicht dazugehört oder der Fokus nicht auf einem Eintrag liegt (`index < 0`).
- */
-export function nextEntryIndex(key: string, index: number, count: number): number | undefined {
-  if (index < 0 || !MOVES.has(key)) return undefined
-  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: count - 1 }[key as 'ArrowDown']
-  return Math.max(0, Math.min(next, count - 1))
-}
-
 /** Nach dem Entfernen bekommt der Eintrag an derselben Stelle den Fokus, beim letzten der davor. */
 export const indexAfterForget = (index: number, count: number): number => Math.min(index, count - 1)
 

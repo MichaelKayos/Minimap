@@ -1,4 +1,4 @@
-/** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (technik/169). */
+/** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (architecture/93). */
 import { describe, expect, it, vi } from 'vitest'
 import { sessions } from '@src/shared/contract/sessions'
 import type { SessionMenuEntry } from '@src/shared/session'

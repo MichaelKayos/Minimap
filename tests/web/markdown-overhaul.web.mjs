@@ -1,0 +1,98 @@
+import { test, expect } from '@playwright/test'
+
+async function sendDraft(page) {
+  const chat = page.locator('.native-chat')
+  const draft = chat.locator('textarea')
+  await expect(draft).toBeEditable()
+  await expect(draft).toHaveValue(/Uhrzeit ergänzen/)
+  const edited = (await draft.inputValue()) + '\nBitte auch Minuten angeben.'
+  await draft.fill(edited)
+  await expect(draft).toHaveValue(edited)
+  const turns = () =>
+    page.evaluate(async () => {
+      const api = globalThis.minimap.native
+      const sessions = await api.list()
+      const snapshot = await api.snapshot(sessions.value[0].sessionId)
+      return snapshot.value.history.map((turn) => turn.prompt)
+    })
+  expect(await turns()).toEqual([])
+  await chat.locator('button[type=submit]').click()
+  await expect(chat.locator('.history')).toContainText('Simulierte Änderung am Pegelbuch')
+  expect(await turns()).toEqual([edited])
+}
+
+for (const native of [false, true]) {
+  test(
+    native
+      ? 'Native Übergabe bleibt bis zum Senden bearbeitbar und liefert den Vergleich'
+      : 'Simulierte Übergabe vom markierten Absatz bis zur Entscheidung über die Überarbeitung',
+    async ({ page }) => {
+      test.slow()
+      await page.setViewportSize({ width: 1680, height: 1000 })
+      await page.goto(native ? '/?view=mixed&simulateReview=1' : '/?simulateReview=1')
+      await page.getByRole('treeitem', { name: 'docs', exact: true }).click()
+      const documentFile = page.getByRole('treeitem', { name: 'Pegelbuch.md', exact: true })
+      await documentFile.click()
+      const file = page.locator('.file-preview')
+      const paragraph = file.locator('.body article p[data-source-block]').first()
+      await expect(paragraph).toContainText('jede Probe lokal')
+      await paragraph.evaluate((node) => {
+        const selection = node.ownerDocument.getSelection()
+        selection.removeAllRanges()
+        selection.selectAllChildren(node)
+      })
+      await page.locator('.add-review').click()
+      const form = page.locator('.review-form')
+      await form.locator('select').selectOption('change')
+      await form.locator('textarea').fill('Uhrzeit ergänzen')
+      await form.locator('[type=submit]').click()
+      await page.locator('.ask-dialog .primary').click()
+      await expect(file.locator('.selected-review')).toBeVisible()
+      await file.locator('.selected-review').press('Escape')
+      await file.locator('.review-toggle').click()
+      const rail = file.locator('.document-rail')
+      await rail.locator('.select-open').click()
+      await rail.locator('.prepare-review').click()
+      const dialog = page.locator('.review-prompt')
+      await expect(dialog.locator('.prompt-preview')).toContainText('Uhrzeit ergänzen')
+      await dialog.locator('.review-handoff select').selectOption(native ? 'native:new' : 'new')
+      await expect(paragraph).toContainText('jede Probe lokal')
+      await dialog.locator('.handoff-submit').click()
+      await expect(dialog).toBeHidden()
+      if (native) await sendDraft(page)
+      await documentFile.click()
+      await expect(paragraph).toContainText('jede Probe mit Uhrzeit lokal')
+      await file.locator('.document-history').click()
+      await page.locator('.compare-document').click()
+      const comparison = page.locator('.comparison-dialog')
+      await comparison.locator('.choose-base').selectOption('handoff')
+      const feedback = comparison.locator('.handoff-feedback')
+      const status = feedback.locator('.review-card > span')
+      await expect(status).toHaveText('Zur Prüfung')
+      await expect(feedback).toContainText('Uhrzeit ergänzen')
+      await expect(feedback.locator('.relevant')).toBeVisible()
+      await comparison.locator('.show-words').click()
+      await expect(comparison.locator('ins').first()).toBeVisible()
+      await comparison.locator('.review-one').click()
+      await expect(comparison.locator('.review-one')).toHaveText('Geprüft')
+      await expect(status).toHaveText('Zur Prüfung')
+      await expect(file.locator('.preview-bar .dirty')).toHaveCount(0)
+      await comparison.locator('.review-comment').click()
+      await comparison.locator('.comment-text').fill('Uhrzeit jetzt vorhanden')
+      await comparison.locator('.comment-form [type=submit]').click()
+      await expect(comparison.locator('.comment-form')).toBeHidden()
+      await expect(feedback.locator('.review-card')).toHaveCount(1)
+      await comparison.locator('.revert-one').click()
+      await expect(file.locator('.preview-bar .dirty')).toHaveCount(1)
+      await expect(status).toHaveText('Zur Prüfung')
+      await comparison.locator('.undo-revert').click()
+      await expect(file.locator('.preview-bar .dirty')).toHaveCount(0)
+      await feedback.locator('.update-review').click()
+      await expect(status).toHaveText('Erledigt')
+      await feedback.locator('.update-review').click()
+      await expect(status).toHaveText('Offen')
+      await page.keyboard.press('Escape')
+      await expect(paragraph).toContainText('jede Probe mit Uhrzeit lokal')
+    }
+  )
+}

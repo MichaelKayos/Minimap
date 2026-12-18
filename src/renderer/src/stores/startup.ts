@@ -8,6 +8,13 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import {
+  DEFAULT_PROVIDER_ID,
+  type AgentProviderId,
+  type ProviderCheckEntry,
+  type ProviderCheckState,
+  type ProvidersCheckStatus
+} from '../../../shared/agent-provider'
 import type { ClaudeProblem, ClaudeStatus } from '../../../shared/claude-check'
 import { followValue } from '../../../shared/contract/follow-value'
 import { announce } from '../composables/use-announcer'
@@ -24,6 +31,8 @@ type BackgroundLabel = 'claude' | BackgroundTask
 export const useStartupStore = defineStore('startup', () => {
   /** `undefined`, solange der Hauptprozess nichts gesagt hat: Dann sperrt nichts. */
   const claude = ref<ClaudeStatus>()
+  /** Multi-Provider-Status aller registrierten Anbieter (gemini-integration/02). */
+  const providersStatus = ref<ProvidersCheckStatus>()
   /**
    * Was zuletzt fehlte. Es bleibt, während neu geprüft wird (der Hauptprozess
    * meldet dazwischen `checking`), und geht erst mit einem Erfolg.
@@ -38,6 +47,18 @@ export const useStartupStore = defineStore('startup', () => {
   /** Das Fenster folgt der Prüfung (`App.vue`). Erst dann zählt ein fehlender Stand als „wird geprüft“. */
   const following = ref(false)
 
+  const providers = computed<readonly ProviderCheckEntry[]>(() => providersStatus.value?.providers ?? [])
+  const anyProviderReady = computed<boolean>(() =>
+    providersStatus.value ? providersStatus.value.anyReady : claude.value?.state === 'ok'
+  )
+
+  function providerState(id: AgentProviderId): ProviderCheckState | undefined {
+    if (providersStatus.value) return providersStatus.value.providers.find((entry) => entry.id === id)?.state
+    if (id !== DEFAULT_PROVIDER_ID || !claude.value) return undefined
+    if (claude.value.state === 'ok') return 'ready'
+    return claude.value.state === 'checking' ? 'checking' : 'unavailable'
+  }
+
   const claudeUnavailable = computed(() => problem.value !== undefined)
   /** Die Prüfung läuft gerade, die erste oder eine erneute. */
   const checking = computed(() => claude.value?.state === 'checking' || rechecking.value)
@@ -50,9 +71,10 @@ export const useStartupStore = defineStore('startup', () => {
    * `environment.background`; `undefined`, wenn sie kann. Jeder Einstieg in eine
    * neue Session und „Fortsetzen“ sind dann aus und sagen das im Tooltip.
    */
-  const sessionBlock = computed<'claudePending' | 'claudeUnavailable' | undefined>(() =>
-    claudeUnavailable.value ? 'claudeUnavailable' : claudePending.value ? 'claudePending' : undefined
-  )
+  const sessionBlock = computed<'claudePending' | 'claudeUnavailable' | undefined>(() => {
+    if (anyProviderReady.value) return undefined
+    return claudeUnavailable.value ? 'claudeUnavailable' : claudePending.value ? 'claudePending' : undefined
+  })
   /** Der Satz zu `sessionBlock`, für Tooltips. */
   const sessionBlockText = computed(() =>
     sessionBlock.value ? m().environment.background[sessionBlock.value] : undefined
@@ -63,7 +85,8 @@ export const useStartupStore = defineStore('startup', () => {
     ...(Object.keys(tasks.value) as BackgroundTask[]).filter((task) => (tasks.value[task] ?? 0) > 0)
   ])
 
-  function apply(next: ClaudeStatus): void {
+  function apply(next: ClaudeStatus | undefined): void {
+    if (!next) return
     const hadProblem = problem.value !== undefined
     claude.value = next
     if (next.state === 'failed') {
@@ -77,11 +100,19 @@ export const useStartupStore = defineStore('startup', () => {
     }
   }
 
+  function applyProviders(next: ProvidersCheckStatus | undefined): void {
+    if (!next) return
+    providersStatus.value = next
+  }
+
   /** Einmal je Fenster: Stand holen und Änderungen folgen. */
   const follow = followOnce(
     () => [
       followValue(api.app.onClaudeStatusChanged, api.app.claudeStatus, apply, {
         onError: (error) => reportError('Stand der Prüfung von Claude Code', error)
+      }),
+      followValue(api.app.onProvidersStatusChanged, api.app.providersStatus, applyProviders, {
+        onError: (error) => reportError('Stand der Anbieterprüfung', error)
       })
     ],
     following
@@ -91,8 +122,9 @@ export const useStartupStore = defineStore('startup', () => {
     if (rechecking.value) return
     rechecking.value = true
     try {
-      const status = await api.app.recheckClaude()
+      const [status, nextProviders] = await Promise.all([api.app.recheckClaude(), api.app.recheckProviders()])
       apply(status)
+      applyProviders(nextProviders)
     } catch (error) {
       reportError('Claude Code erneut prüfen', error)
     } finally {
@@ -106,6 +138,7 @@ export const useStartupStore = defineStore('startup', () => {
    * die Ansage. Nach einem Scheitern öffnet sich die Fehlerbehebung.
    */
   function requireClaude(): boolean {
+    if (anyProviderReady.value) return true
     if (claudeUnavailable.value) {
       troubleshooting.value = true
       return false
@@ -129,6 +162,10 @@ export const useStartupStore = defineStore('startup', () => {
 
   return {
     claude,
+    providersStatus,
+    providers,
+    anyProviderReady,
+    providerState,
     problem,
     checking,
     claudeUnavailable,

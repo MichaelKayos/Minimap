@@ -63,6 +63,7 @@ export type SearchIcon =
   | 'branch'
   | 'chat'
   | 'ticket'
+  | 'list'
 
 /** Eine Zeile der Treffer: Daten, kein HTML (Q7). */
 export interface SearchHit {

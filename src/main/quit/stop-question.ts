@@ -9,7 +9,7 @@ import type { StopQuestion } from '../../shared/session'
 import { windowQuestions } from '../page/window-question'
 import type { ScopeOf } from '../page/window-scope'
 
-/** Die Rückfrage mit ihren offenen Fragen; ein Zustand für alle Fenster, im Zusammenbau gebaut (technik/170). */
+/** Die Rückfrage mit ihren offenen Fragen; ein Zustand für alle Fenster, im Zusammenbau gebaut (architecture/94). */
 export function createStopQuestion() {
   const questions = windowQuestions(false)
 

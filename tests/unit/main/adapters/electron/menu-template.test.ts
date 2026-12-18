@@ -69,14 +69,22 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
+      ['Git-Leiste', `${mod}+Shift+G`],
       ['Originalgröße', `${mod}+0`],
       ['Vergrößern', `${mod}+Plus`],
       ['Verkleinern', `${mod}+-`],
-      ['Zurück zu den Sessions', `${mod}+Shift+G`],
+      ['Zurück zu den Sessions', `${mod}+Shift+R`],
       ['Feature Backlog', `${mod}+Shift+F`],
       ['Explorer', `${mod}+Shift+E`],
       ['Sessions', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
+      // Die übrigen Ribbon-Bereiche ohne Kürzel (app-rahmen/64, Entscheidung 16).
+      ['Workspace', undefined],
+      ['Inbox', undefined],
+      ['Workflows', undefined],
+      ['Worktrees', undefined],
+      ['Studio', undefined],
+      ['Einstellungen', undefined],
       ['Rechts teilen', `${mod}+Shift+D`],
       ['Unten teilen', `${mod}+Shift+U`],
       ['Feld vergrößern oder wiederherstellen', `${mod}+Shift+M`],
@@ -85,11 +93,13 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Feld rechts', `${mod}+Alt+Right`],
       ['Feld darüber', `${mod}+Alt+Up`],
       ['Feld darunter', `${mod}+Alt+Down`],
+      ['Systemmonitor', `${mod}+Shift+J`],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
       ['Diagnoseordner öffnen', undefined],
       ['Absturzberichte-Ordner öffnen', undefined],
       ['Entwicklerwerkzeuge öffnen', undefined],
+      ['Tastenkürzel', host === 'darwin' ? 'Command+/' : 'F1'],
       ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
       ['Protokoll-Ordner öffnen', undefined]
     ])
@@ -106,11 +116,18 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       'Projekt einrichten …',
       'Speichern',
       'Seitenleiste',
+      'Git-Leiste',
       'Zurück zu den Sessions',
       'Feature Backlog',
       'Explorer',
       'Sessions',
       'Nächste Session, die dich braucht',
+      'Workspace',
+      'Inbox',
+      'Workflows',
+      'Worktrees',
+      'Studio',
+      'Einstellungen',
       'Rechts teilen',
       'Unten teilen',
       'Feld vergrößern oder wiederherstellen',
@@ -119,6 +136,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       'Feld rechts',
       'Feld darüber',
       'Feld darunter',
+      'Systemmonitor',
       'Aufzeichnung speichern'
     ])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
@@ -240,8 +258,13 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     expect(roles.filter((role) => role === 'reload' || role === 'forceReload' || role === 'toggleDevTools')).toEqual([])
   })
 
+  it('lässt Umschalt+Mod+R für „Zurück zum Raster“ frei, auch ohne Paket (git/06, G6)', () => {
+    const all = items(menuTemplate('darwin', actions, state('de', { packaged: false }), pageOf))
+    expect(all.find((item) => item.role === 'forceReload')?.accelerator).toBe('CmdOrCtrl+Alt+Shift+R')
+  })
+
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'öffnet paketiert die Entwicklerwerkzeuge nur über „Diagnose“, ohne Kürzel (%s, technik/182)',
+    'öffnet paketiert die Entwicklerwerkzeuge nur über „Diagnose“, ohne Kürzel (%s, security/07)',
     (host) => {
       const all = items(menuTemplate(host, actions, state('de', { packaged: true }), pageOf))
       const devTools = all.filter((item) => item.role === 'toggleDevTools' || item.id === 'diagnostics-devtools')
@@ -254,26 +277,52 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     }
   )
 
-  it('hat unter Windows eine Hilfe mit „Über Minimap“ und Protokoll, ohne Diagnose', () => {
+  it('hat unter Windows eine Hilfe mit Tastenkürzeln, „Über Minimap“ und Protokoll, ohne Diagnose', () => {
     const help = menuTemplate('win32', actions, state('de'), pageOf).find((item) => item.role === 'help')!
     expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
+      'Tastenkürzel',
+      '—',
       'Über Minimap',
       '—',
       'Protokoll-Ordner öffnen'
     ])
-    ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
+    ;(help.submenu as MenuItemConstructorOptions[])[2]!.click!(undefined as never, undefined, undefined as never)
     expect(actions.run).toHaveBeenCalledWith(noPage, 'about')
     // Unter macOS steht „Über Minimap“ im App-Menü, nicht doppelt.
     expect(labels('darwin').filter((label) => label === 'Über Minimap')).toHaveLength(1)
   })
 
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'hat ein Menü „Diagnose“ mit fünf Einträgen, die in „Hilfe“ fehlen (%s)',
+    '„Hilfe → Tastenkürzel“ steht oben, auch auf der Startseite, und geht ans Fenster (%s, hotkeys-anzeigen/04)',
+    (host) => {
+      for (const inEnvironment of [true, false]) {
+        const menus = menuTemplate(host, actions, state('en', { inEnvironment }), pageOf)
+        const help = menus.find((item) => item.role === 'help')!.submenu as MenuItemConstructorOptions[]
+        expect(help[0]).toEqual(
+          expect.objectContaining({
+            id: 'key-overview',
+            label: 'Keyboard shortcuts',
+            accelerator: host === 'darwin' ? 'Command+/' : 'F1'
+          })
+        )
+        expect(help[0]!.enabled).not.toBe(false)
+        expect(help[0]!.registerAccelerator).not.toBe(false)
+      }
+      const entry = items(menuTemplate(host, actions, state('de'), pageOf)).find((item) => item.id === 'key-overview')!
+      entry.click!(undefined as never, {} as never, undefined as never)
+      expect(actions.toWindow).toHaveBeenCalledWith(expect.anything(), 'key-overview')
+    }
+  )
+
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'hat ein Menü „Diagnose“ mit dem Systemmonitor und fünf Einträgen, die in „Hilfe“ fehlen (%s)',
     (host) => {
       const menus = menuTemplate(host, actions, state('de'), pageOf)
       const submenu = (label: string) =>
         menus.find((item) => item.label === label)!.submenu as MenuItemConstructorOptions[]
       expect(submenu('Diagnose').map((item) => item.label ?? '—')).toEqual([
+        'Systemmonitor',
+        '—',
         'Performance-Aufzeichnung starten',
         'Aufzeichnung speichern',
         'Diagnoseordner öffnen',
@@ -323,7 +372,7 @@ it('hat das App-Menü nur unter macOS', () => {
   expect(roles('win32')).toContain('quit')
 })
 
-describe('Menü aus dem Befehls-Register (technik/140)', () => {
+describe('Menü aus dem Befehls-Register (user-interface/05)', () => {
   /** Alle Einträge mit Untermenüs, ohne Striche. */
   const flat = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
     items

@@ -1,0 +1,1336 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worktree-Ansicht – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/styles/tokens.css (nur die hier gebrauchten) */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  --selection-text: white;
+  --selection: #355484;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  /* Neu, nicht in tokens.css: grüne Tönung für hinzugefügte Zeilen im Diff, so leise wie --red-bg (offener Punkt). */
+  --green-bg: #1b2924;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --file-folder: #b5c7e4;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* styles/base.css */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: var(--selection-text); background: var(--selection); }
+
+/* styles/utilities.css; Symbole als Strich wie .line-icon */
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.ui-icon.small { width: 14px; height: 14px; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.inline-content { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* styles/buttons.css */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--button-line-hover); background: var(--hover); }
+.button:is(:disabled, [aria-disabled='true']) { color: var(--muted); opacity: 0.48; cursor: default; }
+.button.primary { border-color: var(--primary-fill); background: var(--primary-fill); color: var(--on-primary); font-weight: 650; }
+.button.primary:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--primary-fill-hover); background: var(--primary-fill-hover); }
+.button.danger { border-color: var(--red); background: var(--red); color: var(--on-danger); font-weight: 650; }
+.button.danger:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) { background: var(--hover); color: var(--text); }
+.icon-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: var(--radius-s); cursor: pointer; }
+.icon-button:hover:not(:disabled, [aria-disabled='true']) { color: var(--text); background: var(--hover); }
+.text-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.text-button:hover:not(:disabled) { color: var(--accent); }
+.segmented { display: flex; gap: 2px; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+:where(.segmented) > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 0 8px; color: var(--muted); font: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--radius-s); cursor: pointer; }
+.segmented > button:hover:not(:disabled, [aria-pressed='true']) { color: var(--text); background: var(--hover); }
+.segmented > button[aria-pressed='true'] { color: var(--text); background: var(--selected); border-color: var(--line-accent); }
+
+/* sessions/status.css */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-dot { flex: none; width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--status-color, var(--muted)); }
+.status-label { display: inline-flex; align-items: center; gap: 5px; }
+.status-running .status-dot, .status-dot.status-running { animation: status-dot-pulse 2.8s ease-in-out infinite; }
+@keyframes status-dot-pulse { 50% { opacity: 0.3; } }
+
+/* Rahmen (App.vue, EnvironmentView.vue) wie im Clickdummy prototype/worktrees, Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (frame/SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: 5px; font: inherit; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.switch [role='tab']:focus-visible { outline-offset: -2px; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.panel-empty { padding: 4px 20px; color: var(--muted); font-size: var(--text-m); }
+
+/* Zeilen der Seitenleiste (styles/components.css: .side-panel .row, .side-row) */
+.side-row:hover { background: var(--hover); }
+.side-row.current { background: var(--selected); }
+.side-row:focus { outline: none; }
+.side-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .ui-icon { color: var(--file-folder); }
+.row.group { color: var(--muted); font-size: var(--text-s); font-weight: 600; cursor: default; }
+.row.group:hover { background: none; }
+
+/* Reiter „Worktrees“ (sessions/WorktreeList.vue) */
+.wt-caption { flex-shrink: 0; margin: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0 8px 12px; list-style: none; }
+.section { margin: 12px 0 4px; padding: 0 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+
+/* Hauptordner als schmale Zeile (sessions/WorktreeMainRow.vue) */
+.main-list { margin: 0 0 6px; padding: 0 8px; list-style: none; }
+.main-row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; }
+.main-row svg { flex: none; color: var(--hidden); }
+.main-name { flex: none; font-weight: 600; }
+.main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.main-row .count { flex: none; color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Eintrag eines Worktrees (sessions/WorktreeItem.vue) */
+.worktree-item { min-width: 0; padding: 6px 4px 6px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.worktree-item .head { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+.worktree-item .head > svg { flex: none; color: var(--hidden); }
+.worktree-item .name { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--text-m); font-weight: 600; }
+.worktree-item .more { width: 24px; height: 24px; }
+.worktree-item .more .ui-icon { fill: currentColor; stroke: none; }
+.worktree-item .line { display: flex; gap: 6px; min-width: 0; padding-left: 21px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.worktree-item .owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-item .number { color: var(--hidden); font-family: var(--mono); }
+.worktree-item .branch { gap: 5px; color: var(--hidden); font-family: var(--mono); }
+.worktree-item .branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-item .base { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.worktree-item .sessions { margin: 2px 0 0; padding: 0; list-style: none; }
+.worktree-item .session-row { display: flex; align-items: center; gap: 7px; width: 100%; height: 26px; padding: 0 8px 0 21px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; white-space: nowrap; cursor: pointer; }
+.worktree-item .session-row:hover { background: var(--hover); }
+.worktree-item .session-row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-item .session-row.status-ended .title { color: var(--hidden); }
+.worktree-item .session-row.status-ended .status-dot { background: var(--hidden); }
+.worktree-item .more-sessions { display: block; padding: 2px 0 2px 35px; color: var(--muted); background: none; border: 0; font: inherit; font-size: var(--text-s); cursor: pointer; }
+.worktree-item .more-sessions:hover { color: var(--text); }
+/* Neu: Die Zeile des Zustands bricht um statt abzuschneiden, damit „n Commits voraus“ bei offenen Änderungen sichtbar bleibt
+   (F-029). Dieselben Wörter wie im Block der Ansicht, als Fließtext; nur „fehlt“ rot. */
+.worktree-item .line.state-words { display: block; white-space: normal; }
+.worktree-item .state { color: var(--text); font-weight: 600; white-space: nowrap; }
+.worktree-item .line.state-words .owner { white-space: nowrap; }
+.worktree-item .line.state-words > * { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.worktree-item .state.missing { color: var(--red); }
+.worktree-item .sep { margin-inline: 4px; color: var(--muted); font-weight: 400; }
+/* Neu: der Schritt als Wort, vierte Angabe wie im Block „Zustand und Schritt“; ohne Schritt fehlt die Zeile. */
+.worktree-item .line.step { align-items: center; gap: 5px; color: var(--text); }
+.worktree-item .line.step .ui-icon { width: 12px; height: 12px; color: var(--hidden); }
+.worktree-item .line.step.held { color: var(--muted); }
+.worktree-item .line.step .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Kontextmenü (ui/ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Übersicht (SessionOverview.vue), Kopf (styles/pages.css .raster-top, sessions/overview-top.css, WorktreeTop.vue) */
+.overview { --overview-padding: var(--page-inline); display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.raster-top { box-sizing: border-box; width: 100%; padding-inline: var(--overview-padding); padding-top: var(--page-top-back); }
+.page-title { margin: 0; font-size: var(--text-display); line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.overview-title h1 { font-weight: 690; min-width: 0; }
+.overview-title h1 svg { flex: none; width: 22px; height: 22px; color: var(--hidden); stroke-width: 1.3; }
+.overview-title h1 bdi { min-width: 0; }
+.overview-title h1:focus { outline: none; }
+.trail { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 4px; font-size: var(--text-s); color: var(--muted); }
+.trail .separator { flex: none; }
+.trail bdi { min-width: 0; }
+.raster { box-sizing: border-box; width: 100%; padding-inline: var(--overview-padding); margin-bottom: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, 1fr); align-content: start; gap: 14px; padding-bottom: 28px; }
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+}
+
+/* Zeile unter dem Namen (sessions/WorktreeMeta.vue .meta), neu mit allen Faktenwörtern */
+.state-line { margin: 0 0 14px; color: var(--muted); font-size: var(--text-m); overflow-wrap: anywhere; }
+.state-line .separator { margin-inline: 6px; }
+.state-line .state { color: var(--text); font-weight: 600; }
+.state-line .state.missing { color: var(--red); }
+.state-line .number { color: var(--hidden); font-family: var(--mono); }
+.state-line .mono { font-family: var(--mono); font-size: var(--text-s); }
+
+/* Neu: Block „Zustand und Schritt“. Links der eine Schritt (.primary, gesperrt per aria-disabled mit Wort),
+   daneben leise die Werkzeuge in Knopfgröße wie die Knöpfe der Kopfzeile (SessionHeader.vue .actions .button).
+   Die Linie darunter wie unter den Zählern (StatusCounts.vue .counts). */
+.step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 22px; padding: 0 0 17px; border-bottom: 1px solid var(--line); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-inline-start: -7px; }
+.step-row .primary + .tools { margin-inline-start: 0; }
+.tools .button { min-height: 29px; padding: 3px 7px; font-size: var(--text-s); }
+.tools .gap { width: 10px; }
+
+/* Abschnitte unter dem Block (sessions/worktree-details.css, WorktreeListSection.vue) */
+.worktree-details { display: grid; gap: 22px; box-sizing: border-box; width: 100%; padding: 0 var(--overview-padding) 28px; color: var(--text); }
+/* Neu: Ohne feste Spur schiebt ein sehr langer Betreff (nowrap) Autor, Zeit und Zeilenzahlen aus dem Bild (#stress). */
+.worktree-details { grid-template-columns: minmax(0, 1fr); }
+.worktree-details h2, .worktree-ended h2 { margin: 0 0 6px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.worktree-details h2 .count, .worktree-ended h2 .count { margin-inline-start: 8px; color: var(--hidden); font-weight: 400; }
+.worktree-details ul { margin: 0; padding: 0; list-style: none; }
+.worktree-details .empty { margin: 0; padding: 0 8px; color: var(--hidden); font-size: var(--text-m); }
+.worktree-details .more { margin: 2px 0 0; padding: 2px 8px; color: var(--hidden); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-s); }
+.worktree-details button.more { cursor: pointer; }
+.worktree-details button.more:hover { color: var(--text); background: var(--hover); }
+
+/* Commits (sessions/WorktreeCommitList.vue) */
+.commit-row { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 0 8px; font-size: var(--text-m); }
+.commit-row .hash { flex: none; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.commit-row .subject { flex: 1; min-width: 0; white-space: nowrap; }
+.commit-row .author { flex: 0 1 auto; max-width: 30%; color: var(--muted); white-space: nowrap; }
+.commit-row .when { flex: none; color: var(--hidden); font-size: var(--text-s); }
+/* Neu (Q55): Commit zum Aufklappen; Pfeil wie .section-toggle, Fläche wie .file-row.openable. */
+.commit-toggle { width: 100%; padding: 0 8px 0 2px; gap: 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer; }
+.commit-toggle:hover { background: var(--hover); }
+.commit-toggle .chev { flex: none; width: 12px; height: 12px; color: var(--hidden); transition: transform 120ms ease; }
+.commit-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.commit-body { margin: 2px 0 10px 22px; padding-left: 12px; border-left: 1px solid var(--line); }
+.commit-message { margin: 4px 0 8px 8px; color: var(--muted); font: var(--text-s)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.commit-files { margin: 0; padding: 0; list-style: none; }
+
+/* Dateien (sessions/WorktreeFileRow.vue) */
+.file-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; padding: 0 8px; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; }
+.file-row.openable { cursor: pointer; }
+.file-row.openable:hover { color: var(--text); background: var(--hover); }
+.file-row .path { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--text-s); white-space: nowrap; }
+.file-row .word, .file-row .staging, .file-row .lines { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.file-row .lines { font-family: var(--mono); }
+.file-row .added { color: var(--green); }
+.file-row .deleted { color: var(--red); }
+.file-row .rename-arrow { margin: 0 0.35em; }
+/* Neu (Q53): Zeile öffnet die Datei, Knopf am Ende des Namens den Diff. Knopf ohne Rahmen wie .worktree-item .more. */
+.file-line { gap: 4px; }
+.file-line .file-name { flex: 0 1 auto; min-width: 0; padding: 0; color: inherit; background: none; border: 0; font-family: var(--mono); font-size: var(--text-s); text-align: left; cursor: pointer; }
+.file-line .path { flex: 0 1 auto; }
+/* Neu (Q56): gelöschte Datei durchgestrichen, das Wort „gelöscht“ bleibt daneben. */
+.file-line.gone .path { text-decoration: line-through; color: var(--hidden); }
+.file-line .gap { flex: 1; }
+.file-line .word { margin-inline-start: 6px; }
+.diff-button { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--hidden); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.diff-button:hover, .diff-button:focus-visible { color: var(--text); background: var(--line); }
+.diff-button .ui-icon { width: 14px; height: 14px; }
+/* Eingabefelder, wörtlich aus styles/fields.css. */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+:where(input, select, textarea)::placeholder { color: var(--muted); }
+/* Rahmen des Suchfelds aus styles/components.css (.search-field); Breite wie im Board (workflow/BoardFilters.vue). */
+.search-field { position: relative; display: flex; min-width: 0; }
+.file-search { max-width: 300px; margin: 2px 0 8px 8px; }
+.file-search .search { width: 100%; min-width: 0; }
+.file-preview .ln .no + .no { display: none; }
+
+/* Neu: Abschnitte zum Auf- und Zuklappen. Knopf, Pfeil und Drehung aus workflow/BacklogSection.vue (.section-toggle,
+   .chev), in der Größe der Überschriften aus worktree-details.css. */
+.section-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: -6px; padding: 2px 8px 2px 4px; font: inherit; color: inherit; background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.section-toggle:hover { color: var(--text); background: var(--hover); }
+.section-toggle .chev { width: 14px; height: 14px; color: var(--muted); transition: transform 120ms ease; }
+.section-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.section-toggle:hover .chev { color: var(--text); }
+.section-toggle .count { margin-inline-start: 2px; color: var(--hidden); font-weight: 400; }
+.worktree-details section > h2, .worktree-ended > h2 { margin-bottom: 4px; }
+.worktree-details { gap: 14px; }
+.worktree-ended { padding-top: 14px; }
+.worktree-ended ul[hidden], .worktree-details [hidden] { display: none; }
+/* Noch keine Sessions: eine Spalte, die Karte nur so hoch wie nötig (SessionOverview.vue .raster.empty). */
+.raster.empty { grid-template-columns: minmax(0, 428px); grid-auto-rows: auto; }
+
+/* Beendet (sessions/WorktreeEnded.vue) */
+.worktree-ended { box-sizing: border-box; width: 100%; padding: 0 var(--overview-padding) 36px; }
+.worktree-ended ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.worktree-ended .session-row { display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; padding: 0 8px; color: var(--hidden); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; white-space: nowrap; cursor: pointer; }
+.worktree-ended .session-row:hover { color: var(--text); background: var(--hover); }
+.worktree-ended .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-ended .status-dot { background: var(--hidden); }
+
+
+/* Karte „Neue Session“ (styles/components.css .new-card, sessions/NewSessionCard.vue) */
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-card:has(.new-session:not(:disabled)):hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-card .new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-card .new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-card .new-session:focus-visible { outline: 0; }
+.new-card .new-session:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.new-card .new-session:disabled { color: var(--muted); cursor: default; }
+.new-card .new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.quick-choices { max-width: 100%; overflow: hidden; color: var(--muted); font: 400 var(--text-s) var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+/* Aus sessions/NewSessionCard.vue (scoped): Abstand der Knopfzeile zum Rand, auch auf schmalen Kacheln. */
+.new-card { gap: 7px; padding-bottom: 16px; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -2px; padding-inline: 12px; }
+.new-options { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+@container (max-width: 560px) { .new-card { min-height: 116px; } }
+
+/* Kachel (styles/components.css .tile, sessions/SessionTile.vue, sessions/TileFacts.vue) */
+.tile { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.tile:hover { border-color: var(--status-color, var(--line-hover)); }
+.tile:has(> .heading .open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tile > .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.tile > .heading > .title { min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; }
+.tile .open-session { display: block; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; }
+.tile .open-session span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile > .live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
+.tile > .tile-meta { display: flex; flex-shrink: 0; height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.session.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session.status-running { --frame: var(--frame-blue); }
+.session.status-free { --frame: var(--frame-green); }
+.tile .facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-s); }
+.tile .facts .status-word { display: inline-flex; gap: 5px; align-items: center; color: var(--status-color); font-weight: 600; }
+.tile .facts .status-word::before { display: inline-block; width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.tile .facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile .facts .model { max-width: 100%; text-align: right; }
+.tile .facts .model:not(:empty) + time::before { margin-inline-end: 8px; content: '·'; }
+.tile .message { flex-shrink: 0; min-height: 1lh; margin: 0; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.tile.status-needs-you .message { -webkit-line-clamp: 2; }
+.tile .location { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin: 0; }
+.tile .location svg { width: 13px; height: 13px; }
+.tile .subagents { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .ticket { margin-left: auto; font-family: var(--mono); white-space: nowrap; }
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+
+/* Neu: Diff einer Datei als Ansicht in voller Größe. Kopfzeile wie die Vorschau einer Datei (styles/components.css
+   .preview-bar, .preview-name; preview/FilePreviewBar.vue .back, .file-label, .path-line, .preview-actions). */
+.diff-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.preview-bar { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; min-height: 62px; box-sizing: border-box; padding: 9px 15px; white-space: nowrap; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.preview-name { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; }
+.preview-bar .back { flex-shrink: 0; min-height: 29px; padding: 4px 7px; font-size: var(--text-s); }
+.preview-bar .back bdi { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.file-label { flex: 1 1 125px; min-width: 0; }
+.file-label .preview-name bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--text-m); }
+.file-label .preview-name .ui-icon { color: var(--file-folder); }
+.file-label .rename-arrow { margin: 0 0.35em; color: var(--muted); }
+.path-line { display: flex; gap: 6px; min-width: 0; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; overflow: hidden; }
+.path-line .word { color: var(--text); font-weight: 600; }
+.path-line .mono { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.path-line .added, .diff-lines .added { color: var(--green); }
+.path-line .deleted, .diff-lines .deleted { color: var(--red); }
+.preview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.preview-actions .button { min-height: 29px; padding: 4px 7px; font-size: var(--text-s); }
+/* Neu: der Diff, gesetzt wie der Quelltext mit Zeilennummern (preview/FilePreviewCode.vue .gutter, .code): Mono 13 px,
+   Nummern in hidden. Zwei Nummernspalten (alt, neu) und das Zeichen +/−. Zeilen mit leiser Tönung: rot aus --red-bg,
+   grün als gleich leiser Ton daneben (--green-bg, neu, offen für DESIGN.md). Kopf eines Abschnitts muted. */
+.diff-body { flex: 1; min-height: 0; overflow: auto; background: var(--base); }
+.diff { display: table; min-width: 100%; margin: 0; padding: 10px 0 24px; border-collapse: collapse; font: var(--text-m)/1.6 var(--mono); }
+.diff .ln { display: table-row; }
+.diff .ln > span { display: table-cell; white-space: pre; }
+.diff .no { width: 1%; padding: 0 8px 0 12px; color: var(--hidden); text-align: right; user-select: none; }
+.diff .no + .no { padding-left: 4px; }
+.diff .sign { width: 1%; padding: 0 8px 0 6px; color: var(--muted); user-select: none; }
+.diff .text { padding-right: 24px; color: var(--text); }
+.diff .ln.add { background: var(--green-bg); }
+.diff .ln.del { background: var(--red-bg); }
+.diff .ln.hunk > span { color: var(--hidden); }
+.diff .ln.hunk .text { padding-top: 8px; padding-bottom: 4px; }
+.diff .ln.ctx .text { color: var(--muted); }
+.diff-empty { margin: 0; padding: 24px 15px; color: var(--muted); }
+@container (max-width: 560px) { .path-line .compare { display: none; } }
+
+/* Dialoge (styles/dialogs.css), Vorlagenauswahl angedeutet wie im Clickdummy prototype/worktrees */
+.modal-dialog { max-height: calc(100vh - 32px); box-sizing: border-box; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.modal-dialog .dialog-heading, .modal-dialog .actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; padding: 12px 16px; }
+.modal-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.modal-dialog .actions { flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); }
+.modal-dialog .dialog-heading h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.modal-dialog .dialog-heading .subtitle { margin: 4px 0 0; color: var(--muted); font-size: var(--text-s); }
+.modal-dialog .dialog-heading .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.question-dialog .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog .facts dt { color: var(--muted); }
+.question-dialog .facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.question-dialog .facts .mono { font-family: var(--mono); }
+.question-dialog .facts ul { margin: 0; padding: 0; list-style: none; }
+.fields { display: flex; flex-direction: column; gap: 11px; padding: 14px 16px; }
+.dfield { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield textarea { width: 100%; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 26px; padding: 2px 8px; font-size: var(--text-s); }
+.proto-panel .segmented > button { font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+}
+@media (forced-colors: active) {
+  .status-dot, .tile .facts .status-word::before { forced-color-adjust: none; border: 1px solid CanvasText; }
+  .side-row.current { outline: 1px solid Highlight; outline-offset: -1px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/ui/AppIcon.vue; i-next neu (Pfeil des Schritts im Reiter) -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-diff" viewBox="0 0 20 20"><path d="M10 3.5v6M7 6.5h6M7 14h6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5l3.5 3.5v11.5H5zM11.5 2.5V6H15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+<div id="live" class="visually-hidden" aria-live="polite"></div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Worktree-Ansicht</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Worktrees, Sessions, Commits und Dateien erfunden; Features aus diesem Repo. Nichts wird gespeichert. Der Hauptordner steht auf main.</p>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-stress"> Viele (lange Namen und Listen)</label>
+    </div>
+    <h2>Springen</h2>
+    <div class="proto-row" id="jumps"></div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was der Hauptprozess täte</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<dialog id="dialog" class="modal-dialog"></dialog>
+
+<script>
+'use strict'
+
+/* ---------- Daten (erfunden; Features aus diesem Repo) ---------- */
+
+const MAIN_BRANCH = 'main'
+const FEATURES = {
+  'worktree-management': 'Worktree Management',
+  terminal: 'Terminal',
+  'codebase-quality': 'Codebase Quality',
+  'workflow-board': 'Workflow-Board',
+  sessions: 'Sessions',
+  dateien: 'Dateien',
+  kosten: 'Kosten',
+  'app-rahmen': 'App-Rahmen',
+}
+const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
+const URGENCY = { 'needs-you': 0, running: 1, free: 2, ended: 3 }
+
+const T = (feature, number, slug) => ({ feature, number, slug })
+function mk(id, name, o) {
+  const w = { id, name, owner: null, ticket: null, base: MAIN_BRANCH, ahead: 0, behind: 0, dirty: 0, merged: null, missing: null, unprepared: false, commits: 0, files: 0, ignored: [], ...o }
+  w.branch = w.owner ? `minimap/${w.owner.feature}/${w.owner.slug || 'feature'}` : `minimap/${name}`
+  return w
+}
+
+/* Neueste zuerst; die zusammengeführten stehen im Reiter unten. */
+function baseWorktrees() {
+  return [
+    mk('running', 'worktree-management-04', { owner: T('worktree-management', '04', '04-worktree-anlegen-und-session-starten'), ticket: 'open', ahead: 3, commits: 3, files: 6 }),
+    mk('needs-you', 'codebase-quality', { owner: T('codebase-quality', null, null), ahead: 1, behind: 4, commits: 1, files: 3 }),
+    mk('open-changes', 'sessions-44', { owner: T('sessions', '44', '44-session-liste-gezielt-aktualisieren'), ticket: 'open', ahead: 5, dirty: 3, commits: 5, files: 9 }),
+    mk('done', 'app-rahmen-36', { owner: T('app-rahmen', '36', '36-felder'), ticket: 'done', ahead: 3, behind: 2, commits: 3, files: 7, ignored: ['.env'] }),
+    mk('review', 'workflow-board-32', { owner: T('workflow-board', '32', '32-phase-im-startdialog'), ticket: 'review', ahead: 4, commits: 4, files: 5 }),
+    mk('clean', 'session-7f3a', {}),
+    mk('unprepared', 'app-rahmen-43', { owner: T('app-rahmen', '43', '43-anordnung-parken'), ticket: 'open', unprepared: true }),
+    mk('missing', 'workflow-board-09', { owner: T('workflow-board', '09', '09-integrierte-abloeufe-pruefen'), ticket: 'open', missing: 'yes', ahead: 2, commits: 2, files: 2 }),
+    mk('missing-locked', 'session-c01e', { missing: 'locked' }),
+    mk('merged', 'terminal-35', { owner: T('terminal', '35', '35-neues-feld-statt-ersetzen'), ticket: 'done', merged: 'yes', ignored: ['.env', '.env.local'] }),
+    mk('blocked-cleanup', 'dateien-12', { owner: T('dateien', '12', '12-vorschau-grosser-markdown-dateien'), ticket: 'done', merged: 'yes', ignored: ['.env'] }),
+    mk('squash', 'kosten-01', { owner: T('kosten', '01', '01-quellen-fuer-verbrauch-klaeren'), ticket: 'done', merged: 'squash', ahead: 2, commits: 2, files: 4 }),
+    mk('merged-elsewhere', 'terminal-28', { owner: T('terminal', '28', '28-shell-clickdummy'), ticket: 'done', merged: 'yes', base: 'feature/terminal-felder' }),
+  ]
+}
+
+/* Zwei Worktrees mehr mit sehr langen Namen, langen Listen und vielen Sessions. */
+function stressWorktrees() {
+  const list = baseWorktrees()
+  list.unshift(
+    mk('long', 'dateien-19-vorschau-fuer-sehr-grosse-markdown-dateien-mit-vielen-bildern-und-tabellen', { owner: T('dateien', '19', '19-vorschau-fuer-sehr-grosse-markdown-dateien-mit-vielen-bildern-und-tabellen'), ticket: 'done', ahead: 34, behind: 12, commits: 34, files: 57 }),
+    mk('long-dirty', 'session-9b2d-ein-sehr-langer-name-ohne-besitzer-zum-pruefen-der-breite', { ahead: 21, dirty: 26, commits: 21, files: 23 }),
+  )
+  return list
+}
+
+const SCREENS = {
+  running: ['<span class="dim">● Bash(npm test -- branch-names)</span>', '  ⎿ 14 passed', '<span class="dim">● Update(src/shared/worktree/branch-name.ts)</span>', '  ⎿ Updated with 6 additions', '✻ Schreibe Tests für die Basis …'],
+  needs: ['<span class="dim">● Bash(npm run quality:change)</span>', '', 'Darf ich diesen Befehl ausführen?', '  1. Ja', '  2. Ja, und nicht mehr fragen', '  3. Nein'],
+  free: ['<span class="dim">● Update(src/renderer/src/stores/sessions.ts)</span>', '  ⎿ Updated with 12 additions', '', 'Fertig. Die Liste wird nur noch gezielt aktualisiert.', '<span class="dim">></span> '],
+}
+
+function ses(id, wt, title, status, o = {}) {
+  return { id, wt, title, status, model: 'Opus 5.5', time: 'vor 1 Std.', message: '', screen: status === 'needs-you' ? 'needs' : status === 'free' ? 'free' : 'running', origin: 'App', ...o }
+}
+function baseSessions() {
+  return [
+    ses('m1', 'main', 'Spec Worktrees schärfen', 'free', { time: 'vor 12 Min.', message: 'Fertig. Die Spec ist aktualisiert.' }),
+    ses('m2', 'main', 'Board aufräumen', 'ended', { time: 'gestern' }),
+    ses('m3', 'main', 'Release 0.42 vorbereiten', 'ended', { time: 'vor 3 Tagen' }),
+    ses('r1', 'running', 'Worktree anlegen', 'running', { time: 'vor 2 Min.', message: 'Schreibe Tests für die Basis …', subagents: '2 Subagents · 1 läuft', ticket: 'worktree-management #04' }),
+    ses('r2', 'running', 'Review: Worktree anlegen', 'free', { time: 'vor 20 Min.', message: 'Zwei Befunde, beide behoben.', ticket: 'worktree-management #04' }),
+    ses('r3', 'running', 'Erste Runde', 'ended', { time: 'gestern' }),
+    ses('n1', 'needs-you', 'Fallow-Befunde abbauen', 'needs-you', { time: 'vor 5 Min.', message: 'Darf ich npm run quality:change ausführen?', origin: 'CLI · Hintergrund', subagents: '1 Subagent' }),
+    ses('n2', 'needs-you', 'Import-Zyklen finden', 'ended', { time: 'gestern' }),
+    ses('o1', 'open-changes', 'Liste gezielt aktualisieren', 'free', { time: 'vor 40 Min.', message: 'Fertig. Die Liste wird nur noch gezielt aktualisiert.', ticket: 'sessions #44' }),
+    ses('d1', 'done', 'Felder umsetzen', 'ended', { time: 'vor 2 Std.' }),
+    ses('d2', 'done', 'Review: Felder', 'ended', { time: 'vor 1 Std.' }),
+    ses('v1', 'review', 'Phase im Startdialog', 'ended', { time: 'vor 30 Min.', origin: 'CLI · Hintergrund' }),
+    ses('c1', 'clean', 'Ausprobieren', 'ended', { time: 'vor 2 Tagen' }),
+    ses('x1', 'missing', 'Abläufe durchspielen', 'ended', { time: 'vor 3 Tagen' }),
+    ses('t1', 'merged', 'Neues Feld darunter', 'ended', { time: 'gestern' }),
+    ses('t2', 'merged', 'Review: Neues Feld', 'ended', { time: 'gestern' }),
+    ses('b1', 'blocked-cleanup', 'Vorschau nachprüfen', 'running', { time: 'vor 1 Min.', message: 'Prüfe die Vorschau mit 40 Bildern …', ticket: 'dateien #12' }),
+    ses('b2', 'blocked-cleanup', 'Vorschau umsetzen', 'ended', { time: 'gestern' }),
+    ses('k1', 'squash', 'Quellen klären', 'ended', { time: 'vor 4 Tagen' }),
+    ses('e1', 'merged-elsewhere', 'Shell-Clickdummy', 'ended', { time: 'vor 5 Tagen' }),
+  ]
+}
+function stressSessions() {
+  const list = baseSessions()
+  list.push(
+    ses('l1', 'long', 'Bilder in der Vorschau nachladen, ohne dass die Ansicht springt oder neu rendert', 'needs-you', { time: 'vor 3 Min.', message: 'Soll ich die 412 Bilder vorab verkleinern oder beim Scrollen nachladen?', ticket: 'dateien #19' }),
+    ses('l2', 'long', 'Tabellen mit 2000 Zeilen', 'running', { time: 'vor 1 Min.', message: 'Messe die Renderzeit …' }),
+    ses('l3', 'long', 'Review: Vorschau großer Dateien', 'running', { time: 'vor 6 Min.', message: 'Lese die Änderungen …' }),
+    ses('l4', 'long', 'Doku', 'free', { time: 'vor 1 Std.', message: 'Fertig.' }),
+    ...[1, 2, 3, 4, 5].map((k) => ses('le' + k, 'long', `Runde ${k}`, 'ended', { time: 'vor 2 Tagen' })),
+    ses('ld1', 'long-dirty', 'Breite prüfen', 'running', { time: 'vor 4 Min.', message: 'Prüfe 700 px …' }),
+  )
+  return list
+}
+
+const SUBJECTS = ['Port für den Zustand einführen', 'Tests für die Basis ergänzen', 'Wörter in den Katalog', 'Liste gekürzt auf zehn Einträge', 'Fehlerfall ohne Git abdecken', 'Kopfzeile neu geordnet', 'Lint-Befund behoben', 'Schritt aus dem Zustand ableiten', 'Spec und Ticket nachgezogen', 'Vorschau für sehr große Markdown-Dateien mit Bildern und Tabellen schrittweise laden']
+const WHEN = ['vor 12 Min.', 'vor 1 Std.', 'vor 3 Std.', 'gestern', 'vor 2 Tagen', 'vor 4 Tagen']
+const PATHS = ['src/shared/git/worktrees.ts', 'src/renderer/src/components/sessions/WorktreeStep.vue', 'src/shared/i18n/de/environment.ts', 'src/shared/i18n/en/legacy-worktree-words.ts', 'tests/unit/shared/git/worktrees.test.ts', 'src/main/ports/git.ts', 'docs/brand/minimap-worktree.png', '.scratch/worktree-management/issues/24-ticket-erledigt.md', 'docs/architecture.md', 'src/renderer/src/components/files/preview/markdown/very-large-document-renderer-with-images.ts']
+const WORDS = ['geändert', 'neu', 'geändert', 'gelöscht', 'geändert', 'umbenannt']
+
+function hashOf(seed, i) { let h = 2166136261; for (const c of seed + ':' + i) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(16).padStart(8, '0').slice(0, 7) }
+function commitsOf(w) {
+  const prefix = w.owner ? `${w.owner.feature}${w.owner.number ? '/' + w.owner.number : ''}` : w.name
+  /* Q55: Nachricht und betroffene Dateien je Commit, erfunden aus den Dateien des Branches. */
+  const files = filesOf(w)
+  return Array.from({ length: w.commits }, (_, i) => ({
+    hash: hashOf(w.id, i), subject: `${prefix}: ${SUBJECTS[i % SUBJECTS.length]}`, author: i % 3 ? 'Claude' : 'Kim Weber', when: WHEN[Math.min(WHEN.length - 1, Math.floor(i / 3))],
+    body: BODIES[i % BODIES.length],
+    files: files.length ? Array.from({ length: Math.min(files.length, 1 + (i % 4)) }, (_, k) => files[(i * 2 + k) % files.length]) : [],
+  }))
+}
+const BODIES = [
+  ['Der Zustand kommt jetzt über einen eigenen Port, damit die Ansicht ihn ohne Git-Aufruf im Renderer bekommt.', '', 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'],
+  [],
+  ['Deckt „n Commits zurück“ und eine Basis ohne Commits ab.', '', '- worktrees.test.ts: zwei neue Fälle', '- Aufzeichnung in fixtures/git/worktree.json ergänzt'],
+  ['Neue Wörter: „Ticket offen“, „Ticket in Prüfung“, „Basis von n Worktrees“.'],
+]
+function filesOf(w) {
+  return Array.from({ length: w.files }, (_, i) => {
+    const word = WORDS[i % WORDS.length]
+    const base = PATHS[i % PATHS.length]
+    const path = i < PATHS.length ? base : base.replace(/(\.\w+)$/, `-${Math.floor(i / PATHS.length) + 1}$1`)
+    const f = { path, from: word === 'umbenannt' ? path.replace(/\/([^/]+)$/, '/old-$1') : null, word, added: word === 'gelöscht' ? 0 : (i * 7) % 60 + 1, deleted: word === 'neu' ? 0 : (i * 3) % 20 + (word === 'gelöscht' ? 6 : 0), binary: /\.png$/.test(path), src: 'c' }
+    /* #stress: eine lange Datei mit vielen Abschnitten. */
+    if (w.id === 'long' && i === 0) { f.added = 64; f.deleted = 31 }
+    return f
+  })
+}
+/* Offene Änderungen liegen an eigenen Pfaden, damit `&diff=<path>` eindeutig bleibt. */
+const UPATHS = ['src/renderer/src/components/sessions/WorktreeState.vue', 'src/shared/git/worktree-step.ts', 'tests/unit/shared/git/worktree-step.test.ts', 'src/shared/i18n/en/environment.ts', 'src/renderer/src/stores/worktree-details.ts']
+function uncommittedOf(n, seed) {
+  const words = ['geändert', 'nicht verfolgt', 'geändert']
+  return Array.from({ length: n }, (_, i) => {
+    const word = words[i % 3]
+    const base = i === 0 && seed === 'main' ? 'README.md' : UPATHS[i % UPATHS.length]
+    const path = i >= UPATHS.length ? base.replace(/(\.\w+)$/, `-${Math.floor(i / UPATHS.length) + 1}$1`) : base
+    return { path, from: null, word, staging: i === 0 ? 'vorgemerkt' : null, added: (i * 5) % 30 + 1, deleted: word === 'nicht verfolgt' ? 0 : (i * 2) % 9 + 1, binary: false, src: 'u' }
+  })
+}
+
+/* Erfundener Diff: deterministisch aus Pfad und Zahlen, Abschnitte je 8 Änderungen mit 3 Zeilen Kontext. */
+const CODE = {
+  ts: ['import { worktreeName } from \'./worktrees\'', 'export function stepOf(view: WorktreeView): Step | null {', '  if (view.state?.kind === \'missing\') return removeEntry(view)', '  const live = view.sessions.filter((one) => one.status !== \'ended\')', '  return live.length ? { id: \'clean-up\', held: heldWord(live) } : null', '}', 'const SHOWN_COMMITS = 10', '  for (const file of files) rows.push(fileRow(file, place))', '  if (!view.base) return undefined', '  return words.ahead(view.ahead) + \' · \' + words.behind(view.behind)', 'export type StepId = \'merge\' | \'clean-up\' | \'prepare\'', '  const ticket = ticketOf(view.owner, tickets)', '  // Nie „bereit“: keine Prüfung auf Konflikte oder CI.', '  return { kind: \'read\', details }'],
+  vue: ['<template>', '  <div class="step-row">', '    <button v-if="step" type="button" class="button primary" :aria-disabled="!!step.held">', '      {{ withHeld(step.label, step.held) }}', '    </button>', '  </div>', '</template>', '<script setup lang="ts">', 'const props = defineProps<{ worktree: WorktreeView }>()', 'const step = computed(() => stepOf(props.worktree))', '<\/script>', '.step-row {', '  border-bottom: 1px solid var(--line);', '}'],
+  md: ['# Worktree-Ansicht', '', '- Zustand in Faktenwörtern, nie „bereit“.', '- Genau ein Schritt oder sein Sperrgrund.', '- Werkzeuge eine Ebene tiefer.', '## Kriterien', '- [x] Schritt je Zustand', '- [ ] Sessions oben', 'Siehe `docs/architecture.md`.', ''],
+}
+function diffOf(f) {
+  if (f.binary) return null
+  const ext = /\.vue$/.test(f.path) ? 'vue' : /\.md$/.test(f.path) ? 'md' : 'ts'
+  const pool = CODE[ext]
+  let seed = 0
+  for (const c of f.path) seed = (seed * 31 + c.charCodeAt(0)) % 997
+  const line = (k) => pool[(seed + k) % pool.length]
+  const out = []
+  if (f.word === 'neu' || f.word === 'nicht verfolgt' || f.word === 'gelöscht') {
+    const add = f.word !== 'gelöscht'
+    const n = add ? f.added : f.deleted
+    out.push({ kind: 'hunk', text: add ? `@@ -0,0 +1,${n} @@` : `@@ -1,${n} +0,0 @@` })
+    for (let k = 0; k < n; k++) out.push({ kind: add ? 'add' : 'del', a: add ? '' : k + 1, b: add ? k + 1 : '', text: pool[k % pool.length] })
+    return out
+  }
+  let added = f.added
+  let deleted = f.deleted
+  let a = 8 + (seed % 20)
+  let b = a
+  let k = 0
+  while (added > 0 || deleted > 0) {
+    const del = Math.min(deleted, 3 + (k % 3))
+    const add = Math.min(added, 4 + (k % 4))
+    out.push({ kind: 'hunk', text: `@@ -${a},${del + 6} +${b},${add + 6} @@ ${line(k + 1).trim().slice(0, 40)}` })
+    for (let c = 0; c < 3; c++) out.push({ kind: 'ctx', a: a++, b: b++, text: line(k * 7 + c) })
+    for (let c = 0; c < del; c++) out.push({ kind: 'del', a: a++, b: '', text: line(k * 5 + c + 3) })
+    for (let c = 0; c < add; c++) out.push({ kind: 'add', a: '', b: b++, text: line(k * 3 + c + 6) })
+    for (let c = 0; c < 3; c++) out.push({ kind: 'ctx', a: a++, b: b++, text: line(k * 7 + c + 4) })
+    deleted -= del
+    added -= add
+    const gap = 14 + ((seed + k * 13) % 40)
+    a += gap
+    b += gap + add - del
+    k++
+  }
+  return out
+}
+
+/* ---------- Zustand: alles in einem Objekt ---------- */
+
+const S = {}
+function resetState(keep) {
+  const opts = keep ? { stress: S.stress } : { stress: false }
+  Object.assign(S, opts, {
+    tab: 'worktrees',
+    selected: opts.stress ? 'long' : 'done',
+    worktrees: opts.stress ? stressWorktrees() : baseWorktrees(),
+    sessions: opts.stress ? stressSessions() : baseSessions(),
+    mainDirty: 2,
+    expanded: {},
+    diff: null,
+    mode: 'diff',
+    diffCommit: null,
+    openCommits: {},
+    filter: {},
+    menu: null,
+    dialog: null,
+    log: [],
+    next: 1,
+  })
+}
+
+/* ---------- Helfer ---------- */
+
+const $ = (sel) => document.querySelector(sel)
+function esc(text) { return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) }
+function icon(name, cls = 'ui-icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>` }
+function wtById(id) { return S.worktrees.find((w) => w.id === id) }
+function sessionsIn(id) { return S.sessions.filter((s) => s.wt === id).sort((a, b) => URGENCY[a.status] - URGENCY[b.status]) }
+function liveIn(id) { return S.sessions.filter((s) => s.wt === id && s.status !== 'ended') }
+function plural(n, one, many) { return n === 1 ? one : many }
+function worktreePath(w) { return `../Minimap.worktrees/${w.name}` }
+function log(file, text) { S.log.unshift({ file, text }); renderLog() }
+/* Auf- und zugeklappte Abschnitte, gemerkt in localStorage; „n beendet“ ist zu Beginn zu.
+   Leere Abschnitte (0) sind immer zu (Q51); aufgeklappt bleiben sie nur bis zum nächsten Worktree, nicht gemerkt. */
+const SECTIONS_KEY = 'minimap-clickdummy-worktree-ansicht-sections'
+const emptyOpen = {}
+/* Der Stand lebt im Speicher; localStorage merkt ihn nur. Ohne localStorage (manche Browser sperren es bei file://) klappt es trotzdem. */
+let sectionState = {}
+try { sectionState = JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') || {} } catch { sectionState = {} }
+function sectionOpen(key, count) {
+  if (count === 0) return !!emptyOpen[key]
+  if (typeof sectionState[key] === 'boolean') return sectionState[key]
+  return key !== 'ended'
+}
+function toggleSection(key, count) {
+  if (count === 0) { emptyOpen[key] = !emptyOpen[key]; return }
+  sectionState[key] = !sectionOpen(key, count)
+  try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(sectionState)) } catch {}
+}
+function announce(text) { $('#live').textContent = ''; setTimeout(() => { $('#live').textContent = text }, 30) }
+
+/* Die Faktenwörter eines Worktrees, in fester Reihenfolge: Fortschritt, offene Änderungen, Ticket, Abstand zur Basis,
+   Vorbereitung. Nie „bereit“. Dieselbe Funktion für Ansicht, Reiter, Menü und zugänglichen Namen. */
+function facts(w) {
+  const out = []
+  if (w.missing) {
+    out.push({ text: 'fehlt', missing: true })
+    if (w.missing === 'locked') out.push({ text: 'fremd gesperrt' })
+    return out
+  }
+  if (w.merged === 'squash') out.push({ text: 'zusammengeführt (Squash)' })
+  else if (w.merged && w.base !== MAIN_BRANCH) out.push({ text: `zusammengeführt in ${w.base}` }, { text: `Hauptordner auf ${MAIN_BRANCH}` })
+  else if (w.merged) out.push({ text: 'zusammengeführt' })
+  else {
+    if (w.ahead) out.push({ text: plural(w.ahead, '1 Commit voraus', `${w.ahead} Commits voraus`) })
+    if (w.dirty) out.push({ text: 'offene Änderungen' })
+    if (!w.ahead && !w.dirty) out.push({ text: 'sauber' })
+    if (w.ticket) out.push({ text: { open: 'Ticket offen', review: 'Ticket in Prüfung', done: 'Ticket erledigt' }[w.ticket] })
+    if (w.behind) out.push({ text: plural(w.behind, '1 Commit zurück', `${w.behind} Commits zurück`) })
+  }
+  if (w.unprepared) out.push({ text: 'nicht vorbereitet' })
+  return out
+}
+function factsText(w) { return facts(w).map((f) => f.text).join(' · ') }
+function factsHtml(w, sep = 'separator') { return facts(w).map((f) => `<span class="state${f.missing ? ' missing' : ''}">${esc(f.text)}</span>`).join(`<span class="${sep}" aria-hidden="true">·</span>`) }
+
+/* Wie shared/git/worktree-holds.ts: Aufräumen und Entfernen sperren arbeitende Sessions und solche, die dich brauchen;
+   freie beendet Minimap nach der Rückfrage. „Vorbereiten“ sperrt jede lebende Session (`all`). */
+function heldBy(w, all = false) {
+  const n = liveIn(w.id).filter((s) => all || s.status !== 'free').length
+  return n ? plural(n, '1 Session läuft', `${n} Sessions laufen`) : null
+}
+
+/* Der eine Schritt je Zustand (Tabelle der IA plus „Ticket in Prüfung“), oder null. */
+function step(w) {
+  if (w.missing) return w.missing === 'locked' ? null : { id: 'remove-entry', label: 'Eintrag entfernen …' }
+  if (w.unprepared) return { id: 'prepare', label: 'Vorbereiten', held: heldBy(w, true) }
+  if (w.merged && w.base === MAIN_BRANCH) return { id: 'clean-up', label: 'Aufräumen', held: heldBy(w) }
+  if (w.merged) return { id: 'remove-worktree', label: 'Worktree entfernen …', held: heldBy(w) }
+  if (w.dirty) return null
+  if (w.ahead && (w.ticket === 'done' || w.ticket === 'review')) return { id: 'merge', label: 'Zusammenführen …' }
+  return null
+}
+/* Die übrigen Lebenszyklus-Aktionen, eine Ebene tiefer. */
+function lowerActions(w) {
+  const s = step(w)
+  const out = []
+  if (w.missing || w.merged) return out
+  if (w.ahead && s?.id !== 'merge') out.push({ id: 'merge', label: 'Zusammenführen …' })
+  if (!w.dirty) out.push({ id: 'remove-worktree', label: 'Worktree entfernen …', held: heldBy(w), danger: true })
+  return out
+}
+function withHeld(a) { return a.held ? `${a.label} · ${a.held}` : a.label }
+
+function ownerHtml(w) {
+  if (!w.owner) return 'ohne Besitzer'
+  return `${esc(FEATURES[w.owner.feature] || w.owner.feature)}${w.owner.number ? ` <span class="number">#${esc(w.owner.number)}</span>` : ''}`
+}
+function ownerText(w) { return w.owner ? `${FEATURES[w.owner.feature] || w.owner.feature}${w.owner.number ? ' #' + w.owner.number : ''}` : 'ohne Besitzer' }
+
+/* ---------- Seitenleiste ---------- */
+
+function renderSidebar() {
+  const tabs = [['sessions', 'Sessions'], ['explorer', 'Explorer'], ['worktrees', 'Worktrees']]
+  const head = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${S.tab === id}" tabindex="${S.tab === id ? 0 : -1}" data-tab="${id}">${label}</button>`).join('')}</div></div>`
+  let body = ''
+  if (S.tab === 'sessions') body = sidebarSessions()
+  if (S.tab === 'explorer') body = sidebarExplorer()
+  if (S.tab === 'worktrees') body = sidebarWorktrees()
+  const keep = $('#wt-scroller')?.scrollTop || 0
+  $('#sidebar').innerHTML = head + `<div class="tab-panel" role="tabpanel">${body}</div>`
+  if ($('#wt-scroller')) $('#wt-scroller').scrollTop = keep
+  document.querySelector('#wt-scroller .current')?.scrollIntoView({ block: 'nearest' })
+}
+
+function sidebarSessions() {
+  const live = S.sessions.filter((s) => s.status !== 'ended')
+  return `<div class="scroller"><ul class="tree">${live.map((s) => `<li><div class="row side-row status-${s.status}" style="--depth:0" data-open="${s.id}" aria-label="${esc(s.title)}, ${STATUS[s.status]}"><span class="status-dot"></span><span class="title">${esc(s.title)}</span></div></li>`).join('')}</ul></div>`
+}
+function sidebarExplorer() {
+  const files = ['.claude', '.scratch', 'docs', 'src', 'tests', 'AGENTS.md', 'GLOSSARY.md', 'package.json']
+  return `<div class="scroller"><ul class="tree">${files.map((f) => `<li><div class="row side-row">${icon(/\./.test(f.slice(1)) ? 'file' : 'folder', 'ui-icon small')}<span class="title">${esc(f)}</span></div></li>`).join('')}</ul></div>`
+}
+
+function itemLabel(w) {
+  const s = step(w)
+  return [w.name, factsText(w), ownerText(w), `${w.branch} ← ${w.base}`, s ? withHeld(s) : null].filter(Boolean).join(', ')
+}
+
+/* Im Reiter bricht die Zeile nur zwischen den Angaben um; der Punkt bleibt am Wort davor. */
+function stateWordsHtml(w) {
+  const parts = facts(w).map((f) => `<span class="state${f.missing ? ' missing' : ''}">${esc(f.text)}`)
+  parts.push(`<span class="owner">${ownerHtml(w)}`)
+  return parts.map((p, i) => p + (i < parts.length - 1 ? '<span class="sep" aria-hidden="true">·</span>' : '') + '</span>').join('')
+}
+
+function itemHtml(w, active) {
+  const ss = sessionsIn(w.id)
+  const shown = ss.slice(0, 2)
+  const rest = ss.length - shown.length
+  const s = step(w)
+  const current = S.selected === w.id
+  return `<li class="worktree-item side-row${current ? ' current' : ''}" tabindex="${active ? 0 : -1}" data-item="${w.id}" aria-label="${esc(itemLabel(w))}"${current ? ' aria-current="page"' : ''}>
+    <div class="head">${icon('branch', 'ui-icon small')}<bdi class="name truncate" title="${esc(w.name)}">${esc(w.name)}</bdi>
+      <button type="button" class="icon-button more" tabindex="-1" data-menu-for="${w.id}" aria-label="Aktionen für ${esc(w.name)}" aria-haspopup="menu">${icon('more')}</button></div>
+    <div class="line state-words">${stateWordsHtml(w)}</div>
+    <div class="line branch" title="${esc(w.branch)} ← ${esc(w.base)}"><bdi class="branch-name">${esc(w.branch)}</bdi><span class="base">← ${esc(w.base)}</span></div>
+    ${s ? `<div class="line step${s.held ? ' held' : ''}">${icon('next')}<span class="label">${esc(withHeld(s))}</span></div>` : ''}
+    ${shown.length ? `<ul class="sessions">${shown.map((x) => `<li><button type="button" class="session-row status-${x.status}" tabindex="-1" data-open="${x.id}" aria-label="${esc(x.title)}, ${STATUS[x.status]}"><span class="status-dot" aria-hidden="true"></span><span class="title">${esc(x.title)}</span></button></li>`).join('')}${rest > 0 ? `<li><button type="button" class="more-sessions" tabindex="-1" data-item="${w.id}" aria-label="${plural(rest, '1 weitere Session', `${rest} weitere Sessions`)}">+${rest}</button></li>` : ''}</ul>` : ''}
+  </li>`
+}
+
+function sidebarWorktrees() {
+  const n = S.worktrees.length
+  const known = S.selected === 'main' || S.worktrees.some((w) => w.id === S.selected)
+  const activeId = known ? S.selected : 'main'
+  const mainCount = sessionsIn('main').length
+  const main = `<ul class="main-list"><li class="main-row side-row${S.selected === 'main' ? ' current' : ''}" tabindex="${activeId === 'main' ? 0 : -1}" data-item="main" aria-label="Hauptordner, ${MAIN_BRANCH}, ${plural(mainCount, '1 Session', `${mainCount} Sessions`)}"${S.selected === 'main' ? ' aria-current="page"' : ''}>${icon('folder', 'ui-icon small')}<span class="main-name">Hauptordner</span><bdi class="main-branch">${MAIN_BRANCH}</bdi><span class="count" aria-hidden="true">${mainCount}</span></li></ul>`
+  const open = S.worktrees.filter((w) => !w.merged)
+  const merged = S.worktrees.filter((w) => w.merged)
+  const list = (items, labelled) => `<ul class="items"${labelled ? ` aria-labelledby="${labelled}"` : ' aria-label="Worktrees"'}>${items.map((w) => itemHtml(w, w.id === activeId)).join('')}</ul>`
+  return `<p class="wt-caption">${plural(n, '1 Worktree', `${n} Worktrees`)}</p>
+    <div class="scroller" id="wt-scroller">${main}${n ? '' : '<p class="panel-empty">Keine Worktrees</p>'}${list(open)}${merged.length ? `<h3 class="section" id="merged-head">Zusammengeführt (${merged.length})</h3>${list(merged, 'merged-head')}` : ''}</div>`
+}
+
+/* ---------- Arbeitsfläche ---------- */
+
+let shownView = null
+function renderWorkspace() {
+  const ws = $('#workspace')
+  const w = wtById(S.selected)
+  const keep = shownView === S.selected ? ws.querySelector('.overview')?.scrollTop || 0 : 0
+  const f = S.diff ? fileOf(S.diff) : null
+  if (S.diff && !f) S.diff = null
+  if (f) { ws.innerHTML = S.mode === 'file' ? previewHtml(f) : diffHtml(f); shownView = null; return }
+  ws.innerHTML = `<div class="overview">${w ? worktreeHtml(w) : mainHtml()}</div>`
+  ws.querySelector('.overview').scrollTop = keep
+  shownView = S.selected
+}
+
+function trail(name) {
+  return `<nav class="trail" aria-label="Rückweg"><button type="button" class="text-button" data-act="all-sessions">Alle Sessions</button><span class="separator" aria-hidden="true">›</span><bdi class="truncate">${esc(name)}</bdi></nav>`
+}
+
+function toolButton(a) {
+  return `<button type="button" class="button quiet" data-act="${a.id}"${a.held ? ' aria-disabled="true"' : ''}>${esc(withHeld(a))}</button>`
+}
+
+function worktreeHtml(w) {
+  const s = step(w)
+  const tools = []
+  if (!w.missing) tools.push({ id: 'explorer', label: 'Im Explorer öffnen' }, { id: 'terminal', label: 'Im Terminal öffnen' })
+  tools.push({ id: 'copy-path', label: 'Pfad kopieren' })
+  const lower = lowerActions(w)
+  const stepBtn = s ? `<button type="button" class="button primary" data-act="${s.id}"${s.held ? ' aria-disabled="true"' : ''}>${esc(withHeld(s))}</button>` : ''
+  const top = `<div class="raster-top">
+      ${trail(w.name)}
+      <div class="overview-title"><h1 class="page-title inline-content" tabindex="-1">${icon('branch')}<bdi class="truncate">${esc(w.name)}</bdi></h1></div>
+      <p class="state-line">${factsHtml(w)}<span class="separator" aria-hidden="true">·</span><span class="owner">${ownerHtml(w)}</span><span class="separator" aria-hidden="true">·</span><bdi class="mono">${esc(w.branch)}</bdi><span class="separator">←</span><bdi class="mono">${esc(w.base)}</bdi></p>
+      <div class="step-row">${stepBtn}<div class="tools" role="group" aria-label="Werkzeuge">${tools.map(toolButton).join('')}${lower.length ? '<span class="gap" aria-hidden="true"></span>' + lower.map(toolButton).join('') : ''}</div></div>
+    </div>`
+  const ss = sessionsIn(w.id)
+  const live = ss.filter((x) => x.status !== 'ended')
+  const ended = ss.filter((x) => x.status === 'ended')
+  const lists = []
+  if (w.commits || !w.missing) lists.push(listSection('commits', 'Commits', commitsOf(w), w.commits, 10, 'Keine Commits', commitRow))
+  if (w.files || !w.missing) lists.push(listSection('files', 'Geänderte Dateien', filesOf(w), w.files, 20, 'Keine Änderungen', fileRow))
+  if (!w.missing) lists.push(listSection('uncommitted', 'Offene Änderungen', uncommittedOf(w.dirty, w.id), w.dirty, 20, 'Keine Änderungen', fileRow))
+  return top
+    + sessionsHtml(live, !!w.missing)
+    + `<div class="worktree-details">${lists.join('')}</div>`
+    + endedHtml(ended)
+}
+
+function mainHtml() {
+  const bases = S.worktrees.filter((w) => w.base === MAIN_BRANCH).length
+  const ss = sessionsIn('main')
+  const live = ss.filter((x) => x.status !== 'ended')
+  const ended = ss.filter((x) => x.status === 'ended')
+  const tools = [{ id: 'explorer', label: 'Im Explorer öffnen' }, { id: 'terminal', label: 'Im Terminal öffnen' }, { id: 'copy-path', label: 'Pfad kopieren' }]
+  const words = [`<bdi class="mono">${MAIN_BRANCH}</bdi>`]
+  if (bases) words.push(`<span class="state">${plural(bases, 'Basis von 1 Worktree', `Basis von ${bases} Worktrees`)}</span>`)
+  words.push(`<span class="state">${S.mainDirty ? 'offene Änderungen' : 'sauber'}</span>`)
+  return `<div class="raster-top">
+      ${trail('Hauptordner')}
+      <div class="overview-title"><h1 class="page-title inline-content" tabindex="-1">${icon('folder')}<bdi class="truncate">Hauptordner</bdi></h1></div>
+      <p class="state-line">${words.join('<span class="separator" aria-hidden="true">·</span>')}</p>
+      <div class="step-row"><div class="tools" role="group" aria-label="Werkzeuge">${tools.map(toolButton).join('')}</div></div>
+    </div>`
+    + sessionsHtml(live, false)
+    + `<div class="worktree-details">${listSection('uncommitted', 'Offene Änderungen', uncommittedOf(S.mainDirty, 'main'), S.mainDirty, 20, 'Keine Änderungen', fileRow)}</div>`
+    + endedHtml(ended)
+}
+
+function toggleHtml(key, heading, count, label = count) {
+  const open = sectionOpen(key, count)
+  return `<h2 id="h-${key}"><button type="button" class="section-toggle" data-section="${key}" data-count="${count ?? ''}" aria-expanded="${open}" aria-controls="b-${key}">${icon('right', 'ui-icon chev')}<span>${heading}</span>${count === null ? '' : `<span class="count">${label}</span>`}</button></h2>`
+}
+function listSection(key, heading, items, total, cap, empty, row) {
+  const expanded = S.expanded[key]
+  /* Dateilisten (Q54): Filter über alle Einträge, auch die noch nicht gezeigten; die Kürzung gilt danach. */
+  const filterable = row === fileRow && items.length > 0
+  const query = filterable ? (S.filter[key] || '').trim().toLowerCase() : ''
+  const matched = query ? items.filter((f) => (f.path + ' ' + (f.from || '')).toLowerCase().includes(query)) : items
+  const shown = expanded ? matched : matched.slice(0, cap)
+  const more = (query ? matched.length : total) - shown.length
+  const count = query ? `${matched.length} von ${total}` : total
+  const field = filterable ? `<span class="search-field file-search"><input type="search" class="search" data-filter="${key}" value="${esc(S.filter[key] || '')}" placeholder="Dateien filtern" aria-label="${esc(heading)} filtern"></span>` : ''
+  const list = matched.length ? `<ul>${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : `<p class="empty">${items.length ? 'Keine Treffer' : empty}</p>`
+  return `<section aria-labelledby="h-${key}">${toggleHtml(key, heading, total, count)}<div id="b-${key}"${sectionOpen(key, total) ? '' : ' hidden'}>
+    ${field}${list}
+    ${more > 0 ? `<button type="button" class="more" data-expand="${key}">und ${more} weitere</button>` : ''}</div></section>`
+}
+/* Q55: Ein Commit klappt auf zu seiner Nachricht und den Dateien, die er geändert hat. */
+function commitRow(c) {
+  const open = !!S.openCommits[c.hash]
+  const head = `<button type="button" class="commit-row commit-toggle" data-commit-toggle="${c.hash}" aria-expanded="${open}" aria-controls="c-${c.hash}">${icon('right', 'ui-icon chev')}<span class="hash">${c.hash}</span><span class="subject truncate">${esc(c.subject)}</span><span class="author truncate">${esc(c.author)}</span><time class="when">${esc(c.when)}</time></button>`
+  if (!open) return head
+  /* Der Betreff steht schon in der Zeile; aufgeklappt folgt nur der Rest der Nachricht. */
+  const message = c.body.length ? `<p class="commit-message">${esc(c.body.join('\n'))}</p>` : ''
+  const files = c.files.length ? `<ul class="commit-files">${c.files.map((f) => `<li>${fileRow(f, c.hash)}</li>`).join('')}</ul>` : ''
+  return `${head}<div class="commit-body" id="c-${c.hash}">${message}${files}</div>`
+}
+function linesHtml(f) {
+  return f.binary ? '<span class="lines">binär</span>' : `<span class="lines" aria-label="${f.added} hinzugefügt, ${f.deleted} entfernt"><span class="added">+${f.added}</span> <span class="deleted">−${f.deleted}</span></span>`
+}
+/* Q53: Ein Klick auf die Zeile öffnet die Datei (gelöschte nicht), das Zeichen am Ende des Namens ihren Diff. */
+function fileRow(f, commit = null) {
+  const gone = f.word === 'gelöscht'
+  const name = `${f.from ? `<bdi>${esc(f.from)}</bdi><span class="rename-arrow" aria-hidden="true">→</span>` : ''}<bdi>${esc(f.path)}</bdi>`
+  const nameEl = gone ? `<span class="path truncate">${name}</span>` : `<button type="button" class="path truncate file-name" data-file="${esc(f.path)}">${name}</button>`
+  const diff = `<button type="button" class="diff-button" data-diff="${esc(f.path)}"${commit ? ` data-commit="${commit}"` : ''} aria-label="Diff von ${esc(f.path)}${commit ? ' in ' + commit : ''}" title="Diff">${icon('diff')}</button>`
+  return `<div class="file-row file-line${gone ? ' gone' : ' openable'}"${gone ? '' : ` data-file="${esc(f.path)}"`}>${nameEl}${diff}<span class="gap"></span><span class="word">${esc(f.word)}</span>${f.staging ? `<span class="staging">${f.staging}</span>` : ''}${linesHtml(f)}</div>`
+}
+
+/* Alle lebenden Sessions als Kacheln gleich unter dem Block; „braucht dich“ zuerst, noch vor der Karte „Neue Session“,
+   damit sie auch einspaltig im ersten Bild stehen. Bei „fehlt“ gibt es keine Karte. */
+function sessionsHtml(live, missing) {
+  const needs = live.filter((x) => x.status === 'needs-you')
+  const rest = live.filter((x) => x.status !== 'needs-you')
+  const newCard = missing ? '' : `<div class="new-card">
+      <button type="button" class="new-session" data-act="new-session"><span class="new-icon">${icon('plus')}</span>Neue Session<span class="quick-choices">Opus 5.5 · Hoch · Standard</span></button>
+      <div class="new-actions"><button type="button" class="button new-options" data-act="new-options">Mit Optionen</button><button type="button" class="button new-options" data-act="template">Vorlage wählen …</button></div>
+    </div>`
+  if (!newCard && !live.length) return ''
+  return `<div class="raster${live.length ? '' : ' empty'}" role="region" aria-label="Sessions">${needs.map(tileHtml).join('')}${newCard}${rest.map(tileHtml).join('')}</div>`
+}
+
+function tileHtml(s) {
+  return `<article class="tile session status-${s.status}" data-open="${s.id}">
+    <div class="heading"><h2 class="title"><button type="button" class="open-session" data-open="${s.id}"><span>${esc(s.title)}</span></button></h2></div>
+    <p class="facts"><span class="status-word">${STATUS[s.status]}</span><span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
+    <p class="message">${esc(s.message)}</p>
+    <div class="live"><pre class="screen">${(SCREENS[s.screen] || []).join('\n')}</pre></div>
+    <footer class="tile-meta"><p class="location">${s.origin.startsWith('CLI') ? icon('terminal') : ''}${esc(s.origin)}</p>${s.subagents ? `<p class="subagents">${esc(s.subagents)}</p>` : '<span class="subagents"></span>'}${s.ticket ? `<span class="ticket">${esc(s.ticket)}</span>` : ''}</footer>
+  </article>`
+}
+
+function endedHtml(ended) {
+  if (!ended.length) return ''
+  return `<section class="worktree-ended" aria-labelledby="h-ended">${toggleHtml('ended', `${ended.length} beendet`, null)}<ul id="b-ended"${sectionOpen('ended') ? '' : ' hidden'}>${ended.map((s) => `<li><button type="button" class="session-row" data-open="${s.id}" aria-label="${esc(s.title)}, beendet"><span class="status-dot" aria-hidden="true"></span><span class="title">${esc(s.title)}</span></button></li>`).join('')}</ul></section>`
+}
+
+function fileOf(path) {
+  const w = wtById(S.selected)
+  const lists = w ? [...filesOf(w), ...uncommittedOf(w.dirty, w.id)] : uncommittedOf(S.mainDirty, 'main')
+  return lists.find((f) => f.path === path)
+}
+function diffHtml(f) {
+  const w = wtById(S.selected)
+  const back = w ? w.name : 'Hauptordner'
+  const compare = S.diffCommit ? `<span class="mono compare">Commit ${esc(S.diffCommit)}</span>` : f.src === 'c' ? `<bdi class="mono compare">${esc(w.branch)} ← ${esc(w.base)}</bdi>` : '<span class="compare">Offene Änderungen</span>'
+  const lines = f.binary ? '' : `<span class="added">+${f.added}</span><span class="deleted">−${f.deleted}</span>`
+  const name = `${f.from ? `<bdi>${esc(f.from)}</bdi><span class="rename-arrow" aria-hidden="true">→</span>` : ''}<bdi>${esc(f.path)}</bdi>`
+  const gone = f.word === 'gelöscht'
+  const rows = diffOf(f)
+  const body = rows
+    ? `<div class="diff" role="table" aria-label="Diff">${rows.map((r) => r.kind === 'hunk'
+        ? `<div class="ln hunk" role="row"><span class="no"></span><span class="no"></span><span class="sign"></span><span class="text">${esc(r.text)}</span></div>`
+        : `<div class="ln ${r.kind}" role="row"><span class="no">${r.a}</span><span class="no">${r.b}</span><span class="sign" aria-label="${r.kind === 'add' ? 'hinzugefügt' : r.kind === 'del' ? 'entfernt' : ''}">${r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ' '}</span><span class="text">${esc(r.text)}</span></div>`).join('')}</div>`
+    : '<p class="diff-empty">Binärdatei</p>'
+  return `<div class="diff-view">
+    <header class="preview-bar">
+      <button type="button" class="button back" data-act="diff-back">◀ <bdi>${esc(back)}</bdi></button>
+      <div class="file-label">
+        <h1 class="preview-name" tabindex="-1">${icon('file', 'ui-icon small')}${name}</h1>
+        <p class="path-line"><span class="word">${esc(f.word)}</span>${lines ? '<span aria-hidden="true">·</span>' + lines : ''}<span aria-hidden="true">·</span>${compare}</p>
+      </div>
+      <div class="preview-actions">${gone ? '' : '<button type="button" class="button quiet" data-act="show-file">Datei öffnen</button>'}</div>
+    </header>
+    <div class="diff-body">${body}</div>
+  </div>`
+}
+
+/* Q53: die Datei selbst, wie die Vorschau der App (Stand jetzt), mit „Diff“ als leiser Nebenaktion. */
+function previewHtml(f) {
+  const w = wtById(S.selected)
+  const back = w ? w.name : 'Hauptordner'
+  const rows = diffOf(f)
+  const lines = rows ? rows.filter((r) => r.kind !== 'del' && r.kind !== 'hunk') : null
+  const body = lines
+    ? `<div class="diff file-preview">${lines.map((r, i) => `<div class="ln"><span class="no">${i + 1}</span><span class="no"></span><span class="sign"> </span><span class="text">${esc(r.text)}</span></div>`).join('')}</div>`
+    : '<p class="diff-empty">Binärdatei</p>'
+  return `<div class="diff-view">
+    <header class="preview-bar">
+      <button type="button" class="button back" data-act="diff-back">◀ <bdi>${esc(back)}</bdi></button>
+      <div class="file-label">
+        <h1 class="preview-name" tabindex="-1">${icon('file', 'ui-icon small')}<bdi>${esc(f.path)}</bdi></h1>
+        <p class="path-line"><span class="mono">${esc(w ? '../Minimap.worktrees/' + w.name : '.')}</span></p>
+      </div>
+      <div class="preview-actions"><button type="button" class="button quiet" data-act="show-diff">Diff</button></div>
+    </header>
+    <div class="diff-body">${body}</div>
+  </div>`
+}
+
+function renderStatusBar() {
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}<span>${MAIN_BRANCH}</span></span>${S.mainDirty ? '<span>offene Änderungen</span>' : ''}<span class="spacer"></span><span>Claude Code 2.1.340</span>`
+}
+function renderLog() {
+  $('#write-log').innerHTML = S.log.length ? S.log.map((e) => `<li><div class="file">${esc(e.file)}</div><pre>${esc(e.text)}</pre></li>`).join('') : '<li><pre>Noch nichts.</pre></li>'
+}
+const JUMPS = [['running', 'läuft'], ['needs-you', 'braucht dich'], ['open-changes', 'offene Änd. + voraus'], ['done', 'Ticket erledigt'], ['review', 'Ticket in Prüfung'], ['clean', 'sauber'], ['unprepared', 'nicht vorbereitet'], ['missing', 'fehlt'], ['missing-locked', 'fremd gesperrt'], ['merged', 'zusammengeführt'], ['blocked-cleanup', 'Aufräumen gesperrt'], ['squash', 'Squash'], ['merged-elsewhere', 'anderer Branch'], ['main', 'Hauptordner']]
+function syncProto() {
+  $('#opt-stress').checked = S.stress
+  $('#jumps').innerHTML = [...JUMPS, ...(S.stress ? [['long', 'langer Name'], ['long-dirty', 'lang + offen']] : [])].map(([id, label]) => `<button type="button" class="button" data-jump="${id}">${label}</button>`).join('')
+}
+function render() { renderSidebar(); renderWorkspace(); renderStatusBar(); renderLog(); syncProto() }
+
+/* ---------- Dialoge (Rückfragen wie in der App, Vorlagenauswahl angedeutet) ---------- */
+
+const MERGE_PROMPT = 'Führe diesen Worktree zusammen: Übernimm den aktuellen Stand des Basis-Branches, löse Konflikte, prüfe mit den Befehlen des Projekts und merge dann lokal oder öffne einen PR, je nachdem, was die Agenten-Datei des Projekts vorsieht.'
+function closeX() { return `<button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button>` }
+function openDialog(kind, id) {
+  const w = wtById(id)
+  const el = $('#dialog')
+  S.dialog = { kind, id }
+  const sessions = sessionsIn(id).map((s) => `<li>${esc(s.title)}</li>`).join('')
+  const ending = sessionsIn(id).filter((s) => s.status === 'free').map((s) => `<li>${esc(s.title)}</li>`).join('')
+  const ignored = w.ignored.map((f) => `<li>${esc(f)}</li>`).join('')
+  if (kind === 'merge') {
+    el.className = 'modal-dialog'
+    el.innerHTML = `<header class="dialog-heading"><div><h1>Vorlage wählen</h1><p class="subtitle">Worktree · ${esc(w.name)}</p></div>${closeX()}</header>
+      <div class="fields"><ul class="picker-list">
+        <li><label><input type="radio" name="tpl" checked><span>Worktree zusammenführen</span><span class="chip">Vorgabe</span><span class="chip">Standard</span></label></li>
+        <li><label><input type="radio" name="tpl"><span>Recherche</span><span class="chip">Vorgabe</span></label></li></ul>
+        <label class="dfield"><span class="caption">Auftrag</span><textarea rows="6">${esc(MERGE_PROMPT)}</textarea></label></div>
+      <div class="actions"><button type="button" class="button quiet" data-act="dlg-cancel">Abbrechen <kbd>Esc</kbd></button><button type="button" class="button primary" data-act="merge-go">Starten</button></div>`
+  } else if (kind === 'clean-up' || kind === 'remove-worktree') {
+    const clean = kind === 'clean-up'
+    el.className = 'modal-dialog question-dialog'
+    el.innerHTML = `<header class="dialog-heading"><h1>${esc(w.name)} ${clean ? 'aufräumen' : 'entfernen'}?</h1>${closeX()}</header>
+      <dl class="facts"><dt>Ordner</dt><dd class="mono">${esc(worktreePath(w))}</dd>
+        <dt>${clean ? 'Branch' : 'Bleibt'}</dt><dd class="mono">${esc(w.branch)}</dd>
+        ${ending ? `<dt>Wird beendet</dt><dd><ul>${ending}</ul></dd>` : ''}
+        ${sessions ? `<dt>Nicht mehr fortsetzbar</dt><dd><ul>${sessions}</ul></dd>` : ''}
+        ${ignored ? `<dt>Geht verloren</dt><dd class="mono"><ul>${ignored}</ul></dd>` : ''}</dl>
+      <div class="actions"><button type="button" class="button quiet" data-act="dlg-cancel" data-autofocus>Abbrechen <kbd>Esc</kbd></button><button type="button" class="button danger" data-act="${kind}-go">${clean ? 'Aufräumen' : 'Entfernen'}</button></div>`
+  } else if (kind === 'remove-entry') {
+    el.className = 'modal-dialog question-dialog'
+    el.innerHTML = `<header class="dialog-heading"><h1>Eintrag entfernen?</h1>${closeX()}</header>
+      <dl class="facts"><dt>Ordner fehlen</dt><dd class="mono">${esc(worktreePath(w))}</dd><dt>Bleibt</dt><dd class="mono">${esc(w.branch)}</dd></dl>
+      <div class="actions"><button type="button" class="button quiet" data-act="dlg-cancel" data-autofocus>Abbrechen <kbd>Esc</kbd></button><button type="button" class="button danger" data-act="remove-entry-go">Entfernen</button></div>`
+  }
+  if (!el.open) el.showModal()
+  setTimeout(() => el.querySelector('[data-autofocus]')?.focus(), 0)
+}
+function closeDialog() { S.dialog = null; const el = $('#dialog'); if (el.open) el.close(); el.innerHTML = '' }
+
+function removeWorktree(id, toMain) {
+  const w = wtById(id)
+  S.sessions.forEach((s) => { if (s.wt === id) s.wt = 'gone' })
+  S.worktrees = S.worktrees.filter((x) => x.id !== id)
+  if (S.selected === id && toMain) S.selected = 'main'
+  closeDialog()
+  render()
+  announce(`${w.name} entfernt`)
+  $('.overview h1')?.focus({ preventScroll: true })
+}
+
+/* ---------- Aktionen ---------- */
+
+function act(id, wtId) {
+  const w = wtById(wtId)
+  const where = w ? worktreePath(w) : '.'
+  switch (id) {
+    case 'explorer': log('shell', `öffnet ${where} im Explorer`); break
+    case 'terminal': log('pty', `Shell in ${where}`); break
+    case 'copy-path': log('clipboard', w ? `C:/Projects/Minimap.worktrees/${w.name}` : 'C:/Projects/Minimap'); break
+    case 'merge': openDialog('merge', wtId); break
+    case 'clean-up': openDialog('clean-up', wtId); break
+    case 'remove-worktree': openDialog('remove-worktree', wtId); break
+    case 'remove-entry': openDialog('remove-entry', wtId); break
+    case 'prepare':
+      log('setup', `cd ${where} && npm ci`)
+      w.unprepared = false
+      render()
+      announce(`${w.name}: kein Schritt`)
+      break
+    case 'new-session': case 'new-options': case 'template': {
+      if (id !== 'new-session') { log('dialog', id === 'template' ? 'öffnet „Vorlage wählen …“' : 'öffnet „Neue Session“ mit Optionen'); break }
+      const sid = 'new' + S.next++
+      S.sessions.push(ses(sid, wtId, 'Neue Session', 'running', { time: 'gerade', message: '' }))
+      log('claude', `cwd ${where}\nclaude --bg --model=opus`)
+      render()
+      break
+    }
+    case 'all-sessions': log('ansicht', 'zeigt „Alle Sessions“ (nicht Teil dieses Clickdummys)'); break
+  }
+}
+
+/* ---------- Kontextmenü (wie ui/ContextMenu.vue) ---------- */
+
+function openMenu(id, anchor, x, y) {
+  const w = wtById(id)
+  if (!w) return
+  const s = step(w)
+  const items = []
+  if (s) items.push({ id: s.id, label: withHeld(s), held: s.held, danger: ['clean-up', 'remove-worktree', 'remove-entry'].includes(s.id) }, null)
+  if (!w.missing) items.push({ id: 'explorer', label: 'Im Explorer öffnen' }, { id: 'terminal', label: 'Im Terminal öffnen' })
+  items.push({ id: 'copy-path', label: 'Pfad kopieren' })
+  const lower = lowerActions(w)
+  if (lower.length) items.push(null, ...lower)
+  const r = anchor ? anchor.getBoundingClientRect() : { left: x, bottom: y }
+  S.menu = { id, opener: document.activeElement }
+  $('#menu-root').innerHTML = `<div class="context-menu" role="menu" aria-label="Aktionen für ${esc(w.name)}" style="left:${Math.min(r.left, innerWidth - 240)}px;top:${Math.min(r.bottom + 4, innerHeight - 260)}px">${items.map((it) => it ? `<button type="button" role="menuitem" tabindex="-1" data-menu="${it.id}" data-wt="${id}"${it.held ? ' aria-disabled="true"' : ''} class="${it.danger ? 'danger' : ''}">${esc(it.label)}</button>` : '<div class="separator" role="separator"></div>').join('')}</div>`
+  $('#menu-root [role=menuitem]')?.focus()
+}
+function closeMenu(restore) {
+  if (!S.menu) return
+  const opener = S.menu.opener
+  S.menu = null
+  $('#menu-root').innerHTML = ''
+  if (restore && opener) opener.focus()
+}
+
+/* ---------- Ereignisse ---------- */
+
+function select(id) {
+  S.selected = id
+  S.expanded = {}
+  S.diff = null
+  render()
+}
+
+document.addEventListener('click', (event) => {
+  const t = event.target.closest('button, [data-open], [data-item], [data-file]')
+  if (!event.target.closest('.context-menu') && !event.target.closest('[data-menu-for]')) closeMenu(false)
+  if (!t) return
+  const d = t.dataset
+  if (t.getAttribute('aria-disabled') === 'true') return
+  if (d.tab) { S.tab = d.tab; renderSidebar(); return }
+  if (d.jump) { S.selected = d.jump; S.expanded = {}; S.filter = {}; S.openCommits = {}; S.diffCommit = null; for (const k in emptyOpen) delete emptyOpen[k]; S.diff = null; writeHash(); render(); return }
+  if (d.section) { toggleSection(d.section, d.count === '' ? null : Number(d.count)); renderWorkspace(); document.querySelector(`[data-section="${d.section}"]`)?.focus(); return }
+  if (d.menuFor) { event.stopPropagation(); openMenu(d.menuFor, t); return }
+  if (d.menu) { closeMenu(false); act(d.menu, d.wt); return }
+  if (d.expand) { S.expanded[d.expand] = true; renderWorkspace(); return }
+  if (d.file) { S.diff = d.file; S.diffCommit = null; S.mode = 'file'; writeHash(); renderWorkspace(); $('.preview-name')?.focus({ preventScroll: true }); return }
+  if (d.commitToggle) { S.openCommits[d.commitToggle] = !S.openCommits[d.commitToggle]; renderWorkspace(); document.querySelector(`[data-commit-toggle="${d.commitToggle}"]`)?.focus(); return }
+  if (d.diff) { S.diff = d.diff; S.diffCommit = d.commit || null; S.mode = 'diff'; writeHash(); renderWorkspace(); $('.preview-name')?.focus({ preventScroll: true }); return }
+  if (d.open) { const s = S.sessions.find((x) => x.id === d.open); log('ansicht', `öffnet die Session „${s.title}“ im Feld`); return }
+  if (d.item) { select(d.item); writeHash(); return }
+  switch (d.act) {
+    case 'dlg-cancel': closeDialog(); return
+    case 'diff-back': {
+      const path = S.diff
+      S.diff = null; writeHash(); renderWorkspace()
+      const row = [...document.querySelectorAll(S.mode === 'file' ? '[data-file]' : '[data-diff]')].find((x) => (x.dataset.file || x.dataset.diff) === path)
+      row?.focus({ preventScroll: false }); return
+    }
+    case 'show-file': S.mode = 'file'; writeHash(); renderWorkspace(); $('.preview-name')?.focus({ preventScroll: true }); return
+    case 'show-diff': S.mode = 'diff'; writeHash(); renderWorkspace(); $('.preview-name')?.focus({ preventScroll: true }); return
+    case 'merge-go': {
+      const w = wtById(S.dialog.id)
+      S.sessions.push(ses('merge' + S.next++, w.id, 'Worktree zusammenführen', 'running', { time: 'gerade', message: 'Übernehme den Stand der Basis …' }))
+      log('claude', `cwd ${worktreePath(w)}\nclaude --bg --model=opus -- "${MERGE_PROMPT.slice(0, 60)}…"`)
+      closeDialog(); render(); return
+    }
+    case 'clean-up-go': { const w = wtById(S.dialog.id); log('git', `git worktree unlock ${worktreePath(w)}\ngit worktree remove ${worktreePath(w)}\ngit branch -d ${w.branch}`); removeWorktree(w.id, true); return }
+    case 'remove-worktree-go': { const w = wtById(S.dialog.id); log('git', `git worktree unlock ${worktreePath(w)}\ngit worktree remove ${worktreePath(w)}\n(Branch ${w.branch} bleibt)`); removeWorktree(w.id, true); return }
+    case 'remove-entry-go': { const w = wtById(S.dialog.id); log('git', 'git worktree prune'); removeWorktree(w.id, true); return }
+  }
+  if (d.act) act(d.act, S.selected)
+})
+
+document.addEventListener('contextmenu', (event) => {
+  const item = event.target.closest('.worktree-item')
+  if (!item) return
+  event.preventDefault()
+  item.focus()
+  openMenu(item.dataset.item, null, event.clientX, event.clientY)
+})
+
+/* Filter der Dateiliste: neu zeichnen, Fokus und Cursor bleiben im Feld. */
+document.addEventListener('input', (event) => {
+  const key = event.target.dataset?.filter
+  if (!key) return
+  S.filter[key] = event.target.value
+  const pos = event.target.selectionStart
+  renderWorkspace()
+  const field = document.querySelector(`[data-filter="${key}"]`)
+  field?.focus(); field?.setSelectionRange(pos, pos)
+})
+document.addEventListener('keydown', (event) => {
+  if (event.target.closest && event.target.closest('.context-menu')) {
+    const items = [...document.querySelectorAll('.context-menu [role=menuitem]')]
+    const i = items.indexOf(event.target)
+    if (event.key === 'ArrowDown') { event.preventDefault(); items[(i + 1) % items.length].focus() }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(i - 1 + items.length) % items.length].focus() }
+    else if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); closeMenu(true) }
+    return
+  }
+  const item = event.target.closest && event.target.closest('[data-item].side-row')
+  if (!item) return
+  const items = [...document.querySelectorAll('#wt-scroller .side-row')]
+  const i = items.indexOf(item)
+  const go = (j) => { event.preventDefault(); const next = items[Math.max(0, Math.min(items.length - 1, j))]; items.forEach((x) => { x.tabIndex = -1 }); next.tabIndex = 0; next.focus() }
+  if (event.key === 'ArrowDown') go(i + 1)
+  else if (event.key === 'ArrowUp') go(i - 1)
+  else if (event.key === 'Home') go(0)
+  else if (event.key === 'End') go(items.length - 1)
+  else if (event.key === 'Enter' && event.target === item) { event.preventDefault(); select(item.dataset.item); writeHash(); document.querySelector(`#wt-scroller [data-item="${S.selected}"]`)?.focus() }
+  else if (((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') && item.classList.contains('worktree-item')) { event.preventDefault(); openMenu(item.dataset.item, item.querySelector('[data-menu-for]')) }
+})
+$('#dialog').addEventListener('close', () => { S.dialog = null })
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+
+function setPanel(open) { $('#proto-panel').hidden = !open; $('#proto-toggle').setAttribute('aria-expanded', String(open)) }
+$('#proto-toggle').addEventListener('click', () => setPanel($('#proto-panel').hidden))
+$('#proto-close').addEventListener('click', () => setPanel(false))
+$('#proto-reset').addEventListener('click', () => { sectionState = {}; try { localStorage.removeItem(SECTIONS_KEY) } catch {} closeDialog(); closeMenu(false); resetState(false); history.replaceState(null, '', location.pathname); render() })
+$('#opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; resetState(true); writeHash(); render() })
+
+let writing = false
+function writeHash() {
+  const parts = []
+  if (S.stress) parts.push('stress')
+  parts.push(`worktree=${S.selected}`)
+  if (S.diff) parts.push((S.mode === 'file' ? 'file=' : 'diff=') + encodeURIComponent(S.diff).replace(/%2F/g, '/'))
+  if (S.diff && S.diffCommit && S.mode === 'diff') parts.push('commit=' + S.diffCommit)
+  if (!$('#proto-panel').hidden) parts.push('panel')
+  writing = true
+  history.replaceState(null, '', '#' + parts.join('&'))
+  writing = false
+}
+function applyHash() {
+  const opts = {}
+  location.hash.replace(/^#/, '').split('&').filter(Boolean).forEach((p) => { const [k, v] = p.split('='); opts[k] = v === undefined ? true : decodeURIComponent(v) })
+  S.stress = !!opts.stress
+  resetState(true)
+  if (opts.tab) S.tab = opts.tab
+  if (opts.worktree) S.selected = opts.worktree === 'main' || wtById(opts.worktree) ? opts.worktree : 'main'
+  if (opts.diff) { S.diff = opts.diff; S.mode = 'diff' }
+  if (opts.file) { S.diff = opts.file; S.mode = 'file' }
+  if (opts.commit && opts.diff) S.diffCommit = opts.commit
+  if (opts.open) S.openCommits[opts.open] = true
+  closeDialog()
+  render()
+  setPanel(!!opts.panel)
+  if (opts.dialog && wtById(S.selected)) openDialog(opts.dialog, S.selected)
+  if (opts.menu && wtById(S.selected)) openMenu(S.selected, document.querySelector(`[data-menu-for="${S.selected}"]`))
+}
+window.addEventListener('hashchange', () => { if (!writing) applyHash() })
+applyHash()
+</script>
+</body>
+</html>

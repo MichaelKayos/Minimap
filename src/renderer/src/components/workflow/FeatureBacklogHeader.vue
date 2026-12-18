@@ -2,6 +2,7 @@
 /** Der Kopf des Feature Backlogs: Titel, Basisordner und Zählung, „braucht dich“ und die Aktionen. */
 import { computed } from 'vue'
 import type { NeedsYouEntry } from '../../../../shared/workflow/backlog'
+import { useInterviewsStore } from '../../stores/interviews'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -19,6 +20,7 @@ const props = defineProps<{
 
 const board = useWorkflowStateStore()
 const workflowDialogs = useWorkflowDialogsStore()
+const interviews = useInterviewsStore()
 const t = useMessages()
 
 /** „Neues Epic“ und „Neues Feature“ erst, wenn es Features oder Epics gibt; sonst führt der leere Zustand. */
@@ -56,6 +58,9 @@ function newEpic(): void {
         <FeatureNeedsYouLine v-if="needsYou.length" :entries="needsYou" />
       </div>
       <div class="actions">
+        <button type="button" class="button quiet" data-ideate-backlog @click="interviews.open()">
+          <AppIcon name="chat" />{{ t.studio.interview.open }}
+        </button>
         <button
           type="button"
           class="button quiet"

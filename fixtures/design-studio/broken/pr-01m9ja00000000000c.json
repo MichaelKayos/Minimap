@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "pr-01m9ja00000000000c",
+<<<<<<< HEAD
+  "name": "Kundenliste (Main)",
+=======
+  "name": "Kundenliste (Feature)",
+>>>>>>> feature/kunden
+  "created_at": "2026-12-11T12:30:00Z",
+  "source": { "kind": "file", "path": ".scratch/kunden/prototype/kundenliste/clickdummy.html" }
+}

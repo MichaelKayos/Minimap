@@ -22,12 +22,12 @@ import {
   type StoredEntry
 } from './recent-environments'
 import type { Page } from '../ports/page'
-import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
+import type { ClosePermission, OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 
 /**
  * Was nur die Fenster von Electron können (`windows.ts`): ein Umgebungs-Fenster
  * anlegen und der Startseite die Liste melden. Fenster anlegen gehört nicht zum
- * Fenster-Register (technik/118).
+ * Fenster-Register (architecture/61).
  */
 interface EnvironmentWindows {
   /** Öffnet das Fenster der Umgebung oder holt es nach vorn; `opened`: neu angelegt. */
@@ -38,8 +38,8 @@ interface EnvironmentWindows {
 
 /**
  * Ob es den Ordner einer Umgebung gibt, auch über einen Verweis. Er gehört zu
- * keiner Umgebung, darum nicht über den Datei-Port (technik/111). Asynchron:
- * Ein Netzpfad, der nicht antwortet, hält so nichts an (technik/165).
+ * keiner Umgebung, darum nicht über den Datei-Port (architecture/54). Asynchron:
+ * Ein Netzpfad, der nicht antwortet, hält so nichts an (reliability/10).
  */
 async function isFolderNow(path: string): Promise<boolean> {
   try {
@@ -55,11 +55,8 @@ interface EnvironmentOpenerParts {
   dialog: Pick<DialogHost, 'message' | 'chooseFolder'>
   registry: Pick<WindowRegistry, 'closePage' | 'environmentOf'>
   windows: EnvironmentWindows
-  /**
-   * `true`, wenn das Fenster der Seite schließen darf, obwohl in seinen Shells
-   * Programme laufen; ohne solche ohne Frage (terminal/44, `mayCloseShells` im Zusammenbau).
-   */
-  mayCloseShells(page: Page): Promise<boolean>
+  /** Fragt vor dem Wechsel nach laufenden Shells und Aufträgen, ohne sie schon zu beenden. */
+  mayCloseShells(page: Page): Promise<ClosePermission | false>
 }
 
 /**
@@ -158,7 +155,7 @@ export function createEnvironmentOpener({
    * 2026-12-10): Ablehnen lässt alles, wie es war, ohne zweites Fenster. Ein
    * zweiter Klick, solange die Frage aussteht, tut nichts.
    */
-  async function mayLeave(origin: Page, target: AbsolutePath): Promise<boolean> {
+  async function mayLeave(origin: Page, target: AbsolutePath): Promise<ClosePermission | false> {
     // Der Ordner des eigenen Fensters: Es bleibt, also fragt nichts.
     if (registry.environmentOf(origin)?.path === target) return true
     if (leaving.has(origin.id)) return false
@@ -195,7 +192,8 @@ export function createEnvironmentOpener({
       return
     }
     const closesOrigin = !keepOrigin && origin !== null
-    if (closesOrigin && !(await mayLeave(origin, resolved))) return
+    const permission = closesOrigin ? await mayLeave(origin, resolved) : true
+    if (!permission) return
     // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
     const { page, opened } = windows.show(toEnvironment(resolved))
     // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
@@ -211,7 +209,7 @@ export function createEnvironmentOpener({
       }
     }
     // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-    if (closesOrigin) registry.closePage(origin.id, { shellsAsked: true })
+    if (closesOrigin) registry.closePage(origin.id, permission)
     // An dem Fenster, das bleibt.
     if (notSaved) {
       showError(page, messages().dialogs.environment.notSaved, notSaved.error)

@@ -46,6 +46,8 @@ export interface PrepareSources {
 
 /** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
 interface PrepareReport {
+  /** Bindung an Fenster, Zielordner und aktuelle Ausführungsrichtlinie. */
+  permitted?: ((folder: string) => boolean) | undefined
   /** Der Schritt beginnt: `copying` die Dateien, `setup` die Befehle (nur wenn es welche gibt). */
   phase(step: 'copying' | 'setup'): void
   /** Ausgabe der Befehle, ohne Steuerzeichen des Terminals. */
@@ -97,7 +99,7 @@ async function copyIncluded(
   environmentPath: string,
   worktree: string,
   sources: Pick<PrepareSources, 'cli' | 'files'>,
-  { signal, nothing }: Pick<PrepareReport, 'signal' | 'nothing'>
+  { signal, nothing, permitted }: Pick<PrepareReport, 'signal' | 'nothing' | 'permitted'>
 ): Promise<PrepareResult> {
   const found = await includedFiles(environmentPath, sources)
   if (!found) return { ok: false, step: 'copy', ignored: true }
@@ -105,6 +107,7 @@ async function copyIncluded(
   const failed: string[] = []
   for (const file of found) {
     if (signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
+    if (permitted && !permitted(worktree)) return denied
     const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file), worktree)
     if (copied === 'failed') failed.push(file)
   }
@@ -129,6 +132,8 @@ async function setupPlanIn(
 /** Führt die Befehle nacheinander aus; der erste, der scheitert, beendet die Vorbereitung. */
 async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, report: PrepareReport) {
   for (const command of plan.commands) {
+    const stop = refusal(report, worktree)
+    if (stop) return stop
     report.output(`> ${command}\n`)
     const run = await setup.run(command, {
       cwd: worktree,
@@ -141,6 +146,12 @@ async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, re
     if (run.exitCode !== 0) return { ok: false as const, step: 'setup' as const, command, exitCode: run.exitCode }
   }
   return { ok: true as const }
+}
+
+const denied = { ok: false, step: 'setup', denied: true } as const
+function refusal(report: PrepareReport, worktree: string) {
+  if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true } as const
+  if (report.permitted && !report.permitted(worktree)) return denied
 }
 
 /** Darf die Vorbereitung diese Befehle ausführen? Eine frische Zustimmung merkt sie sich. */
@@ -167,6 +178,8 @@ export async function prepareWorktree(
   sources: PrepareSources,
   report: PrepareReport
 ): Promise<PrepareResult> {
+  const unavailable = refusal(report, worktree)
+  if (unavailable) return unavailable
   if (report.approved === undefined) {
     report.phase('copying')
     const copied = await copyIncluded(environmentPath, worktree, sources, report)
@@ -174,12 +187,15 @@ export async function prepareWorktree(
     if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
   }
   const plan = await setupPlanIn(worktree, sources)
+  const stop = refusal(report, worktree)
+  if (stop) return stop
   if (!plan) return { ok: true }
   report.phase('setup')
   if (!allowed(environmentPath, plan.commands, sources.approvals, report.approved)) {
     return { ok: false, step: 'setup', approval: plan.commands, origins: plan.origins }
   }
-  return runSetup(worktree, plan, sources.setup, report)
+  const result = await runSetup(worktree, plan, sources.setup, report)
+  return result.ok ? (refusal(report, worktree) ?? result) : result
 }
 
 /**
@@ -195,7 +211,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
       environmentPath: string,
       worktreePath: string,
       worktree: AgentWorktree,
-      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal' | 'nothing'>
+      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal' | 'nothing' | 'permitted'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)

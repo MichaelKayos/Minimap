@@ -1,0 +1,155 @@
+name: Flake-Lauf
+
+# Nachts auf main und von Hand (testing/62): Die E2E-Stufe `fake` und der Rauchtest im Browser (`test:web`) laufen
+# n-mal hintereinander je System (Linux, Windows, macOS). Die Flake-Liste (Läufe, Fehler und erste Meldung je Fall)
+# steht in der Zusammenfassung des Laufs und als Artefakt. Sie entscheidet über die Quarantäne (docs/electron-testing.md,
+# „Flakes und Quarantäne“); `retries` bleibt 0.
+on:
+  schedule:
+    # 02:17 UTC: nach den Läufen des Tages, nicht zur vollen Stunde, zu der GitHub viele Zeitpläne startet.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      wiederholungen:
+        description: Durchgänge je System (1 bis 10)
+        type: string
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flakes-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Prüft die Eingabe und rechnet die Frist der Systeme aus; Ausdrücke in GitHub Actions rechnen nicht.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      wiederholungen: ${{ steps.plan.outputs.wiederholungen }}
+      minuten: ${{ steps.plan.outputs.minuten }}
+      schleife: ${{ steps.plan.outputs.schleife }}
+    steps:
+      - id: plan
+        shell: bash
+        env:
+          # Beim Zeitplan gibt es keine Eingabe: Dann gilt die Vorgabe 5.
+          EINGABE: ${{ inputs.wiederholungen || '5' }}
+        run: |
+          if ! [[ "$EINGABE" =~ ^([1-9]|10)$ ]]; then
+            echo "::error::wiederholungen muss eine ganze Zahl von 1 bis 10 sein, nicht '$EINGABE'."
+            exit 1
+          fi
+          # Je Durchgang bis 30 Minuten (Fake-Stufe am Stück etwa 12 bis 20, test:web 5 bis 9), dazu 30 für
+          # Installation und Bau. Bei 10 Durchgängen 330 Minuten, unter der Grenze von 360 je Job. Die Schleife
+          # endet vorher, damit Auswertung und Hochladen auch nach einem hängenden Durchgang laufen.
+          echo "wiederholungen=$EINGABE" >> "$GITHUB_OUTPUT"
+          echo "schleife=$((EINGABE * 30))" >> "$GITHUB_OUTPUT"
+          echo "minuten=$((EINGABE * 30 + 30))" >> "$GITHUB_OUTPUT"
+
+  flakes:
+    name: Flakes (${{ matrix.platform }})
+    needs: plan
+    strategy:
+      # Ein System nach dem anderen: Mehr gleichzeitige macOS-Jobs warteten ohne Runner bis zum Abbruch
+      # (siehe electron-e2e.yml), und die Wartezeit zählt zu `timeout-minutes`.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          # Linux zuerst: Dort laufen die E2E bei jedem Pull Request (infrastructure/22, ADR 0023).
+          - platform: linux
+            runner: ubuntu-24.04
+            browsers: chromium webkit
+            web: ''
+          - platform: windows
+            runner: windows-2025
+            # WebKit nicht unter Windows (Spec CI-Tempo, Entscheidung 5).
+            browsers: chromium
+            web: --project=chromium
+          - platform: macos
+            runner: macos-15
+            browsers: chromium webkit
+            web: ''
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.minuten) }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        timeout-minutes: 5
+      - run: npm run native:job-object
+        if: matrix.platform == 'windows'
+        timeout-minutes: 3
+      - run: npm run build:e2e
+        timeout-minutes: 3
+      - run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browsers }}
+        timeout-minutes: 5
+      # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces per AppArmor; ohne sie startet die Sandbox von Chromium
+      # nicht. run.mjs startet die Stufe selbst unter xvfb-run.
+      - name: Erlaube User-Namespaces für die Sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # test:web öffnet den Piloten der Clickdummy-Werkbank als gebaute Datei über file:/// (user-interface/16, 17).
+      - run: npm run clickdummy:build -- hotkeys-anzeigen/uebersicht
+        timeout-minutes: 3
+      # Ein roter Durchgang hält die Schleife nicht an: Jeder Bericht zählt. tests/e2e/run.mjs legt seinen Bericht
+      # als fake-result.json bei den Protokollen ab (MINIMAP_E2E_ARTIFACTS); fehlt er, nennt die Auswertung den
+      # Durchgang ohne Bericht.
+      - name: Wiederhole Fake-Stufe und test:web
+        timeout-minutes: ${{ fromJSON(needs.plan.outputs.schleife) }}
+        shell: bash
+        env:
+          WIEDERHOLUNGEN: ${{ needs.plan.outputs.wiederholungen }}
+          WEB: ${{ matrix.web }}
+        run: |
+          temp="${RUNNER_TEMP//\\//}"
+          mkdir -p "$temp/flakes"
+          for i in $(seq 1 "$WIEDERHOLUNGEN"); do
+            echo "::group::Durchgang $i von $WIEDERHOLUNGEN: E2E-Stufe fake"
+            export MINIMAP_E2E_ARTIFACTS="$temp/e2e/$i"
+            mkdir -p "$MINIMAP_E2E_ARTIFACTS"
+            node tests/e2e/run.mjs --stage=fake || echo "::warning::Durchgang $i, Stufe fake: Exit-Code $?"
+            cp "$MINIMAP_E2E_ARTIFACTS/fake-result.json" "$temp/flakes/fake-$i.json" || true
+            echo "::endgroup::"
+            echo "::group::Durchgang $i von $WIEDERHOLUNGEN: test:web"
+            PLAYWRIGHT_JSON_OUTPUT_FILE="$temp/flakes/web-$i.json" \
+              npx playwright test --config tests/web/playwright.config.mjs --reporter=list,json $WEB \
+              || echo "::warning::Durchgang $i, test:web: Exit-Code $?"
+            echo "::endgroup::"
+          done
+      - name: Werte die Durchgänge aus
+        if: always()
+        shell: bash
+        env:
+          WIEDERHOLUNGEN: ${{ needs.plan.outputs.wiederholungen }}
+        run: |
+          temp="${RUNNER_TEMP//\\//}"
+          node scripts/measure/flakes.mjs --dir="$temp/flakes" --runs="$WIEDERHOLUNGEN" --groups=fake,web \
+            --system=${{ matrix.platform }} --json="$temp/flakes/flakes-${{ matrix.platform }}.json"
+      - name: Lade die Flake-Liste hoch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flakes-${{ matrix.platform }}
+          path: ${{ runner.temp }}/flakes/
+          if-no-files-found: ignore
+      - name: Lade E2E-Protokolle und Fehlerbilder hoch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flakes-diagnostics-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/e2e/
+            artifacts/web/
+          if-no-files-found: ignore

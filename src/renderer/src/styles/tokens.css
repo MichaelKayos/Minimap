@@ -3,12 +3,65 @@
  * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
  */
 
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../assets/fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../assets/fonts/source-serif-4-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin-wght-italic.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
   --base: #111419;
   --sidebar: #15191f;
   --surface: #1a1f27;
   --inset: #13171d;
+  --composer-background: #181818;
+  --composer-edge: #343434;
+  --composer-label: #afafaf;
+  --composer-control: #262626;
+  --composer-radius: var(--radius-l);
   --hover: #242c36;
   --line: #2b333e;
   --text: #ebeff5;
@@ -43,12 +96,26 @@
   --primary-fill: #c3d6ff;
   --primary-fill-hover: #d7e4ff;
   --on-primary: #17233a;
+  /* Haken und Strich auf einem gewählten Häkchen (styles/fields.css). */
+  --on-accent: var(--on-primary);
+  /* Der Griff der Scrollbalken (styles/base.css). */
+  --scroll-thumb: #3c4656;
   --danger-fill-hover: #ffc4c6;
   --on-danger: #3a1214;
   --button-line-hover: #46546a;
+  /* Suchtreffer und Rückmeldungen im Dokument. */
+  --find-match: #ffe291;
+  --find-match-text: #1f242d;
+  --find-current: #ec9a48;
+  --find-current-text: #131619;
+  --review-quote: rgba(222, 167, 40, 0.22);
+  --review-active: rgba(222, 167, 40, 0.42);
   /* Markierter Text. */
   --selection-text: white;
   --selection: #355484;
+  /* CodeMirror zeichnet die Markierung hinter den unveränderten Syntaxfarben. */
+  --source-selection: #426396;
+  --source-syntax: #d4e4ff;
   /* Flächen für Hinweise und Hervorhebungen. */
   --backdrop: #0a0d13b8;
   --accent-bg: #1a2331;
@@ -58,6 +125,12 @@
   --amber-line-strong: #9c764c;
   --red-bg: #2b2023;
   --red-line: #704849;
+  /*
+   * Diff im Feld (git/06, git-integration I20): hinzugefügt grün, entfernt rot,
+   * wie Diffs es kennen. Nur dort; sonst meint Grün „bereit“.
+   */
+  --diff-added-bg: #19291f;
+  --diff-removed-bg: var(--red-bg);
   --frame-blue: #5876ad;
   --frame-green: #5a8872;
   --checker-light: #3a3a3a;
@@ -76,11 +149,15 @@
   --file-indigo: #bac6ed;
   --file-folder: #b5c7e4;
   --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --reader-sans: 'Inter', var(--sans);
+  --reader-serif: 'Source Serif 4', Georgia, serif;
+  --reader-mono: 'JetBrains Mono', var(--mono);
   --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
   /* Schriftgrößen: nichts unter 12 px (U25). */
   --text-s: 12px;
   --text-m: 13px;
   --text-base: 14px;
+  --text-reader: 15px;
   --text-l: 16px;
   --text-display: 29px;
   --radius-s: 4px;
@@ -97,5 +174,79 @@
   --page-inline: clamp(22px, 3.2cqw, 48px);
   --page-top: 28px;
   --page-top-back: 14px;
-  scrollbar-color: #3c4656 transparent;
+}
+
+/* Die Dokumentfläche bleibt vom Rahmen und den Dialogen getrennt. */
+[data-reader-theme] {
+  --reader-ground: var(--base);
+  --reader-code-ground: var(--inset);
+  --reader-code-selection: #a7caff;
+  --reader-code-ink: #111419;
+  --reader-selection: var(--reader-code-selection);
+  --reader-selected-text: var(--reader-code-ink);
+}
+
+[data-reader-theme='light'] {
+  --reader-ground: #ffffff;
+  --reader-text: #202636;
+  --reader-muted: #505c6e;
+  --reader-link: #2954a2;
+  --reader-wash: #f0f3f8;
+  --reader-hover: #e4eaf3;
+  --reader-line: #c9d1db;
+  --reader-edge: #79879e;
+  --reader-selection: #2954a2;
+  --reader-selected-text: #fff;
+}
+
+[data-reader-theme='paper'] {
+  --reader-ground: #f6efdf;
+  --reader-text: #3b3226;
+  --reader-muted: #635746;
+  --reader-link: #244f88;
+  --reader-wash: #eee5d3;
+  --reader-hover: #e6dac3;
+  --reader-line: #ccbea6;
+  --reader-edge: #897a62;
+  --reader-selection: #64451b;
+  --reader-selected-text: #fff;
+}
+
+:is([data-reader-theme='light'], [data-reader-theme='paper']) .markdown-view[data-profile='file'] {
+  color-scheme: light;
+  --text: var(--reader-text);
+  --muted: var(--reader-muted);
+  --hidden: var(--reader-muted);
+  --accent: var(--reader-link);
+  --on-accent: #fff;
+  --inset: var(--reader-wash);
+  --surface: var(--reader-wash);
+  --hover: var(--reader-hover);
+  --line: var(--reader-line);
+  --line-strong: var(--reader-edge);
+  --amber: #794000;
+  --red: #98211b;
+}
+
+/* Das Lesetheme liefert die Vorgabe. Ein lokales Diagrammtheme ändert nur die Zeichnung. */
+.diagram[data-tone='light'] {
+  --drawing-bg: #fff;
+  --drawing-text: #202636;
+  --drawing-surface: #eef3f8;
+  --drawing-accent: #2954a2;
+  --drawing-line: #52617a;
+}
+.diagram[data-tone='paper'] {
+  --drawing-bg: #f6efdf;
+  --drawing-text: #3b3226;
+  --drawing-surface: #ecdec2;
+  --drawing-accent: #244f88;
+  --drawing-line: #69584a;
+}
+.diagram[data-tone='dark'] {
+  --drawing-bg: #13171d;
+  --drawing-text: #ebeff5;
+  --drawing-surface: #242c36;
+  --drawing-accent: #b7ceff;
+  --drawing-line: #a4afbf;
 }

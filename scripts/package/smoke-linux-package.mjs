@@ -1,4 +1,4 @@
-// Startet das gepackte Linux-Paket einmal wirklich (technik/44), wie
+// Startet das gepackte Linux-Paket einmal wirklich (infrastructure/10), wie
 // smoke-win-package.mjs unter Windows: frisches Profil, ein nachgebautes
 // `claude` im PATH, eine Umgebung öffnen, ein Terminal anhängen, eine Zeile
 // Ausgabe lesen, beenden, prüfen, dass kein Prozess bleibt. Der Ablauf steht in
@@ -11,11 +11,14 @@
 // Braucht eine Anzeige (DISPLAY oder WAYLAND_DISPLAY); ohne sie startet der Lauf
 // sich unter `xvfb-run`, wenn es das gibt.
 //
-// `node scripts/package/smoke-linux-package.mjs [--break-terminal] [Ordner der entpackten App]`
+// `node scripts/package/smoke-linux-package.mjs [--break-terminal] [Ordner der entpackten App | Pfad zum AppImage]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
+// Mit einem AppImage (release-workflow/02) liest der Lauf die Fuses aus dem
+// entpackten Programm und startet das AppImage selbst; das braucht FUSE.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { extractAppImage, isAppImage } from '../lib/appimage.mjs'
 import { fail } from '../lib/smoke.mjs'
 import { runUnixSmoke } from '../lib/unix-smoke.mjs'
 
@@ -35,7 +38,11 @@ if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
   process.exit(again.status ?? 1)
 }
 
-const unpacked = resolve(args.find((arg) => !arg.startsWith('--')) ?? join(root, 'dist', 'linux-unpacked'))
+const given = resolve(args.find((arg) => !arg.startsWith('--')) ?? join(root, 'dist', 'linux-unpacked'))
+const extracted = isAppImage(given) ? extractAppImage(given) : undefined
+if (extracted && 'problem' in extracted) fail(extracted.problem)
+// runUnixSmoke endet mit process.exit; der entpackte Ordner geht danach.
+if (extracted) process.once('exit', extracted.remove)
 // Der Name des Programms kommt aus package.json (`name`), nicht aus productName.
-const program = join(unpacked, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name)
-await runUnixSmoke(program, breakTerminal, 'linux')
+const program = join(extracted?.root ?? given, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name)
+await runUnixSmoke(program, breakTerminal, 'linux', extracted ? given : program)

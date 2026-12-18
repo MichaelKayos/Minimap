@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seitenleiste links – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens: src/renderer/src/styles/tokens.css (Auszug, Werte unverändert) */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --button-line-hover: #46546a;
+  --selection-text: white;
+  --selection: #355484;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-purple: #d8b8ec;
+  --file-folder: #b5c7e4;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+
+/* styles/base.css */
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); overflow: hidden; }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: var(--selection-text); background: var(--selection); }
+
+/* styles/utilities.css */
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.ui-icon.small { width: 14px; height: 14px; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.key-hint { flex: none; padding: 1px 5px; color: var(--muted); border: 1px solid var(--field-line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--sans); }
+
+/* styles/buttons.css (Auszug) */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 11px; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m);
+  cursor: pointer; white-space: nowrap;
+}
+.button:hover:not(:disabled) { border-color: var(--button-line-hover); background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: var(--primary-fill); background: var(--primary-fill); color: var(--on-primary); font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: var(--primary-fill-hover); background: var(--primary-fill-hover); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; color: var(--muted);
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-s); cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.icon-button.square { width: 30px; height: 30px; }
+.back-link { min-height: 28px; margin-left: -8px; padding: 0 8px; }
+
+/* components/sessions/status.css */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-dot { flex: none; width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--status-color, var(--muted)); }
+.status-label { display: inline-flex; align-items: center; gap: 5px; }
+.status-running .status-dot, .status-dot.status-running { animation: status-dot-pulse 2.8s ease-in-out infinite; }
+@keyframes status-dot-pulse { 50% { opacity: .3; } }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen: styles/layout.css und frame/TitleBar.vue */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; flex: none; height: var(--title-bar-height); color: var(--muted); background: var(--sidebar); user-select: none; }
+.title-bar .side { display: flex; flex: none; align-items: center; gap: 2px; min-width: 0; padding-left: 6px; }
+.bar-button { display: inline-grid; flex: none; place-items: center; width: 32px; height: 30px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.bar-button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.bar-button:disabled { opacity: .38; cursor: default; }
+.bar-button[aria-expanded='true'].search-toggle { background: var(--hover); }
+.title-bar .main { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; padding-inline: 10px 8px; }
+.title-bar .space { flex: 1; align-self: stretch; min-width: 16px; }
+.right-sidebar-toggle { align-self: center; margin-inline-end: 4px; }
+.right-sidebar-toggle .ui-icon { transform: scaleX(-1); }
+.search-toggle { align-self: center; }
+/* frame/TitleAttention.vue */
+.title-attention { font-size: var(--text-s); white-space: nowrap; padding-inline: 8px; }
+/* start/FolderSwitcher.vue (.switch heißt hier .folder-toggle, weil SidePanel.vue denselben Namen nutzt) */
+.folder-switcher { position: relative; display: flex; flex: 0 1 auto; min-width: 0; }
+.folder-toggle { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 6px; color: var(--text); font: inherit; font-weight: 650; letter-spacing: -.01em; background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.folder-toggle:hover { background: var(--hover); }
+.folder-toggle .brand-logo { flex: none; width: 18px; height: 18px; }
+.folder-toggle .folder-name { flex: 0 1 auto; min-width: 3ch; max-width: 28ch; }
+.folder-toggle .folder-branch { flex: 0 100 auto; min-width: 0; color: var(--hidden); font-size: var(--text-s); font-weight: 400; letter-spacing: 0; }
+.folder-toggle .chevron { color: var(--hidden); transform: rotate(90deg); }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); align-self: center; margin-inline-end: 8px; border: 1px dashed var(--line-strong); }
+
+/* frame/EnvironmentView.vue */
+.environment {
+  --side-width: 252px;
+  --ribbon-track: 0px;
+  --left-track: var(--side-width);
+  position: relative; display: grid; flex: 1; min-height: 0; overflow: clip;
+  grid-template-columns: var(--ribbon-track) var(--left-track) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 30px;
+  grid-template-areas: 'ribbon explorer workspace' 'status status status';
+}
+.environment.side-closed { --left-track: 0px; }
+.environment { --ribbon-narrow: 44px; }
+.environment.has-ribbon { --ribbon-track: var(--ribbon-narrow); }
+.environment.has-ribbon.ribbon-open { --ribbon-track: 176px; }
+.sidebar-scrim { display: none; }
+.explorer { grid-area: explorer; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); scrollbar-color: transparent transparent; }
+.explorer:hover, .explorer:focus-within { scrollbar-color: #3c4656 transparent; }
+.side-closed .explorer { display: none; }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.side-closed:not(.has-ribbon) .workspace, .environment.side-closed .workspace { border-top: 1px solid var(--line); }
+/* Neu für D (Runde 6): Mit der Ribbon läuft die Linie unter der Titelzeile über die ganze Breite (wie .app-view.lined in
+   layout.css). So stoßen die Linien rechts der Ribbon und rechts der Seitenleiste oben auf sie, eingeklappt, ausgeklappt
+   und in der Schublade. Die Linie über dem Arbeitsbereich entfällt dann, sie wäre doppelt. */
+.environment.has-ribbon { border-top: 1px solid var(--line); }
+.environment.has-ribbon .workspace { border-top: 0; }
+
+/* frame/EnvironmentStatusBar.vue */
+.statusbar { grid-area: status; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 15px; background: var(--sidebar); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-s); }
+.statusbar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.statusbar .workspace-context { min-width: 0; max-width: 35%; margin-inline-start: auto; }
+.statusbar .branch { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 40%; margin-left: 10px; }
+.statusbar .checkout-clean { color: var(--green); flex: none; }
+.statusbar .ui-icon { width: 13px; height: 13px; }
+
+/* frame/SidePanel.vue */
+.side-panel { display: contents; }
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 12px 10px; }
+.tab-switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.tab-switch [role='tab'] { flex: 1; min-width: 0; min-height: 26px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); background: none; border: 0; border-radius: 5px; font: inherit; font-size: var(--text-m); cursor: pointer; }
+.tab-switch [role='tab']:hover { color: var(--text); }
+.tab-switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-switch [role='tab']:focus-visible { outline-offset: -2px; }
+.collapse { border-radius: var(--radius-m); }
+.collapse:focus-visible { outline-offset: -2px; }
+.views-end { margin-inline-end: -4px; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* Die Seitenleiste beginnt auf Höhe der Linie über dem Hauptbereich; oben 10 px wie heute unter dem Schalter. */
+.explorer > .side-top { height: 10px; flex: none; }
+
+/* frame/SidebarViews.vue */
+.views { --sidebar-row-end: 4px; --sidebar-action-inset: 2px; display: flex; flex-direction: column; flex-shrink: 0; padding: 0 var(--sidebar-row-end) 8px 8px; overflow: hidden; }
+.view-line { display: flex; align-items: center; gap: 2px; margin-bottom: 1px; padding-inline-end: var(--sidebar-action-inset); border-radius: var(--radius-s); }
+.view-line:hover { background: var(--hover); }
+.view-line:has(> .view-row[aria-current]) { background: var(--selected); }
+.view-add { display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.view-add:hover { color: var(--text); }
+.view-add:focus-visible { outline-offset: -2px; }
+.view-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:focus-visible { outline-offset: -2px; }
+.view-row .vname { flex: 1; min-width: 0; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.view-row .count.status-needs-you, .view-row .count.status-running { display: inline-flex; align-items: center; gap: 4px; color: var(--status-color); }
+.view-row.run-link { margin-bottom: 1px; padding-left: 20px; }
+.view-row.run-link:hover { background: var(--hover); }
+/* Neu für A, B und D: ein Symbol vor dem Ort, aus AppIcon.vue. */
+.view-row .place-icon { color: var(--hidden); }
+.view-row[aria-current] .place-icon { color: var(--accent); }
+
+/* sessions/SessionFilters.vue */
+.session-filters { margin: 0 10px 8px 16px; font-size: var(--text-s); color: var(--muted); }
+.session-filters summary { cursor: pointer; width: fit-content; }
+
+/* sessions/SessionTree.vue, SessionTreeRow.vue und styles/components.css */
+.session-tree-panel { --sidebar-row-end: 4px; --sidebar-action-inset: 2px; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.scroller { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
+.tree { margin: 0; padding: 0 var(--sidebar-row-end, 4px) 8px 8px; list-style: none; }
+:where(.side-panel) .row { display: flex; align-items: center; gap: 7px; padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.side-row:hover { background: var(--hover); }
+.side-row.current { background: var(--selected); }
+.side-row:focus { outline: none; }
+.side-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tree .row { height: 30px; margin-bottom: 1px; }
+.row .row-status { font-size: var(--text-s); color: var(--muted); white-space: nowrap; flex: none; }
+.row .chevron { display: grid; place-items: center; flex: none; width: 12px; color: var(--hidden); }
+.row .chevron .ui-icon { width: 12px; height: 12px; }
+.row .rtitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted) !important; font-size: var(--text-s) !important; font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.kind-fold { color: var(--hidden) !important; font-size: var(--text-s) !important; }
+.entry-ended .rtitle { color: var(--hidden); }
+.entry-ended .status-dot { background: var(--hidden); }
+.status-dot.group-dot { animation: none; }
+/* SessionTreeRow.vue: leise hinter dem Titel („im Feld“); ohne Gruppierung auch Feature › Ticket. */
+.in-field-label { color: var(--hidden); white-space: nowrap; }
+.kind-ticket .feature-prefix { color: var(--muted); }
+
+/* Neu für D: Filtern als Knopf im Kopf von Sessions. Gesetzt: Symbol in Akzentfarbe, darunter ein Chip mit dem Wort. */
+.side-heading .icon-button[aria-expanded='true'] { color: var(--text); background: var(--hover); }
+.side-heading .icon-button.filter-on { color: var(--accent); }
+.filter-line { display: flex; align-items: center; gap: 2px; flex-shrink: 0; min-width: 0; margin: -2px 0 6px; padding: 0 8px 0 16px; }
+/* styles/buttons.css (.chip-button) */
+.chip-button { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; min-height: 20px; padding: 0 5px; font: inherit; font-size: var(--text-s); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: var(--radius-s); cursor: pointer; }
+.chip-button:hover { color: var(--accent); border-color: var(--line-hover); }
+.chip-button:focus-visible { outline-offset: 1px; }
+.filter-line .chip-button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* „+n“ bleibt stehen, wenn die Werte gekürzt werden. */
+.filter-line .chip-button .chip-more { flex: none; margin-left: 4px; overflow: visible; }
+.filter-line .icon-button { width: 22px; height: 22px; }
+.filter-line .icon-button .ui-icon { width: 14px; height: 14px; }
+
+/* Menü an einem Knopf: workflow/TicketStatusMenu.vue (.menu, .menu-items, .menu-item, .mark) und styles/buttons.css (.menu-item);
+   Überschrift der Gruppen wie sessions/NativeOptionMenu.vue (strong, Farbe --muted statt --composer-label); Trennlinie aus ui/ContextMenu.vue (.separator).
+   Abweichung: dritte Spalte für die Zahl je Status.
+   Position: im Prototyp per Skript unter dem Knopf statt mit anchor(). */
+.menu { position: fixed; z-index: 60; display: flex; flex-direction: column; width: max-content; min-width: 220px; max-width: min(320px, calc(100vw - 24px)); padding: 4px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.menu-items { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.menu-item { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px 0 8px; font: inherit; font-size: var(--text-m); color: var(--text); text-align: left; background: transparent; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--hover); }
+.menu-item:focus-visible { outline-offset: -2px; }
+.menu-item[aria-checked='true'] .item-word { font-weight: 600; }
+.menu-item .mark { width: 14px; height: 14px; color: var(--text); }
+.menu-item .item-count { color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.menu strong { display: block; padding: 4px 9px 6px; color: var(--muted); font-size: var(--text-s); font-weight: 400; line-height: 1.45; }
+.menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* explorer/ExplorerSearchHeader.vue, FileExplorer.vue, ExplorerEntryRow.vue */
+.search-row { display: flex; align-items: center; gap: 4px; padding: 0 8px 12px; }
+.search-trigger { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 35px; margin: 0; padding: 0 8px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font: inherit; text-align: left; cursor: pointer; }
+.search-trigger:hover { border-color: var(--line-hover); }
+.search-trigger:focus-visible { border-color: var(--line-accent); outline: none; }
+.search-trigger span { flex: 1; min-width: 0; }
+.files .row { height: 30px; } /* ROW_HEIGHT aus explorer/explorer-view.ts */
+.files .row.selected { color: var(--text); background: var(--selected); }
+.files .disclosure { display: grid; place-items: center; flex: none; width: 12px; color: var(--hidden); }
+.files .disclosure .ui-icon { width: 12px; height: 12px; }
+.files .fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.files .dotfile:not(.selected) { color: var(--hidden); }
+.file-glyph { width: 16px; height: 16px; } /* Dateisymbole nachgebaut (FileGlyph.vue nicht kopiert), Farben aus tokens.css */
+.glyph-folder { color: var(--file-folder); }
+.glyph-md { color: var(--file-blue); }
+.glyph-json { color: var(--file-yellow); }
+.glyph-ts { color: var(--file-blue); }
+.glyph-other { color: var(--muted); }
+.dotfile .file-glyph { color: var(--hidden); }
+
+/* sessions/WorktreeList.vue, WorktreeMainRow.vue, WorktreeItem.vue */
+.worktree-list { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.worktree-list .caption { flex-shrink: 0; margin: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.main-list { margin: 0 0 6px; padding: 0 8px; list-style: none; }
+.main-row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; }
+.main-row svg { flex: none; color: var(--hidden); }
+.main-row .main-name { flex: none; font-weight: 600; }
+.main-row .main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.main-row .wcount { flex: none; color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.side-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0 8px 12px; list-style: none; }
+.side-section { margin: 12px 0 4px; padding: 0 16px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.worktree-item { min-width: 0; padding: 6px 4px 6px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.worktree-item .whead { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+.worktree-item .whead > svg { flex: none; color: var(--hidden); }
+.worktree-item .wname { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--text-m); font-weight: 600; }
+.worktree-item .wline { display: flex; gap: 6px; min-width: 0; padding-left: 21px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.worktree-item .state { flex: none; color: var(--text); font-weight: 600; }
+.worktree-item .owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Session-Zeilen unter dem Worktree nachgebaut */
+.worktree-item .wsessions { margin: 2px 0 0; padding: 0 0 0 21px; list-style: none; }
+.worktree-item .wsession { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-s); color: var(--muted); }
+.worktree-item .wsession .wtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* studio/StudioPanel.vue (kopiert); Zeile wie StudioPrototypeRow.vue nachgebaut */
+.studio-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.studio-panel .shead { display: flex; flex-shrink: 0; gap: 6px; align-items: center; padding: 0 12px 6px 16px; }
+.studio-panel .heading { flex: 1; margin: 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.prototype { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.prototype .pname { font-weight: 600; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prototype .pline { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--hidden); font-size: var(--text-s); white-space: nowrap; overflow: hidden; }
+.prototype .pline.psource { display: block; text-overflow: ellipsis; }
+.prototype .pline .ptitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Neu: Liste der Inhalte unter einem Ort (B, D) – Inbox, Workflows, Features, Felder. Zeilen wie der Session-Baum. */
+.place-list { margin: 0; padding: 0 4px 8px 8px; list-style: none; }
+.place-list .row { height: 30px; margin-bottom: 1px; }
+.place-list .row .meta { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.place-list .row .meta.status-needs-you, .place-list .row .meta.status-running { color: var(--status-color); font-weight: 600; }
+.side-empty { margin: 0; padding: 18px 16px; color: var(--muted); font-size: var(--text-m); }
+/* Neu für D: kein Treffer mit Filter, Satz und „Filter löschen“ (Seitenleiste und Seite Sessions). */
+.filter-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.filter-empty p { margin: 0; }
+.page-empty { margin: 0 0 14px; color: var(--muted); font-size: var(--text-m); }
+/* Neu für D: Filter auf der Seite Sessions, an der Stelle von SessionFilters.vue unter den Zahlen. */
+.page-filter { display: flex; align-items: center; gap: 2px; min-width: 0; margin-top: 8px; color: var(--muted); font-size: var(--text-s); }
+.page-filter .icon-button { width: 22px; height: 22px; }
+.page-filter .icon-button .ui-icon { width: 14px; height: 14px; }
+.side-heading { display: flex; align-items: center; gap: 2px; flex-shrink: 0; height: 36px; margin-bottom: 4px; padding: 0 8px 0 16px; }
+.side-heading h2 { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Neu für D (Runde 6): Überschrift eines Bereichs mit Übersicht führt zu ihr. Leise wie .back-link (buttons.css):
+   Text bleibt auf der Linie bei 16 px, Hover mit Fläche, Fokusring. Ist ein Eintrag des Bereichs offen, steht davor
+   der Pfeil „Zurück“ wie im Kopf der Seiten (Pfeil und Name des Ziels). */
+.side-heading h2:has(.heading-link) { display: flex; overflow: visible; }
+.heading-link { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: calc(100% + 8px); height: 28px; margin-left: -8px; padding: 0 8px; color: inherit; background: none; border: 0; border-radius: var(--radius-s); font: inherit; cursor: pointer; }
+.heading-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.heading-link .ui-icon { flex: none; width: 14px; height: 14px; }
+.heading-link:hover { color: var(--text); background: var(--hover); }
+.heading-link:focus-visible { outline-offset: -2px; }
+.heading-link[aria-current] { cursor: default; }
+.heading-link[aria-current]:hover { color: inherit; background: none; }
+/* Neu für D: Dateisuche filtert den Baum. Feld wie .search-trigger (ExplorerSearchHeader.vue). */
+.search-row .file-filter { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 35px; padding: 0 8px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.search-row .file-filter:hover { border-color: var(--line-hover); }
+.search-row .file-filter:focus-within { border-color: var(--line-accent); }
+.search-row .file-filter input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: none; border: 0; outline: none; }
+.search-row .file-filter input::placeholder { color: var(--muted); }
+.files .row .fpath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-size: var(--text-s); }
+
+/* Neu für A: Linie zwischen den Zonen. */
+.zone-line { flex: none; height: 1px; margin: 2px 12px 10px; background: var(--line); }
+
+/* Neu für C: „Braucht dich“ über den Orten, ruhig: Fläche wie die Kachel, die dich braucht, volle Rahmenlinie. */
+.needs-first { flex: none; margin: 0 8px 10px; padding: 4px 0 4px; background: var(--amber-bg); border: 1px solid var(--amber-line); border-radius: var(--radius-m); }
+.needs-first h2 { margin: 0; padding: 2px 10px 2px; color: var(--amber); font-size: var(--text-s); font-weight: 600; }
+.needs-first ul { margin: 0; padding: 0 4px; list-style: none; }
+.needs-first .nf-row { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 0 6px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer; }
+.needs-first .nf-row:hover { background: var(--amber-bg-strong); }
+.needs-first .nf-row:focus-visible { outline-offset: -2px; }
+.needs-first .nf-kind { flex: none; color: var(--muted); font-size: var(--text-s); }
+.needs-first .nf-more { margin: 0; padding: 0 10px 2px; color: var(--muted); font-size: var(--text-s); }
+
+/* Neu für D: die Leiste ganz links (Ribbon). Gewählt mit der Fläche von `--selected`, nie mit einem Streifen.
+   Hover und Fokus wie .icon-button und .view-row (buttons.css, SidebarViews.vue). */
+.ribbon { grid-area: ribbon; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 5px; background: var(--sidebar); border-right: 1px solid var(--line); overflow: hidden; }
+.ribbon ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ribbon .ribbon-end { margin-top: auto; padding-top: 8px; }
+.ribbon-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 8px; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); font: inherit; font-size: var(--text-m); text-align: left; white-space: nowrap; cursor: pointer; }
+.ribbon-item:hover { color: var(--text); background: var(--hover); }
+.ribbon-item[aria-current] { color: var(--text); background: var(--selected); }
+.ribbon-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ribbon-item .ui-icon { width: 18px; height: 18px; }
+.ribbon-item .rtext { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.ribbon-item .rlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ribbon-item .rword { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-size: var(--text-s); }
+.ribbon-item .rword.status-word { color: var(--status-color); }
+/* Zahl rechts neben dem Symbol, nie darüber: Symbol 8–26 px, Zahl ab 30 px. */
+/* Symbolmodus: Symbol mittig, Zähler liegt auf der oberen rechten Ecke des Symbols, ohne die Leiste zu verbreitern. */
+.ribbon:not(.open) .ribbon-item { justify-content: center; padding: 0; }
+.ribbon-item .rbadge { position: absolute; top: 2px; left: calc(50% + 3px); min-width: 14px; padding: 0 3px; color: var(--amber); background: var(--sidebar); border-radius: var(--radius-round); font-size: var(--text-s); font-weight: 700; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.ribbon-item:hover .rbadge { background: var(--hover); }
+.ribbon-item[aria-current] .rbadge { background: var(--selected); }
+.ribbon-open .ribbon-item .rbadge { display: none; }
+.ribbon:not(.open) .rtext { display: none; }
+.ribbon.open .ribbon-item { height: 44px; }
+.ribbon .rsep { height: 1px; margin: 6px 4px; background: var(--line); }
+
+/* Hauptbereich: styles/pages.css */
+.page { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.page > header { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: var(--page-top) var(--page-inline) 12px; }
+.page .title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; width: 100%; }
+.page .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.page > .body { position: relative; flex: 1; min-height: 0; padding: 4px var(--page-inline) 18px; overflow: auto; scrollbar-gutter: stable; }
+.page.has-back > header { gap: 4px; padding-top: var(--page-top-back); padding-bottom: 10px; }
+.page-title { margin: 0; font-size: var(--text-display); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+
+/* Zähler über dem Raster (StatusCounts.vue) */
+.counts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-m); }
+.counts li { display: inline-flex; align-items: center; gap: 6px; }
+.counts strong { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Kachel: styles/components.css (.tile) und SessionTile.vue */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.tile { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.tile:hover { border-color: var(--status-color, var(--line-hover)); }
+.tile.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.tile.status-running { --frame: var(--frame-blue); }
+.tile.status-free { --frame: var(--frame-green); }
+.tile .ttitle { margin: 0; font-size: var(--text-l); font-weight: 670; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .tfacts { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--text-s); }
+.tile .live { height: 74px; padding: 8px 10px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); color: var(--muted); font: var(--text-s)/1.5 var(--mono); }
+.tile .tmeta { display: flex; align-items: center; gap: 12px; height: 20px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; overflow: hidden; }
+
+/* Workspace mit Feldern (LayoutArea.vue, LayoutPane.vue), vereinfacht */
+.panes { display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 8px; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.pane.active-pane { border-color: var(--line-accent); }
+.pane-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; background: var(--sidebar); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pane-head .ptitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 670; }
+.term { flex: 1; min-height: 0; padding: 12px 14px; overflow: auto; background: var(--base); color: var(--muted); font: var(--text-m)/1.6 var(--mono); white-space: pre-wrap; }
+.term .you { color: var(--text); }
+.term .ask { color: var(--amber); }
+
+/* Kopf einer Session im ganzen Hauptbereich (SessionHeader.vue), vereinfacht, und Vorschau (.preview-bar) */
+.preview-bar { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; min-height: 62px; padding: 9px 15px; white-space: nowrap; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.preview-name { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; }
+.preview-name .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.preview-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.reader { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(18px, 6cqw, 72px); }
+.reader article { max-width: 72ch; }
+.reader h1 { margin: 0 0 14px; font-size: var(--text-display); letter-spacing: -.035em; }
+.reader h2 { margin: 22px 0 8px; font-size: var(--text-l); }
+.reader p { margin: 0 0 12px; color: var(--text); }
+.reader pre { margin: 0; color: var(--muted); font: var(--text-m)/1.6 var(--mono); white-space: pre-wrap; }
+
+/* Listen der Seiten: Feature Backlog (FeatureRow.vue), Inbox, Workflows – vereinfacht */
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 10px 14px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font: inherit; text-align: left; cursor: pointer; }
+.list-row:hover { border-color: var(--line-hover); background: var(--hover); }
+.list-row.current { border-color: var(--line-accent); background: var(--accent-bg); }
+.list-row .lmain { display: grid; flex: 1; min-width: 0; }
+.list-row .ltitle { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row .lsub { color: var(--muted); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row .lend { display: flex; flex: none; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.list-row .ui-icon { color: var(--hidden); }
+.list-head { margin: 18px 0 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.list-head:first-child { margin-top: 0; }
+.empty-page { margin: 0; padding: 40px 0; color: var(--muted); }
+.search-field { position: relative; display: flex; min-width: 0; width: min(320px, 100%); }
+.search-field input { width: 100%; min-height: 34px; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.search-field input::placeholder { color: var(--hidden); }
+.field-key { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); pointer-events: none; }
+.inbox-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
+.detail { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.detail h2 { margin: 0 0 4px; font-size: var(--text-l); }
+.detail p { margin: 0 0 12px; }
+.detail textarea { width: 100%; min-height: 84px; padding: 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.detail .control-row { display: flex; gap: 8px; margin-top: 10px; }
+.steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.steps .sname { flex: 1; }
+.steps .sstate { color: var(--muted); font-size: var(--text-s); }
+.studio-tabs { display: flex; gap: 2px; padding: 0 var(--page-inline); border-bottom: 1px solid var(--line); overflow: hidden; }
+.studio-tabs [role='tab'] { min-height: 34px; padding: 0 12px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; font: inherit; font-size: var(--text-m); cursor: pointer; white-space: nowrap; }
+.studio-tabs [role='tab'][aria-selected='true'] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.studio-frame { flex: 1; margin: 14px var(--page-inline) 18px; min-height: 0; display: grid; place-items: center; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); color: var(--hidden); font-size: var(--text-m); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 18px; font-size: var(--text-m); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: var(--mono); }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie in workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 40px; z-index: 80; width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 92px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel label { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.proto-panel select { min-height: 28px; color: var(--text); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--radius-s); }
+.proto-panel .task { padding: 8px 10px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.proto-panel .task strong { display: block; margin-bottom: 4px; }
+.proto-panel textarea { width: 100%; min-height: 120px; color: var(--text); background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.45 var(--mono); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+/* Schmales Fenster (EnvironmentView.vue): Schublade statt Seitenleiste */
+@media (max-width: 760px) {
+  .environment { grid-template-columns: var(--ribbon-track) minmax(0, 1fr); grid-template-areas: 'ribbon workspace' 'status status'; }
+  .environment.has-ribbon.ribbon-open { --ribbon-track: var(--ribbon-narrow); }
+  .ribbon.open .rtext { display: none; }
+  .ribbon.open .ribbon-item { height: 36px; }
+  .ribbon-open .ribbon-item .rbadge { display: block; }
+  .explorer, .sidebar-scrim { position: absolute; inset: 0 0 30px; z-index: 40; }
+  .sidebar-scrim { background: var(--backdrop); border: 0; }
+  .explorer { display: none; right: auto; width: 252px; z-index: 41; }
+  .has-ribbon .explorer, .has-ribbon .sidebar-scrim { left: var(--ribbon-narrow); }
+  .ribbon .ribbon-toggle-li { display: none; }
+  .environment.drawer-open .explorer { display: flex; }
+  .environment.drawer-open .sidebar-scrim { display: block; }
+  .folder-toggle .folder-branch { display: none; }
+  .inbox-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; } }
+@media (forced-colors: active) {
+  .status-dot { border: 1px solid CanvasText; }
+  .tab-switch [role='tab'][aria-selected='true'], .ribbon-item[aria-current], .side-row.current { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/ui/AppIcon.vue -->
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><path d="M8.5 3.8a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4ZM12 12l4 4"/></symbol>
+    <symbol id="i-split" viewBox="0 0 20 20"><path d="M4 3.5h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1ZM10 3.5v13"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 20 20"><path d="M4.5 3.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM7 4v12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-right" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 20 20"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="i-board" viewBox="0 0 20 20"><path d="M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4M7.5 10h5m-5 3h5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></symbol>
+    <symbol id="i-collapse-all" viewBox="0 0 20 20"><path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 20 20"><path d="M3.5 3.5h5v5h-5zm8 0h5v5h-5zm-8 8h5v5h-5zm8 0h5v5h-5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10 3.7 3.6 7.3-7.3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+    <!-- Neu im selben Strich (20×20, 1,45): Inbox, Workflows, Studio, Filtern -->
+    <symbol id="i-filter" viewBox="0 0 20 20"><path d="M3.5 4.5h13l-5 6v4.5l-3 1.5v-6z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3 11.5 5 4.5h10l2 7v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4Zm0 0h4l1 2h4l1-2h4"/></symbol>
+    <symbol id="i-workflow" viewBox="0 0 20 20"><path d="M3.5 4h5v4h-5zM11.5 12h5v4h-5zM6 8v2.5a1.5 1.5 0 0 0 1.5 1.5h4"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 20 20"><path d="M3 4h14v9.5H3zM7.5 16.5h5M10 13.5v3M7 9.5l2-2 1.5 1.5 2.5-2.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame" id="app"></div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden></aside>
+<div class="visually-hidden" id="announce" role="status"></div>
+
+<script>
+'use strict'
+/* ==========================================================================
+   Seitenleiste links – Clickdummy. Ein Zustand (S), alles wird daraus gerendert.
+   Wörter aus src/shared/i18n/de/ (Datei im Kommentar); neu erfundene Wörter
+   stehen in der README unter „Neue Wörter“.
+   ========================================================================== */
+
+/* ---------- Wörter ---------- */
+const W = {
+  tabs: { sessions: 'Work', explorer: 'Dateien', worktrees: 'Worktrees', studio: 'Studio' }, // sidebar.ts tabs
+  objectTabs: { sessions: 'Sessions', explorer: 'Dateien', worktrees: 'Worktrees' }, // sidebar.ts sessions, Dossier: „Work“ heißt „Sessions“
+  places: {
+    workspace: 'Workspace', // environment.ts pane.workspace
+    sessions: 'Alle Sessions', // sidebar.ts nav.allSessions
+    backlog: 'Feature Backlog', // sidebar.ts nav.features
+    inbox: 'Inbox', // inbox.ts title
+    workflows: 'Workflows', // workflows.ts title
+    worktrees: 'Worktrees',
+    files: 'Dateien',
+    studio: 'Studio'
+  },
+  ribbonSessions: 'Sessions',
+  sessions: 'Sessions', // sidebar.ts sessions
+  status: { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }, // status.ts
+  needsYou: (n) => (n === 1 ? '1 braucht dich' : `${n} brauchen dich`), // workflow/session.ts needsYou.count
+  running: (n) => (n === 1 ? '1 läuft' : `${n} laufen`), // workflow/session.ts needsYou.running
+  endedFold: (n) => `${n} beendet`, // sidebar.ts ended
+  unread: (n) => `${n} neu`, // inbox.ts unread
+  openNotes: (n) => (n === 1 ? '1 offen' : `${n} offen`), // studio.ts openNotes
+  worktreeCount: (n) => (n === 1 ? '1 Worktree' : `${n} Worktrees`),
+  sessionsCount: (n) => (n === 1 ? '1 Session' : `${n} Sessions`),
+  loose: 'Ohne Ticket',
+  collapseAll: 'Alle zuklappen',
+  searchFile: 'Datei suchen',
+  noFileMatch: 'Keine Datei passt.', // files.ts noMatch
+  newWorktree: 'Neuer Worktree', // sessionDialogs.ts worktree.new
+  filters: 'Filtern', // provider-settings.ts filters
+  filtered: 'Filter aktiv', // provider-settings.ts filtered
+  clearFilters: 'Filter löschen', // provider-settings.ts clear
+  statusGroup: 'Status', // provider-settings.ts state
+  /* Anbieter, Art und Konto wie SessionFilters.vue; Wörter aus provider-settings.ts (provider, kind, account, all, unknown, claude, codex, terminal, native). */
+  providerGroup: 'Anbieter',
+  kindGroup: 'Art',
+  accountGroup: 'Konto',
+  all: 'Alle',
+  unknown: 'Unbekannt',
+  providerName: { claude: 'Claude Code', codex: 'Codex' },
+  kindName: { terminal: 'Terminal', native: 'Chat' },
+  accountName: (n) => (n === -1 ? 'Unbekannt' : `Konto ${n}`),
+  // Neu (README): im Chip, weil „Unbekannt“ allein offen lässt, wofür
+  accountChip: (n) => (n === -1 ? 'Konto unbekannt' : `Konto ${n}`),
+  noFilterMatch: 'Keine Sessions mit diesem Status.', // environment.ts noMatches
+  // Neu (README): wenn Anbieter, Art oder Konto gesetzt sind; der Katalog hat dafür noch keinen Satz
+  noFilterMatchAny: 'Keine Session passt zu den Filtern.',
+  inField: 'im Feld', // sidebar.ts inField
+  // Neu (README): Anzeige des Baums
+  display: 'Anzeige',
+  grouping: { grouped: 'Gruppiert', flat: 'Ohne Gruppierung' },
+  newSessionWithOptions: 'Neue Session mit Optionen …',
+  newFeature: 'Neues Feature …',
+  newWorkflow: 'Neuer Workflow',
+  workspaceSwitch: 'Workspace wechseln', // workspace.ts switch
+  sidebar: 'Seitenleiste',
+  rightSidebar: 'Rechte Seitenleiste',
+  menu: 'Menü',
+  back: 'Zurück',
+  forward: 'Vor',
+  search: 'Suchen',
+  providers: 'Anbieter',
+  mainFolder: 'Hauptordner',
+  prototypes: 'Prototypen', // studio.ts heading
+  addPrototype: 'Prototyp hinzufügen',
+  noSession: 'ohne Session',
+  allDone: 'Alles erledigt', // inbox-view.ts allDone
+  noWorkflows: 'Noch keine Workflows in diesem Projekt.', // workflows.ts empty
+  inboxGroups: { needs: 'Braucht dich', others: 'Weitere Unterhaltungen' }, // inbox-view.ts groups
+  inboxTabs: ['Nachrichten', 'Aufträge', 'Agenten'],
+  runStates: { running: 'Läuft', completed: 'Abgeschlossen', waiting: 'Wartet' }, // workflow-simulation.ts states
+  overviewTitle: 'Sessions', // environment.ts view.sessions
+  openLayout: 'Workspace öffnen',
+  endedButton: (n) => `Beendet (${n})`,
+  archiveButton: (n) => `Archiv (${n})`,
+  clean: 'sauber',
+  // Neu (README): Ribbon und Abschnitt „Braucht dich“
+  ribbonLabel: 'Bereiche',
+  ribbonExpand: 'Leiste ausklappen',
+  ribbonCollapse: 'Leiste einklappen',
+  settings: 'Einstellungen',
+  reply: 'Antworten',
+  felder: 'Felder',
+  featureCount: (n) => (n === 1 ? '1 Feature' : `${n} Features`)
+}
+const PLACE_ICON = { workspace: 'split', sessions: 'cards', backlog: 'board', inbox: 'inbox', workflows: 'workflow', files: 'folder', worktrees: 'branch', studio: 'studio' }
+
+/* ---------- Daten: Bereiche unter .scratch/ (Ticketzahl = Dateien in issues/, Stand 14.12.2026) ---------- */
+const AREAS = [
+  ['agent-and-session-organization', 'Agent and Session Organization', 0], ['agent-inbox', 'Agent Inbox', 48],
+  ['agent-providers', 'Agent Providers', 41], ['always-on-agents', 'Always on Agents', 17], ['app-rahmen', 'App-Rahmen', 58],
+  ['codebase-quality', 'Codebase & Quality', 84], ['dateien', 'Dateien und Vorschau', 90], ['design-studio', 'Design Studio', 27],
+  ['dreaming-and-agentic-improvement', 'Dreaming and agentic improvement', 0], ['git', 'Git', 5], ['github', 'GitHub', 1],
+  ['integrationsreview', 'Integrationsreview', 18], ['kosten', 'Kosten und Analytics', 10],
+  ['live-prototyping-and-designing', 'Live Prototyping and Designing', 0], ['native-agent-sessions', 'Native Agenten-Sessions', 45],
+  ['release', 'Early-Access-Release', 7], ['release-workflow', 'Release-Workflow', 1], ['session-templates', 'Session Templates', 12],
+  ['sessions', 'Sessions', 60], ['setup-onboarding', 'Setup & Onboarding', 5], ['suche', 'Suche', 10], ['technik', 'Technik', 200],
+  ['terminal', 'Terminal', 68], ['the-minimap-cli', 'The Minimap CLI', 0], ['updates', 'Updates', 7], ['user-manuals', 'User Manuals', 0],
+  ['verified-delivery', 'Verified Delivery', 1], ['workflow-board', 'Workflow-Board', 57], ['workflows', 'Workflows', 26],
+  ['worktree-management', 'Worktree Management', 26]
+].map(([id, title, tickets]) => ({ id, title, tickets }))
+
+const LONG = {
+  'native-agent-sessions': 'Native Agenten-Sessions mit Übergabe, Dienstdiagnose und Projektbefehlen für ganze Teams',
+  s3: 'Dienstdiagnose für lokale Dienste mit Wiederholung, Protokoll und Abbruch bei fehlender Freigabe',
+  s2: 'Workspace-Abnahme mit allen Feldern, Vorlagen und gespeicherten Anordnungen über mehrere Fenster',
+  'w-nas': 'minimap/native-agent-sessions/45-dienstdiagnose-fuer-lokale-dienste-mit-wiederholung'
+}
+
+/* Sessions des kleinen Datensatzes: erfunden, an echten Tickets. */
+const BASE_SESSIONS = [
+  { id: 's1', title: 'Seitenleiste Klick-Dummy', status: 'running', feature: 'app-rahmen', ticket: null, worktree: 'w-side', origin: 'App', provider: 'claude', kind: 'terminal' },
+  { id: 's2', title: 'Workspace-Abnahme', status: 'needs-you', feature: 'app-rahmen', ticket: ['61', 'Workspace-Abnahme'], worktree: null, origin: 'App', provider: 'claude', kind: 'terminal', wait: 'wartet auf deine Erlaubnis' },
+  { id: 's3', title: 'Dienstdiagnose', status: 'running', feature: 'native-agent-sessions', ticket: ['45', 'Dienstdiagnose'], worktree: 'w-nas', origin: 'App', provider: 'codex', kind: 'native', account: 1 },
+  { id: 's4', title: 'PR-Abschluss', status: 'free', feature: 'native-agent-sessions', ticket: ['42', 'PR-Abschluss'], worktree: 'w-nas', origin: 'CLI', provider: 'claude', kind: 'terminal' },
+  { id: 's5', title: 'Session im Epic', status: 'needs-you', feature: 'workflow-board', ticket: ['57', 'Session im Epic'], worktree: null, origin: 'App', provider: 'claude', kind: 'native', account: 2, wait: 'wartet auf deine Eingabe' },
+  { id: 's6', title: 'Board liest gezielt', status: 'ended', feature: 'workflow-board', ticket: ['54', 'Board liest gezielt'], worktree: null, origin: 'App', provider: 'codex', kind: 'native', account: 1 },
+  { id: 's7', title: 'Stabilisierung Welle A', status: 'running', feature: null, ticket: null, worktree: 'w-codex', origin: 'App', provider: 'codex', kind: 'terminal' },
+  { id: 's8', title: 'Kopieren sichtbar', status: 'free', feature: 'worktree-management', ticket: ['25', 'Kopieren sichtbar'], worktree: null, origin: 'VS Code', provider: 'claude', kind: 'terminal' },
+  { id: 's9', title: 'Zustände und Wortwahl', status: 'ended', feature: 'worktree-management', ticket: ['24', 'Zustände und Wortwahl'], worktree: null, origin: 'App', provider: 'claude', kind: 'terminal' }
+]
+const TICKET_POOL = ['Vorlagen ohne Feldgrenze', 'Workspace-Umschalter', 'Markdown-Übergabe', 'Markdown nachprüfen', 'Markdown-Schreibgrenze', 'Dienste', 'Projektbefehle',
+  'Shell-Start beim Schließen widerrufen', 'Fehlender Exit-Code bei ConPTY', 'Verknüpfen im Dialog „Neue Session“', 'Veraltete Statusereignisse verwerfen',
+  'Externe Dienste und Veröffentlichung', 'Workflow-Zugriff über MCP', 'Verwaltete Artefakte', 'Rückkehrübersicht', 'Optionaler Hintergrundbetrieb',
+  'Spike Egress-Proxy', 'Studio-Werkzeug Report', 'Ladeanzeige im Feature Backlog', 'Workflow-Store teilen', 'Nicht verfolgte Dateien beim Entfernen',
+  'Worktree-Kopie im Ticket', 'Schreiber erst nach Exit freigeben', 'Summe der Abweichungen beim Beenden']
+const LOOSE_POOL = ['Abhängigkeiten aktualisieren', 'Schnelle Frage zu Vite', 'Release-Notizen entwerfen', 'Flaky E2E untersuchen']
+const STATUS_CYCLE = ['needs-you', 'running', 'running', 'running', 'free', 'free', 'free', 'ended', 'ended', 'ended']
+
+const BASE_WORKTREES = [
+  { id: 'w-side', branch: 'feature/sidepanel-redesign', state: 'offene Änderungen', owner: 'App-Rahmen', base: 'main' },
+  { id: 'w-nas', branch: 'feature/native-agent-sessions', state: '3 Commits voraus', owner: 'Native Agenten-Sessions', base: 'main' },
+  { id: 'w-codex', branch: 'codex/wave-a-stabilisierung', state: 'sauber', owner: 'ohne Besitzer', base: 'main' }
+]
+const EXTRA_WORKTREES = [
+  { id: 'w-wm', branch: 'minimap/worktree-management/25-kopieren-sichtbar', state: 'zusammengeführt', owner: 'Worktree Management', number: '25', base: 'main' },
+  { id: 'w-term', branch: 'minimap/terminal/72-fehlender-exit-code', state: '1 Commit voraus', owner: 'Terminal', number: '72', base: 'main' },
+  { id: 'w-dat', branch: 'minimap/dateien/feature', state: 'offene Änderungen', owner: 'Dateien und Vorschau', base: 'main' },
+  { id: 'w-wb', branch: 'minimap/workflow-board/57-session-im-epic', state: 'sauber', owner: 'Workflow-Board', number: '57', base: 'main' }
+]
+
+const BASE_INBOX = [
+  { id: 'i1', agent: 'Reviewer', subject: 'Ticket 61 zurück in die Arbeit?', needs: true, unread: true, time: '09:42', body: 'Zwei Kriterien von „Workspace-Abnahme“ sind offen. Zurück in die Arbeit oder so in die Prüfspalte?' },
+  { id: 'i2', agent: 'Planer', subject: 'Übergabe Welle B', needs: false, unread: true, time: '08:15', body: 'Welle B steht: sechs Pakete, zwei davon brauchen einen Worktree.' },
+  { id: 'i3', agent: 'Tester', subject: 'E2E unter Windows grün', needs: false, unread: false, time: 'Gestern', body: '412 Tests, keiner rot.' }
+]
+const EXTRA_INBOX = [
+  { id: 'i4', agent: 'Architekt', subject: 'ADR 0021 freigeben?', needs: true, unread: true, time: '10:05', body: 'Der Entwurf liegt unter docs/adr/. Freigeben oder zurück?' },
+  { id: 'i5', agent: 'Planer', subject: 'Reihenfolge der Tickets 58 bis 62', needs: false, unread: true, time: '07:30', body: 'Vorschlag im Anhang.' }
+]
+
+const BASE_WORKFLOWS = [
+  { id: 'wf1', name: 'Ticket umsetzen', steps: 5 },
+  { id: 'wf2', name: 'Integrationsreview', steps: 7 },
+  { id: 'wf3', name: 'Release vorbereiten', steps: 4 }
+]
+const BASE_RUNS = [{ id: 'r1', workflow: 'wf1', name: 'Ticket umsetzen · App-Rahmen 61', state: 'running', started: '09:10' }]
+const EXTRA_RUNS = [{ id: 'r2', workflow: 'wf2', name: 'Integrationsreview · PR 34', state: 'running', started: '08:02' }]
+
+const PROTOTYPES = [
+  { id: 'seitenleiste', name: 'Seitenleiste', source: '.scratch/app-rahmen/prototype/seitenleiste', session: 's1', open: 2 },
+  { id: 'felder', name: 'Felder', source: '.scratch/app-rahmen/prototype/felder', session: null, open: 0 },
+  { id: 'epics', name: 'Epics', source: '.scratch/workflow-board/prototype/epics', session: 's5', open: 1 },
+  { id: 'autopilot', name: 'Autopilot', source: '.scratch/always-on-agents/prototype/autopilot', session: null, open: 0 },
+  { id: 'worktrees', name: 'Worktrees', source: '.scratch/worktree-management/prototype/worktrees', session: 's8', open: 0 },
+  { id: 'agent-inbox-v2', name: 'Agent Inbox v2', source: '.scratch/agent-inbox/prototype/agent-inbox-v2', session: null, open: 0 },
+  { id: 'suche', name: 'Suche', source: '.scratch/suche/prototype/suche', session: null, open: 0 }
+]
+
+/* Dateien: oberste Ebene dieses Repos; Inhalte nur für einige Ordner. */
+const d = (name, children) => ({ name, dir: true, children })
+const f = (name) => ({ name })
+const FILES = [
+  d('.claude', [d('skills', []), f('settings.json')]), d('.github', [d('workflows', [])]), d('.impeccable', [f('design.json')]), d('.minimap', [f('workflow.json')]),
+  d('.scratch', AREAS.map((a) => d(a.id, [f('spec.md'), d('issues', [])]))),
+  d('build', []), d('docs', [d('adr', []), d('agents', []), d('howto', []), d('screenshots', []), f('ai-workflow.md'), f('architecture.md'), f('user-flows.md')]),
+  d('fixtures', []), d('native', []), d('node_modules', []), d('scripts', []),
+  d('src', [d('main', []), d('preload', []), d('renderer', []), d('shared', [])]), d('tests', [d('e2e', []), d('fakes', []), d('lint', []), d('unit', [])]),
+  f('.fallowrc.jsonc'), f('.gitattributes'), f('.gitignore'), f('.npmrc'), f('.nvmrc'), f('.oxfmtrc.json'), f('.oxlintrc.json'),
+  f('AGENTS.md'), f('CLAUDE.md'), f('DESIGN.md'), f('electron-builder.yml'), f('electron.vite.config.ts'), f('eslint.config.js'), f('GLOSSARY.md'), f('LICENSE'),
+  f('package-lock.json'), f('package.json'), f('PRODUCT.md'), f('README.de.md'), f('README.md'), f('tsconfig.json'), f('vitest.config.ts')
+]
+const FILE_TEXT = {
+  'PRODUCT.md': { h1: 'Product', parts: [['Platform', 'Minimap is an Electron desktop app (Vue 3 renderer) for macOS on Apple silicon and Windows x64, with Linux x64 experimental.'], ['Users', 'Developer teams who build their projects with Claude Code agents. Each developer works in a project folder on their own machine and runs several agent sessions in parallel, often for many hours a day.'], ['Product Purpose', 'Minimap is meant to be a new kind of AI IDE: you develop your project together with your agents, and everything you need for that lives in one window.']] },
+  'README.md': { h1: 'Minimap', parts: [['', 'An open-source desktop app for developers who build with Claude Code agents.']] },
+  'GLOSSARY.md': { h1: 'Glossar', parts: [['Umgebung', 'Im sichtbaren Text der Oberfläche heißt sie überall Ordner.']] }
+}
+
+/* ---------- Datensätze ---------- */
+/** Letzte Aktivität in Minuten (erfunden), für „Ohne Gruppierung“. */
+const BASE_AGO = { s1: 2, s2: 6, s3: 1, s4: 35, s5: 14, s6: 310, s7: 3, s8: 95, s9: 1500 }
+/** Anbieter, Art und Konto der erzeugten Sessions: Konto nur bei Chat (native-overview.ts), je Nummer ein Anbieter und ein Konto.
+    CLI und VS Code als Herkunft nur bei Claude Code im Terminal (originOfEntrypoint liest das Transkript von Claude Code). */
+const GEN_IDENTITY = [
+  { provider: 'claude', kind: 'terminal' }, { provider: 'codex', kind: 'native', account: 1 }, { provider: 'claude', kind: 'terminal' },
+  { provider: 'claude', kind: 'native', account: 2 }, { provider: 'codex', kind: 'terminal' }
+]
+function buildData(kind, long, only = '') {
+  const sessions = BASE_SESSIONS.map((s) => ({ ...s, ago: BASE_AGO[s.id] }))
+  let worktrees = BASE_WORKTREES.map((w) => ({ ...w }))
+  let inbox = BASE_INBOX.map((i) => ({ ...i }))
+  let runs = BASE_RUNS.map((r) => ({ ...r }))
+  const n = kind === 'real' ? sessions.length : Number(kind)
+  const featurePool = kind === '10' ? ['app-rahmen', 'native-agent-sessions', 'workflow-board', 'worktree-management', 'terminal']
+    : kind === '30' ? ['app-rahmen', 'native-agent-sessions', 'workflow-board', 'worktree-management', 'terminal', 'dateien']
+    : AREAS.filter((a) => a.tickets > 0).map((a) => a.id)
+  for (let i = sessions.length; i < n; i++) {
+    const loose = i % 9 === 4
+    const feature = loose ? null : featurePool[(i * 7) % featurePool.length]
+    const t = TICKET_POOL[(i * 5) % TICKET_POOL.length]
+    const max = Math.max(1, AREAS.find((a) => a.id === feature)?.tickets ?? 60)
+    const num = String(1 + ((i * 13) % max))
+    const title = loose ? LOOSE_POOL[i % LOOSE_POOL.length] : (i % 3 === 0 ? `Review ${num}` : t)
+    sessions.push({ id: `g${i}`, title, status: STATUS_CYCLE[i % 10], feature, ticket: loose || i % 5 === 1 ? null : [num, t], worktree: null, ...GEN_IDENTITY[i % 5], origin: GEN_IDENTITY[i % 5].provider === 'claude' && GEN_IDENTITY[i % 5].kind === 'terminal' ? ['App', 'CLI', 'VS Code'][i % 3] : 'App', wait: 'wartet auf deine Erlaubnis', ago: 4 + ((i * 37) % 600) })
+  }
+  if (kind !== 'real') {
+    worktrees = worktrees.concat(EXTRA_WORKTREES.slice(0, kind === '10' ? 0 : kind === '30' ? 1 : 4))
+    inbox = inbox.concat(kind === '10' ? [] : EXTRA_INBOX)
+    if (kind !== '10') runs = runs.concat(EXTRA_RUNS)
+    sessions.forEach((s, i) => { if (!s.worktree && i > 9 && i % 6 === 0) s.worktree = worktrees[i % worktrees.length].id })
+  }
+  /* Grenzfall &only=claude: alle Sessions Claude Code im Terminal ohne Konto, die Gruppen Anbieter, Art und Konto entfallen. */
+  if (only === 'claude') for (const s of sessions) { s.provider = 'claude'; s.kind = 'terminal'; delete s.account }
+  const features = AREAS.map((a) => ({ ...a }))
+  if (long) {
+    for (const s of sessions) if (LONG[s.id]) s.title = LONG[s.id]
+    for (const ft of features) if (LONG[ft.id]) ft.title = LONG[ft.id]
+    for (const w of worktrees) if (LONG[w.id]) w.branch = LONG[w.id]
+    sessions.forEach((s, i) => { if (i > 9 && i % 4 === 0) s.title = `${s.title} mit sehr langem Namen, der in keine Zeile der Seitenleiste passt` })
+  }
+  return { sessions, worktrees, inbox, runs, workflows: BASE_WORKFLOWS, features }
+}
+
+/* ---------- Zustand ---------- */
+const VARIANTS = { d: 'D Ribbon (gewählt)', ist: 'Heute', a: 'A Zwei Zonen', b: 'B Orte oben' }
+const DEFAULT_TAB = { ist: 'sessions', a: 'sessions' }
+const STORE_KEY = 'minimap-clickdummy-seitenleiste'
+const DEFAULT_PANES = [{ kind: 'session', id: 's1' }, { kind: 'session', id: 's3' }]
+
+function loadStore() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') } catch { return {} } }
+function saveStore(patch) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...loadStore(), ...patch })) } catch { /* ohne Speicher */ } }
+
+let S
+let D
+function freshState() {
+  const store = loadStore()
+  return {
+    variant: 'd', c: false, data: 'real', only: '', emptyInbox: false, noWorkflows: false, long: false, dotOnly: false,
+    place: { kind: 'workspace' }, history: [{ kind: 'workspace' }], at: 0,
+    tab: { ist: store.tabIst || 'sessions', a: store.tabA || 'sessions' },
+    placeB: store.placeB || 'workspace', area: store.area || 'workspace',
+    ribbonOpen: !!store.ribbonOpen, sideClosed: false, drawer: false,
+    collapsed: new Set(), openFolds: new Set(), openDirs: new Set(['.scratch']), selectedFile: null, fileQuery: '',
+    studioOpen: [], studioSel: null, inboxSel: null, answered: new Set(), panes: DEFAULT_PANES.map((p) => ({ ...p })),
+    panel: false, log: [], test: null, announce: '',
+    /* Sessions in D: Filter nach Status (leer = alle, gilt nur für dieses Fenster), Anzeige (gemerkt), offenes Menü. */
+    statusFilter: new Set(), sel: { provider: '', kind: '', account: 0 }, grouping: store.grouping === 'flat' ? 'flat' : 'grouped', menu: null
+  }
+}
+const STATUS_ORDER = ['needs-you', 'running', 'free', 'ended']
+
+function applyHash() {
+  S = freshState()
+  const h = new URLSearchParams(location.hash.slice(1))
+  if (VARIANTS[h.get('v')]) S.variant = h.get('v')
+  S.c = h.get('c') === '1'
+  if (['10', '30', '60'].includes(h.get('data'))) S.data = h.get('data')
+  if (h.has('ribbon')) S.ribbonOpen = h.get('ribbon') === 'open'
+  if (h.has('closed')) S.sideClosed = true
+  if (h.has('drawer')) S.drawer = true
+  if (h.has('dot')) S.dotOnly = true
+  if (h.has('long') || S.data === '60') S.long = true
+  const empty = (h.get('empty') || '').split(',')
+  S.emptyInbox = empty.includes('inbox')
+  S.noWorkflows = empty.includes('workflows')
+  if (h.get('tab') && S.variant !== 'b' && S.variant !== 'd') S.tab[S.variant === 'ist' ? 'ist' : 'a'] = h.get('tab')
+  if (h.get('at')) { S.placeB = h.get('at'); S.area = h.get('at') }
+  if (h.get('q')) S.fileQuery = h.get('q')
+  if (h.has('group')) S.grouping = h.get('group') === 'flat' ? 'flat' : 'grouped'
+  /* filter=needs-you,running (Status) und provider:codex, kind:native|terminal, account:1|unknown (je eine Auswahl). */
+  for (const token of (h.get('filter') || '').split(',').filter(Boolean)) {
+    const [k, v] = token.includes(':') ? token.split(':') : ['status', token]
+    if (k === 'status' && STATUS_ORDER.includes(v)) S.statusFilter.add(v)
+    if (k === 'provider' && W.providerName[v]) S.sel.provider = v
+    if (k === 'kind' && W.kindName[v]) S.sel.kind = v
+    if (k === 'account' && (v === 'unknown' || Number(v) > 0)) S.sel.account = v === 'unknown' ? -1 : Number(v)
+  }
+  if (h.get('menu') === 'filter') S.menu = 'filter'
+  if (h.get('only') === 'claude') S.only = 'claude'
+  D = buildData(S.data, S.long, S.only)
+  /* Ein Filter einer ausgeblendeten Gruppe fällt weg, auch aus der Adresse. */
+  const before = JSON.stringify(S.sel)
+  dropHiddenFilters()
+  if (JSON.stringify(S.sel) !== before) {
+    const rest = filterHash()
+    rest ? h.set('filter', rest) : h.delete('filter')
+    history.replaceState(null, '', `#${h.toString()}`)
+  }
+  const place = h.get('place')
+  if (place) {
+    const [kind, id] = place.split(':')
+    S.place = id ? { kind, id } : { kind }
+    /* Bereiche ohne eigene Seite: #place=files und #place=worktrees wählen nur den Bereich. */
+    if (!id && (kind === 'files' || kind === 'worktrees')) { S.place = { kind: 'workspace' }; S.area = kind; S.placeB = kind }
+    if (kind === 'file') S.selectedFile = id
+    if (kind === 'studio' && h.get('studio')) { S.studioSel = h.get('studio'); S.studioOpen = [h.get('studio')] }
+    S.history = [S.place]
+  }
+  if (!h.get('at')) syncPlaceFromPage()
+  if (h.has('panel')) S.panel = true
+  if (h.has('test')) startTest(Number(h.get('test')) || 1)
+}
+
+/* ---------- Abgeleitete Werte ---------- */
+const byId = (list, id) => list.find((x) => x.id === id)
+const sessionById = (id) => byId(D.sessions, id)
+const featureById = (id) => byId(D.features, id)
+const inboxItems = () => (S.emptyInbox ? [] : D.inbox)
+const inboxNeeds = () => inboxItems().filter((i) => i.needs && !S.answered.has(i.id))
+const workflows = () => (S.noWorkflows ? [] : D.workflows)
+const runs = () => (S.noWorkflows ? [] : D.runs)
+const count = (status) => D.sessions.filter((s) => s.status === status).length
+const backlogFeatures = () => D.features.filter((ft) => ft.tickets > 0 || D.sessions.some((s) => s.feature === ft.id))
+const featureNeeds = () => D.sessions.filter((s) => s.status === 'needs-you' && s.feature).length
+const attentionTotal = () => count('needs-you') + inboxNeeds().length
+const raster = () => D.sessions.filter((s) => s.status !== 'ended')
+const featureTitle = (id) => featureById(id)?.title ?? id
+const wtById = (id) => byId(D.worktrees, id)
+const narrow = () => matchMedia('(max-width: 760px)').matches
+
+/** Zähler eines Orts: { text, cls } – Statusfarbe nur mit Wort. */
+function placeCount(key) {
+  if (key === 'workspace') return { text: String(S.panes.length) }
+  if (key === 'sessions') {
+    if (count('needs-you')) return { text: W.needsYou(count('needs-you')), cls: 'status-needs-you', n: count('needs-you'), word: true }
+    if (count('running')) return { text: W.running(count('running')), cls: 'status-running', word: true }
+    return { text: String(raster().length) }
+  }
+  /* Zählregel (14.12.2026): Amber nur bei dem, was du beantwortest – Sessions und Inbox. Das Feature Backlog zählt neutral. */
+  if (key === 'backlog') return { text: W.featureCount(backlogFeatures().length), neutral: true }
+  if (key === 'inbox') {
+    const needs = inboxNeeds().length
+    if (needs) return { text: W.needsYou(needs), cls: 'status-needs-you', n: needs, word: true }
+    const unread = inboxItems().filter((i) => i.unread && !S.answered.has(i.id)).length
+    return unread ? { text: W.unread(unread), neutral: true } : null
+  }
+  if (key === 'workflows') return runs().length ? { text: W.running(runs().length), cls: 'status-running', word: true } : null
+  if (key === 'worktrees') return { text: String(D.worktrees.length) }
+  if (key === 'studio') {
+    const open = PROTOTYPES.reduce((sum, p) => sum + p.open, 0)
+    return open ? { text: W.openNotes(open), neutral: true } : { text: String(PROTOTYPES.length) }
+  }
+  return null
+}
+
+/** Welcher Ort zur Seite im Hauptbereich gehört (für aria-current und die Ribbon). */
+function placeOfPage(p = S.place) {
+  return { workspace: 'workspace', sessions: 'sessions', backlog: 'backlog', feature: 'backlog', inbox: 'inbox', workflows: 'workflows', run: 'workflows', studio: 'studio' }[p.kind]
+}
+const HAS_PAGE = { workspace: 'workspace', sessions: 'sessions', backlog: 'backlog', inbox: 'inbox', workflows: 'workflows', studio: 'studio' }
+/** B und D: Zeigt die Leiste einen Ort mit eigener Seite, folgt er der Seite im Hauptbereich. */
+function syncPlaceFromPage() {
+  const k = placeOfPage()
+  if (!k) return
+  if (HAS_PAGE[S.placeB] && S.placeB !== k) S.placeB = k
+  if (HAS_PAGE[S.area] && S.area !== k) S.area = k
+}
+
+/* ---------- Hilfen ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const icon = (name, cls = '') => `<svg class="ui-icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`
+const statusCls = (st) => `status-${st}`
+function log(file, text) { S.log.unshift({ file, text }); S.log = S.log.slice(0, 12) }
+function announce(text) { S.announce = text }
+
+/* ==========================================================================
+   Bausteine der Seitenleiste
+   ========================================================================== */
+
+/** Der Session-Baum (SessionTree.vue): Feature › Ticket › Session, beendete je Ebene als „n beendet“. */
+function rolled(list) {
+  for (const st of ['needs-you', 'running', 'free']) if (list.some((s) => s.status === st)) return st
+  return null
+}
+/** Wie session-tree.ts (fold): je Ebene braucht dich, läuft, frei; die Reihenfolge sonst bleibt. */
+const rank = (s) => STATUS_ORDER.indexOf(s.status)
+const byRank = (list) => list.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s)
+/** Ohne Gruppierung: braucht dich, läuft, frei, beendet; darin die jüngste Aktivität zuerst. */
+const byRecency = (list) => [...list].sort((a, b) => rank(a) - rank(b) || a.ago - b.ago)
+/** Filter nach Status (leer = alle). Wer „beendet“ wählt, sieht die beendeten gleich, ohne Zeile „n beendet“. */
+/* Filter und Anzeige gibt es nur in D; Heute, A und B bleiben wie die App. */
+const filtering = () => S.variant === 'd' && (S.statusFilter.size > 0 || !!S.sel.provider || !!S.sel.kind || !!S.sel.account)
+const flatView = () => S.variant === 'd' && S.grouping === 'flat'
+/** Wie session-identity.ts (matchesSession): alle gesetzten Teile müssen passen; Konto -1 = Session ohne Kontonummer. */
+const accountOf = (s) => s.account ?? -1
+const matches = (s, sel = S.sel, status = S.statusFilter) =>
+  (!sel.provider || s.provider === sel.provider) && (!sel.kind || s.kind === sel.kind) && (!sel.account || accountOf(s) === sel.account) && (!status.size || status.has(s.status))
+const visibleSessions = () => (filtering() ? D.sessions.filter((s) => matches(s)) : D.sessions)
+/** Facettiert: passt zu allen gesetzten Gruppen außer der eigenen (`skip`: status, provider, kind oder account). */
+const matchesExcept = (s, skip) => matches(s, { ...S.sel, ...(skip === 'status' ? {} : { [skip]: skip === 'account' ? 0 : '' }) }, skip === 'status' ? new Set() : S.statusFilter)
+/** Eine ausgeblendete Gruppe hält keinen Filter: per Adresse gesetzte Werte fallen weg. */
+function dropHiddenFilters() {
+  const shown = new Set(identityGroups().map((g) => g.key))
+  for (const key of ['provider', 'kind']) if (!shown.has(key)) S.sel[key] = ''
+  if (!shown.has('account')) S.sel.account = 0
+  else if (S.sel.account && !identityGroups().find((g) => g.key === 'account').values.some(([v]) => v === S.sel.account)) S.sel.account = 0
+}
+/** Leerer Treffer: nur Status gesetzt wie die App, sonst der neue Satz. */
+const noMatchText = () => (S.sel.provider || S.sel.kind || S.sel.account ? W.noFilterMatchAny : W.noFilterMatch)
+const foldEnded = () => !(filtering() && S.statusFilter.has('ended'))
+function pushSessions(rows, list, depth, parent, order = byRank) {
+  const live = foldEnded() ? list.filter((x) => x.status !== 'ended') : list
+  for (const s of order(live)) rows.push({ key: `s:${s.id}`, kind: 'session', depth, session: s })
+  if (!foldEnded()) return
+  const ended = list.filter((x) => x.status === 'ended')
+  if (!ended.length) return
+  const key = `fold:${parent}`
+  const open = S.openFolds.has(key)
+  rows.push({ key, kind: 'fold', depth, title: W.endedFold(ended.length), expanded: open })
+  if (open) for (const s of order(ended)) rows.push({ key: `s:${s.id}`, kind: 'session', depth: depth + 1, session: s })
+}
+function groupedRows(sessions) {
+  const rows = []
+  for (const ft of D.features) {
+    const mine = sessions.filter((s) => s.feature === ft.id)
+    if (!mine.length) continue
+    const own = mine.filter((s) => !s.ticket)
+    const tickets = [...new Map(mine.filter((s) => s.ticket).map((s) => [s.ticket[0], s.ticket])).values()].sort((a, b) => Number(a[0]) - Number(b[0]))
+    const ticketRows = (depth, prefix) => {
+      for (const [num, title] of tickets) {
+        const tkey = `t:${ft.id}:${num}`
+        const ts = mine.filter((s) => s.ticket && s.ticket[0] === num)
+        const tex = !S.collapsed.has(tkey)
+        rows.push({ key: tkey, kind: 'ticket', depth, number: num, title, prefix, expanded: tex, rolled: rolled(ts) })
+        if (tex) pushSessions(rows, ts, depth + 1, tkey)
+      }
+    }
+    /* session-tree.ts (featureNodes): ein Feature ohne eigene Sessions mit nur einem Ticket zeigt „Feature › NN Titel“ statt einer Überschrift. */
+    if (!own.length && tickets.length === 1) { ticketRows(0, ft.title); continue }
+    const key = `f:${ft.id}`
+    const expanded = !S.collapsed.has(key)
+    rows.push({ key, kind: 'feature', depth: 0, title: ft.title, expanded, rolled: rolled(mine) })
+    if (!expanded) continue
+    pushSessions(rows, own, 1, key)
+    ticketRows(1, '')
+  }
+  const loose = sessions.filter((s) => !s.feature)
+  if (loose.length) {
+    const expanded = !S.collapsed.has('loose')
+    rows.push({ key: 'loose', kind: 'loose', depth: 0, title: W.loose, expanded, rolled: rolled(loose) })
+    if (expanded) pushSessions(rows, loose, 1, 'loose')
+  }
+  return rows
+}
+function treeRows() {
+  const sessions = visibleSessions()
+  if (!flatView()) return groupedRows(sessions)
+  const rows = []
+  pushSessions(rows, sessions, 0, 'flat', byRecency)
+  return rows
+}
+/** Leise hinter dem Titel (SessionTreeRow.vue, sessionSuffix): „im Feld“; ohne Gruppierung davor Feature › Ticket. */
+function sessionWhere(s) { return flatView() && s.feature ? `${featureTitle(s.feature)}${s.ticket ? ` › ${s.ticket[0]}` : ''}` : '' }
+function sessionInField(s) { return S.panes.some((p) => p.kind === 'session' && p.id === s.id) ? W.inField : '' }
+function treeRow(row, first) {
+  const chev = row.expanded === undefined ? '' : icon(row.expanded ? 'down' : 'right')
+  const current = row.kind === 'session' && S.place.kind === 'session' && S.place.id === row.session.id
+  const cls = ['row', 'side-row', `kind-${row.kind}`, current ? 'current' : '', row.kind === 'session' && row.session.status === 'ended' ? 'entry-ended' : ''].join(' ')
+  let title = esc(row.title)
+  let word = ''
+  let dot = ''
+  let label = row.title
+  let action = `data-action="toggle-node" data-key="${row.key}"`
+  if (row.kind === 'ticket') {
+    title = `${row.prefix ? `<span class="feature-prefix">${esc(row.prefix)} › </span>` : ''}<span class="number">${esc(row.number)}</span> ${esc(row.title)}`
+    label = `${row.prefix ? `${row.prefix} › ` : ''}Ticket ${row.number} ${row.title}`
+  }
+  if (row.kind === 'session') {
+    const s = row.session
+    const where = sessionWhere(s)
+    const inField = sessionInField(s)
+    const suffix = [where, inField].filter(Boolean).join(' · ')
+    title = `${esc(s.title)}${where ? `<span class="in-field-label where-hint"> · ${esc(where)}</span>` : ''}${inField ? `<span class="in-field-label"> · ${esc(inField)}</span>` : ''}`
+    if (!S.dotOnly) word = `<span class="row-status">${W.status[s.status]}</span>`
+    dot = `<span class="status-dot ${statusCls(s.status)}" aria-hidden="true"></span>`
+    action = `data-action="open-session" data-id="${s.id}"`
+    label = `${s.title}, ${W.status[s.status]}${suffix ? `, ${suffix}` : ''}`
+  } else if (row.expanded === false && row.rolled) {
+    dot = `<span class="status-dot group-dot ${statusCls(row.rolled)}" aria-hidden="true"></span>`
+  }
+  /* Ohne Gruppierung stehen die Sessions der obersten Ebene ohne leere Pfeilspalte auf der Linie der Überschrift. */
+  const chevSlot = flatView() && row.kind === 'session' && row.depth === 0 ? '' : `<span class="chevron">${chev}</span>`
+  return `<li role="treeitem" class="${cls}" tabindex="${current || first ? 0 : -1}" ${action} data-fkey="tree:${esc(row.key)}" data-label="${esc(label)}" aria-label="${esc(label)}" aria-level="${row.depth + 1}" ${row.expanded === undefined ? '' : `aria-expanded="${row.expanded}"`} ${current ? 'aria-current="page"' : ''} style="--depth:${row.depth}">${chevSlot}<span class="rtitle">${title}</span>${word}${dot}</li>`
+}
+/** Chip: so viele Werte, wie ganz hineinpassen (mindestens einer), der Rest als „+n“. */
+function fitChip() {
+  const chip = app.querySelector('.filter-line .chip-button')
+  if (!chip) return
+  const [span, more] = chip.querySelectorAll('span')
+  const values = activeFilterWords()
+  for (let k = values.length; k >= 1; k--) {
+    span.textContent = `${W.filtered}: ${values.slice(0, k).join(', ')}`
+    more.hidden = k === values.length
+    more.textContent = k === values.length ? '' : `+${values.length - k}`
+    if (span.scrollWidth <= span.clientWidth) return
+  }
+}
+/** Gesetzte Werte in der Reihenfolge des Menüs. */
+function activeFilterWords() {
+  return [
+    ...STATUS_ORDER.filter((st) => S.statusFilter.has(st)).map((st) => W.status[st]),
+    S.sel.provider && W.providerName[S.sel.provider],
+    S.sel.kind && W.kindName[S.sel.kind],
+    S.sel.account && W.accountChip(S.sel.account)
+  ].filter(Boolean)
+}
+/** Gruppen Anbieter, Art, Konto wie SessionFilters.vue, Werte aus den Daten; je Gruppe „Alle“ zuerst, Konto mit „Unbekannt“ vor den Nummern.
+    Vorschlag (Runde 5): eine Gruppe mit weniger als zwei Werten in den Daten entfällt; Status und Anzeige stehen immer. */
+function identityGroups() {
+  const present = (list, order) => [...new Set(list)].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  const providers = present(D.sessions.map((s) => s.provider), Object.keys(W.providerName))
+  const kinds = present(D.sessions.map((s) => s.kind), ['terminal', 'native'])
+  const accounts = [...new Set(D.sessions.map(accountOf))].sort((a, b) => a - b)
+  return [
+    { key: 'provider', label: W.providerGroup, values: providers.map((v) => [v, W.providerName[v], (s) => s.provider === v]) },
+    { key: 'kind', label: W.kindGroup, values: kinds.map((v) => [v, W.kindName[v], (s) => s.kind === v]) },
+    { key: 'account', label: W.accountGroup, values: accounts.map((n) => [n, W.accountName(n), (s) => accountOf(s) === n]) }
+  ].filter((g) => g.values.length >= 2)
+}
+/** D: Zeile unter dem Kopf, nur wenn ein Filter gesetzt ist. Der Chip öffnet das Menü, das Kreuz löscht. */
+function filterLine() {
+  if (!filtering()) return ''
+  const values = activeFilterWords()
+  /* Alle Werte; passt es nicht, nimmt fitChip() nach dem Zeichnen hinten Werte in „+n“. Der volle Text steht im Namen des Chips. */
+  const text = `${W.filtered}: ${values.join(', ')}`
+  const more = '<span class="chip-more" hidden></span>'
+  const full = `${W.filtered}: ${values.join(', ')}`
+  return `<div class="filter-line"><button type="button" class="chip-button" data-action="menu-toggle" data-fkey="filter-chip" aria-haspopup="menu" aria-expanded="${S.menu === 'filter'}" aria-label="${esc(full)}" title="${esc(full)}"><span>${esc(text)}</span>${more}</button><button type="button" class="icon-button" data-action="filter-clear" data-fkey="filter-clear" aria-label="${W.clearFilters}" title="${W.clearFilters}">${icon('close')}</button></div>`
+}
+/** Menü „Filtern“ (D): Status als menuitemcheckbox; Anbieter, Art, Konto und Anzeige als menuitemradio (je eine Auswahl wie die Auswahlfelder der App). */
+function filterMenu() {
+  if (S.menu !== 'filter') return ''
+  /* Facettiert: Zahl = Sessions, die zu allen anderen gesetzten Gruppen passen und zu diesem Eintrag. */
+  const facet = (skip, test) => D.sessions.filter((s) => matchesExcept(s, skip) && test(s)).length
+  const n = (st) => facet('status', (s) => s.status === st)
+  const item = (role, key, checked, word, count = '') => `<button type="button" role="${role}" class="menu-item" tabindex="-1" data-action="menu-pick" data-pick="${key}" data-fkey="menu:${key}" aria-checked="${checked}">${checked ? icon('check', 'mark') : '<span class="mark" aria-hidden="true"></span>'}<span class="item-word">${esc(word)}</span>${count !== '' ? `<span class="item-count" aria-hidden="true">${count}</span>` : '<span></span>'}</button>`
+  return `<div class="menu" id="filter-menu" data-menu><div class="menu-items" role="menu" aria-label="${W.filters}">
+    <div role="group" aria-labelledby="mg-status"><strong id="mg-status">${W.statusGroup}</strong>${STATUS_ORDER.map((st) => item('menuitemcheckbox', `status:${st}`, S.statusFilter.has(st), W.status[st], n(st))).join('')}</div>
+    ${identityGroups().map((g) => `<div class="separator" role="separator"></div>
+    <div role="group" aria-labelledby="mg-${g.key}"><strong id="mg-${g.key}">${g.label}</strong>${item('menuitemradio', `${g.key}:all`, !S.sel[g.key], W.all, facet(g.key, () => true))}${g.values.map(([v, word, test]) => item('menuitemradio', `${g.key}:${v}`, S.sel[g.key] === v, word, facet(g.key, test))).join('')}</div>`).join('')}
+    <div class="separator" role="separator"></div>
+    <div role="group" aria-labelledby="mg-display"><strong id="mg-display">${W.display}</strong>${['grouped', 'flat'].map((g) => item('menuitemradio', `group:${g}`, S.grouping === g, W.grouping[g])).join('')}</div>
+    ${filtering() ? `<div class="separator" role="separator"></div><button type="button" role="menuitem" class="menu-item" tabindex="-1" data-action="menu-pick" data-pick="clear" data-fkey="menu:clear"><span class="mark" aria-hidden="true"></span><span class="item-word">${W.clearFilters}</span><span></span></button>` : ''}
+  </div></div>`
+}
+/** Kein Treffer: Satz und „Filter löschen“ (Seitenleiste und Seite Sessions). */
+function filterEmpty(cls, fkey) {
+  if (!filtering()) return `<p class="${cls}">${W.noFilterMatch}</p>`
+  return `<div class="${cls} filter-empty" role="status"><p>${noMatchText()}</p><button type="button" class="button" data-action="filter-clear" data-fkey="${fkey}">${W.clearFilters}</button></div>`
+}
+function sessionTree(withFilters = true) {
+  const rows = treeRows()
+  const hasCurrent = rows.some((r) => r.kind === 'session' && S.place.kind === 'session' && S.place.id === r.session.id)
+  const list = rows.length ? `<ul class="tree" role="tree" aria-label="${W.sessions}" data-tree>${rows.map((r, i) => treeRow(r, !hasCurrent && i === 0)).join('')}</ul>` : filterEmpty('side-empty', 'side-clear')
+  return `${withFilters ? `<details class="session-filters"><summary>${W.filters}</summary></details>` : filterLine()}
+    <div class="scroller">${list}</div>`
+}
+
+/** Explorer (FileExplorer.vue, ExplorerSearchHeader.vue). */
+function glyph(name, dir) {
+  if (dir) return icon('folder', 'file-glyph glyph-folder')
+  const ext = name.split('.').pop()
+  const cls = ext === 'md' ? 'glyph-md' : ['json', 'jsonc'].includes(ext) ? 'glyph-json' : ['ts', 'js'].includes(ext) ? 'glyph-ts' : 'glyph-other'
+  return icon('file', `file-glyph ${cls}`)
+}
+function fileRows(list = FILES, depth = 0, prefix = '', out = []) {
+  for (const it of list) {
+    const path = prefix + it.name
+    out.push({ ...it, path, depth })
+    if (it.dir && S.openDirs.has(path)) fileRows(it.children, depth + 1, `${path}/`, out)
+  }
+  return out
+}
+/** Alle Dateien (ohne Ordner) mit Pfad, für die Suche. */
+function allFiles(list = FILES, prefix = '', out = []) {
+  for (const it of list) {
+    const path = prefix + it.name
+    if (it.dir) allFiles(it.children, `${path}/`, out)
+    else out.push({ name: it.name, path, folder: prefix.replace(/\/$/, '') })
+  }
+  return out
+}
+function fileHits() {
+  const q = S.fileQuery.trim().toLowerCase()
+  return q ? allFiles().filter((it) => it.name.toLowerCase().includes(q)) : null
+}
+function fileRowHtml(r, i, sel) {
+  const exp = r.dir && r.children.length ? S.openDirs.has(r.path) : undefined
+  const selected = r.path === S.selectedFile
+  return `<li role="treeitem" class="row side-row ${selected ? 'selected' : ''} ${r.name.startsWith('.') ? 'dotfile' : ''}" tabindex="${(sel < 0 && i === 0) || selected ? 0 : -1}" data-action="${r.dir ? 'toggle-dir' : 'open-file'}" data-path="${esc(r.path)}" data-fkey="file:${esc(r.path)}" data-label="${esc(r.name)}" aria-level="${r.depth + 1}" ${exp === undefined ? '' : `aria-expanded="${exp}"`} ${selected ? 'aria-selected="true"' : ''} style="--depth:${r.depth}"><span class="disclosure">${exp === undefined ? '' : icon(exp ? 'down' : 'right')}</span>${glyph(r.name, r.dir)}<bdi class="fname">${esc(r.name)}</bdi></li>`
+}
+function fileHitHtml(h, i, sel) {
+  const selected = h.path === S.selectedFile
+  return `<li role="treeitem" class="row side-row ${selected ? 'selected' : ''}" tabindex="${(sel < 0 && i === 0) || selected ? 0 : -1}" data-action="open-file" data-path="${esc(h.path)}" data-fkey="hit:${esc(h.path)}" data-label="${esc(h.path)}" aria-label="${esc(h.path)}" aria-level="1" style="--depth:0">${glyph(h.name, false)}<bdi class="fname">${esc(h.name)}</bdi><bdi class="fpath">${esc(h.folder)}</bdi></li>`
+}
+function fileList() {
+  const hits = fileHits()
+  if (hits && !hits.length) return `<div class="scroller" data-files><p class="side-empty">${W.noFileMatch}</p></div>`
+  const rows = hits || fileRows()
+  const sel = rows.findIndex((r) => r.path === S.selectedFile)
+  return `<div class="scroller" data-files><ul class="tree files" role="tree" aria-label="Minimap" data-tree>${rows.map((r, i) => (hits ? fileHitHtml(r, i, sel) : fileRowHtml(r, i, sel))).join('')}</ul></div>`
+}
+/** Kopf des Explorers: Suchfeld filtert den Baum (in allen Varianten); in D steht „Alle zuklappen“ im Kopf der Seitenleiste. */
+function explorer() {
+  const collapse = S.variant === 'd' ? '' : `<button class="icon-button square collapse" type="button" data-action="collapse-files" aria-label="${W.collapseAll}" title="${W.collapseAll}">${icon('collapse-all')}</button>`
+  return `<header><div class="search-row"><label class="file-filter">${icon('search')}<input type="search" data-fkey="file-filter" data-label="${W.searchFile}" aria-label="${W.searchFile}" placeholder="${W.searchFile}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"><kbd class="key-hint" aria-hidden="true">Strg+P</kbd></label>${collapse}</div></header>${fileList()}`
+}
+
+/** Worktrees (WorktreeList.vue, WorktreeMainRow.vue, WorktreeItem.vue). */
+function worktreeList(caption = true) {
+  const mainSessions = D.sessions.filter((s) => !s.worktree && s.status !== 'ended').length
+  const mainCurrent = S.place.kind === 'worktree' && S.place.id === 'main'
+  return `<div class="worktree-list">
+    ${caption ? `<p class="caption">${W.worktreeCount(D.worktrees.length)}</p>` : ''}
+    <div class="scroller" data-list>
+      <ul class="main-list"><li class="main-row side-row ${mainCurrent ? 'current' : ''}" tabindex="0" data-action="open-worktree" data-id="main" data-fkey="wt:main" data-label="${W.mainFolder}" ${mainCurrent ? 'aria-current="page"' : ''}>${icon('folder', 'small')}<span class="main-name">${W.mainFolder}</span><bdi class="main-branch">main</bdi><span class="wcount" aria-hidden="true">${mainSessions}</span></li></ul>
+      <ul class="side-items">${D.worktrees.map((w) => {
+        const sessions = D.sessions.filter((s) => s.worktree === w.id && s.status !== 'ended')
+        const cur = S.place.kind === 'worktree' && S.place.id === w.id
+        return `<li class="worktree-item side-row ${cur ? 'current' : ''}" tabindex="-1" data-action="open-worktree" data-id="${w.id}" data-fkey="wt:${w.id}" data-label="${esc(w.branch)}" ${cur ? 'aria-current="page"' : ''}>
+          <div class="whead">${icon('branch', 'small')}<bdi class="wname truncate" title="${esc(w.branch)}">${esc(w.branch)}</bdi><span class="icon-button more" aria-hidden="true">${icon('more')}</span></div>
+          <div class="wline"><span class="state">${esc(w.state)}</span><span aria-hidden="true">·</span><span class="owner">${esc(w.owner)}${w.number ? ` <span class="number">${w.number}</span>` : ''}</span></div>
+          ${sessions.length ? `<ul class="wsessions">${sessions.slice(0, 2).map((s) => `<li class="wsession ${statusCls(s.status)}"><span class="status-dot" aria-hidden="true"></span><span class="wtitle">${esc(s.title)}</span></li>`).join('')}${sessions.length > 2 ? `<li class="wsession">+${sessions.length - 2}</li>` : ''}</ul>` : ''}
+        </li>`
+      }).join('')}</ul>
+    </div></div>`
+}
+
+/** Studio (StudioPanel.vue, StudioPrototypeRow.vue). */
+function studioPanel(withHead = true) {
+  return `<div class="studio-panel">
+    ${withHead ? `<div class="shead"><h2 class="heading">${W.prototypes}</h2><button type="button" class="icon-button square" data-action="plus" data-what="prototype" aria-label="${W.addPrototype}" title="${W.addPrototype}">${icon('plus')}</button></div>` : ''}
+    <div class="scroller" data-list><ul class="side-items">${PROTOTYPES.map((p, i) => {
+      const s = p.session ? sessionById(p.session) : null
+      const cur = S.place.kind === 'studio' && S.studioSel === p.id
+      return `<li class="prototype side-row ${cur ? 'current' : ''}" tabindex="${i === 0 ? 0 : -1}" data-action="open-proto" data-id="${p.id}" data-fkey="proto:${p.id}" data-label="${esc(p.name)}" ${cur ? 'aria-current="true"' : ''}>
+        <span class="pname">${esc(p.name)}</span>
+        <span class="pline psource">${esc(p.source)}</span>
+        <span class="pline ${s ? statusCls(s.status) : ''}">${s ? `<span class="status-dot" aria-hidden="true"></span><span class="ptitle">${esc(s.title)}</span><span class="status-word">${W.status[s.status]}</span>` : `<span class="ptitle">${W.noSession}</span>`}${p.open ? `<span>${W.openNotes(p.open)}</span>` : ''}</span>
+      </li>`
+    }).join('')}</ul></div></div>`
+}
+
+/** Inhalte unter einem Ort (B und D): Felder, Features, Inbox, Workflows. */
+function placeListRow({ action, id, label, meta, metaCls, iconName, current, depth = 0, first }) {
+  return `<li class="row side-row ${current ? 'current' : ''}" tabindex="${first || current ? 0 : -1}" data-action="${action}" data-id="${esc(id)}" data-fkey="pl:${action}:${esc(id)}" data-label="${esc(label)}" ${current ? 'aria-current="true"' : ''} style="--depth:${depth}">${iconName ? icon(iconName, 'small') : ''}<span class="rtitle">${esc(label)}</span>${meta ? `<span class="meta ${metaCls || ''}">${esc(meta)}</span>` : ''}</li>`
+}
+function paneLabel(p) { return p.kind === 'session' ? sessionById(p.id)?.title ?? p.id : p.id }
+function workspaceList() {
+  return `<div class="scroller" data-list><ul class="place-list">${S.panes.map((p, i) => {
+    const s = p.kind === 'session' ? sessionById(p.id) : null
+    return placeListRow({ action: p.kind === 'session' ? 'open-session' : 'open-file', id: p.id, label: paneLabel(p), meta: s ? W.status[s.status] : '', metaCls: s && s.status !== 'ended' ? statusCls(s.status) : '', iconName: s ? 'terminal' : 'file', first: i === 0 })
+  }).join('')}</ul></div>`
+}
+function featureMeta(ft) {
+  const mine = D.sessions.filter((s) => s.feature === ft.id)
+  const needs = mine.filter((s) => s.status === 'needs-you').length
+  const run = mine.filter((s) => s.status === 'running').length
+  if (needs) return { meta: W.needsYou(needs), metaCls: 'status-needs-you', order: 0 }
+  if (run) return { meta: W.running(run), metaCls: 'status-running', order: 1 }
+  return { meta: String(ft.tickets), order: 2 }
+}
+/** Seitenleiste: Features ohne Amber (Zählregel); eine laufende Session zeigt „läuft“ als Wort, sonst die Ticketzahl. */
+function backlogSideMeta(ft) {
+  const run = D.sessions.filter((s) => s.feature === ft.id && s.status === 'running').length
+  return run ? { meta: W.running(run), metaCls: 'status-running' } : { meta: String(ft.tickets) }
+}
+function backlogList() {
+  return `<div class="scroller" data-list><ul class="place-list">${backlogFeatures().map((ft, i) => placeListRow({ action: 'open-feature', id: ft.id, label: ft.title, ...backlogSideMeta(ft), current: S.place.kind === 'feature' && S.place.id === ft.id, first: i === 0 })).join('')}</ul></div>`
+}
+function inboxList() {
+  const items = inboxItems()
+  if (!items.length) return `<p class="side-empty">${W.allDone}</p>`
+  const needs = items.filter((i) => i.needs && !S.answered.has(i.id))
+  const others = items.filter((i) => !needs.includes(i))
+  const row = (it, i) => placeListRow({ action: 'open-inbox', id: it.id, label: `${it.agent}: ${it.subject}`, meta: it.time, current: S.place.kind === 'inbox' && S.inboxSel === it.id, first: i === 0 })
+  return `<div class="scroller" data-list>
+    ${needs.length ? `<h3 class="side-section status-needs-you"><span class="status-word">${W.inboxGroups.needs}</span></h3><ul class="place-list">${needs.map(row).join('')}</ul>` : ''}
+    ${others.length ? `<h3 class="side-section">${W.inboxGroups.others}</h3><ul class="place-list">${others.map((it, i) => row(it, !needs.length && i === 0 ? 0 : 1)).join('')}</ul>` : ''}
+  </div>`
+}
+function workflowsList() {
+  if (!workflows().length) return `<p class="side-empty">${W.noWorkflows}</p>`
+  const rows = []
+  workflows().forEach((wf, i) => {
+    rows.push(placeListRow({ action: 'open-workflows', id: wf.id, label: wf.name, iconName: 'workflow', first: i === 0 }))
+    for (const r of runs().filter((x) => x.workflow === wf.id)) rows.push(placeListRow({ action: 'open-run', id: r.id, label: r.name, meta: W.runStates.running, metaCls: 'status-running', depth: 2, current: S.place.kind === 'run' && S.place.id === r.id }))
+  })
+  return `<div class="scroller" data-list><ul class="place-list">${rows.join('')}</ul></div>`
+}
+
+/** Was unter einem Ort steht (B: unter der Ortsliste, D: in der Seitenleiste neben der Ribbon). */
+function contentFor(key) {
+  if (key === 'workspace') return workspaceList()
+  if (key === 'sessions') return `<div class="session-tree-panel">${sessionTree(S.variant !== 'd')}</div>`
+  if (key === 'backlog') return backlogList()
+  if (key === 'inbox') return inboxList()
+  if (key === 'workflows') return workflowsList()
+  if (key === 'files') return explorer()
+  if (key === 'worktrees') return worktreeList(S.variant !== 'd')
+  if (key === 'studio') return studioPanel(S.variant !== 'd')
+  return ''
+}
+const PLUS = {
+  workspace: { what: 'workspace', label: W.workspaceSwitch },
+  sessions: { what: 'session', label: W.newSessionWithOptions },
+  backlog: { what: 'feature', label: W.newFeature },
+  workflows: { what: 'workflow', label: W.newWorkflow },
+  studio: { what: 'prototype', label: W.addPrototype }
+}
+
+/** Eine Zeile der Ortsliste (SidebarViews.vue): Name, Zähler als Wort, Plus am Ende. */
+function viewLine(key, { current, action = 'nav', withIcon = false, plus = true, end = '', count }) {
+  const c = count === undefined ? placeCount(key) : count
+  const p = plus && PLUS[key]
+  const label = key === 'sessions' && action === 'nav' ? W.places.sessions : W.places[key]
+  return `<div class="view-line">
+    <button type="button" class="view-row" data-action="${action}" data-place="${key}" data-fkey="nav:${key}" data-label="${esc(label)}" ${current ? `aria-current="${action === 'nav' ? 'page' : 'true'}"` : ''}>
+      ${withIcon ? icon(PLACE_ICON[key], 'small place-icon') : ''}<span class="vname truncate">${esc(label)}</span>
+      ${c ? `<span class="count ${c.cls ? `${c.cls} status-word` : ''}">${c.dot ? '<span class="status-dot" aria-hidden="true"></span>' : ''}${esc(c.text)}</span>` : ''}
+    </button>
+    ${p ? `<button type="button" class="view-add" data-action="plus" data-what="${p.what}" aria-label="${esc(p.label)}" title="${esc(p.label)}">${icon('plus')}</button>` : ''}${end}
+  </div>`
+}
+const collapseTreeButton = `<button class="icon-button square collapse views-end" type="button" data-action="collapse-tree" aria-label="${W.collapseAll}" title="${W.collapseAll}">${icon('collapse-all')}</button>`
+
+/* ---------- Heute (ist): Reiter „Work | Dateien | Worktrees | Studio“ ---------- */
+function tablist(tabs, current, which) {
+  return `<div class="panel-head" data-region="tabs"><div class="tab-switch" role="tablist" aria-label="${W.sidebar}" data-tablist="${which}">${Object.entries(tabs).map(([k, label]) =>
+    `<button type="button" role="tab" id="tab-${k}" data-action="tab" data-tab="${k}" data-fkey="tab:${k}" data-label="${label}" aria-selected="${current === k}" aria-controls="panel-${k}" tabindex="${current === k ? 0 : -1}" ${k === 'explorer' ? 'title="Dateien (Strg+Umschalt+E)" aria-keyshortcuts="Control+Shift+E"' : k === 'sessions' ? `title="${label} (Strg+Umschalt+S)" aria-keyshortcuts="Control+Shift+S"` : ''}>${label}</button>`).join('')}</div></div>`
+}
+function sidebarIst() {
+  const tab = S.tab.ist
+  const page = placeOfPage()
+  let body = ''
+  if (tab === 'sessions') {
+    const runLinks = runs().slice(0, 3).map((r) => `<button type="button" class="view-row run-link" data-action="open-run" data-id="${r.id}" data-fkey="run:${r.id}" data-label="${esc(r.name)}"><span class="vname truncate">${esc(r.name)}</span><span class="count">${W.runStates.running}</span></button>`).join('')
+    body = `<div class="session-tree-panel"><details class="session-filters"><summary>${W.filters}</summary></details>
+      <nav class="views" aria-label="Ansichten" data-region="sidebar-views">
+        ${viewLine('workspace', { current: page === 'workspace' })}
+        ${viewLine('sessions', { current: page === 'sessions', count: { text: String(raster().length) } })}
+        ${viewLine('backlog', { current: page === 'backlog', count: featureNeeds() ? { text: W.needsYou(featureNeeds()), cls: 'status-needs-you' } : { text: String(D.features.length) } })}
+        ${viewLine('workflows', { current: page === 'workflows', count: null })}
+        ${runLinks}
+        ${viewLine('inbox', { current: page === 'inbox', plus: false, end: collapseTreeButton, count: inboxNeeds().length ? { text: W.needsYou(inboxNeeds().length), cls: 'status-needs-you', dot: true } : { text: String(inboxItems().filter((i) => i.unread && !S.answered.has(i.id)).length) } })}
+      </nav>${sessionTree(false)}</div>`
+  } else if (tab === 'explorer') body = explorer()
+  else if (tab === 'worktrees') body = worktreeList()
+  else body = studioPanel()
+  return `${tablist(W.tabs, tab, 'ist')}<div class="tab-panel" role="tabpanel" id="panel-${tab}" aria-labelledby="tab-${tab}" data-region="sidebar-content">${body}</div>`
+}
+
+/* ---------- A „Zwei Zonen“, mit C „Braucht dich zuerst“ ---------- */
+function needsFirst() {
+  const items = [
+    ...D.sessions.filter((s) => s.status === 'needs-you').map((s) => ({ action: 'open-session', id: s.id, label: s.title, kind: 'Session' })),
+    ...D.features.filter((ft) => D.sessions.some((s) => s.feature === ft.id && s.status === 'needs-you')).map((ft) => ({ action: 'open-feature', id: ft.id, label: ft.title, kind: 'Feature' })),
+    ...inboxNeeds().map((it) => ({ action: 'open-inbox', id: it.id, label: `${it.agent}: ${it.subject}`, kind: 'Inbox' }))
+  ]
+  if (!items.length) return ''
+  const shown = items.slice(0, 4)
+  return `<section class="needs-first status-needs-you" aria-labelledby="needs-first-h" data-region="needs-first"><h2 id="needs-first-h">${W.inboxGroups.needs}</h2><ul>${shown.map((it) =>
+    `<li><button type="button" class="nf-row" data-action="${it.action}" data-id="${esc(it.id)}" data-fkey="nf:${esc(it.id)}" data-label="${esc(it.label)}"><span class="status-dot" aria-hidden="true"></span><span class="truncate" style="flex:1;min-width:0">${esc(it.label)}</span><span class="nf-kind">${it.kind}</span></button></li>`).join('')}</ul>${items.length > shown.length ? `<p class="nf-more">+${items.length - shown.length}</p>` : ''}</section>`
+}
+function sidebarA() {
+  const page = placeOfPage()
+  const tab = S.tab.a
+  const zone1 = ['workspace', 'sessions', 'backlog', 'inbox', 'workflows', 'studio'].map((k) => viewLine(k, { current: page === k })).join('')
+  let body
+  if (tab === 'sessions') body = `<div class="session-tree-panel">${sessionTree()}</div>`
+  else if (tab === 'explorer') body = explorer()
+  else body = worktreeList()
+  return `${S.c ? needsFirst() : ''}<nav class="views" aria-label="Orte" data-region="zone-places">${zone1}</nav><div class="zone-line" aria-hidden="true"></div>
+    ${tablist(W.objectTabs, tab, 'a')}<div class="tab-panel" role="tabpanel" id="panel-${tab}" aria-labelledby="tab-${tab}" data-region="zone-objects">${body}</div>`
+}
+
+/* ---------- B „Orte oben, Inhalt folgt dem Ort“ ---------- */
+const B_PLACES = ['workspace', 'sessions', 'backlog', 'inbox', 'workflows', 'worktrees', 'files', 'studio']
+function sidebarB() {
+  const lines = B_PLACES.map((k) => viewLine(k, { current: S.placeB === k, action: 'bplace', withIcon: true, plus: false })).join('')
+  return `<nav class="views" aria-label="Orte" data-region="zone-places">${lines}</nav><div class="zone-line" aria-hidden="true"></div>
+    <div class="tab-panel" data-region="sidebar-content" aria-label="${esc(W.places[S.placeB])}" role="region">${contentFor(S.placeB)}</div>`
+}
+
+/* ---------- D „Ribbon“ ---------- */
+const D_AREAS = ['workspace', 'sessions', 'backlog', 'inbox', 'workflows', 'files', 'worktrees', 'studio']
+const areaLabel = (k) => (k === 'sessions' ? W.ribbonSessions : W.places[k])
+/** Kürzel je Bereich (Titel nur Name und Kürzel, kein Verhalten). */
+const AREA_KEYS = { files: ['Strg+Umschalt+E', 'Control+Shift+E'], sessions: ['Strg+Umschalt+S', 'Control+Shift+S'], backlog: ['Strg+Umschalt+F', 'Control+Shift+F'] }
+/** Ribbon-Zahl: nur Amber, nur Sessions und Inbox. Die Summe ist die Zahl in der Titelzeile. */
+function ribbonBadge(k) {
+  const c = placeCount(k)
+  return c && c.cls === 'status-needs-you' && (k === 'sessions' || k === 'inbox') ? c.n : 0
+}
+function ribbon() {
+  const open = S.ribbonOpen && !narrow()
+  const items = D_AREAS.map((k) => {
+    const c = placeCount(k)
+    const word = c && (c.word || c.neutral) ? c : null
+    const badge = ribbonBadge(k)
+    const cur = S.area === k
+    const keys = AREA_KEYS[k]
+    const aria = `${areaLabel(k)}${word ? `, ${word.text}` : ''}`
+    return `<li><button type="button" class="ribbon-item" data-action="area" data-key="${k}" data-fkey="rib:${k}" data-label="${esc(areaLabel(k))}" tabindex="${cur ? 0 : -1}" aria-label="${esc(aria)}" title="${esc(areaLabel(k))}${keys ? ` (${keys[0]})` : ''}" ${keys ? `aria-keyshortcuts="${keys[1]}"` : ''} ${cur ? 'aria-current="true"' : ''}>
+      ${icon(PLACE_ICON[k])}<span class="rtext"><span class="rlabel">${esc(areaLabel(k))}</span>${word ? `<span class="rword ${word.cls ? `status-word ${word.cls}` : ''}">${esc(word.text)}</span>` : ''}</span>
+      ${badge ? `<span class="rbadge" data-n="${badge}" aria-hidden="true">${badge > 9 ? '9+' : badge}</span>` : ''}</button></li>`
+  }).join('')
+  const toggleLabel = open ? W.ribbonCollapse : W.ribbonExpand
+  return `<nav class="ribbon ${open ? 'open' : ''}" aria-label="${W.ribbonLabel}" data-region="ribbon" data-roving>
+    <ul>${items}</ul>
+    <ul class="ribbon-end">
+      <li><button type="button" class="ribbon-item" data-action="settings" data-fkey="rib:settings" data-label="${W.settings}" tabindex="-1" aria-label="${W.settings}" title="${W.settings}">${icon('settings')}<span class="rtext"><span class="rlabel">${W.settings}</span></span></button></li>
+      <li class="ribbon-toggle-li"><button type="button" class="ribbon-item" data-action="ribbon-toggle" data-fkey="rib:toggle" data-label="${toggleLabel}" tabindex="-1" aria-expanded="${open}" aria-label="${toggleLabel}" title="${toggleLabel}">${icon(open ? 'left' : 'right')}<span class="rtext"><span class="rlabel">${toggleLabel}</span></span></button></li>
+    </ul></nav>`
+}
+/** Kopf jedes Bereichs: Name und höchstens seine Aktionen. */
+const AREA_ACTIONS = {
+  workspace: [['plus', 'workspace', W.workspaceSwitch, 'plus']],
+  sessions: [['plus', 'session', W.newSessionWithOptions, 'plus'], ['menu-toggle', '', W.filters, 'filter'], ['collapse-tree', '', W.collapseAll, 'collapse-all']],
+  backlog: [['plus', 'feature', W.newFeature, 'plus']],
+  inbox: [],
+  workflows: [['plus', 'workflow', W.newWorkflow, 'plus']],
+  files: [['collapse-files', '', W.collapseAll, 'collapse-all']],
+  worktrees: [['plus', 'worktree', W.newWorktree, 'plus']],
+  studio: [['plus', 'prototype', W.addPrototype, 'plus']]
+}
+/* Runde 6: Bereiche mit Übersicht im Hauptbereich. Workspace (die Felder selbst), Dateien und Worktrees haben keine. */
+const OVERVIEW = { sessions: 'sessions', backlog: 'backlog', inbox: 'inbox', workflows: 'workflows', studio: 'studio' }
+const showsOverview = (k) => S.place.kind === OVERVIEW[k] && !(k === 'studio' && S.studioSel)
+/** Zeigt der Hauptbereich einen Eintrag des Bereichs statt seiner Übersicht? */
+function showsDetail(k) {
+  const p = S.place
+  if (k === 'sessions') return p.kind === 'session'
+  if (k === 'backlog') return p.kind === 'feature'
+  if (k === 'workflows') return p.kind === 'run'
+  if (k === 'studio') return p.kind === 'studio' && !!S.studioSel
+  return false
+}
+/** Überschrift: Name; mit Übersicht ein leiser Link zu ihr, bei offenem Eintrag mit dem Pfeil „Zurück“ davor. */
+function headingD(k) {
+  const name = esc(areaLabel(k))
+  if (!OVERVIEW[k]) return name
+  const cur = showsOverview(k)
+  const back = showsDetail(k)
+  return `<button type="button" class="heading-link" data-action="${k === 'studio' ? 'studio-list' : 'nav'}" data-place="${OVERVIEW[k]}" data-fkey="head:overview" ${back ? 'data-back' : ''} ${cur ? 'aria-current="page"' : ''}>${back ? icon('back') : ''}<span>${name}</span></button>`
+}
+function sidebarD() {
+  const k = S.area
+  const actions = AREA_ACTIONS[k].map(([action, what, label, ic]) => {
+    /* Filtern: Menüknopf; ist ein Filter gesetzt, steht das Symbol in Akzentfarbe und „Filter aktiv“ im Namen. */
+    const menu = action === 'menu-toggle'
+    const name = menu && filtering() ? `${label}, ${W.filtered}` : label
+    return `<button type="button" class="icon-button square ${menu && filtering() ? 'filter-on' : ''}" data-action="${action}" ${what ? `data-what="${what}"` : ''} data-fkey="head:${action}" aria-label="${esc(name)}" title="${esc(label)}" ${menu ? `aria-haspopup="menu" aria-expanded="${S.menu === 'filter'}" ${S.menu === 'filter' ? 'aria-controls="filter-menu"' : ''}` : ''}>${icon(ic)}</button>`
+  }).join('')
+  return `<div class="side-heading"><h2 id="side-h">${headingD(k)}</h2>${actions}</div>
+    <div class="tab-panel" data-region="sidebar-content" role="region" aria-labelledby="side-h">${contentFor(k)}</div>${k === 'sessions' ? filterMenu() : ''}`
+}
+
+/* ==========================================================================
+   Hauptbereich: je Ort eine einfache Seite
+   ========================================================================== */
+function termLines(s) {
+  const lines = [`<span class="you">› ${esc(s.ticket ? `Ticket ${s.ticket[0]} umsetzen` : s.title)}</span>`, '● Read .scratch/…/spec.md', '● Edit src/renderer/src/…', '● Bash npm run check:fast']
+  if (s.status === 'needs-you') lines.push(`<span class="ask">${esc(s.wait || 'wartet auf deine Erlaubnis')}</span>`)
+  if (s.status === 'running') lines.push('✻ …')
+  return lines.join('\n')
+}
+function statusLabel(st) { return `<span class="status-label ${statusCls(st)}"><span class="status-dot" aria-hidden="true"></span><span class="status-word">${W.status[st]}</span></span>` }
+
+function pageWorkspace() {
+  return `<div class="panes" data-region="main">${S.panes.map((p, i) => {
+    if (p.kind === 'session') {
+      const s = sessionById(p.id)
+      if (!s) return ''
+      return `<section class="pane ${i === 0 ? 'active-pane' : ''}" aria-label="${esc(s.title)}"><div class="pane-head"><span class="ptitle">${esc(s.title)}</span>${statusLabel(s.status)}</div><div class="term">${termLines(s)}</div></section>`
+    }
+    return `<section class="pane" aria-label="${esc(p.id)}"><div class="pane-head">${glyph(p.id, false)}<span class="ptitle">${esc(p.id)}</span></div><div class="reader">${fileBody(p.id)}</div></section>`
+  }).join('')}</div>`
+}
+function pageSessions() {
+  /* Wie SessionOverview.vue (filters.accepts): Kacheln, Zeile mit den Zahlen und „Beendet“ folgen dem Filter der Seitenleiste. */
+  const shown = visibleSessions()
+  const list = shown.filter((s) => s.status !== 'ended')
+  const c = (st) => shown.filter((s) => s.status === st).length
+  const counts = ['needs-you', 'free', 'running'].map((st) => `<li class="${statusCls(st)}"><span class="status-dot" aria-hidden="true"></span><strong>${c(st)}</strong> ${st === 'needs-you' ? (c(st) === 1 ? 'braucht dich' : 'brauchen dich') : st === 'running' ? (c(st) === 1 ? 'läuft' : 'laufen') : 'frei'}</li>`).join('')
+  /* Wie SessionFilters.vue unter RasterTop: „Filter aktiv“, hier mit den Werten wie der Chip und dem Kreuz zum Löschen. */
+  const active = filtering() ? `<div class="page-filter"><span class="truncate">${esc(`${W.filtered}: ${activeFilterWords().join(', ')}`)}</span><button type="button" class="icon-button" data-action="filter-clear" data-fkey="page-filter-clear" aria-label="${W.clearFilters}" title="${W.clearFilters}">${icon('close')}</button></div>` : ''
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><header><div class="title-row"><h1 class="page-title" id="page-h" tabindex="-1">${W.overviewTitle}</h1>
+    <div class="actions"><button type="button" class="button" data-action="nav" data-place="workspace">${icon('split')}${W.openLayout}</button><button type="button" class="button" data-action="noop">${W.endedButton(c('ended'))}</button><button type="button" class="button" data-action="noop">${W.archiveButton(0)}</button></div></div>
+    <ul class="counts">${counts}</ul>${active}</header>
+    <div class="body">${list.length || !filtering() ? '' : filterEmpty('page-empty', 'page-clear')}<div class="grid">${list.map((s) => `<button type="button" class="tile ${statusCls(s.status)}" data-action="open-session" data-id="${s.id}" data-label="${esc(s.title)}">
+      <h2 class="ttitle">${esc(s.title)}</h2><span class="tfacts">${statusLabel(s.status)}<span>${esc(s.origin)}</span></span>
+      <span class="live">${termLines(s).split('\n').slice(-3).join('<br>')}</span>
+      <span class="tmeta">${s.feature ? `<span class="truncate">${esc(featureTitle(s.feature))}${s.ticket ? ` › ${s.ticket[0]}` : ''}</span>` : `<span>${W.loose}</span>`}${s.worktree ? `<span class="truncate">${icon('branch', 'small')} ${esc(wtById(s.worktree)?.branch)}</span>` : ''}</span>
+    </button>`).join('')}</div></div></section>`
+}
+function pageBacklog() {
+  const list = D.features.filter((ft) => ft.tickets > 0 || D.sessions.some((s) => s.feature === ft.id))
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><header><div class="title-row"><h1 class="page-title" id="page-h" tabindex="-1">${W.places.backlog}</h1><div class="actions"><button type="button" class="button" data-action="plus" data-what="feature">${icon('plus')}${W.newFeature}</button></div></div></header>
+    <div class="body"><ul class="list">${list.map((ft) => {
+      const m = featureMeta(ft)
+      return `<li><button type="button" class="list-row" data-action="open-feature" data-id="${ft.id}" data-label="${esc(ft.title)}"><span class="lmain"><span class="ltitle">${esc(ft.title)}</span><span class="lsub">${ft.tickets === 1 ? '1 Ticket' : `${ft.tickets} Tickets`}</span></span><span class="lend">${m.metaCls ? `<span class="status-label ${m.metaCls}"><span class="status-dot" aria-hidden="true"></span><span class="status-word">${esc(m.meta)}</span></span>` : ''}${icon('arrow')}</span></button></li>`
+    }).join('')}</ul></div></section>`
+}
+function pageFeature(id) {
+  const ft = featureById(id)
+  const mine = D.sessions.filter((s) => s.feature === id)
+  return `<section class="page has-back" aria-labelledby="page-h" data-region="main"><header><button type="button" class="button quiet back-link" data-action="nav" data-place="backlog">${icon('back')}${W.places.backlog}</button>
+    <div class="title-row"><h1 class="page-title" id="page-h" tabindex="-1">${esc(ft?.title ?? id)}</h1><div class="actions"><button type="button" class="button primary" data-action="plus" data-what="session">${icon('plus')}Neue Session</button></div></div></header>
+    <div class="body"><ul class="list">${mine.length ? mine.map((s) => `<li><button type="button" class="list-row" data-action="open-session" data-id="${s.id}" data-label="${esc(s.title)}"><span class="lmain"><span class="ltitle">${s.ticket ? `<span class="mono" style="color:var(--hidden)">${s.ticket[0]}</span> ` : ''}${esc(s.ticket ? s.ticket[1] : s.title)}</span><span class="lsub">${esc(s.title)}</span></span><span class="lend">${statusLabel(s.status)}</span></button></li>`).join('') : ''}</ul></div></section>`
+}
+function pageInbox() {
+  const items = inboxItems()
+  const tabs = `<div class="tab-switch" role="tablist" aria-label="${W.places.inbox}" style="flex:none;width:min(360px,100%)">${W.inboxTabs.map((t, i) => `<button type="button" role="tab" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>`
+  if (!items.length) return `<section class="page" aria-labelledby="page-h" data-region="main"><header><h1 class="page-title" id="page-h" tabindex="-1">${W.places.inbox}</h1>${tabs}</header><div class="body"><p class="empty-page">${W.allDone}</p></div></section>`
+  const needs = items.filter((i) => i.needs && !S.answered.has(i.id))
+  const others = items.filter((i) => !needs.includes(i))
+  const sel = byId(items, S.inboxSel) || needs[0] || items[0]
+  const row = (it) => `<li><button type="button" class="list-row ${it === sel ? 'current' : ''}" data-action="open-inbox" data-id="${it.id}" data-label="${esc(it.subject)}"><span class="lmain"><span class="ltitle">${esc(it.subject)}</span><span class="lsub">${esc(it.agent)}</span></span><span class="lend">${it.unread && !S.answered.has(it.id) ? '<strong style="color:var(--text)">neu</strong>' : ''}${esc(it.time)}</span></button></li>`
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><header><h1 class="page-title" id="page-h" tabindex="-1">${W.places.inbox}</h1>${tabs}</header>
+    <div class="body"><div class="inbox-split"><div>
+      ${needs.length ? `<h2 class="list-head status-needs-you"><span class="status-word">${W.inboxGroups.needs}</span></h2><ul class="list">${needs.map(row).join('')}</ul>` : ''}
+      ${others.length ? `<h2 class="list-head">${W.inboxGroups.others}</h2><ul class="list">${others.map(row).join('')}</ul>` : ''}
+    </div>
+    <article class="detail" aria-labelledby="detail-h"><h2 id="detail-h">${esc(sel.subject)}</h2><p style="color:var(--muted);font-size:var(--text-s)">${esc(sel.agent)} · ${esc(sel.time)}</p><p>${esc(sel.body)}</p>
+      ${S.answered.has(sel.id) ? `<p style="color:var(--muted)">${W.allDone}</p>` : `<textarea aria-label="${W.reply}" data-fkey="reply"></textarea><div class="control-row"><button type="button" class="button primary" data-action="answer" data-id="${sel.id}">${W.reply}</button></div>`}
+    </article></div></div></section>`
+}
+function pageWorkflows() {
+  const wfs = workflows()
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><header><div class="title-row"><h1 class="page-title" id="page-h" tabindex="-1">${W.places.workflows}</h1><div class="actions"><button type="button" class="button" data-action="plus" data-what="workflow">${icon('plus')}${W.newWorkflow}</button></div></div></header>
+    <div class="body">${!wfs.length ? `<p class="empty-page">${W.noWorkflows}</p>` : `
+      ${runs().length ? `<h2 class="list-head">Läufe</h2><ul class="list">${runs().map((r) => `<li><button type="button" class="list-row" data-action="open-run" data-id="${r.id}" data-label="${esc(r.name)}"><span class="lmain"><span class="ltitle">${esc(r.name)}</span><span class="lsub">${esc(r.started)}</span></span><span class="lend"><span>${W.runStates.running}</span>${icon('arrow')}</span></button></li>`).join('')}</ul>` : ''}
+      <h2 class="list-head">${W.places.workflows}</h2><ul class="list">${wfs.map((wf) => `<li><button type="button" class="list-row" data-action="noop" data-label="${esc(wf.name)}">${icon('workflow')}<span class="lmain"><span class="ltitle">${esc(wf.name)}</span><span class="lsub">${wf.steps} Schritte</span></span></button></li>`).join('')}</ul>`}
+    </div></section>`
+}
+function pageRun(id) {
+  const r = byId(runs(), id) || runs()[0]
+  if (!r) return pageWorkflows()
+  const steps = [['Ticket lesen', 'completed'], ['Plan', 'completed'], ['Umsetzen', 'running'], ['Prüfen', 'waiting'], ['Prüfspalte', 'waiting']]
+  return `<section class="page has-back" aria-labelledby="page-h" data-region="main"><header><button type="button" class="button quiet back-link" data-action="nav" data-place="workflows">${icon('back')}${W.places.workflows}</button>
+    <h1 class="page-title" id="page-h" tabindex="-1">${esc(r.name)}</h1><span style="color:var(--muted)">${W.runStates.running}</span></header>
+    <div class="body"><ol class="steps">${steps.map(([n, st]) => `<li><span class="sname">${n}</span><span class="sstate" ${st === 'running' ? 'style="color:var(--text);font-weight:600"' : ''}>${W.runStates[st]}</span></li>`).join('')}</ol></div></section>`
+}
+function pageStudio() {
+  if (!S.studioSel) {
+    return `<section class="page" aria-labelledby="page-h" data-region="main"><header><h1 class="page-title" id="page-h" tabindex="-1">${W.places.studio}</h1></header>
+      <div class="body"><ul class="list">${PROTOTYPES.map((p) => `<li><button type="button" class="list-row" data-action="open-proto" data-id="${p.id}" data-label="${esc(p.name)}"><span class="lmain"><span class="ltitle">${esc(p.name)}</span><span class="lsub mono">${esc(p.source)}</span></span><span class="lend">${p.open ? W.openNotes(p.open) : ''}${icon('arrow')}</span></button></li>`).join('')}</ul></div></section>`
+  }
+  const open = S.studioOpen.map((id) => byId(PROTOTYPES, id)).filter(Boolean)
+  const p = byId(PROTOTYPES, S.studioSel)
+  return `<section class="page" aria-label="${W.places.studio}" data-region="main"><div class="studio-tabs" role="tablist" aria-label="${W.places.studio}">${open.map((o) => `<button type="button" role="tab" aria-selected="${o.id === p.id}" data-action="open-proto" data-id="${o.id}" data-label="${esc(o.name)}">${esc(o.name)}</button>`).join('')}<button type="button" class="icon-button" data-action="studio-list" aria-label="${W.addPrototype}" title="${W.addPrototype}" style="align-self:center">${icon('plus')}</button></div>
+    <div class="studio-frame"><span><strong style="color:var(--text)">${esc(p.name)}</strong><br><span class="mono">${esc(p.source)}/clickdummy.html</span></span></div></section>`
+}
+function fileBody(path) {
+  const name = path.split('/').pop()
+  const t = FILE_TEXT[name]
+  if (t) return `<article><h1>${esc(t.h1)}</h1>${t.parts.map(([h, p]) => `${h ? `<h2>${esc(h)}</h2>` : ''}<p>${esc(p)}</p>`).join('')}</article>`
+  return `<pre>${esc(name.endsWith('.json') ? '{\n  "name": "minimap",\n  …\n}' : name.endsWith('.md') ? `# ${name.replace('.md', '')}\n\n…` : '…')}</pre>`
+}
+function pageFile(path) {
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><div class="preview-bar"><h1 class="preview-name" id="page-h" tabindex="-1">${glyph(path.split('/').pop(), false)}<span class="pn">${esc(path.split('/').pop())}</span></h1><span class="preview-facts mono">${esc(path)}</span></div><div class="reader">${fileBody(path)}</div></section>`
+}
+function pageSession(id) {
+  const s = sessionById(id)
+  if (!s) return pageSessions()
+  const w = s.worktree ? wtById(s.worktree) : null
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><div class="preview-bar"><div style="display:grid;gap:2px;min-width:0"><h1 class="preview-name" id="page-h" tabindex="-1"><span class="pn">${esc(s.title)}</span></h1>
+    <span class="preview-facts">${statusLabel(s.status)}<span>${esc(s.origin)}</span><span>${W.providerName[s.provider]} · ${W.kindName[s.kind]}${s.account ? ` · ${W.accountName(s.account)}` : ''}</span>${s.feature ? `<span class="truncate">${esc(featureTitle(s.feature))}${s.ticket ? ` › ${s.ticket[0]} ${esc(s.ticket[1])}` : ''}</span>` : `<span>${W.loose}</span>`}${w ? `<span class="truncate">${icon('branch', 'small')} ${esc(w.branch)}</span>` : ''}</span></div></div>
+    <div class="term" style="padding:16px 20px">${termLines(s)}</div></section>`
+}
+function pageWorktree(id) {
+  const w = id === 'main' ? { branch: 'main', state: W.clean, owner: W.mainFolder, base: '' } : wtById(id)
+  if (!w) return pageWorkspace()
+  const sessions = D.sessions.filter((s) => (id === 'main' ? !s.worktree : s.worktree === id))
+  return `<section class="page" aria-labelledby="page-h" data-region="main"><header><h1 class="page-title mono" id="page-h" tabindex="-1">${esc(w.branch)}</h1></header>
+    <div class="body"><dl class="facts"><dt>Zustand</dt><dd>${esc(w.state)}</dd><dt>Besitzer</dt><dd>${esc(w.owner)}</dd>${w.base ? `<dt>Basis</dt><dd class="mono">${esc(w.base)}</dd>` : ''}</dl>
+    <ul class="list">${sessions.map((s) => `<li><button type="button" class="list-row" data-action="open-session" data-id="${s.id}" data-label="${esc(s.title)}"><span class="lmain"><span class="ltitle">${esc(s.title)}</span></span><span class="lend">${statusLabel(s.status)}</span></button></li>`).join('')}</ul></div></section>`
+}
+function mainPage() {
+  const p = S.place
+  switch (p.kind) {
+    case 'sessions': return pageSessions()
+    case 'backlog': return pageBacklog()
+    case 'feature': return pageFeature(p.id)
+    case 'inbox': return pageInbox()
+    case 'workflows': return pageWorkflows()
+    case 'run': return pageRun(p.id)
+    case 'studio': return pageStudio()
+    case 'file': return pageFile(p.id)
+    case 'session': return pageSession(p.id)
+    case 'worktree': return pageWorktree(p.id)
+    default: return pageWorkspace()
+  }
+}
+function pageName(p = S.place) {
+  if (p.kind === 'session') return sessionById(p.id)?.title ?? ''
+  if (p.kind === 'file') return p.id.split('/').pop()
+  if (p.kind === 'worktree') return p.id === 'main' ? W.mainFolder : wtById(p.id)?.branch ?? ''
+  if (p.kind === 'feature') return featureTitle(p.id)
+  if (p.kind === 'run') return byId(D.runs, p.id)?.name ?? ''
+  if (p.kind === 'sessions') return W.overviewTitle
+  return W.places[placeOfPage(p)] ?? ''
+}
+
+/* ==========================================================================
+   Rahmen: Titelzeile, Statusleiste, Fenster
+   ========================================================================== */
+const brandLogo = `<svg class="brand-logo" viewBox="0 0 512 512" aria-hidden="true"><rect fill="var(--logo-ground)" width="512" height="512" rx="120"/><g fill="none" stroke-linecap="round" stroke-width="46"><path stroke="var(--logo-line)" d="M110 104h196"/><path d="M160 218h170" stroke="var(--blue)"/><path d="M160 294h214" stroke="var(--amber)"/><path stroke="var(--logo-line)" d="M110 408h236"/></g><rect x="84" y="164" width="344" height="184" rx="44" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)" stroke-width="24"/></svg>`
+function titleBar() {
+  const total = attentionTotal()
+  const expanded = narrow() ? S.drawer : !S.sideClosed
+  return `<header class="title-bar" data-region="titlebar">
+    <div class="side">
+      <button type="button" class="bar-button" data-action="menu" data-fkey="bar:menu" aria-label="${W.menu}" title="${W.menu} (Alt)">${icon('menu')}</button>
+      <button type="button" class="bar-button sidebar-toggle" data-action="sidebar-toggle" data-fkey="bar:sidebar" aria-label="${W.sidebar}" aria-controls="environment-explorer" aria-expanded="${expanded}">${icon('panel')}</button>
+      <button type="button" class="bar-button" data-action="back" data-fkey="bar:back" aria-label="${W.back}" title="${W.back} (Alt+←)" ${S.at > 0 ? '' : 'disabled'}>${icon('back')}</button>
+      <button type="button" class="bar-button" data-action="forward" data-fkey="bar:forward" aria-label="${W.forward}" title="${W.forward} (Alt+→)" ${S.at < S.history.length - 1 ? '' : 'disabled'}>${icon('arrow')}</button>
+    </div>
+    <div class="main">
+      <div class="folder-switcher"><button type="button" class="folder-toggle" data-action="folder" data-fkey="bar:folder" title="C:\\Projects\\Minimap" aria-haspopup="menu" aria-expanded="false">${brandLogo}<bdi class="folder-name truncate">Minimap</bdi><span class="folder-branch truncate">main</span>${icon('right', 'small chevron')}</button></div>
+      ${total ? `<span class="title-attention status-needs-you status-word">${W.needsYou(total)}</span>` : ''}
+      <span class="space"></span>
+      <button type="button" class="bar-button" data-action="noop" aria-label="${W.providers}" title="${W.providers}">${icon('settings')}</button>
+    </div>
+    <button type="button" class="bar-button search-toggle" data-action="search" data-fkey="bar:search" aria-label="${W.search}" title="${W.search}">${icon('search')}</button>
+    <button type="button" class="bar-button right-sidebar-toggle" data-action="noop" aria-label="${W.rightSidebar}" title="${W.rightSidebar}" aria-expanded="false">${icon('panel')}</button>
+    <button type="button" class="button quiet proto-toggle" data-action="proto" aria-expanded="${S.panel}" aria-controls="proto-panel">Prototyp</button>
+  </header>`
+}
+function statusBar() {
+  return `<footer class="statusbar" data-region="statusbar">${icon('folder')} <span>C:\\Projects\\Minimap</span><span class="workspace-context">${esc(pageName())}</span><span class="branch">${icon('branch')} <span>main</span></span><span class="checkout-clean">${W.clean}</span></footer>`
+}
+function sidebar() {
+  if (S.variant === 'ist') return sidebarIst()
+  if (S.variant === 'b') return sidebarB()
+  if (S.variant === 'd') return sidebarD()
+  return sidebarA()
+}
+
+/* ---------- Rendern, Fokus behalten ---------- */
+const app = document.getElementById('app')
+let focusReq = null
+function render() {
+  const active = document.activeElement
+  const prev = active && app.contains(active) && active.dataset.fkey ? `[data-fkey="${CSS.escape(active.dataset.fkey)}"]` : null
+  const scrolls = [...app.querySelectorAll('.scroller, .body')].map((el) => el.scrollTop)
+  const menuScroll = app.querySelector('[data-menu] .menu-items')?.scrollTop ?? 0
+  const isNarrow = narrow()
+  if (S.variant !== 'd' || S.area !== 'sessions' || (isNarrow ? !S.drawer : S.sideClosed)) S.menu = null
+  const cls = ['environment', S.variant === 'd' ? 'has-ribbon' : '', S.variant === 'd' && S.ribbonOpen ? 'ribbon-open' : '', !isNarrow && S.sideClosed ? 'side-closed' : '', isNarrow && S.drawer ? 'drawer-open' : ''].join(' ')
+  app.innerHTML = `${titleBar()}<div class="${cls}" data-variant="${S.variant}">
+    ${S.variant === 'd' ? ribbon() : ''}
+    <button type="button" class="sidebar-scrim" data-action="drawer-close" aria-label="${W.sidebar}" tabindex="-1"></button>
+    <aside id="environment-explorer" class="explorer" aria-label="${W.sidebar}" ${isNarrow && !S.drawer ? 'hidden' : ''}><div class="side-panel">${sidebar()}</div></aside>
+    <main class="workspace" id="workspace">${mainPage()}</main>
+    ${statusBar()}</div>`
+  fitChip()
+  placeMenu()
+  const menuItems = app.querySelector('[data-menu] .menu-items')
+  if (menuItems) menuItems.scrollTop = menuScroll
+  /* Ohne Gruppierung: Feature › Ticket nur, wenn es in die Zeile passt; sonst entfällt es ganz. */
+  app.querySelectorAll('[data-tree] .rtitle').forEach((t) => { const hint = t.querySelector('.where-hint'); if (hint && t.scrollWidth > t.clientWidth) hint.hidden = true })
+  if (!focusReq || focusReq.includes('menu') || focusReq.includes('filter')) [...app.querySelectorAll('.scroller, .body')].forEach((el, i) => { if (scrolls[i] !== undefined) el.scrollTop = scrolls[i] })
+  const target = (focusReq && app.querySelector(focusReq)) || (prev && app.querySelector(prev))
+  if (target && !target.disabled) { target.focus({ preventScroll: !focusReq }); if (focusReq) target.scrollIntoView({ block: 'nearest' }) }
+  else if (prev && active && !app.contains(document.activeElement)) app.querySelector('[data-fkey="bar:sidebar"]')?.focus()
+  focusReq = null
+  document.getElementById('announce').textContent = S.announce
+  S.announce = ''
+  renderPanel()
+  checkTask()
+}
+
+/* ==========================================================================
+   Handlungen
+   ========================================================================== */
+const SETTINGS = 'settings.json (userData)'
+function navigate(place, { syncPlace = true } = {}) {
+  S.place = place
+  S.history = S.history.slice(0, S.at + 1).concat([place])
+  S.at = S.history.length - 1
+  const key = placeOfPage(place)
+  if (syncPlace && key && S.variant === 'b') S.placeB = key
+  if (syncPlace && key && S.variant === 'd') S.area = key
+  if (narrow()) S.drawer = false
+  focusReq = '#page-h'
+}
+function rememberTab(which, value) {
+  if (which === 'ist') { S.tab.ist = value; saveStore({ tabIst: value }); log(SETTINGS, `sidebarTabs["C:\\\\Projects\\\\Minimap"] = "${value}"`) }
+  else { S.tab.a = value; saveStore({ tabA: value }); log(SETTINGS, `sidebarTabs["C:\\\\Projects\\\\Minimap"] = "${value}"`) }
+}
+function openSidebarIfHidden() { if (narrow()) S.drawer = true; else S.sideClosed = false }
+
+const ACTIONS = {
+  nav(el) { navigate({ kind: el.dataset.place }) },
+  tab(el) { rememberTab(S.variant === 'ist' ? 'ist' : 'a', el.dataset.tab); focusReq = `[data-fkey="tab:${el.dataset.tab}"]` },
+  bplace(el) {
+    const k = el.dataset.place
+    S.placeB = k
+    saveStore({ placeB: k })
+    log(SETTINGS, `sidebarPlace["C:\\\\Projects\\\\Minimap"] = "${k}"`)
+    if (HAS_PAGE[k]) navigate({ kind: HAS_PAGE[k] }, { syncPlace: false })
+    focusReq = `[data-fkey="nav:${k}"]`
+  },
+  /* Gewählter Bereich: Seitenleiste ein- und ausklappen (wie die Aktivitätsleiste in VS Code; schmal: Schublade).
+     Anderer Bereich: öffnen, seine Seite zeigen, falls es eine gibt, und die Seitenleiste ausklappen. */
+  area(el) {
+    const k = el.dataset.key
+    if (S.area === k) {
+      if (narrow()) S.drawer = !S.drawer
+      else { S.sideClosed = !S.sideClosed; log(SETTINGS, `sidebarOpen = ${!S.sideClosed}`) }
+    } else {
+      S.area = k
+      saveStore({ area: k })
+      log(SETTINGS, `sidebarArea["C:\\\\Projects\\\\Minimap"] = "${k}"`)
+      if (HAS_PAGE[k]) navigate({ kind: HAS_PAGE[k] }, { syncPlace: false })
+      if (narrow()) S.drawer = true
+      else if (S.sideClosed) { S.sideClosed = false; log(SETTINGS, 'sidebarOpen = true') }
+    }
+    focusReq = `[data-fkey="rib:${k}"]`
+  },
+  'ribbon-toggle'() {
+    S.ribbonOpen = !S.ribbonOpen
+    saveStore({ ribbonOpen: S.ribbonOpen })
+    log(SETTINGS, `ribbonExpanded = ${S.ribbonOpen}`)
+    focusReq = '[data-fkey="rib:toggle"]'
+  },
+  settings() { log('—', 'Einstellungen würden öffnen') },
+  'open-session'(el) { navigate({ kind: 'session', id: el.dataset.id }) },
+  'open-file'(el) { S.selectedFile = el.dataset.id || el.dataset.path; navigate({ kind: 'file', id: S.selectedFile }) },
+  'toggle-dir'(el) { const p = el.dataset.path; S.openDirs.has(p) ? S.openDirs.delete(p) : S.openDirs.add(p) },
+  'toggle-node'(el) {
+    const k = el.dataset.key
+    if (k.startsWith('fold:')) S.openFolds.has(k) ? S.openFolds.delete(k) : S.openFolds.add(k)
+    else S.collapsed.has(k) ? S.collapsed.delete(k) : S.collapsed.add(k)
+  },
+  'collapse-tree'() { for (const r of treeRows()) if (r.expanded) (r.kind === 'fold' ? S.openFolds.delete(r.key) : S.collapsed.add(r.key)) },
+  'collapse-files'() { S.openDirs.clear() },
+  'open-worktree'(el) { navigate({ kind: 'worktree', id: el.dataset.id }) },
+  'open-run'(el) { navigate({ kind: 'run', id: el.dataset.id }) },
+  'open-workflows'() { navigate({ kind: 'workflows' }) },
+  'open-feature'(el) { navigate({ kind: 'feature', id: el.dataset.id }) },
+  'open-inbox'(el) { S.inboxSel = el.dataset.id; navigate({ kind: 'inbox' }) },
+  'open-proto'(el) {
+    const id = el.dataset.id
+    if (!S.studioOpen.includes(id)) S.studioOpen.push(id)
+    S.studioSel = id
+    navigate({ kind: 'studio' })
+  },
+  'studio-list'() { S.studioSel = null; navigate({ kind: 'studio' }) },
+  answer(el) {
+    const id = el.dataset.id
+    const text = app.querySelector('textarea')?.value.trim() || '…'
+    S.answered.add(id)
+    log(`.minimap/chats/${id}/0004-antwort.md`, `---\nfrom: user\nkind: Antwort\n---\n${text}`)
+    announce('Antwort gesendet')
+  },
+  plus(el) {
+    const what = { workspace: 'Workspace wechseln', session: 'Dialog „Neue Session“', feature: 'Dialog „Neues Feature“', workflow: 'Neuer Workflow', worktree: 'Dialog „Neuer Worktree“', prototype: 'Prototyp hinzufügen' }[el.dataset.what]
+    log('—', `${what} würde öffnen`)
+  },
+  'sidebar-toggle'() {
+    if (narrow()) { S.drawer = !S.drawer; focusReq = S.drawer ? '#environment-explorer [tabindex="0"], #environment-explorer button' : '[data-fkey="bar:sidebar"]' }
+    else { S.sideClosed = !S.sideClosed; log(SETTINGS, `sidebarOpen = ${!S.sideClosed}`); focusReq = '[data-fkey="bar:sidebar"]' }
+  },
+  'drawer-close'() { S.drawer = false; focusReq = S.variant === 'd' ? `[data-fkey="rib:${S.area}"]` : '[data-fkey="bar:sidebar"]' },
+  back() { if (S.at > 0) { S.at--; S.place = S.history[S.at] } },
+  forward() { if (S.at < S.history.length - 1) { S.at++; S.place = S.history[S.at] } },
+  search() { log('—', 'Suche würde öffnen') },
+  menu() { log('—', 'App-Menü würde öffnen') },
+  folder() { log('—', 'Ordner-Menü würde öffnen') },
+  proto() { S.panel = !S.panel },
+  /* Menü „Filtern“: Knopf im Kopf oder Chip unter dem Kopf öffnen es; der Fokus geht auf den ersten Eintrag. */
+  'menu-toggle'(el) {
+    if (S.menu) { closeMenu(true); return }
+    S.menu = 'filter'
+    S.menuFrom = el.dataset.fkey
+    focusReq = '[data-menu] [data-fkey="menu:status:needs-you"]'
+  },
+  'menu-pick'(el) {
+    const [kind, value] = el.dataset.pick.split(':')
+    if (kind === 'status') S.statusFilter.has(value) ? S.statusFilter.delete(value) : S.statusFilter.add(value)
+    if (kind === 'provider' || kind === 'kind') S.sel[kind] = value === 'all' ? '' : value
+    if (kind === 'account') S.sel.account = value === 'all' ? 0 : Number(value)
+    if (kind === 'group' && S.grouping !== value) {
+      S.grouping = value
+      saveStore({ grouping: value })
+      log(SETTINGS, `sessionTreeGrouping["C:\\\\Projects\\\\Minimap"] = "${value}"`)
+    }
+    if (kind === 'clear') { clearFilters(); focusReq = '[data-fkey="menu:status:needs-you"]'; return }
+    focusReq = `[data-fkey="menu:${el.dataset.pick}"]`
+  },
+  'filter-clear'(el) { clearFilters(); S.menu = null; focusReq = el.dataset.fkey.startsWith('page') ? '#page-h' : '[data-fkey="head:menu-toggle"]' },
+  noop() {}
+}
+function clearFilters() { S.statusFilter.clear(); S.sel = { provider: '', kind: '', account: 0 } }
+/** Schließt das Menü; mit Fokus zurück auf den Knopf, aus dem es kam (Escape, Tab, erneuter Klick). */
+function closeMenu(restore) {
+  S.menu = null
+  if (restore) focusReq = `[data-fkey="${S.menuFrom && S.menuFrom !== 'filter-chip' ? S.menuFrom : 'head:menu-toggle'}"]`
+  if (restore && S.menuFrom === 'filter-chip' && filtering()) focusReq = '[data-fkey="filter-chip"]'
+}
+/** Im Prototyp per Skript unter den Knopf gelegt; am Knopf im Kopf rechtsbündig, am Chip linksbündig. */
+function placeMenu() {
+  const m = app.querySelector('[data-menu]')
+  if (!m) return
+  const from = (S.menuFrom && app.querySelector(`[data-fkey="${S.menuFrom}"]`)) || app.querySelector('[data-fkey="head:menu-toggle"]')
+  if (!from) return
+  const r = from.getBoundingClientRect()
+  /* Lang: höchstens bis 8 px über den Fensterrand, dann scrollt die Liste. */
+  m.style.maxHeight = `${Math.max(200, innerHeight - r.bottom - 12)}px`
+  /* Nie über die Ribbon: frühestens an der Kante der Seitenleiste. */
+  const edge = (app.querySelector('#environment-explorer')?.getBoundingClientRect().left ?? 0) + 4
+  const left = from.dataset.fkey === 'filter-chip' ? r.left : r.right - m.offsetWidth
+  m.style.left = `${Math.max(edge, Math.min(left, innerWidth - m.offsetWidth - 4))}px`
+  m.style.top = `${Math.max(4, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 4))}px`
+}
+
+/* ---------- Klicks (ein Handler für alles) ---------- */
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('#proto-panel')) return
+  const inApp = ev.target.closest('#app')
+  if (inApp && S.test && !ev.target.closest('[data-action="proto"]')) recordClick(ev.target)
+  const el = ev.target.closest('[data-action]')
+  /* Ein Klick daneben schließt das Menü, ohne den Fokus zurückzuholen (wie ContextMenu.vue). */
+  const outside = S.menu && !ev.target.closest('[data-menu], [data-action="menu-toggle"]')
+  if (outside) S.menu = null
+  if (!el || !app.contains(el) || el.disabled) { if (outside) render(); return }
+  const fn = ACTIONS[el.dataset.action]
+  if (!fn) return
+  fn(el)
+  render()
+})
+
+/* ---------- Tastatur: Bäume, Reiter, Ribbon, Kürzel ---------- */
+function moveFocus(list, from, delta, home) {
+  const items = [...list]
+  if (!items.length) return null
+  let i = items.indexOf(from)
+  i = home === 'start' ? 0 : home === 'end' ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + delta))
+  items.forEach((it) => it.setAttribute('tabindex', '-1'))
+  items[i].setAttribute('tabindex', '0')
+  items[i].focus()
+  items[i].scrollIntoView({ block: 'nearest' })
+  return items[i]
+}
+function showFiles() {
+  if (S.variant === 'ist' || S.variant === 'a') rememberTab(S.variant === 'ist' ? 'ist' : 'a', 'explorer')
+  else if (S.variant === 'b') S.placeB = 'files'
+  else S.area = 'files'
+  openSidebarIfHidden()
+}
+function shortcut(ev) {
+  const mod = ev.ctrlKey || ev.metaKey
+  if (mod && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'p') { showFiles(); focusReq = '[data-fkey="file-filter"]'; return true }
+  if (!mod || !ev.shiftKey || ev.altKey) return false
+  const k = ev.key.toLowerCase()
+  if (k === 'e' || k === 's') {
+    const tab = k === 'e' ? 'explorer' : 'sessions'
+    if (S.variant === 'ist' || S.variant === 'a') rememberTab(S.variant === 'ist' ? 'ist' : 'a', tab)
+    else if (S.variant === 'b') S.placeB = k === 'e' ? 'files' : 'sessions'
+    else S.area = k === 'e' ? 'files' : 'sessions'
+    openSidebarIfHidden()
+    focusReq = '#environment-explorer [role="tree"] [tabindex="0"]'
+    return true
+  }
+  if (k === 'f' && S.variant !== 'ist') { navigate({ kind: 'backlog' }); return true }
+  if (k === 'a') {
+    const needs = D.sessions.filter((s) => s.status === 'needs-you')
+    if (!needs.length) return true
+    const at = needs.findIndex((s) => S.place.kind === 'session' && s.id === S.place.id)
+    navigate({ kind: 'session', id: needs[(at + 1) % needs.length].id })
+    return true
+  }
+  return false
+}
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.closest && ev.target.closest('#proto-panel')) return
+  if (S.test && !['Shift', 'Control', 'Alt', 'Meta'].includes(ev.key)) S.test.keys++
+  if (shortcut(ev)) { ev.preventDefault(); render(); return }
+  if (ev.altKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); ACTIONS[ev.key === 'ArrowLeft' ? 'back' : 'forward'](); render(); return }
+  const t = ev.target
+  if (t instanceof HTMLInputElement && t.dataset.fkey === 'file-filter') {
+    if (ev.key === 'Escape' && S.fileQuery) { ev.preventDefault(); S.fileQuery = ''; focusReq = '[data-fkey="file-filter"]'; render(); return }
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); app.querySelector('[data-files] [role="treeitem"]')?.focus(); return }
+    if (ev.key === 'Enter') { ev.preventDefault(); app.querySelector('[data-files] [role="treeitem"]')?.click(); return }
+  }
+  /* Menü „Filtern“: Pfeile bewegen (umlaufend), Pos1/Ende, Enter und Leertaste wählen (Knopf), Escape und Tab schließen. */
+  if (S.menu && t instanceof HTMLElement && t.closest('[data-menu]')) {
+    const items = [...app.querySelectorAll('[data-menu] .menu-item')]
+    const at = items.indexOf(t)
+    const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at + items.length - 1) % items.length, Home: 0, End: items.length - 1 }[ev.key]
+    if (to !== undefined) { ev.preventDefault(); items[to].focus(); return }
+    if (ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); closeMenu(true); render(); return }
+    return
+  }
+  if (S.menu && ev.key === 'Escape') { closeMenu(true); render(); return }
+  if (t instanceof HTMLElement && t.dataset.action === 'menu-toggle' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && !S.menu) {
+    ev.preventDefault(); ACTIONS['menu-toggle'](t)
+    if (ev.key === 'ArrowUp') focusReq = filtering() ? '[data-fkey="menu:clear"]' : '[data-fkey="menu:group:flat"]'
+    render(); return
+  }
+  if (ev.key === 'Escape' && S.drawer) { ACTIONS['drawer-close'](); render(); return }
+  if (!(t instanceof HTMLElement) || ev.ctrlKey || ev.metaKey || ev.altKey) return
+  const tree = t.closest('[role="tree"]')
+  if (tree && t.getAttribute('role') === 'treeitem') {
+    const items = tree.querySelectorAll('[role="treeitem"]')
+    const map = { ArrowDown: 1, ArrowUp: -1 }
+    if (map[ev.key]) { ev.preventDefault(); moveFocus(items, t, map[ev.key]); return }
+    if (ev.key === 'Home' || ev.key === 'End') { ev.preventDefault(); moveFocus(items, t, 0, ev.key === 'Home' ? 'start' : 'end'); return }
+    const exp = t.getAttribute('aria-expanded')
+    if ((ev.key === 'ArrowRight' && exp === 'false') || (ev.key === 'ArrowLeft' && exp === 'true')) { ev.preventDefault(); focusReq = `[data-fkey="${CSS.escape(t.dataset.fkey)}"]`; t.click(); return }
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); t.click(); return }
+    return
+  }
+  const tablist = t.closest('[role="tablist"]')
+  if (tablist && t.getAttribute('role') === 'tab') {
+    const tabs = [...tablist.querySelectorAll('[role="tab"]')]
+    const at = tabs.indexOf(t)
+    const target = { ArrowLeft: (at + tabs.length - 1) % tabs.length, ArrowRight: (at + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[ev.key]
+    if (target === undefined) return
+    ev.preventDefault()
+    tabs[target].click()
+    return
+  }
+  const roving = t.closest('[data-roving]')
+  if (roving) {
+    const items = roving.querySelectorAll('.ribbon-item:not(:disabled)')
+    const map = { ArrowDown: 1, ArrowUp: -1 }
+    if (map[ev.key]) { ev.preventDefault(); moveFocus(items, t, map[ev.key]); return }
+    if (ev.key === 'Home' || ev.key === 'End') { ev.preventDefault(); moveFocus(items, t, 0, ev.key === 'Home' ? 'start' : 'end') }
+    return
+  }
+  const list = t.closest('[data-list]')
+  if (list && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    ev.preventDefault()
+    moveFocus(list.querySelectorAll('.side-row'), t, ev.key === 'ArrowDown' ? 1 : -1)
+    return
+  }
+  if (t.classList.contains('side-row') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); t.click() }
+  const nav = t.closest('nav.views')
+  if (nav && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) { ev.preventDefault(); moveFocus(nav.querySelectorAll('.view-row'), t, ev.key === 'ArrowDown' ? 1 : -1) }
+})
+/* Dateisuche: nur die Liste neu zeichnen, damit Feld und Cursor bleiben. */
+document.addEventListener('input', (ev) => {
+  const t = ev.target
+  if (!(t instanceof HTMLInputElement) || t.dataset.fkey !== 'file-filter') return
+  S.fileQuery = t.value
+  const list = app.querySelector('[data-files]')
+  if (list) list.outerHTML = fileList()
+})
+let wasNarrow = narrow()
+addEventListener('resize', () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); S.drawer = false; render() } })
+
+/* ==========================================================================
+   Testmodus: die acht Referenzaufgaben aus EXP-03
+   ========================================================================== */
+const TASKS = [
+  { id: 'braucht-dich', text: 'Öffne die Session, die dich braucht', done: (s) => s.place.kind === 'session' && sessionById(s.place.id)?.status === 'needs-you' },
+  { id: 'datei-neben-session', text: 'Öffne Datei PRODUCT.md, während Session „Dienstdiagnose“ offen bleibt', setup: (s) => { s.panes = [{ kind: 'session', id: 's3' }, { kind: 'session', id: 's1' }] }, done: (s) => s.place.kind === 'file' && s.place.id === 'PRODUCT.md' && s.panes.some((p) => p.id === 's3') },
+  { id: 'worktree', text: 'Wechsle zu Worktree feature/native-agent-sessions', done: (s) => s.place.kind === 'worktree' && s.place.id === 'w-nas' },
+  { id: 'workflow-lauf', text: 'Öffne den laufenden Workflow-Lauf', done: (s) => s.place.kind === 'run' },
+  { id: 'feature-backlog', text: 'Öffne das Feature Backlog', done: (s) => s.place.kind === 'backlog' },
+  { id: 'inbox', text: 'Lies die Inbox', done: (s) => s.place.kind === 'inbox' },
+  { id: 'alle-sessions', text: 'Zeige alle Sessions', done: (s) => s.place.kind === 'sessions' },
+  { id: 'studio', text: 'Öffne den Prototyp „Epics“ im Studio', done: (s) => s.place.kind === 'studio' && s.studioSel === 'epics' }
+]
+function resetNavigation() {
+  S.place = { kind: 'workspace' }; S.history = [S.place]; S.at = 0
+  S.tab = { ist: 'sessions', a: 'sessions' }; S.placeB = 'workspace'; S.area = 'workspace'
+  S.sideClosed = false; S.drawer = false; S.studioSel = null; S.studioOpen = []; S.inboxSel = null; S.selectedFile = null
+  S.fileQuery = ''; S.openDirs = new Set(); S.collapsed = new Set(); S.openFolds = new Set(); S.panes = DEFAULT_PANES.map((p) => ({ ...p }))
+  S.statusFilter = new Set(); S.sel = { provider: '', kind: '', account: 0 }; S.menu = null
+}
+function startTest(n = 1) {
+  S.test = { index: Math.max(0, Math.min(TASKS.length - 1, n - 1)), results: [], finished: false }
+  S.panel = true
+  beginTask()
+}
+function beginTask() {
+  const task = TASKS[S.test.index]
+  resetNavigation()
+  task.setup?.(S)
+  Object.assign(S.test, { first: null, clicks: 0, keys: 0, started: Date.now() })
+}
+function labelOf(el) {
+  const target = el.closest('[data-label],[aria-label],button,[role="treeitem"],[role="tab"],a') || el
+  return (target.dataset.label || target.getAttribute('aria-label') || target.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)
+}
+function recordClick(el) {
+  if (!S.test || S.test.finished) return
+  S.test.clicks++
+  if (!S.test.first) S.test.first = { label: labelOf(el), region: el.closest('[data-region]')?.dataset.region ?? 'anderes' }
+}
+function finishTask(success) {
+  const task = TASKS[S.test.index]
+  const result = { variant: S.variant, c: S.c, data: S.data, task: task.id, success, firstClick: S.test.first, clicks: S.test.clicks, keys: S.test.keys, ms: Date.now() - S.test.started }
+  S.test.results.push(result)
+  const store = loadStore()
+  saveStore({ results: [...(store.results || []), result] })
+  if (S.test.index < TASKS.length - 1) { S.test.index++; beginTask() } else S.test.finished = true
+}
+function checkTask() {
+  if (!S.test || S.test.finished) return
+  if (TASKS[S.test.index].done(S)) { finishTask(true); setTimeout(render, 400) }
+}
+
+/* ==========================================================================
+   Prototyp-Leiste
+   ========================================================================== */
+const panel = document.getElementById('proto-panel')
+function renderPanel() {
+  panel.hidden = !S.panel
+  if (!S.panel) return
+  const opt = (id, label, on) => `<label><input type="checkbox" data-opt="${id}" ${on ? 'checked' : ''}> ${label}</label>`
+  const t = S.test
+  const all = loadStore().results || []
+  const testBlock = !t ? `<div class="proto-row"><button type="button" class="button" data-p="test-start">Testmodus starten</button>${all.length ? `<span>${all.length} Ergebnisse gespeichert</span>` : ''}</div>`
+    : t.finished ? `<div class="task"><strong>Alle acht Aufgaben fertig (${VARIANTS[S.variant]})</strong></div><div class="proto-row"><button type="button" class="button" data-p="test-start">Erneut starten</button><button type="button" class="button quiet" data-p="test-stop">Testmodus beenden</button></div>`
+    : `<div class="task"><strong>Aufgabe ${t.index + 1} von ${TASKS.length}: ${esc(TASKS[t.index].text)}</strong><p>Erster Klick: ${t.first ? `${esc(t.first.label)} (${t.first.region})` : '–'} · Klicks ${t.clicks} · Tasten ${t.keys}</p></div>
+       <div class="proto-row"><button type="button" class="button" data-p="skip">Aufgabe überspringen</button><button type="button" class="button quiet" data-p="test-stop">Testmodus beenden</button></div>`
+  panel.innerHTML = `<header><strong>Clickdummy Seitenleiste</strong><button type="button" class="icon-button" data-p="close" aria-label="Prototyp-Leiste schließen">${icon('close')}</button></header>
+  <div class="proto-body">
+    <h2>Variante</h2>
+    <div class="proto-row">${Object.entries(VARIANTS).map(([k, v]) => `<label><input type="radio" name="variant" data-variant="${k}" ${S.variant === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
+    <div class="proto-row">${opt('c', 'C: Braucht dich zuerst (auf A)', S.c)}</div>
+    <h2>Daten und Grenzfälle</h2>
+    <div class="proto-row"><label>Sessions <select data-opt="data">${[['real', 'Minimap (9)'], ['10', '10'], ['30', '30'], ['60', '60, lange Namen']].map(([v, l]) => `<option value="${v}" ${S.data === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="proto-row">${opt('emptyInbox', 'Inbox leer', S.emptyInbox)}${opt('noWorkflows', 'Keine Workflows', S.noWorkflows)}${opt('long', 'Lange Namen', S.long)}${opt('dotOnly', 'Baumzeile nur Punkt (A-16)', S.dotOnly)}${opt('only', 'Nur Claude Code im Terminal', !!S.only)}</div>
+    <p>Kürzel: Strg+Umschalt+E Dateien, +S Sessions, +F Feature Backlog, +A nächste Session, die dich braucht; Alt+←/→ zurück/vor. Unter 760 px ist die Seitenleiste eine Schublade.</p>
+    <h2>Test (EXP-03, EXP-07)</h2>
+    ${testBlock}
+    ${all.length ? `<textarea readonly aria-label="Ergebnisse als JSON" id="results">${esc(JSON.stringify(all, null, 1))}</textarea><div class="proto-row"><button type="button" class="button" data-p="copy">JSON kopieren</button><button type="button" class="button quiet" data-p="clear-results">Ergebnisse leeren</button></div>` : ''}
+    <h2>Was geschrieben würde</h2>
+    <ul class="write-log">${S.log.length ? S.log.map((l) => `<li><span class="file">${esc(l.file)}</span><pre>${esc(l.text)}</pre></li>`).join('') : '<li><p>Noch nichts.</p></li>'}</ul>
+    <div class="proto-row"><button type="button" class="button" data-p="reset">Zurücksetzen</button></div>
+  </div>`
+}
+const filterHash = () => [...STATUS_ORDER.filter((st) => S.statusFilter.has(st)), ...['provider', 'kind'].filter((k) => S.sel[k]).map((k) => `${k}:${S.sel[k]}`), ...(S.sel.account ? [`account:${S.sel.account === -1 ? 'unknown' : S.sel.account}`] : [])].join(',')
+function syncHash() {
+  const h = new URLSearchParams()
+  h.set('v', S.variant)
+  if (S.c) h.set('c', '1')
+  if (S.data !== 'real') h.set('data', S.data)
+  if (S.variant === 'd' && S.ribbonOpen) h.set('ribbon', 'open')
+  const empty = [S.emptyInbox && 'inbox', S.noWorkflows && 'workflows'].filter(Boolean)
+  if (empty.length) h.set('empty', empty.join(','))
+  if (S.long && S.data !== '60') h.set('long', '1')
+  if (S.dotOnly) h.set('dot', '1')
+  if (S.only) h.set('only', S.only)
+  if (S.grouping === 'flat') h.set('group', 'flat')
+  if (filtering()) h.set('filter', filterHash())
+  history.replaceState(null, '', `#${h.toString()}`)
+}
+panel.addEventListener('change', (ev) => {
+  const el = ev.target
+  if (el.dataset.variant) {
+    S.variant = el.dataset.variant
+    syncPlaceFromPage()
+    if (S.test) { S.test.index = 0; S.test.finished = false; beginTask() }
+  }
+  if (el.dataset.opt === 'c') S.c = el.checked
+  if (el.dataset.opt === 'data') { S.data = el.value; S.long = S.data === '60' || S.long; D = buildData(S.data, S.long, S.only); dropHiddenFilters(); resetNavigation() }
+  if (['emptyInbox', 'noWorkflows', 'dotOnly'].includes(el.dataset.opt)) S[el.dataset.opt] = el.checked
+  if (el.dataset.opt === 'long') { S.long = el.checked; D = buildData(S.data, S.long, S.only) }
+  if (el.dataset.opt === 'only') { S.only = el.checked ? 'claude' : ''; D = buildData(S.data, S.long, S.only); dropHiddenFilters() }
+  syncHash()
+  render()
+})
+panel.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-p]')
+  if (!b) return
+  const p = b.dataset.p
+  if (p === 'close') S.panel = false
+  if (p === 'test-start') startTest(1)
+  if (p === 'test-stop') { S.test = null; resetNavigation() }
+  if (p === 'skip' && S.test) finishTask(false)
+  if (p === 'copy') { const ta = document.getElementById('results'); ta.select(); navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy')) ; return }
+  if (p === 'clear-results') saveStore({ results: [] })
+  if (p === 'reset') { try { localStorage.removeItem(STORE_KEY) } catch { /* ohne Speicher */ } history.replaceState(null, '', location.pathname); applyHash(); S.panel = true }
+  render()
+})
+
+addEventListener('hashchange', () => { applyHash(); render() })
+applyHash()
+render()
+
+</script>
+</body>
+</html>

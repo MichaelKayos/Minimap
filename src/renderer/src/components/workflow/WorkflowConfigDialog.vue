@@ -16,20 +16,18 @@
  * während der Dialog offen ist (von außen oder beim Speichern bemerkt), lädt
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { MAX_COLUMNS } from '../../../../shared/workflow/config'
-import type { RootProblem, WorkflowConfig } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
+import { useConfigDraft } from '../../composables/use-config-draft'
 import { useMessages } from '../../composables/use-i18n'
-import { latest } from '../../util/latest'
-import { errorText } from '../../errors/readable-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import ConfigColumnList from './ConfigColumnList.vue'
-import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import ConfigDiscardConfirm from '../ui/ConfigDiscardConfirm.vue'
 import ConfigFooterActions from './ConfigFooterActions.vue'
 import ConfigMappingSection from './ConfigMappingSection.vue'
 import ConfigRootState from './ConfigRootState.vue'
@@ -38,20 +36,9 @@ import ConfigSourceLine from './ConfigSourceLine.vue'
 import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
 import ConfigWorktreeSection from './ConfigWorktreeSection.vue'
 import './config-sections.css'
-import {
-  addColumnTo,
-  arrivalOf,
-  canSaveConfig,
-  checkedRoot,
-  configTabs,
-  isRootError,
-  saveBlocker,
-  saveEffect,
-  savedRoot,
-  tabAfterKey,
-  type ConfigTab
-} from '../../workflow/config-dialog'
-import { footerNote, isDirty } from '../../workflow/config-form'
+import { configTabs, type ConfigTab } from '../../workflow/config-dialog'
+import { footerNote } from '../../workflow/config-form'
+import { tabAfterKey } from '../../util/tabs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -60,60 +47,35 @@ const board = useWorkflowStateStore()
 const notices = useNoticesStore()
 const t = useMessages()
 
-const draft = shallowRef<WorkflowConfig | undefined>(board.config && structuredClone(board.config))
-/** Der Stand, von dem der Entwurf ausging: Gegen ihn zählt „geändert“. */
-const base = shallowRef<WorkflowConfig | undefined>(board.config)
+const {
+  draft,
+  busy,
+  confirming,
+  conflict,
+  dirty,
+  rootProblem,
+  rootChecked,
+  rootError,
+  valid,
+  note,
+  change,
+  reload,
+  keepEditing,
+  addColumn,
+  save
+} = useConfigDraft({
+  config: () => board.config,
+  stages: () => board.tickets.map(({ stage }) => stage),
+  checkRoot: (relative) => api.workflow.checkRoot(relative).then((problem) => problem ?? undefined),
+  saveConfig: (config) => board.saveConfig(config),
+  saved: (text) => notices.showNotice(text),
+  close: () => emit('close')
+})
 const environmentName = ref('')
 void useEnvironmentStore()
   .load()
   .then((environment) => (environmentName.value = environment?.name ?? ''))
-const busy = ref(false)
-const failure = ref<string>()
-
 const maxColumns = MAX_COLUMNS
-
-function change(next: WorkflowConfig): void {
-  draft.value = next
-  confirming.value = false
-}
-
-/* Schließen mit geändertem Entwurf: Der Fuß fragt erst. Esc, × und Abbrechen in der Frage bleiben im Dialog. */
-const confirming = ref(false)
-const dirty = computed(() => isDirty(draft.value, base.value))
-
-/* Ein neuer Stand, während der Dialog offen ist. */
-const conflict = ref<'save' | 'outside'>()
-watch(
-  () => board.config,
-  (next) => {
-    const arrival = arrivalOf(next, base.value, dirty.value)
-    if (!next || arrival === 'ignore') return
-    // Gleicher Inhalt, etwa nach „Im Repository speichern“: nichts zu entscheiden.
-    if (arrival === 'rebase') return void (base.value = next)
-    if (arrival === 'reload') {
-      draft.value = structuredClone(next)
-      base.value = next
-      return
-    }
-    conflict.value ??= 'outside'
-  }
-)
-
-/** „Neu laden“: der neue Stand, die Änderungen im Entwurf sind verworfen. */
-function reload(): void {
-  if (!board.config) return
-  draft.value = structuredClone(board.config)
-  base.value = board.config
-  conflict.value = undefined
-  confirming.value = false
-  failure.value = undefined
-}
-
-/** „Weiter bearbeiten“: Der Entwurf bleibt und gilt als Änderung am neuen Stand. */
-function keepEditing(): void {
-  base.value = board.config
-  conflict.value = undefined
-}
 
 /* Die Reiter: ein umschaltbarer Schalter wie „Board | Liste“, mit Pfeiltasten. */
 const tabs = configTabs
@@ -138,59 +100,12 @@ function requestClose(): void {
   confirming.value = !confirming.value
 }
 
-/* Der Basisordner wird beim Tippen geprüft. */
-const rootProblem = ref<RootProblem>()
-const rootChecked = ref(false)
-const nextCheck = latest()
-watch(
-  () => draft.value?.root,
-  async (root) => {
-    rootChecked.value = false
-    if (root === undefined) return
-    const isLatest = nextCheck()
-    // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
-    const pending = checkedRoot(root, (relative) =>
-      api.workflow.checkRoot(relative).then((problem) => problem ?? undefined)
-    )
-    const found = typeof pending === 'string' ? pending : await pending
-    if (!isLatest()) return
-    rootProblem.value = found
-    rootChecked.value = true
-  },
-  { immediate: true }
-)
-
-function addColumn(): void {
-  if (draft.value)
-    change(
-      addColumnTo(
-        draft.value,
-        board.tickets.map(({ stage }) => stage),
-        t.value.workflow.config.newColumn
-      )
-    )
-}
-
-/** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
-const rootError = computed(() => isRootError(rootProblem.value))
-const valid = computed(() => canSaveConfig(draft.value, rootChecked.value, rootProblem.value))
-
-/**
- * Warum „Übernehmen“ nicht geht, neben dem Knopf. Nur Anzeige: Die Regeln stehen in `valid`.
- * Während der Prüfung des Ordners schweigt es, sonst flackert es beim Tippen.
- */
-const blocker = computed(() => {
-  const reason = saveBlocker(draft.value, rootChecked.value, rootProblem.value)
-  const texts = t.value.workflow.config
-  return reason === 'root' ? texts.blockedRoot : reason === 'title' ? texts.blockedTitle : undefined
-})
-
 /*
  * Der Fuß je Reiter: Hinweis, Beschriftung und ob „Speichern“ geht. Im Reiter
  * „Vorlagen“ schreibt Speichern die offene Vorlage in ihre Datei.
  */
 const workflowFooter = computed(() => ({
-  note: footerNote(failure.value, blocker.value),
+  note: note.value,
   cancelLabel: t.value.workflow.config.cancel,
   saveLabel: t.value.workflow.config.save,
   ready: valid.value,
@@ -216,48 +131,12 @@ function submit(): void {
   if (tab.value === 'templates') void templatesPanel.value?.save()
   else void save()
 }
-
-async function save(): Promise<void> {
-  if (!draft.value || !valid.value || busy.value) return
-  busy.value = true
-  failure.value = undefined
-  // Wer trotz Hinweis speichert, hat sich für den Entwurf entschieden.
-  if (conflict.value) keepEditing()
-  try {
-    const effect = saveEffect(
-      await board.saveConfig({
-        ...draft.value,
-        root: savedRoot(draft.value.root),
-        epics: board.config?.epics ?? draft.value.epics
-      })
-    )
-    if (effect.kind === 'rootProblem') {
-      rootProblem.value = effect.problem
-      return
-    }
-    if (effect.kind === 'conflict') {
-      // Nichts geschrieben; der Store kennt jetzt den neuen Stand. Der Entwurf bleibt, bis du wählst.
-      conflict.value = 'save'
-      return
-    }
-    if (effect.kind === 'failure') {
-      failure.value = effect.message
-      return
-    }
-    notices.showNotice(t.value.workflow.config.saved)
-    emit('close')
-  } catch (error) {
-    failure.value = t.value.workflow.ticket.writeFailed(errorText(error))
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>
   <WorkflowDialog
     v-if="draft"
-    class="workflow-config"
+    class="workflow-config config-sections"
     :title="t.workflow.config.title"
     wide
     :busy="working"
@@ -375,44 +254,7 @@ async function save(): Promise<void> {
   width: min(800px, calc(100vw - 24px));
 }
 
-/* Reiter: wie der Schalter „Board | Liste“, unter der Einleitung. */
-/* Nicht schrumpfen: In der scrollenden Spalte würde `overflow: hidden` die Knöpfe sonst abschneiden. */
-.workflow-config .config-tabs {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-self: flex-start;
-  margin: 12px 16px 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  overflow: hidden;
-}
-
-.workflow-config .config-tabs button {
-  min-height: 28px;
-  padding: 4px 14px;
-  font: inherit;
-  font-size: var(--text-m);
-  color: var(--muted);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  outline-offset: -2px;
-}
-
-.workflow-config .config-tabs button + button {
-  border-left: 1px solid var(--line);
-}
-
-.workflow-config .config-tabs button:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.workflow-config .config-tabs button[aria-selected='true'] {
-  color: var(--text);
-  background: var(--selected);
-}
-
+/* Reiter unter der Einleitung: `.config-tabs` in styles/dialogs.css. */
 .workflow-config .tab-panel {
   display: flex;
   flex-shrink: 0;

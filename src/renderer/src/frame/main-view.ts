@@ -1,5 +1,5 @@
 /**
- * Was der Hauptbereich zeigt (technik/136): eine `View` als einzige Quelle.
+ * Was der Hauptbereich zeigt (user-interface/02): eine `View` als einzige Quelle.
  * Reine Logik ohne Vue: `next` liefert zu einer Ansicht und einem Ereignis die
  * nächste. Der Store `stores/view.ts` hält sie; der Verlauf (`view-history.ts`)
  * merkt sich Ansichten und setzt sie bei Zurück und Vor wieder.
@@ -11,7 +11,7 @@ import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
 import { freeSlot, paneShowing } from './pane-showing'
-import type { SimplePage } from './pages'
+import type { SimplePage, WorkflowTarget } from './pages'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
 
@@ -66,6 +66,7 @@ export type ViewEvent =
   | { type: 'worktree'; path: string | null }
   /** Eine Seite ohne Angaben statt des Rasters (`pages.ts`). */
   | { type: 'page'; kind: SimplePage }
+  | ({ type: 'workflows' } & WorkflowTarget)
   /**
    * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
    * `epic`: in der Übersicht die Seite des Epics, im Board der Rückweg dorthin (workflow-board/49).
@@ -239,6 +240,10 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return { kind: 'grid' }
     case 'page':
       return { kind: event.kind }
+    case 'workflows': {
+      const { type, ...target } = event
+      return { kind: type, ...target }
+    }
     case 'worktree':
       return { kind: 'worktree', path: event.path }
     case 'features':
@@ -271,6 +276,8 @@ export type Step =
   | { type: 'close-pane'; pane: PaneId }
   | { type: 'move-to-sidebar'; pane: PaneId }
   | { type: 'detail'; content: Content }
+  /** Über dem Workspace, mit dem ganzen Platz; Schließen holt die Anordnung zurück (`openOverlay`). */
+  | { type: 'overlay'; content: Content }
   | { type: 'workspace' }
   /** Zurück zum Raster: Die Anordnung bleibt behalten; ohne Anordnung geht das Vollbild (`leave`). */
   | { type: 'park' }
@@ -305,16 +312,40 @@ export function retainedLayoutOf(frame: Frame): Layout | undefined {
   return layouts.setPaneLocked(retained, detail.id, !!detail.locked)
 }
 
-function openDetail(frame: Frame, content: Content, via: Via | undefined): Frame {
+function openDetail(frame: Frame, content: Content, via: Via | undefined, under?: View): Frame {
   const workspace = arrangementOf(frame)
   const current = frame.view.kind === 'detail' ? paneIn(frame.view, content) : undefined
   const pane = (workspace && paneWith(workspace, content)) ?? current
   const id = pane?.id ?? paneIdOf(frame.paneCount + 1)
-  const view = withVia({ kind: 'detail' as const, layout: layouts.single(id, content, pane?.locked) }, via)
+  const detail = { kind: 'detail' as const, layout: layouts.single(id, content, pane?.locked) }
+  const view = withVia(under ? { ...detail, under } : detail, via)
   return settle(
     { ...frame, parked: workspace, maximized: undefined, paneCount: pane ? frame.paneCount : frame.paneCount + 1 },
     view
   )
+}
+
+/** Die Ansicht unter einem Overlay; ohne Overlay keine. */
+const underOf = (view: View): View | undefined => (view.kind === 'detail' ? view.under : undefined)
+
+/**
+ * Overlay (git-integration): `content` bekommt den ganzen Hauptbereich, und
+ * Schließen führt zur Ansicht davor zurück (`under`), etwa zum Workspace mit
+ * seiner Anordnung oder zur Session im Detail. Ein weiteres Overlay ersetzt das
+ * gezeigte und behält die Ansicht darunter. Steht `content` im Workspace darunter
+ * schon in einem Feld, wird dieses aktiv.
+ */
+function openOverlay(frame: Frame, content: Content): Frame {
+  const under = underOf(frame.view) ?? frame.view
+  const shown = under.kind === 'open' ? paneWith(arrangementOf(frame) ?? under.layout, content) : undefined
+  if (shown) return apply(unpark(frame), { type: 'activate', pane: shown.id })
+  return openDetail(frame, content, viaOf(frame.view), under)
+}
+
+/** Das Overlay geht: Ein Workspace darunter kommt mit seiner jetzigen Anordnung zurück, sonst die Ansicht davor. */
+function closeOverlay(frame: Frame, under: View): Frame {
+  if (under.kind === 'open' && frame.parked) return apply(frame, { type: 'arrange', layout: frame.parked })
+  return restore(frame, under)
 }
 
 /** Die Ansicht steht; zeigt sie eine Anordnung, ist es die einzige, und nur das aktive Feld bleibt vergrößert. */
@@ -371,6 +402,8 @@ function apply(frame: Frame, given: ViewEvent): Frame {
   let event = given
   const detail = frame.view.kind === 'detail' ? frame.view : undefined
   const closesDetail = detail && event.type === 'close' && detail.layout.active === event.pane
+  // Ein Overlay geht: Die Anordnung darunter kommt zurück, wie sie war.
+  if (closesDetail && detail.under) return closeOverlay(frame, detail.under)
   const parked = closesDetail ? frame.parked : parkedAfter(frame.parked, event)
   let current: Frame = { ...frame, parked }
   if (detail && (event.type === 'split' || event.type === 'splitRoot'))
@@ -390,7 +423,7 @@ function restore(frame: Frame, target: View): Frame {
   const plain = { ...frame, maximized: undefined }
   if (target.kind === 'detail') {
     const content = activePaneOf(target)?.content
-    return content ? openDetail(plain, content, target.via) : frame
+    return content ? openDetail(plain, content, target.via, target.under) : frame
   }
   if (target.kind !== 'open') return settle({ ...plain, parked: arrangementOf(frame) }, target)
   const before = target.restoreShares ? retainedLayoutOf(frame) : arrangementOf(frame)
@@ -480,6 +513,7 @@ export function advance(frame: Frame, step: Step): Frame {
     return { ...frame, view: inLayout(frame.view, change), parked: frame.parked && change(frame.parked) }
   }
   if (step.type === 'detail') return openDetail(frame, step.content, viaOf(frame.view))
+  if (step.type === 'overlay') return openOverlay(frame, step.content)
   if (step.type === 'workspace') return openWorkspace(frame)
   if (step.type === 'park') return park(frame)
   if (step.type === 'unpark') return unpark(frame)
@@ -525,6 +559,40 @@ export function ticketCopyOf(content: Content | undefined): Extract<Content, { k
 /** Die Datei eines Worktrees neben dem Ordner in einem Feld, nur zum Lesen (worktree-management/16). */
 export function worktreeFileOf(content: Content | undefined): Extract<Content, { kind: 'worktreeFile' }> | undefined {
   return content?.kind === 'worktreeFile' ? content : undefined
+}
+
+/** Der Diff einer Datei aus der Git-Leiste in einem Feld (git/06). */
+export function gitDiffOf(content: Content | undefined): Extract<Content, { kind: 'gitDiff' }> | undefined {
+  return content?.kind === 'gitDiff' ? content : undefined
+}
+
+/** Der Diff einer Datei aus der Ansicht eines Worktrees in einem Feld (worktree-management/30). */
+export function worktreeDiffOf(content: Content | undefined): Extract<Content, { kind: 'worktreeDiff' }> | undefined {
+  return content?.kind === 'worktreeDiff' ? content : undefined
+}
+
+/**
+ * Der Worktree der Übersicht (`null` der Hauptordner), auch wenn ein Overlay über ihr
+ * liegt: So bleibt sie dahinter stehen, mit Listen, Filter und Fokus (worktree-management/30).
+ */
+export function overviewWorktreeOf(view: View): { path: string | null } | undefined {
+  const shown = underOf(view) ?? view
+  return shown.kind === 'worktree' ? { path: shown.path } : undefined
+}
+
+/**
+ * Der Worktree, in dem man gerade ist (`null` der Hauptordner): seine Ansicht oder der Diff
+ * einer ihrer Dateien darüber. Dort starten „Neue Session“ und „Neues Terminal“, und der
+ * Reiter markiert ihn; über jedem anderen Overlay und im Feld der Anordnung keiner.
+ */
+export function worktreeHereOf(view: View): { path: string | null } | undefined {
+  const here = view.kind === 'worktree' || !!worktreeDiffOf(activePaneOf(view)?.content)
+  return here ? overviewWorktreeOf(view) : undefined
+}
+
+/** Die Tabelle der Remote-Branches auf `origin` in einem Feld (git-integration/11, I18). */
+export function gitRemoteBranchesOf(content: Content | undefined): boolean {
+  return content?.kind === 'gitRemoteBranches'
 }
 
 /** Die Datei eines Feldes. */

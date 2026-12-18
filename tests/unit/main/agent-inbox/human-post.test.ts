@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { absolutePath } from '@src/shared/brands'
 import { postFromInbox } from '@src/main/agent-inbox/human-post'
 import { message, snapshot, uid } from './delivery-fixture'

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { disposeAll } from '@src/main/lifecycle'
 
-describe('disposeAll (technik/163)', () => {
+describe('disposeAll (architecture/89)', () => {
   it('gibt das Jüngste zuerst frei', () => {
     const order: string[] = []
     const log = { error: vi.fn() }

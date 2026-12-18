@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { IBuffer, IBufferRange } from '@xterm/xterm'
 import { api } from '../app/api'
 import { openFileUri, type FileLinkSetup } from '../terminal/file-links'
-import { linkKindOf, linkNamesTarget, textInRange } from '../terminal/terminal-links'
+import { linkActivation, linkTipAt, textInRange } from '../terminal/terminal-links'
 
 /**
  * Links im Terminal einer Session: die Adressen (Web-Links) und die Links, die
@@ -29,17 +29,16 @@ export function useTerminalLinks(buffer: () => IBuffer, fileLinks: FileLinkSetup
    */
   function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
     linkTip.value = undefined
-    const kind = linkKindOf(uri)
-    if (kind === 'file') return void openFileUri(fileLinks, uri)
-    if (kind !== 'web') return
-    const text = textInRange(buffer(), range)
-    if (linkNamesTarget(text, uri)) openLink(event, uri)
-    else linkQuestion.value = { uri, text }
+    const action = linkActivation(uri, () => textInRange(buffer(), range))
+    if (action.kind === 'file') void openFileUri(fileLinks, uri)
+    else if (action.kind === 'open') openLink(event, uri)
+    else if (action.kind === 'ask') linkQuestion.value = { uri, text: action.text }
   }
 
-  /** Nur Web-Links nennen ihr Ziel; ein Dateilink zeigt keinen Tooltip. */
+  /** Nur Web-Links nennen ihr Ziel (`linkTipAt`). */
   function hoverLink(event: MouseEvent, uri: string): void {
-    if (linkKindOf(uri) === 'web') linkTip.value = { uri, x: event.clientX, y: event.clientY }
+    const tip = linkTipAt(uri, event.clientX, event.clientY)
+    if (tip) linkTip.value = tip
   }
 
   function leaveLink(): void {

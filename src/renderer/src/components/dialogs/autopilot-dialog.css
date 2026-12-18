@@ -1,0 +1,88 @@
+/*
+ * Der Dialog „Autopilot“ und seine Teile (always-on-agents/08), aus dem
+ * Clickdummy `.scratch/always-on-agents/prototype/autopilot/clickdummy.html`.
+ * Rahmen, Kopf und Fuß: `modal-dialog` (styles/dialogs.css), Felder:
+ * `form-dialog` (styles/forms.css), Reiter und Abschnitte: `.config-tabs` und
+ * `.config-sections` (styles/dialogs.css).
+ * Feste Höhe: Kopf und Reiter springen beim Wechsel des Reiters nicht.
+ */
+.autopilot-dialog {
+  width: min(720px, calc(100vw - 24px));
+  height: min(780px, calc(100vh - 32px));
+  overflow: hidden;
+}
+
+.autopilot-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.autopilot-dialog .heading-text {
+  min-width: 0;
+}
+
+.autopilot-dialog .subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.autopilot-dialog .subtitle .on-word {
+  color: var(--text);
+}
+
+.autopilot-dialog .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Abschnitte (`.config-sections`) etwas enger als in „Workflow konfigurieren“, wie im Clickdummy. */
+.autopilot-dialog .group {
+  gap: 10px;
+}
+
+.autopilot-dialog .group h2 .count {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Die Zeilen eines Abschnitts im Reiter „Tickets“ (AutopilotTicketGroup.vue, „Blockiert“). */
+.autopilot-dialog .ticket-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* „Als Nächstes“ scrollt ab sechs Zeilen. */
+.autopilot-dialog .ticket-list.scroll {
+  max-height: calc(6 * 36px);
+  overflow-y: auto;
+}
+
+/* Fuß: links der Schalter, rechts Schließen bzw. Verwerfen und Übernehmen. */
+.autopilot-dialog .actions .left {
+  display: flex;
+  gap: 7px;
+  margin-inline-end: auto;
+}
+
+.autopilot-dialog .actions .failure {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--red);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.autopilot-dialog .empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}

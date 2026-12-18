@@ -1,4 +1,4 @@
-// Die Ordner des Hauptprozesses als Funktionen (codebase-quality/77): fallow mit .fallowrc.main.jsonc. Wie in
+// Die Ordner des Hauptprozesses als Funktionen (architecture/108): fallow mit .fallowrc.main.jsonc. Wie in
 // richtungen.test.ts ein ausgedachter Baum (`boundaryViolations` aus ./proben); fallow muss genau die verbotenen
 // Importe melden. Die Ordner stehen hier als Muster, keine Datei des Quelltexts.
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -23,7 +23,7 @@ const forbidden: [string, string, string][] = [
   ['environment → windows', inside('environment'), entry('windows')],
   ['lifecycle → page (Kreis page → lifecycle)', inside('lifecycle'), 'src/main/page/publish.ts'],
   ['page → Funktion außer diagnostics und lifecycle', 'src/main/page/probe.ts', entry('sessions')],
-  // Board und Einrichtung nichts aus dem Explorer (technik/71)
+  // Board und Einrichtung nichts aus dem Explorer (architecture/37)
   ['workflow → explorer', inside('workflow'), entry('explorer')],
   ['setup → explorer', inside('setup'), entry('explorer')]
 ]

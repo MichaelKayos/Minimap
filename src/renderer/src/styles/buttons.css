@@ -1,4 +1,4 @@
-/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
 
 .button {
   display: inline-flex;
@@ -53,17 +53,6 @@
   background: var(--danger-fill-hover);
 }
 
-/*
- * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
- * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
- * und Blau heißt „läuft“ (DESIGN.md).
- */
-.button.emphasised:not(:disabled, [aria-disabled='true']) {
-  border-color: var(--line-strong);
-  color: var(--text);
-  font-weight: 650;
-}
-
 /* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
 .button kbd {
   padding: 1px 5px;
@@ -82,6 +71,45 @@
 .button.quiet:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--hover);
   color: var(--text);
+}
+
+/* Klein, 26 px, in dichten Zeilen und Werkzeugleisten: Warteschlange, Inbox-Zeilen, Git-Leiste. */
+.button.small {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: var(--text-s);
+}
+
+/*
+ * Zwei Knöpfe als einer, wie „Neues Ticket ▾“ (`.split-button` um `.main` und `.split-arrow`):
+ * gemeinsame Kante in der Mitte, außen die runden Ecken (BoardNewMenu.vue, TemplateSplitButton.vue).
+ */
+.split-button {
+  display: inline-flex;
+}
+
+.split-button > .main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-button > .split-arrow {
+  width: 30px;
+  min-width: 0;
+  padding: 0;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Die Trennlinie im hellen Knopf: dunkle Tinte, schwach. */
+.split-button > .split-arrow.primary {
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.split-button > :focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 /* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
@@ -180,6 +208,20 @@
   color: var(--accent);
 }
 
+/* Die Fläche eines Menüs an einem Knopf (`TicketStatusMenu.vue`, `SessionFilterMenu.vue`); Lage und Ebene setzt jedes selbst. */
+.popup-menu {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 4px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
 /*
  * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
  * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
@@ -209,6 +251,7 @@
 /*
  * Ein Umschalter aus Segmenten (`.segmented` mit role="group"), etwa Karten | Tabelle:
  * eine Rille, das gedrückte Segment (`aria-pressed="true"`) liegt ruhig getönt darin.
+ * Als Reiterleiste (role="tablist") gilt dasselbe für `aria-selected="true"`.
  * Größe, Abstände und Schrift der Segmente setzt jede Ansicht selbst.
  */
 .segmented {
@@ -235,12 +278,12 @@
   cursor: pointer;
 }
 
-.segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+.segmented > button:hover:not(:disabled, [aria-pressed='true'], [aria-selected='true']) {
   color: var(--text);
   background: var(--hover);
 }
 
-.segmented > button[aria-pressed='true'] {
+.segmented > button:is([aria-pressed='true'], [aria-selected='true']) {
   color: var(--text);
   background: var(--selected);
   border-color: var(--line-accent);
@@ -251,7 +294,7 @@
 }
 
 @media (forced-colors: active) {
-  .segmented > button[aria-pressed='true'] {
+  .segmented > button:is([aria-pressed='true'], [aria-selected='true']) {
     color: Highlight;
     border-color: Highlight;
   }

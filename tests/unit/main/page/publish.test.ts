@@ -31,7 +31,7 @@ describe('broadcast', () => {
   })
 })
 
-describe('publish in Vitest (technik/171)', () => {
+describe('publish in Vitest (testing/29)', () => {
   it('wirft bei einem Wert, der nicht zum Vertrag passt, und schickt ihn nicht', () => {
     const target = page()
 
@@ -44,7 +44,7 @@ describe('publish in Vitest (technik/171)', () => {
   })
 })
 
-describe('publish und zerstörte Seiten (technik/165)', () => {
+describe('publish und zerstörte Seiten (reliability/10)', () => {
   it('schickt einer zerstörten Seite nichts, auch wenn der Aufrufer nicht prüft', () => {
     const gone = page(true)
     publish(gone, app.languageChanged, 'de')

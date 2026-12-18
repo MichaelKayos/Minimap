@@ -8,6 +8,14 @@ import { rolldown } from 'rolldown'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { crashFixture } from './delivery-crash-fixture'
 
+const wait = { timeout: 10_000, interval: 50 }
+// Längstens so lange darf der Kindprozess bis zur Persistenzgrenze brauchen.
+const killAfter = 8_000
+// Die Frist des Tests liegt über der Summe der inneren Fristen (Kindprozess, zweimal `waitFor`). Vorher lag sie mit
+// 12 s darunter: Unter Last in der Windows-CI kam dann eine nackte Zeitüberschreitung statt der Meldung, welcher
+// Schritt hing (testing/61).
+const testTimeout = killAfter + 2 * wait.timeout + 5_000
+
 // Jeder Abbruch braucht weiterhin einen eigenen Prozess. Nur das Auflösen
 // und Übersetzen desselben TypeScript-Baums geschieht einmal vor der Serie.
 let workerSource: URL
@@ -67,7 +75,7 @@ async function killAt(directory: string, boundary: string) {
     output += part
     if (output.includes('Persistenzgrenze erreicht\n')) child.kill('SIGKILL')
   })
-  const timeout = setTimeout(() => child.kill('SIGKILL'), 8_000)
+  const timeout = setTimeout(() => child.kill('SIGKILL'), killAfter)
   try {
     expect(await finished, error).toEqual([null, 'SIGKILL'])
     expect(output, error).toContain('Persistenzgrenze erreicht')
@@ -107,13 +115,18 @@ it.each([
       const fixture = await crashFixture(directory)
       try {
         await fixture.observe(false)
-        await vi.waitFor(() => expect(fixture.engine.snapshot().deliveries[0]?.status).toBe(status))
+        // Unter Last in der Windows-CI brauchte der Wiederanlauf mehr als die Standardfrist von 1 s.
+        await vi.waitFor(() => expect(fixture.engine.snapshot().deliveries[0]?.status).toBe(status), wait)
         if (delegated) {
-          await vi.waitFor(() =>
-            expect(fixture.engine.snapshot().deliveries.find(({ recipient }) => recipient === 'relay')).toMatchObject({
-              status: 'completed',
-              attempt: 1
-            })
+          await vi.waitFor(
+            () =>
+              expect(fixture.engine.snapshot().deliveries.find(({ recipient }) => recipient === 'relay')).toMatchObject(
+                {
+                  status: 'completed',
+                  attempt: 1
+                }
+              ),
+            wait
           )
         }
         const messages = await fixture.observe(false)
@@ -127,5 +140,5 @@ it.each([
       await rm(directory, { recursive: true, force: true })
     }
   },
-  12_000
+  testTimeout
 )

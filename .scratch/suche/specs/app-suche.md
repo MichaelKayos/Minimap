@@ -57,8 +57,8 @@ Entscheidungen aus der Grilling-Session vom 2026-12-12, auf dem Stand `324d9e2c`
 - **Q9–Q11:** Offene Tickets, die nur die Suche betreffen, ziehen mit ``**Früher:**``-Zeile hierher; gemischte werden geteilt. Geschlossene und solche in der Prüfspalte bleiben. Überflüssige werden `wontfix` mit „aufgegangen in suche/NN“.
   - `agent-inbox/16` geteilt: Vertagen bleibt, die Suche im Inhalt ist [suche/08](../issues/08-inbox-chats-im-inhalt-durchsuchen.md).
   - **2026-12-13:** Die Inbox hat seit `agent-inbox/16` einen eigenen Suchindex im Hauptprozess (Operatoren, Chips). Die Quelle „Chat-Text“ fragt ihn über `api.inbox.search` ab, statt die Nachrichten in der Oberfläche zu durchsuchen; der Reiter „Text“ findet damit dasselbe wie die Inbox: [suche/10](../issues/10-chat-text-ueber-den-index-der-inbox.md).
-  - `technik/174` (E2E der Session-Suche) entfällt mit dem Suchfeld: `wontfix`, aufgegangen in [suche/07](../issues/07-suchfelder-der-seitenleiste-entfernen.md).
-  - `codebase-quality/31`, `44`, `45` (Tests der Dateisuche) bleiben, weil die Dateiauswahl bleibt.
+  - `testing/30` (E2E der Session-Suche) entfällt mit dem Suchfeld: `wontfix`, aufgegangen in [suche/07](../issues/07-suchfelder-der-seitenleiste-entfernen.md).
+  - `testing/82`, `44`, `45` (Tests der Dateisuche) bleiben, weil die Dateiauswahl bleibt.
   - `sessions/42` bleibt in der Prüfspalte, mit Kommentar.
 - **Q28:** Erst ein Klickdummy ([suche/01](../issues/01-klickdummy-suche.md)), vom Nutzer abgenommen, dann die Umsetzung.
 - **Q29:** Tickets 01–09, siehe [issues/](../issues/); 10 kam am 2026-12-13 dazu.

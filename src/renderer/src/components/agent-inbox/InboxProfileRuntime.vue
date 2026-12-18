@@ -8,6 +8,8 @@ import type { SessionTemplate } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
 defineProps<{ templates: SessionTemplate[] }>()
 const fields = defineModel<InboxProfileFields>({ required: true })
+import { useGeminiModels } from '../../composables/use-gemini-models'
+const gemini = useGeminiModels(() => fields.value.provider === 'gemini')
 const t = useMessages()
 function selectTemplate(event: Event): void {
   if (event.target instanceof HTMLSelectElement) fields.value.template = event.target.value || undefined
@@ -19,7 +21,11 @@ function selectTemplate(event: Event): void {
     <div class="triple">
       <label class="field">
         <span class="caption">{{ t.inboxProfile.model }}</span>
-        <select v-model="fields.model">
+        <select v-if="fields.provider === 'gemini'" v-model="fields.model">
+          <option value="default">{{ t.inboxProfile.models.default }}</option>
+          <option v-for="id in gemini" :key="id" :value="id">{{ id }}</option>
+        </select>
+        <select v-else v-model="fields.model">
           <option v-for="model in inboxProfileModels" :key="model" :value="model">
             {{ t.inboxProfile.models[model] }}
           </option>

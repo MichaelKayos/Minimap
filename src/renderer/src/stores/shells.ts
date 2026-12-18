@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import type { TerminalId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
 import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
 import { cleanShellName } from '../../../shared/terminal/shell-name'
@@ -32,6 +33,7 @@ import { useEnvironmentStore } from './environment'
  * Filter, keiner Benachrichtigung und keinen Kosten.
  */
 export interface ShellEntry {
+  agent?: string
   /** Die Nummer, die dieses Fenster vergab (`shell.open`, `shellIdPrefix`). */
   id: string
   /** `ended`: Die Shell endete nicht mit Code 0 oder startete nicht; die Kachel bleibt (terminal/43). */
@@ -57,6 +59,8 @@ export interface ShellEntry {
   name?: string
   /** Sie überstand das Neuladen: Ihr Terminal bekommt zuerst ihren Puffer (terminal/48). */
   fromReload?: true
+  /** Die Kennung ihres Terminals, sobald der Kern sie nennt (`terminal.opened`, terminal/77). */
+  terminalId?: TerminalId
 }
 
 /**
@@ -101,6 +105,8 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Die Nummern der Shells des Fensters, für Zurück und Vor (`resolveWith`). */
   const ids = computed(() => new Set(shells.value.map(({ id }) => id)))
+  /** Für die Anbieterwahl zählen nur Direktstarts. Gewöhnliche Shells bleiben außen vor. */
+  const agentIds = computed(() => shells.value.flatMap(({ agent }) => (agent ? [agent] : [])))
   /** Die Shells in der Anordnung, gezeigt oder behalten: Ihre Kacheln tragen „in der Anordnung“. */
   const inArrangement = computed(() => new Set(view.arrangementPanes.flatMap(({ content }) => shellOf(content) ?? [])))
 
@@ -149,7 +155,7 @@ export const useShellsStore = defineStore('shells', () => {
         // Der Hauptprozess kann auch Shells dieser Seite nennen. Nur die alten sind für die Anordnung ein Beleg.
         const kept = answer.filter(({ shellId }) => !issuedHere(shellId))
         shells.value = [
-          ...kept.map(({ shellId, shell, folder, ended, number, title: raw, name }): ShellEntry => {
+          ...kept.map(({ shellId, shell, folder, ended, number, title: raw, name, agent }): ShellEntry => {
             // Der Ordner aus „Terminal hier öffnen“ (terminal/46) oder der Worktree (worktree-management/22)
             // für Titel und Ordner der Kachel (terminal/47).
             const start = startOf(keptStart(folder, environment.environment?.path))
@@ -164,6 +170,7 @@ export const useShellsStore = defineStore('shells', () => {
               shell,
               folder,
               fromReload: true,
+              ...(agent && { agent }),
               ...start,
               ...(title === undefined ? {} : { title }),
               ...(name === undefined ? {} : { name })
@@ -204,10 +211,45 @@ export const useShellsStore = defineStore('shells', () => {
     openNew(startHere())
   }
 
-  /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
+  async function startAgent(input: {
+    instanceId: string
+    prompt: string
+    folder?: string | undefined
+    name?: string | undefined
+  }): Promise<boolean> {
+    const { name, folder, instanceId, prompt } = input
+    const result = await api.shell.startAgent({ instanceId, prompt, ...(folder && { folder }) }).catch(() => undefined)
+    if (!result || 'reason' in result) return false
+    return attachAgent(result.value, name, folder)
+  }
+  async function attachAgent(
+    result: { shellId: string; folder: string; agent: string },
+    name?: string,
+    folder?: string
+  ) {
+    const { shellId: id, folder: cwd, agent } = result
+    const entry: ShellEntry = {
+      id,
+      shell: agent,
+      agent,
+      folder: cwd,
+      state: 'open',
+      connected: false,
+      fromReload: true,
+      ...(folder && { startIn: folder })
+    }
+    if (!byId(id)) shells.value = [...shells.value, entry]
+    if (name) rename(id, name)
+    await view.open({ kind: 'shell', shell: id })
+    return true
+  }
+
+  /** Hört auf das Menü der App, den Explorer und den Systemmonitor, solange das Fenster offen ist (terminal/46). */
   const follow = followOnce(() => [
     followCommands({ 'new-terminal': () => openHere() }),
-    api.explorer.onTerminalChosen((folder) => openNew(folder))
+    api.explorer.onTerminalChosen((folder) => openNew(folder)),
+    // „Zeigen“ im Systemmonitor (systemmonitor/02): das Feld der Shell, ein offenes wird aktiv.
+    api.shell.onShow((id) => void (byId(id) && view.open({ kind: 'shell', shell: id })))
   ])
 
   /**
@@ -247,6 +289,11 @@ export const useShellsStore = defineStore('shells', () => {
     if (name) api.shell.rename({ shellId: id, name })
   }
 
+  /** Der Kern nennt die Kennung ihres Terminals: Schließen geht ab jetzt über `terminal.close`. */
+  function terminalOpened(id: string, terminalId: TerminalId): void {
+    if (byId(id) && byId(id)?.terminalId !== terminalId) change(id, { terminalId })
+  }
+
   /** Die erste Ausgabe ist da: Die Shell ist verbunden. */
   function connected(id: string): void {
     if (byId(id)?.connected === false) change(id, { connected: true })
@@ -258,7 +305,7 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /**
-   * Die Shell endete von selbst (`shell.exit`): mit Code 0 verschwinden Kachel
+   * Die Shell endete von selbst (`terminal.exit`): mit Code 0 verschwinden Kachel
    * und Feld, sonst bleiben sie mit dem Zustand als Wort (Entscheidung 8 und 10).
    */
   function exited(id: string, exit: PtyExit): void {
@@ -317,7 +364,10 @@ export const useShellsStore = defineStore('shells', () => {
     try {
       if (shell.state === 'open' && !(await agreesToClose(id))) return
       if (!byId(id) || isLocked(id)) return
-      api.shell.close({ shellId: id })
+      // Ohne Kennung (noch beim Öffnen) über die Nummer: `forget` bricht das Öffnen ab und beendet, was schon läuft.
+      const { terminalId } = byId(id)!
+      if (terminalId) api.terminal.close({ terminalId })
+      else api.shell.forget({ shellId: id })
       remove(id)
     } finally {
       closing.delete(id)
@@ -331,7 +381,7 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function reopen(id: string): void {
     const old = byId(id)
-    if (old?.state !== 'ended') return
+    if (old?.state !== 'ended' || old.agent) return
     if (old.end?.kind === 'restart-blocked') api.terminal.reconnect()
     api.shell.forget({ shellId: id })
     sentNumbers.delete(id)
@@ -441,6 +491,7 @@ export const useShellsStore = defineStore('shells', () => {
   return {
     shells,
     ids,
+    agentIds,
     inArrangement,
     byId,
     titleOf,
@@ -450,6 +501,8 @@ export const useShellsStore = defineStore('shells', () => {
     restore,
     create,
     openNew,
+    startAgent,
+    attachAgent,
     startHere,
     openHere,
     openAt,
@@ -457,6 +510,7 @@ export const useShellsStore = defineStore('shells', () => {
     openInto,
     show,
     opened,
+    terminalOpened,
     connected,
     ended,
     exited,

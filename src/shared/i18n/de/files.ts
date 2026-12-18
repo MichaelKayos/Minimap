@@ -1,3 +1,8 @@
+import { comparison } from './markdown-comparison'
+import { history } from './markdown-history'
+import { readerMessages } from './markdown-reader'
+import { markdown } from './markdown'
+
 /** Texte: siehe ../index.ts. Abschnitt `files`: Explorer, Suche, Vorschau, Leseansicht. */
 export const files = {
   explorer: {
@@ -58,6 +63,16 @@ export const files = {
     source: 'Quelltext',
     closePane: 'Feld schließen',
     more: 'Weitere Aktionen für die Datei',
+    focusMode: 'Fokusmodus',
+    readOnlyMarkdown: 'Nur lesen · Die Datei überschreitet die Schreibgrenze von 1 MiB.',
+    limitedMarkdown: 'Nur lesen · Die Vorschau enthält die ersten 20 MiB. Bearbeiten ist bis 1 MiB möglich.',
+    previousPart: 'Voriger Abschnitt',
+    nextPart: 'Nächster Abschnitt',
+    partNumber: (page: number, total: number) => `Abschnitt ${page} von ${total}`,
+    searchMarkdown: 'Geladenen Text durchsuchen',
+    nextMatch: 'Nächster Treffer',
+    noMatch: 'Kein Treffer',
+    renderPart: 'Abschnitt darstellen',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
     openExternally: 'Im Standardprogramm öffnen',
@@ -194,10 +209,97 @@ export const files = {
     failedEntry: (path: string, reason: string) => `${path}: ${reason}`,
     refused: 'liegt außerhalb des Ordners'
   },
+  writing: {
+    toolbar: 'Formatleiste',
+    options: 'Schreibhilfen',
+    done: 'Fertig',
+    actions: {
+      h1: 'H1',
+      h2: 'H2',
+      h3: 'H3',
+      h4: 'H4',
+      h5: 'H5',
+      h6: 'H6',
+      bold: 'Fett',
+      italic: 'Kursiv',
+      strike: 'Durchgestrichen',
+      link: 'Link',
+      image: 'Bild',
+      bullet: 'Liste',
+      ordered: 'Nummerierung',
+      task: 'Aufgabe',
+      quote: 'Zitat',
+      code: 'Code',
+      fence: 'Codeblock',
+      table: 'Tabelle'
+    },
+    blocks: {
+      heading: 'Überschrift',
+      title: 'Titel',
+      text: 'Text',
+      target: 'Ziel',
+      alt: 'Bildbeschreibung',
+      path: 'Pfad',
+      language: 'Sprache',
+      first: 'Spalte 1',
+      second: 'Spalte 2',
+      value: 'Wert',
+      notice: 'Hinweis',
+      rule: 'Trennlinie'
+    },
+    helpers: {
+      slash: 'Blöcke mit / einfügen',
+      lists: 'Listen fortsetzen',
+      numbers: 'Nummerierung fortsetzen',
+      tasks: 'Aufgaben fortsetzen',
+      quotes: 'Zitate fortsetzen',
+      fences: 'Codeblöcke schließen',
+      indent: 'Einzüge übernehmen und mit Tab ändern',
+      tables: 'Mit Tab durch Tabellen springen',
+      urls: 'Eingefügte URL mit Auswahl verknüpfen',
+      wrap: 'Auswahl beim Tippen umschließen'
+    }
+  },
+  codeMirror: {
+    search: 'Suchen',
+    whitespace: 'Leerzeichen anzeigen',
+    phrases: {
+      Completions: 'Vorschläge',
+      'Go to line': 'Gehe zu Zeile',
+      go: 'Springen',
+      'replaced match on line $': 'Treffer in Zeile $ ersetzt',
+      'replaced $ matches': '$ Treffer ersetzt',
+      Find: 'Suchen',
+      Replace: 'Ersetzen',
+      next: 'Weiter',
+      previous: 'Zurück',
+      all: 'Alle',
+      'match case': 'Groß-/Kleinschreibung',
+      regexp: 'Regulärer Ausdruck',
+      'by word': 'Ganzes Wort',
+      replace: 'Ersetzen',
+      'replace all': 'Alle ersetzen',
+      close: 'Schließen',
+      'current match': 'Aktueller Treffer',
+      'on line': 'in Zeile',
+      'Folded lines': 'Eingeklappte Zeilen',
+      'Unfolded lines': 'Ausgeklappte Zeilen',
+      to: 'bis',
+      'folded code': 'Eingeklappter Code',
+      unfold: 'Ausklappen',
+      'Fold line': 'Zeile einklappen',
+      'Unfold line': 'Zeile ausklappen'
+    }
+  },
   editing: {
+    reviewTitle: 'Rückmeldung im Projekt speichern?',
+    reviewGit:
+      'Minimap legt Rückmeldungen unter .minimap/reviews/notes/ ab. Wer diese Dateien über Git teilt, gibt auch Kommentare und Textauszüge weiter. Die Originaldatei bleibt unverändert.',
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',
     /** In der Kopfzeile des Feldes vor dem Pfad (app-rahmen/38). */
+    savedWord: 'gespeichert',
+    savingWord: 'speichert …',
     unsavedWord: 'ungespeichert',
     notice: {
       changed: 'Die Datei wurde außerhalb geändert.',
@@ -216,15 +318,10 @@ export const files = {
     overwrite: 'Überschreiben',
     cancel: 'Abbrechen'
   },
-  /** Im HTML aus dem Arbeits-Thread der Vorschau (`preview/markdown.ts`). */
-  markdown: {
-    /** Überschrift der Eigenschaften aus dem Kopf (Frontmatter). */
-    properties: 'Eigenschaften',
-    empty: 'Leer',
-    image: (name: string) => `Bild: ${name}`,
-    embedded: 'eingebettet',
-    diagramFailed: (error: string) => `Diagramm nicht darstellbar: ${error}`
-  },
+  ...readerMessages,
+  history,
+  comparison,
+  markdown,
   reading: {
     /** Der Ort, am Anfang des Bereichs über dem Verlauf. Kein Statuswort: „läuft“ ist ein Status. */
     place: {

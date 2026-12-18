@@ -1,0 +1,30 @@
+name: Schnellprüfung
+
+# Erstes Tor beider Workflows (checks.yml, electron-e2e.yml; infrastructure/18): Formatprüfung, oxlint, fallow ohne Coverage
+# (toter Code, Zyklen, Grenzen, Duplikate) und die Typprüfung auf Linux, die billigen Schritte zuerst. Alle übrigen
+# Jobs hängen mit `needs` an diesem; ein Formatfehler oder ein ungenutzter Export wird nach wenigen Minuten rot.
+# ESLint, Unit-Tests und fallow mit Coverage (Komplexität, CRAP) laufen danach in checks.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  schnellpruefung:
+    name: Format, oxlint, fallow und Typprüfung
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run format:check
+      - run: npx oxlint
+      - run: npm run quality:static
+      - run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096

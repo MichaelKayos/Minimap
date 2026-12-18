@@ -69,9 +69,11 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
     return loginPath
   }
   return {
-    async run(command, { cwd, env, timeoutMs, signal, output }) {
+    async run(command, { cwd, env, timeoutMs, signal, output, waitForClose, canLaunch }) {
       if (signal?.aborted) return { reason: 'cancelled' }
       const environment = setupEnvironment(process.env, await pathOfLoginShell(), { ...env })
+      if (signal?.aborted) return { reason: 'cancelled' }
+      if (canLaunch && (!(await canLaunch()) || signal?.aborted)) return { reason: 'cancelled' }
       const launch = shellLaunch(platform.id, command, process.env['ComSpec'])
       return new Promise<SetupRun>((resolve) => {
         let settled = false
@@ -84,12 +86,12 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
           resolve(run)
         }
         let stopped: 'timeout' | 'cancelled' | undefined
-        // Erst wenn der Prozess zu ist, ist der Worktree frei; länger als einige Sekunden wartet niemand.
+        // Die Vorbereitung wartet begrenzt. Ein Workflow hält den Worktree bis zum Prozessende.
         const stop = (reason: 'timeout' | 'cancelled'): void => {
           if (stopped) return
           stopped = reason
           killTree(platform.id, child)
-          setTimeout(() => finish({ reason }), STOP_GRACE_MS).unref()
+          if (!waitForClose) setTimeout(() => finish({ reason }), STOP_GRACE_MS).unref()
         }
         const cancel = (): void => stop('cancelled')
         try {
@@ -109,7 +111,9 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
         signal?.addEventListener('abort', cancel, { once: true })
         child.stdout?.setEncoding('utf8').on('data', output)
         child.stderr?.setEncoding('utf8').on('data', output)
-        child.on('error', (error: NodeJS.ErrnoException) => finish({ reason: spawnFailure(error) }))
+        child.on('error', (error: NodeJS.ErrnoException) => {
+          if (!waitForClose || child.pid === undefined) finish({ reason: spawnFailure(error) })
+        })
         child.on('close', (exitCode) => {
           if (stopped) finish({ reason: stopped })
           else finish(exitCode === null ? { reason: 'failed' } : { exitCode })

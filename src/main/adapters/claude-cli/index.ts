@@ -13,7 +13,8 @@ import {
   readAgents,
   versionOf
 } from '../../../shared/claude/claude-cli'
-import { Failed } from '../../../shared/failure'
+import { Failed, failureOf } from '../../../shared/failure'
+import type { SessionResult } from '../../ports/agent-provider'
 import { messages } from '../../../shared/i18n/current'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
 import type {
@@ -62,7 +63,9 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
       runInBackground(platform, newSessionArguments(input), cwd, commandNames.start, env),
     async resumeInBackground(sessionId, cwd, env) {
       const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume, env)
-      return { ...started, copy: announcedCopy(started.output) === started.attachId }
+      if (!started.ok) return started
+      const { value } = started
+      return { ok: true, value: { ...value, copy: announcedCopy(value.output) === value.attachId } }
     },
     stop: async (attachId) => platform.runClaude(['stop', checkedAttachId(attachId)], { timing: 'stop' }),
     // `rm` ohne Zwang: Es verwirft nichts, was nicht gesichert ist.
@@ -82,10 +85,15 @@ async function runInBackground(
   cwd: string,
   name: string,
   env?: Readonly<Record<string, string>>
-): Promise<Backgrounded> {
-  const result = await platform.runClaude(args, { cwd, timing: 'bg', ...(env && { env }) })
+): Promise<SessionResult<Backgrounded>> {
+  let result
+  try {
+    result = await platform.runClaude(args, { cwd, timing: 'bg', ...(env && { env }) })
+  } catch (error) {
+    return { ok: false, failure: failureOf(error) }
+  }
   const output = stripVTControlCharacters([result.stderr.trim(), result.stdout.trim()].filter(Boolean).join('\n'))
   const attachId = result.exitCode === 0 ? backgroundedAttachId(result.stdout) : undefined
-  if (!attachId) throw backgroundFailure(name, result, messages())
-  return { attachId, output }
+  if (!attachId) return { ok: false, failure: backgroundFailure(name, result, messages()) }
+  return { ok: true, value: { attachId, output } }
 }

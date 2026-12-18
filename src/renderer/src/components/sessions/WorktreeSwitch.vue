@@ -38,7 +38,7 @@ const pressed = computed(() => choice.value !== NO_WORKTREE)
 const name = computed(() => (pressed.value && choice.value !== NEW_WORKTREE ? worktreeName(choice.value) : undefined))
 /** Sein Zustand als Wort; leer ohne gewählten vorhandenen Worktree oder solange er unbekannt ist. */
 const state = computed(() =>
-  name.value === undefined ? '' : worktreeStateAt(choice.value, worktrees.worktrees, workflowState.tickets)
+  name.value === undefined ? '' : worktreeStateAt(choice.value, worktrees.worktrees, workflowState.ticketProgressOf)
 )
 /** Der zugängliche Name mit Zustand; ohne vorhandenen Worktree der sichtbare Text. */
 const accessibleName = computed(() => {

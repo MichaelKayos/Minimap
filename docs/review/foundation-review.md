@@ -2,7 +2,7 @@
 
 Status: 2026-12-08, against commit `1c4c81c` (branch `feature/new-areas-codebase-quality-session-templates`).
 
-This review checks the refactor that [tauri-readiness.md](tauri-readiness.md) planned (tickets `technik/47`–`94`, most of them now in the review column), reads the result for codebase quality, includes the findings of fallow, and compares Minimap with how Obsidian is built. It does not replace the readiness plan or [spec.md](spec.md); it says what is done, what only looks done, and what to do next so that the codebase is a base to iterate on and a later move to Tauri stays a backend swap.
+This review checks the refactor that [tauri-readiness.md](tauri-readiness.md) planned (tickets `architecture/15`–`94`, most of them now in the review column), reads the result for codebase quality, includes the findings of fallow, and compares Minimap with how Obsidian is built. It does not replace the readiness plan or [spec.md](spec.md); it says what is done, what only looks done, and what to do next so that the codebase is a base to iterate on and a later move to Tauri stays a backend swap.
 
 How it was made: seven reviewers worked in parallel (contract and client, Electron shell, PTY, files and pure core, tests and tooling, renderer, Obsidian research). Their main claims were checked again against the code before they went in here. `npm run check` and all fallow analyses were run on Linux. Nothing was run on Windows or macOS, and no E2E stage was run; §9 lists the limits.
 
@@ -18,7 +18,7 @@ Five points carry most of the weight:
 4. **The main process still wires itself through module-level state.** Eight `provide…`/`init…` setters must run in a fixed order, `compose` returns nothing and cannot run without Electron, and `windows.ts` hands Electron window objects to files that the lint ratchet cannot see.
 5. **The renderer got no structural attention, and it is 60 % of the code.** It is healthy module by module, but three concerns have no owner (what the main area shows, overlays and window keys, access to the backend), and fallow points at the same files.
 
-Outside the code, one fact outweighs several findings: **CI has not run since 2026-11-29** (`technik/06`). Every guardrail below is enforced only by whoever runs `npm run check` locally. During this review the first run of the check failed on a flaky test (§3.7).
+Outside the code, one fact outweighs several findings: **CI has not run since 2026-11-29** (`infrastructure/03`). Every guardrail below is enforced only by whoever runs `npm run check` locally. During this review the first run of the check failed on a flaky test (§3.7).
 
 ## 2. Where the refactor stands
 
@@ -59,7 +59,7 @@ Outside the code, one fact outweighs several findings: **CI has not run since 20
 | 64 failure marker | met | partly | Plain handler errors carry no marker, so the renderer still strips Electron's prefix with a regex (`readable-error.ts:21`). |
 | 65 lint ratchet | met | partly | Nothing caps the list; dynamic and type-position imports pass (§6.2). |
 | 66, 67, 68 | met | met | |
-| 69 Windows helper behind the port | met | open | Not verified on Windows (`technik/91`). |
+| 69 Windows helper behind the port | met | open | Not verified on Windows (`testing/17`). |
 | 70 output pipeline | met | partly | The start-marker filter still travels as a closure inside a port type. |
 | 71 resolve and read through the port | met | partly | The port is not injected and not a seam (§4.1). |
 | 72 one quit pipeline | met | partly | Two state machines remain (§4.3). |
@@ -271,7 +271,7 @@ The cleanup tickets worked. What the remaining findings say:
 
 Recommendations for fallow itself:
 
-1. **Make it blocking with a baseline now** (`codebase-quality/06`). Dead code, cycles and duplicate exports are at zero and can block today with no baseline. For complexity and CRAP, block against the current 70 so the number can only fall; waiting for zero leaves the gate open while tickets 18–31 are worked off.
+1. **Make it blocking with a baseline now** (`quality/13`). Dead code, cycles and duplicate exports are at zero and can block today with no baseline. For complexity and CRAP, block against the current 70 so the number can only fall; waiting for zero leaves the gate open while tickets 18–31 are worked off.
 2. **Use `fallow audit --base <ref>`** as the per-change check in review and in the "before review column" rule of `CLAUDE.md`. It reports only what a change adds.
 3. **Configure boundaries.** `fallow list --boundaries` reports "not configured". Zones for `shared`, `ports`, `adapters`, `app`, the main features and the renderer layers would check architecture in 0.1 s and close the gap that `eslint-plugin-boundaries` leaves for the `main` element (§4.3) and inside the renderer (§7).
 4. **Put a budget on entry weight** with the tool's tolerance option, once the lazy loading of §5.2 O7 is in. It keeps startup from growing unnoticed.
@@ -291,7 +291,7 @@ Missing, by value:
 
 ### 6.3 Tests, CI and packaging
 
-- **CI is the first thing to repair** (`technik/06`). Once it runs: all E2E stages instead of the screenshot run that skips three of them (`technik/88`), a Linux job with `xvfb`, and `test:pty` and `test:web`, which today run in no check at all.
+- **CI is the first thing to repair** (`infrastructure/03`). Once it runs: all E2E stages instead of the screenshot run that skips three of them (`infrastructure/12`), a Linux job with `xvfb`, and `test:pty` and `test:web`, which today run in no check at all.
 - **`.only` guards.** `forbidOnly` in the Playwright config and `allowOnly: false` in Vitest. Vitest forbids `.only` only when `CI` is set, and gating is local today.
 - **A coverage floor for the portable core.** Thresholds for `src/shared/**` (87 % now) and `src/main/ports/**`, so the part that survives a migration cannot erode.
 - **Expected values as data.** The CLI and transcript recordings are fixtures, but their expectations are TypeScript (`tests/unit/shared/claude-cli.test.ts:27-36`). `expected/*.json` beside them lets `cargo test` reuse them. The read and write conformance tests use `vi.mock` and cannot be reused either. Fixtures sit in nine folders under four conventions; choose one.
@@ -313,16 +313,16 @@ The renderer is in good shape module by module: no leak was found, reactivity is
 
 ## 8. Recommended order
 
-Each wave improves the Electron app on its own, as in the readiness plan. The tickets (67, in `technik`, `codebase-quality`, `dateien`, `app-rahmen` and `terminal`) and their dependencies are listed in the plan [.scratch/technik/specs/fundament.md](../../.scratch/technik/specs/fundament.md).
+Each wave improves the Electron app on its own, as in the readiness plan. The tickets (67, in `technik`, `codebase-quality`, `dateien`, `app-rahmen` and `terminal`) and their dependencies are listed in the plan [.scratch/architecture/specs/fundament.md](../../.scratch/architecture/specs/fundament.md).
 
 | Wave | Content | Why first |
 |---|---|---|
-| **0. Repair** | §3.1 dead link; §3.2 atomic editor save; §3.3 writer re-check, mutex, fsync; §3.4 corrupt settings; §3.5 quit timeout and contained message handlers; §3.6 BOM, `dev:web` sample data; §3.7 flaky test. CI running again (`technik/06`). | Data safety and visible bugs. Small, independent changes. |
+| **0. Repair** | §3.1 dead link; §3.2 atomic editor save; §3.3 writer re-check, mutex, fsync; §3.4 corrupt settings; §3.5 quit timeout and contained message handlers; §3.6 BOM, `dev:web` sample data; §3.7 flaky test. CI running again (`infrastructure/03`). | Data safety and visible bugs. Small, independent changes. |
 | **1. Guardrails** | fallow blocking with baseline and `audit --base`; type-aware lint, baselined; import-rule holes; suppression cap; `.only` guards; coverage floor for `shared` and `ports`; Electron fuses; `test:pty` and `test:web` in `check:full`. | Everything after this is larger refactoring; the gates should hold before it starts. |
 | **2. Real seams** | File port: relative entries, `{ text, version }`, `update`, closed failure reasons, injected through `compose` (§4.1, O1–O3). PTY and transport conformance against the real adapters (§4.4, §4.6). Typed fake transport that validates against the contract. `WindowRegistry` port; identity by `page.id` everywhere; question as the first step of the quit pipeline (§4.3). | These decide whether a Rust backend can be accepted by tests. |
 | **3. Composition and contract** | `compose(parts, shell)` returning a `Disposable`, no service-locator setters (O5). Output and event schemas per area, with a revised ADR 0002 (§4.4). `followValue` and a revision counter. `PtyExit` in the exit event; terminal escalation as a pure reducer (§4.6). Remaining decisions from main into `src/shared` (§4.7). | Needs wave 2's ports; makes the shell testable, which also clears most of fallow's main-process findings. |
 | **4. Renderer** | `View` reducer as the owner of the main area; overlay stack and `useWindowKey`; one notices module; command registry feeding native and in-app menus (O6); lazy `CanvasView` and workflow dialogs with an entry-weight budget (O7); the four layering breaks. | The renderer survives a migration unchanged, so this pays in every future. It can run in parallel with waves 2 and 3. |
-| **Decisions for a human** | `technik/89`, `90`, `91` as before. New: whether the editor's save may replace the inode (§3.2); whether tree-kill is a guarantee (§4.6); the renderer folder move (§7.6); signing before a public release (§6.3). | |
+| **Decisions for a human** | `architecture/49`, `90`, `91` as before. New: whether the editor's save may replace the inode (§3.2); whether tree-kill is a guarantee (§4.6); the renderer folder move (§7.6); signing before a public release (§6.3). | |
 
 Two ADRs are missing and worth writing with wave 2 and 3: one for the guiding rule itself (main as a thin I/O layer behind ports, decisions in `src/shared`), which today lives only in a review document, and the revision of ADR 0002.
 

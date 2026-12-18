@@ -12,7 +12,7 @@ type TextPreview = Extract<FilePreview, { kind: 'text' }>
 
 /** Bearbeitbar ist, was die Vorschau ganz als Text erkennt. */
 const isEditable = (preview: FilePreview | undefined): preview is TextPreview =>
-  preview?.kind === 'text' && !preview.truncated
+  preview?.kind === 'text' && !preview.readOnly && !preview.truncated && !preview.markdownMode
 
 /**
  * Was sich außerhalb geändert hat, während es ungespeicherte Änderungen gibt.
@@ -29,6 +29,12 @@ export type Notice = 'changed' | 'missing' | 'unreadable'
 interface Base {
   text: string | undefined
   hash: string | null
+}
+
+interface MergeChoice {
+  text: string
+  mine: string
+  hash: string
 }
 
 interface EditModelOptions {
@@ -48,8 +54,9 @@ export function createEditModel(options: EditModelOptions) {
   /** Der Grund, warum das Speichern scheiterte. */
   const failure = ref('')
   const saving = ref(false)
+  const historyFailed = ref(false)
   /** Der jüngste Stand, den die Datei meldete, auch wenn die Ansicht ihn nicht zeigt. */
-  let latest: FilePreview | undefined
+  const latest = shallowRef<FilePreview>()
   /** Ein Stand kam, während gespeichert wurde. Er gilt erst danach. */
   let deferred = false
   let chain: Promise<unknown> = Promise.resolve()
@@ -60,7 +67,7 @@ export function createEditModel(options: EditModelOptions) {
 
   /** Nimmt einen Stand der Datei auf, wie ihn die Vorschau meldet. */
   function accept(preview: FilePreview): void {
-    latest = preview
+    latest.value = preview
     // Beim Speichern ändert sich der Stand der Datei selbst. Erst danach lässt
     // sich sagen, ob ein Stand von außen kommt.
     if (saving.value) {
@@ -100,10 +107,10 @@ export function createEditModel(options: EditModelOptions) {
 
   /** „Neu laden“: Der Stand der Datei gilt, eigene Änderungen gehen. */
   function reload(): void {
-    if (!latest) return
+    if (!latest.value) return
     base.value = undefined
     notice.value = undefined
-    accept(latest)
+    accept(latest.value)
   }
 
   /** „Meine Fassung behalten“: Der Text im Editor bleibt, die Datei gilt als bekannt. */
@@ -111,8 +118,8 @@ export function createEditModel(options: EditModelOptions) {
     const wanted = notice.value
     notice.value = undefined
     if (!wanted) return
-    if (isEditable(latest)) {
-      base.value = { text: toLf(latest.text), hash: latest.hash }
+    if (isEditable(latest.value)) {
+      base.value = { text: toLf(latest.value.text), hash: latest.value.hash }
     } else if (wanted === 'missing') {
       base.value = { text: undefined, hash: null }
     } else {
@@ -121,27 +128,47 @@ export function createEditModel(options: EditModelOptions) {
     }
   }
 
-  async function saveNow(silent: boolean): Promise<boolean> {
+  function canMerge(merge: MergeChoice): boolean {
+    const remote = latest.value
+    return notice.value === 'changed' && isEditable(remote) && remote.hash === merge.hash && draft.value === merge.mine
+  }
+
+  async function write(text: string, hash: string | null, ask: boolean): Promise<FileSaveResult | undefined> {
+    const result = await options.save(options.path, text, hash, false)
+    if (result.ok || result.reason !== 'changed') return result
+    // Ein veralteter Vergleich und die Automatik dürfen nie still überschreiben.
+    if (!ask) {
+      notice.value = 'changed'
+      return undefined
+    }
+    if (!(await options.confirmOverwrite())) return undefined
+    return options.save(options.path, text, hash, true)
+  }
+
+  function finishSaving(): void {
+    saving.value = false
+    if (deferred && latest.value) {
+      deferred = false
+      accept(latest.value)
+    }
+  }
+
+  async function saveNow(silent: boolean, merge?: MergeChoice): Promise<boolean> {
+    if (merge && !canMerge(merge)) return false
     const current = base.value
     if (!current || !dirty.value) return true
     saving.value = true
     failure.value = ''
     try {
-      const text = draft.value
-      let result = await options.save(options.path, text, current.hash, false)
-      if (!result.ok && result.reason === 'changed') {
-        // Von selbst überschreibt die App nichts. Der Nutzer wählt im Hinweis.
-        if (silent) {
-          notice.value = 'changed'
-          return false
-        }
-        if (!(await options.confirmOverwrite())) return false
-        result = await options.save(options.path, text, current.hash, true)
-      }
+      const text = merge?.text ?? draft.value
+      const result = await write(text, merge?.hash ?? current.hash, !silent && !merge)
+      if (!result) return false
       if (!result.ok) {
         failure.value = result.message
         return false
       }
+      if (merge && draft.value === merge.mine) draft.value = text
+      historyFailed.value = result.historyFailed === true
       base.value = { text, hash: result.hash }
       notice.value = undefined
       return true
@@ -149,11 +176,7 @@ export function createEditModel(options: EditModelOptions) {
       failure.value = error instanceof Error ? error.message : String(error)
       return false
     } finally {
-      saving.value = false
-      if (deferred && latest) {
-        deferred = false
-        accept(latest)
-      }
+      finishSaving()
     }
   }
 
@@ -162,8 +185,8 @@ export function createEditModel(options: EditModelOptions) {
    * ungespeichert. Hat sich die Datei geändert, fragt es nach, außer mit `silent`:
    * Dann gibt es stattdessen den Hinweis.
    */
-  function save({ silent = false } = {}): Promise<boolean> {
-    const result = chain.then(() => saveNow(silent))
+  function save({ silent = false, merge }: { silent?: boolean; merge?: MergeChoice } = {}): Promise<boolean> {
+    const result = chain.then(() => saveNow(silent, merge))
     chain = result.catch(() => undefined)
     return result
   }
@@ -181,6 +204,8 @@ export function createEditModel(options: EditModelOptions) {
     notice,
     failure,
     saving,
+    historyFailed,
+    latest,
     base,
     accept,
     reload,

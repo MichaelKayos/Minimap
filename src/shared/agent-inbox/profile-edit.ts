@@ -5,7 +5,7 @@ import { schemaOf } from '../contract/define'
 import { FILE_REASONS, type Refused } from '../file-problem'
 import { efforts, models } from '../new-session'
 import { folderSlug } from '../workflow/new-markdown'
-import { agentProfileSchema, profileIdSchema, type AgentProfile } from './model'
+import { agentProfileSchema, inboxProviders, profileIdSchema, type AgentProfile } from './model'
 
 export const inboxMetadataDir = childEntry(ROOT_ENTRY, '.minimap')
 export const inboxProfileDir = childEntry(inboxMetadataDir, 'agents')
@@ -20,13 +20,18 @@ export function inboxProfileId(name: string): string {
   return folderSlug(name, 100) || 'agent'
 }
 
+const profileModelSchema = v.union([
+  v.picklist(inboxProfileModels),
+  v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/))
+])
+
 const profileFields = v.strictObject({
   name: agentProfileSchema.entries.name,
-  provider: v.optional(v.picklist(['claude-code', 'mailbox'])),
+  provider: v.optional(v.picklist(inboxProviders)),
   capabilities: agentProfileSchema.entries.capabilities,
   description: v.pipe(v.string(), v.maxLength(1_000)),
   body: agentProfileSchema.entries.body,
-  model: v.picklist(inboxProfileModels),
+  model: profileModelSchema,
   effort: v.picklist(inboxProfileEfforts),
   template: v.optional(profileIdSchema),
   activation: v.picklist(inboxActivations),

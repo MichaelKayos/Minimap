@@ -1,7 +1,7 @@
 /**
  * Was die Fenster vom Board erfahren: Konfiguration, Vorlagen und gescheiterte
  * Verknüpfungen, nach einem eigenen Schreiben und nach einer Änderung von
- * außen (`followWorkflow`, technik/165). Die Routen (`ipc/routes/workflow.ts`)
+ * außen (`followWorkflow`, reliability/10). Die Routen (`ipc/routes/workflow.ts`)
  * reichen nur weiter; die Zuhörer baut der Zusammenbau (`app/compose.ts`).
  */
 import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
@@ -25,7 +25,7 @@ import { readTemplateLists, type LocalTemplates } from './templates'
 /** Was die Zuhörer des Boards brauchen (`followWorkflow`). Kommt aus dem Zusammenbau. */
 interface FollowParts {
   files: EnvironmentFiles
-  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
+  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (architecture/94). */
   board: Board
   appData: AppData
   /** Wo die App ihre eigenen Dateien ablegt (`AppFiles.file`). */
@@ -54,6 +54,12 @@ export const workflowState = (
   parts: Pick<FollowParts, 'appData' | 'files'>,
   environmentPath: AbsolutePath
 ): Promise<WorkflowConfigState> => workflowConfigState(parts.appData, parts.files, environmentPath, processLanguage())
+
+/** Nur die Konfiguration der Umgebung, ohne ihre Herkunft. */
+export const workflowConfigOf = async (
+  parts: Pick<FollowParts, 'appData' | 'files'>,
+  environmentPath: AbsolutePath
+): Promise<WorkflowConfigState['config']> => (await workflowState(parts, environmentPath)).config
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
 async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: AbsolutePath): Promise<void> {

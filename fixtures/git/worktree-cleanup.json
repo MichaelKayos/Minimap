@@ -3,6 +3,7 @@
   "offer": [
     { "name": "zusammengeführt, nichts hält", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "expected": "offered" },
     { "name": "zusammengeführt, eine Session arbeitet: gesperrt mit Wort", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 1, "terminals": 0, "expected": "blocked" },
+    { "name": "fremd gesperrt: gesperrt mit Wort", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "lockedByOther": true, "expected": "blocked" },
     { "name": "zusammengeführt, ein Terminal offen: gesperrt mit Wort", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 1, "expected": "blocked" },
     { "name": "zusammengeführt, aber der Hauptordner steht auf einem anderen Branch", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 0, "terminals": 0, "expected": "elsewhere" },
     { "name": "anderer Branch im Hauptordner geht vor laufenden Sessions: dafür gibt es „Worktree entfernen …“", "state": { "kind": "merged" }, "baseCheckedOut": false, "sessions": 1, "terminals": 0, "expected": "elsewhere" },

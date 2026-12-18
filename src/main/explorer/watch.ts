@@ -55,7 +55,7 @@ class FolderView {
     contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     entryTouched: (folder: EntryPath, name: string) => void,
-    /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
+    /** Der nächste Zähler eines Stands, den das Fenster bekommt (architecture/82). */
     nextRevision: () => number,
     fileWatcher: FileWatcher,
     log: Pick<Logger, 'error'>
@@ -192,7 +192,7 @@ class ExplorerOfWindow implements Disposable {
   }
 }
 
-/** Die Ordner des Explorers je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Die Ordner des Explorers je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 /** Was der Explorer braucht: woher er liest, wer Änderungen meldet, wie er das Fenster der Seite findet und wohin Fehler gehen. */
 interface ExplorerWatchParts {
   files: EnvironmentFiles

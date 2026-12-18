@@ -52,4 +52,4 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Fixtures
 
-Was eine zweite Implementierung (etwa ein Rust-Backend mit `cargo test`) lesen soll, liegt unter `fixtures/<Bereich>/` im Wurzelordner, außerhalb von `src/` (technik/105): Aufzeichnungen der CLI, Tabellen mit Fällen und erwartete Werte als JSON, je Bereich ein Ordner (`claude-cli`, `claude-data`, `files`, `platform`, `sessions`, `workflow-changes` und so fort). Erwartete Werte stehen als Daten daneben, bei Aufzeichnungen in `expected/`. Unter `src/**/fixtures` darf nichts liegen; `tests/lint/fixtures-ort.test.ts` prüft das.
+Was eine zweite Implementierung (etwa ein Rust-Backend mit `cargo test`) lesen soll, liegt unter `fixtures/<Bereich>/` im Wurzelordner, außerhalb von `src/` (testing/22): Aufzeichnungen der CLI, Tabellen mit Fällen und erwartete Werte als JSON, je Bereich ein Ordner (`claude-cli`, `claude-data`, `files`, `platform`, `sessions`, `workflow-changes` und so fort). Erwartete Werte stehen als Daten daneben, bei Aufzeichnungen in `expected/`. Unter `src/**/fixtures` darf nichts liegen; `tests/lint/fixtures-ort.test.ts` prüft das.

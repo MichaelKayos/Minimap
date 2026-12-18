@@ -51,3 +51,18 @@ export function affectedTickets(tickets: readonly Ticket[]): { affected: Ticket[
   const shown = affected.slice(0, SHOWN_TICKETS)
   return { affected, shown, more: affected.length - shown.length }
 }
+
+/**
+ * Was „Feature bearbeiten“ schreibt: den Namen ohne Leerraum am Rand, gegen den
+ * gelesenen Stand der `spec.md`; das Epic nur, wenn es sich geändert hat (fehlt
+ * es, bleibt `epic:`, wie es ist; leer entfernt die Zeile).
+ */
+export function featureEditRequest(
+  feature: Pick<Feature, 'id' | 'specHash'>,
+  title: string,
+  description: string,
+  epic: { changed: boolean; id: string }
+): { feature: string; hash: string; title: string; description: string; epic?: string } {
+  const request = { feature: feature.id, hash: feature.specHash, title: title.trim(), description }
+  return epic.changed ? { ...request, epic: epic.id } : request
+}

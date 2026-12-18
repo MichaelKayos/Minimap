@@ -8,6 +8,7 @@ import { vi } from 'vitest'
 export async function flowState() {
   const { ref } = await import('vue')
   return {
+    fitView: vi.fn(),
     selectedNodes: ref<{ id: string }[]>([]),
     selectedEdges: ref<{ id: string }[]>([]),
     viewport: ref({ x: 0, y: 0, zoom: 1 }),
@@ -60,14 +61,15 @@ export async function xyflowModule(flow: FlowState) {
           render('div', { class: 'vue-flow' }, slots['default']?.())
     }),
     setupVueFlow: () => ({
-      fitView: vi.fn(),
+      fitView: flow.fitView,
+      setCenter: vi.fn(),
       screenToFlowPosition: (point: { x: number; y: number }) => point,
       updateNode: vi.fn(),
       updateNodeDimensions: noop,
       getSelectedNodes: flow.selectedNodes,
       getSelectedEdges: flow.selectedEdges,
       addSelectedNodes: vi.fn((nodes: { id: string }[]) => (flow.selectedNodes.value = nodes)),
-      addSelectedEdges: vi.fn(noop),
+      addSelectedEdges: vi.fn((edges: { id: string }[]) => (flow.selectedEdges.value = edges)),
       removeSelectedNodes: vi.fn(() => (flow.selectedNodes.value = [])),
       removeSelectedEdges: vi.fn(() => (flow.selectedEdges.value = [])),
       getNode: (id: string) => ({ id }),

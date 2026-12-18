@@ -24,6 +24,7 @@ interface NavigationHost {
   restored(): void
   moved(): void
   guards: {
+    confirmPage?(next: View): Promise<boolean> | undefined
     hasUnsaved(panes: readonly PaneId[]): boolean
     confirm(panes: readonly PaneId[]): Promise<boolean>
     prepare(panes: readonly PaneId[], current: () => boolean): Promise<LeaveDecision[] | undefined>
@@ -65,7 +66,8 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
   function navigateWithIntent(
     steps: NavigationStep | readonly NavigationStep[],
     how: { ask?: boolean; valid?: () => boolean },
-    edited: boolean
+    edited: boolean,
+    pageChecked = false
   ): Promise<boolean> {
     if (how.valid?.() === false) return Promise.resolve(false)
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
@@ -81,6 +83,13 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
         },
         how.valid
       )
+    }
+    if (!pageChecked && how.ask !== false) {
+      const answer = guards.confirmPage?.(planned.view)
+      if (answer)
+        return answer.then((ok) =>
+          ok && sameFrame(before, frameNow()) ? navigateWithIntent(steps, how, edited, true) : false
+        )
     }
     const leaving = leavingOf(retainedLayoutOf(before), retainedLayoutOf(planned))
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
@@ -115,6 +124,17 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     )
   }
 
+  async function finishPanes(leaving: readonly PaneId[], current: () => boolean) {
+    const decisions = await guards.prepare(leaving, current)
+    if (!decisions) return false
+    for (const decision of decisions) {
+      if (!current() || (decision.save && !(await decision.save()))) return false
+    }
+    if (!current()) return false
+    for (const decision of decisions) decision.finish?.()
+    return true
+  }
+
   async function confirmWorkspace(
     before: Frame,
     after: Frame,
@@ -124,15 +144,9 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     const current = (): boolean => sameFrame(before, frameNow()) && (valid?.() ?? true)
     const leaving = leavingOf(retainedLayoutOf(before), retainedLayoutOf(after))
     if (!current()) return false
-    if (guards.hasUnsaved(leaving)) {
-      const decisions = await guards.prepare(leaving, current)
-      if (!decisions) return false
-      for (const decision of decisions) {
-        if (!current() || (decision.save && !(await decision.save()))) return false
-      }
-      if (!current()) return false
-      for (const decision of decisions) decision.finish?.()
-    }
+    const answer = guards.confirmPage?.(after.view)
+    if (answer && (!(await answer) || !current())) return false
+    if (guards.hasUnsaved(leaving) && !(await finishPanes(leaving, current))) return false
     accept()
     return true
   }

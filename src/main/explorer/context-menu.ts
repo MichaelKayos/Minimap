@@ -13,6 +13,9 @@ import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry, type OpenEntryParts } from './open-entry'
 
+/** Eine HTML-Datei: Sie lässt sich im Studio öffnen (design-studio/08). */
+const HTML_FILE = /\.html?$/i
+
 /** Was das Menü braucht: wie beim Öffnen, dazu die Zwischenablage und ob Claude Code bereit ist. */
 interface EntryMenuParts extends OpenEntryParts {
   menus: Pick<MenuHost, 'popup'>
@@ -29,6 +32,7 @@ export async function showEntryMenu(
     insertTitle,
     canOpenBeside,
     inPane,
+    reload,
     paneLocked,
     paneLayout,
     newSession,
@@ -66,8 +70,10 @@ export async function showEntryMenu(
     'entry-new-session': () => answer(explorer.newSessionChosen),
     // Den Ordner prüft `shell.open` noch einmal: Die Oberfläche schickt ihn zurück.
     'entry-terminal-here': () => answer(explorer.terminalChosen),
+    'entry-studio': () => answer(explorer.studioChosen),
     // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
     'entry-activate': () => answer(explorer.activateChosen),
+    'entry-reload': () => answer(explorer.reloadChosen),
     'entry-lock-pane': () => answer(explorer.paneLockChosen),
     'entry-move-pane': () => changeLayout('move'),
     'entry-balance-panes': () => changeLayout('balance'),
@@ -91,13 +97,15 @@ export async function showEntryMenu(
       insertTitle,
       canOpenBeside,
       inPane,
+      reload,
       paneLocked,
       paneLayout,
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),
       canOpenDefault: !!found.target,
-      folder
+      folder,
+      studio: !folder && HTML_FILE.test(entry)
     })
   )
   if (chosen) actions[chosen]()

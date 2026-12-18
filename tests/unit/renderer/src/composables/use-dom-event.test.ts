@@ -4,7 +4,7 @@ import { defineComponent, effectScope, h, nextTick, onMounted, ref } from 'vue'
 import { useDomEvent, useInterval } from '@src/renderer/src/composables/use-dom-event'
 import { useNow } from '@src/renderer/src/composables/use-now'
 
-describe('useDomEvent (technik/179)', () => {
+describe('useDomEvent (architecture/100)', () => {
   it('meldet am Fenster an und mit dem Scope ab', () => {
     const listener = vi.fn()
     const owner = effectScope()
@@ -53,7 +53,7 @@ describe('useDomEvent (technik/179)', () => {
   })
 })
 
-describe('useInterval (technik/179)', () => {
+describe('useInterval (architecture/100)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 

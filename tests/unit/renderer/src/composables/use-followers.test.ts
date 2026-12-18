@@ -33,7 +33,7 @@ const heard = (): Record<string, number> =>
     eventNames.map((name) => [name, fakeApi().listeners(name)] as const).filter(([, count]) => count > 0)
   )
 
-/** Die Stores, die dem Hauptprozess folgen: in `App` und in `EnvironmentView` (technik/179). */
+/** Die Stores, die dem Hauptprozess folgen: in `App` und in `EnvironmentView` (architecture/100). */
 const followers = (): Follower[] => [
   useSettingsStore(),
   useStartupStore(),
@@ -53,7 +53,7 @@ const followers = (): Follower[] => [
 
 beforeEach(() => setActivePinia(createPinia()))
 
-describe('Stores folgen dem Hauptprozess in einem Scope (technik/179)', () => {
+describe('Stores folgen dem Hauptprozess in einem Scope (architecture/100)', () => {
   it('meldet jeden Zuhörer mit dem Scope ab, auch den am Fenster', async () => {
     const add = vi.spyOn(window, 'addEventListener')
     const remove = vi.spyOn(window, 'removeEventListener')

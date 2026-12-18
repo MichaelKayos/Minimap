@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '@tests/file-symlink'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 
 describe('nodeGitFiles.copyFile: die Datei des Tickets in einen Worktree (worktree-management/04)', () => {
@@ -91,10 +92,76 @@ describe('nodeGitFiles für die Vorbereitung eines Worktrees (worktree-managemen
     expect(await readdir(elsewhere)).toEqual([])
   })
 
-  it.skipIf(process.platform === 'win32')('Verknüpfungen: weder gelistet noch kopiert', async () => {
+  it('Verknüpfungen: weder gelistet noch kopiert', async ({ skip }) => {
+    skip(process.platform === 'win32', 'nicht unter Windows: Verweise auf Dateien brauchen dort besondere Rechte')
     await writeFile(join(root, 'ziel.txt'), 'z')
     await symlink(join(root, 'ziel.txt'), join(root, 'link.txt'))
     expect(await nodeGitFiles.listFiles(root)).toEqual(['ziel.txt'])
     expect(await nodeGitFiles.copyPlainFile(join(root, 'link.txt'), join(root, 'kopie.txt'))).toBe('skipped')
+  })
+
+  it('readTextInside liest Dateien im Ordner und verweigert Verknüpfungs-Ordner nach außen', async () => {
+    const repo = join(root, 'repo')
+    const elsewhere = join(root, 'draussen')
+    await mkdir(join(repo, 'sub'), { recursive: true })
+    await mkdir(elsewhere)
+    await writeFile(join(repo, 'sub', 'ok.txt'), 'inhalt')
+    await writeFile(join(elsewhere, 'geheim.txt'), 'secret')
+    await symlink(elsewhere, join(repo, 'ausbruch'), 'junction')
+    expect(await nodeGitFiles.readTextInside!(repo, 'sub/ok.txt', 1024)).toBe('inhalt')
+    expect(await nodeGitFiles.readTextInside!(repo, 'ausbruch/geheim.txt', 1024)).toBeUndefined()
+    expect(await nodeGitFiles.readTextInside!(repo, '../draussen/geheim.txt', 1024)).toBeUndefined()
+  })
+})
+
+describe('nodeGitFiles.readStartInside: der Anfang einer nicht verfolgten Datei (worktree-management/30)', () => {
+  let root: string
+  let worktree: string
+  let elsewhere: string
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'minimap-start-inside-'))
+    worktree = join(root, 'wt')
+    elsewhere = join(root, 'draussen')
+    await mkdir(join(worktree, 'sub'), { recursive: true })
+    await mkdir(elsewhere)
+    await writeFile(join(elsewhere, 'geheim.txt'), 'secret')
+  })
+  afterEach(() => rm(root, { recursive: true, force: true }))
+  const read = (relative: string, max = 1024) => nodeGitFiles.readStartInside(worktree, relative, max)
+
+  it('liest eine Datei ganz oder nur ihren Anfang, ohne halbes Zeichen', async () => {
+    await writeFile(join(worktree, 'sub', 'ok.txt'), 'abö')
+    expect(await read('sub/ok.txt')).toEqual({ text: 'abö', truncated: false })
+    expect(await read('sub/ok.txt', 3)).toEqual({ text: 'ab', truncated: true })
+  })
+
+  it('nennt eine Binärdatei binär', async () => {
+    await writeFile(join(worktree, 'bild.bin'), Buffer.from([1, 0, 2]))
+    expect(await read('bild.bin')).toBe('binary')
+  })
+
+  it('liest nichts, was fehlt, ein Ordner ist oder aus dem Worktree führt', async () => {
+    await symlink(elsewhere, join(worktree, 'ausbruch'), 'junction')
+    for (const relative of [
+      'fehlt.txt',
+      'sub',
+      'sub/',
+      '',
+      'ausbruch/geheim.txt',
+      '../draussen/geheim.txt',
+      join(elsewhere, 'geheim.txt')
+    ])
+      expect(await read(relative), relative).toBeUndefined()
+  })
+
+  it('folgt keinem Verweis auf einen Ordner am Ende', async () => {
+    await symlink(elsewhere, join(worktree, 'ordner'), 'junction')
+    expect(await read('ordner')).toBeUndefined()
+  })
+
+  it('folgt keinem Verweis auf eine Datei am Ende', async (context) => {
+    if (!(await tryFileSymlink(join(elsewhere, 'geheim.txt'), join(worktree, 'link.txt'))))
+      return context.skip('Windows erlaubt hier keine Verweise auf Dateien')
+    expect(await read('link.txt')).toBeUndefined()
   })
 })

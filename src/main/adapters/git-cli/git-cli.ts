@@ -1,11 +1,18 @@
 /**
- * Adapter zum Port `ports/git-cli.ts`: die benannten Befehle (ADR 0016, 0017),
+ * Adapter zum Port `ports/git-cli.ts`: die benannten Befehle (ADR 0016, 0017;
+ * die der Git-Leiste nach ADR 0022 in `git-bar-commands.ts`),
  * gestartet über die Plattform, die weiß, wo `git` liegt und wie es startet.
  */
+import { is } from 'valibot'
+import { stagedArgs, rootDelta } from './publish-status'
+import { workflowCommit } from './confirmed-commit'
+import { markdownPath } from '../../../shared/markdown-draft'
 import { isSafeRefName } from '../../../shared/git/ref-name'
 import { MAX_DETAIL_COMMITS } from '../../../shared/git/worktree-details'
 import type { GitCli, GitRun } from '../../ports/git-cli'
 import type { HostPlatform } from '../../ports/host-platform'
+import { gitWriteOn } from './git-write'
+import { gitBarCommands } from './git-bar-commands'
 
 /** Länger wartet niemand auf eine Zeile in der Statusleiste. */
 const GIT_TIMEOUT_MS = 10_000
@@ -18,7 +25,14 @@ const GIT_TIMEOUT_MS = 10_000
 const WORKTREE_WRITE_TIMEOUT_MS = 300_000
 
 /** Nur lesen, nichts sperren (ADR 0017). */
-const STATUS_ARGS = ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'] as const
+const STATUS_ARGS = [
+  '--no-optional-locks',
+  '--no-replace-objects',
+  'status',
+  '--porcelain=v2',
+  '--branch',
+  '-z'
+] as const
 
 /**
  * Einstellungen nur für diesen Aufruf, nie in die Konfiguration geschrieben
@@ -39,11 +53,112 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
   /** Wie `inRepo`, aber nur, wenn jeder Name von Branch, Basis oder Commit sicher ist. */
   const withRefs = (refs: readonly string[], run: () => Promise<GitRun>) =>
     refs.every(isSafeRefName) ? run() : Promise.resolve(REFUSED)
+  // ADR 0021. Nur für den einzelnen Aufruf. Keine Hooks, Signaturen, automatische Stashes oder weiteren Ref-Updates.
+  const isolated = [
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'core.fsmonitor=false',
+    '-c',
+    'commit.gpgSign=false',
+    '-c',
+    'rebase.updateRefs=false',
+    '-c',
+    'protocol.allow=never',
+    '-c',
+    'submodule.recurse=false'
+  ]
+  const integrate = (repo: string, hash: string, args: string[]) =>
+    FULL_HASH.test(hash)
+      ? inRepo(repo, [...isolated, ...args, hash], WORKTREE_WRITE_TIMEOUT_MS)
+      : Promise.resolve(REFUSED)
   return {
+    guarded: (current, validate, timedOut) =>
+      gitCliOn({
+        runGit: async (args, options) => {
+          const result = await platform.runGit(args, { ...options, beforeStart: { current, validate } })
+          if ('reason' in result && result.reason === 'timeout') timedOut()
+          return result
+        }
+      }),
+    ...gitWriteOn(platform),
+    ...gitBarCommands(inRepo),
+    effectiveRoot: (repo) => inRepo(repo, ['rev-parse', '--show-toplevel']),
+    pushRemotes: (repo) => inRepo(repo, ['remote', '-v']),
+    pushConfig: (repo, remote) =>
+      remote === undefined
+        ? inRepo(repo, ['config', '-z', '--get', 'push.default'])
+        : withRefs([remote], () => inRepo(repo, ['config', '-z', '--get-all', 'remote.' + remote + '.push'])),
+    containsCommit: (repo, ancestor, head) =>
+      FULL_HASH.test(ancestor) && FULL_HASH.test(head)
+        ? inRepo(repo, ['--no-replace-objects', 'merge-base', '--is-ancestor', ancestor, head])
+        : Promise.resolve(REFUSED),
+    pushTargets: (repo) =>
+      inRepo(repo, [
+        'for-each-ref',
+        '--format=%(HEAD)%00%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(push:remotename)%00%(push:remoteref)%00%(objectname)',
+        'refs/heads'
+      ]),
+    pushUrls: (repo, remote, write) =>
+      withRefs([remote], () => inRepo(repo, ['remote', 'get-url', ...(write ? ['--push'] : []), '--all', remote])),
+    panelCommitInfo: (repo, hash) =>
+      FULL_HASH.test(hash)
+        ? inRepo(repo, ['--no-replace-objects', 'show', '--no-show-signature', '-s', '--format=%P%x00%B', hash, '--'])
+        : Promise.resolve(REFUSED),
+    panelCommitDelta: (repo, base, hash) =>
+      FULL_HASH.test(hash) && (base === '(initial)' || FULL_HASH.test(base))
+        ? inRepo(repo, ['--no-replace-objects', ...(base === '(initial)' ? rootDelta(hash) : stagedArgs(base, hash))])
+        : Promise.resolve(REFUSED),
+    publishedRefs: (repo, hash) =>
+      FULL_HASH.test(hash)
+        ? inRepo(repo, ['for-each-ref', '--count=1', '--format=%(refname)', '--contains=' + hash, 'refs/remotes'])
+        : Promise.resolve(REFUSED),
+    setTracking: (repo, branch, remote, target) =>
+      withRefs([branch, remote, target], () =>
+        inRepo(repo, ['branch', '--set-upstream-to=' + remote + '/' + target, '--', branch])
+      ),
+    workflowSafe: (repo) =>
+      inRepo(repo, [
+        'config',
+        '--local',
+        '--includes',
+        '--name-only',
+        '--get-regexp',
+        '^(core\\.(worktree|fsmonitor|hookspath)|filter\\.|merge\\..*\\.driver|diff\\.external|core\\.sshcommand|includeif\\.|branch\\..*\\.mergeoptions|remote\\..*\\.promisor|extensions\\.worktreeconfig)'
+      ]),
+    workflowTip: (repo, branch) =>
+      withRefs([branch], () =>
+        inRepo(repo, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + branch + '^{commit}'])
+      ),
+    workflowIndex: (repo, head) =>
+      FULL_HASH.test(head)
+        ? inRepo(repo, ['--no-replace-objects', ...isolated, ...stagedArgs(head)])
+        : Promise.resolve(REFUSED),
+    workflowCommit: (repo, message, index, allowed) => workflowCommit(platform, repo, message, index, allowed),
+    workflowMerge: (repo, hash) =>
+      integrate(repo, hash, ['merge', '--no-edit', '--no-autostash', '--no-overwrite-ignore', '--no-gpg-sign']),
+    workflowRebase: (repo, hash) => integrate(repo, hash, ['rebase', '--no-autostash', '--no-gpg-sign']),
     version: () => platform.runGit(['--version'], { timeoutMs: GIT_TIMEOUT_MS }),
     status: (folder, purpose) =>
       inRepo(folder, purpose === 'removal' ? [...STATUS_ARGS, '--untracked-files=all'] : STATUS_ARGS),
     head: (repo) => inRepo(repo, ['rev-parse', '--verify', '--quiet', 'HEAD']),
+    headEntry: (repo, path) =>
+      is(markdownPath, path)
+        ? inRepo(repo, [
+            '--no-lazy-fetch',
+            '--no-replace-objects',
+            '--literal-pathspecs',
+            'ls-tree',
+            '-zl',
+            'HEAD',
+            '--',
+            path
+          ])
+        : Promise.resolve(REFUSED),
+    readBlob: (repo, object) =>
+      FULL_HASH.test(object)
+        ? inRepo(repo, ['--no-lazy-fetch', '--no-replace-objects', 'cat-file', 'blob', object])
+        : Promise.resolve(REFUSED),
     currentBranch: (repo) => inRepo(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
     listBranches: (repo) => inRepo(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads']),
     addWorktree: (repo, { path, branch, base }, signal) =>
@@ -100,6 +215,24 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
           '--'
         ])
       ),
+    fileDiff: (folder, against, paths) => {
+      const diff = (range: string) =>
+        inRepo(folder, [
+          '--literal-pathspecs',
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--no-textconv',
+          '-M',
+          range,
+          '--',
+          ...paths
+        ])
+      if (paths.length === 0 || paths.includes('')) return Promise.resolve(REFUSED)
+      if (against === 'HEAD') return diff('HEAD')
+      const { base, branch } = against
+      return withRefs([base, branch], () => diff(`${base}...${branch}`))
+    },
     isMerged: (repo, branch, base) =>
       withRefs([branch, base], () => inRepo(repo, ['merge-base', '--is-ancestor', '--', branch, base])),
     sameContent: (repo, base, branch, paths) =>

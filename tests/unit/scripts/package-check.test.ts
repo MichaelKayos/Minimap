@@ -1,4 +1,4 @@
-// Die Auswahl des Programmpfads je System (technik/184) und der Stand von node-pty, ohne Paket.
+// Die Auswahl des Programmpfads je System (security/08) und der Stand von node-pty, ohne Paket.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

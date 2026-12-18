@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die beendeten Sessions eines Worktrees unter seinem Raster (worktree-management/09):
+ * Die beendeten Sessions eines Worktrees als letzter Abschnitt, ab Werk zu (worktree-management/09, 29):
  * Das Raster zeigt wie „Alle Sessions“ nur, was läuft; ein zusammengeführter
  * Worktree hat oft nur noch beendete. Zeilen wie im Session-Baum, das Statuswort
  * im zugänglichen Namen (Q32). Ein Klick öffnet die Session.
@@ -8,7 +8,7 @@
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
-import './worktree-details.css'
+import WorktreeSection from './WorktreeSection.vue'
 
 defineProps<{ sessions: Session[] }>()
 const emit = defineEmits<{ open: [session: Session] }>()
@@ -17,8 +17,12 @@ const t = useMessages()
 </script>
 
 <template>
-  <section v-if="sessions.length" class="worktree-ended" aria-labelledby="worktree-ended-title">
-    <h2 id="worktree-ended-title">{{ t.environment.worktree.view.ended(sessions.length) }}</h2>
+  <WorktreeSection
+    v-if="sessions.length"
+    class="worktree-ended"
+    section="ended"
+    :heading="t.environment.worktree.view.ended(sessions.length)"
+  >
     <ul>
       <li v-for="session in sessions" :key="session.id">
         <button
@@ -33,7 +37,7 @@ const t = useMessages()
         </button>
       </li>
     </ul>
-  </section>
+  </WorktreeSection>
 </template>
 
 <style scoped>

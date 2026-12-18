@@ -7,20 +7,24 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { useMessages } from '../../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../../preview/file-view'
+import { markdownFeatures, type MarkdownContext } from '../../preview/markdown-profile'
+import type { MarkdownBlock } from '../../preview/markdown-blocks'
+import type { TaskChange } from '../../preview/document-tasks'
 import type { LineTarget } from '../../preview/line-target'
-import FilePreviewCode from './FilePreviewCode.vue'
+import FilePreviewText from './FilePreviewText.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
-import MarkdownView from './MarkdownView.vue'
+import LargeMarkdown from './LargeMarkdown.vue'
 
 const props = defineProps<{
   preview: FilePreview | undefined
-  /** Der Text ist der Editor; dann zeigt die Vorschau ihn auch, wenn die Datei kein Text mehr ist. */
-  editable: boolean
   /** Der Name der Datei, als Alternativtext eines Bildes. */
   label: string
   text: string | undefined
   /** Markdown wird dargestellt, nicht als Quelltext gezeigt. */
   asMarkdown: boolean
+  blocks?: MarkdownBlock[] | undefined
+  markdownSource?: boolean
+  context: MarkdownContext
   /** Das HTML der Darstellung oder der eingefärbte Code. */
   html: string | undefined
   /** Die Darstellung steht noch aus. */
@@ -35,14 +39,16 @@ const props = defineProps<{
 const emit = defineEmits<{ open: []; input: [text: string] }>()
 
 const t = useMessages()
-const code = useTemplateRef('code')
-/**
- * Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann, und der
- * Sprung zur Zeile (terminal/60): ohne Editor `undefined`.
- */
+const editable = computed(() => markdownFeatures(props.context).editable)
+const source = useTemplateRef('source')
+const large = useTemplateRef('large')
 defineExpose({
-  area: computed(() => code.value?.area ?? null),
-  place: (target: LineTarget) => code.value?.place(target)
+  jumpPage: (target: LineTarget) => large.value?.jump(target),
+  changeTask: (change: TaskChange) => source.value?.changeTask(change),
+  area: computed(() => source.value?.area ?? null),
+  splitReader: computed(() => source.value?.splitReader ?? null),
+  place: (target: LineTarget) => source.value?.place(target),
+  cursor: () => source.value?.cursor()
 })
 
 const imageUrl = computed(() => (props.preview?.kind === 'image' ? props.preview.url : undefined))
@@ -55,7 +61,7 @@ watch(imageUrl, () => {
 const nothing = computed(() =>
   nothingOf({
     preview: props.preview,
-    editable: props.editable,
+    editable: editable.value,
     imageBroken: imageBroken.value,
     imageLimit: PREVIEW_IMAGE_BYTES,
     htmlTooLarge: props.htmlTooLarge,
@@ -64,7 +70,7 @@ const nothing = computed(() =>
 )
 const canOpen = computed(() => !props.readOnly && canOpenExternally(props.preview))
 const openLabel = computed(() => (props.opening ? t.value.files.preview.opening : t.value.files.preview.openExternally))
-const isImage = computed(() => isImageShown(props.preview, props.editable))
+const isImage = computed(() => isImageShown(props.preview, editable.value))
 </script>
 
 <template>
@@ -86,9 +92,28 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
   <div v-else-if="isImage" class="image">
     <img v-if="imageUrl" :src="imageUrl" :alt="label" draggable="false" @error="imageBroken = true" />
   </div>
-  <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
-  <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
-  <FilePreviewCode v-else ref="code" :text="text" :html="html" :editable="editable" @input="emit('input', $event)" />
+  <LargeMarkdown
+    ref="large"
+    v-else-if="preview.kind === 'text' && preview.markdownMode"
+    :key="preview.hash"
+    :text="preview.text"
+    :mode="preview.markdownMode"
+    :context="context"
+    :truncated="preview.truncated"
+  />
+  <FilePreviewText
+    v-else
+    ref="source"
+    :context="context"
+    :editable="editable && !readOnly"
+    :text="text"
+    :html="html"
+    :pending="pending"
+    :markdown-source="!!markdownSource"
+    :blocks="blocks"
+    :as-markdown="asMarkdown"
+    @input="emit('input', $event)"
+  />
 </template>
 
 <style scoped>
@@ -129,10 +154,6 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
 
 .image {
   padding: 16px;
-}
-
-.markdown {
-  padding: 16px clamp(16px, 4vw, 40px) 24px;
 }
 
 /* Kariert, damit man auch dunkle Bilder ohne Hintergrund sieht. */

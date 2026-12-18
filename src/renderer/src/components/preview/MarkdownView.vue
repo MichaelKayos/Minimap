@@ -3,35 +3,176 @@
  * Gerendertes Markdown, etwa einer Datei oder einer Nachricht. Das HTML kommt
  * maskiert aus `preview/markdown.ts`; der Inhalt ist nicht vertrauenswürdig.
  */
+import DocumentReferences from './DocumentReferences.vue'
+import ExternalImage from './ExternalImage.vue'
+import CodeBlockTools from './CodeBlockTools.vue'
+import { useDocumentBlocks } from '../../composables/use-document-blocks'
+import TableTools from './TableTools.vue'
+import WikiIssues from './WikiIssues.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
+import { useDocumentImages } from '../../composables/use-document-images'
+import { useDocumentLinks } from '../../composables/use-document-links'
+import { useMessages } from '../../composables/use-i18n'
+import { useWikiLinks } from '../../composables/use-wiki-links'
+import { patchMarkdown } from '../../preview/markdown-patch'
+import type { DocumentImage } from '../../preview/document-image'
+import { watch, computed, useTemplateRef, onBeforeUpdate, defineAsyncComponent, shallowRef, nextTick } from 'vue'
+import { markdownFeatures, type MarkdownContext } from '../../preview/markdown-profile'
 import { api } from '../../app/api'
+import { visitFootnote } from '../../preview/footnote'
 import { followLinkAction } from '../../preview/link'
 
-defineProps<{
+defineOptions({ inheritAttrs: false })
+const t = useMessages()
+const props = defineProps<{
   html: string
-  /** Code-Blöcke bekommen Zeilennummern, die nicht mitkopiert werden. */
-  lineNumbers?: boolean
+  context: MarkdownContext
 }>()
+watch(
+  () => props.html.includes('class="katex"'),
+  (needed) => {
+    if (needed) void import('katex/dist/katex.min.css')
+  },
+  { immediate: true }
+)
+const features = computed(() => markdownFeatures(props.context))
+
+const { follow, menu, failed, close, openWiki, openLink } = useDocumentLinks(() => props.context)
+
+const article = useTemplateRef<HTMLElement>('article')
+// Vue setzt nur die erste Fassung. Im selben Dokument bleiben unveränderte Blöcke stehen.
+const initial = props.html
+let shown = initial
+let path = props.context.path
+const markup = computed(() => (props.context.profile === 'file' ? initial : props.html))
+onBeforeUpdate(() => {
+  const root = article.value
+  if (!root || props.context.profile !== 'file' || shown === props.html) return
+  if (path === props.context.path) patchMarkdown(root, shown, props.html)
+  else root.innerHTML = props.html
+  path = props.context.path
+  shown = props.html
+})
+const { images, remote } = useDocumentImages(article, props)
+const ImageViewer = defineAsyncComponent(() => import('./ImageViewer.vue'))
+const opened = shallowRef<DocumentImage>()
+const gallery = computed(() =>
+  [...images.value].sort((a, b) =>
+    a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+  )
+)
+function viewImage(event: Event) {
+  const node = (event.target as Element).closest<HTMLElement>('.document-image')
+  if (!node) return false
+  const image = images.value.find((item) => item.element.parentElement === node)
+  if (!image) return false
+  event.preventDefault()
+  event.stopPropagation()
+  node.focus({ preventScroll: true })
+  opened.value = image
+  return true
+}
+function closeImage() {
+  const target = opened.value?.element.parentElement
+  opened.value = undefined
+  void nextTick(() => target?.focus({ preventScroll: true }))
+}
+const DiagramTools = defineAsyncComponent(() => import('./DiagramTools.vue'))
+const diagrams = useDocumentBlocks(article, props, 'diagram')
+const codeBlocks = useDocumentBlocks(article, props, 'markdown-code')
+const tables = useDocumentBlocks(article, props, 'markdown-table')
+const {
+  problems,
+  selected,
+  failed: createFailed,
+  incomplete,
+  resolveWiki,
+  followWiki,
+  choose,
+  create
+} = useWikiLinks(article, props, openWiki)
+
+function keyboard(event: KeyboardEvent) {
+  if (viewImage(event)) return
+  const link = (event.target as Element).closest<HTMLElement>('a[title]:not([href])')
+  if (link) {
+    event.preventDefault()
+    link.click()
+  }
+}
 
 // Ein Link darf das Fenster nie wegführen (`preview/link.ts`).
 function followLink(event: MouseEvent): void {
-  const action = followLinkAction((event.target as Element).closest('a'), event.type)
+  if (event.type === 'click' && (viewImage(event) || visitFootnote(event))) return
+  const link = (event.target as Element).closest('a')
+  if (!link) return
+  if (event.type === 'contextmenu') return follow(event, link, followWiki)
+  const action = followLinkAction(link, event.type)
   if (!action.handled) return
   event.preventDefault()
   if (action.open) api.app.openExternal({ url: action.open })
+  else follow(event, link, followWiki)
 }
 </script>
 
 <template>
   <article
+    ref="article"
+    @keydown.enter="keyboard"
+    @keydown.space="viewImage"
+    v-bind="$attrs"
     class="markdown-view"
-    :class="{ 'line-numbers': lineNumbers }"
+    :class="{ 'line-numbers': context.profile === 'chat' }"
+    :data-profile="context.profile"
+    :data-editable="features.editable"
+    :data-local="features.local"
+    @contextmenu="followLink"
     @click="followLink"
     @auxclick="followLink"
-    v-html="html"
+    v-html="markup"
   ></article>
+  <ImageViewer v-if="opened" :images="gallery" :initial="opened" @close="closeImage" />
+  <ExternalImage v-for="item in remote" :key="item.id" :item="item" />
+  <DiagramTools v-for="diagram in diagrams" :key="diagram.id" :block="diagram.element" :path="context.path" />
+  <CodeBlockTools v-for="block in codeBlocks" :key="block.id" :block="block.element" />
+  <TableTools v-for="({ element }, index) in tables" :key="index" :block="element" />
+  <WikiIssues
+    :problems="problems"
+    :selected="selected"
+    :incomplete="incomplete"
+    :create-failed="createFailed"
+    :file="context.profile === 'file'"
+    @choose="choose"
+    @create="create"
+  />
+  <DocumentReferences
+    v-if="article && context.profile === 'file' && context.path"
+    :path="context.path"
+    :html="html"
+    :article="article"
+    :resolve-wiki="resolveWiki"
+    :open-wiki="openWiki"
+    :open-link="openLink"
+    :follow-wiki="followWiki"
+  />
+  <p v-if="failed" role="alert">{{ t.files.markdown.missingTarget }}</p>
+  <Teleport v-if="menu" to="body"
+    ><ContextMenu :items="menu.items" :label="menu.label" :x="menu.x" :y="menu.y" @close="close"
+  /></Teleport>
 </template>
 
+<!-- Der externe Stil steht zuerst, damit auch Vites temporärer Deskriptor mit einem Stil ihn findet. -->
+<style scoped src="./markdown-reader.css"></style>
+
 <style scoped>
+.markdown-view :deep(a[data-state]) {
+  cursor: pointer;
+}
+.markdown-view :deep(a[data-state='unresolved']) {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
 .markdown-view {
   overflow-wrap: break-word;
   line-height: 1.6;
@@ -113,38 +254,6 @@ function followLink(event: MouseEvent): void {
   padding-left: 12px;
   color: var(--muted);
   border-left: 3px solid var(--line-strong);
-}
-
-/* Diagramme aus Mermaid-Blöcken; Pele färbt über diese Variablen. */
-.markdown-view :deep(.diagram) {
-  margin: 16px 0;
-  padding: 16px;
-  overflow-x: auto;
-  text-align: center;
-  background: var(--inset);
-  border-radius: var(--radius-m);
-}
-
-.markdown-view :deep(.pele) {
-  --pele-bg: var(--inset);
-  --pele-fg: var(--text);
-  --pele-muted: var(--muted);
-  --pele-line: var(--hidden);
-  --pele-surface: var(--surface);
-  --pele-surface-alt: var(--hover);
-  --pele-border: var(--line-strong);
-  --pele-accent: var(--accent);
-  --pele-font: var(--sans);
-  --pele-font-mono: var(--mono);
-  --pele-radius: 4px;
-}
-
-.markdown-view :deep(.diagram-error) {
-  margin-top: -8px;
-  color: var(--red);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  white-space: pre-wrap;
 }
 
 /* Die Eigenschaften aus dem Kopf der Datei, nach dem Vorbild von Obsidian. */
@@ -238,14 +347,6 @@ function followLink(event: MouseEvent): void {
 }
 
 .markdown-view :deep(.property-key svg) {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   opacity: 0.8;
 }
 
@@ -285,7 +386,6 @@ function followLink(event: MouseEvent): void {
 
 .markdown-view :deep(.property-value input[type='checkbox']) {
   margin: 0;
-  accent-color: var(--accent);
 }
 
 /* Aufgaben und Wahrheitswerte sind hier nur Anzeige: nicht blass wie gesperrte Felder (styles/fields.css). */
@@ -293,6 +393,20 @@ function followLink(event: MouseEvent): void {
   opacity: 1;
 }
 
+.markdown-view :deep(.document-image[role='button']) {
+  display: inline-block;
+  max-width: 100%;
+  cursor: zoom-in;
+  outline-offset: 3px;
+  border-radius: var(--radius-s);
+}
+.markdown-view :deep(.document-image img) {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: var(--radius-s);
+}
 .markdown-view :deep(.image-note) {
   padding: 1px 6px;
   color: var(--muted);

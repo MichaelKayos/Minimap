@@ -51,12 +51,26 @@ function setup(
     end: async () => 'ended' as const
   }
   const phases: string[] = []
-  const run = (extra: { approved?: readonly string[]; signal?: AbortSignal } = {}) =>
-    again.run(ENV, WORKTREE, activity, { phase: (phase) => phases.push(phase), ...extra })
+  const run = (
+    extra: {
+      approved?: readonly string[]
+      signal?: AbortSignal
+      permitted?: (folder: string) => boolean
+      branch?: string
+    } = {}
+  ) => again.run(ENV, WORKTREE, activity, { phase: (phase) => phases.push(phase), ...extra })
   return { run, prepare, markPrepared, phases }
 }
 
 describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-management/20)', () => {
+  it('bestätigt weder eine fremde Arbeitskopie noch einen gesperrten Aufruf', async () => {
+    for (const prepared of [true, false]) {
+      const { run, prepare } = setup({ prepared })
+      expect(await run({ branch: 'minimap/anderer' })).toEqual({ ok: false, reason: 'unknown' })
+      expect(await run({ permitted: () => false })).toEqual({ ok: false, reason: 'denied' })
+      expect(prepare).not.toHaveBeenCalled()
+    }
+  })
   it('führt dieselbe Vorbereitung aus wie beim Anlegen und merkt danach „vorbereitet“', async () => {
     const { run, prepare, markPrepared, phases } = setup()
     expect(await run()).toEqual({ ok: true })

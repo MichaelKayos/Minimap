@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { childEntry, entryPath, ROOT_ENTRY, type EntryPath } from '@src/shared/brands'
 
-describe('childEntry (technik/187)', () => {
+describe('childEntry (architecture/103)', () => {
   it('verlängert einen markierten Eintrag um Namen, immer mit /', () => {
     const feature = entryPath('.scratch/alpha')
     expect(childEntry(feature, 'spec.md')).toBe('.scratch/alpha/spec.md')

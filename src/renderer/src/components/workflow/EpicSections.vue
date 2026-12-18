@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Mit Epics: zwei Abschnitte, die Epic-Karten fest in ihrer Reihenfolge, darunter
- * „Weitere Features“. Die eingeklappten Abschnitte sind je Umgebung gemerkt (Entscheidung 5, technik/144).
+ * „Weitere Features“. Die eingeklappten Abschnitte sind je Umgebung gemerkt (Entscheidung 5, user-interface/07).
  */
 import { computed } from 'vue'
 import {

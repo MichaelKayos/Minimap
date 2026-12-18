@@ -32,7 +32,7 @@ function fakeApp() {
   }
 }
 
-describe('Schutz für jede Seite an einer Stelle (technik/182)', () => {
+describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
   it('schützt eine Seite, die nicht über `createWindows` entstand', () => {
     const app = fakeApp()
     guardEveryPage(app)
@@ -51,6 +51,25 @@ describe('Schutz für jede Seite an einer Stelle (technik/182)', () => {
     expect(open({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
     expect(open({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
 
+    const webview = { preventDefault: vi.fn() }
+    page.emit('will-attach-webview', webview)
+    expect(webview.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  it('lässt einen Gast des Studios navigieren, sobald der Host ihn kennt; Pop-ups und webview bleiben verboten (S9)', () => {
+    const app = fakeApp()
+    const guests = new Set<number>()
+    guardEveryPage(app, (page) => guests.has(page.id))
+    const page = createFakeWebContents({ url: 'http://localhost:5173/' })
+    // `web-contents-created` kommt im Konstruktor der View, bevor der Host den Gast kennt.
+    app.emitter.emit('web-contents-created', {}, page)
+    guests.add(page.id)
+
+    const link = { url: 'http://localhost:5173/kunden', preventDefault: vi.fn() }
+    page.emit('will-navigate', link)
+    expect(link.preventDefault).not.toHaveBeenCalled()
+    const open = page.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
+    expect(open({ url: 'http://localhost:5173/neu' })).toEqual({ action: 'deny' })
     const webview = { preventDefault: vi.fn() }
     page.emit('will-attach-webview', webview)
     expect(webview.preventDefault).toHaveBeenCalledOnce()

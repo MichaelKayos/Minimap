@@ -91,9 +91,17 @@ process.stdin.on('data', (data) => {
         process.stdout.write('\r\nENDLOS ENDE')
       }
       if (waiting) {
+        // Der Ordnerwechsel prüft die tatsächlichen Kindprozesse der Shell.
+        // kill() fordert das Ende nur an, erst close bestätigt es.
+        waiting.once('close', () => {
+          process.stdout.write('\r\nWARTEN ENDE')
+          prompt()
+        })
         waiting.kill()
         waiting = undefined
-        process.stdout.write('\r\nWARTEN ENDE')
+        line = ''
+        process.stdout.write('^C')
+        continue
       }
       if (ticking) {
         clearInterval(ticking)

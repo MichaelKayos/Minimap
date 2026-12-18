@@ -1,7 +1,7 @@
 /**
- * Das Menü der App an und ab (technik/148): Es baut sich bei einem Wechsel der
+ * Das Menü der App an und ab (architecture/81): Es baut sich bei einem Wechsel der
  * Sprache neu, und der Abbau nimmt jeden seiner Zuhörer wieder ab. Früher prüfte
- * das der Test des Zusammenbaus; seit technik/168 ist das Menü dort ersetzt.
+ * das der Test des Zusammenbaus; seit architecture/92 ist das Menü dort ersetzt.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { app as appContract } from '@src/shared/contract/app'
@@ -123,10 +123,23 @@ describe('installMenu', () => {
   it('hakt „Ansicht → Seitenleiste“ nach dem Stand an, auch wenn er gleich bleibt (app-rahmen/31)', () => {
     const { parts, settings, native } = menuParts()
     const menu = installMenu(parts)
-    for (const listener of settings.set) listener('autoSave')
+    for (const listener of settings.set) listener('markdownMode')
     expect(native.menus.setChecked).not.toHaveBeenCalled()
     for (const listener of settings.set) listener('sidebarCollapsed')
     expect(native.menus.setChecked).toHaveBeenLastCalledWith('sidebar-toggle', true)
+    menu.dispose()
+  })
+
+  it('hakt „Datei → Automatisch speichern“ nach dem Stand an, auch wenn die Seite Einstellungen ihn setzt (app-rahmen/75)', () => {
+    const { parts, settings, native } = menuParts()
+    let autoSave = true
+    parts.settings.get = ((key: SettingKey) => (key === 'autoSave' ? autoSave : false)) as MenuParts['settings']['get']
+    const menu = installMenu(parts)
+    for (const listener of settings.set) listener('autoSave')
+    expect(native.menus.setChecked).toHaveBeenLastCalledWith('auto-save', true)
+    autoSave = false
+    for (const listener of settings.set) listener('autoSave')
+    expect(native.menus.setChecked).toHaveBeenLastCalledWith('auto-save', false)
     menu.dispose()
   })
 
@@ -159,7 +172,7 @@ describe('installMenu', () => {
     expect(parts.windows.showStartWindow).toHaveBeenCalledOnce()
     actions.run({ page, checked: false }, 'open-folder')
     expect(parts.opener.chooseEnvironment).toHaveBeenCalledWith(page)
-    // „Diagnose → Entwicklerwerkzeuge öffnen“ an der Seite vorn; ohne Fenster nichts (technik/182).
+    // „Diagnose → Entwicklerwerkzeuge öffnen“ an der Seite vorn; ohne Fenster nichts (security/07).
     actions.run({ page: null, checked: false }, 'diagnostics-devtools')
     expect(parts.windows.openDevTools).not.toHaveBeenCalled()
     actions.run({ page, checked: false }, 'diagnostics-devtools')

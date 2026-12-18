@@ -48,8 +48,6 @@ export const useWorkflowSessionsStore = defineStore('workflow-sessions', () => {
   const attentionOf = (id: string): AttentionCounts => featureAttention.value.get(id) ?? { needsYou: 0, running: 0 }
   /** Das Board des offenen Features: „braucht dich“ und „läuft“ getrennt. */
   const boardAttention = computed(() => counts(state.featureTickets))
-  /** Für den Knopf „Features“ im Raster: Tickets aller Features, deren Session dich braucht. */
-  const needsYouTotal = computed(() => [...featureAttention.value.values()].reduce((sum, one) => sum + one.needsYou, 0))
   /** In einer Spalte: Karten, die dich brauchen, zuerst; sonst bleibt die Folge. */
   const sortForColumn = <T extends Ticket>(list: readonly T[]): T[] => needsYouFirst(list, sessionState)
 
@@ -57,7 +55,14 @@ export const useWorkflowSessionsStore = defineStore('workflow-sessions', () => {
   function nextStart(ticket: Ticket): NextStart | undefined {
     const settings = state.config
     if (!settings) return undefined
-    return nextStartOf(ticket, state.tickets, settings, findSession.value, state.isSunset(ticket.feature))
+    return nextStartOf(
+      ticket,
+      state.tickets,
+      state.doneInMain,
+      settings,
+      findSession.value,
+      state.isSunset(ticket.feature)
+    )
   }
   /** Was eine Session mit dem Ticket täte. */
   const phaseOf = (ticket: Ticket): SessionPhase => sessionPhase(ticket, state.config)
@@ -69,7 +74,6 @@ export const useWorkflowSessionsStore = defineStore('workflow-sessions', () => {
     featureAttention,
     attentionOf,
     boardAttention,
-    needsYouTotal,
     sortForColumn,
     nextStart,
     phaseOf

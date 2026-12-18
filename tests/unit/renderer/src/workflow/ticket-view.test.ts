@@ -10,6 +10,7 @@ import {
   detailsKey,
   featureTitle,
   nextSession,
+  ticketFileTarget,
   pendingText,
   referenceToAdd,
   restoredCriterion,
@@ -282,5 +283,21 @@ describe('sessionTicket', () => {
   it('nennt ein unbekanntes Feature bei seiner ID', () => {
     expect(featureTitle([alpha], 'beta')).toBe('beta')
     expect(featureTitle([alpha], 'alpha')).toBe('Alpha')
+  })
+})
+
+describe('ticketFileTarget (worktree-management/23)', () => {
+  const path = '.scratch/alpha/issues/02-t.md'
+
+  it('zeigt die Datei im Hauptordner', () => {
+    expect(ticketFileTarget({ path })).toEqual({ kind: 'file', path })
+  })
+
+  it('zeigt die Fassung aus einem Worktree als Kopie mit dem Worktree', () => {
+    expect(ticketFileTarget({ path, worktree: '/repo.worktrees/alpha' })).toEqual({
+      kind: 'ticketCopy',
+      path,
+      worktree: '/repo.worktrees/alpha'
+    })
   })
 })

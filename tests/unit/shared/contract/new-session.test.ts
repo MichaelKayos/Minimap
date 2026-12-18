@@ -22,6 +22,6 @@ describe('Vertrag Neue Session', () => {
     expect(accepts(newSession.claudeDefaults.input, { folder: 'src', model: '' })).toBe(false)
     expect(accepts(newSession.claudeDefaults.input, { folder: 'src' })).toBe(true)
     expect(accepts(newSession.start.input, { requestId: 1, terminal: { cols: 0, rows: 24 } })).toBe(false)
-    expect(accepts(newSession.resizeTerminal.input, { requestId: 1, size: { cols: 80, rows: 5000 } })).toBe(false)
+    expect(accepts(newSession.start.input, { requestId: 1, connection: 'keine-uuid' })).toBe(false)
   })
 })

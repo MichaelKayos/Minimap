@@ -12,7 +12,8 @@ import {
   createInboxThreadWriter,
   watchInboxAttention
 } from '../agent-inbox'
-import type { AbsolutePath } from '../../shared/brands'
+import { inboxProviderId, type InboxProvider } from '../../shared/agent-inbox/model'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { readInboxCheckout } from '../git'
 import type { AppFiles } from '../host'
 import type { AgentProvider } from '../ports/agent-provider'
@@ -29,11 +30,13 @@ import type { Logger } from '../ports/logger'
 import type { Sessions } from '../sessions'
 import type { Terminals } from '../terminal'
 import { appAutopilotQuestions } from './inbox-autopilot'
+import type { ProviderRegistry, ProviderPolicy } from '../providers'
 import { inboxTurnContext } from './inbox-turn-context'
 
 import type { AppData } from '../ports/app-data'
 
 type Parts = {
+  policy: ProviderPolicy
   data: AppData
   focused: () => AbsolutePath | undefined
   notify: ((count: number) => void) | undefined
@@ -45,8 +48,11 @@ type Parts = {
   log: Logger
   appFiles: AppFiles
   agentProvider: AgentProvider
+  providers?: ProviderRegistry | undefined
   platform: PlatformId
   terminals: Pick<Terminals, 'isAttached' | 'withBackgroundLease'>
+  /** Vor dem Fortsetzen einer gestoppten Session: neues Token für das Studio-Werkzeug (design-studio/24). */
+  wake?: ((session: SessionId) => Promise<void>) | undefined
 }
 
 function desktopHandlers(
@@ -128,12 +134,22 @@ export function createAppInbox(
     turnContext.templateOf,
     readDelivery
   )
+  const wrapTurns = (provider: Pick<AgentProvider, 'id' | 'turns' | 'authStatus'>) =>
+    provider.turns ? { ...provider, turns: parts.policy.turns(provider.turns, provider.id) } : provider
+  const providerFor = parts.providers
+    ? (kind: InboxProvider) => {
+        const id = inboxProviderId(kind)
+        const found = id ? parts.providers?.agent(id) : undefined
+        return found ? wrapTurns(found) : undefined
+      }
+    : undefined
   const inboxDelivery = createInboxDelivery({
     ...(dispatch ? { dispatch } : {}),
     ...(managed ? { managed } : {}),
     openJournal: inboxCoordinator?.openDelivery ?? openJournal,
     watchInbox: inbox.subscribe,
-    provider: agentProvider,
+    provider: wrapTurns(agentProvider),
+    ...(providerFor ? { providerFor } : {}),
     ...turnContext,
     sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions().listedAfresh(id)),
     now: Date.now,
@@ -145,7 +161,8 @@ export function createAppInbox(
     inbox,
     runs,
     sessions,
-    providerSessions: agentProvider.sessions
+    providerSessions: agentProvider.sessions,
+    automation: parts.policy.automation
   })
   const notices =
     parts.notify &&

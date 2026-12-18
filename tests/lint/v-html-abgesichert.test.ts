@@ -1,4 +1,4 @@
-// `v-html` nur, wo das HTML geprüft maskiert ist (codebase-quality/88): Code und Markdown der Vorschau. Die Sicherheit
+// `v-html` nur, wo das HTML geprüft maskiert ist (security/10): Code und Markdown der Vorschau. Die Sicherheit
 // selbst prüft tests/unit/renderer/src/preview/untrusted-html.test.ts.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -9,7 +9,7 @@ const component =
 const vHtml = async (file: string) =>
   (await findings(file, component)).filter((finding) => finding.startsWith('vue/no-v-html'))
 
-describe('v-html nur für abgesichertes HTML (codebase-quality/88)', { timeout: 30_000 }, () => {
+describe('v-html nur für abgesichertes HTML (security/10)', { timeout: 30_000 }, () => {
   it('meldet v-html in einer Komponente', async () => {
     expect(await vHtml(probe.vue)).toHaveLength(1)
   })

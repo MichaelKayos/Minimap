@@ -1,5 +1,5 @@
 /**
- * Sicherheitsprüfung der drei `v-html` (codebase-quality/88): Markdown und Code kommen aus
+ * Sicherheitsprüfung der drei `v-html` (security/10): Markdown und Code kommen aus
  * fremden Dateien der Umgebung. Das HTML aus `preview/markdown.ts` und `preview/highlight.ts`
  * wird hier als DOM gelesen und Element für Element geprüft. Die CSP der Seite fängt manches
  * zusätzlich ab; darauf verlässt sich dieser Test nicht.

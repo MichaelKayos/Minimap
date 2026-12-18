@@ -53,7 +53,7 @@ watch(
       @blur="context.edit.end()"
       @keydown.esc.prevent="context.edit.end()"
     ></textarea>
-    <MarkdownView v-else-if="textHtml !== undefined" :html="textHtml" />
+    <MarkdownView v-else-if="textHtml !== undefined" :html="textHtml" :context="{ profile: 'canvas' }" />
     <p v-else class="plain">{{ node.text }}</p>
   </div>
 </template>

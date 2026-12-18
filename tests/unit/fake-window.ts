@@ -39,6 +39,8 @@ export interface FakeWindow extends EventEmitter {
   focused: boolean
   maximized: boolean
   destroyed: boolean
+  /** Sichtbar, bis `hide` es verbirgt; `show` zeigt es wieder. */
+  visible: boolean
   isDestroyed(): boolean
   isFocused(): boolean
   isMaximized(): boolean
@@ -50,6 +52,10 @@ export interface FakeWindow extends EventEmitter {
   /** Wie Electron: setzt den Fokus und meldet `focus`. */
   focus: ReturnType<typeof vi.fn<() => void>>
   show: ReturnType<typeof vi.fn<() => void>>
+  hide: ReturnType<typeof vi.fn<() => void>>
+  isVisible(): boolean
+  isFullScreen(): boolean
+  setFullScreen: ReturnType<typeof vi.fn<(flag: boolean) => void>>
   /** Wie Electron: meldet `close`, dann `closed`, und das Fenster ist zerstört. */
   close: ReturnType<typeof vi.fn<() => void>>
   /** Zerstört das Fenster ohne `close`. */
@@ -104,6 +110,7 @@ export function createFakeWindow(
     focused: false,
     maximized: false,
     destroyed: false,
+    visible: true,
     ...fields,
     bounds,
     normalBounds: fields.normalBounds ?? bounds,
@@ -123,7 +130,16 @@ export function createFakeWindow(
       window.focused = true
       window.emit('focus')
     }),
-    show: vi.fn(),
+    show: vi.fn(() => {
+      window.visible = true
+    }),
+    hide: vi.fn(() => {
+      window.visible = false
+      window.focused = false
+    }),
+    isVisible: () => window.visible,
+    isFullScreen: () => false,
+    setFullScreen: vi.fn(),
     close: vi.fn(() => {
       window.emit('close')
       window.destroy()

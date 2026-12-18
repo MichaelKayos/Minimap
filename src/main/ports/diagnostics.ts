@@ -1,11 +1,11 @@
 /**
- * Port „Aufzeichnung“ (technik/169): eine Performance-Aufzeichnung über
+ * Port „Aufzeichnung“ (architecture/93): eine Performance-Aufzeichnung über
  * „Hilfe → Aufzeichnung starten“. Umgesetzt in `adapters/electron/diagnostics.ts`.
  */
 import type { PlatformId } from './host-platform'
 
 export interface Diagnostics {
-  /** Der Ordner der Absturzberichte von Chromium (technik/183). */
+  /** Der Ordner der Absturzberichte von Chromium (reliability/11). */
   crashFolder(): string
   /** Schaltet die Absturzberichte ein, nur lokal, ohne Ziel zum Hochladen; vor `ready`. */
   startCrashReports(): void

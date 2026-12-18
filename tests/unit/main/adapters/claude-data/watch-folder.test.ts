@@ -13,7 +13,7 @@ let fake: FakeFileWatcher
 const on = (event: WatchEvent): void => fake.watches.at(-1)?.emit(event)
 let updates: { parts: string[]; removed: boolean; size?: number | bigint }[]
 const changed = vi.fn()
-const logger = { error: vi.fn(), info: vi.fn() }
+const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 
 /** Tiefe 0 die Projekte, darin nur `.jsonl` und der Ordner `keep`. */
 const rule: WatchRule = {
@@ -150,7 +150,7 @@ describe('watchFolder', () => {
     expect(logger.error).toHaveBeenCalledWith(`Beobachten von ${root}`, 'kaputt')
   })
 
-  it('gibt den Griff des Wächters zurück; nach close liest und meldet nichts mehr (technik/121)', async () => {
+  it('gibt den Griff des Wächters zurück; nach close liest und meldet nichts mehr (performance/01)', async () => {
     const started = start()
     on({ kind: 'ready' })
     const watch = await started

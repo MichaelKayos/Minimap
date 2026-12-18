@@ -119,13 +119,30 @@ async function startNewTemplate(wrapper: Wrapper, name: string, origin: 'repo' |
 }
 
 describe('ConfigTemplatesTab: Liste', () => {
-  it('zeigt ohne Dateien die Vorgaben und „Vorlagen anlegen …“', () => {
+  it('zeigt ohne Dateien die Vorgaben und „Vorlagen anlegen …“, ohne „Löschen“, und nennt Dateien, die nicht taugen', async () => {
     const { wrapper } = mountTab()
     expect(items(wrapper).map((item) => item.get('.item-name').text())).toContain('Bug-Diagnose')
     expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
     expect(wrapper.get('.seed-text').text()).toBe(
       'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.'
     )
+    // Eine Vorgabe lässt sich nicht löschen.
+    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
+    useWorkflowTemplatesStore().templateLists = {
+      repo: [],
+      local: [],
+      invalid: [
+        { origin: 'repo', file: 'kaputt.md' },
+        { origin: 'local', file: 'schlecht.md' }
+      ]
+    }
+    await settle()
+    expect(
+      wrapper
+        .get('.invalid')
+        .findAll('code')
+        .map((c) => c.text())
+    ).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
     wrapper.unmount()
   })
 
@@ -155,32 +172,13 @@ describe('ConfigTemplatesTab: Liste', () => {
     expect(wrapper.get('.editor').text()).toContain('Gespeichert')
     wrapper.unmount()
   })
-
-  it('nennt Dateien, die nicht taugen', async () => {
-    const { wrapper } = mountTab()
-    useWorkflowTemplatesStore().templateLists = {
-      repo: [],
-      local: [],
-      invalid: [
-        { origin: 'repo', file: 'kaputt.md' },
-        { origin: 'local', file: 'schlecht.md' }
-      ]
-    }
-    await settle()
-    expect(
-      wrapper
-        .get('.invalid')
-        .findAll('code')
-        .map((c) => c.text())
-    ).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
-    wrapper.unmount()
-  })
 })
 
 describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
-  it('lässt die ID dem Namen folgen und nennt die Datei je nach Ort', async () => {
+  it('lässt die ID dem Namen folgen und nennt die Datei je nach Ort; eine neue Vorlage hat kein „Löschen“', async () => {
     const { wrapper } = mountTab()
     await startNewTemplate(wrapper, 'Mein Bug-Check')
+    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
     expect(wrapper.get('code.path').text()).toBe('.minimap/templates/mein-bug-check.md')
     await field(wrapper, 'Gespeichert').get('select').setValue('local')
     expect(wrapper.get('code.path').text()).toBe('(Benutzerdaten)/templates/mein-bug-check.md')
@@ -188,29 +186,12 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     wrapper.unmount()
   })
 
-  it('zeigt je Einstieg den Zustand: ohne Angebot kein stiller Standard, mit „Zum Standard machen“', async () => {
-    const { wrapper } = mountTab()
-    await startNewTemplate(wrapper, 'Mein Bug-Check')
-    const session = wrapper.get('input[aria-label="An „Session ohne Feature“ anbieten"]')
-    await session.setValue(true)
-    expect(entryRow(wrapper, 'Session ohne Feature').text()).toContain('Standard: keine')
-    await session.setValue(false)
-    expect(entryRow(wrapper, 'Session ohne Feature').text()).toContain('nicht angeboten')
-    await wrapper.get('input[aria-label="An „Neuer Bug“ anbieten"]').setValue(true)
-    await wrapper.get('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').trigger('click')
-    expect(entryRow(wrapper, 'Neuer Bug').get('.chip.standard').text()).toBe('Standard')
-    expect(entryRow(wrapper, 'Neuer Bug').find('button.link').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
+  // Welcher Satz zu welchem Problem gehört: template-drafts.node.test.ts.
   it('verlangt Name und Prompt zum Speichern', async () => {
     const { wrapper } = mountTab()
     await named(wrapper, 'Neue Vorlage')!.trigger('click')
     expect(wrapper.vm.canSave).toBe(false)
     expect(wrapper.vm.blocker).toBe('Der Prompt darf nicht leer sein.')
-    await field(wrapper, 'Name').get('input').setValue('')
-    expect(wrapper.vm.blocker).toBe('Die Vorlage braucht einen Namen.')
-    await field(wrapper, 'Name').get('input').setValue('Mein Check')
     await prompt(wrapper).setValue('Prüfe.')
     expect(wrapper.vm.canSave).toBe(true)
     expect(wrapper.vm.blocker).toBeUndefined()
@@ -252,8 +233,8 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     wrapper.unmount()
   })
 
-  it('fragt: „Abbrechen“ schreibt nichts, die Frage nennt den Einstieg und den Ort', async () => {
-    const { wrapper, api } = mountTab()
+  it('fragt: „Abbrechen“ schreibt nichts; „Ja“ legt erst die Vorlage, dann die Vorgaben am selben Ort an und meldet die Zahl', async () => {
+    const { wrapper, api, files } = mountTab()
     await startNewTemplate(wrapper, 'Mein Check')
     await prompt(wrapper).setValue('Prüfe {{ticket}}.')
     await wrapper.vm.save()
@@ -265,13 +246,7 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     await wrapper.get('.note[aria-labelledby="templates-seed-ask"]').findAll('button')[0]!.trigger('click')
     expect(wrapper.find('#templates-seed-ask').exists()).toBe(false)
     expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
 
-  it('legt bei „Ja“ erst die Vorlage, dann die Vorgaben am selben Ort an und meldet die Zahl', async () => {
-    const { wrapper, api, files } = mountTab()
-    await startNewTemplate(wrapper, 'Mein Check')
-    await prompt(wrapper).setValue('Prüfe {{ticket}}.')
     await wrapper.vm.save()
     await settle()
     await named(wrapper, 'Ja, mit anlegen')!.trigger('click')
@@ -344,17 +319,14 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     wrapper.unmount()
   })
 
-  it('bietet „Löschen“ weder bei einer neuen Vorlage noch bei einer Vorgabe an', async () => {
-    const { wrapper } = mountTab()
-    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
-    await named(wrapper, 'Neue Vorlage')!.trigger('click')
-    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
-    wrapper.unmount()
-  })
-
-  it('sagt „außerhalb geändert“ bei geändertem Entwurf, überschreibt nichts und lädt auf „Neu laden“', async () => {
+  it('lädt bei unverändertem Entwurf still neu; bei geändertem sagt es „außerhalb geändert“, überschreibt nichts und lädt auf „Neu laden“', async () => {
     const { wrapper, api, outside, files } = mountTab(eigene)
     await itemNamed(wrapper, 'B').trigger('click')
+    outside('repo', 'b', { prompt: 'Still neu' })
+    await settle()
+    expect(wrapper.find('.note[role="alert"]').exists()).toBe(false)
+    expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Still neu')
+
     await prompt(wrapper).setValue('Mein Entwurf')
     outside('repo', 'b', { prompt: 'Von außen geändert' })
     await settle()
@@ -362,16 +334,6 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
     expect(files.get('repo:b')!.prompt).toBe('Von außen geändert')
     await named(wrapper, 'Neu laden')!.trigger('click')
-    expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Von außen geändert')
-    wrapper.unmount()
-  })
-
-  it('lädt bei unverändertem Entwurf still neu', async () => {
-    const { wrapper, outside } = mountTab(eigene)
-    await itemNamed(wrapper, 'B').trigger('click')
-    outside('repo', 'b', { prompt: 'Von außen geändert' })
-    await settle()
-    expect(wrapper.find('.note[role="alert"]').exists()).toBe(false)
     expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Von außen geändert')
     wrapper.unmount()
   })
@@ -406,8 +368,14 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
 })
 
 describe('ConfigTemplatesTab: Vorgaben als Dateien anlegen', () => {
-  it('zeigt erst die Vorschau und legt dann an', async () => {
+  it('bricht ohne Anlegen ab; sonst zeigt es erst die Vorschau und legt dann an', async () => {
     const { wrapper, api, files } = mountTab()
+    await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
+    expect(wrapper.get('.seed-choice').attributes('role')).toBe('group')
+    await named(wrapper, 'Abbrechen')!.trigger('click')
+    expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
+    expect(api.workflow.seedTemplates).not.toHaveBeenCalled()
+
     await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
     await named(wrapper, 'Im Repository')!.trigger('click')
     await settle()
@@ -422,14 +390,28 @@ describe('ConfigTemplatesTab: Vorgaben als Dateien anlegen', () => {
     expect(wrapper.find('.seed').exists()).toBe(false)
     wrapper.unmount()
   })
+})
 
-  it('bricht ab, ohne etwas anzulegen', async () => {
-    const { wrapper, api } = mountTab()
-    await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
-    expect(wrapper.get('.seed-choice').attributes('role')).toBe('group')
-    await named(wrapper, 'Abbrechen')!.trigger('click')
-    expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
-    expect(api.workflow.seedTemplates).not.toHaveBeenCalled()
+describe('ConfigTemplatesTab: Anbieter und Modell', () => {
+  it('lässt Anbieter und Modell bearbeiten und speichert sie in der Vorlage', async () => {
+    const repo = templateFile('review', { name: 'Review', prompt: 'Prüfen', hash: 'h1' })
+    const { wrapper, api } = mountTab([repo])
+    await itemNamed(wrapper, 'Review').trigger('click')
+    const providerSelect = wrapper
+      .findAll('label.field')
+      .find((label) => label.get('.caption').text() === 'Anbieter')!
+      .get('select')
+    await providerSelect.setValue('gemini')
+    await settle()
+    await field(wrapper, 'Modell').get('select').setValue('gemini-4-neon-high')
+    await wrapper.vm.save()
+    await settle()
+    expect(api.workflow.saveTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'review',
+        template: expect.objectContaining({ provider: 'gemini', model: 'gemini-4-neon-high' })
+      })
+    )
     wrapper.unmount()
   })
 })

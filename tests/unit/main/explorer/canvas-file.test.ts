@@ -109,7 +109,7 @@ describe('saveCanvas', () => {
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
   })
 
-  it('liest und schreibt nicht durch einen Ordner-Verweis nach außen, auch nicht neu (technik/71)', async () => {
+  it('liest und schreibt nicht durch einen Ordner-Verweis nach außen, auch nicht neu (architecture/37)', async () => {
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
     expect(await readCanvas(environmentFiles, environment, entryPath('raus-ordner/geheim.canvas'))).toEqual({
       kind: 'unavailable',

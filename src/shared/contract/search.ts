@@ -2,8 +2,8 @@
 import type { FileSearchChunk } from '../explorer'
 import { TEXT_SEARCH_FAILURES, TEXT_SEARCH_LIMITS, type TextSearchChunk } from '../text-search'
 import * as v from 'valibot'
-import { event, message, none, schemaOf } from './define'
-import { requestId } from './values'
+import { event, message, none, request, schemaOf } from './define'
+import { entry, filledEntry, requestId } from './values'
 
 const fileSearchChunk = schemaOf<FileSearchChunk>()(
   v.object({
@@ -40,7 +40,48 @@ const textSearchStart = v.object({
   query: v.pipe(v.string(), v.minLength(1), v.maxLength(TEXT_SEARCH_LIMITS.queryLength))
 })
 
+const line = v.pipe(v.number(), v.safeInteger(), v.minValue(1))
+const reference = v.object({
+  source: v.string(),
+  target: v.string(),
+  context: v.string(),
+  kind: v.picklist(['wiki', 'link']),
+  line
+})
 export const search = {
+  linkExcerpt: request('search.link-excerpt', {
+    reads: true,
+    in: v.object({
+      path: entry,
+      line: v.optional(line),
+      endLine: v.optional(line),
+      heading: v.optional(v.pipe(v.string(), v.maxLength(4096)))
+    }),
+    out: v.variant('kind', [
+      v.object({ kind: v.literal('text'), text: v.string() }),
+      v.object({ kind: v.literal('folder'), names: v.array(v.string()) }),
+      v.object({ kind: v.literal('missing') })
+    ])
+  }),
+  markdownLinks: request('search.markdown-links', {
+    reads: true,
+    in: filledEntry,
+    out: v.object({ incoming: v.array(reference), outgoing: v.array(reference), truncated: v.boolean() })
+  }),
+  markdownSuggestions: request('search.markdown-suggestions', {
+    in: none,
+    reads: true,
+    out: v.object({
+      documents: v.array(v.object({ path: v.string(), headings: v.array(v.string()) })),
+      files: v.array(v.string()),
+      truncated: v.boolean()
+    })
+  }),
+  markdownPaths: request('search.markdown-paths', {
+    in: none,
+    reads: true,
+    out: v.object({ paths: v.array(v.string()), truncated: v.boolean() })
+  }),
   /**
    * Liest alle Dateien der Umgebung. Sie kommen in Stücken über `files`, darum
    * vorher dort anmelden. Eine frühere Liste dieses Fensters endet.

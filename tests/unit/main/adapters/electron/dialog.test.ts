@@ -38,7 +38,7 @@ const page = (id: number, destroyed = false): Page => ({
 
 beforeEach(() => vi.clearAllMocks())
 
-describe('Dialoge über Electron (technik/84)', () => {
+describe('Dialoge über Electron (architecture/47)', () => {
   it('zeigt die Meldung über dem Fenster der Seite und gibt den Knopf zurück', async () => {
     const answer = await electronDialog.message(page(3), {
       kind: 'warning',

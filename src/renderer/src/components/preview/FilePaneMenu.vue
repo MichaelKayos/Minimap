@@ -8,6 +8,7 @@ import MovePaneDialog from '../frame/MovePaneDialog.vue'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; pane: PaneId }>()
+const emit = defineEmits<{ reload: [] }>()
 const t = useMessages()
 const menu = useEntryMenuStore()
 const button = useTemplateRef('button')
@@ -16,7 +17,8 @@ const moving = ref(false)
 function open(): void {
   menu.showEntryMenu(props.path, fileMention(props.path), false, {
     pane: props.pane,
-    movePane: () => (moving.value = true)
+    movePane: () => (moving.value = true),
+    reload: () => emit('reload')
   })
 }
 
@@ -30,7 +32,7 @@ function closeMove(): void {
   <button
     ref="button"
     type="button"
-    class="button more"
+    class="button quiet square more"
     :title="t.files.preview.more"
     :aria-label="t.files.preview.more"
     aria-haspopup="menu"

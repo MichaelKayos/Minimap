@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tastenkürzel – Clickdummy</title>
+<style>
+/* Tokens aus src/renderer/src/styles/tokens.css (Auszug) */
+:root {
+  color-scheme: dark;
+  --base: #111419; --sidebar: #15191f; --surface: #1a1f27; --inset: #13171d; --hover: #242c36;
+  --line: #2b333e; --text: #ebeff5; --muted: #a4afbf; --hidden: #7e899a; --accent: #b7ceff;
+  --selected: #23344e; --amber: #f0bf78; --green: #83d6af; --blue: #a2bfff; --red: #ffa9ac;
+  --line-strong: #45536b; --field-line: #414c5f; --line-hover: #53647d; --line-accent: #7896ca;
+  --button-line-hover: #46546a; --selection: #355484; --backdrop: #0a0d13b8;
+  --amber-bg: #251f18; --amber-line-strong: #9c764c; --frame-blue: #5876ad; --frame-green: #5a8872;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  --text-s: 12px; --text-m: 13px; --text-base: 14px; --text-l: 16px;
+  --radius-s: 4px; --radius-m: 7px; --radius-l: 12px; --radius-round: 999px;
+  --title-bar-height: 40px;
+  scrollbar-color: #3c4656 transparent;
+}
+@font-face { font-family: "Cascadia Mono"; src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2"); font-display: swap; }
+
+/* base.css */
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { color: white; background: var(--selection); }
+
+/* buttons.css (Auszug) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover { border-color: var(--button-line-hover); background: var(--hover); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover { background: var(--hover); color: var(--text); }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+.ui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* fields.css (Auszug) */
+input[type=text] { min-height: 34px; box-sizing: border-box; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+
+/* components.css: .key-hint, die Taste als Kappe */
+.key-hint { flex: none; padding: 1px 5px; color: var(--muted); border: 1px solid var(--field-line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--sans); white-space: nowrap; }
+
+/* Rahmen der App (Andeutung): Titelzeile, Seitenleiste, Raster */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: var(--text-m); color: var(--muted); }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .spacer { flex: 1; }
+.title-bar .menu-btn { min-height: 28px; padding: 2px 10px; font-size: var(--text-m); }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.workspace { flex: 1; min-height: 0; display: flex; }
+.sidebar { width: 252px; flex: none; background: var(--sidebar); border-right: 1px solid var(--line); padding: 12px; box-sizing: border-box; display: grid; align-content: start; gap: 10px; }
+.sidebar input { width: 100%; }
+.sidebar .tree { margin: 0; padding: 0; list-style: none; font-size: var(--text-m); color: var(--muted); display: grid; gap: 2px; }
+.sidebar .tree li { padding: 4px 8px; border-radius: var(--radius-m); }
+.sidebar .tree li.current { color: var(--text); background: var(--selected); }
+.main { flex: 1; min-width: 0; padding: 28px clamp(22px, 3.2vw, 48px); box-sizing: border-box; overflow: auto; }
+.main h2 { margin: 0 0 14px; font-size: var(--text-l); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+/* Kachel (SessionTile.vue, Auszug) */
+.tile { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); display: grid; gap: 6px; }
+.tile .name { font-weight: 650; }
+.tile .state { display: flex; align-items: center; gap: 6px; font-size: var(--text-m); color: var(--muted); }
+.tile .dot { width: 8px; height: 8px; border-radius: 50%; }
+.tile.needs { background: var(--amber-bg); border-color: var(--amber-line-strong); }
+.tile.needs .dot { background: var(--amber); } .tile.needs .state { color: var(--amber); }
+.tile.running { border-color: var(--frame-blue); } .tile.running .dot { background: var(--blue); }
+.tile.ready { border-color: var(--frame-green); } .tile.ready .dot { background: var(--green); }
+/* Terminal (Andeutung) */
+.terminal { margin-top: 16px; min-height: 120px; padding: 10px 12px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); font: var(--text-m)/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; }
+.terminal:focus-visible { outline-offset: -2px; }
+.terminal .cursor { display: inline-block; width: 7px; height: 14px; background: var(--muted); vertical-align: -2px; }
+
+/* ---------- Neu: die Übersicht der Tastenkürzel ---------- */
+/* Rahmen wie SearchDialog.vue: modales <dialog>, oben abgesetzt, Fläche, Rahmen, Ecken, Schleier. */
+dialog.keys {
+  --offset-top: min(10dvh, 80px);
+  width: min(var(--keys-width), calc(100vw - 22px));
+  max-height: calc(100dvh - var(--offset-top) - 12px);
+  margin: var(--offset-top) auto auto; padding: 0; box-sizing: border-box;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l);
+}
+dialog.keys[open] { display: flex; flex-direction: column; }
+dialog.keys::backdrop { background: var(--backdrop); }
+dialog.keys.one { --keys-width: 600px; }
+dialog.keys.two { --keys-width: 880px; }
+/* Kopf: Titel, Filter, Schließen (dialogs.css .dialog-heading, Filter wie .search-field) */
+.keys-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.keys-head h1 { margin: 0; font-size: var(--text-l); white-space: nowrap; }
+.keys-filter { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.keys-filter .ui-icon { position: absolute; left: 9px; color: var(--muted); pointer-events: none; }
+.keys-filter input { width: 100%; padding-left: 31px; }
+.keys-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 16px 16px; scrollbar-width: thin; }
+.two .keys-body { columns: 2; column-gap: 28px; }
+/* Ein Abschnitt je Bereich; bricht nicht über zwei Spalten. */
+.keys-group { break-inside: avoid; padding-top: 10px; }
+.keys-group h2 { margin: 0 0 4px; padding: 0 8px; font-size: var(--text-s); font-weight: 600; color: var(--muted); }
+.keys-group ul { margin: 0; padding: 0; list-style: none; }
+.keys-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: var(--radius-m); font-size: var(--text-m); }
+.keys-row:hover { background: var(--hover); }
+.keys-row .what { min-width: 0; }
+.keys-row .where { color: var(--muted); }
+.keys-row .combo { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; align-items: baseline; flex: none; max-width: 55%; }
+.keys-row .or { color: var(--hidden); font-size: var(--text-s); }
+.keys-row mark { color: inherit; background: var(--selected); border-radius: var(--radius-s); }
+.keys-empty { margin: 0; padding: 18px 8px; color: var(--muted); }
+.keys-foot { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--line); flex: none; font-size: var(--text-s); color: var(--muted); }
+.keys-foot .spacer { flex: 1; }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie in workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 12px; z-index: 80; width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.proto-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font: var(--text-s)/1.45 var(--mono); color: var(--muted); }
+
+@media (max-width: 760px) { .sidebar { display: none; } .two .keys-body { columns: 1; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><path d="M8.5 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12.2 12.2 16.5 16.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <button type="button" class="button quiet menu-btn" id="help-menu">Hilfe</button>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="workspace">
+    <aside class="sidebar">
+      <input type="text" id="tree-filter" placeholder="Sessions filtern" aria-label="Sessions filtern">
+      <ul class="tree">
+        <li>git-integration</li><li class="current">hotkeys-anzeigen</li><li>workflow-board</li><li>suche</li>
+      </ul>
+    </aside>
+    <main class="main" id="main" tabindex="-1">
+      <h2>Sessions</h2>
+      <div class="grid">
+        <div class="tile needs" tabindex="0"><span class="name">Grilling Hotkeys</span><span class="state"><span class="dot"></span>braucht dich</span></div>
+        <div class="tile running" tabindex="0"><span class="name">git/11 Branch-Menü</span><span class="state"><span class="dot"></span>läuft</span></div>
+        <div class="tile ready" tabindex="0"><span class="name">Board-Filter</span><span class="state"><span class="dot"></span>bereit</span></div>
+      </div>
+      <div class="terminal" id="terminal" tabindex="0" aria-label="Terminal (Andeutung)">claude › <span id="term-text"></span><span class="cursor"></span></div>
+    </main>
+  </div>
+</div>
+
+<dialog class="keys one" id="keys" aria-labelledby="keys-title"></dialog>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header><strong>Clickdummy Tastenkürzel</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>`?` im Raster öffnet die Übersicht, im Filterfeld links oder im Terminal kommt es als Zeichen an. Cmd+/ (Ctrl+/) geht überall, auch im Terminal. „Hilfe“ in der Titelzeile steht für das Menü Hilfe → Tastenkürzel. Nichts wird gespeichert.</p>
+    <h2>System</h2>
+    <div class="proto-row" id="opt-host">
+      <label><input type="radio" name="host" value="darwin" checked> macOS</label>
+      <label><input type="radio" name="host" value="win32"> Windows</label>
+      <label><input type="radio" name="host" value="linux"> Linux</label>
+    </div>
+    <h2>Sprache</h2>
+    <div class="proto-row" id="opt-lang">
+      <label><input type="radio" name="lang" value="de" checked> Deutsch</label>
+      <label><input type="radio" name="lang" value="en"> English</label>
+    </div>
+    <h2>Anordnung</h2>
+    <div class="proto-row" id="opt-cols">
+      <label><input type="radio" name="cols" value="two"> Zwei Spalten (880 px)</label>
+      <label><input type="radio" name="cols" value="one" checked> Eine Spalte (600 px)</label>
+    </div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-where" checked> Ort als zweite Angabe in der Zeile</label>
+    </div>
+    <div class="proto-row"><button type="button" class="button" id="proto-reset">Zurücksetzen</button></div>
+    <h2>Was passiert ist</h2>
+    <ul class="proto-log" id="proto-log"><li>Noch nichts.</li></ul>
+  </div>
+</aside>
+
+<script>
+/* ---------- Daten ----------
+ * Aus dem Befehls-Register (src/shared/commands.ts, app-menu-commands.ts, pane-menu-commands.ts)
+ * und der Tabelle in docs/user-flows.md („Tastenkürzel“, Abschnitt 22). Tasten in der
+ * Schreibweise des Registers: Mod = Cmd unter macOS, sonst Ctrl; {darwin, other} je System.
+ * `only`: nur auf diesem System. `where`: Ort, wenn die Gruppe ihn nicht schon sagt.
+ */
+const GROUPS = [
+  { id: 'general', de: 'Allgemein', en: 'General', items: [
+    { de: 'Neue Session', en: 'New session', keys: ['Mod+N'] },
+    { de: 'Neue Session mit Optionen …', en: 'New session with options …', keys: ['Mod+Shift+N'] },
+    { de: 'Neues Terminal', en: 'New terminal', keys: ['Control+Shift+T'] },
+    { de: 'Ordner öffnen', en: 'Open folder', keys: [{ darwin: 'Command+O', other: 'Control+Shift+O' }] },
+    { de: 'Datei speichern', en: 'Save file', keys: ['Mod+S'] },
+    { de: 'Fenster schließen', en: 'Close window', keys: ['Mod+W'] },
+    { de: 'Minimap beenden', en: 'Quit Minimap', keys: ['Command+Q'], only: 'darwin' },
+    { de: 'Tastenkürzel', en: 'Keyboard shortcuts', keys: ['?', 'Mod+/'] }
+  ] },
+  { id: 'search', de: 'Suche', en: 'Search', items: [
+    { de: 'Alles durchsuchen', en: 'Search everything', keys: ['Mod+K'] },
+    { de: 'Datei suchen', en: 'Find file', keys: ['Mod+P'] },
+    { de: 'Sessions suchen, Filter der Seite', en: 'Search sessions, page filter', keys: ['Mod+F'] },
+    { de: 'Treffer wählen', en: 'Choose result', keys: ['↑', '↓'], join: '' },
+    { de: 'Öffnen', en: 'Open', keys: ['Enter'] },
+    { de: 'Daneben öffnen', en: 'Open beside', keys: ['Mod+Enter'] },
+    { de: 'Nächster, voriger Reiter', en: 'Next, previous tab', keys: ['Control+Tab', 'Control+Shift+Tab'], join: '' },
+    { de: 'Schließen', en: 'Close', keys: ['Esc'] }
+  ] },
+  { id: 'go', de: 'Gehe zu', en: 'Go', items: [
+    { de: 'Zurück zum Raster', en: 'Back to grid', keys: ['Mod+Shift+R'] },
+    { de: 'Explorer', en: 'Explorer', keys: ['Mod+Shift+E'] },
+    { de: 'Sessions in der Seitenleiste', en: 'Sessions in the sidebar', keys: ['Mod+Shift+S'] },
+    { de: 'Nächste Session, die dich braucht', en: 'Next session that needs you', keys: ['Mod+Shift+A'] },
+    { de: 'Git-Leiste ein, aus', en: 'Toggle Git bar', keys: ['Mod+Shift+G'] }
+  ] },
+  { id: 'panes', de: 'Felder', en: 'Panes', items: [
+    { de: 'Daneben öffnen …', en: 'Open beside …', keys: ['Mod+Shift+D'] },
+    { de: 'Unten teilen', en: 'Split down', keys: ['Mod+Shift+U'] },
+    { de: 'Feld vergrößern, zurück', en: 'Maximize pane, restore', keys: ['Mod+Shift+M'] },
+    { de: 'Feld schließen', en: 'Close pane', keys: ['Mod+Shift+W'] },
+    { de: 'Nachbarfeld', en: 'Neighbouring pane', keys: ['Mod+Alt+Pfeil'] },
+    { de: 'Zurück ins Raster', en: 'Back to grid', keys: ['Esc'], where: { de: 'Leseansicht, Vorschau', en: 'reading view, preview' } }
+  ] },
+  { id: 'grid', de: 'Raster', en: 'Grid', items: [
+    { de: 'Zur Kachel daneben', en: 'Move between tiles', keys: ['←', '↑', '→', '↓'], join: '' },
+    { de: 'Erste, letzte Kachel', en: 'First, last tile', keys: ['Pos1', 'Ende'], join: '' },
+    { de: 'Öffnen', en: 'Open', keys: ['Enter', 'Leertaste'] },
+    { de: 'Neue Session mit Optionen …', en: 'New session with options …', keys: ['Alt+Klick'], where: { de: 'auf Neue Session', en: 'on New session' } }
+  ] },
+  { id: 'tree', de: 'Explorer und Session-Baum', en: 'Explorer and session tree', items: [
+    { de: 'Öffnen, auf- und zuklappen', en: 'Open, expand, collapse', keys: ['Enter', 'Leertaste'] },
+    { de: 'Menü des Eintrags', en: 'Item menu', keys: ['Shift+F10'] },
+    { de: 'Sessions suchen', en: 'Search sessions', keys: ['/'], where: { de: 'Session-Baum', en: 'session tree' } }
+  ] },
+  { id: 'board', de: 'Board', en: 'Board', items: [
+    { de: 'Filter', en: 'Filter', keys: ['/'] }
+  ] },
+  { id: 'view', de: 'Ansicht', en: 'View', items: [
+    { de: 'Vergrößern', en: 'Zoom in', keys: ['Mod+Plus'] },
+    { de: 'Verkleinern', en: 'Zoom out', keys: ['Mod+-'] },
+    { de: 'Originalgröße', en: 'Actual size', keys: ['Mod+0'] }
+  ] },
+  { id: 'terminal', de: 'Terminal', en: 'Terminal', only: 'win32', items: [
+    { de: 'Einfügen', en: 'Paste', keys: ['Control+V'] },
+    { de: 'Kopieren, sonst an claude', en: 'Copy, otherwise to claude', keys: ['Control+C'] },
+    { de: 'Nur kopieren', en: 'Copy only', keys: ['Control+Shift+C'] },
+    { de: 'Neue Zeile', en: 'New line', keys: ['Shift+Enter'] },
+    { de: 'Text markieren', en: 'Select text', keys: ['Shift+Ziehen'] }
+  ] }
+]
+
+const WORDS = {
+  de: { title: 'Tastenkürzel', filter: 'Kürzel suchen', close: 'Schließen', none: (q) => `Keine Kürzel für „${q}“`, or: 'oder',
+        foot: [['↑↓', 'scrollen'], ['Esc', 'schließen']], keys: { Pfeil: 'Pfeil', Pos1: 'Pos1', Ende: 'Ende', Leertaste: 'Leertaste', Klick: 'Klick', Ziehen: 'Ziehen' } },
+  en: { title: 'Keyboard shortcuts', filter: 'Search shortcuts', close: 'Close', none: (q) => `No shortcuts for “${q}”`, or: 'or',
+        foot: [['↑↓', 'scroll'], ['Esc', 'close']], keys: { Pfeil: 'Arrow', Pos1: 'Home', Ende: 'End', Leertaste: 'Space', Klick: 'Click', Ziehen: 'Drag' } }
+}
+
+/* ---------- Zustand ---------- */
+const S = { host: 'darwin', lang: 'de', cols: 'one', where: true, query: '', log: [] }
+
+/* Wie keyLabel() in src/shared/command-keys.ts: Mod → Cmd/Ctrl, Control → Ctrl, Command → Cmd. */
+function label(spec) {
+  const raw = typeof spec === 'string' ? spec : (spec[S.host] ?? spec.other)
+  const w = WORDS[S.lang].keys
+  return raw.split('+').map((p) => {
+    if (p === 'Mod') return S.host === 'darwin' ? 'Cmd' : 'Ctrl'
+    if (p === 'Control') return 'Ctrl'
+    if (p === 'Command') return 'Cmd'
+    return w[p] ?? p
+  }).join('+')
+}
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+function marked(text, q) {
+  if (!q) return esc(text)
+  const i = text.toLowerCase().indexOf(q.toLowerCase())
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length))
+}
+
+/* Treffer: Aktion, Ort, Gruppe oder Taste („cmd+k“, „shift+r“). */
+function matches(item, group, q) {
+  if (!q) return true
+  const n = q.toLowerCase().replace(/\s+/g, '')
+  const hay = [item[S.lang], item.where?.[S.lang] ?? '', group[S.lang]].join(' ').toLowerCase()
+  if (hay.includes(q.toLowerCase())) return true
+  return item.keys.some((k) => label(k).toLowerCase().replace(/\s+/g, '').includes(n))
+}
+
+function visibleGroups() {
+  return GROUPS.filter((g) => !g.only || g.only === S.host).map((g) => ({
+    ...g, items: g.items.filter((it) => (!it.only || it.only === S.host) && matches(it, g, S.query))
+  })).filter((g) => g.items.length)
+}
+
+/* ---------- Rendern ---------- */
+const dlg = document.getElementById('keys')
+function renderDialog({ keepFocus } = {}) {
+  const W = WORDS[S.lang]
+  dlg.className = 'keys ' + S.cols
+  const groups = visibleGroups()
+  const body = groups.length ? groups.map((g) => `
+    <section class="keys-group" aria-labelledby="g-${g.id}">
+      <h2 id="g-${g.id}">${esc(g[S.lang])}</h2>
+      <ul>${g.items.map((it) => `
+        <li class="keys-row">
+          <span class="what">${marked(it[S.lang], S.query)}${S.where && it.where ? ` <span class="where">· ${esc(it.where[S.lang])}</span>` : ''}</span>
+          <span class="combo">${it.keys.map((k) => `<kbd class="key-hint">${esc(label(k))}</kbd>`).join(it.join === '' ? '' : ` <span class="or">${W.or}</span> `)}</span>
+        </li>`).join('')}
+      </ul>
+    </section>`).join('') : `<p class="keys-empty">${esc(W.none(S.query))}</p>`
+  if (!keepFocus) {
+    dlg.innerHTML = `
+      <header class="keys-head">
+        <h1 id="keys-title">${W.title}</h1>
+        <div class="keys-filter"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="text" id="keys-q" placeholder="${W.filter}" aria-label="${W.filter}" autocomplete="off" spellcheck="false"></div>
+        <button type="button" class="icon-button" id="keys-close" aria-label="${W.close}"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="keys-body" id="keys-body"></div>
+      <footer class="keys-foot"><span class="spacer"></span>${W.foot.map(([k, t]) => `<kbd class="key-hint">${k}</kbd> ${t}`).join(' · ')}</footer>`
+    const q = document.getElementById('keys-q')
+    q.value = S.query
+    q.addEventListener('input', () => { S.query = q.value; renderDialog({ keepFocus: true }) })
+    document.getElementById('keys-close').addEventListener('click', closeKeys)
+  }
+  document.getElementById('keys-body').innerHTML = body
+}
+
+function openKeys(how) {
+  log(`Übersicht geöffnet über ${how}`)
+  if (dlg.open) { document.getElementById('keys-q').focus(); return }
+  renderDialog()
+  dlg.showModal()
+  document.getElementById('keys-q').focus()
+}
+function closeKeys() { dlg.close() }
+dlg.addEventListener('click', (ev) => { if (ev.target === dlg) closeKeys() })
+dlg.addEventListener('close', () => { S.query = '' })
+// Im Filter: ↑/↓ rollen die Liste, Esc leert zuerst den Filter, dann schließt es.
+dlg.addEventListener('keydown', (ev) => {
+  const body = document.getElementById('keys-body')
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { body.scrollBy({ top: ev.key === 'ArrowDown' ? 60 : -60 }); ev.preventDefault() }
+  if (ev.key === 'Escape' && S.query) { ev.preventDefault(); S.query = ''; document.getElementById('keys-q').value = ''; renderDialog({ keepFocus: true }) }
+})
+
+/* ---------- Auslöser ---------- */
+const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || el.id === 'terminal')
+const termText = document.getElementById('term-text')
+document.addEventListener('keydown', (ev) => {
+  const mod = S.host === 'darwin' ? ev.metaKey : ev.ctrlKey
+  if (mod && ev.key === '/') { ev.preventDefault(); openKeys(S.host === 'darwin' ? 'Cmd+/' : 'Ctrl+/'); return }
+  if (dlg.open) return
+  if (document.activeElement?.id === 'terminal') {
+    if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey) { termText.textContent += ev.key; ev.preventDefault(); if (ev.key === '?') log('„?“ ging ans Terminal (an claude)') }
+    if (ev.key === 'Backspace') termText.textContent = termText.textContent.slice(0, -1)
+    return
+  }
+  if (ev.key === '?' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    if (isTyping(document.activeElement)) { log('„?“ als Zeichen ins Feld getippt'); return }
+    ev.preventDefault(); openKeys('?')
+  }
+})
+document.getElementById('help-menu').addEventListener('click', () => openKeys('Hilfe → Tastenkürzel'))
+document.getElementById('terminal').addEventListener('click', (ev) => ev.currentTarget.focus())
+
+/* ---------- Prototyp-Leiste ---------- */
+const panel = document.getElementById('proto-panel')
+const toggleBtn = document.getElementById('proto-toggle')
+function setPanel(open) { panel.hidden = !open; toggleBtn.setAttribute('aria-expanded', String(open)) }
+toggleBtn.addEventListener('click', () => setPanel(panel.hidden))
+document.getElementById('proto-close').addEventListener('click', () => setPanel(false))
+function log(line) { S.log.unshift(line); document.getElementById('proto-log').innerHTML = S.log.slice(0, 8).map((l) => `<li>${esc(l)}</li>`).join('') }
+function bindRadios(name, key) {
+  document.querySelectorAll(`input[name=${name}]`).forEach((r) => r.addEventListener('change', () => {
+    S[key] = r.value
+    if (dlg.open) { renderDialog(); document.getElementById('keys-q').focus() }
+  }))
+}
+bindRadios('host', 'host'); bindRadios('lang', 'lang'); bindRadios('cols', 'cols')
+document.getElementById('opt-where').addEventListener('change', (ev) => { S.where = ev.target.checked; if (dlg.open) renderDialog({ keepFocus: true }) })
+function syncControls() {
+  for (const [name, key] of [['host', 'host'], ['lang', 'lang'], ['cols', 'cols']]) document.querySelector(`input[name=${name}][value=${S[key]}]`).checked = true
+  document.getElementById('opt-where').checked = S.where
+}
+document.getElementById('proto-reset').addEventListener('click', () => {
+  Object.assign(S, { host: 'darwin', lang: 'de', cols: 'one', where: true, query: '', log: [] })
+  syncControls(); termText.textContent = ''; if (dlg.open) closeKeys()
+  document.getElementById('proto-log').innerHTML = '<li>Noch nichts.</li>'
+})
+
+// Einstieg über die Adresse: #open, #host=win32|linux, #lang=en, #cols=one, #q=<text>, #where, #panel
+const hash = new URLSearchParams(location.hash.slice(1))
+if (hash.get('host')) S.host = hash.get('host')
+if (hash.get('lang')) S.lang = hash.get('lang')
+if (hash.get('cols')) S.cols = hash.get('cols')
+if (hash.has('where')) S.where = hash.get('where') !== '0'
+syncControls()
+if (hash.has('panel')) setPanel(true)
+if (hash.has('open') || hash.has('q')) { openKeys('Adresse'); if (hash.get('q')) { S.query = hash.get('q'); document.getElementById('keys-q').value = S.query; renderDialog({ keepFocus: true }) } }
+</script>
+</body>
+</html>

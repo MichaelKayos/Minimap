@@ -2,7 +2,7 @@
  * Eine Rückfrage, die die Oberfläche eines Fensters zeigt statt einer Meldung
  * des Systems. Sie endet immer: Schließt, stürzt oder lädt das Fenster neu,
  * gilt sie als abgebrochen. Antwortet die Oberfläche nicht innerhalb von
- * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (technik/97).
+ * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (reliability/05).
  */
 import type { Page } from '../ports/page'
 import type { ScopeOf } from './window-scope'
@@ -17,15 +17,21 @@ interface WindowQuestions<T> {
    * ohne sie wartet die Frage ohne Grenze.
    */
   ask(owner: Page, scopeOf: ScopeOf, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
+  /** Die Oberfläche zeigt die Rückfrage bereits an. Kein zweiter Systemdialog. */
+  acknowledged(requestId: number, from: Pick<Page, 'id'>): void
   /** Nur das Fenster, das gefragt wurde, darf antworten; es gilt nach `page.id`. */
   answer(requestId: number, value: T, from: Pick<Page, 'id'>): void
 }
 
 /** Eine Art Rückfrage mit eigenen Nummern. `cancelled` gilt, wenn keine Antwort mehr kommt. */
 export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
-  const open = new Map<number, { ownerId: number; answer(value: T): void }>()
+  const open = new Map<number, { ownerId: number; answer(value: T): void; acknowledged(): void }>()
   let last = 0
   return {
+    acknowledged(requestId, from) {
+      const question = open.get(requestId)
+      if (question?.ownerId === from.id) question.acknowledged()
+    },
     answer(requestId, value, from) {
       const question = open.get(requestId)
       if (question?.ownerId === from.id) question.answer(value)
@@ -54,7 +60,7 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
               if (finish()) resolve(unanswered())
             }, QUESTION_TIMEOUT_MS)
           : undefined
-        open.set(requestId, { ownerId: owner.id, answer: done })
+        open.set(requestId, { ownerId: owner.id, answer: done, acknowledged: () => clearTimeout(timer) })
         scope.own(pending)
         send(requestId)
       })

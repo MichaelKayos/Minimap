@@ -1,4 +1,4 @@
-// Das Budget für den Einstieg der Oberfläche (technik/142, codebase-quality/74): die Prüfung selbst, mit
+// Das Budget für den Einstieg der Oberfläche (performance/02, quality/33): die Prüfung selbst, mit
 // erfundenen Berichten, ohne Build. `npm run budget` wendet sie nach `npm run build` auf den echten Bericht an.
 import { describe, expect, it } from 'vitest'
 import { entryBudgetProblems, type EntryBudget } from '../../../scripts/lib/entry-budget.mjs'

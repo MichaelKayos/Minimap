@@ -5,8 +5,8 @@
  * innerhalb dieses Boards, die Marke trägt den Pfad nicht.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { columnOf, type MoveRefusal } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
+import { useBoardDrag } from '../../composables/use-board-drag'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -16,14 +16,7 @@ import { phaseAction, statusLabel } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import BoardCard from './BoardCard.vue'
 import BoardStageDot from './BoardStageDot.vue'
-import {
-  canDrop,
-  canWorkOn,
-  columnInfoText,
-  dragRefusal,
-  emptyColumnText,
-  type BoardColumn
-} from '../../workflow/board-view'
+import { columnInfoText, emptyColumnText, type BoardColumn } from '../../workflow/board-view'
 
 const props = defineProps<{ columns: BoardColumn[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
@@ -53,55 +46,14 @@ function infoText(column: string): string {
 }
 
 /* Ziehen zwischen Spalten. */
-const DRAG_TYPE = 'application/x-minimap-ticket'
-const dragged = ref<string>()
-const over = ref<string>()
-const draggedTicket = computed(() => board.featureTickets.find(({ path }) => path === dragged.value))
-const draggedFrom = computed(() =>
-  draggedTicket.value && board.config ? columnOf(draggedTicket.value, board.config) : undefined
-)
-
-function dragStart(event: DragEvent, ticket: Ticket): void {
-  if (!event.dataTransfer || !canWorkOn(ticket, board.feature)) return
-  dragged.value = ticket.path
-  event.dataTransfer.setData(DRAG_TYPE, '1')
-  event.dataTransfer.effectAllowed = 'move'
-}
-
-/** Warum die gezogene Karte nicht in diese Spalte darf; die Archiv-Spalte nimmt nie etwas. */
-const refusalOf = (column: string): MoveRefusal | undefined =>
-  dragRefusal(draggedTicket.value, draggedFrom.value, column, board.moveRefusalOf)
-const droppable = (column: string): boolean =>
-  canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
-const refused = (column: string): boolean => !!refusalOf(column)
-
-const columnClass = (column: BoardColumn): Record<string, boolean> => ({
-  over: over.value === column.id,
-  droppable: droppable(column.id),
-  refused: refused(column.id),
-  source: !!dragged.value && column.id === draggedFrom.value,
-  archive: column.archive
-})
-
-function dragOver(event: DragEvent, column: string): void {
-  if (!event.dataTransfer?.types.includes(DRAG_TYPE) || !droppable(column)) return
-  event.preventDefault()
-  event.dataTransfer.dropEffect = 'move'
-  over.value = column
-}
-
-function dragLeave(column: string): void {
-  if (over.value === column) over.value = undefined
-}
-
-function drop(event: DragEvent, column: string): void {
-  const path = dragged.value
-  const allowed = droppable(column)
-  dragEnd()
-  if (!path || !allowed || !event.dataTransfer?.types.includes(DRAG_TYPE)) return
-  event.preventDefault()
-  void writes.moveTicket(path, column)
-}
+const { dragged, refusalOf, droppable, refused, columnClass, dragStart, dragOver, dragLeave, dragEnd, drop } =
+  useBoardDrag({
+    tickets: () => board.featureTickets,
+    config: () => board.config,
+    feature: () => board.feature,
+    refusalOf: (ticket, column) => board.moveRefusalOf(ticket, column),
+    move: (path, column) => writes.moveTicket(path, column)
+  })
 
 /** Leere Spalte: beim Ziehen „Hier ablegen“, sonst der Hinweis aufs Ziehen, wo das geht. */
 function emptyText(column: string, archive: boolean): string {
@@ -110,11 +62,6 @@ function emptyText(column: string, archive: boolean): string {
     { droppable: droppable(column), archive, closed, sunset: !!board.feature?.sunset },
     t.value.workflow.board
   )
-}
-
-function dragEnd(): void {
-  dragged.value = undefined
-  over.value = undefined
 }
 
 /* „Archiv zeigen“ hängt die Spalte rechts an: Sie rollt ins Bild. */
@@ -183,7 +130,7 @@ onBeforeUnmount(() => resize.disconnect())
           :aria-controls="`column-info-${column.id}`"
           @click="toggleInfo(column.id)"
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
+          <svg class="line-icon small" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="7" />
             <path d="M10 9v4.5M10 6.5v.01" />
           </svg>
@@ -304,15 +251,6 @@ onBeforeUnmount(() => resize.disconnect())
 .column-head .info[aria-expanded='true'] {
   color: var(--text);
   background: var(--hover);
-}
-
-.column-head .info svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
 }
 
 /* Anzahl als kleine Marke rechts. */

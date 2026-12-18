@@ -10,7 +10,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../../technik/specs/fundament.md), Welle 3.
+Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../../architecture/specs/fundament.md), Welle 3.
 
 ## Entwurf
 

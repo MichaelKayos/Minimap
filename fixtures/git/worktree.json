@@ -178,7 +178,7 @@
     },
     {
       "name": "genau die Mindestversion (von Hand)",
-      "version": { "stdout": "git version 2.17.0\n", "exitCode": 0 },
+      "version": { "stdout": "git version 2.45.0\n", "exitCode": 0 },
       "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
       "expected": "present"
     },

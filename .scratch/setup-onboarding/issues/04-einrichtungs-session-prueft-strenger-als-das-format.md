@@ -16,7 +16,7 @@ stage: verify
 
 ## Was passiert
 
-Der Auftrag `init-session` verlangt für jedes Ticket `# NN: Title` und `**Status:**`, `docs/agents/issue-tracker.md` erlaubt für Wayfinding-Tickets aber auch `Status:` ohne Fettdruck und eine Überschrift ohne Nummer. Im Testlauf meldet die Prüfung darum 17 ältere Tickets als fehlerhaft: app-rahmen/01, dateien/01, sessions/01–09, technik/01–04 und terminal/01–02.
+Der Auftrag `init-session` verlangt für jedes Ticket `# NN: Title` und `**Status:**`, `docs/agents/issue-tracker.md` erlaubt für Wayfinding-Tickets aber auch `Status:` ohne Fettdruck und eine Überschrift ohne Nummer. Im Testlauf meldet die Prüfung darum 17 ältere Tickets als fehlerhaft: app-rahmen/01, dateien/01, sessions/01–09, architecture/01, infrastructure/01, architecture/02, architecture/03 und terminal/01–02.
 
 ## Was passieren sollte
 
@@ -32,7 +32,7 @@ Das Format verlangt für jedes Ticket, auch für Wayfinding-Tickets, die Übersc
 ## Comments
 
 - Gefunden im Testlauf der Einrichtungs-Session am 2026-12-08.
-- Triage 2026-12-08: entschieden, das Format gilt überall (`# NN:` und Fettdruck), die alten Tickets werden angepasst. Es sind 17, nicht 16: app-rahmen/01, dateien/01, sessions/01–09, technik/01–04, terminal/01–02. Typ bleibt `bug`, ein eigener Test ist hier nicht nötig: Es ändern sich Doku, Vorlagen und Tickets, kein Code.
+- Triage 2026-12-08: entschieden, das Format gilt überall (`# NN:` und Fettdruck), die alten Tickets werden angepasst. Es sind 17, nicht 16: app-rahmen/01, dateien/01, sessions/01–09, architecture/01, infrastructure/01, architecture/02, architecture/03, terminal/01–02. Typ bleibt `bug`, ein eigener Test ist hier nicht nötig: Es ändern sich Doku, Vorlagen und Tickets, kein Code.
 - Umgesetzt 2026-12-08: Die 17 Tickets haben jetzt `# NN: Titel` und fette Zeilen `**Type:**`, `**Status:**`, `**Blocked by:**`, je als eigener Absatz wie im Format; eine leere `Blocked by:`-Zeile ist weggefallen (das Format lässt sie dann weg). `Map:`, `description` und `**Früher:**` sind geblieben.
 - Board: Vor und nach der Änderung mit `readTicket` gelesen (temporärer Vitest-Lauf); Titel, Typ, Status, Abhängigkeiten, Beschreibung, Kriterien und Abschnitte sind bei allen 17 gleich. Nicht in der Oberfläche angesehen.
 - `issue-tracker.md` (Repo, Vorlagen de und en): `# NN: Titel` gilt ausdrücklich auch für Wayfinding-Tickets, eine neue Zeile nennt die fetten Tracker-Zeilen, und „Wayfinding operations“ schreibt `**Type:**`, `**Status:** claimed`/`resolved` und `**Blocked by:**`. `init-session` (de, en) verlangt dasselbe und verweist auf `issue-tracker.md`.

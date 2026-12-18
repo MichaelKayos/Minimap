@@ -17,7 +17,8 @@ function setup(
   shellFolders: string[],
   answers: Parameters<typeof fakeGitCli>[0] = {},
   remembered: object = {},
-  sessions: { id: SessionId; worktree: string; location: 'nowhere' }[] = []
+  sessions: { id: SessionId; worktree: string; location: 'nowhere' }[] = [],
+  previousWriter?: (path: string) => Promise<boolean>
 ) {
   const cli = fakeGitCli({
     listWorktrees: listing([{ path: WORKTREE, branch: BRANCH, locked: true }]),
@@ -40,6 +41,7 @@ function setup(
   const sources = {
     cli,
     files: folders('/repo', WORKTREE),
+    previousWriter,
     platform: 'posix' as const,
     log: { error: vi.fn() },
     reserveCleanup: use.reserveCleanup
@@ -53,6 +55,11 @@ function setup(
 }
 
 describe('createWorktreeRemoval', () => {
+  it('entfernt die Arbeitskopie eines Schreibers aus einer früheren App-Instanz nicht', async () => {
+    const { cli, activity, removal } = setup([], {}, {}, [], async (path) => path === WORKTREE)
+    expect(await removal.removeWorktree('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'running' })
+    expect(cli.calls.some(({ command }) => command === 'removeWorktree')).toBe(false)
+  })
   it('„Worktree entfernen …“ verweigert bei offener Shell im Worktree mit `running`', async () => {
     const { cli, changed, activity, removal } = setup([`${WORKTREE}/src`])
     expect(await removal.removeWorktree('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'running' })

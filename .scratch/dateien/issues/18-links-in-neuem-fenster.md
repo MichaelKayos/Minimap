@@ -84,7 +84,7 @@ Abweichungen und Grenzen:
 - **Drosselung:** Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen auch hier (Review 5); in der Probe fiel das auf, als zwei Fälle hintereinander liefen.
 - Das Skript greift erst nach `did-frame-finish-load`; ein Klick, bevor der Rahmen fertig geladen hat, geht den alten Weg (Chromium verwirft ihn).
 - Der Wächter sucht `a[href]` und `area[href]` und nimmt nur ein `href` als Text (ein SVG-`<a>` übergeht er).
-- **Ohne Electron-Typ:** `src/main/explorer` importiert `electron` nicht (technik/65). `guardPreviewFrames(page, tickets, { frameOf, log, now? })` bekommt `frameOf` (in `windows.ts`: `webFrameMain.fromId`) und `log` mit; `now` steht jetzt im selben Objekt statt als drittes Argument. Ein Fehler von `executeJavaScript` geht an `log.error` (es gibt kein `logError`).
+- **Ohne Electron-Typ:** `src/main/explorer` importiert `electron` nicht (architecture/31). `guardPreviewFrames(page, tickets, { frameOf, log, now? })` bekommt `frameOf` (in `windows.ts`: `webFrameMain.fromId`) und `log` mit; `now` steht jetzt im selben Objekt statt als drittes Argument. Ein Fehler von `executeJavaScript` geht an `log.error` (es gibt kein `logError`).
 - Tests liegen wie im Repo üblich unter `tests/unit/...`; Commit-Text nach Vorgabe `dateien/18: …`.
 
 Für 19: ADR-Befund „`executeJavaScript` im abgeschotteten Rahmen geht“; Strg+Klick unter macOS (siehe oben); Strg+Klick unter Windows im echten Electron noch offen.

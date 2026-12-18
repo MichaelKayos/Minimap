@@ -95,6 +95,18 @@ describe('applyTicketChange', () => {
     expect(apply({ kind: 'resolve' })).toHaveProperty('text')
     expect(apply({ kind: 'status', status: 'needs-info' })).toHaveProperty('text')
   })
+
+  it('schließt nur, wenn der Blocker im Hauptordner erledigt ist, nicht nur in seinem Worktree (Q58)', () => {
+    const text = '# 01: A\n\n**Status:** ready-for-agent\n\n**Blocked by:** 02\n\n## Abnahmekriterien\n\n- [x] fertig\n'
+    const ticket = parse('.scratch/a/issues/01-a.md', text)
+    const blockerText = '# 02: B\n\n**Status:** resolved\n'
+    const blocker = { ...parse('.scratch/a/issues/02-b.md', blockerText), worktree: '/wt/a-02' }
+    const resolve = (facts: ChangeFacts): ReturnType<typeof applyTicketChange> =>
+      applyTicketChange(ticket, text, { kind: 'resolve' }, facts, config as WorkflowConfig, 'de')
+    expect(resolve({ boardTickets: [ticket, blocker] })).toEqual({ refused: 'blocked' })
+    const open = { ...blocker, status: 'ready-for-agent' }
+    expect(resolve({ boardTickets: [ticket, open], boardDoneInMain: [open.path] })).toHaveProperty('text')
+  })
 })
 
 describe('factsNeeded', () => {

@@ -6,6 +6,10 @@ epic: "agentic-development"
 
 # Agent Inbox
 
+## Gemeinsame Navigation mit Agents
+
+Im [gemeinsamen Entwurf](../design-studio/prototype/produktstudio-gesamt/clickdummy.html#inbox) geht die Inbox im Ribbon-Bereich „Agents und Inbox“ auf. [G5 und G6](../agents-actors-and-personas/spec.md) ordnen dort Nachrichten, Aufträge, Actor-Bibliothek und „Akteure & Teams“ ein. Die [Probe zur Navigation](../agents-actors-and-personas/issues/54-agents-leitstelle.md) verändert den bestehenden Inbox-Vertrag nicht.
+
 ## V2 · Asynchrone Zusammenarbeit
 
 [Entscheidungen Q35–Q203](specs/agent-inbox-v2.md) · [Architektur und MCP](specs/inbox-v2-vertrag.md) · [Meilensteine, Tickets und Abnahme](specs/inbox-v2-lieferplan.md) · [Clickdummy V2](prototype/agent-inbox-v2/README.md) · [Umsetzung und Prüfnachweise](specs/inbox-v2-uebergabe.md)

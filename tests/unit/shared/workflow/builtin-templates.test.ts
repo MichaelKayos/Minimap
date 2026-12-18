@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { entryPath } from '@src/shared/brands'
 import type { Language } from '@src/shared/i18n'
-import { builtinTemplateIds, builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { adoptsConfigPrompts, builtinTemplateIds, builtinTemplates } from '@src/shared/workflow/builtin-templates'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, fillPrompt } from '@src/shared/workflow/prompt'
 import {
@@ -26,9 +27,10 @@ const languages: Language[] = ['de', 'en']
 const byId = (set: SessionTemplate[], id: string): SessionTemplate => set.find((template) => template.id === id)!
 
 describe('eingebauter Satz', () => {
-  it.each(languages)('hat in %s fünfzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
+  it.each(languages)('hat in %s achtzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
+    expect(set).toHaveLength(18)
     expect(
       set.every(({ origin, name, description, prompt }) => origin === 'builtin' && name && description && prompt)
     ).toBe(true)
@@ -105,6 +107,17 @@ describe('eingebauter Satz', () => {
         if (prompt.startsWith('/')) expect(filled.split(' ')[0]).toBe(prompt.split(' ')[0])
         expect(fillPrompt(prompt, { kind: 'session' }, config, language)).not.toContain('{{')
       }
+    }
+  )
+
+  it.each(languages)(
+    '„Clickdummy“ baut die Datei, die das Studio als Clickdummy erkennt (%s, design-studio/08)',
+    (language) => {
+      const template = byId(builtinTemplates(language, config), 'clickdummy')
+      expect(template.name).toBe('Clickdummy')
+      expect(template.entries).toEqual(['prototype'])
+      expect(template.prompt).toMatch(/\.scratch\/<[a-z]+>\/prototype\/<[a-z]+>\/clickdummy\.html/)
+      expect(template.prompt).not.toContain('{{')
     }
   )
 
@@ -246,6 +259,167 @@ describe('Vorlage „Worktree zusammenführen“ (worktree-management/10)', () =
   })
 })
 
+describe('Vorlagen des Autopiloten', () => {
+  const autoIds = ['automatisch-umsetzen', 'bug-automatisch-beheben']
+  const ticket = (type: string) => ({
+    path: '.scratch/a/issues/01-x.md',
+    type,
+    status: 'ready-for-agent',
+    stage: 'build',
+    references: []
+  })
+  const filled = (language: Language, id: string, type: string): string =>
+    fillPrompt(
+      byId(builtinTemplates(language, config), id).prompt,
+      { kind: 'ticket', ticket: ticket(type), feature: { path: entryPath('.scratch/a'), hasSpec: true } },
+      config,
+      language
+    )
+
+  it.each(languages)(
+    'bietet je Einstieg eine Vorgabe an, die Standard ist, ohne eigene Zielspalte (%s)',
+    (language) => {
+      const set = builtinTemplates(language, config)
+      expect(templatesFor([], 'auto-ticket', set).map(({ id }) => id)).toEqual(['automatisch-umsetzen'])
+      expect(templatesFor([], 'auto-bug-ticket', set).map(({ id }) => id)).toEqual(['bug-automatisch-beheben'])
+      expect(defaultFor([], 'auto-ticket', set)?.id).toBe('automatisch-umsetzen')
+      expect(defaultFor([], 'auto-bug-ticket', set)?.id).toBe('bug-automatisch-beheben')
+      expect(byId(set, 'automatisch-umsetzen')).toMatchObject({ entries: ['auto-ticket'], defaults: ['auto-ticket'] })
+      expect(byId(set, 'bug-automatisch-beheben')).toMatchObject({
+        entries: ['auto-bug-ticket'],
+        defaults: ['auto-bug-ticket']
+      })
+      // Ohne target wandert das Ticket beim Start wie bei jedem Ticket-Start nach `sessionTarget`.
+      for (const id of autoIds) expect('target' in byId(set, id)).toBe(false)
+    }
+  )
+
+  it.each(languages)('erscheinen an keinem Einstieg mit Klick (%s)', (language) => {
+    const set = builtinTemplates(language, config)
+    for (const entry of templateEntries.filter((entry) => !entry.startsWith('auto-'))) {
+      expect(templatesFor([], entry, set).some(({ id }) => autoIds.includes(id))).toBe(false)
+    }
+  })
+
+  it('eine Repo-Vorlage für auto-ticket ersetzt nur „Automatisch umsetzen“', () => {
+    const set = builtinTemplates('de', config)
+    const own: SessionTemplate = {
+      id: 'implement-ticket',
+      origin: 'repo',
+      name: 'Ticket umsetzen mit /implement-ticket',
+      description: '',
+      entries: ['auto-ticket'],
+      defaults: ['auto-ticket'],
+      prompt: '/implement-ticket {{datei}}'
+    }
+    expect(templatesFor([own], 'auto-ticket', set).map(({ id }) => id)).toEqual(['implement-ticket'])
+    expect(defaultFor([own], 'auto-ticket', set)?.id).toBe('implement-ticket')
+    expect(defaultFor([own], 'auto-bug-ticket', set)?.id).toBe('bug-automatisch-beheben')
+    expect(defaultFor([own], 'ticket', set)?.id).toBe('ticket-bearbeiten')
+    expect(defaultFor([own], 'bug-ticket', set)?.id).toBe('bug-diagnose')
+  })
+
+  it.each(languages)('nutzt die Platzhalter eines Tickets und füllt sie alle (%s)', (language) => {
+    const set = builtinTemplates(language, config)
+    const words =
+      language === 'de'
+        ? ['{{datei}}', '{{spezifikation}}', '{{referenzen}}', '{{auftrag}}']
+        : ['{{file}}', '{{spec}}', '{{references}}', '{{task}}']
+    for (const id of autoIds) {
+      for (const word of words) expect(byId(set, id).prompt).toContain(word)
+      expect(filled(language, id, id === 'automatisch-umsetzen' ? 'task' : 'bug')).not.toContain('{{')
+    }
+  })
+
+  it.each(languages)('endet über {{auftrag}} mit Abhaken und der Prüfspalte (%s)', (language) => {
+    expect(filled(language, 'automatisch-umsetzen', 'task')).toContain('stage: verify')
+    expect(filled(language, 'bug-automatisch-beheben', 'bug')).toContain('stage: verify')
+  })
+
+  it('gibt feste Antworten statt Rückfragen: Worktree, Basis HEAD, kein Merge, kein Push', () => {
+    for (const id of autoIds) {
+      const de = byId(builtinTemplates('de', config), id).prompt
+      for (const word of ['Autopilot', 'Worktree', 'HEAD', 'kein Merge', 'kein Push', 'Subagents', 'Unklarheit'])
+        expect(de).toContain(word)
+      const en = byId(builtinTemplates('en', config), id).prompt
+      for (const word of ['Autopilot', 'worktree', 'HEAD', 'no merge', 'no push', 'subagents', 'ambiguity'])
+        expect(en).toContain(word)
+    }
+  })
+
+  it('prüft zuerst die Ressourcen, dann in fester Folge: planen, bauen mit schnellen Prüfungen, volle Prüfungen, Review, verbessern, erneut prüfen', () => {
+    const markers = {
+      de: [
+        'freien Speicher und Kerne des Rechners und was andere Sessions schon laufen lassen',
+        'nimm weniger Subagents und führe die schweren Prüfungen nacheinander aus',
+        'Teile die Arbeit in unabhängige Teile',
+        'Subagents parallel',
+        'Prüfe dabei nur schnell: Typecheck, Lint und die Tests der berührten Dateien',
+        'nie die vollen Prüfungen, E2E oder Coverage',
+        'einmal die vollen Prüfungen aus, die CLAUDE.md nennt',
+        'frische Reviewer-Subagents parallel',
+        'gegen die Abnahmekriterien',
+        'gegen die Standards des Projekts',
+        'Behebe die schweren',
+        'entferne Doppeltes und toten Code',
+        'Design oder Clickdummy',
+        'die vollen Prüfungen erneut aus',
+        'am Ende rot'
+      ],
+      en: [
+        'free memory and cores and what other sessions already run',
+        'use fewer subagents and run the heavy checks one after another',
+        'Cut the work into independent parts',
+        'subagents work in parallel',
+        'run only the fast checks: typecheck, lint and the tests of the touched files',
+        'never the full checks, E2E or coverage',
+        'run the full checks that CLAUDE.md names, once',
+        'fresh reviewer subagents review in parallel',
+        'against the acceptance criteria',
+        'against the project standards',
+        'Fix the severe ones',
+        'remove duplication and dead code',
+        'design or clickdummy',
+        'run the full checks again',
+        'red at the end'
+      ]
+    }
+    for (const language of languages) {
+      for (const id of autoIds) {
+        const prompt = byId(builtinTemplates(language, config), id).prompt
+        const places = markers[language].map((marker) => prompt.indexOf(marker))
+        expect(places.every((place) => place >= 0)).toBe(true)
+        expect(places).toEqual([...places].sort((a, b) => a - b))
+        // Der Auftrag steht vor den Schritten; Schritt 6 verweist auf sein Ende (Abhaken, Prüfspalte).
+        expect(prompt.indexOf(language === 'de' ? '{{auftrag}}' : '{{task}}')).toBeLessThan(places[0]!)
+      }
+    }
+  })
+
+  it('lässt bei rotem Check das Ticket stehen und schreibt die feste Zeile **Check rot:** mit der Ausgabe unter Comments, nach dem Auftrag (Q41)', () => {
+    for (const id of autoIds) {
+      const de = byId(builtinTemplates('de', config), id).prompt
+      expect(de).toMatch(/am Ende rot[^]*„Comments“[^]*`\*\*Check rot:\*\*`/)
+      expect(de.indexOf('am Ende rot')).toBeGreaterThan(de.indexOf('{{auftrag}}'))
+      const en = byId(builtinTemplates('en', config), id).prompt
+      // Dieselbe Zeile auf Deutsch: Der Verlauf erkennt nur sie.
+      expect(en).toMatch(/red at the end[^]*"Comments"[^]*`\*\*Check rot:\*\*`/)
+      expect(en.indexOf('red at the end')).toBeGreaterThan(en.indexOf('{{task}}'))
+    }
+  })
+
+  it('der Bug wird zuerst mit einem roten Test nachgestellt, dann behoben: gefüllt, über {{auftrag}} (Q25)', () => {
+    const de = filled('de', 'bug-automatisch-beheben', 'bug')
+    expect(de.indexOf('scheitert')).toBeGreaterThan(-1)
+    expect(de.indexOf('scheitert')).toBeLessThan(de.indexOf('Behebe dann'))
+    const en = filled('en', 'bug-automatisch-beheben', 'bug')
+    expect(en.indexOf('fails')).toBeGreaterThan(-1)
+    expect(en.indexOf('fails')).toBeLessThan(en.indexOf('Then fix'))
+    // Der Text der Vorlage sagt es nicht ein zweites Mal.
+    expect(byId(builtinTemplates('de', config), 'bug-automatisch-beheben').prompt).not.toContain('scheitert')
+  })
+})
+
 describe('Vorgabe für leere Einstiege', () => {
   const set = builtinTemplates('de', config)
   const file = (id: string, entries: SessionTemplate['entries']): SessionTemplate => ({
@@ -266,10 +440,40 @@ describe('Vorgabe für leere Einstiege', () => {
     }
   })
 
+  it('übernimmt die Prompts der Konfiguration, solange keine Datei einen ihrer Einstiege anbietet', () => {
+    expect(adoptsConfigPrompts([])).toBe(true)
+    // Eine Vorlage nur für den Autopiloten oder für Sessions ohne Feature lässt die übernommenen Texte, wie sie sind.
+    expect(adoptsConfigPrompts([file('implement-ticket', ['auto-ticket'])])).toBe(true)
+    expect(adoptsConfigPrompts([file('frei', ['session']), file('bug', ['auto-bug-ticket', 'bug-ticket'])])).toBe(true)
+    for (const entry of ['ticket', 'new-ticket', 'new-feature', 'feature-session'] as const) {
+      expect(adoptsConfigPrompts([file('eigene', [entry])])).toBe(false)
+    }
+  })
+
+  it('die Einstiege der Übernahme sind die der drei übernehmenden Vorgaben', () => {
+    const adopting = ['ticket-bearbeiten', 'feature-klaeren', 'feature-testen'].flatMap((id) => byId(set, id).entries)
+    for (const entry of templateEntries) {
+      expect(adoptsConfigPrompts([file('eigene', [entry])])).toBe(!adopting.includes(entry))
+    }
+  })
+
   it('gilt nur für Einstiege, die keine Datei anbietet', () => {
     const files = [file('eigene', ['ticket'])]
     expect(templatesFor(files, 'ticket', set).map(({ id }) => id)).toEqual(['eigene'])
     expect(templatesFor(files, 'new-bug', set).map(({ id }) => id)).toEqual(['bug-diagnose'])
     expect(defaultFor(files, 'new-feature', set)?.id).toBe('feature-klaeren')
+  })
+
+  it('bietet „Clickdummy“ nur „Prototyp erstellen“ im Studio an, auch als angelegte Datei (design-studio/08)', () => {
+    expect(templatesFor([], 'prototype', set).map(({ id }) => id)).toEqual(['clickdummy'])
+    expect(defaultFor([], 'prototype', set)?.id).toBe('clickdummy')
+    // Die allgemeinen Auswahlen (Raster, Board, „Neue Session mit Datei…“) zeigen sie nicht.
+    for (const entry of templateEntries.filter((one) => one !== 'prototype')) {
+      expect(templatesFor([], entry, set).map(({ id }) => id)).not.toContain('clickdummy')
+    }
+    // Der Reiter „Vorlagen“ legt sie mit ihren Einstiegen an: Die Datei bleibt beim Studio.
+    const seeded = [file('clickdummy', byId(set, 'clickdummy').entries), file('eigene', ['session'])]
+    expect(templatesFor(seeded, 'session', set).map(({ id }) => id)).toEqual(['eigene'])
+    expect(templatesFor(seeded, 'prototype', set).map(({ id }) => id)).toEqual(['clickdummy'])
   })
 })

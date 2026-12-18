@@ -1,6 +1,6 @@
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../explorer/file-drag'
-import { canOpen } from '../sessions/session-facts'
+import { openable } from '../sessions/session-facts'
 import type { TreeRow as AnyTreeRow } from '../sessions/session-tree'
 import { linkableRow } from '../sessions/session-tree-link'
 import { useDragStore } from '../stores/drag'
@@ -37,7 +37,7 @@ export function useSessionTreeDrag({ inField, inFieldRow, hideTip }: TreeDragDep
   function draggableSession(row: TreeRow): boolean {
     const session = row.node.kind === 'session' ? row.node.session : undefined
     if (!session || inField(session) || !mainView.layout) return false
-    return canOpen(session) || terminals.openIds.includes(session.id)
+    return openable(session, terminals.openIds)
   }
 
   /** Zum Verknüpfen ziehbar: eine oberste Session, die in keinem Feld steht (sessions/54, sessions/55). */

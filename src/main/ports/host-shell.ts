@@ -1,5 +1,5 @@
 /**
- * Port „Shell“: Adressen und Dateien an das System geben (technik/84).
+ * Port „Shell“: Adressen und Dateien an das System geben (architecture/47).
  * Umgesetzt in `adapters/electron/shell.ts`; E2E reicht Fakes hinein.
  */
 export interface ShellHost {

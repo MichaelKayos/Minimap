@@ -1,6 +1,6 @@
-import type { RenderJob } from './render-job'
+import type { RenderRequest, RenderReply } from './render-job'
 import { runJob } from './run-job'
 
-addEventListener('message', ({ data: job }: MessageEvent<RenderJob>) => {
-  void runJob(job).then((result) => postMessage(result))
+addEventListener('message', ({ data: { id, job } }: MessageEvent<RenderRequest>) => {
+  void runJob(job).then((result) => postMessage({ id, result } satisfies RenderReply))
 })

@@ -53,7 +53,7 @@ describe('Absturz der Oberfläche (A15)', () => {
   })
 })
 
-describe('Hängende Oberfläche (technik/182)', () => {
+describe('Hängende Oberfläche (security/07)', () => {
   it('bietet Neuladen an und lädt nach „Neu laden“ neu', async () => {
     const contents = page()
     const ask = vi.fn(async () => 'reload' as const)
@@ -112,7 +112,7 @@ describe('Hängende Oberfläche (technik/182)', () => {
   })
 })
 
-describe('Gescheitertes Laden (technik/182)', () => {
+describe('Gescheitertes Laden (security/07)', () => {
   it('protokolliert den Fehler und fragt statt eines leeren Fensters', async () => {
     const contents = page()
     const ask = vi.fn(async () => 'reload' as const)

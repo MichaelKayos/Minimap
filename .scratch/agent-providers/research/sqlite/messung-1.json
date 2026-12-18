@@ -1,0 +1,88 @@
+{
+  "seed": {
+    "packaged": true,
+    "platform": "win32",
+    "arch": "x64",
+    "electron": "45.7.0",
+    "node": "24.23.0",
+    "sqlite": "3.54.1",
+    "wal": "wal",
+    "bytes": 54935552,
+    "writeMs": 19531.85,
+    "listMs": [
+      0.6,
+      0.29,
+      0.25,
+      0.39,
+      0.11,
+      0.1,
+      0.18,
+      0.12,
+      0.13,
+      0.1
+    ],
+    "searchMs": [
+      2.61,
+      1.13,
+      3.64,
+      1.79,
+      1.07,
+      316.79,
+      1.09,
+      0.96,
+      0.95,
+      0.92
+    ],
+    "busy": 5,
+    "backupMs": 612.63,
+    "maxGapMs": 402.8,
+    "writes": [
+      0,
+      1
+    ],
+    "main": [
+      {
+        "size": 39338940,
+        "ms": 139.5,
+        "maxGapMs": 168.3
+      },
+      {
+        "size": 39338940,
+        "ms": 166.11,
+        "maxGapMs": 167.4
+      },
+      {
+        "size": 39338940,
+        "ms": 154.1,
+        "maxGapMs": 158.3
+      }
+    ],
+    "offloaded": [
+      {
+        "size": 39338940,
+        "ms": 3051.06,
+        "maxGapMs": 145.4
+      },
+      {
+        "size": 39338940,
+        "ms": 2747.69,
+        "maxGapMs": 180.8
+      },
+      {
+        "size": 39338940,
+        "ms": 169.29,
+        "maxGapMs": 124.7
+      }
+    ]
+  },
+  "interrupt": {
+    "uncommittedWalBytes": 40759192
+  },
+  "recover": {
+    "rolledBackTo": 1,
+    "retriedTo": 2,
+    "restoredVersion": 1,
+    "restoredCount": 10000,
+    "integrity": "ok"
+  }
+}

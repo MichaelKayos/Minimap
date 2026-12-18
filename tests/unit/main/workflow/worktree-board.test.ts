@@ -190,7 +190,7 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     expect(await text(environment, KARTE)).toBe(ticketText('12: Karte'))
   })
 
-  it('zählt beim Schließen die Fassung eines Blockers aus seinem Worktree, wie die Karten', async () => {
+  it('zählt beim Schließen einen Blocker nur mit seinem Stand im Hauptordner, wie die Karten (Q58)', async () => {
     await put(
       environment,
       LISTE,
@@ -205,6 +205,10 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [worktree], log)
     const card = shown.tickets.find(({ path }) => path === LISTE)!
     const close = () => updateTicket(writeOf(board), LISTE, card.hash, { kind: 'resolve' })
+    expect(await close()).toEqual({ kind: 'refused', reason: 'blocked' })
+    // Im Hauptordner erledigt, im Worktree noch offen: Das zählt als erledigt.
+    await put(environment, KARTE, '# 12: Karte\n\n**Status:** resolved\n')
+    await put(worktree.path, KARTE, '# 12: Karte\n\n**Status:** ready-for-agent\n')
     expect((await close()).kind).toBe('saved')
   })
 

@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
-import type { AppData } from '@src/main/ports/app-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import type { PlatformId } from '@src/main/ports/host-platform'
 import type { AppWindows } from '@src/main/windows/windows'
 
@@ -58,25 +58,36 @@ export function electronModule(electron: ElectronFake) {
 }
 
 export type Windows = typeof import('@src/main/adapters/electron/windows') & AppWindows
-export const appData = {} as AppData
+export const appData = fakeAppData()
 export const dialog = { message: vi.fn() }
-/** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
-export const leave = { askToLeave: vi.fn() }
+/** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (architecture/94). */
+export const leave = { askToLeave: vi.fn(), stillAllowed: vi.fn(() => true), closed: vi.fn() }
 /** Die Rückfrage nach Shells mit laufendem Programm (terminal/44), ersetzt; ohne solche `true`. */
 export const mayCloseShells = vi.fn(async (_page: unknown) => true)
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 export const scopes = createWindowScopes(vi.fn())
 
+/** Die gewählte Sprache der App; ein Test stellt sie mit `mockReturnValue` um. */
+export const chosenLanguage = vi.fn((): 'de' | 'en' => 'de')
+
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
-export const log = { error: vi.fn(), info: vi.fn() }
+export const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 /** Die Bildschirme, wie `AppShell.workAreas` sie meldet. */
 export const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 
+/** Ob der Hinweis beim ersten Verbergen schon kam (Einstellung `closeHintShown`, app-rahmen/79). */
+export const closeHint = {
+  done: false,
+  shown: vi.fn(() => closeHint.done),
+  remember: vi.fn(() => (closeHint.done = true))
+}
+
 /**
  * Lädt die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. `quitting` sagt, ob der
- * Ablauf zum Beenden die Rückfrage hinter sich hat (`app/quit-flow.ts`).
+ * Ablauf zum Beenden die Rückfrage hinter sich hat (`app/quit-flow.ts`); `hides`, ob Schließen das
+ * Fenster verbirgt (ADR 0025, app-rahmen/79), ohne Angabe wie vorher nicht.
  */
-export function loaderFor(electron: ElectronFake, quitting: () => boolean) {
+export function loaderFor(electron: ElectronFake, quitting: () => boolean, hides: () => boolean = () => false) {
   return async function load(
     host: PlatformId = 'win32',
     onEnvironmentOpen = () => ({ dispose() {} })
@@ -94,7 +105,7 @@ export function loaderFor(electron: ElectronFake, quitting: () => boolean) {
           logFolder: () => 'C:/Users/x/AppData/Roaming/Minimap/logs'
         },
         appData,
-        language: { chosenLanguage: () => 'de' },
+        language: { chosenLanguage },
         dialog,
         scopeOf: scopes.scopeOf,
         leave,
@@ -102,7 +113,9 @@ export function loaderFor(electron: ElectronFake, quitting: () => boolean) {
         onEnvironmentOpen,
         log,
         workAreas: () => workAreas,
-        quitting
+        quitting,
+        hidesOnClose: hides,
+        closeHint
       })
     }
   }

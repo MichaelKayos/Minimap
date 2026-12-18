@@ -1,6 +1,6 @@
 ---
 name: foundation-review
-description: Reviews the whole Minimap codebase with parallel read-only reviewers and web research, and writes a dated review under docs/review/ plus a wave plan of work packages under .scratch/technik/specs/ for an orchestrator, ending with the prompt that starts the build in a fresh session. Use when asked to review the foundation, architecture or code quality of the whole codebase and plan its improvement ("Fundament-Review", "Review der Codebasis", "Verbesserungsplan"), or after a large plan has been built. A diff, branch or ticket goes to code-review.
+description: Reviews the whole Minimap codebase with parallel read-only reviewers and web research, and writes a dated review under docs/review/ plus a wave plan of work packages under .scratch/architecture/specs/ for an orchestrator, ending with the prompt that starts the build in a fresh session. Use when asked to review the foundation, architecture or code quality of the whole codebase and plan its improvement ("Fundament-Review", "Review der Codebasis", "Verbesserungsplan"), or after a large plan has been built. A diff, branch or ticket goes to code-review.
 ---
 
 # Foundation review
@@ -9,7 +9,7 @@ The run produces two files and changes no source: a **review** (what is true of 
 
 Three words carry the method. A previous finding is fixed **in depth** or only **to the letter** (the file exists, callers go around it). A finding is **verified** (its reporter read the code path end to end) or **inferred** (it follows from reading and was not reproduced), and says which. **Ceremony** is every file a change must touch only to map one list to another; counting it gives the **Messlatte**, the yardstick the plan is measured by.
 
-Reference run: `docs/review/foundation-review-2.md` and `.scratch/technik/specs/politur.md` (9 December 2026; nine subagents, about 1.9 million subagent tokens).
+Reference run: `docs/review/foundation-review-2.md` and `.scratch/architecture/specs/politur.md` (9 December 2026; nine subagents, about 1.9 million subagent tokens).
 
 ## 1. Frame
 
@@ -66,7 +66,7 @@ Done when: every finding of the last review has a status, every number has its p
 
 ## 6. Write the plan
 
-Name it with one German word for what it does (the earlier ones: Fundament, Politur) that no file under `.scratch/technik/specs/` has. Follow [plan-format.md](plan-format.md): it holds the sections, the order of the waves, the shape of a work package and the checks that close the plan. Link the plan from `.scratch/technik/spec.md` and from the review's intro.
+Name it with one German word for what it does (the earlier ones: Fundament, Politur) that no file under `.scratch/architecture/specs/` has. Follow [plan-format.md](plan-format.md): it holds the sections, the order of the waves, the shape of a work package and the checks that close the plan. Link the plan from `.scratch/architecture/spec.md` and from the review's intro.
 
 Done when: the four checks at the end of `plan-format.md` pass.
 
@@ -77,7 +77,7 @@ Report to the user: the verdict's points, what the research adds, the decisions 
 Close the reply with the kick-off prompt, in a fenced block the user can copy whole, as the last thing in the message. It is German like the plan and carries only what a session needs to start; the rules stay in the plan. Fill the brackets from the plan:
 
 ```text
-Führe den Plan `.scratch/technik/specs/<name>.md` als Orchestrator aus.
+Führe den Plan `.scratch/architecture/specs/<name>.md` als Orchestrator aus.
 
 Lies zuerst seinen Abschnitt „Für den Orchestrator“ ganz und halte dich daran: Er nennt, was
 sonst zu lesen ist, die Branches, die Regeln für Tickets, Unteragenten und Prüfungen.

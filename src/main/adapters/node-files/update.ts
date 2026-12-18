@@ -1,6 +1,6 @@
 /**
  * `update` des Datei-Ports aus `readText` und `writeText` desselben Ports
- * (technik/166): lesen, Bedingung prüfen, rechnen, gegen den gelesenen Stand
+ * (architecture/90): lesen, Bedingung prüfen, rechnen, gegen den gelesenen Stand
  * schreiben, und bei einer Änderung von außen mit dem neuen Stand von vorn.
  * Kennt kein `node:fs`: Jeder Adapter, der `readText` und `writeText` richtig
  * umsetzt, bekommt so dasselbe `update` (auch `memoryFiles` in den Tests).

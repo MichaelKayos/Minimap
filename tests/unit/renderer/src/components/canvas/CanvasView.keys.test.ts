@@ -50,6 +50,21 @@ describe('CanvasView', () => {
       wrapper.unmount()
     })
 
+    it('nimmt aufeinanderfolgende Pfeiltasten auf derselben Auswahl in einem Schritt zurück', async () => {
+      vi.useFakeTimers()
+      const { wrapper, api } = await open()
+      flow.selectedNodes.value = [{ id: 'a' }]
+      await flushPromises()
+      press('ArrowRight')
+      press('ArrowRight')
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+      expect(written(api).nodes[0]).toMatchObject({ x: 20 })
+      press('z', { ctrlKey: true })
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+      expect(written(api).nodes[0]).toMatchObject({ x: 0 })
+      wrapper.unmount()
+    })
+
     it('hebt die Auswahl mit Esc auf', async () => {
       const { wrapper } = await open()
       flow.selectedNodes.value = [{ id: 'a' }]

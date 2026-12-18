@@ -11,7 +11,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 4.1, Größe L, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 4.1, Größe L, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 

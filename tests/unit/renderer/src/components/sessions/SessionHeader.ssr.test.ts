@@ -24,7 +24,7 @@ describe('SessionHeader', () => {
     expect(html).toContain('<header class="bar status-running">')
     expect(html).toContain('<h1 class="title" title="Entwurf">\n<svg class="line-icon small title-icon"')
     expect(html).toContain('<span class="status-word" title="läuft: arbeitet, du musst nichts tun">läuft</span>')
-    expect(html).toContain('<span class="fact" title="Modell">claude-opus</span>')
+    expect(html).toContain('<span class="fact model" title="Modell">claude-opus</span>')
     expect(html).toContain('<span class="fact" title="Läuft im Hintergrund.">Hintergrund</span>')
     expect(html).toContain('<span class="fact subagent-count" title="Suche · läuft">1 Subagent</span>')
     // Umbenennen und Beenden liegen im ⋯-Menü (app-rahmen/38); ✕ nur, wenn mehr als ein Feld offen ist.

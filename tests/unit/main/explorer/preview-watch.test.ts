@@ -1,5 +1,5 @@
 import { absolutePath, type AbsolutePath, entryPath, type EntryPath } from '@src/shared/brands'
-import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,6 +80,52 @@ async function replace(from: string, to: string): Promise<void> {
 }
 
 describe('watchPreview', () => {
+  it('behält das Umbenennungsziel, wenn die Datei zwischen stat und Lesen verschwindet', async () => {
+    const source = entryPath('alt.md')
+    await writeFile(join(environment, source), 'Inhalt')
+    let renamed = false
+    let missingChecks = 0
+    const files = {
+      ...environmentFiles,
+      async stat(...args: Parameters<typeof environmentFiles.stat>) {
+        const found = await environmentFiles.stat(...args)
+        if (args[1] !== source) return found
+        if ('reason' in found) missingChecks++
+        else if (seen.length && !renamed) {
+          await replace(join(environment, source), join(environment, 'neu.md'))
+          renamed = true
+          // stat sah noch die Datei, die anschließende Rechteprüfung bereits den fehlenden Pfad.
+          return { ...found, writable: false }
+        }
+        return found
+      }
+    }
+    close = watchPreview(files, environment, source, (preview) => seen.push(preview), log, 20)
+    await vi.waitFor(() => expect(missingChecks).toBeGreaterThan(1))
+    expect(seen.slice(1)).toEqual([{ kind: 'unavailable', reason: 'missing', movedTo: 'neu.md' }])
+  })
+
+  it('erkennt genau einen umbenannten Markdown-Nachbarn anhand der Dateikennung', async () => {
+    await writeFile(join(environment, 'alt.md'), 'Inhalt')
+    await writeFile(join(environment, 'gleich.md'), 'Inhalt')
+    watch(entryPath('alt.md'))
+    await shows('Inhalt')
+    await replace(join(environment, 'alt.md'), join(environment, 'neu.md'))
+    await shows('missing')
+    expect(seen.at(-1)).toMatchObject({ movedTo: 'neu.md' })
+  })
+
+  it('bietet bei mehreren harten Verweisen kein geratenes Ziel an', async () => {
+    const old = join(environment, 'alt.md')
+    await writeFile(old, 'Original')
+    await link(old, join(environment, 'zweite.md'))
+    watch(entryPath('alt.md'))
+    await shows('Original')
+    await replace(old, join(environment, 'neue.md'))
+    await shows('missing')
+    expect(seen.at(-1)).not.toHaveProperty('movedTo')
+  })
+
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     watch(entryPath('a.txt'))

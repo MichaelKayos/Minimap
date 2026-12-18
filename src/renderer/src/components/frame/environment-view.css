@@ -1,0 +1,153 @@
+/* Unter der Titelzeile (TitleBar.vue in App.vue): Ribbon, Seitenleiste, Arbeitsbereich, Fußzeile. */
+.environment {
+  --side-width: var(--sidebar-width, 252px);
+  --left-track: var(--side-width);
+  --right-track: 0px;
+  position: relative;
+  display: grid;
+  /* Siehe `.app-view.fixed` in styles/layout.css: Nichts in der Umgebung schiebt den Rahmen. */
+  overflow: clip;
+  /* Das Ribbon (AppRibbon.vue) bringt seine Breite selbst mit: 44 px oder ausgeklappt. */
+  grid-template-columns: auto var(--left-track) minmax(0, 1fr) var(--right-track);
+  grid-template-rows: minmax(0, 1fr) 30px;
+  grid-template-areas: 'ribbon explorer workspace right' 'status status status status';
+  height: 100%;
+}
+
+.sidebar-scrim {
+  display: none;
+}
+
+.explorer,
+.right-sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* Wie die Titelzeile; die Linie unter ihr (`.app-view.lined`) und die eigene senkrechte schließen den Rahmen. */
+  background: var(--sidebar);
+}
+
+.explorer {
+  grid-area: explorer;
+  border-right: 1px solid var(--line);
+}
+
+.right-sidebar {
+  grid-area: right;
+  border-left: 1px solid var(--line);
+}
+
+.environment.right-open {
+  --right-track: var(--right-sidebar-width, 252px);
+}
+
+/*
+ * Die Scrollleisten von Explorer und Session-Baum zeigen sich erst, wenn die Maus über der Seitenleiste
+ * steht oder der Fokus in ihr ist. Unsichtbar statt weg: Der Platz bleibt, nichts verrutscht.
+ */
+.explorer {
+  scrollbar-color: transparent transparent;
+}
+
+.explorer:hover,
+.explorer:focus-within {
+  /* Wieder die Farbe der Seite (styles/tokens.css). */
+  scrollbar-color: inherit;
+}
+
+/* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
+.environment.side-closed {
+  --left-track: 0px;
+}
+
+.workspace {
+  grid-area: workspace;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* Die Linie darüber zieht `.app-view.lined` (styles/layout.css) über die ganze Breite. */
+  container-type: inline-size;
+}
+
+.content {
+  --header-height: 62px;
+  /* Rand des Rahmens (2 × 8px) und Innenabstand (2 × 12px); der Rahmen hat keine Linie. */
+  --terminal-frame-inset: 40px;
+  flex: 1;
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  /* Daraus berechnen die Terminals ihre Größe. */
+  container-type: size;
+}
+
+/* Alle Ansichten liegen übereinander. */
+.content > * {
+  grid-area: 1 / 1;
+}
+
+.workspace-sidebar-drop {
+  inset: 0;
+  z-index: 20;
+}
+
+/* `.fullscreen` ist die Wurzel von PaneTerminal.vue; sie trägt auch den Scope dieser Datei. */
+.fullscreen {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  /* Das Ribbon bleibt eingeklappt stehen (app-rahmen/68); die Seitenleiste wird zur Schublade. */
+  .environment {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'ribbon workspace' 'status status';
+  }
+
+  /* Ziehflächen kennen keinen z-index: Was über der Titelzeile liegen kann, zieht nie das Fenster. */
+  .explorer,
+  .right-sidebar,
+  .sidebar-scrim {
+    position: absolute;
+    inset: 0 0 30px;
+    z-index: 40;
+    -webkit-app-region: no-drag;
+  }
+
+  .sidebar-scrim {
+    display: block;
+    background: var(--backdrop);
+    border: 0;
+  }
+
+  .explorer,
+  .right-sidebar {
+    width: var(--drawer-width, 252px);
+    z-index: 41;
+  }
+
+  /* Schublade und Hintergrund liegen rechts vom eingeklappten Ribbon (AppRibbon.vue): Es bleibt bedienbar. */
+  .explorer,
+  .sidebar-scrim {
+    left: var(--ribbon-width);
+  }
+
+  .explorer {
+    display: none;
+    right: auto;
+  }
+
+  .right-sidebar {
+    left: auto;
+    width: var(--right-sidebar-width, 252px);
+  }
+
+  .explorer.drawer-open {
+    display: flex;
+  }
+}

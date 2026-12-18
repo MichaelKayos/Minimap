@@ -3,6 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { PtyExit } from '@src/shared/terminal'
 import StartTerminal from '@src/renderer/src/components/terminal/StartTerminal.vue'
+import { openedConnection, openTerminal, tid } from '@tests/fakes/terminal-id'
+import type { FakeApi } from '@tests/unit/fake-api'
+
+/** Wie der Kern: Das Start-Terminal der Verbindung, mit der das Fenster sich anmeldete, ist offen (terminal/77). */
+const opened = (api: FakeApi) => {
+  const connection = openedConnection(api)
+  return { connection, terminalId: openTerminal(api, connection, 5, 'start') }
+}
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was geschieht. */
 const xterm = vi.hoisted(() => ({
@@ -35,8 +43,9 @@ vi.mock('@xterm/xterm', () => ({
     open(): void {
       this.opened = true
     }
-    write(data: string): void {
+    write(data: string, done?: () => void): void {
       this.written.push(data)
+      done?.()
     }
     focus(): void {
       this.focused = true
@@ -82,7 +91,7 @@ describe('StartTerminal', () => {
     const terminal = xterm.instances[0]!
     expect(terminal.opened).toBe(true)
     expect(terminal.focused).toBe(true)
-    expect(wrapper.emitted('ready')).toEqual([[{ cols: 80, rows: 24 }]])
+    expect(wrapper.emitted('ready')).toEqual([[{ size: { cols: 80, rows: 24 }, connection: expect.any(String) }]])
     expect(wrapper.find('.start-terminal .host').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -97,38 +106,55 @@ describe('StartTerminal', () => {
     loaded()
     await flushPromises()
 
-    expect(wrapper.emitted('ready')).toEqual([[{ cols: 80, rows: 24 }]])
+    expect(wrapper.emitted('ready')).toEqual([[{ size: { cols: 80, rows: 24 }, connection: expect.any(String) }]])
     expect(xterm.instances[0]!.focused).toBe(false)
     button.remove()
     wrapper.unmount()
   })
 
-  it('zeigt nur die Ausgabe seines eigenen Aufrufs', async () => {
+  it('zeigt nur die Ausgabe seines eigenen Terminals, erst nachdem der Kern es meldet', async () => {
     const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
     await flushPromises()
-    api.emit('newSession.terminalData', { requestId: 8, data: 'fremd' })
-    api.emit('newSession.terminalData', { requestId: 7, data: 'Trust this folder?' })
+    api.emitFor('terminal.data', tid(5), { terminalId: tid(5), phase: 'live', data: 'zu früh' })
+    const { connection, terminalId } = opened(api)
+    expect(wrapper.emitted('ready')?.[0]?.[0]).toMatchObject({ connection })
+    api.emitFor('terminal.data', tid(6), { terminalId: tid(6), phase: 'live', data: 'fremd' })
+    api.emitFor('terminal.data', terminalId, { terminalId, connection, phase: 'live', data: 'Trust this folder?' })
     expect(xterm.instances[0]!.written).toEqual(['Trust this folder?'])
+    wrapper.unmount()
+  })
+
+  // terminal/78: Die Quittung gilt für jede Art; sonst hielte der Hauptprozess den Start nach `highChars` an.
+  it('bestätigt gezeichnete Ausgabe (Flusskontrolle)', async () => {
+    const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
+    await flushPromises()
+    const { connection, terminalId } = opened(api)
+    for (const data of ['x'.repeat(3_000), 'y'.repeat(3_000)])
+      api.emitFor('terminal.data', terminalId, { terminalId, connection, phase: 'live', data })
+    expect(api.terminal.ack).toHaveBeenCalledExactlyOnceWith({ terminalId, chars: 6_000, connection })
     wrapper.unmount()
   })
 
   it('schickt Eingaben und neue Größen mit seinem Aufruf', async () => {
     const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
     await flushPromises()
+    const { connection, terminalId } = opened(api)
     xterm.instances[0]!.type('1\r')
     xterm.instances[0]!.resize(100, 30)
-    expect(api.newSession.writeTerminal).toHaveBeenCalledWith({ requestId: 7, data: '1\r' })
-    expect(api.newSession.resizeTerminal).toHaveBeenCalledWith({ requestId: 7, size: { cols: 100, rows: 30 } })
+    expect(api.terminal.write).toHaveBeenCalledWith({ terminalId, connection, data: '1\r' })
+    expect(api.terminal.resize).toHaveBeenCalledWith({ terminalId, connection, size: { cols: 100, rows: 30 } })
     wrapper.unmount()
   })
 
   it('verschwindet es, schließt es den Aufruf und meldet sich ab', async () => {
     const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
     await flushPromises()
-    expect(api.listeners('newSession.terminalData')).toBe(1)
+    opened(api)
+    expect(api.listeners('terminal.data')).toBe(1)
     wrapper.unmount()
     expect(api.newSession.closeTerminal).toHaveBeenCalledWith({ requestId: 7 })
-    expect(api.listeners('newSession.terminalData')).toBe(0)
+    expect(api.listeners('terminal.opened')).toBe(0)
+    expect(api.listeners('terminal.data')).toBe(0)
     expect(xterm.instances[0]!.disposed).toBe(true)
   })
 
@@ -147,9 +173,10 @@ describe('StartTerminal', () => {
     async (language, exit: PtyExit, text) => {
       const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true, language })
       await flushPromises()
-      api.emit('newSession.terminalExit', { requestId: 8, exit })
+      const { connection, terminalId } = opened(api)
+      api.emitFor('terminal.exit', tid(6), { terminalId: tid(6), kind: 'start', exit })
       expect(xterm.instances[0]!.written).toEqual([])
-      api.emit('newSession.terminalExit', { requestId: 7, exit })
+      api.emitFor('terminal.exit', terminalId, { terminalId, kind: 'start', connection, exit })
       expect(xterm.instances[0]!.written).toEqual([text])
       wrapper.unmount()
     }
@@ -158,7 +185,8 @@ describe('StartTerminal', () => {
   it('schreibt bei einem gewöhnlichen Ende nichts', async () => {
     const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
     await flushPromises()
-    api.emit('newSession.terminalExit', { requestId: 7, exit: exited })
+    const { connection, terminalId } = opened(api)
+    api.emitFor('terminal.exit', terminalId, { terminalId, kind: 'start', connection, exit: exited })
     expect(xterm.instances[0]!.written).toEqual([])
     wrapper.unmount()
   })

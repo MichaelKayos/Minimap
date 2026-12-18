@@ -82,7 +82,7 @@ class StepFailure extends Error {
   }
 }
 
-/** Ein Schritt scheitert aus einem Grund des Datei-Ports, den die Oberfläche übersetzt (technik/164). */
+/** Ein Schritt scheitert aus einem Grund des Datei-Ports, den die Oberfläche übersetzt (reliability/09). */
 class FileFailure extends Error {
   readonly fileReason: FileReason
   constructor(fileReason: FileReason) {

@@ -3,7 +3,7 @@ import type { AbsolutePath } from '../../../shared/brands'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
-import type { SetupStatus } from '../../../shared/setup/model'
+import type { SetupStatus, SetupResult } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import type { AppFiles } from '../../host'
 import type { Settings } from '../../settings'
@@ -25,6 +25,7 @@ type FolderKey = 'setupHintDismissed' | 'setupOffered'
 
 /** Was die Routen der Einrichtung brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface SetupParts {
+  setupAllowed?: (root: string) => boolean
   files: EnvironmentFiles
   settings: Pick<Settings, 'get' | 'set'>
   appFiles: Pick<AppFiles, 'file' | 'info'>
@@ -64,6 +65,10 @@ async function publishStatus(parts: SetupParts, environmentPath: AbsolutePath): 
   }
 }
 
+function reportFailure(log: SetupParts['log'], result: Extract<SetupResult, { kind: 'failed' }>) {
+  log.error('setup.run', new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`))
+}
+
 export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const { files } = parts
   const environmentPathOf = environmentPathIn(parts.registry)
@@ -72,12 +77,16 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
     plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
     run: async ({ root, language }, sender) => {
       const environmentPath = environmentPathOf(sender)
+      if (parts.setupAllowed && !parts.setupAllowed(environmentPath))
+        return {
+          kind: 'failed' as const,
+          path: environmentPath,
+          reason: 'error' as const,
+          fileReason: 'denied' as const,
+          created: []
+        }
       const result = await runSetup(files, environmentPath, root, context(parts, language))
-      if (result.kind === 'failed')
-        parts.log.error(
-          'setup.run',
-          new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
-        )
+      if (result.kind === 'failed') reportFailure(parts.log, result)
       await publishStatus(parts, environmentPath)
       return result
     },

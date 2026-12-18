@@ -1,6 +1,6 @@
 /**
  * Ersatzteile für die Tests des Zusammenbaus unter `tests/unit/main/app/compose*.test.ts`
- * (technik/123): Hülle, Fenster, Menüs, Aufzeichnung, PTY und Plattform als Attrappen.
+ * (architecture/64): Hülle, Fenster, Menüs, Aufzeichnung, PTY und Plattform als Attrappen.
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +17,7 @@ import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
 import { fakeClaudeData } from '@tests/fakes/claude-data'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '@src/main/ports/git-files'
+import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { fakeGitCli } from '@tests/fakes/git-cli'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
@@ -26,14 +27,17 @@ import type { AppWindows, WindowParts } from '@src/main/windows/windows'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakeSystemHost } from '@tests/unit/fake-system-host'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { fakeCaptureStore } from '@tests/fakes/capture-store'
+import { fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakeTextSearch } from '@tests/fakes/text-search'
+import { fakeProcessMetrics } from '@tests/fakes/process-metrics'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
-export const started = { order: [] as string[], pages: [] as unknown[] }
+export const started = { order: [] as string[], pages: [] as unknown[], visible: true }
 /** Was die Teile vom Zusammenbau bekommen: den Bereich der Fenster und wie viele Menüs gerade angemeldet sind. */
 export const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0, windowParts: [] as WindowParts[] }
 
-/** Die Fenster: zählen nur mit; `scopeOf` hält der Test fest (technik/156). */
+/** Die Fenster: zählen nur mit; `scopeOf` hält der Test fest (architecture/84). */
 function fakeWindows(windowParts: WindowParts): AppWindows {
   const { scopeOf } = windowParts
   const step = (name: string) => vi.fn(() => void started.order.push(name))
@@ -47,6 +51,8 @@ function fakeWindows(windowParts: WindowParts): AppWindows {
     showAppMenu: vi.fn(),
     showStartWindow: step('fenster.start'),
     bringAppToFront: step('fenster.nachVorn'),
+    hasVisibleWindow: () => started.visible,
+    hidesOnClose: () => windowParts.hidesOnClose(),
     showEnvironmentWindow: vi.fn(),
     updateStartWindow: vi.fn(),
     zoomPage: vi.fn(),
@@ -95,7 +101,7 @@ function fakeDiagnostics(): Diagnostics {
   }
 }
 
-/** Der PTY-Port: Sein Ende steht in der Reihenfolge (technik/148, technik/163). */
+/** Der PTY-Port: Sein Ende steht in der Reihenfolge (architecture/81, architecture/89). */
 function fakePty(): PtyPort {
   return {
     spawn: vi.fn(),
@@ -239,14 +245,20 @@ export function parts(id: PlatformId = 'linux') {
     inboxJournal: () => async () => ({ reason: 'unavailable' }),
     watcher: fakeFileWatcher(),
     textSearch: fakeTextSearch(),
+    imageNetwork: async () => ({ reason: 'blocked' as const }),
     gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),
     setupShell: fakeSetupShell(),
+    captureStore: () => fakeCaptureStore(),
     appData: createAppData,
+    browserHost: () => fakeBrowserHost(),
+    native: { codex: () => ({ ...fakeNativeProvider(), dispose: vi.fn() }) },
     windows: fakeWindows,
     menus: fakeMenus(),
     menu: fakeMenu,
     diagnostics: fakeDiagnostics,
+    processMetrics: fakeProcessMetrics(),
+    systemProcesses: { list: async () => undefined },
     logged: vi.fn(() => ({
       agentProvider: claudeProvider(platform, fakeCli(), data),
       sessionPreferences: data,
@@ -270,6 +282,7 @@ export function useComposeFolder(): void {
     run.folder = mkdtempSync(join(tmpdir(), 'minimap-compose-'))
     started.order.length = 0
     started.pages = []
+    started.visible = true
     host.scopeOf = undefined
     host.menus = 0
     host.windowParts = []

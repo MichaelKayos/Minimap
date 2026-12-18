@@ -1,6 +1,11 @@
+import { useReadingPositionsStore } from './reading-positions'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import {
+  remember,
+  restoredReading,
+  addJump,
+  type ViewHistoryEntry,
   canBack,
   canForward,
   empty,
@@ -23,7 +28,7 @@ export interface ViewHistoryHost {
    * Zeigt die Ansicht, so wie es sie heute noch gibt. `true`: Der Wechsel ist
    * durch; `false`: Er kam nicht zustande, etwa nach „Abbrechen“ in der Rückfrage.
    */
-  show(view: View): Promise<boolean>
+  show(view: ViewHistoryEntry): Promise<boolean>
   /** Die Ansicht, die jetzt zu sehen ist. */
   current(): View | undefined
 }
@@ -35,6 +40,7 @@ export interface ViewHistoryHost {
  * beim Knopf der Seitenleiste (`drawer.ts`).
  */
 export const useViewHistoryStore = defineStore('viewHistory', () => {
+  const positions = useReadingPositionsStore()
   const history = shallowRef<History>(empty)
   const host = shallowRef<ViewHistoryHost>()
   /** Während eines Wechsels per Zurück oder Vor zählt, was dabei sichtbar wird, nicht als neue Ansicht. */
@@ -44,9 +50,20 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   const hasBack = computed(() => !!host.value && canBack(history.value, resolves))
   const hasForward = computed(() => !!host.value && canForward(history.value, resolves))
 
+  function snapshot(): History {
+    const now = history.value
+    const entry = now.entries[now.index]
+    const reading = entry && positions.capture(entry)
+    return reading ? remember(now, reading) : now
+  }
+
+  function jump(): void {
+    if (!restoring) history.value = addJump(snapshot())
+  }
+
   /** Die Umgebung zeigt eine neue Ansicht. */
   function record(view: View): void {
-    if (!restoring) history.value = push(history.value, view)
+    if (!restoring) history.value = push(snapshot(), view)
   }
 
   /** Anwenden bleibt im Verlauf, der Wechsel zu einer anderen Ansicht beginnt einen eigenen. */
@@ -59,9 +76,9 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   async function step(direction: -1 | 1): Promise<void> {
     const attached = host.value
     if (!attached || restoring) return
-    const target = go(history.value, direction, resolves)
+    const before = snapshot()
+    const target = go(before, direction, resolves)
     if (!target) return
-    const before = history.value
     const pending = { before }
     history.value = target.history
     restoring = pending
@@ -79,13 +96,23 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
       history.value = before
       return
     }
-    // Der Eintrag hält, was jetzt zu sehen ist: ohne Inhalte, die es nicht mehr gibt (app-rahmen/44).
-    const now = attached.current()
-    if (now) {
-      const settled =
-        target.view.kind === 'open' && target.view.restoreShares ? exactHistoryView(now) : historyView(now)
-      if (settled) history.value = replaceCurrent(history.value, settled)
+    settle(target.view, attached.current(), direction)
+  }
+
+  /** Behalte nur die tatsächlich wiederhergestellten Inhalte und ihre Lesestelle (app-rahmen/44). */
+  function settle(target: ViewHistoryEntry, now: View | undefined, direction: -1 | 1): void {
+    if (!now) return
+    const settled = target.kind === 'open' && target.restoreShares ? exactHistoryView(now) : historyView(now)
+    if (!settled) return
+    const reading = restoredReading(history.value, settled, direction)
+    const entry: ViewHistoryEntry = settled
+    if (reading && (entry.kind === 'open' || entry.kind === 'detail')) {
+      positions.restore(reading)
+      const positioned: ViewHistoryEntry = { ...entry, reading }
+      history.value = replaceCurrent(history.value, positioned)
+      return
     }
+    history.value = replaceCurrent(history.value, entry)
   }
 
   /** Ein Schritt zurück. */
@@ -106,5 +133,5 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     }
   }
 
-  return { hasBack, hasForward, record, recordWorkspace, back, forward, attach }
+  return { hasBack, hasForward, jump, record, recordWorkspace, back, forward, attach }
 })

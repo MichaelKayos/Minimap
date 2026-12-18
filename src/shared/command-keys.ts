@@ -1,5 +1,5 @@
 /**
- * Tasten der Befehle (technik/140): die Schreibweise als Accelerator von
+ * Tasten der Befehle (user-interface/05): die Schreibweise als Accelerator von
  * Electron, `Mod` ist Cmd unter macOS und Strg sonst, ihr Abgleich mit einem
  * Tastatur-Ereignis und ihre Schreibweise für Menü, Tooltip und
  * `aria-keyshortcuts`. Das Register selbst steht in `commands.ts`.
@@ -61,7 +61,14 @@ export function matchesKeys(event: KeyPress, keys: KeySpec, host: PlatformId): b
   return character ? event.key.toLowerCase() === key.toLowerCase() : event.key === (EVENT_KEYS[key] ?? key)
 }
 
-const LABEL_WORDS: Record<string, string> = { Control: 'Ctrl', Command: 'Cmd', Left: '←', Right: '→' }
+const LABEL_WORDS: Record<string, string> = {
+  Control: 'Ctrl',
+  Command: 'Cmd',
+  Left: '←',
+  Right: '→',
+  Up: '↑',
+  Down: '↓'
+}
 const ARIA_WORDS: Record<string, string> = {
   Command: 'Meta',
   Left: 'ArrowLeft',

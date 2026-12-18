@@ -46,11 +46,6 @@ label {
 label + label {
   border-top: 1px solid var(--line);
 }
-input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-}
 label:has(input:disabled) {
   color: var(--muted);
 }

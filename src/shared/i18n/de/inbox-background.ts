@@ -6,9 +6,7 @@ export const inboxBackground = {
   unavailable: 'Systemstatus oder Freigabe nicht verfügbar. Einstellung prüfen.',
   status: (roots: number, running: number, paused: number) =>
     'Minimap · Inbox · ' + roots + ' aktiv · ' + running + ' in Arbeit · ' + paused + ' pausiert',
-  open: 'Minimap öffnen',
   stop: 'Alle Inboxen anhalten …',
-  quit: 'Minimap beenden',
   confirm: 'Alle Inboxen anhalten und laufende Aufträge stoppen?',
   cancel: 'Abbrechen',
   emergency: 'Notstopp',

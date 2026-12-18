@@ -5,14 +5,24 @@
  * Name, Beschreibung und Ereignisse gibt SessionTree.vue an das `<li>` weiter;
  * hier nur, was die Zeile selbst ausmacht. Ein Klick auf den Titel eines
  * Tickets öffnet das Ticket statt die Zeile auf- oder zuzuklappen.
+ *
+ * Ohne Gruppierung (app-rahmen/73) steht eine Session oben ohne leere Pfeilspalte auf der
+ * Linie bei 16 px, und hinter ihrem Titel leise „Feature › Ticketnummer“, nur wenn es ganz
+ * in die Zeile passt (`useHintFit`).
  */
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
+import { useHintFit } from '../../composables/use-hint-fit'
 import { useMessages } from '../../composables/use-i18n'
+import { placeWord } from '../../sessions/session-tree-labels'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { collapsedSessionActivity } from '../../sessions/tree-activity'
-import { statusClass } from '../../sessions/status'
+import { statusClass, sessionStatusWord } from '../../sessions/status'
+import { providerOf } from '../../sessions/session-identity'
 import AppIcon from '../ui/AppIcon.vue'
+import ProviderBadge from './ProviderBadge.vue'
+import SessionTreeChevron from './SessionTreeChevron.vue'
+import SessionTreeLabel from './SessionTreeLabel.vue'
 
 const props = defineProps<{
   row: TreeRow<Session>
@@ -47,6 +57,18 @@ const KIND_CLASS = {
 } as const satisfies Record<TreeNode['kind'], string>
 
 const node = computed(() => props.row.node)
+const providerId = computed(() => {
+  const row = node.value
+  const agent = row.kind === 'shell' ? row.shell.agent : undefined
+  const item = row.kind === 'session' ? row.session : agent ? { providerId: agent } : undefined
+  return item ? providerOf(item) : undefined
+})
+const statusWord = computed(() => {
+  const row = node.value
+  if (row.kind === 'session') return sessionStatusWord(row.session.status) || t.value.providerSettings.unknown
+  if (row.kind !== 'shell' || !providerId.value) return ''
+  return row.shell.ended ? t.value.environment.shell.ended : t.value.environment.shell.agentOpen
+})
 /** Eine beendete Session oder Shell: Titel und Punkt treten zurück. */
 const ended = computed(
   () =>
@@ -62,7 +84,11 @@ const kindClass = computed(() => [
 const tabindex = computed(() => (props.active ? 0 : -1))
 const ariaCurrent = computed(() => (props.current ? 'true' : undefined))
 const ariaBusy = computed(() => (props.busy ? 'true' : undefined))
-const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
+/** Der Pfeil zeigt auf- oder zugeklappt; eine Zeile ohne Kinder hat keinen. */
+const chevronPath = computed(() => {
+  if (props.row.expanded === undefined) return undefined
+  return props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'
+})
 /**
  * Sessions zeigen immer ihren Punkt, Shells keinen. Eine Überschrift zeigt ihn nur eingeklappt,
  * wenn darunter eine Session nicht beendet ist: *braucht dich* vor *läuft* vor *frei*. Aufgeklappt
@@ -86,18 +112,28 @@ const entryTitle = computed(() =>
   node.value.kind === 'session' || node.value.kind === 'shell' ? node.value.title : undefined
 )
 
-/** Leise hinter dem Titel einer Session oder Shell: „im Feld“ oder „Worktree entfernt“ (Q18), oder beides. */
+/**
+ * Leise hinter dem Titel einer Session oder Shell: „im Feld“, „Worktree entfernt“ (Q18)
+ * und „automatisch“ (always-on-agents/06, Q17), was davon zutrifft.
+ */
 const sessionSuffix = computed(() => {
   const shown = node.value
-  const removed = shown.kind === 'session' && shown.session.worktreeRemoved ? t.value.environment.worktree.removed : ''
-  return [props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
+  const session = shown.kind === 'session' ? shown.session : undefined
+  const removed = session?.worktreeRemoved ? t.value.environment.worktree.removed : ''
+  const automatic = session?.automatic ? t.value.status.originAutomatic : ''
+  const agent = session?.kind === 'native' ? t.value.sessionDialogs.newSession.native.native : ''
+  return [agent, props.inField ? t.value.sidebar.inField : '', removed, automatic].filter(Boolean).join(' · ')
 })
 
-function ticketClicked(event: MouseEvent): void {
-  if (node.value.kind !== 'ticket') return
-  event.stopPropagation()
-  emit('open-ticket', node.value.ticket.path)
-}
+/** Ohne Gruppierung: wo die Session gruppiert hinge („Feature › 12“). */
+const whereText = computed(() => (node.value.kind === 'session' ? placeWord(node.value.where, t.value) : ''))
+/** Eine Session ohne Zeile darüber braucht keine Pfeilspalte; das gibt es nur ohne Gruppierung. */
+const chevronColumn = computed(() => !(node.value.kind === 'session' && props.row.depth === 0))
+useHintFit(useTemplateRef<HTMLElement>('title'), useTemplateRef<HTMLElement>('where'), () => [
+  whereText.value,
+  sessionSuffix.value,
+  entryTitle.value
+])
 </script>
 
 <template>
@@ -115,25 +151,18 @@ function ticketClicked(event: MouseEvent): void {
     :aria-busy="ariaBusy"
     :style="{ '--depth': row.depth }"
   >
-    <span class="chevron" aria-hidden="true">
-      <svg v-if="row.expanded !== undefined" class="icon" viewBox="0 0 20 20">
-        <path :d="chevronPath" />
-      </svg>
-    </span>
+    <SessionTreeChevron v-if="chevronColumn" :path="chevronPath" />
     <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon small" />
-    <span class="title">
+    <ProviderBadge v-if="providerId" :provider-id="providerId" compact />
+    <span ref="title" class="title">
       <template v-if="entryTitle !== undefined"
-        >{{ entryTitle }}<span v-if="sessionSuffix" class="in-field-label"> · {{ sessionSuffix }}</span></template
+        >{{ entryTitle }}<span v-if="whereText" ref="where" class="in-field-label where-hint"> · {{ whereText }}</span
+        ><span v-if="sessionSuffix" class="in-field-label"> · {{ sessionSuffix }}</span></template
       >
-      <template v-else-if="node.kind === 'ticket'">
-        <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
-        <span class="number">{{ node.ticket.number }}</span>
-        {{ ' ' }}<span class="ticket-title" @click="ticketClicked">{{ node.ticket.title }}</span>
-      </template>
-      <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
-      <template v-else>{{ node.title }}</template>
+      <SessionTreeLabel v-else :node="node" @open-ticket="emit('open-ticket', $event)" />
     </span>
     <span v-if="busy" class="busy-label"><span class="spinner small" aria-hidden="true"></span>{{ busy }}</span>
+    <span v-else-if="statusWord" class="row-status">{{ statusWord }}</span>
     <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
     <button
       v-if="node.kind === 'terminals'"
@@ -154,6 +183,12 @@ function ticketClicked(event: MouseEvent): void {
   height: 30px;
   margin-bottom: 1px;
 }
+.row-status {
+  font-size: var(--text-s);
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
 
 .row.kind-terminals {
   padding-inline-end: var(--sidebar-action-inset);
@@ -166,25 +201,6 @@ function ticketClicked(event: MouseEvent): void {
 
 .add-terminal:hover:not(:disabled) {
   background: transparent;
-}
-
-.chevron {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 12px;
-  color: var(--hidden);
-}
-
-.chevron .icon {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .title {
@@ -202,18 +218,6 @@ function ticketClicked(event: MouseEvent): void {
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.number {
-  color: var(--hidden);
-  font-family: var(--mono);
-  font-weight: 400;
-}
-
-.ticket-title:hover {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .kind-fold {

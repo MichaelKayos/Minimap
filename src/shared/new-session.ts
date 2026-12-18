@@ -1,4 +1,6 @@
 /** Was der Dialog „Neue Session“ zur Wahl stellt und was er zurückgibt. */
+import * as v from 'valibot'
+import { efforts, type AgentProviderId, type GeminiMode } from './agent-provider'
 import type { WorktreeUnavailable } from './git/new-worktree'
 
 /**
@@ -18,7 +20,15 @@ export type Model = keyof typeof modelAliases
 /** In der Reihenfolge des Dialogs. */
 export const models = Object.keys(modelAliases) as readonly Model[]
 
-export const efforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+/** Erlaubt sowohl Claude-Aliase als auch vollständige Modell-IDs mit Bindestrich (z. B. Gemini). */
+export const sessionModelSchema = v.union([
+  v.picklist(models),
+  v.pipe(v.string(), v.nonEmpty(), v.maxLength(120), v.regex(/^[a-zA-Z0-9]+-[a-zA-Z0-9._-]+$/))
+])
+
+export type SessionModel = string
+
+export { efforts }
 
 /** In der Reihenfolge des Dialogs: `bypassPermissions` steht unten. */
 export const permissionModes = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'] as const
@@ -33,9 +43,11 @@ export type PermissionMode = (typeof permissionModes)[number]
 export interface NewSessionChoices {
   /** Startordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */
   folder: string
-  model?: Model | undefined
+  providerId?: AgentProviderId | undefined
+  model?: SessionModel | undefined
   effort?: Effort | undefined
   permissionMode?: PermissionMode | undefined
+  mode?: GeminiMode | undefined
 }
 
 /**
@@ -53,6 +65,8 @@ export type WorktreeRequest =
       ticket?: string | undefined
       feature?: string | undefined
       short: string
+      /** Nur nach expliziter Vorschau für einen Chat. Keine automatische Umbenennung. */
+      expected?: { branch: string; path: string }
       /** Der Aufbau zeigt „Worktree wird vorbereitet“ (aus `WorktreeForm.prepares`, worktree-management/06). */
       prepares?: boolean | undefined
     }
@@ -69,9 +83,13 @@ export type WorktreeRequest =
 
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
 export interface NewSessionRequest extends NewSessionChoices {
+  /** Automatisch gesetzte Startoptionen gelten nur für diese eine Übergabe. */
+  remember?: false | undefined
   name: string
   prompt: string
   worktree?: WorktreeRequest | undefined
+  /** Das Studio startet die Session für einen Prototyp: Sie bekommt das Werkzeug `report_result` (design-studio/24). */
+  studio?: true | undefined
 }
 
 /**

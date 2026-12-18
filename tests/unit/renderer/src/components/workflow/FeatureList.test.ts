@@ -145,7 +145,8 @@ describe('FeatureList', () => {
 
   it('„Neues Epic“, „Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
     const { wrapper } = await mountList()
-    const buttons = wrapper.findAll('.actions button')
+    expect(wrapper.get('[data-ideate-backlog]').text()).toBe('Idee ausarbeiten')
+    const buttons = wrapper.findAll('.actions button:not([data-ideate-backlog])')
     expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
     await buttons[0]!.trigger('click')
     expect(useWorkflowDialogsStore().current?.kind === 'config').toBe(true)

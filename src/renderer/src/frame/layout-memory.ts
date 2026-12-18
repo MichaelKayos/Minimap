@@ -29,9 +29,18 @@ import {
 /** Wie ein Inhalt heute aufgeht; `undefined`: Es gibt ihn nicht mehr, sein Feld fällt weg. */
 export type Resolve = (content: Content) => Content | undefined
 
-/** Was gemerkt wird: alles außer leeren Feldern, Worktree-Kopien und Dateien eines Worktrees (keine Datei der Umgebung). */
+/**
+ * Was gemerkt wird: alles außer leeren Feldern, Worktree-Kopien, Dateien eines
+ * Worktrees (keine Datei der Umgebung) und Diffs (git/06, worktree-management/30).
+ */
 export const storable = (content: Content | undefined): content is StoredContent =>
-  content !== undefined && content.kind !== 'ticketCopy' && content.kind !== 'worktreeFile'
+  content !== undefined &&
+  content.kind !== 'ticketCopy' &&
+  content.kind !== 'worktreeFile' &&
+  content.kind !== 'gitDiff' &&
+  content.kind !== 'worktreeDiff' &&
+  content.kind !== 'gitRemoteBranches' &&
+  content.kind !== 'workflowRun'
 
 function storeNode(node: LayoutNode, geometry: boolean): StoredNode {
   if (node.kind === 'pane') {
@@ -175,7 +184,8 @@ export function resolveWith(
   return (content) => {
     if (content.kind === 'file') return missing.has(content.path) ? undefined : content
     if (content.kind === 'shell') return shells.has(content.shell) ? content : undefined
-    if (content.kind === 'ticketCopy' || content.kind === 'worktreeFile') return content
+    // Was nie gemerkt wird, kommt nur aus der laufenden Anordnung und geht auf, wie es ist.
+    if (!storable(content)) return content
     const session = sessionByAnyId([...sessions], content.id)
     if (!session) return keepUnknown ? content : undefined
     if (session.archived) return undefined

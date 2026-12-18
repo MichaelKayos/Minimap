@@ -2,32 +2,28 @@
 /**
  * Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo,
  * der Git-Branch; mit nutzbarem Git daneben der Zustand des Checkouts (app-rahmen/48).
+ * Branch und Zustand sind zusammen ein Knopf, der die Git-Leiste öffnet und schließt (git/06).
  */
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { checkoutParts } from '../../frame/checkout-parts'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
+import { useGitBarStore } from '../../stores/git-bar'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
-import { useViewStore } from '../../stores/view'
-import { useWorkspaceLibraryStore } from '../../stores/workspace-library'
 import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ path: string }>()
 
 const t = useMessages()
-const library = useWorkspaceLibraryStore()
-const view = useViewStore()
-const activeName = computed(() => {
-  if (!view.arrangement) return undefined
-  return library.activeName ?? t.value.workspace.current
-})
 const delivery = useInboxDelivery()
 /** Der Git-Branch der Umgebung; den Beobachter teilt sie mit dem Umschalter der Titelzeile. */
 const store = useGitBranchStore()
 const { branch: gitBranch } = storeToRefs(store)
 const checkoutStore = useGitCheckoutStore()
+const gitBar = useGitBarStore()
 const { checkout } = storeToRefs(checkoutStore)
 const parts = computed(() =>
   gitBranch.value && checkout.value ? checkoutParts(checkout.value, t.value.environment.view.checkout) : []
@@ -48,20 +44,29 @@ onBeforeUnmount(() => {
 <template>
   <footer class="statusbar">
     <AppIcon name="folder" /> <span :title="path">{{ path }}</span>
-    <span class="workspace-context" :title="activeName">{{ activeName }}</span>
-    <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
-      <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
-    </span>
-    <span v-if="parts.length" class="checkout">
-      <span
-        v-for="part in parts"
-        :key="part.kind"
-        :data-kind="part.kind"
-        :title="part.title"
-        :aria-label="part.title"
-        >{{ part.text }}</span
-      >
-    </span>
+    <button
+      v-if="gitBranch"
+      type="button"
+      class="git-toggle"
+      :aria-expanded="gitBar.open"
+      aria-controls="environment-right-sidebar"
+      :title="shortcut.titled(t.gitBar.toggle, 'git-bar-toggle')"
+      @click="gitBar.toggle()"
+    >
+      <span class="branch" :title="t.environment.view.branch(gitBranch)">
+        <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
+      </span>
+      <span v-if="parts.length" class="checkout">
+        <span
+          v-for="part in parts"
+          :key="part.kind"
+          :data-kind="part.kind"
+          :title="part.title"
+          :aria-label="part.title"
+          >{{ part.text }}</span
+        >
+      </span>
+    </button>
     <span v-if="delivery.snapshot.settings.paused" class="inbox-paused">{{ t.inbox.delivery.settings.paused }}</span>
   </footer>
 </template>
@@ -86,10 +91,41 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
-.workspace-context {
-  min-width: 0;
-  max-width: 35%;
+.statusbar > .git-toggle {
   margin-inline-start: auto;
+}
+
+/* Branch und Zustand als ein Knopf (git/06): ruhig wie Text, beim Überfahren und offen hinterlegt. */
+.git-toggle {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 60%;
+  height: 24px;
+  margin-left: 10px;
+  padding: 0 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.git-toggle:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.git-toggle[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+.git-toggle:focus-visible {
+  outline-offset: -2px;
 }
 
 .statusbar .branch {
@@ -98,8 +134,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 40%;
-  margin-left: 10px;
 }
 
 .statusbar .branch span {

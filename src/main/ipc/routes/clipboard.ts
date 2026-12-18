@@ -16,18 +16,21 @@ export function routeClipboard(
   /** Lesen und schreiben darf nur das Fenster, das gerade den Fokus hat (A12, Nachlauf 01). */
   const hasFocus = (sender: Pick<Page, 'id'>): boolean => registry.focusedPage()?.id === sender.id
 
+  async function write(sender: Page, save: () => Promise<void>) {
+    if (!hasFocus(sender)) return { ok: false }
+    try {
+      await save()
+      return { ok: true }
+    } catch (error) {
+      log.error('In die Zwischenablage schreiben', error)
+      return { ok: false }
+    }
+  }
+
   return router.area(clipboard, {
     readText: (_input, sender) => (hasFocus(sender) ? clipboardHost.readText() : ''),
     readPaste: (_input, sender) => (hasFocus(sender) ? clipboardHost.readPaste() : { kind: 'nothing' as const }),
-    writeText: async (text, sender) => {
-      if (!hasFocus(sender)) return { ok: false }
-      try {
-        await clipboardHost.writeText(text)
-        return { ok: true }
-      } catch (error) {
-        log.error('In die Zwischenablage schreiben', error)
-        return { ok: false }
-      }
-    }
+    writeText: (text, sender) => write(sender, () => clipboardHost.writeText(text)),
+    writeImage: (png, sender) => write(sender, () => clipboardHost.writeImage(png))
   })
 }

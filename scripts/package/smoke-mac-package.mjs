@@ -1,4 +1,4 @@
-// Startet nur das gebaute Bündel und installiert nichts (technik/45).
+// Startet nur das gebaute Bündel und installiert nichts (infrastructure/11).
 // node scripts/package/smoke-mac-package.mjs [--break-terminal] [Pfad zu Minimap.app]
 // --break-terminal lässt das nachgebaute claude attach sofort scheitern.
 import { join, resolve } from 'node:path'

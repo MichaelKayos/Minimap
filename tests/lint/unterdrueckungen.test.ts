@@ -1,12 +1,12 @@
-// Die Liste der Unterdrückungen darf nur kürzer werden (codebase-quality/66, 74), und
-// Tests liegen unter tests/unit, nicht neben dem Quelltext (technik/92).
+// Die Liste der Unterdrückungen darf nur kürzer werden (quality/29, quality/33), und
+// Tests liegen unter tests/unit, nicht neben dem Quelltext (testing/18).
 import { readdirSync, readFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Deckel der Liste in eslint-suppressions.json, Stand technik/169: 6 Dateien mit zusammen
- * 7 Unterdrückungen (Gründe je Datei im Ticket technik/169). Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden
+ * Die Deckel der Liste in eslint-suppressions.json, Stand architecture/93: 6 Dateien mit zusammen
+ * 7 Unterdrückungen (Gründe je Datei im Ticket architecture/93). Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden
  * Verstoß auf: Ohne Deckel wüchse sie unbemerkt. Wer Verstöße behebt, senkt die Zahlen hier mit.
  * Eine neue Datei kommt nicht hinzu: Der Verstoß wird behoben, nicht aufgenommen. Gezählt wird, nicht
  * nach Namen gesucht, damit ein Umzug einer Datei den Test nicht bricht.

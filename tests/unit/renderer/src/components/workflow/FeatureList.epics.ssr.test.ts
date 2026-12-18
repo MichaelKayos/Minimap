@@ -240,11 +240,11 @@ describe('FeatureList mit Epics: Suche', () => {
 })
 
 describe('FeatureList mit Epics: geöffnetes Epic', () => {
-  it('zeigt den Kopf wie im Board: Weg zurück, Titel, „Epic · id · n Features“, Beschreibung, Stand', async () => {
+  it('zeigt den Kopf wie im Board: Titel, „Epic · id · n Features“, Beschreibung, Stand, ohne Weg zurück (app-rahmen/66)', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions, epicId: 'welt' })
-    expect(html).toContain('class="page features epic-page has-back"')
-    expect(html).toMatch(/<button[^>]*class="button quiet back back-link"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
+    expect(html).toContain('class="page features epic-page"')
+    expect(html).not.toContain('back-link')
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
     expect(html).toMatch(
       /<span>Epic<\/span><span aria-hidden="true">·<\/span><code>welt<\/code><span aria-hidden="true">·<\/span><span>5 Features<\/span>/

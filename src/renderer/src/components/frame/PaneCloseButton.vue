@@ -26,7 +26,7 @@ function click(): void {
   <button
     v-if="locked || showClose"
     type="button"
-    class="button"
+    class="button quiet square"
     :class="locked ? 'unlock-pane' : 'close-pane'"
     data-closes-pane
     :title="label"

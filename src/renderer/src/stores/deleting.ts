@@ -30,7 +30,7 @@ interface DeleteRun {
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
-/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (technik/164). */
+/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (reliability/09). */
 function failureText({ reason, leftAs }: Extract<DeleteOutcome, { result: 'failed' }>): string {
   const text = m().failures.file
   const problem = fileReasonText(reason, text)

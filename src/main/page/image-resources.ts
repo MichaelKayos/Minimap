@@ -1,5 +1,5 @@
 /**
- * Bildadressen gehören dem Fenster-Bereich, der sie ausgestellt hat (technik/87).
+ * Bildadressen gehören dem Fenster-Bereich, der sie ausgestellt hat (architecture/48).
  * Wie bei der HTML-Vorschau bekommt das Schema nur die Adresse. Sie enthält
  * weder einen Pfad noch einen Ordner, nur 32 zufällige Bytes. Gemerkt wird das
  * Ziel, die Bilddaten liest erst der Abruf über den Datei-Port.

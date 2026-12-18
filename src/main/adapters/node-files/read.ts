@@ -1,5 +1,5 @@
 /**
- * Dateien der Umgebung lesen (technik/71), mit `node:fs`. Die Pfade sind schon
+ * Dateien der Umgebung lesen (architecture/37), mit `node:fs`. Die Pfade sind schon
  * aufgelöst und geprüft (`resolve.ts`).
  */
 import { constants } from 'node:fs'
@@ -98,7 +98,7 @@ export function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSym
 const PARALLEL_LINKS = 32
 
 /**
- * So lange nach einer Änderung gilt der Stempel einer Datei nicht (technik/54).
+ * So lange nach einer Änderung gilt der Stempel einer Datei nicht (architecture/22).
  * Die Zeitstempel der Dateisysteme sind grob: ext4 und APFS zählen Nanosekunden,
  * aber der Kern setzt sie nach einem Takt von einigen Millisekunden; NTFS rechnet
  * in 100 ns, ändert die Zeit einer offenen Datei aber erst beim Schließen; HFS+

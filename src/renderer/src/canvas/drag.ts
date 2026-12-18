@@ -2,8 +2,7 @@
  * Ziehen: Vue Flow bewegt nur die gezogenen Knoten. Was beim Start in einer gezogenen Gruppe lag, wandert mit.
  * Ereignisse hinein, was zu tun ist heraus; rein, ohne Oberfläche.
  */
-import type { CanvasDoc } from '../../../shared/canvas/model'
-import { dragDelta, dragSet } from './interaction'
+import { dragDelta } from './interaction'
 
 interface Dragged {
   id: string
@@ -24,23 +23,24 @@ interface Drag {
 }
 
 interface DragSession {
-  /** `false`, wenn nichts zu ziehen ist (kein Dokument, nicht bearbeitbar, kein Knoten). */
-  start(doc: CanvasDoc | undefined, event: DragEvent, editable: boolean): { primary: string } | undefined
+  /** `undefined`, wenn nichts zu ziehen ist (kein Dokument, nicht bearbeitbar, kein Knoten). */
+  start(nodes: Dragged[] | undefined, event: DragEvent, editable: boolean): { primary: string } | undefined
   /** Die Mitgenommenen (nicht die von Vue Flow selbst bewegten) mit ihrer neuen Stelle. */
   move(event: DragEvent): { id: string; position: { x: number; y: number } }[]
   /** Das Ende: wohin verschoben wurde, `undefined` ohne Sitzung. `delta` ist `undefined`, wenn nichts bewegt wurde. */
   stop(event: DragEvent): { ids: string[]; delta: { dx: number; dy: number } | undefined } | undefined
 }
 
-export function createDragSession(): DragSession {
+export function createDragSession(expand: (ids: string[]) => string[] = (ids) => ids): DragSession {
   let drag: Drag | undefined
   return {
-    start(doc, event, editable) {
+    start(nodes, event, editable) {
       const primary = (event.node ?? event.nodes[0])?.id
-      if (!doc || !editable || primary === undefined) return undefined
+      if (!nodes || !editable || primary === undefined) return undefined
       const dragged = event.nodes.map((n) => n.id)
-      const ids = dragSet(doc, dragged)
-      const origin = new Map(doc.nodes.filter((n) => ids.includes(n.id)).map((n) => [n.id, { x: n.x, y: n.y }]))
+      const ids = expand(dragged)
+      const origin = new Map(nodes.filter((n) => ids.includes(n.id)).map((n) => [n.id, { ...n.position }]))
+      if (!origin.has(primary)) return undefined
       drag = { primary, ids, dragged: new Set(dragged), origin }
       return { primary }
     },

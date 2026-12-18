@@ -24,7 +24,10 @@ import { removeWorktree } from './worktree-remove'
 type DeleteBranchResult = { ok: true } | { ok: false; reason: DeleteBranchReason; gitMessage?: string }
 
 /** Was das Entfernen außer Git braucht: die Reservierung des Ordners gegen Shell-Starts (`worktree-use.ts`). */
-type RemovalSources = CleanUpSources & { reserveCleanup(path: string): Disposable | undefined }
+type RemovalSources = CleanUpSources & {
+  previousWriter?: ((path: string) => Promise<boolean>) | undefined
+  reserveCleanup(path: string): Disposable | undefined
+}
 
 /** Wie ein Entfernen ausging; `uncertain`: Git endete ohne Ergebnis. `pending`: der Plan für den Branch. */
 type Outcome = { ok: true } | { ok: false; reason: string; uncertain?: true; pending?: BranchPlan }
@@ -56,8 +59,9 @@ export function createWorktreeRemoval(
     work: () => Promise<R>
   ): Promise<R | { ok: false; reason: B }> {
     // Nach einem Zeitlimit gilt die gemerkte Reservierung weiter (etwa beim zweiten Verwerfen).
-    const reservation =
-      timedOut.take(environmentPath, path) ?? sources.reserveCleanup((await sources.files.realPath(path)) ?? path)
+    const real = await sources.files.realPath(path)
+    if (real && (await sources.previousWriter?.(real))) return { ok: false, reason: busy }
+    const reservation = timedOut.take(environmentPath, path) ?? sources.reserveCleanup(real ?? path)
     if (!reservation) return { ok: false, reason: busy }
     let held = false
     try {

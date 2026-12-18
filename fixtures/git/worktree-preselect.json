@@ -1,5 +1,5 @@
 {
-  "comment": "Vorauswahl und Rückfrage beim Start (worktree-management/05, Spec Q2, Q9, Q12): welcher Worktree an einem Einstieg vorausgewählt ist und welche laufende Session im gewählten Worktree die Rückfrage auslöst. `expected` der Vorauswahl: `none`, `new` oder der Pfad; der Rückfrage: die ID der Session oder `null`.",
+  "comment": "Vorauswahl beim Start (worktree-management/05, Spec Q2, Q9): welcher Worktree an einem Einstieg vorausgewählt ist. `among`: der Worktree eines Tickets für Autopilot und Warteschlange nach derselben Regel (Q48: vorhandener Ordner zuerst, dann der neueste nach `since`, dann nach Name). `expected` der Vorauswahl: `none`, `new` oder der Pfad; von `among`: der Pfad oder `null`.",
   "preselect": [
     {
       "name": "Ticket mit eigenem Worktree: seiner",
@@ -116,6 +116,41 @@
       "expected": "/r.worktrees/board-12-2"
     },
     {
+      "name": "mehrere zum Ticket, gleich alt: nach Name, nicht nach Reihenfolge der Liste (Q48)",
+      "subject": { "ticket": { "feature": "board", "number": "12" } },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12-b", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 3 },
+        { "path": "/r.worktrees/board-12-a", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 3 }
+      ],
+      "preferNew": false,
+      "available": true,
+      "expected": "/r.worktrees/board-12-a"
+    },
+    {
+      "name": "der neueste zum Ticket fehlt: der ältere mit Ordner (Q48)",
+      "subject": { "ticket": { "feature": "board", "number": "12" }, "feature": "board" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12-2", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "missing" }, "since": 5 },
+        { "path": "/r.worktrees/board-12", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 1 },
+        { "path": "/r.worktrees/board", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 9 }
+      ],
+      "preferNew": false,
+      "available": true,
+      "expected": "/r.worktrees/board-12"
+    },
+    {
+      "name": "mehrere zum Feature, gleich alt: nach Name (Q48)",
+      "subject": { "feature": "board" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-b", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 2 },
+        { "path": "/r.worktrees/board-a", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 2 },
+        { "path": "/r.worktrees/board-alt", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 1 }
+      ],
+      "preferNew": false,
+      "available": true,
+      "expected": "/r.worktrees/board-a"
+    },
+    {
       "name": "Feature aus dem Branch (Slug) und aus dem Gedächtnis (Ordnername) sind dasselbe",
       "subject": { "ticket": { "feature": "Mein Board", "number": "7" }, "feature": "Mein Board" },
       "worktrees": [
@@ -146,48 +181,48 @@
       "expected": "none"
     }
   ],
-  "busy": [
+  "among": [
     {
-      "name": "eine laufende Session im Worktree: fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": false }
+      "name": "mehrere zum Ticket: der neueste, auch wenn ein älterer im Namen vorn steht",
+      "ticket": { "feature": "board", "number": "12" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12-a", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 1 },
+        { "path": "/r.worktrees/board-12-b", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 5 }
       ],
-      "expected": "a"
+      "expected": "/r.worktrees/board-12-b"
     },
     {
-      "name": "die dringendste zuerst",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": false },
-        { "id": "b", "worktree": "/r.worktrees/board-12", "status": "needs-you", "location": "terminal", "archived": false }
+      "name": "ein vorhandener Ordner vor einem fehlenden, auch wenn der fehlende neuer ist",
+      "ticket": { "feature": "board", "number": "12" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12-b", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "missing" }, "since": 5 },
+        { "path": "/r.worktrees/board-12-a", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": null, "since": 1 }
       ],
-      "expected": "b"
+      "expected": "/r.worktrees/board-12-a"
     },
     {
-      "name": "frei im Hintergrund zählt: der Prozess lebt",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "free", "location": "background", "archived": false }
+      "name": "gleich alt: nach Name",
+      "ticket": { "feature": "board", "number": "12" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12-b", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 2 },
+        { "path": "/r.worktrees/board-12-a", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "clean" }, "since": 2 }
       ],
-      "expected": "a"
+      "expected": "/r.worktrees/board-12-a"
     },
     {
-      "name": "beendet, ohne Ort oder archiviert: nicht fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "ended", "location": "nowhere", "archived": false },
-        { "id": "b", "worktree": "/r.worktrees/board-12", "status": "free", "location": "nowhere", "archived": false },
-        { "id": "c", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": true }
+      "name": "nur einer mit fehlendem Ordner: er (die Warteschlange hält das Ticket mit worktree-missing)",
+      "ticket": { "feature": "board", "number": "12" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-12", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "missing" }, "since": 2 },
+        { "path": "/r.worktrees/board", "owner": { "kind": "feature", "feature": "board" }, "state": { "kind": "clean" }, "since": 3 }
       ],
-      "expected": null
+      "expected": "/r.worktrees/board-12"
     },
     {
-      "name": "eine Session in einem anderen Worktree oder im Hauptordner: nicht fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board", "status": "running", "location": "app", "archived": false },
-        { "id": "b", "status": "running", "location": "app", "archived": false }
+      "name": "keiner des Tickets: keiner",
+      "ticket": { "feature": "board", "number": "12" },
+      "worktrees": [
+        { "path": "/r.worktrees/board-13", "owner": { "kind": "ticket", "feature": "board", "number": "13" }, "state": { "kind": "clean" }, "since": 2 }
       ],
       "expected": null
     }

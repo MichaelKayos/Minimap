@@ -111,6 +111,20 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       'worktree-zusammenfuehren': {
         name: 'Merge worktree',
         description: 'Bring in the base, resolve conflicts, check, then merge or open a PR.'
+      },
+      clickdummy: {
+        name: 'Clickdummy',
+        description: 'Build a clickable HTML prototype in the style of the app under .scratch/.'
+      },
+      'automatisch-umsetzen': {
+        name: 'Implement automatically',
+        description:
+          'Implement a ticket in its worktree without questions, run the checks, then move it to the review column.'
+      },
+      'bug-automatisch-beheben': {
+        name: 'Fix bug automatically',
+        description:
+          'Reproduce a bug in its worktree with a failing test, fix it, run the checks, then move it to the review column.'
       }
     },
     picker: {
@@ -201,7 +215,10 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
         'feature-session': 'Session in feature',
         'epic-session': 'Session in epic',
         session: 'Session without a feature',
-        worktree: 'Merge worktree'
+        worktree: 'Merge worktree',
+        prototype: 'Create prototype',
+        'auto-ticket': 'Autopilot: ticket',
+        'auto-bug-ticket': 'Autopilot: bug ticket'
       },
       offer: (entry) => `Offer at "${entry}"`,
       standard: 'Default',
@@ -219,6 +236,10 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       storage: 'Stored',
       storageRepo: 'In the repo (for everyone)',
       storageLocal: 'Local (just for me)',
+      provider: 'Provider',
+      providerDefault: 'Default (app setting)',
+      model: 'Model',
+      modelDefault: 'Default',
       prompt: 'Prompt',
       promptHint:
         'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}; for sessions without a feature only {{file}} (the file from the explorer, otherwise empty). Write skills straight into the text, such as `/tdd`.',

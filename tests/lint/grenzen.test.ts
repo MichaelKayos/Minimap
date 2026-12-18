@@ -9,7 +9,7 @@ import { eslintWithoutTypes } from './ohne-typen'
 import { appShellAdapter, platformChoice } from '../../eslint.config.js'
 import { findings, probe } from './proben'
 
-/** `electron` im Hauptprozess außerhalb von app/ und adapters/electron/ (technik/65). */
+/** `electron` im Hauptprozess außerhalb von app/ und adapters/electron/ (architecture/31). */
 const electronImport = expect.stringMatching(
   /^no-restricted-imports: .*electron steht im Hauptprozess nur in src\/main\/app/
 )
@@ -17,7 +17,7 @@ const electronImport = expect.stringMatching(
 // Der erste Aufruf lädt Konfiguration und Plugins; unter Last dauert das länger
 // als die üblichen 5 Sekunden.
 describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
-  it('lässt node-pty nur im PTY-Adapter zu, Tests ausgenommen (technik/69)', async () => {
+  it('lässt node-pty nur im PTY-Adapter zu, Tests ausgenommen (architecture/35)', async () => {
     const code = "import { spawn } from 'node-pty'\nexport const x = spawn\n"
     const type = "import type { IPty } from 'node-pty'\nexport type X = IPty\n"
 
@@ -33,7 +33,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   })
 
-  it('lässt chokidar nur im Adapter des Ports FileWatcher zu (technik/80)', async () => {
+  it('lässt chokidar nur im Adapter des Ports FileWatcher zu (architecture/46)', async () => {
     const code = "import { watch } from 'chokidar'\nexport const x = watch\n"
 
     for (const file of [
@@ -63,7 +63,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     for (const text of [code, lazy]) expect(await findings(probe.ripgrepAdapter, text)).toEqual([])
   })
 
-  it('lässt den chokidar-Adapter nur den Zusammenbau importieren, Typen alle (technik/167)', async () => {
+  it('lässt den chokidar-Adapter nur den Zusammenbau importieren, Typen alle (architecture/91)', async () => {
     const code = "import { fileWatcher } from '../adapters/chokidar/file-watcher'\nexport const x = fileWatcher\n"
     const adapterCode = "import { fileWatcher } from '../chokidar/file-watcher'\nexport const x = fileWatcher\n"
     const typeCode =
@@ -79,7 +79,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.app, code)).toEqual([])
   })
 
-  it('utilityProcess steht nur im Windows-Adapter für PTYs (technik/69)', () => {
+  it('utilityProcess steht nur im Windows-Adapter für PTYs (architecture/35)', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
       .filter((file) =>
@@ -93,7 +93,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     ).toEqual([])
   })
 
-  it('app.quit() ruft nur der Ablauf zum Beenden (technik/120); die Hülle der App setzt es um (technik/123)', () => {
+  it('app.quit() ruft nur der Ablauf zum Beenden (reliability/08); die Hülle der App setzt es um (architecture/64)', () => {
     const code = (text: string): string[] => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
     const calls = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -106,7 +106,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(calls.filter((file) => !matchesGlob(file, 'main/{app,adapters/electron}/**'))).toEqual([])
   })
 
-  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur im Zusammenbau und im Electron-Adapter (technik/75, technik/118, technik/169)', () => {
+  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur im Zusammenbau und im Electron-Adapter (architecture/41, architecture/61, architecture/93)', () => {
     const code = (text: string): string =>
       text
         .split('\n')
@@ -203,7 +203,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it.each(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])(
-    'verbietet Board und Einrichtung %s ganz (technik/57, technik/71)',
+    'verbietet Board und Einrichtung %s ganz (architecture/25, architecture/37)',
     async (module) => {
       const files = [probe.workflow, probe.workflow, probe.setup]
       for (const name of ['rename', 'writeFile', 'rm', 'readdir', 'mkdir', 'lstat', 'realpath', 'open', 'constants']) {
@@ -232,7 +232,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   )
 
-  it('lässt den Hauptprozess Adapter nur als Typ importieren (codebase-quality/67)', async () => {
+  it('lässt den Hauptprozess Adapter nur als Typ importieren (quality/30)', async () => {
     const value =
       "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"
     const type =
@@ -247,7 +247,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.workflowTest, value)).toEqual([])
   })
 
-  it('lässt node:fs und node:child_process nur in Adaptern und im Zusammenbau zu (codebase-quality/67)', async () => {
+  it('lässt node:fs und node:child_process nur in Adaptern und im Zusammenbau zu (quality/30)', async () => {
     const nodeMessage = expect.stringMatching(
       /^no-restricted-imports: .*node:fs und node:child_process stehen nur in src\/main\/adapters/
     )
@@ -278,9 +278,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       ])
     }
     expect(await findings(probe.app, named)).toEqual([])
-    // Die IPC-Schicht darf ipcMain, electron selbst aber nicht (technik/65, ohne Ausnahme seit technik/169).
+    // Die IPC-Schicht darf ipcMain, electron selbst aber nicht (architecture/31, ohne Ausnahme seit architecture/93).
     expect(await findings(probe.ipc, named)).toEqual([electronImport])
-    // Die Hülle der App reicht ipcMain an den Zusammenbau (technik/123); die übrigen Electron-Adapter nicht.
+    // Die Hülle der App reicht ipcMain an den Zusammenbau (architecture/64); die übrigen Electron-Adapter nicht.
     expect(await findings(appShellAdapter, named)).toEqual([])
     expect(await findings(probe.electronAdapter, named)).toEqual([
       expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)
@@ -304,7 +304,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   )
 
-  describe('electron im Hauptprozess nur in app/ und adapters/electron/ (technik/65)', () => {
+  describe('electron im Hauptprozess nur in app/ und adapters/electron/ (architecture/31)', () => {
     const imports = [
       "import { app } from 'electron'\nexport const x = app\n",
       "import type { WebContents } from 'electron'\nexport type X = WebContents\n",

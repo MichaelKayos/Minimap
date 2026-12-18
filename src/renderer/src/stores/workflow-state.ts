@@ -9,6 +9,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { SaveConfigResult } from '../../../shared/contract/workflow'
+import { ticketProgressLookup } from '../../../shared/git/worktree-preselect'
 import { moveRefusal, restorableTickets, statusColumn, type MoveRefusal } from '../../../shared/workflow/board'
 import type {
   ConfigSource,
@@ -45,13 +46,13 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   const configHash = ref<string>()
   /** Es gibt `.minimap/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
   const configProblem = ref<WorkflowConfigState['problem']>()
-  /** Features oder Board, auch unter einem Vollbild: aus der Ansicht des Hauptbereichs (technik/136). */
+  /** Features oder Board, auch unter einem Vollbild: aus der Ansicht des Hauptbereichs (user-interface/02). */
   const view = computed<WorkflowView | undefined>(() => mainView.workflowView)
   const featureId = ref<string>()
   /**
    * Das geöffnete Epic (workflow-board/49): in der Übersicht ihre Seite, im Board
    * das Epic, aus dem das Feature geöffnet wurde (der Rückweg). Teil der Ansicht
-   * des Hauptbereichs (technik/136). Nicht gemerkt über Neustart oder
+   * des Hauptbereichs (user-interface/02). Nicht gemerkt über Neustart oder
    * Umgebungswechsel; verschwindet das Epic, geht es still zurück nach oben.
    */
   const epicId = computed(() => mainView.epic)
@@ -67,6 +68,8 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   }
 
   const tickets = computed(() => snapshot.value?.tickets ?? [])
+  /** Für jede Blocker-Rechnung (`openBlockers`): Fassungen aus Worktrees, die im Hauptordner erledigt sind (Q58). */
+  const doneInMain = computed(() => snapshot.value?.doneInMain ?? [])
   const features = computed(() => snapshot.value?.features ?? [])
   const feature = computed(() => features.value.find(({ id }) => id === featureId.value))
   const featureTickets = computed(() =>
@@ -79,6 +82,9 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   function ticketsOf(id: string): Ticket[] {
     return tickets.value.filter(({ feature: owner }) => owner === id)
   }
+
+  /** Wie weit das Ticket ist, dem ein Worktree gehört: offen, in Prüfung oder erledigt (worktree-management/28). */
+  const ticketProgressOf = computed(() => ticketProgressLookup(tickets.value, config.value))
 
   /** Ein eingestelltes Feature bekommt keine neue Arbeit: keine Session, kein neues Ticket. */
   const isSunset = (id: string | undefined): boolean => !!features.value.find((one) => one.id === id)?.sunset
@@ -156,11 +162,13 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     storeConfigInRepo,
     epicWork,
     tickets,
+    doneInMain,
     features,
     feature,
     featureTickets,
     ticket,
     ticketsOf,
+    ticketProgressOf,
     view,
     featureId,
     epicId,

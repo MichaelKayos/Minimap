@@ -30,7 +30,7 @@ defineExpose({
 
 <template>
   <div class="notices">
-    <div v-if="notice" class="notice window-notice" role="alert">
+    <div v-if="notice" class="notice window-notice" :role="notice.calm ? 'status' : 'alert'">
       <p>{{ notice.message }}</p>
       <p v-if="notice.detail" class="notice-detail">{{ notice.detail }}</p>
       <button type="button" class="button quiet" @click="$emit('closeNotice')">

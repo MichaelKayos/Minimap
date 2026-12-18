@@ -3,23 +3,24 @@
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
  *
- * Bewusst nicht über den Port `FileWatcher` (technik/121): Der folgt einem
+ * Bewusst nicht über den Port `FileWatcher` (performance/01): Der folgt einem
  * Verweis auf dem Weg zur Datei nicht, solange sich an ihr nichts tut, und
  * die Vorschau muss ohnehin das eigene Schreiben der App abwarten. Der
  * Zeitgeber läuft nur, solange eine Vorschau offen ist (höchstens zwei je
  * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab;
- * solange sie sich nicht ändert, seltener (`poll`, technik/167).
+ * solange sie sich nicht ändert, seltener (`poll`, architecture/91).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
-import { isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
+import { isMarkdownName, isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
 import { framed } from '../../shared/preview-frame'
 import type { PaneId } from '../../shared/pane'
 import { timeOperation } from '../../shared/util/timing'
 import { previewImages, readPreview, type PreviewRead } from './preview'
 import type { ImageResources } from '../page/image-resources'
+import { renamedMarkdown } from './renamed-markdown'
 import type { PreviewTickets, TicketTarget } from './preview-tickets'
 import { poll } from '../../shared/util/follow'
 import type { Logger } from '../ports/logger'
@@ -46,7 +47,7 @@ export async function stateOf(
 /**
  * Meldet den Inhalt und danach jede Änderung. Gibt eine Funktion zum Beenden
  * zurück. Nachgesehen wird mit `poll`: alle `checkMs`, und seltener, solange
- * sich nichts ändert (technik/167).
+ * sich nichts ändert (architecture/91).
  */
 export function watchPreview(
   files: EnvironmentFiles,
@@ -56,21 +57,40 @@ export function watchPreview(
   log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
-  const poller = poll<{ state: string; stamp: number }>({
+  let previousIdentity: string | undefined
+  let retryingRename = false
+  const markdown = isMarkdownName(entry)
+  const poller = poll<{ state: string; stamp: number; identity?: string; writable?: boolean }>({
     // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
     // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
     async look() {
       const { busy, stamp } = files.writing(environmentPath)
-      return busy ? undefined : { state: await stateOf(files, environmentPath, entry), stamp }
+      if (busy) return undefined
+      const found = await files.stat(environmentPath, entry)
+      return 'reason' in found
+        ? { state: found.reason, stamp }
+        : { state: found.stamp, stamp, identity: found.identity, writable: found.writable }
     },
-    same: (previous, next) => previous.state === next.state,
-    async apply({ stamp }, live) {
+    same: (previous, next) => previous.state === next.state && previous.writable === next.writable,
+    async apply({ stamp, identity, writable }, live) {
       const preview = await timeOperation('explorer.preview', () => readPreview(files, environmentPath, entry))
+      const lost = markdown && preview.kind === 'unavailable' && preview.reason === 'missing' && previousIdentity
+      // Bei einer Umbenennung zwischen stat und Lesen den Stand einmal neu prüfen.
+      // Bleibt die Datei unlesbar, muss der Zeitgeber wieder zur Ruhe kommen.
+      if (lost && identity === lost && !retryingRename) {
+        retryingRename = true
+        return false
+      }
+      retryingRename = false
+      const movedTo = lost ? await renamedMarkdown(files, environmentPath, entry, lost) : undefined
       // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
       // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
       const writing = files.writing(environmentPath)
       if (writing.busy || writing.stamp !== stamp) return false
-      if (live()) show(preview)
+      previousIdentity = preview.kind === 'text' ? identity : undefined
+      if (!live()) return true
+      if (preview.kind === 'text' && writable === false && markdown) show({ ...preview, readOnly: true })
+      else show(movedTo && preview.kind === 'unavailable' ? { ...preview, movedTo } : preview)
       return true
     },
     ms: checkMs,
@@ -125,7 +145,7 @@ interface PreviewWatchParts {
   tickets: Pick<PreviewTickets, 'issueTicket'>
 }
 
-/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 export function createPreviewWatch({ files, images, scopeOf, log, tickets }: PreviewWatchParts) {
   const previews = new WindowPart<PreviewsOfWindow>()
 

@@ -1,4 +1,4 @@
-/** Port `MenuHost` mit einem nachgebauten `Menu` von Electron (technik/169). */
+/** Port `MenuHost` mit einem nachgebauten `Menu` von Electron (architecture/93). */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { messagesFor } from '@src/shared/i18n'
 import type { MenuActions } from '@src/main/ports/menu-host'

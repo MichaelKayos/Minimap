@@ -5,7 +5,7 @@ import type { StopQuestion } from '@src/shared/session'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { createStopQuestion } from '@src/main/quit/stop-question'
 
-/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
+/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (architecture/94). */
 const { askStop, stopAnswerReceived } = createStopQuestion()
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */

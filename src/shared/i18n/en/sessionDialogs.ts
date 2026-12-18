@@ -4,8 +4,77 @@ export const sessionDialogs: SessionDialogsMessages = {
   closeDialog: 'Close dialog',
   cancel: 'Cancel',
   newSession: {
+    native: {
+      failed: 'Could not save the agent session.',
+      options: 'Options',
+      kind: 'Session type',
+      native: 'Agent session',
+      terminal: 'Terminal session',
+      newTerminalSession: 'New terminal session',
+      preference: 'Preferred session type',
+      settings: 'Settings',
+      save: 'Save',
+      nativeDescription:
+        'Choose Claude Code with your local sign-in or Codex for chat. Codex requires Windows x64, a compatible Codex CLI and a ChatGPT account with Codex access.',
+      terminalDescription: 'Work with Claude Code in the terminal. Claude Code must be installed.',
+      alternative: 'You can choose an agent session under “Session type”.',
+      chooseFolder: 'Choose a working folder',
+      missingFolder: 'This worktree is unavailable. Choose an existing working folder.',
+      folderUnavailable: 'The working folder is unavailable. Check that it still exists and try again.',
+      description: 'The default applies to all windows and folders. You can change it when starting a session.',
+      provider: 'Provider',
+      codex: 'Codex',
+      claude: {
+        name: 'Claude Code',
+        billing:
+          'Claude Code uses your existing subscription. Sign in and select your account in the Claude Code CLI. Anthropic handles billing. Sessions start in read-only mode. You can approve individual file changes in chat and separately enable requests for shell commands.',
+        ready: 'Claude Code is ready.',
+        signingIn: 'Finish signing in through Claude Code and check again.',
+        login: 'Sign in to Claude Code with your preferred account and check again.',
+        missing: 'Install the Claude Code CLI and check again.',
+        incompatible: 'This Claude Code CLI does not support agent sessions. Check for an update.',
+        unavailable: 'Check that Claude Code starts in your terminal and try again.',
+        quota: 'Usage limit reached. Check your account in Claude Code.'
+      },
+      folder: 'Working folder',
+      model: 'Model',
+      ready: 'Signed in',
+      checking: 'Checking connection …',
+      signIn: 'Sign in with browser',
+      signingIn: 'Complete sign-in in your browser',
+      cancel: 'Cancel sign-in',
+      retry: 'Check again',
+      missing: 'Install Codex CLI and check the connection again.',
+      unavailable: 'Codex is unavailable. Check your connection or choose a terminal session.',
+      quota: 'You have reached the Codex usage limit. Check your plan or try again later.',
+      noAccess: 'This account does not include Codex access. Sign in with a different account.',
+      expired: 'Your sign-in has expired. Sign in again.',
+      revoked: 'Access was revoked. Sign in again.',
+      login: 'Sign in with a ChatGPT account that includes Codex access.',
+      incompatible:
+        'Codex chat requires Windows x64 and a compatible app-server protocol. Check your installation under Providers → Local diagnostics.',
+      openSession: 'Open session',
+      overviewFailed: 'The session started, but the overview could not load. Try opening the session again.',
+      startFailed: 'Could not start the agent session. Check your connection and try again.',
+      readOnly: 'Read only',
+      busy: 'In use',
+      resumeFailed: 'Could not resume the session. Check your account and working folder.'
+    },
     title: 'New session',
     folder: 'Start folder',
+    chatWorktree: {
+      create: 'Create worktree',
+      creating: 'Creating and preparing the worktree…',
+      stop: 'Stop preparation',
+      back: 'Choose another folder',
+      prepare: 'Retry preparation',
+      approve: 'Approve setup and run',
+      use: 'Use without setup',
+      setup: 'Review these setup commands before allowing them for this project.',
+      failure: 'Check the Worktrees list before retrying. No chat has started.',
+      missing: 'The ticket could not be copied. Check the prompt before starting.',
+      ready: 'Use this worktree'
+    },
     worktree: {
       label: 'Worktree',
       none: 'None',
@@ -25,17 +94,34 @@ export const sessionDialogs: SessionDialogsMessages = {
       switchNamedState: (name, state) => `Worktree ${name} · ${state}`,
       newFailed: (reason) => `No new worktree: ${reason}`,
       noName: 'no free name or location',
-      busy: {
-        title: (name) => `A session is already running in ${name}`,
-        session: 'Session',
-        open: 'Switch to session',
-        here: 'Start here anyway',
-        newWorktree: 'New worktree'
-      }
+      active: (count) => `${count} active`
     },
+    provider: 'Provider',
     model: 'Model',
+    mode: 'Mode',
     effort: 'Effort',
     permissionMode: 'Permission mode',
+    providerStates: {
+      ready: 'ready',
+      checking: 'checking',
+      'signed-out': 'sign-in required',
+      unavailable: 'not installed'
+    },
+    providerHints: {
+      claude: {
+        'signed-out': 'Sign in to Claude Code to start a Claude session.',
+        unavailable: 'Claude Code CLI is not installed. You can still start with another available provider.'
+      },
+      gemini: {
+        'signed-out': 'Run “agy login” in the terminal to start a Gemini session.',
+        unavailable: 'Antigravity CLI (agy) is not installed. You can still start with another available provider.'
+      }
+    },
+    geminiModes: {
+      auto: { name: 'Automatic', explanation: 'Decides which actions run without asking.' },
+      'accept-edits': { name: 'Accept edits', explanation: 'Edits files without asking, asks before commands.' },
+      plan: { name: 'Plan only', explanation: 'Reads and proposes, changes nothing.' }
+    },
     standard: (current) => (current ? `Default (currently ${current})` : 'Default'),
     bypassWarning: 'without any prompts',
     permissionModes: {
@@ -58,7 +144,13 @@ export const sessionDialogs: SessionDialogsMessages = {
     noLink: 'Nothing',
     linkHits: 'Tickets and features',
     clearLink: 'Remove link',
-    summaryLabels: { model: 'Model', effort: 'Effort', permissionMode: 'Permissions' },
+    summaryLabels: {
+      provider: 'Provider',
+      model: 'Model',
+      effort: 'Effort',
+      permissionMode: 'Permissions',
+      mode: 'Mode'
+    },
     standardShort: 'Default',
     change: 'change',
     collapse: 'collapse',

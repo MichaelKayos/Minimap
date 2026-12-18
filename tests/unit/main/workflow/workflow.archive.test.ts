@@ -109,7 +109,7 @@ describe('Archiv und eingestellte Features', () => {
     })
   })
 
-  it('verliert keine Änderung an spec.md zwischen Lesen und Schreiben (technik/57)', async () => {
+  it('verliert keine Änderung an spec.md zwischen Lesen und Schreiben (architecture/25)', async () => {
     const spec = join(environment, '.scratch/a/spec.md')
     await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
     const writeText = environmentFiles.writeText

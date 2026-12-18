@@ -3,13 +3,48 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { skipAllIf } from '@tests/support/skip'
 import type { Page } from '@src/main/ports/page'
 import { useLanguage } from '@src/shared/i18n/current'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, folder, mayAttach, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import { createProviderPolicy } from '@src/main/providers'
 
-describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
+it('sperrt Schnellstart und Vorlage vor Worktree, Vorbereitung oder Prozess', async () => {
+  const terminalAllowed = createProviderPolicy(
+    { readChecked: () => ({ ok: true, value: { '/a': { trusted: false } } }) },
+    'posix',
+    'test'
+  ).terminal
+  const launch = vi.fn()
+  const viaTerminal = vi.fn()
+  const base = dependencies(launch, async () => sid('test'))
+  const create = vi.spyOn(base.worktrees, 'create')
+  const prepare = vi.spyOn(base.worktrees, 'prepare')
+  for (const input of [
+    { folder: '' },
+    { folder: '', prompt: 'Vorlage', permissionMode: 'bypassPermissions' as const }
+  ]) {
+    const result = await startNewSession(
+      { ...base, terminalAllowed },
+      absolutePath('/a'),
+      input,
+      { id: pageId() } as Page,
+      undefined,
+      viaTerminal,
+      { kind: 'new', base: 'main', short: 'a' }
+    )
+    expect(result).toMatchObject({ ok: false, failure: { kind: 'invalid-input' } })
+  }
+  for (const action of [create, prepare, launch, viaTerminal]) expect(action).not.toHaveBeenCalled()
+})
+
+describe('Identifikation einer neuen Windows-Session', () => {
+  skipAllIf(
+    process.platform !== 'win32',
+    'nur unter Windows: Nur dort erkennt der Start die Session am Zustand ihres Jobs'
+  )
   const attachId = 'c0ffee12'
   const sessionId = sid(`${attachId}-aaaa-4bbb-8ccc-123456789012`)
 
@@ -93,6 +128,18 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     return Promise.race([attached, new Promise<'wartet'>((resolve) => setTimeout(() => resolve('wartet'), 50))])
   }
 
+  it('prüft eine verwaltete Startfreigabe nach der Ordnerwahl direkt vor dem CLI-Aufruf', async () => {
+    const owner = page()
+    const cli = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+    const deps = { ...dependencies(cli), canLaunch: vi.fn(async () => false) }
+    expect(await startNewSession(deps, environmentA, { folder: '' }, owner)).toMatchObject({
+      ok: false,
+      failure: { kind: 'gone' }
+    })
+    expect(deps.canLaunch).toHaveBeenCalledOnce()
+    expect(cli).not.toHaveBeenCalled()
+    releaseNewSessionsOf(owner)
+  })
   it('ein Start in Fenster A hält das Anhängen in Fenster B einer anderen Umgebung nicht auf', async () => {
     const a = page()
     const b = page()
@@ -279,7 +326,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     }
   })
 
-  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+  it('zwei Objekte mit derselben id sind ein Fenster (architecture/40)', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     const same = { ...owner }
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))

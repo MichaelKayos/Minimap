@@ -1,0 +1,44 @@
+{
+  "comment": "Erwartetes Ergebnis von readStudio je Beispieldatei (Spike 07). ok: gültig und änderbar; newer: neuere Fassung, nur lesen; conflicted/invalid-*: nur diese Datei fällt aus.",
+  "results": {
+    "broken/an-01m9ja00000000000a.md": {
+      "reason": "conflicted"
+    },
+    "broken/an-01m9ja00000000000b.md": {
+      "reason": "invalid-fields"
+    },
+    "broken/pr-01m9ja00000000000c.json": {
+      "reason": "conflicted"
+    },
+    "broken/pr-01m9ja00000000000d.json": {
+      "reason": "invalid-fields"
+    },
+    "edge/an-01m9jd00000000000c.md": {
+      "kind": "ok"
+    },
+    "newer/an-01m9j9a1b2c3d4e5f6.md": {
+      "kind": "newer"
+    },
+    "newer/pr-01m9j9h0k1m2n3p4.json": {
+      "kind": "newer"
+    },
+    "studio/handoffs/ho-01m9j8wh4r6m9wcn36.md": {
+      "kind": "ok"
+    },
+    "studio/notes/an-01m9j631vryj1tbam6.md": {
+      "kind": "ok"
+    },
+    "studio/notes/an-01m9j6fccr5vx1ywcy.md": {
+      "kind": "ok"
+    },
+    "studio/notes/an-01m9j724zga7v0yajd.md": {
+      "kind": "ok"
+    },
+    "studio/prototypes/pr-01m9fh5nt0garhjtdh.json": {
+      "kind": "ok"
+    },
+    "studio/prototypes/pr-01m9fht620fjwa6c2v.json": {
+      "kind": "ok"
+    }
+  }
+}

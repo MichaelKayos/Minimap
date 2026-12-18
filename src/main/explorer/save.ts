@@ -1,19 +1,29 @@
 /**
  * Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung:
- * über `update` des Datei-Ports (technik/166), also über eine Temp-Datei, die
+ * über `update` des Datei-Ports (architecture/90), also über eine Temp-Datei, die
  * die Datei ersetzt. Die Datei ist zu jedem Zeitpunkt der alte oder der neue
  * Stand. Ein harter Verweis auf sie zeigt danach auf den alten Stand (dateien/25).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
+import { isMarkdownName, PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import type { FileReason } from '../../shared/file-problem'
 import { messages } from '../../shared/i18n/current'
 import { saveProblemText } from '../../shared/explorer/save-problem'
-import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
+import { editorShape, encodeLike, stripBom, toLf, type LineEnding } from '../../shared/text-shape'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 const changed = (): FileSaveResult => ({ ok: false, reason: 'changed', message: messages().failures.save.changed })
+
+/** Eine seit dem Vergleich gelöschte Markdown-Datei erst nach Bestätigung neu anlegen. */
+function conflicts(
+  files: EnvironmentFiles,
+  entry: EntryPath,
+  before: Uint8Array | undefined,
+  expected: string | null
+): boolean {
+  return before ? files.hash.sha1OfBytes(before) !== expected : expected !== null && isMarkdownName(entry)
+}
 
 /** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF (`editorShape`). */
 export const lineEndingOf = (text: string): LineEnding => editorShape.shapeOf(text).eol
@@ -78,13 +88,15 @@ export async function saveFile(
   entry: EntryPath,
   text: unknown,
   expectedHash: unknown,
-  overwrite: unknown
+  overwrite: unknown,
+  remember?: (previous: string) => boolean
 ): Promise<FileSaveResult> {
   if (typeof text !== 'string' || (expectedHash !== null && typeof expectedHash !== 'string')) {
     return failed(messages().failures.save.invalidInput)
   }
   let refused: 'changed' | 'too-large' | undefined
   let bytes = new Uint8Array()
+  let previous: string | undefined
   const result = await files.update(
     environmentPath,
     entry,
@@ -92,17 +104,18 @@ export async function saveFile(
       // Gelesen als UTF-8 ohne Verlust: die Bytes der Datei, auch mit BOM.
       const before = current === undefined ? undefined : Buffer.from(current, 'utf8')
       refused = undefined
-      if (before && overwrite !== true && files.hash.sha1OfBytes(before) !== expectedHash) {
+      if (overwrite !== true && conflicts(files, entry, before, expectedHash)) {
         refused = 'changed'
         return undefined
       }
       // Eine leere Datei gibt keine Form vor.
-      const shaped = encodeLike(text, before?.length ? before : undefined)
+      const shaped = encodeLike(text, before, isMarkdownName(entry))
       bytes = Buffer.from(shaped, 'utf8')
       if (bytes.length > PREVIEW_TEXT_BYTES) {
         refused = 'too-large'
         return undefined
       }
+      previous = current === shaped ? undefined : current
       return shaped
     },
     { create: true, maxBytes: PREVIEW_TEXT_BYTES }
@@ -111,5 +124,8 @@ export async function saveFile(
   if (refused === 'too-large') return failed(messages().failures.save.tooLarge)
   if ('reason' in result)
     return refusal({ files, environmentPath, entry, overwrite: overwrite === true }, result.reason)
-  return { ok: true, hash: files.hash.sha1OfBytes(bytes) }
+  const hash = files.hash.sha1OfBytes(bytes)
+  if (remember && previous !== undefined && !remember(toLf(stripBom(previous))))
+    return { ok: true, hash, historyFailed: true }
+  return { ok: true, hash }
 }

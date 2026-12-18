@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { contractEntries } from '@src/shared/contract'
 import { contractManifest } from '../../../support/contract-manifest'
 
-describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
-  // Ohne feste Zahl (technik/172): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
+describe('Manifest des Vertrags in JSON Schema (architecture/66)', () => {
+  // Ohne feste Zahl (architecture/95): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
   it('entsteht für jeden Eintrag des Vertrags, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
@@ -93,7 +93,7 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       })
     })
   })
-  it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {
+  it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (architecture/82)', () => {
     const manifest = contractManifest()
 
     for (const channel of ['sessions.changed', 'workflow.snapshot', 'explorer.listing']) {

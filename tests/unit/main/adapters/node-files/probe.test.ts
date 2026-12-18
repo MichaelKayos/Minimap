@@ -101,19 +101,17 @@ describe('probeMove räumt liegengebliebene Proben auf', () => {
     expect(await readFile(join(env, 'notizen', 'x.md'), 'utf8')).toBe('x')
   })
 
-  it.skipIf(process.platform === 'win32')(
-    'legt einen Verweis als Probe neu an, ohne zu überschreiben, was inzwischen dort liegt',
-    async () => {
-      const env = absolutePath(await folder())
-      await symlink('ziel.md', join(env, STRANDED))
-      await symlink('ziel.md', join(env, '.c.md.minimap-0123456789ab.probe'))
-      await writeFile(join(env, 'b.md'), 'b')
-      race.path = join(env, 'a.md')
-      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
-      expect(await files.probeMove(env, entryPath('b.md'))).toBe('movable')
-      expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('neu')
-      expect(await readlink(join(env, STRANDED))).toBe('ziel.md')
-      expect(await readlink(join(env, 'c.md'))).toBe('ziel.md')
-    }
-  )
+  it('legt einen Verweis als Probe neu an, ohne zu überschreiben, was inzwischen dort liegt', async ({ skip }) => {
+    skip(process.platform === 'win32', 'nicht unter Windows: Verweise auf Dateien brauchen dort besondere Rechte')
+    const env = absolutePath(await folder())
+    await symlink('ziel.md', join(env, STRANDED))
+    await symlink('ziel.md', join(env, '.c.md.minimap-0123456789ab.probe'))
+    await writeFile(join(env, 'b.md'), 'b')
+    race.path = join(env, 'a.md')
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    expect(await files.probeMove(env, entryPath('b.md'))).toBe('movable')
+    expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('neu')
+    expect(await readlink(join(env, STRANDED))).toBe('ziel.md')
+    expect(await readlink(join(env, 'c.md'))).toBe('ziel.md')
+  })
 })

@@ -85,30 +85,72 @@ describe('Einlesen', () => {
     expect(await checkReference(environmentFiles, environment, '../x.md')).toBeUndefined()
   })
 
-  it('liest alle Tracker-Dateien dieses Repos ohne Fehler', async () => {
-    const repo = absolutePath(process.cwd())
-    const snapshot = await readWorkflow(environmentFiles, repo, '.scratch')
+  it('liest die Formen echter Tracker-Dateien ohne Fehler', async () => {
+    // Eine feste Fixture statt der Tickets unter `.scratch/`: Mit dem Backlog wurde der Fall langsamer (infrastructure/24).
+    const repo = absolutePath(join(process.cwd(), 'fixtures/workflow-tracker'))
+    const snapshot = await readWorkflow(environmentFiles, repo, 'tracker')
     expect(snapshot.problem).toBeUndefined()
     expect(snapshot.unreadable).toEqual([])
-    expect(snapshot.features.map(({ id }) => id)).toContain('workflow-board')
-    const own = snapshot.tickets.filter(({ feature }) => feature === 'workflow-board')
-    expect(own.find(({ number }) => number === '03')).toMatchObject({
-      blockedBy: ['02'],
-      title: 'Feature-Übersicht, Board und Ticket-Details anzeigen'
-    })
-    // Abhängigkeit über Bereiche (früher windows-terminal/10 an windows-terminal/06).
+    expect(snapshot.features.map(({ id, title, hasSpec, hasMap }) => ({ id, title, hasSpec, hasMap }))).toEqual([
+      { id: 'agent-inbox', title: 'Agent inbox', hasSpec: false, hasMap: false },
+      { id: 'sessions', title: 'Sitzungen', hasSpec: true, hasMap: false },
+      { id: 'terminal', title: 'Terminal', hasSpec: false, hasMap: true }
+    ])
+    // Jede Datei mit Nummer ist eine Karte, `notiz.md` nicht.
     expect(
-      snapshot.tickets.find(({ path }) => path === '.scratch/terminal/issues/12-abnahme-auf-beiden-systemen.md')
-        ?.blockedBy
-    ).toContain('sessions/28')
-    // Jede Datei mit Nummer ist eine Karte.
-    let files = 0
-    for (const feature of snapshot.features.filter(({ hasIssues }) => hasIssues)) {
-      files += (await readdir(join(repo, feature.path, 'issues'))).filter((name) => /^\d+-.+\.md$/i.test(name)).length
-    }
-    expect(snapshot.tickets).toHaveLength(files)
-    // Statuskommentare: Das Wort vorn zählt.
-    expect(snapshot.tickets.every(({ status }) => /^[a-z-]*$/.test(status))).toBe(true)
+      snapshot.tickets.map(({ path, number, title, status, statusText, stage, resolvedFrom, blockedBy }) => ({
+        path,
+        number,
+        title,
+        status,
+        statusText,
+        stage,
+        resolvedFrom,
+        blockedBy
+      }))
+    ).toEqual([
+      {
+        path: 'tracker/agent-inbox/issues/03-spike.md',
+        number: '03',
+        title: 'Spike: Journal für Inbox-Turns',
+        status: 'needs-info',
+        statusText: 'needs-info',
+        stage: '',
+        resolvedFrom: '',
+        blockedBy: []
+      },
+      {
+        path: 'tracker/sessions/issues/28-uebergaenge.md',
+        number: '28',
+        title: 'Übergänge der Größe prüfen',
+        status: 'resolved',
+        statusText: 'resolved',
+        stage: 'build',
+        resolvedFrom: 'ready-for-agent',
+        blockedBy: []
+      },
+      {
+        path: 'tracker/terminal/issues/04-grundlage.md',
+        number: '04',
+        title: 'Grundlage',
+        status: 'ready-for-agent',
+        statusText: 'ready-for-agent',
+        stage: '',
+        resolvedFrom: '',
+        blockedBy: []
+      },
+      {
+        // Statuskommentar: Das Wort vorn zählt. Abhängigkeit über Bereiche (`sessions/28`), `**Früher:**` stört nicht.
+        path: 'tracker/terminal/issues/12-abnahme.md',
+        number: '12',
+        title: 'Abnahme auf beiden Systemen',
+        status: 'ready-for-human',
+        statusText: 'ready-for-human — Abnahme unter Windows und auf einem Mac',
+        stage: '',
+        resolvedFrom: '',
+        blockedBy: ['04', '05', 'sessions/28', '09']
+      }
+    ])
   })
 })
 
@@ -131,7 +173,7 @@ describe('Schreiben', () => {
     // Dass dabei keine Temp-Datei bleibt, prüft der Test des Adapters.
     vi.spyOn(environmentFiles, 'writeText').mockResolvedValueOnce({ reason: 'failed' })
     const result = await updateTicket(write(), path, ticket.hash, { kind: 'stage', stage: 'build' })
-    // Der Grund und der Eintrag, keine Meldung des Systems (technik/109).
+    // Der Grund und der Eintrag, keine Meldung des Systems (architecture/52).
     expect(result).toEqual({ kind: 'failed', reason: 'failed', entry: path })
     expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('ready-for-agent'))
     expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual(['01-eins.md'])

@@ -35,6 +35,29 @@ const attachTerminal = attachVia(
   () => terminals
 )
 
+it('sperrt manuelle Eingaben während einer reservierten Anweisung und gibt danach nur den Besitzer frei', async () => {
+  const sessionId = sid('prompt-lock')
+  const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
+  const owner = fakePage(pageId())
+  await attachTerminal(
+    platform,
+    { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' },
+    { cols: 80, rows: 24 },
+    owner,
+    ptys.port,
+    log
+  )
+  expect(terminals.beginPrompt(sessionId)).toBe(true)
+  const slot = terminals.terminalForInput(sessionId)!
+  slot.write('Anweisung')
+  terminals.write({ kind: 'session', sessionId: sessionId }, 'fremd', owner)
+  slot.write('\r')
+  terminals.endPrompt(sessionId)
+  terminals.write({ kind: 'session', sessionId: sessionId }, 'falsches Fenster', fakePage(pageId()))
+  terminals.write({ kind: 'session', sessionId: sessionId }, 'wieder frei', owner)
+  expect(ptys.last().written).toEqual(['Anweisung', '\r', 'wieder frei'])
+  scopes.endScopeOf(owner)
+})
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
   vi.useFakeTimers()
   const sessionId = sid('trennung-test')
@@ -83,7 +106,7 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
       log
     )
     ptys.last().output('Inhalt')
-    terminals.resizeTerminal(sid('zeiten-test'), { cols: 100, rows: 30 }, owner)
+    terminals.resize({ kind: 'session', sessionId: sid('zeiten-test') }, { cols: 100, rows: 30 }, owner)
     await vi.advanceTimersByTimeAsync(1_000)
     await terminals.closeTerminal(sid('zeiten-test'))
 
@@ -182,15 +205,15 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', asy
     lookUp: async () => target.attachId,
     check: async () => target
   })
-  terminals.resizeTerminal(target.id, { cols: 120, rows: 40 }, owner)
+  terminals.resize({ kind: 'session', sessionId: target.id }, { cols: 120, rows: 40 }, owner)
   // Ein anderes Fenster ändert nichts an diesem Anhängen.
-  terminals.resizeTerminal(target.id, { cols: 10, rows: 5 }, other)
+  terminals.resize({ kind: 'session', sessionId: target.id }, { cols: 10, rows: 5 }, other)
   await expect(attaching).resolves.toEqual(attached)
   scopes.endScopeOf(owner)
   // Das endende `attach` muss zu Ende sein, bevor ein neues läuft (terminal/24).
   ptys.last().exit()
   // Ohne laufendes Anhängen bleibt keine Größe hängen.
-  terminals.resizeTerminal(sid('groesse-test'), { cols: 99, rows: 33 }, owner)
+  terminals.resize({ kind: 'session', sessionId: sid('groesse-test') }, { cols: 99, rows: 33 }, owner)
   await attachTerminal(
     platform,
     { id: sid('groesse-test'), attachId: checkedAttachId('abc'), cwd: '' },
@@ -219,6 +242,8 @@ it('meldet den Verlust als PtyExit mit der Verbindung des Attach', async () => {
   })
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, {
+    terminalId: expect.any(String),
+    kind: 'attach',
     sessionId: 'verloren-test',
     connection,
     exit: { kind: 'host-lost' }
@@ -239,8 +264,11 @@ it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', a
   ptys.last().output('Hallo')
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send.mock.calls.map(([channel, value]) => [channel, value])).toEqual([
-    [terminal.data.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
-    [terminal.exit.channel, { sessionId: 'hinweis-test', exit: { kind: 'host-lost' } }]
+    [terminal.data.channel, { terminalId: expect.any(String), phase: 'live', data: 'Hallo' }],
+    [
+      terminal.exit.channel,
+      { terminalId: expect.any(String), kind: 'attach', sessionId: 'hinweis-test', exit: { kind: 'host-lost' } }
+    ]
   ])
 })
 

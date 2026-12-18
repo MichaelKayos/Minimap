@@ -2,7 +2,9 @@
 import type { Session } from '../../../../shared/session'
 import { formatTime, formatWhen } from '../../util/format'
 import { useNow } from '../../composables/use-now'
-import { titleOf } from '../../sessions/status'
+import { titleOf, sessionStatusWord } from '../../sessions/status'
+import { providerLabel } from '../../sessions/session-identity'
+import { useMessages } from '../../composables/use-i18n'
 
 /**
  * Der Text eines Eintrags in „Archiv“ und „Beendet“: der Name, darunter wann
@@ -11,12 +13,17 @@ import { titleOf } from '../../sessions/status'
  */
 defineProps<{ session: Session }>()
 const now = useNow()
+const t = useMessages()
 </script>
 
 <template>
   <span class="text">
     <span class="name">{{ titleOf(session) }}</span>
     <span class="meta">
+      <span
+        >{{ providerLabel(session, t.providerSettings) }} ·
+        {{ sessionStatusWord(session.status) || t.providerSettings.unknown }}</span
+      >
       <!-- Relativ wie auf der Kachel, genau im Tooltip (F16). -->
       <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{
         formatWhen(session.lastActivity, now)

@@ -1,0 +1,61 @@
+export const nativeInventory = {
+  title: 'Tools and instructions',
+  adapter: 'Native chat',
+  local: 'Local entries',
+  claude: { read: 'Read, Glob, Grep', edit: 'Edit, Write', shell: 'Bash' },
+  codex: { read: '@', edit: 'apply_patch', shell: 'shell' },
+  headline: 'Tools reflect the current permissions. Local settings alone cannot confirm which extensions are running.',
+  tools: 'Tools',
+  skills: 'Skills',
+  instructions: 'Project instructions',
+  mcp: 'MCP servers',
+  plugins: 'Plugins',
+  memory: 'Memory',
+  labels: {
+    read: 'Read and search files',
+    edit: 'Edit files',
+    shell: 'Run commands',
+    attachments: 'Attachments',
+    images: 'Image input'
+  },
+  states: {
+    available: 'Available',
+    approval: 'Ask each time',
+    off: 'Permission off',
+    disabled: 'Disabled',
+    configured: 'Configured',
+    found: 'Found',
+    unknown: 'Unconfirmed',
+    unsupported: 'Unsupported',
+    model: 'Unavailable for this model'
+  },
+  locations: { project: 'Project', user: 'User', agents: 'User', managed: 'Organization', runtime: 'Session catalog' },
+  notes: {
+    skills: 'Check which skills you can add to this message. Only selections from the session catalog are usable.',
+    claudeSkills: 'Claude shares selected project skill instructions as text. Scripts and extensions stay inactive.',
+    instructions:
+      'Add a project file to your draft to explicitly share it with the next message. Automatic loading is unconfirmed.',
+    mcp: 'Local servers require a separate confirmation to connect and one approval per call.',
+    plugins: 'Native chat cannot activate local plugins.',
+    memory: 'Automatic memory is unconfirmed. Memory contents stay private.',
+    claudeMemory: 'Automatic memory is off in native Claude sessions.'
+  },
+  check: 'Check skills',
+  checking: 'Checking…',
+  unavailable: 'Could not check the session catalog.',
+  unsupported: 'Skill selection is unavailable for this provider.',
+  idle: 'Check skills once the session is idle.',
+  empty: 'No local entries found',
+  emptyRuntime: 'No available skills',
+  refresh: 'Refresh',
+  loading: 'Checking local configuration…',
+  failed: 'Could not check local configuration.',
+  partial: 'Some configuration could not be checked.',
+  add: 'Add to draft',
+  included: 'Added',
+  terminal: 'New terminal session…',
+  handoff:
+    'Use the original CLI for additional tools. Opens a separate session without the chat history or permissions.',
+  blocked: 'Terminal mode is unavailable for this provider in this environment.',
+  close: 'Close'
+}

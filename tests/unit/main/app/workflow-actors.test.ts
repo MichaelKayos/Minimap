@@ -1,0 +1,290 @@
+import { describe, expect, it, vi } from 'vitest'
+import { withWorkflowActors } from '@src/main/app/workflow-actors'
+import type { RouteDependencies } from '@src/main/ipc/routes/all'
+import type { WorkflowExecution } from '@src/main/workflows'
+import { taskEffect } from '@src/shared/workflows/effects'
+import { absolutePath } from '@src/shared/brands'
+import { startWorkflow } from '@src/shared/workflows/engine'
+import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
+import { fakeSetupShell } from '@tests/fakes/setup-shell'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import { fakePage } from '@tests/fakes/page'
+import { fakeAppData } from '@tests/fakes/app-data'
+import { createNativeFolders } from '@src/main/git'
+import { pathPlatformFor } from '@src/shared/path-containment'
+import { pendingBackground } from '@src/main/sessions/background-writer'
+import { dependencies, folder, pageId, releaseNewSessionsOf } from '../sessions/new-session-fakes'
+import { sid } from '@tests/fakes/session-id'
+
+const environment = absolutePath('/work')
+const cwd = absolutePath('/checkout')
+const shape = { x: 0, y: 0, width: 40, height: 30 }
+function message(target = 'human:local'): WorkflowExecution {
+  const action = { kind: 'message', target, text: 'Prüfung abgeschlossen' }
+  const settings = { action, completion: 'result', outputs: [{ name: 'threadId', type: 'string', required: true }] }
+  const node: WorkflowNode = { ...shape, id: 'send', kind: 'service', settings }
+  const definition: WorkflowDefinition = {
+    id: 'review',
+    name: 'Review',
+    version: '1',
+    nodes: [{ ...shape, id: 's', kind: 'start' }, node, { ...shape, id: 'e', kind: 'end' }],
+    lanes: [],
+    flows: [
+      { id: 'one', sourceId: 's', targetId: 'send' },
+      { id: 'two', sourceId: 'send', targetId: 'e' }
+    ]
+  }
+  const start = startWorkflow(definition, 'run')
+  if ('reason' in start || !start.commands[0]) throw new Error('Auftrag fehlt')
+  const command = start.commands[0]
+  return {
+    environment,
+    node,
+    command,
+    secrets: new Map(),
+    run: {
+      runId: 'run',
+      definition,
+      checkpoints: [{ sequence: 1, at: 1, kind: 'start', state: start.state, issued: [command.invocationId] }]
+    }
+  }
+}
+
+function setup() {
+  const page = fakePage(1)
+  const active = { name: 'Projekt', path: environment }
+  const pages = [{ environment: active, page }]
+  const ready = vi.fn(() => true)
+  const create = vi.fn<RouteDependencies['inboxWriter']['create']>().mockResolvedValue({ ok: true, id: 'thread' })
+  const dispose = vi.fn()
+  const reserve = vi.fn(async (): Promise<{ dispose: () => void } | undefined> => ({ dispose }))
+  // Nur die tatsächlich benutzten Ports des Zusammenbaus sind hier besetzt.
+  const nativeSessions = createNativeFolders({
+    platform: 'posix',
+    realPath: async (path) => path,
+    directoryId: async (path) => path,
+    linked: async () => [cwd],
+    reserve: () => ({ dispose: vi.fn() }),
+    occupied: async () => () => false
+  })
+  const parts = {
+    nativeSessions,
+    registry: { environmentPages: () => pages, environmentOf: () => active },
+    sessions: {},
+    policy: { automation: () => true },
+    platform: { id: 'win32' },
+    system: { dialog: { message: vi.fn() } },
+    scopes: {},
+    appData: fakeAppData(),
+    files: memoryFiles({}),
+    inboxWriter: { create },
+    claudeReady: { ready },
+    worktrees: { reserveWorktreeShell: reserve }
+  } as unknown as RouteDependencies
+  const actors = withWorkflowActors(parts, fakeSetupShell(), { realPath: async (path) => path }).workflowActors
+  if (!actors) throw new Error('Ausführer fehlen')
+  const { authority, executors } = actors
+  function authorize(node: WorkflowNode, root = environment) {
+    const { definition } = message().run
+    const effect = taskEffect(definition, node)
+    if ('reason' in effect) throw new Error('Ziel fehlt')
+    return authority({ environment: root, definition, node, effect })
+  }
+  function execute(input: WorkflowExecution) {
+    const actor = executors.find((e) => e.available(input.node))
+    if (!actor) throw new Error('Dienst fehlt')
+    return actor.execute(input)
+  }
+  return { execute, authorize, ready, pages, create, reserve, dispose, nativeSessions, files: parts.files }
+}
+
+describe('Ausführer im Hauptprozess', () => {
+  it.each(['new', 'selected'])(
+    'hält die Belegung nach verlorener Startbestätigung auch im Workflow (%s)',
+    async (session) => {
+      const page = fakePage(pageId())
+      const platform = pathPlatformFor(process.platform)
+      const dispose = vi.fn()
+      const nativeSessions = createNativeFolders({
+        platform,
+        realPath: async (path) => path,
+        directoryId: async (path) => path,
+        linked: async () => [],
+        reserve: () => ({ dispose }),
+        occupied: async () => () => false
+      })
+      const background = pendingBackground(platform)
+      const hold = vi.fn(background.hold)
+      const run = vi.fn(async () => ({ stdout: 'backgrounded · kurz', stderr: '', exitCode: 0 }))
+      const deps = dependencies(run)
+      const id = sid('abc')
+      const parts = {
+        ...deps,
+        nativeSessions,
+        sessions: {
+          resume: {
+            ...deps,
+            reserveWorktreeShell: deps.worktrees.reserveWorktreeShell,
+            cwdInEnvironment: async () => folder,
+            inRemovedWorktree: () => false,
+            whereabouts: async () => ({ running: false }),
+            continuationOf: async () => undefined,
+            worktreeOf: async () => undefined,
+            holdStarting: vi.fn()
+          }
+        },
+        registry: { environmentOf: () => ({ path: folder }) },
+        policy: { automation: () => true },
+        scopes: { scopeOf: () => ({ alive: true }) },
+        system: { dialog: { message: async () => 1 } },
+        list: {
+          holdBackground: hold,
+          isInboxSession: async () => false,
+          environmentSessions: async () => [
+            { id, cwd: folder, location: 'nowhere', status: 'ended', lastActivity: 1, archived: false }
+          ]
+        }
+      } as unknown as RouteDependencies
+      const actors = withWorkflowActors(parts, fakeSetupShell(), { realPath: async (path) => path }).workflowActors
+      const node: WorkflowNode = {
+        ...shape,
+        id: 'send',
+        kind: 'prompt',
+        settings: { session, sessionName: id, prompt: 'Prüfe', completion: 'confirmation', rights: 'full' }
+      }
+      const input = { ...message(), node, page, environment: folder, stillAllowed: async () => true }
+      try {
+        const actor = actors?.executors.find((item) => item.available(node))
+        expect(await actor?.execute(input)).toMatchObject({ value: { kind: 'unknown' } })
+        expect(run).toHaveBeenCalledOnce()
+        expect(hold).toHaveBeenCalledOnce()
+        expect(dispose).not.toHaveBeenCalled()
+        expect(await nativeSessions.claimWriter(folder, folder, { kind: 'direct', attended: true })).toEqual({
+          reason: 'busy'
+        })
+        expect(await actor?.execute(input)).toMatchObject({ value: { kind: 'reject', blockedBy: 'checkout-busy' } })
+        expect(run).toHaveBeenCalledOnce()
+        const { attachId } = hold.mock.calls[0]![0]
+        await background.begin()(new Map(), async () => [
+          { sessionId: id, attachId, cwd: folder, kind: 'background', state: 'stopped' }
+        ])
+        expect(dispose).toHaveBeenCalledOnce()
+      } finally {
+        releaseNewSessionsOf(page)
+      }
+    }
+  )
+  it.each([environment, cwd])(
+    'blockiert schreibende Aufgaben vor der Wirkung in %s und lässt reine Nachrichten zu',
+    async (folder) => {
+      const { execute, nativeSessions, create, files } = setup()
+      const held = await nativeSessions.claimWriter(environment, folder, { kind: 'direct' })
+      if ('reason' in held) throw Error(held.reason)
+      const request = message()
+      const node: WorkflowNode = {
+        ...shape,
+        id: 'send',
+        kind: 'service',
+        settings: { rights: 'full', completion: 'result', action: { kind: 'file', target: 'a.md', text: 'Hi' } }
+      }
+      const write = vi.spyOn(files, 'update')
+      const result = await execute({ ...request, node, cwd: folder })
+      expect(result.value).toEqual({ kind: 'reject', blockedBy: 'checkout-busy' })
+      expect(write).not.toHaveBeenCalled()
+      await execute({ ...request, cwd: folder })
+      expect(create).toHaveBeenCalledOnce()
+      held.value.dispose()
+      expect((await execute({ ...request, node, cwd: folder })).value.kind).toBe('complete')
+    }
+  )
+  it('schützt die Arbeitskopie bis zur Rückkehr des Schritts und prüft nach Widerruf erneut', async () => {
+    const { execute, nativeSessions } = setup()
+    const request = message()
+    const node: WorkflowNode = {
+      ...shape,
+      id: 'send',
+      kind: 'service',
+      settings: { rights: 'full', completion: 'result', action: { kind: 'command', target: 'build' } }
+    }
+    const check = vi.fn(async () => {
+      const claim = await nativeSessions.claim(environment, undefined, true)
+      expect(claim).toEqual({ reason: 'busy' })
+      return false
+    })
+    expect(await execute({ ...request, node, cwd: environment, stillAllowed: check })).toEqual({
+      value: { kind: 'reject' }
+    })
+    expect(check).toHaveBeenCalledOnce()
+    expect(await nativeSessions.claim(environment, undefined, true)).toHaveProperty('value')
+  })
+  it('beachtet bei jeder Prüfung die aktuelle Umgebung, Verbindung und Sessionwahl', () => {
+    const { authorize, ready, pages } = setup()
+    const prompt: WorkflowNode = { ...shape, id: 'p', kind: 'prompt' }
+    expect(authorize(prompt)).toEqual({ allowed: true, connected: true, level: 'edit' })
+    ready.mockReturnValue(false)
+    expect(authorize(prompt).connected).toBe(false)
+    ready.mockReturnValue(true)
+    for (const mode of ['previous', 'named', 'selected']) {
+      const settings = { session: mode, sessionName: 'review' }
+      expect(authorize({ ...prompt, settings }).connected).toBe(false)
+      expect(authorize({ ...prompt, settings: { ...settings, rights: 'edit' } }).connected).toBe(false)
+      expect(authorize({ ...prompt, settings: { ...settings, rights: 'full' } })).toEqual({
+        allowed: true,
+        connected: true,
+        level: 'full'
+      })
+    }
+    expect(authorize({ ...shape, id: 'a', kind: 'agent', agentId: 'agent:reviewer' }).allowed).toBe(false)
+    expect(authorize(message('agent:reviewer').node).allowed).toBe(false)
+    expect(authorize(message().node, absolutePath('/other')).allowed).toBe(false)
+    pages.length = 0
+    expect(authorize(message().node).allowed).toBe(false)
+  })
+  it('veröffentlicht nur einen lokalen Hinweis und meldet unsichere Zustellung ohne Wiederholung', async () => {
+    const { execute, create, reserve } = setup()
+    expect(await execute(message())).toEqual({ value: { kind: 'complete', outputs: { threadId: 'thread' } } })
+    expect(create).toHaveBeenCalledWith(environment, {
+      kind: 'message',
+      body: 'Prüfung abgeschlossen',
+      to: ['human:local'],
+      mode: 'addressed',
+      expectsResponse: false,
+      references: []
+    })
+    create.mockResolvedValueOnce({ reason: 'failed' })
+    expect(await execute({ ...message(), cwd: environment })).toEqual({ value: { kind: 'unknown' } })
+    expect(await execute(message('agent:reviewer'))).toEqual({ value: { kind: 'reject' } })
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('hält die Reservierung bis zur Rückkehr des Dienstes und gibt sie genau einmal frei', async () => {
+    const { execute, create, reserve, dispose } = setup()
+    create.mockImplementationOnce(async () => {
+      expect(dispose).not.toHaveBeenCalled()
+      return { ok: true, id: 'published' }
+    })
+    const result = await execute({ ...message(), cwd, stillAllowed: async () => true })
+    expect(result).toEqual({ value: { kind: 'complete', outputs: { threadId: 'published' } } })
+    expect(reserve).toHaveBeenCalledWith(cwd)
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledBefore(dispose)
+  })
+  it('verweigert belegte Worktrees und prüft nach der Reservierung einen Widerruf erneut', async () => {
+    const { execute, create, reserve, dispose } = setup()
+    reserve.mockResolvedValueOnce(undefined)
+    let allowed = true
+    reserve.mockImplementationOnce(async () => {
+      allowed = false
+      return { dispose }
+    })
+    const stillAllowed = vi.fn(async () => allowed)
+    const input = { ...message(), cwd, stillAllowed }
+    expect(await execute(input)).toEqual({ value: { kind: 'reject' } })
+    expect(stillAllowed).not.toHaveBeenCalled()
+    expect(dispose).not.toHaveBeenCalled()
+    expect(await execute(input)).toEqual({ value: { kind: 'reject' } })
+    expect(stillAllowed).toHaveBeenCalledOnce()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(create).not.toHaveBeenCalled()
+  })
+})

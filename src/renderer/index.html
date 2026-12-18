@@ -10,7 +10,7 @@
       Nutzers, 9. Dezember 2026).
     -->
     <!-- style-src 'unsafe-inline': für xterm.js, Shiki, Pele und Vite beim Entwickeln; Begründung an
-         APP_CONTENT_SECURITY_POLICY in src/main/adapters/electron/app-protocol.ts (technik/189). -->
+         APP_CONTENT_SECURITY_POLICY in src/main/adapters/electron/app-protocol.ts (security/09). -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: minimap-image:; object-src 'none'; frame-src minimap-preview: http: https:; form-action 'none'; base-uri 'none'"
@@ -18,7 +18,10 @@
     <title>Minimap</title>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Schon während der Einstieg lädt sichtbar. Vue ersetzt den Inhalt beim Einhängen. -->
+    <div id="app">
+      <progress style="position: fixed; inset: 0; margin: auto; color-scheme: dark"></progress>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

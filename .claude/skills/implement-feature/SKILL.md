@@ -17,6 +17,8 @@ Cut the set into waves: wave 1 holds the tickets with no blocker inside the run,
 
 Done when: you have a table of wave, ticket, blockers, files it will touch (from a quick read), writer model, and parked tickets with their outside blocker, and each ticket passes the gate of `implement-ticket` step 1 (decisions numbered, criteria checkable). Gaps go to the user as one grilling round before anything is built.
 
+When the area has a Werkbank clickdummy (`.scratch/<area>/prototype/<topic>/` with `main.ts` and `.vue` drafts), its drafts move to `src/` as they are (see `implement-ticket` step 1) rather than being rewritten; name the draft file in the brief of the ticket that builds the screen.
+
 ## 2. Agree once
 
 Show the table and ask with `AskUserQuestion`, a recommendation first:

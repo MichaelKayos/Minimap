@@ -7,9 +7,14 @@ import {
   type SettingValue,
   type SettingValues
 } from '../../../shared/settings'
+import type { LanguageSetting } from '../../../shared/i18n'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { reportError } from '../errors/report-error'
+
+/** Einstellungen, die je Ordner einen Wert merken und von hier eintragsweise gesetzt werden. */
+type FolderKey = 'sidebarTabs' | 'sessionTreeGrouping'
+type FolderEntry<K extends FolderKey> = SettingValues[K][string]
 
 /**
  * Die Einstellungen der App in der Oberfläche (app-rahmen/50): gemerkt im
@@ -21,6 +26,12 @@ export const useSettingsStore = defineStore('settings', () => {
   const values = shallowRef<SettingValues>(settingDefaults())
   /** Was schon gesetzt oder gemeldet wurde, gilt vor der ersten Antwort: Es ist neuer. */
   const known = new Set<SettingKey>()
+  /**
+   * Einträge je Ordner, gesetzt, solange die erste Antwort aussteht: Sie kommen nach der
+   * Antwort zu den gemerkten Ordnern hinzu, statt die ganze Liste mit nur diesem Ordner zu ersetzen.
+   */
+  const pending = new Map<FolderKey, Record<string, unknown>>()
+  let loading = false
 
   function take(change: SettingChange): void {
     known.add(change.key)
@@ -30,6 +41,7 @@ export const useSettingsStore = defineStore('settings', () => {
   /** Lädt alle Einstellungen einmal und folgt Änderungen, auch aus anderen Fenstern und dem Menü. */
   const follow = followOnce(() => {
     const stop = api.settings.onChanged(take)
+    loading = true
     api.settings
       .all()
       .then((stored) => {
@@ -37,8 +49,16 @@ export const useSettingsStore = defineStore('settings', () => {
         values.value = { ...stored, ...Object.fromEntries([...known].map((key) => [key, now[key]])) }
       })
       .catch((error: unknown) => reportError('Einstellungen lesen', error))
+      .finally(writePending)
     return [stop]
   })
+
+  /** Nach der Antwort: die vorher gesetzten Einträge zu den gemerkten Ordnern, dann an den Hauptprozess. */
+  function writePending(): void {
+    loading = false
+    for (const [key, entries] of pending) set(key, { ...values.value[key], ...entries } as SettingValue<typeof key>)
+    pending.clear()
+  }
 
   /** Setzt eine Einstellung sofort hier und merkt sie im Hauptprozess, für alle Fenster. */
   function set<K extends SettingKey>(key: K, value: SettingValue<K>): void {
@@ -47,5 +67,28 @@ export const useSettingsStore = defineStore('settings', () => {
     api.settings.set(change)
   }
 
-  return { values, follow, set }
+  /**
+   * Merkt den Wert eines Ordners und lässt die anderen Ordner, wie sie sind. Vor der ersten
+   * Antwort nur hier; der Hauptprozess bekommt den Eintrag mit den gemerkten Ordnern danach.
+   */
+  function setEntry<K extends FolderKey>(key: K, folder: string, value: FolderEntry<K>): void {
+    const next = { ...values.value[key], [folder]: value } as SettingValue<K>
+    if (!loading) {
+      set(key, next)
+      return
+    }
+    pending.set(key, { ...pending.get(key), [folder]: value })
+    values.value = { ...values.value, [key]: next }
+  }
+
+  /**
+   * Die Sprache von der Seite Einstellungen (app-rahmen/75): über den Hauptprozess wie die
+   * Wahl im Menü (`setLanguageSetting`), damit Menü und alle Fenster folgen. Der neue Wert
+   * kommt als Änderung von `language` zurück.
+   */
+  function setLanguage(value: LanguageSetting): void {
+    api.app.setLanguage(value)
+  }
+
+  return { values, follow, set, setEntry, setLanguage }
 })

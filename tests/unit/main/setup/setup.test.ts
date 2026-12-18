@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SECTION_START, SETUP_PATH } from '@src/shared/setup/model'
+import { SECTION_START, SETUP_PATH, type SetupPlanItem } from '@src/shared/setup/model'
 import { REPO_CONFIG_PATH } from '@src/shared/workflow/model'
 import { setupHash } from '@src/shared/text-shape'
 import { sha256OfText } from '@src/main/adapters/node-hash'
@@ -93,7 +93,7 @@ describe('Einrichtung ausführen', () => {
     expect((await read('docs/adr/README.md')).startsWith('# Architekturentscheidungen\n')).toBe(true)
     const setup = await record()
     expect(setup).toMatchObject({ version: 1, minimap: '1.4.0', language: 'de', agentFile: 'AGENTS.md' })
-    // Byte für Byte der Wert von vor technik/77, als hashText in setup/plan noch selbst rechnete.
+    // Byte für Byte der Wert von vor architecture/43, als hashText in setup/plan noch selbst rechnete.
     expect(setup.files['CLAUDE.md']).toEqual({
       template: 'claude-import',
       templateVersion: 1,
@@ -338,16 +338,21 @@ it('kennt den Abschnitt am Kennzeichen', () => {
 })
 
 describe('Startvorlagen (session-templates/04)', () => {
-  it('legt die Startvorlagen an und lässt eine vorhandene unverändert', async () => {
-    const seeder = sessionTemplateSeeder(environmentFiles, 'de')
-    const plan = await planSetup(environmentFiles, environment, undefined, { ...context, sessionTemplates: seeder })
-    const templates = plan.kind === 'ready' ? plan.items.filter(({ kind }) => kind === 'template') : []
-    expect(templates.length).toBeGreaterThan(0)
-    const [first, ...rest] = templates
-    const own = '---\nname: Eigene\n---\nmein Prompt\n'
-    await mkdir(join(environment, '.minimap', 'templates'), { recursive: true })
-    await writeFile(join(environment, ...first!.path.split('/')), own)
+  const seeder = sessionTemplateSeeder(environmentFiles, 'de')
+  const own = '---\nname: Eigene\n---\nmein Prompt\n'
+  let templates: SetupPlanItem[]
 
+  // Die Vorschau gehört zur Vorbereitung. Die Einrichtung prüft alle Dateien selbst noch einmal.
+  beforeEach(async () => {
+    const plan = await planSetup(environmentFiles, environment, undefined, { ...context, sessionTemplates: seeder })
+    templates = plan.kind === 'ready' ? plan.items.filter(({ kind }) => kind === 'template') : []
+    expect(templates.length).toBeGreaterThan(0)
+    await mkdir(join(environment, '.minimap', 'templates'), { recursive: true })
+    await writeFile(join(environment, ...templates[0]!.path.split('/')), own)
+  })
+
+  it('legt die Startvorlagen an und lässt eine vorhandene unverändert', async () => {
+    const [first, ...rest] = templates
     const result = await runSetup(environmentFiles, environment, undefined, { ...context, sessionTemplates: seeder })
     expect(result.kind).toBe('done')
     expect(await read(first!.path)).toBe(own)
@@ -367,7 +372,7 @@ describe('setup.json mit BOM', () => {
 })
 
 describe('Kennzeichen in setup.json', () => {
-  it('bleibt Byte für Byte, was es vor technik/77 war: sha256 über den Text in UTF-8', () => {
+  it('bleibt Byte für Byte, was es vor architecture/43 war: sha256 über den Text in UTF-8', () => {
     expect(hashText('@AGENTS.md\n')).toBe('sha256:336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49')
     expect(hashText('# Glossar\r\n\r\nUmgebung – ein Ordner mit Größe\r\n')).toBe(
       'sha256:2e6934ae4c8c484a8ecd6d513121023fcba4ffe4fb448c9fc1b94d0d43d9c3ad'

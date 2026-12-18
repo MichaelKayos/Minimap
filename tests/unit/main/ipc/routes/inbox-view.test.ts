@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { changeMemory, initialMemory } from '@src/shared/agent-inbox/view-memory'
 import { inboxViewRoutes } from '@src/main/ipc/routes/inbox-view'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { fakePage } from '@tests/fakes/page'
 
 const id = 'c7214167-1c9a-4203-8f5c-f945d169af2d'

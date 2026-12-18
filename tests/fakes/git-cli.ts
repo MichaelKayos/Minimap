@@ -3,9 +3,10 @@
  * Angabe fehlt `git`, wie auf einem Rechner ohne Git.
  */
 import type { GitCli, GitRun } from '../../src/main/ports/git-cli'
+import { WRITE_COMMANDS } from './git-write'
 
 /** Die Befehle für Worktrees; jeder Aufruf landet mit seinen Argumenten in `calls`. */
-type WorktreeCommand = Exclude<keyof GitCli, 'version' | 'status'>
+type WorktreeCommand = Exclude<keyof GitCli, 'version' | 'status' | 'guarded' | 'effectiveRoot'>
 
 type Answer<Args extends unknown[]> = GitRun | ((...args: Args) => GitRun)
 
@@ -21,8 +22,25 @@ export const gitOutput = (stdout: string, exitCode = 0): GitRun => ({ stdout, st
 
 /** Jeder Befehl des Ports genau einmal; fehlt einer, scheitert das Übersetzen. */
 const WORKTREE_COMMANDS = Object.keys({
+  workflowSafe: true,
+  workflowTip: true,
+  workflowIndex: true,
+  workflowCommit: true,
+  workflowMerge: true,
+  workflowRebase: true,
   head: true,
+  headEntry: true,
+  readBlob: true,
   currentBranch: true,
+  pushRemotes: true,
+  pushConfig: true,
+  containsCommit: true,
+  pushTargets: true,
+  pushUrls: true,
+  panelCommitInfo: true,
+  panelCommitDelta: true,
+  publishedRefs: true,
+  setTracking: true,
   listBranches: true,
   addWorktree: true,
   listWorktrees: true,
@@ -31,6 +49,7 @@ const WORKTREE_COMMANDS = Object.keys({
   committedPaths: true,
   commitLog: true,
   changedFiles: true,
+  fileDiff: true,
   isMerged: true,
   sameContent: true,
   unlockWorktree: true,
@@ -41,7 +60,20 @@ const WORKTREE_COMMANDS = Object.keys({
   forceDeleteBranch: true,
   deleteBranchAt: true,
   pruneWorktrees: true,
-  listIgnored: true
+  listIgnored: true,
+  ...WRITE_COMMANDS,
+  history: true,
+  mergedCommits: true,
+  commitMessage: true,
+  commitFiles: true,
+  commitPatch: true,
+  workingFiles: true,
+  workingPatch: true,
+  stagedDiff: true,
+  stashList: true,
+  stashFiles: true,
+  localBranches: true,
+  remoteBranches: true
 } satisfies Record<WorktreeCommand, true>) as WorktreeCommand[]
 
 export function fakeGitCli(
@@ -62,6 +94,7 @@ export function fakeGitCli(
     statusCalls,
     calls,
     version: async () => answers.version ?? missing,
+    effectiveRoot: async (folder) => gitOutput(folder + '\n'),
     async status(folder) {
       statusCalls.push(folder)
       const answer = answers.status ?? missing

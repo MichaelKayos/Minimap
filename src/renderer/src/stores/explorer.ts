@@ -4,6 +4,11 @@ import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useDrawerStore } from './drawer'
+import { useEnvironmentStore } from './environment'
+import { useDocumentFocusStore } from './document-focus'
+import { useSidebarStore } from './sidebar'
+import { useViewStore } from './view'
 import { currentLocale } from '../composables/use-i18n'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
@@ -59,7 +64,8 @@ export const useExplorerStore = defineStore('explorer', () => {
   })
 
   /** Klappt die Ordner über der Datei auf. Danach scrollt der Baum zu ihr. */
-  function reveal(path: string): void {
+  function reveal(path: string, folder = false): void {
+    if (folder && path) expanded.value.add(path)
     for (let end = path.indexOf('/'); end >= 0; end = path.indexOf('/', end + 1)) {
       expanded.value.add(path.slice(0, end))
     }
@@ -68,6 +74,26 @@ export const useExplorerStore = defineStore('explorer', () => {
     // dem Löschen neu entsteht.
     clearTimeout(revealTimer)
     revealTimer = setTimeout(endReveal, REVEAL_MS)
+  }
+
+  /**
+   * Auf ausdrücklichen Wunsch den Explorer einblenden und das Ziel zeigen. Schmal öffnet er die
+   * Schublade wie der Knopf der Titelzeile, Esc gibt den Fokus dorthin (app-rahmen/68). Auf der
+   * Seite Einstellungen stünde in der Seitenleiste deren Gliederung (Entscheidung 26): Er verlässt
+   * sie wie ein Bereich ohne Übersicht aus dem Ribbon (Entscheidung 28).
+   */
+  function showEntry(path: string, folder = false): void {
+    const environment = useEnvironmentStore().environment
+    if (!environment) return
+    useDocumentFocusStore().exit(false)
+    const sidebar = useSidebarStore()
+    const drawer = useDrawerStore()
+    const view = useViewStore()
+    sidebar.setArea(environment.path, 'explorer')
+    if (view.page === 'settings') void view.navigate([{ type: 'grid' }, { type: 'unpark' }])
+    if (drawer.narrow) drawer.show('toggle')
+    else sidebar.setCollapsed(false)
+    reveal(path, folder)
   }
 
   /** Erledigt, oder der Nutzer will inzwischen etwas anderes sehen. */
@@ -88,7 +114,7 @@ export const useExplorerStore = defineStore('explorer', () => {
 
   const following = ref(false)
   // Gezeigte Ordner meldet der Store, solange er folgt (in der Liste von `EnvironmentView`,
-  // technik/179). Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue
+  // architecture/100). Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue
   // Liste. Das Nullzeichen kommt in keinem Namen vor.
   watch(
     () => (following.value ? tree.value.folders.join('\0') : undefined),
@@ -112,7 +138,7 @@ export const useExplorerStore = defineStore('explorer', () => {
       api.explorer.onListing((listing) => {
         // Der Ordner kann inzwischen zugeklappt sein.
         if (!tree.value.folders.includes(listing.folder)) return
-        // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (technik/149).
+        // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (architecture/82).
         const known = listings.value.get(listing.folder)
         if (known && listing.revision <= known.revision) return
         listings.value.set(listing.folder, listing)
@@ -128,6 +154,7 @@ export const useExplorerStore = defineStore('explorer', () => {
     complete: computed(() => tree.value.complete),
     revealPath,
     reveal,
+    showEntry,
     endReveal,
     toggle,
     collapseAll,

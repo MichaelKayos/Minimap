@@ -27,7 +27,7 @@ const windowNotices = computed(() =>
     return item ? [item] : []
   })
 )
-const shown = computed(() => !!notices.pendingStops.size || !!notices.stopNotice || !!windowNotices.value.length)
+const shown = computed(() => notices.stackShown)
 const stopResult = computed(() =>
   notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed
 )

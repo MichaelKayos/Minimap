@@ -152,6 +152,15 @@ describe('TicketReferences', () => {
     })
   })
 
+  it('eine über „Datei auswählen“ gewählte, schon verknüpfte Datei kommt nicht doppelt', async () => {
+    const { wrapper, api } = await mountReferences()
+    await wrapper.setProps({ choosing: true })
+    wrapper.getComponent(FileSearch).vm.$emit('open', 'README.md')
+    await flushPromises()
+    expect(api.workflow.update).not.toHaveBeenCalled()
+    expect(useWorkflowNoticesStore().ticketNotice?.text).toBe('Diese Datei ist bereits verknüpft.')
+  })
+
   it('Entfernen schreibt sofort; „Rückgängig“ fügt die Referenz wieder an', async () => {
     const { wrapper, api } = await mountReferences()
     await wrapper.get('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]').trigger('click')

@@ -2,6 +2,10 @@
 
 Deutsch · [English](README.md)
 
+## Git als Voraussetzung
+
+Für die Entwicklung braucht Minimap [Git](https://git-scm.com/downloads) ab Version 2.45. Die Startseite zeigt das gefundene Programm und die Version. Nach einer Aktualisierung **Erneut prüfen** wählen. Nach einer Änderung des Suchpfads Minimap neu starten. Auch ohne nutzbares Git kannst du Ordner öffnen, Dateien sichern und laufende Arbeit wieder anbinden. Minimap legt kein Repository an und erteilt Git kein automatisches Vertrauen. Die GitHub CLI ist davon unabhängig.
+
 ## Produktvision
 
 **Minimap soll eine neue Art von AI-IDE werden: Du entwickelst dein Projekt gemeinsam mit deinen Agenten, und alles, was du dafür brauchst, liegt in einem Fenster.**
@@ -34,7 +38,7 @@ Minimap ist eine Open-Source-Desktop-App (MIT-Lizenz). Version 1 entstand als pr
 
 ### Was Minimap in Version 1 nicht ist
 
-- kein Datei-Editor, keine Volltextsuche und keine Git-Oberfläche
+- keine vollständige Entwicklungsumgebung mit Codevervollständigung, keine Volltextsuche und kein vollständiger Git-Client. Die Git-Leiste unterstützt die täglichen Schritte im Hauptordner.
 - keine Ansicht für Cloud-Sessions
 - keine Anzeige von Kosten oder Token-Verbrauch
 - noch keine Team-Funktionen in der App: Jede Entwicklerin und jeder Entwickler nutzt Minimap auf dem eigenen Rechner; der Backlog ist über das Repository geteilt, Sessions im Team zu teilen ist aber noch nicht entworfen
@@ -56,7 +60,7 @@ Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scr
 | [App-Rahmen](.scratch/app-rahmen/spec.md) | Startseite, Fenster, Menüs, Tastatur, Sprache, Barrierefreiheit, Statusleiste | [Mehrsprachigkeit](.scratch/app-rahmen/specs/i18n.md) | 4: Abnahme der Sprache, Ziehen aus dem Explorer, Kontrastmodus, die überarbeitete Startseite (`ready-for-agent`) |
 | [Git](.scratch/git/spec.md) (Epic Integrations) | Was Minimap aus Git liest und mit Git tut | [Git-Branch in der Statusleiste](.scratch/git/specs/git-branch.md) | 4: Branch live und Ordner aus Git klonen (`ready-for-agent`), ein wackliger Unit-Test und der Git-Stand im Dateibaum (zu sichten) |
 | [GitHub](.scratch/github/spec.md) (Epic Integrations) | Geplant: Pull Requests, CI-Status und Issues von GitHub | – | 1: Umfang klären (Grilling, zu sichten) |
-| [Technik](.scratch/technik/spec.md) | Architektur, Tests, CI, Paket, Robustheit | [Architektur](.scratch/technik/specs/architektur.md) ([Review-Plan](docs/review/spec.md)), [Feinschliff](.scratch/technik/specs/feinschliff.md) ([Review](.scratch/technik/specs/feinschliff-review.md), [Abschluss](.scratch/technik/specs/feinschliff-abschluss.md)), [Nachlauf](.scratch/technik/specs/nachlauf.md) | 16: CI (siehe unten), Prüfungen auf einem Mac, das Paket aus dem Explorer, zwei scheiternde Tests (zu sichten); die Windows- und die macOS-Abnahme bündeln jede Prüfung von Hand in je einer Sitzung (`technik/35`, `technik/36`); Linux: Stufe der Unterstützung, E2E und CI, Paket und Abnahme (`technik/37` bis `41`) |
+| [Technik](.scratch/architecture/spec.md) | Architektur, Tests, CI, Paket, Robustheit | [Architektur](.scratch/architecture/specs/architektur.md) ([Review-Plan](docs/review/spec.md)), [Feinschliff](.scratch/quality/specs/feinschliff.md) ([Review](.scratch/quality/specs/feinschliff-review.md), [Abschluss](.scratch/quality/specs/feinschliff-abschluss.md)), [Nachlauf](.scratch/quality/specs/nachlauf.md) | 16: CI (siehe unten), Prüfungen auf einem Mac, das Paket aus dem Explorer, zwei scheiternde Tests (zu sichten); die Windows- und die macOS-Abnahme bündeln jede Prüfung von Hand in je einer Sitzung (`testing/04`, `testing/05`); Linux: Stufe der Unterstützung, E2E und CI, Paket und Abnahme (`infrastructure/07` bis `41`) |
 
 Jedes Ticket nennt unter `**Früher:**` seine Nummer von vor der Einteilung in Bereiche, etwa `feinschliff/24`. Was in einem Ticket offen ist und warum, steht in seinen Kommentaren. `ready-for-human` heißt: Es fehlt nur noch, was ein Mensch, ein Mac oder der Besitzer des Repositorys tun muss; die Zeile mit dem Status sagt, wer was.
 
@@ -73,7 +77,7 @@ npm ci
 npm run dev
 ```
 
-Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE. Unter Linux erstellt `npm run build:linux` den Ordner `dist/linux-unpacked/minimap` und ein AppImage in `dist/`.
+Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE. Unter Linux erstellt `npm run build:linux` den Ordner `dist/linux-unpacked/minimap` und ein AppImage in `dist/`. Installierbare Testbuilds für alle drei Systeme liefert der manuelle Workflow `Pakete` auf GitHub Actions als Artefakte. Sie sind nicht signiert, darum warnen SmartScreen (Windows) und Gatekeeper (macOS).
 
 Für kurze Messungen öffne **Hilfe → Performance-Aufzeichnung starten**, wiederhole die langsame Aktion und wähle **Aufzeichnung speichern**. Über **Diagnoseordner öffnen** findest du `chromium.pftrace` für Perfetto und `operations.jsonl` mit Zeitmessungen, Electron-Prozesswerten und Verzögerungen im Hauptprozess. Fehler des Hauptprozesses stehen auch ohne Aufzeichnung in `main.log` im Protokollordner der App, unter Windows `%APPDATA%\Minimap\logs`, unter macOS `~/Library/Logs/Minimap`, unter Linux `~/.config/Minimap/logs`. Inhalte aus Transkripten oder Terminals stehen dort nicht.
 

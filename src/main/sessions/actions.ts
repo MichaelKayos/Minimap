@@ -1,6 +1,6 @@
 /**
  * Was die Aktionen an einer Session brauchen: Fortsetzen, Beenden, Umbenennen und
- * Archivieren (technik/168). Die Bündel entstehen aus den Sessions-Daten, nicht im
+ * Archivieren (architecture/92). Die Bündel entstehen aus den Sessions-Daten, nicht im
  * Zusammenbau; `app/compose.ts` reicht sie an die Routen und an die Rückfrage beim Beenden.
  */
 import type { AbsolutePath } from '../../shared/brands'
@@ -38,6 +38,10 @@ interface ActionSources {
     rootsOf(environmentPath: string): readonly string[]
     agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
+  /** Vor dem Wecken einer Session: das Token ihres Studio-Werkzeugs tauschen (design-studio/24). */
+  wake?: ResumeDependencies['wake']
+  /** Direkter PTY-Anbieter für Sessions ohne Hintergrund-Attach. */
+  directTerminalOf?: ResumeDependencies['directTerminalOf']
 }
 
 /**
@@ -91,7 +95,9 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       holdStarting: sessions.holdStarting,
       continuationOf,
       worktreeOf: worktreeOfCwd(sources),
-      terminals
+      terminals,
+      wake: sources.wake,
+      directTerminalOf: sources.directTerminalOf
     },
     stop: { ...stop, dialog, scopeOf },
     rename: {
@@ -99,7 +105,7 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       listedAfresh,
       continuationOf,
       isChanging: terminals.isChanging,
-      terminalOf: terminals.terminalForRenaming,
+      terminalOf: terminals.terminalForInput,
       beginRename: terminals.beginRename,
       endRename: terminals.endRename,
       writeTitle: (sessionId, title, dir) => data.renameSession(sessionId, title, dir),

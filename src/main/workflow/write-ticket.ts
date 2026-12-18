@@ -59,17 +59,19 @@ async function gatherFacts(
     facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
   // Das Board, wie es die Karten zeigt: mit den Fassungen aus den Worktrees (worktree-management/12). Ein
   // Worktree, der sich nicht lesen lässt, zählt hier nicht; das Protokoll hat ihn schon beim Lesen des Boards.
-  if (needed.board)
-    facts.boardTickets = (
-      await readBoard(
-        state.readWorkflow,
-        files,
-        environmentPath,
-        config.root,
-        state.worktreesOf?.(environmentPath) ?? [],
-        { error: () => undefined }
-      )
-    ).tickets
+  // Blocker zählen nur mit ihrem Stand im Hauptordner (Q58), wie auf den Karten.
+  if (needed.board) {
+    const board = await readBoard(
+      state.readWorkflow,
+      files,
+      environmentPath,
+      config.root,
+      state.worktreesOf?.(environmentPath) ?? [],
+      { error: () => undefined }
+    )
+    facts.boardTickets = board.tickets
+    facts.boardDoneInMain = board.doneInMain ?? []
+  }
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
 }

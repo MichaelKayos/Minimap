@@ -4,7 +4,7 @@ import { followOnce, useFollowers } from './use-followers'
 import { setLanguage } from './use-i18n'
 
 /**
- * Einmal beim Start der Oberfläche. Das Folgen liegt in einem eigenen Scope (technik/179), den
+ * Einmal beim Start der Oberfläche. Das Folgen liegt in einem eigenen Scope (architecture/100), den
  * das Fenster besitzt; die Funktion gibt ihn zurück, `stop()` meldet die Sprache wieder ab.
  */
 export function followLanguage(api: Pick<MinimapApi, 'language' | 'app'>): { stop(): void } {

@@ -13,7 +13,7 @@ export interface Overlay {
 }
 
 /**
- * Der Stapel der offenen Overlays (technik/137): Wer zuletzt aufging, liegt oben
+ * Der Stapel der offenen Overlays (user-interface/03): Wer zuletzt aufging, liegt oben
  * und bekommt die Tasten. Jeder Dialog, jedes Menü und jede Suche meldet sich mit
  * `useOverlay` an und ab; Tasten am Fenster fragen über `useWindowKey`.
  */

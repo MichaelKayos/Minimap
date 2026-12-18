@@ -232,4 +232,17 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
     drag('drop', wrapper.get('.outer.bottom').element, fileData(), { clientX: 500, clientY: 590 })
     expect(dropAtEdge).toHaveBeenCalledWith({ pane: 'root', edge: 'bottom' }, { path: 'src/a.ts' })
   })
+
+  // Ein Ordner öffnet sich in keinem Feld: Losgelassen landet er im Terminal darunter (testing/42).
+  it('einen Ordner aus dem Baum nimmt der äußere Rand nicht an', () => {
+    const { wrapper, hoverEdge, dropAtEdge } = sized()
+    const over = drag('dragover', wrapper.get('.outer.right').element, fileData('folder'), {
+      clientX: 995,
+      clientY: 300
+    })
+    expect(over.defaultPrevented).toBe(false)
+    drag('drop', wrapper.get('.outer.right').element, fileData('folder'), { clientX: 995, clientY: 300 })
+    expect(hoverEdge).not.toHaveBeenCalled()
+    expect(dropAtEdge).not.toHaveBeenCalled()
+  })
 })

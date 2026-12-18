@@ -1,13 +1,33 @@
-const { appendFileSync, existsSync, writeFileSync } = require('node:fs')
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs')
 
 const [file, attachId] = process.argv.slice(2)
+// Beim Start der nächsten Test-PTY die vorige PID unabhängig vom Hauptprozess prüfen.
+if (/^helfer[0-2]$/.test(attachId)) {
+  const marker = file + '.spawns'
+  const previous = existsSync(marker) && JSON.parse(readFileSync(marker, 'utf8').trim().split('\n').at(-1)).pid
+  let state = 'erstes'
+  if (previous) {
+    try {
+      process.kill(previous, 0)
+      state = 'lebt'
+    } catch (error) {
+      state = error.code
+    }
+  }
+  appendFileSync(marker, JSON.stringify({ pid: process.pid, state, time: Date.now() }) + '\n')
+}
 writeFileSync(file, '')
 
 if (attachId.startsWith('scheitert')) {
-  // Wie ein `claude attach`, das vor dem ersten Bild mit einem Grund aufgibt.
+  // Wie ein `claude attach`, das vor dem ersten Bild mit einem Grund aufgibt. Alles in einem Stück, und
+  // so, dass die App es noch für einen Zwischentext hält (src/shared/screen-settle.ts: eine kurze Zeile
+  // mit „…“ am Ende, „Attaching“ ohne „…“): Sonst gälte das Bild nach 150 ms Ruhe als stehend, und kommt
+  // das Ende über ConPTY später, meldete die App „beendet (Code 2)“ statt des Grundes.
   setTimeout(() => {
-    process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
-    process.stdout.write('Fehler: keine Verbindung zur Session.\r\n\r\nSpäter erneut versuchen.\r\n', () => process.exit(2))
+    process.stdout.write(
+      '\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching\x1b[0m\r\nFehler: keine Verbindung, später erneut versuchen…\r\n',
+      () => process.exit(2)
+    )
   }, 800)
 } else if (attachId.startsWith('kaputt')) {
   // Scheitert erst, wenn der Test die Datei löscht.

@@ -65,9 +65,10 @@ export type PtyMessage =
   /** Start gescheitert. `never-started` gilt nur, wenn der Helfer noch keinen Spawn versucht hat. */
   | { kind: 'open-failed'; id: number; error: string; processEnd?: 'never-started' }
   /**
-   * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
-   * Prozess des Terminals; `command` ist nur der Dateiname des Programms, etwa
-   * `node.exe` (die Befehlszeile läse nur der fremde Prozess selbst). Ohne
+   * Antwort auf `processes` (`PtyHandle.tree`): die Nachkommen, die flachsten
+   * zuerst, ohne den Prozess des Terminals, je mit PID; `command` ist nur der
+   * Dateiname des Programms, etwa `node.exe` (die Befehlszeile läse nur der
+   * fremde Prozess selbst). CPU und Speicher fehlen bis terminal/75. Ohne
    * Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
    */
   | { kind: 'processes'; request: number; processes?: PtyProcess[] }
@@ -397,7 +398,7 @@ export function descendants(root: number, found: readonly JobProcess[]): PtyProc
     parents = new Set(level.map((process) => process.pid))
   }
   ordered.push(...rest.filter((process) => !ordered.includes(process)))
-  return ordered.map(({ name }) => ({ command: fileName(name) }))
+  return ordered.map(({ pid, name }) => ({ pid, command: fileName(name) }))
 }
 
 interface FatalExitDependencies {

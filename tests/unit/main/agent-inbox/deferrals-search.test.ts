@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { createDeferrals, readInboxDeferrals } from '@src/main/agent-inbox/deferrals'
 import { createInboxSearch } from '@src/main/agent-inbox/search'
 import { inboxAttention } from '@src/shared/agent-inbox/questions'

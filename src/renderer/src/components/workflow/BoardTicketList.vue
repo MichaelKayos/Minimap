@@ -65,7 +65,7 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
         </td>
         <td class="state-cell">
           <div class="row-state">
-            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, board.tickets)" />
+            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, board.tickets, board.doneInMain)" />
           </div>
         </td>
       </tr>

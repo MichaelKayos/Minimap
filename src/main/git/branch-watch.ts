@@ -5,12 +5,12 @@
  * das ganze Repo. Eine kurze Folge von Änderungen, etwa bei einem Rebase,
  * ergibt nur den Stand, den die Anzeige beim nächsten Nachsehen vorfindet.
  *
- * Bewusst nicht über den Port `FileWatcher` (technik/121): `.git` kann in jedem
+ * Bewusst nicht über den Port `FileWatcher` (performance/01): `.git` kann in jedem
  * Ordner über der Umgebung entstehen und als Datei auf einen Ordner anderswo
  * zeigen (Worktree, Submodul). Ein Wächter müsste jeden Ordner darüber und das
  * Ziel beobachten und bei jeder Änderung neu anhängen. Ein Zeitgeber je
  * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`; solange sich
- * nichts ändert, seltener (`poll`, technik/167).
+ * nichts ändert, seltener (`poll`, architecture/91).
  */
 import type { AbsolutePath } from '../../shared/brands'
 import { git } from '../../shared/contract/git'
@@ -57,7 +57,7 @@ class BranchOfWindow implements Disposable {
   }
 }
 
-/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 export function createBranchWatch(checkouts: Pick<GitCheckoutWatch, 'refreshGitCheckout'>) {
   const branches = new WindowPart<BranchOfWindow>()
 

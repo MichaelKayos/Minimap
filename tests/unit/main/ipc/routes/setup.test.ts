@@ -7,6 +7,7 @@ import { setup } from '@src/shared/contract/setup'
 import type { SetupStatus } from '@src/shared/setup/model'
 import { routeHarness } from '@tests/support/route-harness'
 import { routeSetup } from '@src/main/ipc/routes/setup'
+import { runSetup } from '@src/main/setup'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createSettings } from '@src/main/settings'
@@ -45,9 +46,10 @@ function seed(content: unknown): void {
 }
 
 /** Die Routen der Einrichtung; das Fenster, das fragt, trägt den Ordner im Feld `environment`. */
-function routes() {
+function routes(setupAllowed?: SetupParts['setupAllowed']) {
   // Die Einrichtung selbst ist ersetzt: Der Datei-Port wird nur weitergereicht.
   const parts = {
+    setupAllowed,
     files: memoryFiles({}),
     settings: createSettings({
       appData: createAppData((name) => `${state.userData}/${name}`),
@@ -76,10 +78,47 @@ const status = (route: Route, folder: string): Promise<SetupStatus> => route.cal
 
 let counter = 0
 beforeEach(() => {
+  vi.mocked(runSetup).mockReset()
+  log.error.mockClear()
   state.userData = join(root, `profil-${++counter}`)
   state.configured = false
   state.windows = []
 })
+
+it('prüft vor dem Einrichten die Regel des Fensters und schreibt bei Ablehnung nichts', async () => {
+  const allowed = vi.fn(() => false)
+  const result = await routes(allowed).call(setup.run, {}, from('/a'))
+  expect(result).toEqual({ kind: 'failed', path: '/a', reason: 'error', fileReason: 'denied', created: [] })
+  expect(allowed).toHaveBeenCalledWith('/a')
+  expect(runSetup).not.toHaveBeenCalled()
+  expect(log.error).not.toHaveBeenCalled()
+})
+
+it('meldet die erfolgreiche Einrichtung der Umgebung und reicht die gewählte Sprache weiter', async () => {
+  const send = vi.fn()
+  state.windows = [{ environment: { path: '/a' }, contents: { isDestroyed: () => false, send } }]
+  vi.mocked(runSetup).mockImplementationOnce(async () => {
+    state.configured = true
+    return { kind: 'done', created: ['AGENTS.md'], initPrompt: 'Start' }
+  })
+  expect(await routes(() => true).call(setup.run, { language: 'en' }, from('/a'))).toMatchObject({ kind: 'done' })
+  expect(runSetup).toHaveBeenCalledWith(expect.anything(), '/a', undefined, expect.objectContaining({ language: 'en' }))
+  expect(send).toHaveBeenCalledWith(setup.statusChanged.channel, expect.objectContaining({ configured: true }))
+  expect(log.error).not.toHaveBeenCalled()
+})
+
+it.each([{ fileReason: 'denied' as const }, { message: 'Abbruch' }])(
+  'bewahrt den Grund nach einer fehlgeschlagenen Einrichtung (%o)',
+  async (detail) => {
+    const failed = { kind: 'failed' as const, path: 'AGENTS.md', created: [], reason: 'error' as const, ...detail }
+    vi.mocked(runSetup).mockResolvedValueOnce(failed)
+    expect(await routes().call(setup.run, {}, from('/a'))).toEqual(failed)
+    expect(log.error).toHaveBeenCalledWith(
+      'setup.run',
+      expect.objectContaining({ message: expect.stringContaining(detail.fileReason ?? detail.message) })
+    )
+  }
+)
 
 it('meldet ohne settings.json: nicht ausgeblendet, noch nicht angeboten (Vorgabe: Auto-Angebot an)', async () => {
   expect(await status(routes(), 'C:/Ostlicht')).toEqual({ configured: false, hintDismissed: false, offered: false })

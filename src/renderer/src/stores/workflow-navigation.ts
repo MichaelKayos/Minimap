@@ -1,7 +1,7 @@
 /**
  * Das Workflow-Board, Navigation und Filter: Übersicht, Epic, Board und
  * Ticket öffnen und verlassen, die Suche und die Filter. Die Ansicht selbst
- * hält der Store des Hauptbereichs (`view`, technik/136); Zurück und Vor setzen
+ * hält der Store des Hauptbereichs (`view`, user-interface/02); Zurück und Vor setzen
  * sie dort, das Board folgt ihr hier.
  */
 import { defineStore } from 'pinia'
@@ -139,7 +139,7 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   }
 
   /**
-   * Eintritt und Austritt (technik/178): Jeder Wechsel, auch Zurück und Vor,
+   * Eintritt und Austritt (user-interface/10): Jeder Wechsel, auch Zurück und Vor,
    * setzt die Ansicht im Store des Hauptbereichs; das Board folgt ihr hier.
    */
   mainView.onNavigated(({ before, after }) => {

@@ -14,7 +14,8 @@ import {
   jobOfLine,
   MARKERS,
   messageLine,
-  textOf
+  textOf,
+  turnEnd
 } from '../../../shared/claude-data/transcript-lines'
 
 const MAX_MESSAGE_LENGTH = 300
@@ -33,14 +34,19 @@ export function summarizeTranscript(text: string): TranscriptSummary {
   const recentMessages: string[] = []
   /** Es kam schon ein Beitrag. Was davor steht, ist überholt. */
   let spoken = false
+  /** Wie der letzte Zug endet; die erste Zeile von hinten, die es sagt. */
+  let ending: ReturnType<typeof turnEnd>
   // Von hinten, denn gesucht ist jeweils das Letzte.
   const lines = text.split('\n')
   for (let i = lines.length - 1; i >= 0 && !isComplete(summary, recentMessages.length); i--) {
     if (!spoken) summary.continuedIn ??= continuationLine(lines[i]!)
     const found = messageLine(lines[i]!)
-    if (found) spoken = takeMessage(summary, recentMessages, found) || spoken
+    if (!found) continue
+    ending ??= turnEnd(found)
+    spoken = takeMessage(summary, recentMessages, found) || spoken
   }
   if (recentMessages.length) summary.recentMessages = recentMessages
+  if (ending === 'interrupted') summary.lastTurnInterrupted = true
   return summary
 }
 

@@ -114,7 +114,7 @@ export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.jso
 export const REPO_CONFIG_VERSION = 1
 
 /**
- * Die Session-IDs aus `sessions:` im Frontmatter (technik/186): ohne Doppelte,
+ * Die Session-IDs aus `sessions:` im Frontmatter (architecture/102): ohne Doppelte,
  * als Marke über das Schema; was keine ID ist, fällt weg.
  */
 export function sessionIdsIn(values: readonly string[]): SessionId[] {
@@ -147,7 +147,7 @@ export interface Criterion {
 }
 
 export interface Ticket {
-  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (technik/187). */
+  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (architecture/103). */
   path: EntryPath
   /** Ordnername des Features. */
   feature: string
@@ -191,7 +191,7 @@ export interface Ticket {
 export interface Feature {
   /** Ordnername. */
   id: string
-  /** Ordner relativ zur Umgebung; markiert beim Lesen (technik/187). */
+  /** Ordner relativ zur Umgebung; markiert beim Lesen (architecture/103). */
   path: EntryPath
   title: string
   description: string
@@ -227,9 +227,15 @@ export interface WorkflowSnapshot {
   tickets: Ticket[]
   /** Dateien, die sich nicht lesen ließen. Die übrigen Karten erscheinen trotzdem. */
   unreadable: string[]
+  /**
+   * Mit Worktrees (worktree-management/12): die Tickets, deren Fassung aus einem Worktree stammt und die im
+   * Hauptordner erledigt sind (geschlossen, auch archiviert nach dem Schließen). Für jedes `Blocked by`
+   * (`openBlockers`): Nur so zählt ein Blocker mit Worktree als erledigt (always-on-agents Q50, Q58).
+   */
+  doneInMain?: string[] | undefined
 }
 
-/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (technik/149). */
+/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (architecture/82). */
 export type PublishedWorkflowSnapshot = WorkflowSnapshot & { revision: number }
 
 /** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */

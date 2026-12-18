@@ -8,7 +8,6 @@ import { useXterm, type Xterm, type XtermSetup } from '@src/renderer/src/composa
 const xterm = vi.hoisted(() => ({
   log: [] as string[],
   options: [] as Record<string, unknown>[],
-  webgl: [] as { disposed: boolean; loseContext(): void }[],
   fonts: [] as unknown[],
   observers: [] as { observed: Element[]; disconnected: boolean; changed(): void }[]
 }))
@@ -37,26 +36,6 @@ vi.mock('@xterm/addon-fit', () => ({
     readonly fit = (): void => void xterm.log.push('fit')
   }
 }))
-vi.mock('@xterm/addon-webgl', () => ({
-  WebglAddon: class {
-    readonly name = 'webgl'
-    disposed = false
-    private lost: (() => void) | undefined
-    constructor() {
-      xterm.webgl.push(this)
-    }
-    onContextLoss(listener: () => void) {
-      this.lost = listener
-      return { dispose(): void {} }
-    }
-    loseContext(): void {
-      this.lost?.()
-    }
-    dispose(): void {
-      this.disposed = true
-    }
-  }
-}))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
   loadTerminalFont: (font: unknown) => {
@@ -68,7 +47,6 @@ vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
 beforeEach(() => {
   xterm.log.length = 0
   xterm.options.length = 0
-  xterm.webgl.length = 0
   xterm.fonts.length = 0
   xterm.observers.length = 0
   vi.stubGlobal(
@@ -170,25 +148,16 @@ describe('useXterm (terminal/50)', () => {
     expect(xterm.log.at(-1)).toBe('dispose')
   })
 
-  it('verliert es den WebGL-Kontext, zeichnet es ohne, bis es wieder WebGL verlangt', async () => {
-    const { wrapper, xterm: terminal } = mounted('darwin')
-    await terminal.open()
-    terminal.useWebgl()
-    terminal.useWebgl()
-    expect(xterm.webgl).toHaveLength(1)
-    xterm.webgl[0]!.loseContext()
-    expect(xterm.webgl[0]!.disposed).toBe(true)
-    terminal.useWebgl()
-    expect(xterm.webgl).toHaveLength(2)
-    expect(xterm.log.filter((entry) => entry === 'addon webgl')).toHaveLength(2)
-    wrapper.unmount()
-  })
-
-  it('zeichnet unter Windows ohne WebGL (ADR 0003)', async () => {
-    const { wrapper, xterm: terminal } = mounted('win32')
-    await terminal.open()
-    terminal.useWebgl()
-    expect(xterm.webgl).toEqual([])
-    wrapper.unmount()
-  })
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'öffnet das Live-Terminal unter %s ohne zusätzlichen Zeichner',
+    async (id) => {
+      const { wrapper, xterm: terminal, element } = mounted(id)
+      const activate = vi.fn()
+      expect(await terminal.openLive(activate)).toBe(element)
+      expect(element.style.getPropertyValue('--terminal-preview-scale')).toBe(id === 'darwin' ? '0.625' : '0.64')
+      expect(xterm.log).toEqual(['addon fit', 'open host', 'fit'])
+      expect(activate).toHaveBeenCalledOnce()
+      wrapper.unmount()
+    }
+  )
 })

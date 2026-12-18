@@ -42,3 +42,19 @@ it('meldet ok: false, wenn das System das Schreiben ablehnt', async () => {
   expect(await writeRoute()('x', { id: 1 } as Page)).toEqual({ ok: false })
   expect(log.error).toHaveBeenCalledWith('In die Zwischenablage schreiben', expect.any(Error))
 })
+
+it('kopiert nur PNG-Daten aus dem aktiven Fenster und meldet Schreibfehler', async () => {
+  const active = { id: 1 } as Page
+  const other = { id: 2 } as Page
+  focused.contents = active
+  const route = routeHarness<Page>((router) =>
+    routeClipboard(router, host.clipboard, { focusedPage: () => active }, log)
+  )
+  const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+  expect(await route.call(clipboard.writeImage, image, other)).toEqual({ ok: false })
+  expect(host.clipboard.writeImage).not.toHaveBeenCalled()
+  expect(await route.call(clipboard.writeImage, image, active)).toEqual({ ok: true })
+  expect(host.clipboard.writeImage).toHaveBeenCalledExactlyOnceWith(image)
+  host.clipboard.writeImage.mockRejectedValueOnce(new Error())
+  expect(await route.call(clipboard.writeImage, image, active)).toEqual({ ok: false })
+})

@@ -1,4 +1,4 @@
-appId: local.minimap
+appId: io.github.michaelkayos.minimap
 productName: Minimap
 directories:
   output: dist
@@ -21,9 +21,13 @@ asar:
   unpack:
     - node_modules/node-pty/**
     - node_modules/@vscode/ripgrep-*/**
-# Fuses (technik/102): kein Start als Node (ELECTRON_RUN_AS_NODE), kein NODE_OPTIONS,
+# Kein Update-Feed, bis updates/02 ihn einrichtet: Ohne diese Zeile leitet electron-builder 27 aus
+# dem Git-Remote einen GitHub-Feed ab, und der NSIS-Bau bricht ab, weil app-update.yml ohne
+# Signaturzertifikat kein publisherName hat (release-workflow/02).
+publish: null
+# Fuses (security/03): kein Start als Node (ELECTRON_RUN_AS_NODE), kein NODE_OPTIONS,
 # keine --inspect-Argumente; das Programm lädt die App nur aus dem asar-Archiv und
-# prüft es. Seit technik/181 lädt die Oberfläche über app://; file:// bekommt keine
+# prüft es. Seit security/06 lädt die Oberfläche über app://; file:// bekommt keine
 # Sonderrechte mehr. check-*-package.mjs liest die Werte aus dem gebauten Programm.
 electronFuses:
   runAsNode: false
@@ -87,6 +91,22 @@ win:
       # Der Helfer lädt ihn aus resources/job-object (`jobObjectAddon` in win32/pty.ts).
       - from: native/job-object/prebuilds/win32-x64/job_object.node
         to: job-object/job_object.node
+# Windows-Installer (release-workflow/02, ADR 0020): ein Klick, pro Benutzer, ohne
+# Administratorrechte, keine Desktop-Verknüpfung, Nutzerdaten bleiben beim Entfernen.
+# (`allowElevation` gilt nur für den assistentengeführten Installer, darum fehlt es.)
+# Die Ziele gibt das CI-Skript auf der Kommandozeile vor (`--win nsis`).
+nsis:
+  # Feste GUID (release-workflow/03, Entscheidung 25), einmal zufällig erzeugt. Sie ist der Name des Eintrags in
+  # HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall (ohne geschweifte Klammern) und erkennt beim
+  # Installieren eine vorhandene Installation. Ohne sie leitet electron-builder die GUID aus appId ab.
+  # Nie ändern: Ein neuer Installer fände die alte Installation nicht mehr, und in „Apps & Features“ stünde
+  # Minimap zweimal. Die Windows-Prüfung in pakete.yml liest sie hier (scripts/lib/ci-verify-win.mjs).
+  guid: 5e167e24-beed-4df1-9fdd-b21e08121f7b
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
 # Linux: ein Ordner zum Starten (dist/linux-unpacked/minimap) und ein AppImage.
 # Wie unter Windows die volle Liste, damit nicht das ganze Repository ins Paket kommt.
 linux:

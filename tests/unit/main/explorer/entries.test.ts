@@ -92,7 +92,7 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
     ])
   })
 
-  it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
+  it('liest keinen Ordner durch einen Verweis nach außen (architecture/54)', async () => {
     await expect(readEntries(environmentFiles, env, entryPath('nach-draussen'))).rejects.toThrow(
       'outside: nach-draussen'
     )

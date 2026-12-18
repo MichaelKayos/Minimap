@@ -1,0 +1,221 @@
+name: Electron E2E je System
+
+# Die Electron-E2E eines Systems (infrastructure/22, ADR 0023), aufgerufen von electron-e2e.yml (nachts, von Hand und mit dem
+# Label `alle-systeme`), von checks.yml (Linux bei jedem bereiten Pull Request) und von pakete.yml vor einem Beta-Release
+# je System (release-workflow/07). Kein `concurrency`: Mehrere Aufrufe aus einem Lauf laufen nebeneinander, es gilt die
+# Gruppe des Aufrufers. Ein eigener
+# Workflow je System, damit die Folgejobs nur auf die Teile ihres Systems warten: `needs` wartet auf die ganze Matrix
+# eines Jobs, und `fail-fast` bricht die ganze Matrix ab.
+# Zuerst baut der Job build die Testbuilds einmal (infrastructure/21). Die Fake-Stufe läuft danach in drei Teilen, geteilt
+# nach den Zeiten in tests/e2e/timings.json, mit `fail-fast: true`: Ein roter Teil bricht die anderen ab. Die weiteren Stufen,
+# die README-Screenshots und das Paket starten nur nach drei grünen Teilen (kein `!cancelled()`).
+# Die Wartezeit auf einen Runner zählt zu `timeout-minutes`: Ein macOS-Job, der hinter den Jobs aus checks.yml wartete,
+# brach nach 15 Minuten ohne Runner ab. Unter macOS haben die Jobs darum 35 Minuten (`timeout`); die Laufzeit der
+# Prüfung begrenzen die Limits der Schritte.
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: linux, macos oder windows, für Namen der Artefakte
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+      timeout:
+        description: Minuten je Job samt Wartezeit auf einen Runner
+        type: number
+        required: true
+      package:
+        description: Endung von build:<package> und smoke-<package>-package.mjs (linux, mac oder win)
+        type: string
+        required: true
+      package-timeout:
+        type: number
+        required: true
+      screenshots:
+        description: README-Screenshots erzeugen und auf Vollständigkeit prüfen (nur macOS außerhalb von Pull Requests)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Einmal je System: die Testbuilds (`npm run build:e2e`: out-e2e/, out-e2e-real/) und unter Windows das Addon für
+  # das Job-Objekt, das die App zur Laufzeit aus native/job-object/prebuilds/ lädt. Das Artefakt hat seine Wurzel im
+  # Arbeitsordner (gemeinsamer Elternordner der Pfade); die Shards und die weiteren Stufen laden es dorthin.
+  # Electron und node_modules bringt jeder Job selbst mit (setup).
+  build:
+    name: Testbuild
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          job-object: ${{ inputs.platform == 'windows' }}
+      - run: npm run build:e2e
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-build-${{ inputs.platform }}
+          path: |
+            out-e2e/
+            out-e2e-real/
+            native/job-object/prebuilds/
+          if-no-files-found: error
+          retention-days: 3
+
+  electron:
+    name: Electron (${{ matrix.shard }}/3)
+    needs: build
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Testbuild und Addon kommen aus dem Job build, nicht aus einem eigenen Bau.
+      - uses: ./.github/actions/setup
+      # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces per AppArmor; ohne sie startet die Sandbox von Chromium
+      # nicht. Die App läuft weiter mit Sandbox. run.mjs startet jede Stufe selbst unter xvfb-run.
+      - name: Erlaube User-Namespaces für die Sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/download-artifact@v7
+        with:
+          name: e2e-build-${{ inputs.platform }}
+      - name: Prüfe Electron
+        timeout-minutes: 12
+        run: node tests/e2e/run.mjs ${{ inputs.screenshots && '--screenshots' || '--stage=fake' }} --shard=${{ matrix.shard }}/3
+        env:
+          MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots
+      # Jeder Teil lädt die Bilder hoch, die in seinen Fällen entstanden; der Job screenshots fügt sie zusammen.
+      - name: Lade README-Screenshots dieses Teils hoch
+        if: inputs.screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: readme-screenshots-${{ inputs.platform }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
+          if-no-files-found: ignore
+      - name: Lade E2E-Protokolle und Fehlerbilder hoch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: electron-e2e-diagnostics-${{ inputs.platform }}-${{ matrix.shard }}
+          path: artifacts/e2e/
+          if-no-files-found: ignore
+
+  electron-stages:
+    name: Weitere Electron-Stufen
+    needs: electron
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces per AppArmor; ohne sie startet die Sandbox von Chromium
+      # nicht. Die App läuft weiter mit Sandbox. run.mjs startet jede Stufe selbst unter xvfb-run.
+      - name: Erlaube User-Namespaces für die Sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - id: build
+        uses: actions/download-artifact@v7
+        with:
+          name: e2e-build-${{ inputs.platform }}
+      - name: Prüfe die Stufe real
+        run: node tests/e2e/run.mjs --stage=real
+        # Mit den Gästen des Design Studios (design-studio/10–14) rund 30 Fälle, auf macOS über 5 Minuten.
+        timeout-minutes: 12
+      # Mit fertigem Testbuild laufen beide Sprachstufen auch nach einem Testfehler weiter.
+      - name: Prüfe die Stufe sprache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tests/e2e/run.mjs --stage=sprache
+        timeout-minutes: 2
+      - name: Prüfe die Stufe englisch
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tests/e2e/run.mjs --stage=englisch
+        timeout-minutes: 2
+      - name: Lade E2E-Protokolle und Fehlerbilder hoch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: electron-e2e-diagnostics-${{ inputs.platform }}-stages
+          path: artifacts/e2e/
+          if-no-files-found: ignore
+
+  # Alle sechs README-Bilder des Systems beisammen, wie früher aus einem Lauf.
+  screenshots:
+    name: README-Screenshots
+    needs: electron
+    if: inputs.screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: readme-screenshots-${{ inputs.platform }}-*
+          path: screenshots
+          merge-multiple: true
+      - name: Prüfe, ob alle sechs Bilder da sind
+        shell: bash
+        run: |
+          missing=0
+          for file in startseite session-raster leseansicht neue-session workflow-features workflow-ticket; do
+            if [ ! -f "screenshots/$file.png" ]; then
+              echo "::error::README-Screenshot fehlt: $file.png"
+              missing=1
+            fi
+          done
+          exit $missing
+      - name: Lade README-Screenshots hoch
+        uses: actions/upload-artifact@v7
+        with:
+          name: readme-screenshots-${{ inputs.platform }}
+          path: screenshots/*.png
+          if-no-files-found: error
+
+  # Das Paket des Systems (suche/06, infrastructure/10, infrastructure/11): Bau, Prüfung des Inhalts samt Start des mitgelieferten
+  # ripgrep (check-*-package.mjs, Teil von build:*), dann ein Start der App mit frischem Profil, nachgebautem `claude`
+  # und angehängtem Terminal (smoke-*-package.mjs). macOS: Apple Silicon, ad hoc signiert (electron-builder.yml).
+  # Erst nach der Fake-Stufe: Sonst wartete unter macOS ein sechster Job ohne Runner.
+  package:
+    name: Paket
+    needs: electron
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.package-timeout }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Immer neu gebaut, nicht aus dem Cache: check-win-package.mjs vergleicht das Addon im Paket unter GitHub Actions
+      # mit native/job-object/build/Release/, das nur ein Bau anlegt (ADR 0018).
+      - run: npm run native:job-object
+        if: inputs.platform == 'windows'
+        timeout-minutes: 3
+      - run: npm run build:${{ inputs.package }}
+        timeout-minutes: 10
+      # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces per AppArmor; ohne sie startet die Sandbox von Chromium
+      # nicht. Die App läuft weiter mit Sandbox. Ohne Anzeige startet sich der Rauchtest selbst unter xvfb-run.
+      - name: Erlaube User-Namespaces für die Sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Starte das Paket
+        run: node scripts/package/smoke-${{ inputs.package }}-package.mjs
+        timeout-minutes: 3

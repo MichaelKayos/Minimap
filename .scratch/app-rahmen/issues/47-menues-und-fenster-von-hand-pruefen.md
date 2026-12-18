@@ -1,6 +1,6 @@
-# 47: Menüs und Fenster nach technik/169 von Hand prüfen
+# 47: Menüs und Fenster nach architecture/93 von Hand prüfen
 
-**What to build:** Die Teile, die mit technik/169 aus Electron in Ports gewandert sind, an der echten App unter Windows und macOS prüfen.
+**What to build:** Die Teile, die mit architecture/93 aus Electron in Ports gewandert sind, an der echten App unter Windows und macOS prüfen.
 
 **Type:** task
 
@@ -8,7 +8,7 @@
 
 **Status:** ready-for-human
 
-Plan: [Politur](../../technik/specs/politur.md), Stand nach Welle 2 (Entscheidung Q11). Unit-Tests prüfen die Menüs als Daten; an der echten App unter Windows und macOS hat das niemand geprüft.
+Plan: [Politur](../../architecture/specs/politur.md), Stand nach Welle 2 (Entscheidung Q11). Unit-Tests prüfen die Menüs als Daten; an der echten App unter Windows und macOS hat das niemand geprüft.
 
 ## Abnahmekriterien
 

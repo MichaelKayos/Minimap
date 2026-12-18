@@ -6,6 +6,8 @@
 
 **Session-Einstellungen:** Modell und Aufwand in der Composer-Leiste ändern. **Kontext** zeigt den Arbeitsort sowie den aktiven und nächsten Auftrag. Bei einer offenen Code-Freigabe lässt sich ein anderes Modell für später wählen. **Berechtigungen ändern** wird wieder verfügbar, sobald die Session frei ist.
 
+**Diff prüfen:** **Als geprüft markieren** gilt für die sichtbare Dateifassung. Ändert die Korrektur den Filter erneut, fällt dessen Prüfmarkierung zurück. Der Quelltext und der beobachtete Diff zeigen Zeilennummern. Ein angehängter Zeilenbezug bleibt als eigener Chip im Entwurf und springt zur referenzierten Zeile. Bezüge auf frühere Fassungen sind als **Veraltet** gekennzeichnet.
+
 ## Geführte Demo
 
 Über **Demo** in der Statusleiste oder den [Direkteinstieg zur Demo](clickdummy.html#demo=start) öffnen. Die Tour hat sieben Kapitel und 20 Schritte in den Beispielordnern Sommerfest und Nordlicht. **Weiter** und **Zurück** wechseln einzelne Schritte. **Abspielen** ist optional und hält bei Interaktion mit dem Arbeitsbereich an. **Selbst ausprobieren** blendet die Anleitung aus und lässt den aktuellen Chat, Entwurf und Dateikontext stehen. Kapitelwechsel laden die jeweilige Ausgangssituation. **Szenarien** führt zurück zur freien Auswahl mit den zusätzlichen Randfällen.

@@ -1,5 +1,5 @@
 /**
- * Wann der chokidar-Adapter selbst nach der Wurzel sieht (technik/121), mit
+ * Wann der chokidar-Adapter selbst nach der Wurzel sieht (performance/01), mit
  * falschen Zeitgebern: chokidar und `realpath`/`stat` sind nachgebaut, der
  * Test löst ihre Ereignisse von Hand aus. Nichts hängt an echter Zeit.
  */
@@ -75,7 +75,7 @@ async function watchReady(): Promise<{ close(): void }> {
   return watch
 }
 
-describe('chokidar-Adapter: kein Dauer-Polling (technik/121)', () => {
+describe('chokidar-Adapter: kein Dauer-Polling (performance/01)', () => {
   it('ruft bei einem vorhandenen Ordner im Leerlauf über 10 s weder stat noch realpath', async () => {
     const watch = await watchReady()
     vi.mocked(realpath).mockClear()

@@ -4,20 +4,17 @@ import { useExplorerStore } from '../../stores/explorer'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 
 /**
- * Kopf des Datei-Baums: oben rechts ein Platz für die Seitenleiste und, solange gelesen
- * wird, ein Ladehinweis. Gesucht wird über die Suche der App (Mod+P, `/`, app-rahmen/63).
+ * Kopf des Datei-Baums: solange gelesen wird, ein Ladehinweis. Gesucht wird über die Suche
+ * der App (Mod+P, `/`, app-rahmen/63); „Alle zuklappen“ steht in der Kopfzeile des Bereichs
+ * (`SidebarHeading.vue`, app-rahmen/66).
  */
 const store = useExplorerStore()
 const t = useMessages()
 </script>
 
 <template>
-  <header>
-    <!-- Oben rechts: „Alle zuklappen“ der Seitenleiste (SidePanel.vue), bündig mit dem Knopf am Ende der Zeile „Inbox“ im Reiter „Work“. -->
-    <div class="tools">
-      <slot name="tools" />
-    </div>
-    <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
+  <header v-if="!store.complete">
+    <LoadingNotice class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
 </template>
 
@@ -26,14 +23,9 @@ header {
   flex-shrink: 0;
 }
 
-.tools {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 12px 4px;
-}
-
+/* Bündig mit der Kopfzeile bei 16 px (app-rahmen/66). */
 .tree-loading {
-  padding: 3px 8px;
+  padding: 3px 8px 3px 16px;
   font-size: var(--text-s);
 }
 </style>

@@ -20,6 +20,14 @@ const root = process.cwd()
 /** Muster der Datei (nur ihr Name, damit ein Umzug nichts bricht) und ein Stück der Zeile, das die Ausnahme trifft. */
 const allowed: { file: string; text: string; why: string }[] = [
   {
+    file: '**/StudioDevUrlDialog.vue',
+    text: 'http://localhost:5173/',
+    why: 'Beispieladresse im Feld, kein Satz (design-studio/08)'
+  },
+  { file: '**/studio-handoffs.ts', text: 'Auftrag zurückhalten', why: 'Log: Name der Anfrage im Protokoll' },
+  { file: '**/studio-notes.ts', text: 'Löschen', why: 'Log: Name der Anfrage im Protokoll' },
+  { file: '**/stores/studio.ts', text: 'Prototyp öffnen', why: 'Log: Name der Anfrage im Protokoll' },
+  {
     file: 'src/main/adapters/app-data/inbox-key-format.ts',
     text: ':3: der',
     why: 'Node-Kennung für Distinguished Encoding Rules (PKCS#8 und SPKI), kein deutscher Artikel und kein Oberflächentext'
@@ -43,17 +51,17 @@ const allowed: { file: string; text: string; why: string }[] = [
   {
     file: '**/define.ts',
     text: 'passt nicht zum Vertrag',
-    why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)'
+    why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (architecture/66)'
   },
   {
     file: '**/define.ts',
     text: 'Schema und Typ unterscheiden sich in',
-    why: 'Typfehler des Übersetzers für Entwickler, kein Laufzeittext (technik/172)'
+    why: 'Typfehler des Übersetzers für Entwickler, kein Laufzeittext (architecture/95)'
   },
   {
     file: '**/router.ts',
     text: 'Kein Handler für',
-    why: 'Programmierfehler beim Start, der Übersetzer schließt ihn aus (technik/172)'
+    why: 'Programmierfehler beim Start, der Übersetzer schließt ihn aus (architecture/95)'
   },
   {
     file: '**/no-follow.ts',
@@ -92,6 +100,25 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: '**/builtin-templates.ts',
     text,
     why: 'Text für claude: Startvorlage, deutsche Fassung'
+  })),
+  // Die Vorlagen des Autopiloten (always-on-agents/05) gehen ebenso an `claude`.
+  ...[
+    'Du arbeitest ohne mich',
+    'Prüfe vor dem parallelen Bauen',
+    '1. Lesen und planen',
+    '2. Bauen',
+    '3. Prüfen',
+    '4. Review',
+    '5. Verbessern',
+    '6. Abschließen',
+    'Ist eine Prüfung am Ende rot',
+    'beginnt, darunter die Ausgabe der Prüfung',
+    'Berichte über Ergebnis',
+    'Behebe den Bug in'
+  ].map((text) => ({
+    file: '**/builtin-templates.ts',
+    text,
+    why: 'Text für claude: Vorlage des Autopiloten, deutsche Fassung'
   })),
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
   ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind'].map(

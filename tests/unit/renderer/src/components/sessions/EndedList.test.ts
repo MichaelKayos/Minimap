@@ -4,13 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { readableError } from '@src/renderer/src/errors/readable-error'
+import { useSessionFilters } from '@src/renderer/src/stores/session-filters'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import EndedList from '@src/renderer/src/components/sessions/EndedList.vue'
 import { sid } from '@tests/fakes/session-id'
 
+/** Ein fester Zeitpunkt: Mit Date.now() je Aufruf lag „b“ manchmal eine Millisekunde später und rückte vor. */
+const NOW = Date.now()
 const ended = (id: string, fields: Parameters<typeof session>[0] = {}) =>
-  session({ id, title: `Session ${id}`, status: 'ended', location: 'nowhere', lastActivity: Date.now(), ...fields })
+  session({ id, title: `Session ${id}`, status: 'ended', location: 'nowhere', lastActivity: NOW, ...fields })
 
 function mountList(sessions?: ReturnType<typeof session>[]) {
   const pinia = createPinia()
@@ -21,6 +24,12 @@ function mountList(sessions?: ReturnType<typeof session>[]) {
 }
 
 describe('EndedList', () => {
+  // Aus dem E2E-Fall „zeigt die Kürzel in den Tooltips“ (testing/45).
+  it('der Knopf zurück nennt im Tooltip das Kürzel zum Raster', () => {
+    const { wrapper } = mountList([])
+    expect(wrapper.get('button.back').attributes('title')).toBe('Zurück zu den Sessions (Ctrl+Shift+R)')
+  })
+
   it('zeigt „wird geladen“, solange es keine Liste gibt', () => {
     const { wrapper } = mountList()
     expect(wrapper.get('h1').text()).toBe('Beendet')
@@ -49,6 +58,41 @@ describe('EndedList', () => {
       session({ id: 'läuft', title: 'Läuft', location: 'app', status: 'free' })
     ])
     expect(wrapper.findAll('.name').map((name) => name.text())).toEqual(['Session neu', 'Session alt'])
+  })
+
+  it('übergeht den Statusfilter der Zähler und zeigt so viele wie „Beendet (n)“ (app-rahmen/74)', async () => {
+    const codex = { providerId: 'codex' } as const
+    const { wrapper } = mountList([
+      ended('a', { ...codex, lastActivity: 2_000 }),
+      ended('b', { lastActivity: 1_000 }),
+      session({ id: 'c', location: 'app', status: 'needs-you' })
+    ])
+    const filters = useSessionFilters()
+    filters.selection.status = ['needs-you']
+    filters.selection.provider = 'codex'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.name').map((name) => name.text())).toEqual(['Session a'])
+    filters.selection.provider = ''
+    filters.selection.kind = 'terminal'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.name').map((name) => name.text())).toEqual(['Session a', 'Session b'])
+    filters.selection.kind = 'native'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.notice').text()).toBe('Keine Session passt zu den Filtern.')
+  })
+
+  it('„Filtern“ hat kein Feld Status und meldet einen reinen Statusfilter nicht als aktiv (app-rahmen/74)', async () => {
+    const { wrapper } = mountList([ended('a')])
+    const filters = useSessionFilters()
+    filters.selection.status = ['needs-you', 'running']
+    await wrapper.vm.$nextTick()
+    const labels = wrapper.findAll('.session-filter-options label').map((label) => label.text())
+    expect(labels.some((label) => label.startsWith('Status'))).toBe(false)
+    expect(wrapper.get('.session-filters summary').text()).toBe('Filtern')
+    filters.selection.kind = 'native'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.session-filters summary').text()).toBe('Filter aktiv')
+    expect(filters.selection.status).toEqual(['needs-you', 'running'])
   })
 
   it('zeigt Zeit und letzte Nachricht je Eintrag', () => {
@@ -89,7 +133,7 @@ describe('EndedList', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.failure').text()).toBe('Fortsetzen nicht möglich: Kein Platz.')
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
-    // Die Art steht am Element, für Tests über das echte IPC (technik/164).
+    // Die Art steht am Element, für Tests über das echte IPC (reliability/09).
     expect(wrapper.get('.failure').attributes('data-failure-kind')).toBe('cli-failed')
   })
 

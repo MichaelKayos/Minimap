@@ -1,9 +1,14 @@
+import type { RibbonArea } from '../../../shared/ribbon-areas'
 import type { Session } from '../../../shared/session'
 import { isFullscreen } from '../frame/workspace-view'
 import { useDragStore } from '../stores/drag'
 import { useDrawerStore } from '../stores/drawer'
+import { useInboxAttentionStore } from '../stores/inbox-attention'
+import { useInboxChatOpenStore } from '../stores/inbox-chat-open'
 import { useNewSessionStore } from '../stores/new-session'
 import { useRecentItemsStore } from '../stores/recent-items'
+import { useSettingsPageStore } from '../stores/settings-page'
+import type { SettingsGroup } from '../settings/settings-groups'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
@@ -15,6 +20,8 @@ import { measureAfterPaint } from '../util/performance'
 import { useItemDetail } from './use-item-detail'
 import { useQuickStartHere } from './use-quick-start-here'
 import type { SessionId } from '../../../shared/brands'
+import type { PaneId } from '../../../shared/pane'
+import type { InboxAttentionItem } from '../../../shared/agent-inbox/questions'
 
 /**
  * Öffnet eine Session aus jeder Ansicht: im Vollbild wechselt die gemeinsame Leiste die
@@ -39,6 +46,9 @@ export function useOpenSession(): (session: Session) => void {
   }
 }
 
+/** Ein Bereich mit Übersicht, dazu der Abschnitt Sessions im Workspace mit dem Raster „Alle Sessions“. */
+export type OverviewArea = Exclude<RibbonArea, 'explorer' | 'worktrees'> | 'sessions'
+
 /** Nach einer Session oder Datei aus der Schublade geht der Fokus in den Arbeitsbereich. */
 const intoWorkspace = { focusWorkspace: true }
 /** „Alle Sessions“ und das Plus daneben: immer ins Raster, auch aus einem Board. */
@@ -61,6 +71,9 @@ export function useSidebarActions() {
   const workflowDialogs = useWorkflowDialogsStore()
   const recent = useRecentItemsStore()
   const quickStartHere = useQuickStartHere()
+  const attention = useInboxAttentionStore()
+  const chatOpen = useInboxChatOpenStore()
+  const settingsPage = useSettingsPageStore()
   const { openSession: open, focus: focusItem } = useItemDetail()
 
   /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
@@ -76,14 +89,51 @@ export function useSidebarActions() {
     navigation.showFeatures()
   }
 
-  return {
+  const actions = {
     open,
     openTicket,
     features,
-    async inbox(): Promise<void> {
+    async workflows(create = false): Promise<boolean> {
       drawer.close()
       drag.closePicker()
-      await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+      return mainView.navigate([{ type: 'park' }, create ? { type: 'workflows', create: true } : { type: 'workflows' }])
+    },
+    async inbox(): Promise<boolean> {
+      drawer.close()
+      drag.closePicker()
+      return mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    },
+    /** Die Seite des Studios, etwa über „Gehe zu → Studio“ (app-rahmen/64). */
+    async studio(): Promise<boolean> {
+      drawer.close()
+      drag.closePicker()
+      return mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    },
+    /**
+     * Die Seite „Einstellungen“ aus dem Ribbon und „Gehe zu“ (app-rahmen/65, 75); mit `group`
+     * rollt sie zu dieser Gruppe und gibt ihrem `h2` den Fokus. Steht die Seite schon, ist der
+     * Sprung kein neuer Schritt für Zurück und Vor.
+     */
+    async settings(group?: SettingsGroup): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      const shown =
+        mainView.page === 'settings' ||
+        (await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'settings' }]))
+      if (shown && group) settingsPage.jumpTo(group)
+    },
+    /** Die Seite „Systemmonitor“ aus dem Menü „Diagnose“ (systemmonitor/01); die Anordnung bleibt dahinter behalten. */
+    systemMonitor(): void {
+      drawer.close()
+      drag.closePicker()
+      void mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'monitor' }])
+    },
+    /**
+     * Ein Bereich ohne Übersicht (Dateien, Worktrees) aus dem Ribbon verlässt die Seite
+     * Einstellungen (Entscheidung 28): zurück zur Anordnung, sonst ins Raster.
+     */
+    async leaveSettings(): Promise<boolean> {
+      return mainView.page !== 'settings' || mainView.navigate([{ type: 'grid' }, { type: 'unpark' }])
     },
     /** „Daneben öffnen“ im Baum: rechts neben dem aktiven Feld; ohne Anordnung wie ein Klick. */
     openBeside(session: Session): void {
@@ -131,9 +181,10 @@ export function useSidebarActions() {
       if ((await workspace.openActive()).ok) await focusItem()
     },
     /** „Alle Sessions“ über dem Baum; der Fokus geht danach ins Raster. */
-    async allSessions(): Promise<void> {
-      await mainView.navigate([...toGrid])
+    async allSessions(): Promise<boolean> {
+      const shown = await mainView.navigate([...toGrid])
       drawer.close(intoWorkspace)
+      return shown
     },
     /**
      * Das Plus neben „Alle Sessions“: der Dialog „Neue Session“ über dem Raster, nie
@@ -147,10 +198,66 @@ export function useSidebarActions() {
       await mainView.navigate([...toGrid])
       if (!isFullscreen(mainView)) newSessions.openDialog()
     },
+    /**
+     * Ein Feld aus der Liste im Bereich Workspace (app-rahmen/70): Es wird aktiv, und
+     * die Anordnung steht da, auch aus dem Raster oder einem Board.
+     */
+    async activatePane(pane: PaneId): Promise<void> {
+      drag.closePicker()
+      await mainView.navigate([{ type: 'unpark' }, { type: 'activate', pane }])
+      drawer.close(intoWorkspace)
+    },
+    /** Ein Feature aus der Liste im Bereich Feature Backlog (app-rahmen/70): sein Board. */
+    openFeature(id: string): void {
+      drawer.close()
+      drag.closePicker()
+      navigation.showBoard(id)
+    },
+    /** Ein Eintrag aus „Braucht dich“ in der Seitenleiste (app-rahmen/71): die Inbox an seiner Nachricht. */
+    async openInboxAction(item: InboxAttentionItem): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      if (await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])) attention.target = item
+    },
+    /** Eine übrige Unterhaltung aus der Seitenleiste (app-rahmen/71): die Inbox mit ihr. */
+    async openInboxChat(threadId: string): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      await chatOpen.openChat(threadId)
+    },
+    /** Ein Workflow oder ein laufender Lauf aus der Seitenleiste (app-rahmen/71) auf der Seite Workflows. */
+    async openWorkflowItem(target: { definition: string } | { run: string }): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      await mainView.navigate([{ type: 'park' }, { type: 'workflows', ...target }])
+    },
     /** Das Plus neben „Features“: dort „Neues Feature“; der Dialog gehört zur Feature-Ansicht. */
     newFeature(): void {
       features()
       workflowDialogs.openNewFeature()
     }
   }
+
+  /**
+   * Je Bereich mit Übersicht, wie sie sich im Hauptbereich öffnet: aus dem Ribbon und aus der
+   * Kopfzeile. `false`: Die Navigation wurde verweigert (etwa eine Canvas mit Änderungen), der
+   * Hauptbereich blieb. Der Workspace ohne gemerkte Anordnung zeigt trotzdem seine Liste.
+   */
+  const overviews: Record<OverviewArea, () => Promise<boolean> | boolean> = {
+    workspace: async () => {
+      await actions.workspace()
+      return true
+    },
+    sessions: () => actions.allSessions(),
+    // Auch aus dem Vollbild; die Anordnung bleibt dahinter behalten und fragt nichts.
+    features: () => {
+      actions.features()
+      return true
+    },
+    inbox: () => actions.inbox(),
+    workflows: () => actions.workflows(),
+    studio: () => actions.studio()
+  }
+
+  return { ...actions, overview: (area: OverviewArea) => overviews[area]() }
 }

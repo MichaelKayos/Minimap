@@ -18,6 +18,7 @@ import {
 import { gitVersionSuffices } from '../../shared/git/git-version'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
+import { createNextLook } from './next-look'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Disposable } from '../ports/disposable'
 import type { GitCli } from '../ports/git-cli'
@@ -72,7 +73,9 @@ export function watchCheckout(
   environmentPath: AbsolutePath,
   show: (checkout: CheckoutStatus | null) => void,
   sources: CheckoutSources,
-  checkMs = CHECK_MS
+  checkMs = CHECK_MS,
+  /** Ein Blick fand nichts Neues (`next-look.ts`). */
+  unchanged: () => void = () => undefined
 ): CheckoutWatch {
   let closed = false
   let poller: ReturnType<typeof poll<CheckoutStatus | null>> | undefined
@@ -90,6 +93,7 @@ export function watchCheckout(
           if (live()) show(checkout)
           return true
         },
+        unchanged,
         ms: checkMs,
         // `readCheckout` wirft nicht; was doch fliegt, kommt beim nächsten Mal wieder.
         failed: () => undefined
@@ -110,6 +114,7 @@ export function watchCheckout(
 
 /** Je Fenster läuft höchstens ein Wächter. Er endet mit dem Fenster. */
 class CheckoutOfWindow implements Disposable {
+  readonly nextLook = createNextLook('checkout')
   watch: CheckoutWatch | undefined
 
   dispose(): void {
@@ -118,7 +123,7 @@ class CheckoutOfWindow implements Disposable {
   }
 }
 
-/** Der Zustand des Checkouts je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Der Zustand des Checkouts je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 export function createCheckoutWatch() {
   const checkouts = new WindowPart<CheckoutOfWindow>()
 
@@ -134,7 +139,13 @@ export function createCheckoutWatch() {
     watcher.dispose()
     // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
     if (!scope.alive) return
-    watcher.watch = watchCheckout(environmentPath, (checkout) => publish(contents, git.checkout, checkout), sources)
+    watcher.watch = watchCheckout(
+      environmentPath,
+      (checkout) => publish(contents, git.checkout, checkout),
+      sources,
+      CHECK_MS,
+      () => watcher.nextLook.unchanged(contents)
+    )
   }
 
   /** Der Branch des Fensters wechselte: Der Zustand gilt nicht mehr, gleich nachsehen. */
@@ -143,7 +154,12 @@ export function createCheckoutWatch() {
     checkouts.find(scope)?.watch?.now()
   }
 
-  return { showGitCheckout, refreshGitCheckout }
+  /** Das Fenster erfährt einmal auch einen Blick, der nichts Neues fand (`git.looked`). */
+  function announceNextLook(contents: Page, scopeOf: ScopeOf): void {
+    checkouts.find(scopeOf(contents))?.nextLook.want()
+  }
+
+  return { showGitCheckout, refreshGitCheckout, announceNextLook }
 }
 
 export type GitCheckoutWatch = ReturnType<typeof createCheckoutWatch>

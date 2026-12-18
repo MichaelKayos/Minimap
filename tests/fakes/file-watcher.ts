@@ -1,5 +1,5 @@
 /**
- * Der Wächter (Port `FileWatcher`) für Tests, von Hand bedient (technik/167): Der
+ * Der Wächter (Port `FileWatcher`) für Tests, von Hand bedient (architecture/91): Der
  * Test löst das Ereignis aus, das das Dateisystem sonst nach unbestimmter Zeit
  * melden würde. Ein Fake für alle Aufrufer; der echte Adapter hat seine eigene
  * Konformitätssuite (`tests/file-watcher/`).

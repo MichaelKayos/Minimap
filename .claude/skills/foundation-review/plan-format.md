@@ -1,8 +1,8 @@
 # Format of the plan
 
-The plan is a spec of the area `technik`: `.scratch/technik/specs/<name>.md`, German, starting with the `title` and `description` frontmatter that `docs/agents/issue-tracker.md` defines for a `spec.md`, and linked from the list in `.scratch/technik/spec.md`. Its reader is an orchestrator in a fresh session who knows nothing of this one. It holds **work packages**, and the orchestrator turns each into a ticket when its wave begins: the owner can still edit the plan before a ticket exists.
+The plan is a spec of the area `architecture`: `.scratch/architecture/specs/<name>.md`, German, starting with the `title` and `description` frontmatter that `docs/agents/issue-tracker.md` defines for a `spec.md`, and linked from the list in `.scratch/architecture/spec.md`. Its reader is an orchestrator in a fresh session who knows nothing of this one. It holds **work packages**, and the orchestrator turns each into a ticket when its wave begins: the owner can still edit the plan before a ticket exists.
 
-Worked example: `.scratch/technik/specs/politur.md`, built in waves from 9 December 2026. Its section "Für den Orchestrator" is the form to take. Its branches, push target, CI gate, ticket numbers and machine limits were decisions and measurements of that run: each is set anew here, from the answers of step 1 and the baseline of step 2. Its "Stand nach Welle N" sections show what an orchestrator needed that the plan had left open; close those gaps in the new plan.
+Worked example: `.scratch/architecture/specs/politur.md`, built in waves from 9 December 2026. Its section "Für den Orchestrator" is the form to take. Its branches, push target, CI gate, ticket numbers and machine limits were decisions and measurements of that run: each is set anew here, from the answers of step 1 and the baseline of step 2. Its "Stand nach Welle N" sections show what an orchestrator needed that the plan had left open; close those gaps in the new plan.
 
 ## Sections, in this order
 
@@ -40,7 +40,7 @@ Bezug: Review 5.3. **Was:** <what changes and where, in three to six sentences; 
 
 - **One ticket's worth.** One writer, one commit series, one review. A package of size L that splits by folder becomes two.
 - **Art** is the tracker's type. A `bug` starts with the failing test. A `research` package measures or reads and builds nothing; its criterion is the result and a proposal in the ticket.
-- **Bereich** is the product area the change belongs to (`issue-tracker.md`), not always `technik`.
+- **Bereich** is the product area the change belongs to (`issue-tracker.md`), not always `architecture`.
 - **Modell:** `opus` where a seam is cut anew, where concurrency or sessions are touched, or where the result is a template for other agents; `sonnet` where "Was" already gives the way (tests, small hardening, measurements, changes after a pattern).
 - **"Was" names what goes.** A package that introduces a list, a mapping or a helper says which copies, special cases or hand-kept lists it deletes.
 - **Abnahme is checkable and exhaustive.** Criteria that worked in the example: a probe ("an entry without a handler fails `npm run typecheck`; probe discarded, result in the ticket"), a count with its value before and after, "no caller outside the adapters", a named E2E file still green.

@@ -14,7 +14,7 @@ Map: [Session-App](../specs/session-app-map.md)
 
 ## Question
 
-Was wählt man im Dialog „Neue Session“ vorab, und was passiert erst im Terminal? Seit [Technik festlegen](../../technik/issues/01-technik-festlegen.md) ist klar: Die App startet das normale `claude` in der Login-Shell, der Dialog setzt also nur Startoptionen.
+Was wählt man im Dialog „Neue Session“ vorab, und was passiert erst im Terminal? Seit [Technik festlegen](../../architecture/issues/01-technik-festlegen.md) ist klar: Die App startet das normale `claude` in der Login-Shell, der Dialog setzt also nur Startoptionen.
 
 Zu klären:
 - Welche Optionen bietet der Dialog an (Model, Agent-Definition, Berechtigungsmodus, Unterordner als Startordner, erste Nachricht)? Welche bleiben dem Terminal überlassen?

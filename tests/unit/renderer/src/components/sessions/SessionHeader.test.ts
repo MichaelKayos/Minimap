@@ -151,6 +151,17 @@ describe('SessionHeader', () => {
     expect(wrapper.text()).toContain('VS Code · Hintergrund')
   })
 
+  it('eine Session des Autopiloten mit „automatisch“, im Worktree an Stelle der Herkunft (always-on-agents/06)', () => {
+    const automatic = { ...finished, origin: 'cli' as const, automatic: true as const }
+    expect(header({ sessionId: sid('s1'), sessions: [automatic] }).wrapper.text()).toContain(
+      'CLI · Hintergrund · automatisch'
+    )
+    const worktree = 'C:/repos/app.worktrees/a'
+    const inWorktree = header({ sessionId: sid('s1'), sessions: [{ ...automatic, worktree }] })
+    expect(inWorktree.wrapper.text()).toContain('automatisch')
+    expect(inWorktree.wrapper.text()).not.toContain('CLI · Hintergrund')
+  })
+
   it('nennt 30 Subagents in der Kopfzeile, Namen und Status im Tooltip je Zeile (L4, U5)', () => {
     const subagents: Subagent[] = Array.from({ length: 30 }, (_, n) => ({
       id: `b${29 - n}`,
@@ -267,5 +278,17 @@ describe('SessionHeader', () => {
     const button = wrapper.findAll('button').find((b) => b.text() === 'Übernehmen')!
     await button.trigger('click')
     expect(wrapper.emitted('take-over')).toHaveLength(1)
+  })
+
+  it('zeigt in den Details das neutrale Anbieter-Badge mit Wort für Claude und Gemini', () => {
+    const claudeHeader = header({ sessionId: sid('s1'), sessions: [finished] }).wrapper
+    expect(claudeHeader.get('.provider-badge .provider-name').text()).toBe('Claude')
+
+    const geminiHeader = header({
+      sessionId: sid('s1'),
+      sessions: [{ ...finished, providerId: 'gemini', model: 'gemini-4-neon-high' }]
+    }).wrapper
+    expect(geminiHeader.get('.provider-badge .provider-name').text()).toBe('Gemini')
+    expect(geminiHeader.get('.provider-badge .provider-icon').text()).toBe('✦')
   })
 })

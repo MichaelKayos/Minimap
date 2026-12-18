@@ -19,7 +19,7 @@ import { asObject } from '../util/as-object'
  * Was ein gemerktes Feld zeigt; wie `Content` in `renderer/src/frame/layout.ts`.
  * Eine Shell steht darin, damit ihr Feld das Neuladen des Fensters übersteht
  * (terminal/48); beim Laden bleibt sie nur, wenn das Fenster sie noch hat.
- * `Id` ist gelesen die Marke `SessionId`, ungelesen ein `string` (technik/186).
+ * `Id` ist gelesen die Marke `SessionId`, ungelesen ein `string` (architecture/102).
  */
 export type StoredContent<Id = SessionId> =
   | { kind: 'file'; path: string }

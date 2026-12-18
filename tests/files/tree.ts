@@ -1,5 +1,5 @@
 /**
- * Bäume für Tests des Datei-Ports als Daten (technik/71, 112): Ein Baum steht
+ * Bäume für Tests des Datei-Ports als Daten (architecture/37, architecture/55): Ein Baum steht
  * als Liste von Knoten in einer JSON-Fixture, `buildTree` legt ihn auf der
  * Platte an, `snapshot` liest ihn als Text zurück. Pfade sind relativ zum
  * Temp-Ordner, mit `/`.

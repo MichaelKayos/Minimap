@@ -4,6 +4,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useMessages } from '../../composables/use-i18n'
 import RenameButton from './RenameButton.vue'
+import NativeManagement from './NativeManagement.vue'
 import ResumeButton from './ResumeButton.vue'
 import SessionListLabel from './SessionListLabel.vue'
 import SessionListPage from './SessionListPage.vue'
@@ -38,6 +39,7 @@ onUnmounted(() => {
             <SessionListLabel :session="session" />
           </button>
           <RenameButton :session="session" />
+          <NativeManagement v-if="session.kind === 'native'" :session="session" />
           <ResumeButton :session="session" />
         </div>
         <p

@@ -47,13 +47,24 @@ export function workFolders(work) {
   return folders
 }
 
+/**
+ * Füllt das frische Profil `profile`: Die Oberfläche öffnet nur bekannte
+ * Umgebungen, darum steht `project` in der Liste; der Einrichtungsdialog
+ * bleibt aus. Schließen verbirgt die Fenster, solange ein Tray steht
+ * (app-rahmen/79, Vorgabe `tray` aus app-rahmen/80). Der Rauchtest prüft das
+ * Beenden ohne Restprozess über das Schließen der Fenster, darum beendet
+ * Schließen in seinem Profil die App.
+ */
+export function seedSmokeProfile(profile, project) {
+  writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
+  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ setupAutoOffer: false, closeButton: 'quit' }))
+}
+
 /** Linux und macOS suchen claude über die Login-Shell. Sie bekommt ein eigenes Zuhause. */
 export function unixSmokeProfile(work, breakTerminal) {
   const folders = workFolders(work)
   const { bin, project, profile, claudeHome } = folders
-  // Die Oberfläche öffnet nur bekannte Umgebungen. Den Einrichtungsdialog dabei überspringen.
-  writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
-  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
+  seedSmokeProfile(profile, project)
 
   // Mit festem node: Ein node aus nvm stünde in der Login-Shell nicht sicher im PATH.
   writeFileSync(join(bin, 'claude'), `#!${process.execPath}\n${fakeClaude({ project, breakTerminal })}`, {
@@ -188,6 +199,7 @@ function removeWork(work) {
   }
 }
 
+/** @returns {never} */
 export function fail(message) {
   console.error(`Rauchtest gescheitert: ${message}`)
   process.exit(1)

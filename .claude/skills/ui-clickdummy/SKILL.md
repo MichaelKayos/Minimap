@@ -1,11 +1,11 @@
 ---
 name: ui-clickdummy
-description: Builds and iterates a clickable HTML prototype of a Minimap screen in the real app styling, under .scratch/<area>/prototype/. Use when asked for a "Clickdummy", "Prototyp", "Mockup" or to try out UI for a ticket before building it.
+description: Builds and iterates a clickable prototype of a Minimap screen from the app's real Vue components (Clickdummy-Werkbank), under .scratch/<area>/prototype/. Use when asked for a "Clickdummy", "Prototyp", "Mockup" or to try out UI for a ticket before building it.
 ---
 
 # Clickdummy for a Minimap screen
 
-A clickdummy answers UI questions for a ticket before the Vue code is written. It is one HTML file that looks like the app, runs in a desktop browser, saves nothing and gets reviewed and changed in rounds with the user. Reference build: `.scratch/workflow-board/prototype/epics/` (README and `clickdummy.html`).
+A clickdummy answers UI questions for a ticket before the app code is written. It is a Vue entry on the Clickdummy-Werkbank (`scripts/clickdummy/`): the app's real components, stores, texts and styles with the fake transport and sample data of `npm run dev:web`, so it looks like the app because it is the app. It runs in a desktop browser, saves nothing and gets reviewed and changed in rounds with the user. Reference build: `.scratch/hotkeys-anzeigen/prototype/uebersicht/` (README, `main.ts`, `Uebersicht.vue`, `zustaende.ts`). Recipe: `docs/howto/clickdummy.md`. No product feature: nothing of it goes into `src/` or the package.
 
 ## Before building
 
@@ -15,29 +15,28 @@ A clickdummy answers UI questions for a ticket before the Vue code is written. I
 
 ## Build
 
-- **Place:** `.scratch/<area>/prototype/<topic>/clickdummy.html` plus `README.md` (how to click through, what is real and what is invented, hash links). Link it from the ticket under `## Comments`.
-- **One file, no build:** plain HTML, CSS and JavaScript, no framework, no CDN. Check the script with `node --check` on the extracted `<script>` before every screenshot; a syntax error gives a blank page.
-- **Real styling, copied, not imitated:** copy the design system from `src/renderer/src/styles/` (tokens, base, buttons, fields, dialogs, pages; `src/renderer/src/styles.css` lists the modules) and the CSS of the components the screen uses (for example `components/workflow/FeatureRow.vue`, `ContextMenu.vue`) verbatim, and say in a comment where each block comes from. A page that sits next to an existing one reuses that page's header, spacing and back link exactly; only add CSS for what is new.
+- **Place:** `.scratch/<area>/prototype/<topic>/` with `main.ts`, your own drafts as `.vue` files next to it and a `README.md` (how to click through, what is real and what is invented, hash links). Link it from the ticket under `## Comments`. Start it with `npm run clickdummy -- <area>/<topic>` (dev server with reload, port 5175 or the next free one).
+- **Entry:** `main.ts` calls `mountClickdummy({ root: () => import('./Draft.vue'), data, loadData, states, edgeCases, host, language, hint })` from `@clickdummy/kit`. Never import components in `main.ts` itself, only through `root` (the kit sets `window.minimap` first). `root` may be the whole `App.vue` (the window with sidebar, tabs, dialogs) or one real component; what is new is a draft `.vue` in the topic folder.
+- **Real components, not copies:** import from `@src/renderer/src/…` and `@src/shared/…` and use the app's texts from the catalog. Do not copy CSS or rebuild markup that a component already has. A draft is written as it will live in the app (real tokens, base styles, i18n keys), because on build it moves to `src/` as it is. Types are checked by `tsconfig.web.json`; `src/` never imports from `.scratch/` or `scripts/clickdummy/` (ESLint).
 - **Rules from DESIGN.md that reviews check first:** colour is state (amber needs you, blue running) and always comes with a status word; no shadows, no side stripes, at most one primary button, no text under 12 px, German UI text in the app's tone.
-- **No explanatory text:** the mocked app shows labels, status words, counts and actions, nothing that explains them. No hint lines on cards or tiles ("Endet mit dem Fenster", "Letzte Ausgabe bleibt lesbar"), no tooltips that describe behaviour, no detail sentence in a dialog whose title already says it (keep only texts the app already has). The user calls these AI slop. Hints for clicking through belong in the "Prototyp" panel or the README, never in the app area.
-- **State and entry points:** keep all state in one object and render from it. Support hash links for every state worth a screenshot (`#epic=…`, `#search=…`, `#dialog=…`, `&panel`), so reviews and the user can jump straight there.
-- **Prototype panel:** a quiet "Prototyp" button opens a side panel with a log of what would be written to which file (spec.md, workflow.json and so on), toggles for edge cases, and a reset. Remembered UI state (collapsed sections) goes to localStorage and is cleared by reset.
-- **Two datasets from the start:** the real or small one, and a stress set behind a toggle and a hash (`#game` in the reference: many features, one group with twelve). Size problems show up only with many items; do not wait for the user to find them.
-- **Edge cases as data:** empty group, everything archived, an unknown or unregistered reference, very long names.
+- **No explanatory text:** the mocked app shows labels, status words, counts and actions, nothing that explains them. No hint lines on cards or tiles ("Endet mit dem Fenster", "Letzte Ausgabe bleibt lesbar"), no tooltips that describe behaviour, no detail sentence in a dialog whose title already says it (keep only texts the app already has). The user calls these AI slop. Hints for clicking through belong in the `hint` option (top of the panel) or the README, never in the app area.
+- **States and hash links:** `states` names the states worth a screenshot (`{ offen: 'Übersicht offen' }`); the first applies without a hash. A draft reads and changes the state with `useClickdummy()` (`state`, `isOn(edgeCase)`, `load`). Hash: `#<state>`, `&last` (load data), `&<edgecase>`, `&host=darwin|win32|linux`, `&lang=de|en`, `&panel` (opens the panel). The state changes without reload; load data, edge cases, host and language reload.
+- **Panel "Prototyp":** the kit adds it (a dashed button, not part of the app) with the states, edge-case switches, host and language, "Zurücksetzen" (clears localStorage and the log) and the log of what would be written (every write request through the fake transport, latest first). Do not build your own panel.
+- **Data:** `data(sample)` adds or replaces answers of the sample data with `sample.answer(contract.…, fn)`; `sample.emit` fires an event. `loadData` is the second dataset for load, behind `#last` (many items, one group with twelve): size problems show up only with many items, so build it from the start. A pure-logic pilot may have none; say so in the README.
+- **Edge cases as data:** `edgeCases: { name: { label, data } }`, a switch each: empty group, everything archived, an unknown or unregistered reference, very long names.
+- **What the browser lacks:** no native menu, no real terminals, no Electron. Stand in for what a draft needs as a state or in the draft (the pilot catches the menu key itself); do not change app code for the clickdummy.
+- **Old clickdummies:** existing single-file `clickdummy.html` stay as they are and are not migrated (decision 9 of `.scratch/user-interface/specs/clickdummy-werkbank.md`); new ones are built with the Werkbank.
 
 ## Check
 
-Run the impeccable launcher from the skill's base directory (`scripts/impeccable`, or `impeccable.cmd` on Windows without `sh`):
-
-- `impeccable shot "file:///<absolute path>/clickdummy.html#<state>" --viewport 1280x900,1030x900,700x900 --out <dir>`; 1030 is roughly the real main area beside the 252 px sidebar. Use the full `file:///` URL; a relative path with a hash fails. Look at every PNG.
-- `impeccable detect --json <file>`. Values copied from the app are not drift: `#355484` (selection), `#ffc4c6` (danger hover) and the striped blocked segment of the progress bar are known false positives.
-- Without impeccable: open the file in a browser at the same widths.
-
-Say plainly what was only seen in screenshots and what was clicked through.
+- Static build: `npm run clickdummy:build -- <area>/<topic>` writes `dist/clickdummy.html`, one file with everything in it (not in the repo, large because the whole window is inside). It opens over `file:///`.
+- `impeccable shot "file:///<absolute path>/dist/clickdummy.html#<state>" --viewport 1280x900,1030x900,700x900 --out <dir>`; 1030 is roughly the real main area beside the 252 px sidebar. Run the impeccable launcher from the skill's base directory (`scripts/impeccable`, or `impeccable.cmd` on Windows without `sh`). Use the full `file:///` URL; a relative path with a hash fails. Without a system Chrome set `IMPECCABLE_BROWSER` to the Chromium of Playwright (`~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`, after `npx playwright install chromium`). Look at every PNG. The "Prototyp" button is not part of the app and can cover a dialog footer at 700 px (user-interface/19); say so when you judge such a shot.
+- `impeccable detect --json <file>` on the drafts. Values from the app's own components are not drift.
+- Say plainly what was only seen in screenshots and what was clicked through.
 
 ## Review rounds
 
-When the user asks for a review: run the impeccable critique with two sub-agents in parallel, one for the design review (Nielsen scores, cognitive load, personas, findings P0–P3 marked [HTML] or [SPEC]) and one for the detector; brief both with the stress state. Then fix in one improvement and polish pass, re-shoot and report before and after numbers (for example items in the first viewport, card heights).
+When the user asks for a review: run the impeccable critique with two sub-agents in parallel, one for the design review (Nielsen scores, cognitive load, personas, findings P0–P3 marked [DRAFT] or [SPEC]) and one for the detector; brief both with the stress state. Then fix in one improvement and polish pass, re-shoot and report before and after numbers (for example items in the first viewport, card heights).
 
 Lessons from earlier rounds:
 

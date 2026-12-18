@@ -10,7 +10,18 @@
     "src/shared/**/*.ts",
     "tests/unit/**/*.ts",
     "tests/support/**/*.ts",
-    "tests/web/**/*.ts"
+    "tests/web/**/*.ts",
+    "scripts/clickdummy/**/*.ts",
+    "scripts/clickdummy/**/*.vue",
+    ".scratch/*/prototype/**/*.ts",
+    ".scratch/*/prototype/**/*.vue"
   ],
-  "exclude": ["tests/unit/fake-window.ts", "tests/unit/main/**", "tests/unit/preload/**", "tests/unit/scripts/**"]
+  "exclude": [
+    "tests/unit/fake-window.ts",
+    "tests/unit/main/**",
+    "tests/unit/preload/**",
+    "tests/unit/scripts/*.ts",
+    "scripts/clickdummy/vite.config.ts",
+    "scripts/clickdummy/single-file.ts"
+  ]
 }

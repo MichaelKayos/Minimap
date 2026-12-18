@@ -40,11 +40,4 @@ defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
   align-items: center;
   gap: 4px;
 }
-
-:is(.close-pane, .unlock-pane) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 29px;
-  padding: 3px 7px;
-}
 </style>

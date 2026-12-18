@@ -11,7 +11,7 @@ const windows = {
   setProgress: vi.fn()
 }
 const host = fakeSystemHost()
-const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
+const leave = { stillAllowed: vi.fn(() => true), askToLeave: vi.fn(async (_page: unknown) => true) }
 const question = {
   askQuit: vi.fn(
     async (_count: number, _host: unknown, _shells?: number): Promise<'keep' | 'stop' | 'cancel'> => 'keep'
@@ -37,7 +37,10 @@ const log = { error: vi.fn(), info: vi.fn() }
 
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
-const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
+const ask = (
+  openSessions: () => Promise<Session[]> = async () => sessions,
+  isDirectTerminal?: (id: string) => boolean
+): Promise<boolean> =>
   mayQuit({
     openSessions,
     runningShells,
@@ -47,7 +50,7 @@ const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Pro
     log,
     leave,
     quitQuestion: question,
-    terminals: { stopsSucceeded: stop.stopsSucceeded }
+    terminals: { stopsSucceeded: stop.stopsSucceeded, ...(isDirectTerminal && { isDirectTerminal }) }
   } as never)
 
 beforeEach(() => {
@@ -127,7 +130,7 @@ describe('Die Rückfrage beim Beenden der App', () => {
     windows.pages.mockReturnValue([{ id: 4 }, { id: 9 }])
     expect(await ask()).toBe(false)
     expect(host.dialog.message).toHaveBeenCalledOnce()
-    // Fortschritt an jedem Fenster, nach der `id` seiner Seite, und danach wieder weg (technik/118).
+    // Fortschritt an jedem Fenster, nach der `id` seiner Seite, und danach wieder weg (architecture/61).
     expect(windows.setProgress.mock.calls).toEqual([
       [4, expect.any(String)],
       [9, expect.any(String)],
@@ -171,4 +174,26 @@ describe('Die Rückfrage beim Beenden der App', () => {
     expect(question.askQuit).not.toHaveBeenCalled()
     expect(log.error).toHaveBeenCalledWith('Laufende Sessions vor dem Beenden lesen', expect.any(Error))
   })
+
+  it('zählt offene direkte App-Terminals (z. B. Gemini) beim Beenden mit und stoppt sie bei „Beenden“', async () => {
+    sessions = [buildSession({ id: 'gemini-direct', status: 'free', location: 'app' })]
+    question.askQuit.mockResolvedValue('stop')
+    stop.stopRunning.mockResolvedValue({ ok: true, stopped: true })
+    expect(await ask(undefined, (id) => id === 'gemini-direct')).toBe(true)
+    expect(question.askQuit).toHaveBeenCalledWith(1, expect.anything(), 0)
+    expect(stop.stopRunning).toHaveBeenCalledWith(expect.anything(), 'gemini-direct')
+    expect(stop.runningOf).not.toHaveBeenCalled()
+  })
+})
+
+it('bricht nach Widerruf eines Fensters während der gemeinsamen Rückfrage vor dem Beenden ab', async () => {
+  sessions = [running('a')]
+  windows.environmentPages.mockReturnValue([{ page: 'p1' }, { page: 'p2' }])
+  question.askQuit.mockImplementationOnce(async () => {
+    leave.stillAllowed.mockReturnValueOnce(false)
+    return 'stop'
+  })
+  expect(await ask()).toBe(false)
+  expect(leave.askToLeave).toHaveBeenCalledTimes(2)
+  expect(stop.stopRunning).not.toHaveBeenCalled()
 })

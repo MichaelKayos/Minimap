@@ -1,13 +1,32 @@
+import type { MarkdownBlock } from './markdown-blocks'
 /**
  * Was die Dateivorschau zeigt und wann: Hinweise, Umschalter, Canvas oder Text,
  * Zeilennummern und der Auftrag an den Arbeits-Thread. Reine Entscheidungen
  * ohne Oberfläche.
  */
-import { PREVIEW_HTML_BYTES, type FilePreview } from '../../../shared/explorer'
-import type { Language } from '../../../shared/i18n'
+import {
+  entryName,
+  isHtmlFile,
+  isMarkdownName,
+  PREVIEW_HTML_BYTES,
+  type FilePreview,
+  type FileSaveResult
+} from '../../../shared/explorer'
+import type { Language, Messages } from '../../../shared/i18n'
+import type { ReaderSettings, SettingValue } from '../../../shared/settings'
 import type { CanvasMode } from '../canvas/notice'
+import { m } from '../composables/use-i18n'
+import { visibleName } from '../terminal/mention'
+import { htmlModeOf } from './html-mode'
 import { lineCount } from './line-count'
+import { readerStyle } from './reader-style'
 import type { RenderJob } from './render-job'
+
+/** Die Namen einer Datei in der Vorschau: ihr Name und, für die Anzeige, Name und Pfad mit „�“ für unsichere Zeichen. */
+export function previewNames(path: string): { name: string; label: string; pathLabel: string } {
+  const name = entryName(path)
+  return { name, label: visibleName(name), pathLabel: visibleName(path) }
+}
 
 /** `1048576` Byte als „1 MB“. */
 export const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
@@ -98,22 +117,26 @@ export function lineNumbers(text: string | undefined): string {
  * Markdown erkennt die Oberfläche am Namen selbst; die Sprachtabelle von Shiki
  * liegt im Arbeits-Thread (`language.ts`), damit sie nicht im Start steckt.
  */
-export const isMarkdownName = (fileName: string): boolean => /\.(md|markdown)$/i.test(fileName)
+export { isMarkdownName } from '../../../shared/explorer'
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 export function renderJobOf(input: {
   text: string | undefined
+  profile: 'file' | 'ticket'
   asMarkdown: boolean
   fileName: string
   uiLanguage: Language
 }): RenderJob | undefined {
   if (input.text === undefined) return undefined
-  if (input.asMarkdown) return { kind: 'markdown', text: input.text, uiLanguage: input.uiLanguage }
+  if (input.asMarkdown)
+    return { kind: 'markdown', profile: input.profile, text: input.text, uiLanguage: input.uiLanguage }
   return { kind: 'code', text: input.text, fileName: input.fileName }
 }
 
 /** Das letzte Ergebnis. */
 export interface Rendered {
+  source?: string | undefined
+  blocks?: MarkdownBlock[]
   kind: RenderJob['kind']
   html?: string
 }
@@ -135,5 +158,99 @@ export function clampSelection(caret: { start: number; end: number }, length: nu
 export const isOwnUpdate = (update: { slot: string; path: string }, own: { pane: string; path: string }): boolean =>
   update.slot === own.pane && update.path === own.path
 
+/** Scheitert der Aufruf selbst, ist es ein gescheitertes Speichern mit Grund (aus `use-editor-session.ts`, infrastructure/27). */
+export function failedSave(error: unknown): FileSaveResult {
+  return { ok: false, reason: 'failed', message: error instanceof Error ? error.message : String(error) }
+}
+
 /** Cmd+S gilt nur dem aktiven Feld, und nur wenn es etwas zu speichern gibt. */
 export const savesOnRequest = (active: boolean, editable: boolean): boolean => active && editable
+
+/** Die Frage zur Änderung von außen (`model.notice`). */
+type FileNotice = keyof Messages['files']['editing']['notice']
+
+interface FileViewInput {
+  /** Der Dateiname, nach dem sich die Art richtet. */
+  name: string
+  preview: FilePreview | undefined
+  /** Der Editor nimmt Eingaben an (`model.editing`). */
+  editing: boolean
+  /** Wie Markdown sich gerade zeigt: gelesen, geteilt oder als Quelltext. */
+  mode: SettingValue<'markdownMode'>
+  /** Bei Markdown und HTML: der Quelltext statt der Darstellung. */
+  showSource: boolean
+  /** Wie die Canvas-Ansicht ihre Datei sieht. */
+  canvasMode: CanvasMode
+  notice: FileNotice | undefined
+  /** Wie gelesenes Markdown aussieht (Einstellung `markdownReader`). */
+  reader: ReaderSettings
+}
+
+/**
+ * Wie die Vorschau eine Datei zeigt (aus `use-file-views.ts` gezogen, infrastructure/27): Markdown
+ * gelesen, geteilt oder als Quelltext, HTML im Rahmen, als „zu groß“ oder als Quelltext, eine
+ * Canvas in ihrer Ansicht oder ohne brauchbaren Stand als Quelltext, alles andere als Text oder
+ * Bild. Große Markdown-Dateien liest die Vorschau abschnittsweise (`paged`), nie als ganzen Auftrag.
+ * Den gezeigten Text selbst liefert `shownText`, damit nicht jeder Tastendruck alles neu ableitet.
+ */
+export function fileViewOf(input: FileViewInput) {
+  const { showSource, canvasMode } = input
+  const kind = fileKindOf(input)
+  const { isMarkdown, isCanvas, isHtml, editable, paged, hasText, asMarkdown } = kind
+  const banner = canvasBannerKey(isCanvas, showSource, canvasMode)
+  const files = m().files
+  return {
+    isMarkdown,
+    isCanvas,
+    isHtml,
+    editable,
+    paged,
+    asMarkdown,
+    markdownSource: isMarkdown && input.mode !== 'read' && !paged,
+    ...htmlViewOf(kind, input.preview, showSource),
+    showCanvas: showsCanvas(isCanvas, showSource, canvasMode),
+    canvasBanner: banner ? files.canvas[banner] : undefined,
+    modeSwitch: showsModeSwitch({
+      rendersText: isMarkdown || isHtml,
+      hasText,
+      isCanvas,
+      canvasUsable: isCanvasUsable(canvasMode)
+    }),
+    noticeText: input.notice ? files.editing.notice[input.notice] : '',
+    readerPresentation: asMarkdown ? { style: readerStyle(input.reader), 'data-reader-theme': input.reader.theme } : {}
+  }
+}
+
+/** Die Art der Datei und wie ihr Text gelesen wird (Teil von `fileViewOf`). */
+function fileKindOf({ name, preview, editing, mode }: FileViewInput) {
+  const isMarkdown = isMarkdownName(name)
+  const isCanvas = name.toLowerCase().endsWith('.canvas')
+  // Eine Canvas schreibt nur die Canvas-Ansicht, nie der Texteditor: sonst schrieben zwei in dieselbe Datei.
+  const editable = !isCanvas && editing
+  const paged = preview?.kind === 'text' && preview.markdownMode
+  return {
+    isMarkdown,
+    isCanvas,
+    isHtml: isHtmlFile(name),
+    editable,
+    paged,
+    hasText: !paged && (editable || preview?.kind === 'text'),
+    asMarkdown: isMarkdown && (mode !== 'source' || !!paged)
+  }
+}
+
+/** Bei HTML Rahmen, „zu groß“ oder Quelltext; ob Text zu sehen ist und ob er gekürzt ist (Teil von `fileViewOf`). */
+function htmlViewOf(kind: ReturnType<typeof fileKindOf>, preview: FilePreview | undefined, showSource: boolean) {
+  const htmlMode = kind.isHtml ? htmlModeOf(preview, showSource) : undefined
+  /** Der Text ist zu sehen (als Code oder Markdown), nicht der Rahmen oder „zu groß“. */
+  const showsText = htmlMode === undefined || htmlMode.show === 'source'
+  return {
+    /** Die Adresse des Rahmens, solange er zu sehen ist. */
+    frameUrl: htmlMode?.show === 'frame' ? htmlMode.url : undefined,
+    htmlTooLarge: htmlMode?.show === 'too-large',
+    // Bei HTML erst mit dem Quelltext: Erst dann gibt es Code einzufärben.
+    rendersText: showsText && (!kind.isMarkdown || kind.asMarkdown),
+    // Der Rahmen zeigt die ganze Datei, „zu groß“ sagt selbst warum.
+    truncated: showsText && !kind.paged && isTruncated(preview)
+  }
+}

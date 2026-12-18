@@ -56,7 +56,7 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="new-split" :class="{ light }">
+  <div ref="root" class="new-split split-button">
     <button
       type="button"
       class="button main"
@@ -72,7 +72,7 @@ watch(
     <button
       ref="toggle"
       type="button"
-      class="button more"
+      class="button more split-arrow"
       :class="{ primary: light }"
       :disabled="disabled"
       :aria-label="t.workflow.board.moreNew"
@@ -103,38 +103,9 @@ watch(
 </template>
 
 <style scoped>
-/* Zwei Knöpfe als einer: gemeinsame Kante in der Mitte, außen die runden Ecken. */
+/* Teilung und Ecken: `.split-button` in styles/buttons.css. */
 .new-split {
   position: relative;
-  display: inline-flex;
-}
-
-.new-split .main {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.new-split .more {
-  width: 30px;
-  padding: 0;
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-/* Die Trennlinie im hellen Knopf: dunkle Tinte, schwach. */
-.new-split.light .more {
-  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
-}
-
-.new-split .main:focus-visible,
-.new-split .more:focus-visible {
-  position: relative;
-  z-index: 1;
-}
-
-.chevron {
-  transform: rotate(90deg);
 }
 
 .menu {

@@ -1,4 +1,4 @@
-// Sagt, wo das Programm des gebauten Pakets liegt (technik/184), und prüft den Stand von node-pty darin.
+// Sagt, wo das Programm des gebauten Pakets liegt (security/08), und prüft den Stand von node-pty darin.
 // Rein bis auf das Lesen der Dateien, damit ein Test es ohne Paket prüft.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'

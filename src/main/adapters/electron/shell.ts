@@ -1,4 +1,4 @@
-/** Port `ShellHost` mit der Shell von Electron (technik/84). */
+/** Port `ShellHost` mit der Shell von Electron (architecture/47). */
 import { mkdir } from 'node:fs/promises'
 import { shell } from 'electron'
 import type { ShellHost } from '../../ports/host-shell'

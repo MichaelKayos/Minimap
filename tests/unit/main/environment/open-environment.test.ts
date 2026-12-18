@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { Environment } from '@src/shared/environment'
 import type { Page } from '@src/main/ports/page'
+import type { ClosePermission } from '@src/main/ports/window-registry'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
 import { fakeSystemHost } from '../../fake-system-host'
 
@@ -26,15 +27,15 @@ const windows = {
   showEnvironmentWindow: vi.fn(),
   /** Was die Startseite als neue Liste bekommt. */
   recentShown: vi.fn(),
-  /** Das Fenster-Register (technik/118): Schließen nach der `id` der Seite. */
-  closePage: vi.fn((pageId: number, _options?: { shellsAsked?: boolean }) =>
+  /** Das Fenster-Register (architecture/61): Schließen nach der `id` der Seite. */
+  closePage: vi.fn((pageId: number, _permission?: ClosePermission) =>
     known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
   ),
   /** Welche Umgebung eine Seite zeigt; ohne Angabe keine. */
   environmentOf: vi.fn((_page: Pick<Page, 'id'>): { path: string; name: string } | null => null)
 }
 /** Die Rückfrage zu den Shells vor einem Wechsel (terminal/44); ohne Angabe darf das Fenster schließen. */
-const mayCloseShells = vi.fn(async (_page: Page) => true)
+const mayCloseShells = vi.fn(async (_page: Page): Promise<ClosePermission | false> => true)
 
 const showNotice = vi.hoisted(() => vi.fn())
 vi.mock('@src/main/page/window-notice', async (importOriginal) => ({
@@ -150,7 +151,8 @@ describe('Umgebung öffnen', () => {
     expect(showNotice.mock.calls[0]![2].detail).toContain(file)
   })
 
-  it.skipIf(process.platform === 'win32')('weist einen Ordner ohne Leserechte ab', async () => {
+  it('weist einen Ordner ohne Leserechte ab', async ({ skip }) => {
+    skip(process.platform === 'win32', 'nicht unter Windows: `chmod` entzieht dort keine Leserechte')
     const path = folder('gesperrt')
     chmodSync(path, 0o000)
     try {
@@ -225,16 +227,18 @@ describe('Rückfrage zu den Shells vor dem Wechsel (terminal/44, Entscheidung 18
   })
 
   it('erst die Antwort, dann das Fenster; das alte schließt ohne zweite Frage nach den Shells', async () => {
-    let answer: (allowed: boolean) => void = () => {}
-    mayCloseShells.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    let answer: (allowed: ClosePermission) => void = () => {}
+    mayCloseShells.mockReturnValue(new Promise<ClosePermission>((resolve) => (answer = resolve)))
+    const stop = vi.fn(async () => {})
     const origin = createFakeWindow()
     const opening = openEnvironment(folder('projekt'), pageOf(origin))
     await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledOnce())
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    answer(true)
+    answer({ stop })
     await opening
     expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
-    expect(windows.closePage).toHaveBeenCalledExactlyOnceWith(origin.webContents.id, { shellsAsked: true })
+    expect(windows.closePage).toHaveBeenCalledExactlyOnceWith(origin.webContents.id, { stop })
+    expect(stop).not.toHaveBeenCalled()
     expect(origin.close).toHaveBeenCalledOnce()
   })
 
@@ -351,7 +355,7 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     expect(windows.recentShown).toHaveBeenCalledWith([expect.objectContaining({ path, missing: true })])
   })
 
-  it('„fehlt“ kommt nach (technik/165): Die Liste entsteht ohne Prüfen, dann meldet refreshMissing den Hinweis', async () => {
+  it('„fehlt“ kommt nach (reliability/10): Die Liste entsteht ohne Prüfen, dann meldet refreshMissing den Hinweis', async () => {
     const da = folder('da')
     const weg = join(root, 'weg')
     remember(da, weg)

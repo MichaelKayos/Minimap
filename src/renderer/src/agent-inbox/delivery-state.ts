@@ -3,6 +3,16 @@ import type { InboxThread } from './threads'
 
 const priority: readonly DeliveryStatus[] = ['uncertain', 'failed', 'awaiting_approval', 'blocked', 'running', 'queued']
 
+/** Eine Zustellung ist noch offen, solange sie weder abgeschlossen noch abgebrochen ist. */
+export function isOpenDelivery({ status }: Pick<Delivery, 'status'>): boolean {
+  return status !== 'completed' && status !== 'canceled'
+}
+
+/** Wie viele Zustellungen eines Chats noch offen sind. */
+export function pendingForChat(rows: readonly Delivery[], id: string): number {
+  return rows.filter((row) => row.threadId === id && isOpenDelivery(row)).length
+}
+
 export function chatDeliveryStatus(deliveries: readonly Delivery[]): DeliveryStatus | undefined {
   return priority.find((status) => deliveries.some((delivery) => delivery.status === status))
 }

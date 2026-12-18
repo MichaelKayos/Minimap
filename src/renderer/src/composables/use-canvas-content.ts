@@ -81,6 +81,7 @@ export function useCanvasContent({ pane, path, doc, nodes, view }: CanvasContent
       }
       const job: RenderJob = {
         kind: 'markdowns',
+        profile: 'canvas',
         texts: sources.value.map(([, text]) => text),
         uiLanguage: currentLanguage()
       }
@@ -95,5 +96,13 @@ export function useCanvasContent({ pane, path, doc, nodes, view }: CanvasContent
     renderer.close()
   })
 
-  return { files, image, htmls, sendWatched }
+  /** Was die Knoten über `canvasContextKey` nachschlagen: Markdown, Dateien und Bilder. */
+  const lookup = {
+    html: (key: string) => htmls.value[key],
+    file: (path: string) => files.value[path]?.preview,
+    resolved: (path: string) => files.value[path]?.path,
+    image
+  }
+
+  return { files, lookup, sendWatched }
 }

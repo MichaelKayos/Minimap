@@ -2,12 +2,8 @@ import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeDetails, WorktreeDetailsReason } from '../../../shared/git/worktree-details'
-import { m } from '../composables/use-i18n'
 import { reportError } from '../errors/report-error'
-import type { FileTarget } from '../sessions/worktree-details'
 import { latest } from '../util/latest'
-import { useNoticesStore } from './notices'
-import { useViewStore } from './view'
 
 /** Was die Ansicht gerade weiß: noch beim Lesen, gelesen oder ein Grund. */
 type DetailsRead =
@@ -22,7 +18,6 @@ type DetailsRead =
  * eigenen Abstand; nur die letzte Antwort zählt.
  */
 export const useWorktreeDetailsStore = defineStore('worktree-details', () => {
-  const notices = useNoticesStore()
   /** Der Worktree (`null` der Hauptordner) und was über ihn feststeht. */
   const shown = shallowRef<{ path: string | null; read: DetailsRead }>()
   const next = latest()
@@ -53,21 +48,5 @@ export const useWorktreeDetailsStore = defineStore('worktree-details', () => {
     shown.value = undefined
   }
 
-  /**
-   * Öffnet eine Datei der Ansicht: in der Vorschau, nur lesend in der Vorschau
-   * des Worktrees (Programmcode neben dem Ordner) oder mit dem Programm des Systems.
-   */
-  async function openFile(target: FileTarget): Promise<void> {
-    if (target.kind === 'preview') return useViewStore().showFile(target.entry)
-    if (target.kind === 'worktree')
-      return void useViewStore().open({ kind: 'worktreeFile', path: target.file, worktree: target.worktree })
-    try {
-      const opened = await api.git.openWorktreeFile({ path: target.worktree, file: target.file })
-      if (!opened.ok) notices.showNotice(m().environment.worktree.details.openFailed)
-    } catch (error) {
-      reportError('Datei eines Worktrees öffnen', error)
-    }
-  }
-
-  return { shown, load, readOf, clear, openFile }
+  return { shown, load, readOf, clear }
 })

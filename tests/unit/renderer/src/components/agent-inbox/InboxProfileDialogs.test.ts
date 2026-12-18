@@ -120,3 +120,19 @@ describe('Agentenprofile in der Inbox', () => {
     expect(wrapper.get<HTMLInputElement>('input[autofocus]').element.value).toBe('Tester')
   })
 })
+
+it('behält Gemini und das gewählte Modell vom ersten Schritt bis zum Speichern', async () => {
+  const { wrapper, api } = show('new')
+  await wrapper.get('[name=agent-name]').setValue('Gemini')
+  await wrapper.get('[name=agent-provider]').setValue('gemini')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const option = wrapper.get('option[value="gemini-test-dynamic"]')
+  const select = wrapper.findAll('select').find((item) => item.element.contains(option.element))!
+  await select.setValue('gemini-test-dynamic')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.inbox.saveProfile).toHaveBeenCalledWith(
+    expect.objectContaining({ fields: expect.objectContaining({ provider: 'gemini', model: 'gemini-test-dynamic' }) })
+  )
+})

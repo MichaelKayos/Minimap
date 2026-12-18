@@ -4,6 +4,7 @@ import type { Subagent } from '@src/shared/session'
 import {
   canOpen,
   hasFailed,
+  headerOrigin,
   isStarting,
   pulseDelay,
   PULSE_MS,
@@ -12,6 +13,7 @@ import {
   subagentCount,
   subagentTooltip,
   tileOrigin,
+  tileOriginLine,
   tileSummary,
   tileSurface
 } from '@src/renderer/src/sessions/session-facts'
@@ -142,8 +144,29 @@ describe('tileOrigin', () => {
     expect(tileOrigin({ origin: 'cli', location: 'background' }, false)).toBe('CLI · Hintergrund')
   })
 
+  it('eine Session des Autopiloten trägt den Zusatz „automatisch“, auch ohne Herkunft', () => {
+    expect(tileOrigin({ origin: 'cli', location: 'background', automatic: true }, false)).toBe(
+      'CLI · Hintergrund · automatisch'
+    )
+    expect(tileOrigin({ automatic: true }, false)).toBe('automatisch')
+  })
+
   it('eine startende Session zeigt keine', () => {
     expect(tileOrigin({ origin: 'app', location: 'background' }, true)).toBe('')
+  })
+})
+
+describe('headerOrigin', () => {
+  it('außerhalb eines Worktrees das Wort der Herkunft, „–“ ohne Angabe', () => {
+    expect(headerOrigin({ origin: 'cli', location: 'background', automatic: true }, false)).toBe(
+      'CLI · Hintergrund · automatisch'
+    )
+    expect(headerOrigin({}, false)).toBe('–')
+  })
+
+  it('im Worktree statt der Herkunft nur „automatisch“, sonst nichts', () => {
+    expect(headerOrigin({ origin: 'cli', location: 'background', automatic: true }, true)).toBe('automatisch')
+    expect(headerOrigin({ origin: 'cli', location: 'background' }, true)).toBe('')
   })
 })
 
@@ -221,11 +244,29 @@ describe('Subagents in der Kopfzeile', () => {
   })
 })
 
-describe('canOpen (technik/143)', () => {
+describe('canOpen (architecture/78)', () => {
   it('geht auf, sobald der Ort der Session bekannt ist, als Terminal, Leseansicht oder nirgends', () => {
     expect(canOpen(session({ location: 'app' }))).toBe(true)
     expect(canOpen(session({ location: 'terminal' }))).toBe(true)
     expect(canOpen(session({ location: 'nowhere' }))).toBe(true)
     expect(canOpen(session({ location: undefined }))).toBe(false)
+  })
+})
+
+describe('tileOriginLine (infrastructure/24)', () => {
+  it('mit Symbol erklärt der Tooltip die Herkunft, ohne Symbol wiederholt er das Wort', () => {
+    const background = tileOriginLine({ location: 'background' }, false)
+    expect(background).toMatchObject({ icon: 'layers', text: 'Hintergrund' })
+    expect(background!.title).not.toBe('Hintergrund')
+    expect(tileOriginLine({ automatic: true }, false)).toEqual({
+      icon: undefined,
+      text: 'automatisch',
+      title: 'automatisch'
+    })
+  })
+
+  it('native Sessions und Kacheln ohne Herkunft zeigen keine', () => {
+    expect(tileOriginLine({ location: 'background', kind: 'native' }, false)).toBeUndefined()
+    expect(tileOriginLine({}, false)).toBeUndefined()
   })
 })

@@ -159,11 +159,7 @@ async function setCriterion(event: Event, index: number, label: string): Promise
 }
 
 .criteria input {
-  flex: none;
-  width: 14px;
-  height: 14px;
   margin: 4px 0 0;
-  cursor: pointer;
 }
 
 .criteria input:disabled,

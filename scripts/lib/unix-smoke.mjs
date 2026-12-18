@@ -1,4 +1,4 @@
-// Starttest der gebauten App unter Linux und macOS (technik/44, 45).
+// Starttest der gebauten App unter Linux und macOS (infrastructure/10, infrastructure/11).
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -107,7 +107,11 @@ function cleanup(app, work) {
   rmSync(work, { recursive: true, force: true })
 }
 
-export async function runUnixSmoke(program, breakTerminal, platform) {
+/**
+ * Prüft `program` (vorhanden, Fuses) und startet `launch`: unter Linux auch ein
+ * AppImage, das dieses Programm enthält (release-workflow/02); sonst dasselbe.
+ */
+export async function runUnixSmoke(program, breakTerminal, platform, launch = program) {
   const target =
     platform === 'darwin'
       ? { build: 'mac', system: 'macOS', prepare: macSmokeProfile }
@@ -119,7 +123,7 @@ export async function runUnixSmoke(program, breakTerminal, platform) {
     const { env, profile, project } = target.prepare(work, breakTerminal)
     // Ohne WebGL steht die Terminalzeile im DOM. Allein --disable-webgl reichte unter Linux nicht.
     app = spawn(
-      program,
+      launch,
       [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--disable-gpu', '--disable-software-rasterizer'],
       { env, cwd: work, detached: true, stdio: ['ignore', 'ignore', 'pipe'] }
     )

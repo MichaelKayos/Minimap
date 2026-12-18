@@ -2,10 +2,10 @@
  * Hält die offene Canvas und ihre Dateiknoten aktuell. Wie bei der Vorschau
  * sieht die App regelmäßig nach, damit sie auch Ersetzen, Löschen und Verweise
  * bemerkt. Bewusst nicht über den Port `FileWatcher`, aus denselben Gründen wie
- * dort (technik/121); dazu lägen die Dateiknoten verstreut im Vault, je einer
+ * dort (performance/01); dazu lägen die Dateiknoten verstreut im Vault, je einer
  * bräuchte einen eigenen Wächter. Die Zeitgeber laufen nur, solange die Canvas
  * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab;
- * solange sich nichts ändert, seltener (`poll`, technik/167).
+ * solange sich nichts ändert, seltener (`poll`, architecture/91).
  */
 import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -71,7 +71,7 @@ export interface CanvasFiles {
 export const canvasFilesOf = (files: EnvironmentFiles): CanvasFiles => ({
   vaultRoot: (environmentPath, canvasEntry) => vaultRootOf(files, environmentPath, canvasEntry),
   state: (environmentPath, entry) => stateOf(files, environmentPath, entry),
-  preview: (environmentPath, entry) => readPreview(files, environmentPath, entry)
+  preview: (environmentPath, entry) => readPreview(files, environmentPath, entry, 'canvas')
 })
 
 /** Wie die Vorschau einen Pfad außerhalb der Umgebung zeigt: Es gibt ihn hier nicht. */
@@ -178,7 +178,7 @@ class CanvasesOfWindow implements Disposable {
   }
 }
 
-/** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 /** Was die Canvas braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
 interface CanvasWatchParts {
   images: ImageResources

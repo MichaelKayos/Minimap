@@ -2,9 +2,9 @@
 
 Status: 2026-12-09, against commit `90dec8f0` (branch `feature/fundament`, 279 commits after the [first review](foundation-review.md), 650 ahead of `main`).
 
-This review checks what the plan [Fundament](../../.scratch/technik/specs/fundament.md) built, reads the result for code quality, architecture and Electron, TypeScript, Vue and testing practice, and adds three pieces of research: current practice for the stack, the Obsidian developer docs, and Orca (an open-source agent IDE). The question throughout is the owner's goal: a solid foundation that is easy to modify and extend.
+This review checks what the plan [Fundament](../../.scratch/architecture/specs/fundament.md) built, reads the result for code quality, architecture and Electron, TypeScript, Vue and testing practice, and adds three pieces of research: current practice for the stack, the Obsidian developer docs, and Orca (an open-source agent IDE). The question throughout is the owner's goal: a solid foundation that is easy to modify and extend.
 
-The plan that follows from it is [Politur](../../.scratch/technik/specs/politur.md).
+The plan that follows from it is [Politur](../../.scratch/architecture/specs/politur.md).
 
 How it was made: six reviewers read the code in parallel (main shell and Electron, contract and transport, files and data safety, PTY and sessions, renderer, TypeScript with tooling and tests), three researched. Their main claims were checked against the code before they went in here. `npm run check` was run on Linux. Nothing ran on Windows or macOS, and no E2E stage ran; §9 lists the limits. A finding marked *inferred* follows from reading the code and was not reproduced.
 
@@ -51,7 +51,7 @@ The guards themselves have a cost that the first review did not weigh: two bound
 | `npm test` alone, in a group capped at 4.6 GB | killed after 23 s at 3.7 GB |
 | `npx vitest run --coverage --maxWorkers=3`, same cap | passes: 71 s, peak 3.6 GB |
 
-The `dom` project runs with `pool: 'vmThreads'` ([ADR 0010](../adr/0010-komponententests-mit-happy-dom.md)), which keeps every worker in one process. Ticket `technik/152` already notes that checks were run with `VITEST_MAX_WORKERS=1`; nothing in the configuration says so. An orchestrator that starts two checks at once loses both.
+The `dom` project runs with `pool: 'vmThreads'` ([ADR 0010](../adr/0010-komponententests-mit-happy-dom.md)), which keeps every worker in one process. Ticket `testing/24` already notes that checks were run with `VITEST_MAX_WORKERS=1`; nothing in the configuration says so. An orchestrator that starts two checks at once loses both.
 
 ### 2.2 Findings of the first review
 
@@ -68,9 +68,9 @@ The `dom` project runs with `pool: 'vmThreads'` ([ADR 0010](../adr/0010-komponen
 | §4.3 shell: `WindowRef`, quit, `compose`, identity | partly | `compose` is testable only with module mocks; Electron in eight shell files; teardown unused (§3.2, §5.2). |
 | §4.4 contract: schemas, transport promises, `followValue` | partly | Schemas guard fixtures, not the backend (§5.4); four hand-written follow variants remain. |
 | §4.5 watcher port | fixed in the adapter | The port is not injected; three 500 ms poll loops remain by decision (§5.3). |
-| §4.6 PTY conformance, lifecycle reducer | fixed | Real ConPTY still unverified (`technik/91`); session gating is outside the reducer (§5.5). |
+| §4.6 PTY conformance, lifecycle reducer | fixed | Real ConPTY still unverified (`testing/17`); session gating is outside the reducer (§5.5). |
 | §4.7 decisions in main | mostly fixed | `readRepoConfig`, `workflowConfigState`. |
-| §4.8 bytes over IPC | interim fix | `technik/87` open. |
+| §4.8 bytes over IPC | interim fix | `architecture/48` open. |
 | §5.2 Obsidian O1–O12 | 6 adopted, 6 partly | See §8.2. |
 | §6 tooling | fixed | CI unproven; tests and scripts outside type-aware lint (§7). |
 | §7 renderer | partly | See §6. |
@@ -179,7 +179,7 @@ What is open:
 3. **The command registry has no `run` and no key matcher.** Handlers hard-code keys (`shell/history-keys.ts:29-33`, `board-view.ts:275-276`, `feature-list.ts:87`), so changing a key in the registry changes the tooltip and not the behaviour. Two key tables exist (`menu-keys.ts`, `keys` in the registry). Three popup menus still write their items by hand.
 4. **Settings follow three patterns** (a contract triple and main module per setting; a preferences object; menu-owned settings). Eight main modules repeat read, cache, `setKey`, log.
 5. **Overlays:** 13 open flags with hand-written exclusion; a lazy dialog is not in the stack until its chunk loads; three `document.querySelector('dialog[open]')` probes bypass the stack.
-6. **Backend access rule:** the lint matches only the literal `api.x.y` inside `components/**`; destructuring, composables and `App.vue` pass. Eight write exceptions are open (`technik/146`). The allow-list is kept twice.
+6. **Backend access rule:** the lint matches only the literal `api.x.y` inside `components/**`; destructuring, composables and `App.vue` pass. Eight write exceptions are open (`architecture/79`). The allow-list is kept twice.
 7. **Lifecycle idioms are mixed:** 13 stores with their own `follow()` and flag; 29 of 35 subscriptions drop their unsubscribe; `stores/sidebar.ts:34` never removes its resize listener.
 8. **Layout:** the folder rule exists only as a comment in `eslint.config.js`. `components/workflow/` holds 22 pure `.ts` files whose purity is therefore unchecked; `shell/` is a 21-file grab bag; `start/` mixes three concerns.
 9. **Tests:** 87 files use the good idiom. 30 `.ssr.test.ts` files carry 483 assertions on HTML strings, class names and element order; they will fight every refactor above. 38 files mock `app/api` although the Vitest configuration already swaps it.
@@ -187,13 +187,13 @@ What is open:
 
 ## 7. TypeScript, tooling, tests, CI and docs
 
-- **CI** (`technik/06`): unchanged, a human has to unblock it. When it runs, it lacks a Linux job, runs `npm run screenshots` (which skips three of four E2E stages), uploads no build and has no release workflow.
+- **CI** (`infrastructure/03`): unchanged, a human has to unblock it. When it runs, it lacks a Linux job, runs `npm run screenshots` (which skips three of four E2E stages), uploads no build and has no release workflow.
 - **Two boundary engines.** `eslint-plugin-boundaries` and fallow zones enforce the same directions, and disagree about the renderer (fallow has no composables zone and files pure folders under components). Flat config replaces instead of merging, so nine `no-restricted-imports` blocks repeat their lists. One owner per concern: fallow for directions between zones, ESLint for module allow-lists generated from one table.
 - **Lint tests that pin trivia.** 28 pinned source paths, the suppression key list kept twice, `MODULE_STATE_LIMIT = 24`, `minimumPassed.fake = 80`, a byte budget. 42 of the 279 commits since the first review touched `tests/lint`. Per-test verdicts are in the plan (keep 13, convert 3, trim 3, delete 3).
 - **Type checking stops at `src`.** Type-aware lint does not cover `tests/` (an un-awaited promise in a test is a test that asserts nothing); E2E specs are checked with `strict: false`; about 1,600 lines of `.mjs` scripts are in no project. The three tsconfigs repeat their options; `isolatedModules`, `verbatimModuleSyntax` and `erasableSyntaxOnly` are missing although the bundler compiles per file.
 - **Ids and paths are plain strings.** `SessionId` is branded in one file; `sessionId: string` appears 215 times. Nothing separates a relative entry from an absolute path, which is the app's core safety invariant.
 - **Two parsing styles.** The contract uses valibot; persisted and foreign data (`shared/workflow/config.ts`, window state, recent environments) is narrowed by hand with casts and three different object guards. 22 `*Result` types use four shapes.
-- **Tests:** 132 `vi.mock` in 78 files (64 mock internal modules); 48 local builders beside four shared ones; 1,325 imports with four or more `../`; 39 fixed `pause()` in E2E; all 104 `fake` cases share one app and profile, so the suite cannot be sharded. Ticket `codebase-quality/56` (trim E2E to the smoke set) is untriaged.
+- **Tests:** 132 `vi.mock` in 78 files (64 mock internal modules); 48 local builders beside four shared ones; 1,325 imports with four or more `../`; 39 fixed `pause()` in E2E; all 104 `fake` cases share one app and profile, so the suite cannot be sharded. Ticket `testing/99` (trim E2E to the smoke set) is untriaged.
 - **Inner loop:** no watch script, no fast check, coverage on every `npm test`, no formatter.
 - **Docs:** no architecture overview, no guide for any common change. The only layout description, [spec.md §2.2](spec.md), is wrong on all five claims checked. README and `docs/electron-testing.md` say fallow only reports; it blocks.
 
@@ -214,7 +214,7 @@ Already in place: sandbox, context isolation, sender validation on every handler
 | No rule for Electron upgrades. Electron supports the latest three majors on an eight-week cadence. | [Timelines](https://www.electronjs.org/docs/latest/tutorial/electron-timelines) | One paragraph in `docs/abhaengigkeiten-aktualisieren.md`; take the current 45.x patch. |
 | xterm.js recommends flow control through the write callback; the app sends each batch and writes without a callback. | [xterm.js flow control](https://xtermjs.org/docs/guides/flowcontrol/) | Open decision `terminal/21`; measure sustained output first. |
 | `isolatedModules`, `verbatimModuleSyntax`, `erasableSyntaxOnly` | [Vite features](https://vite.dev/guide/features), TS 6.0 notes | Cheap: no enums or namespaces exist. |
-| Signing and updates | [Code signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) | Human decision (`technik/107`); updates only after signing. |
+| Signing and updates | [Code signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) | Human decision (`security/05`); updates only after signing. |
 
 Not worth doing now: MessagePorts for terminal output (only if profiling shows main as the bottleneck), Vitest browser mode (no new reason against ADR 0010), Vapor mode, a DI container, replacing ESLint with oxlint (its JS plugins cannot parse Vue yet), `using` declarations.
 

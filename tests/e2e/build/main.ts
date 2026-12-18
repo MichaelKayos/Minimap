@@ -1,12 +1,16 @@
 // E2E-Einstieg: die echten Bausteine aus `hostParts()` wie in src/main/index.ts,
 // mit der Testplattform einschließlich des lokalen MCP-Befehls und gebündelter Ausgabe bei frühem Ende in E2E 07.
-// Dialoge, Shell und Dateiprüfung kann der Treiber ersetzen. Das Profil muss vor app.whenReady() gesetzt sein.
+// Dialoge, Shell und Dateiprüfung kann der Treiber ersetzen; dazu bekommt er den Start ohne Klick.
+// Das Profil muss vor app.whenReady() gesetzt sein.
 import './profile'
+import { observableBrowserHost } from './browser-host'
 import { resolve } from 'node:path'
 import { claudeTurns } from '../../../src/main/adapters/claude-provider/turns'
 import { claudeTurnSettings } from '../../../src/main/adapters/claude-provider/turn-settings'
+import { codexTerminal } from '../../../src/main/adapters/codex/terminal'
 import { compose } from '../../../src/main/app/compose'
 import { hostParts, hostShell } from '../../../src/main/app/host-parts'
+import { exposedAppTray } from '../../fakes/app-tray'
 import { fakeAutopilotQuestionRuns } from '../../fakes/autopilot-questions'
 import { fixtureRoot, platform, terminalFixture } from '../../fakes/platform'
 import { withEarlyAttachFailures } from '../../fakes/pty'
@@ -24,12 +28,40 @@ const turns = claudeTurns(platform.printClaude.bind(platform), {
 compose(
   {
     ...parts,
+    browserHost: observableBrowserHost(parts.browserHost),
     files,
+    directTerminal(settings) {
+      // Dieselbe Argumentaufbereitung wie in der App, ohne Suche nach einer echten Installation.
+      const shell = platform.shellTerminal()
+      const terminal = codexTerminal(
+        settings,
+        async () => ({ value: shell.file }),
+        () => shell.env
+      )
+      const script = resolve(import.meta.dirname, '../../tests/e2e/fixtures/direct-agent.cjs')
+      return {
+        ...terminal,
+        async launch(cwd, options, prompt) {
+          const result = await terminal.launch(cwd, options, prompt)
+          if ('reason' in result) return result
+          return { value: { ...result.value, args: [script, ...result.value.args] } }
+        }
+      }
+    },
     pty: (log, appFiles) => withEarlyAttachFailures(parts.pty(log, appFiles), terminalFixture),
     autopilotQuestions: fakeAutopilotQuestionRuns(fixtureRoot),
+    // Ohne Tray schließt Schließen wie bisher (Ticket 81); darauf bauen die übrigen Fälle. Mit
+    // `MINIMAP_E2E_TRAY=1` ein Tray, den der Treiber bedient (`host.tray`, app-rahmen/79).
+    appTray: process.env['MINIMAP_E2E_TRAY'] === '1' ? exposedAppTray() : () => undefined,
     logged: (log) => {
       const services = parts.logged(log)
-      return { ...services, ...replaceableSystemHost(log, files), agentProvider: { ...services.agentProvider, turns } }
+      const system = replaceableSystemHost(log, files)
+      const fakeClaude = { ...services.agentProvider, turns }
+      return { ...services, ...system, agentProvider: fakeClaude, additionalProviders: [] }
+    },
+    // Für den Treiber (`host.autopilot`): der Start ohne Klick, bis der Wächter ihn auslöst (always-on-agents/03).
+    exposeUnattendedStart: (start) => {
+      ;(globalThis as { __minimapUnattendedStart?: typeof start }).__minimapUnattendedStart = start
     }
   },
   hostShell

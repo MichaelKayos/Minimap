@@ -14,7 +14,7 @@ type Shells = Lifecycle['shells']
 type Runtimes = ReadonlyMap<number, Runtime>
 
 /** Ob in einer offenen Shell gerade ein Programm läuft, mit ihrem Fenster (terminal/49). */
-export interface ShellProgramOf {
+interface ShellProgramOf {
   owner: Page
   shellId: string
   program: ShellProgram
@@ -28,14 +28,14 @@ export interface ShellQuery {
 }
 
 /**
- * Die Prozesse unter einer Shell, höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
+ * Die Prozesse unter einer Shell (`PtyHandle.tree`, terminal/74), höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
  * Antwort aus, `undefined`: Das gilt wie jedes Nicht-Wissen als laufendes Programm.
  */
-function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['processes']> {
-  if (limitMs === undefined) return pty.processes()
+function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['tree']> {
+  if (limitMs === undefined) return pty.tree()
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, limitMs, undefined)))
-  return Promise.race([pty.processes(), late]).finally(() => clearTimeout(timer))
+  return Promise.race([pty.tree(), late]).finally(() => clearTimeout(timer))
 }
 
 /**
@@ -56,6 +56,7 @@ export function keptShellsOf(shells: Shells, runtimes: Runtimes, owner: Page): S
       return [
         {
           shellId: entry.shellId,
+          terminalId: runtime.terminalId,
           ...info,
           ended: entry.exited !== undefined,
           ...(title === undefined ? {} : { title })
@@ -100,9 +101,15 @@ export function shellProgramsOf(shells: Shells, runtimes: Runtimes, which: Shell
       (which.shellId === undefined || shellId === which.shellId)
   )
   return Promise.all(
-    open.flatMap(([pty, { shellId }]) => {
+    open.flatMap<Promise<ShellProgramOf>>(([pty, { shellId }]) => {
       const own = runtimes.get(Number(pty))
       if (!own) return []
+      if (own.shellInfo?.agent)
+        return Promise.resolve({
+          owner: own.owner,
+          shellId,
+          program: { running: true as const, command: own.shellInfo.agent }
+        })
       return processesWithin(own.pty, which.limitMs).then((below) => ({
         owner: own.owner,
         shellId,

@@ -1,4 +1,4 @@
-// Rauchtest der Oberfläche im Browser (technik/85): öffnet die Ansichten von `npm run dev:web`
+// Rauchtest der Oberfläche im Browser (testing/16): öffnet die Ansichten von `npm run dev:web`
 // und prüft, dass sie ohne Fehler in der Konsole erscheinen. Ersetzt E2E nicht.
 import { expect, test } from '@playwright/test'
 
@@ -109,34 +109,38 @@ test('Detailansicht aus der Übersicht oder Seitenleiste und zurück zum Workspa
   const workspace = page.getByRole('group', { name: 'Workspace', exact: true })
   await expect(workspace.locator('section.field')).toHaveCount(2)
 
-  await page.getByRole('tab', { name: 'Work', exact: true }).click()
-  const workspaceButton = page.getByRole('button', { name: 'Workspace 2', exact: true })
-  await expect(workspaceButton.locator('..')).toHaveCSS('margin-bottom', '1px')
-  await expect(workspaceButton).toHaveAttribute('aria-current', 'page')
+  // Seit app-rahmen/70 steht der Session-Baum im Workspace, unter der Liste der Workspaces.
+  const workspaceButton = page.locator('#ribbon-workspace')
+  const currentLayout = page.locator('#sidebar-panel-workspace li[data-key="workspace:current"]')
+  if ((await workspaceButton.getAttribute('aria-current')) !== 'true') await workspaceButton.click()
   const boardSession = page.getByRole('treeitem', { name: /Board aufräumen/ })
   await expect(boardSession).toHaveCSS('margin-bottom', '1px')
   await boardSession.click()
   await expect(detail.locator('section.field')).toBeVisible()
   await expect(workspace).toBeHidden()
-  await workspaceButton.click()
+  // „Aktuelle Anordnung“ zeigt die behaltene Anordnung wieder.
+  await currentLayout.click()
   await expect(workspace.locator('section.field')).toHaveCount(2)
   await expect(detail).toBeHidden()
 
-  await page.getByRole('tab', { name: 'Dateien', exact: true }).click()
+  await page.locator('#ribbon-explorer').click()
   await page.getByRole('treeitem', { name: 'README.md' }).click()
   await expect(detail.locator('.file-preview')).toBeVisible()
   await expect(workspace).toBeHidden()
   await page.setViewportSize({ width: 900, height: 660 })
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.getByRole('tab', { name: 'Work', exact: true }).click()
-  await expect(workspaceButton).toBeVisible()
+  // Aus Dateien zeigt Workspace seine Anordnung, der Name des Abschnitts Sessions „Alle Sessions“.
+  await workspaceButton.click()
+  await expect(workspace.locator('section.field')).toHaveCount(2)
+  await page.locator('#sidebar-heading-sessions button.heading-link').click()
+  await expect(page.getByRole('heading', { name: 'Sessions', exact: true, level: 1 })).toBeVisible()
 
-  await page.getByRole('button', { name: /^Alle Sessions/ }).click()
   await page.locator('.open-session').filter({ hasText: 'Board aufräumen' }).click()
   await expect(detail.locator('section.field')).toBeVisible()
   await expect(workspace).toBeHidden()
-  await page.getByRole('button', { name: /^Alle Sessions/ }).click()
-  await page.getByRole('button', { name: 'Workspace öffnen', exact: true }).click()
+  // Über Dateien zurück: Workspace im Ribbon zeigt die behaltene Anordnung.
+  await page.locator('#ribbon-explorer').click()
+  await workspaceButton.click()
   await expect(workspace.locator('section.field')).toHaveCount(2)
   console_.expectQuiet()
 })
@@ -144,8 +148,7 @@ test('Detailansicht aus der Übersicht oder Seitenleiste und zurück zum Workspa
 test('Board mit Tickets', async ({ page }) => {
   const console_ = watchConsole(page)
   await openEnvironment(page)
-  await page.getByRole('tab', { name: 'Work', exact: true }).click()
-  await page.getByRole('button', { name: 'Feature Backlog' }).click()
+  await page.locator('#ribbon-features').click()
   await page.getByText('Wie sich Nutzer anmelden.').click()
   await expect(page.getByRole('button', { name: 'Formular bauen' })).toBeVisible()
   await expect(page.getByText('Fehler bei leerem Namen')).toBeVisible()
@@ -159,7 +162,7 @@ test('Neue Session ist bedienbar', async ({ page }) => {
   console_.expectQuiet()
 })
 
-test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (technik/145)', async ({ page }) => {
+test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (user-interface/08)', async ({ page }) => {
   // Playwright-WebKit kennt `anchor-name`; ohne diesen Eingriff liefe der CSS-Weg, nicht der Rückfall.
   await page.addInitScript(() => {
     const css = globalThis.CSS
@@ -168,8 +171,7 @@ test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (technik/145
   })
   const console_ = watchConsole(page)
   await openEnvironment(page)
-  await page.getByRole('tab', { name: 'Work', exact: true }).click()
-  await page.getByRole('button', { name: 'Feature Backlog' }).click()
+  await page.locator('#ribbon-features').click()
   await page.getByText('Wie sich Nutzer anmelden.').click()
   await page.getByText('Fehler bei leerem Namen').click()
   const toggle = page.getByRole('button', { name: /Status ändern$/ })

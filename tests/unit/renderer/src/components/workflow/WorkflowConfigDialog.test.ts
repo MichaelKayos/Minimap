@@ -19,6 +19,8 @@ async function mountDialog({ checkRoot, saveConfig, tickets = [] }: Options = {}
     pinia: seeded.pinia,
     api: {
       app: { environment: () => Promise.resolve({ name: 'Umgebung' } as never) },
+      // Ohne Zustimmung zur Vorbereitung; ohne Antwort schrieb jeder Fall einen TypeError auf stderr.
+      git: { setupApproval: () => Promise.resolve({}) },
       workflow: {
         checkRoot: checkRoot ?? (() => Promise.resolve(null)),
         saveConfig: (saveConfig ??

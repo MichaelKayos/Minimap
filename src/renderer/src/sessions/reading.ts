@@ -3,15 +3,28 @@
  * von den dargestellten Nachrichten gilt. Reine Entscheidungen ohne Oberfläche.
  */
 import type { Language } from '../../../shared/i18n'
-import type { HistoryEntry, Session } from '../../../shared/session'
+import type { HistoryEntry, Session, SessionStatus } from '../../../shared/session'
+import { sessionStatusWord, statusHint, waitingWord } from './status'
 
 /** Übernehmen geht nur aus einem Terminal ohne Host-App: Dort lässt sich `/bg` tippen. */
 export const canTakeOver = (session: Pick<Session, 'location' | 'hostApp'> | undefined): boolean =>
   session?.location === 'terminal' && !session.hostApp
 
+type ScrollBox = { scrollHeight: number; scrollTop: number; clientHeight: number }
+
+/** So viele Pixel vor dem Ende gilt ein Verlauf noch als am Ende gelesen. */
+const END_SLACK = 40
+
+const distanceToEnd = (el: ScrollBox): number => el.scrollHeight - el.scrollTop - el.clientHeight
+
 /** Wer unten liest, folgt dem Ende. */
-export const isAtEnd = (el: { scrollHeight: number; scrollTop: number; clientHeight: number }): boolean =>
-  el.scrollHeight - el.scrollTop - el.clientHeight < 40
+export const isAtEnd = (el: ScrollBox): boolean => distanceToEnd(el) < END_SLACK
+
+/**
+ * Die Inbox liest weiter oben (infrastructure/27 aus `use-inbox-timeline.ts`). Nicht ganz `!isAtEnd`:
+ * Genau `END_SLACK` Pixel vor dem Ende zählt dort noch als am Ende.
+ */
+export const awayFromEnd = (el: ScrollBox): boolean => distanceToEnd(el) > END_SLACK
 
 /**
  * Die erste Zeile, die oben im Bild steht. Ein schmaler Rest der vorigen
@@ -117,4 +130,21 @@ export function toolSummary(tools: readonly ToolTally[], shown = TOOL_NAMES_SHOW
     .slice(0, shown)
     .map(({ name, count }) => (count > 1 ? `${toolLabel(name)} ×${count}` : toolLabel(name)))
   return tools.length > shown ? `${parts.join(', ')} …` : parts.join(', ')
+}
+
+/**
+ * Am Ende des Verlaufs, wo man liest: was die Session gerade tut. Bei *braucht dich* dazu,
+ * worauf sie wartet, und dass die Antwort dort hingehört (`answerThere`). Beendete brauchen
+ * das nicht, ein leerer oder gescheiterter Verlauf (`shown` falsch) auch nicht.
+ */
+export function liveLine(
+  session: Pick<Session, 'status' | 'waitingFor'> | undefined,
+  shown: boolean,
+  answerThere: string
+): { status: SessionStatus; word: string; detail: string | undefined } | undefined {
+  const status = session?.status
+  if (!status || status === 'ended' || !shown) return undefined
+  const waiting = waitingWord(session)
+  const detail = waiting ? `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. ${answerThere}` : statusHint(status)
+  return { status, word: sessionStatusWord(status), detail }
 }

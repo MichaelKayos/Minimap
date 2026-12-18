@@ -1,6 +1,6 @@
 /**
  * Was `menu.ts` an den Einträgen des App-Menüs nachschaltet, abgeleitet aus dem
- * Befehls-Register (`shared/app-menu-commands.ts`, technik/140). Die Kennungen
+ * Befehls-Register (`shared/app-menu-commands.ts`, user-interface/05). Die Kennungen
  * sind die `id` der Einträge; der Port `MenuHost` schaltet sie danach.
  */
 import { appMenuCommands, type AppMenuCommandId, type AppMenuState } from '../../shared/app-menu-commands'
@@ -8,6 +8,8 @@ import type { Command } from '../../shared/commands'
 
 /** „Ansicht → Seitenleiste“: Häkchen heißt „Seitenleiste ist zu sehen“ (app-rahmen/31). */
 export const SIDEBAR_MENU_ID: AppMenuCommandId = 'sidebar-toggle'
+/** „Datei → Automatisch speichern“: Häkchen heißt `autoSave` an (app-rahmen/75). */
+export const AUTO_SAVE_MENU_ID: AppMenuCommandId = 'auto-save'
 
 const ready: AppMenuState = { host: 'linux', inEnvironment: true, claudeReady: true, recording: false }
 const commandOf = (id: AppMenuCommandId): Command<AppMenuState> => appMenuCommands[id]

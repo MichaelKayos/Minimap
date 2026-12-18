@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import base from './vitest.config'
 
-// Für Stryker (codebase-quality/86): die Projekte node, dom und ssr ohne die langsamen Regeln aus tests/lint/ und ohne
+// Für Stryker (testing/103): die Projekte node, dom, renderer-node und ssr ohne die langsamen Regeln aus tests/lint/ und ohne
 // Coverage; der Rest wie in vitest.config.ts.
-const keep = new Set(['node', 'dom', 'ssr'])
+const keep = new Set(['node', 'dom', 'renderer-node', 'ssr'])
 
 export default defineConfig({
   ...base,

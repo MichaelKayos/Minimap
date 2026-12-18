@@ -1,5 +1,5 @@
 import type { ProviderAuthStatus, TurnEvent, TurnInput } from '../../shared/agent-provider'
-import type { SessionId } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Failure } from '../../shared/failure'
 import type { Refused } from '../../shared/file-problem'
 import type { HistoryEntry } from '../../shared/session'
@@ -48,10 +48,28 @@ export interface InboxBackgroundControl {
   ): Promise<InboxBackgroundResult<{ attachId: AttachId; copy: boolean }>>
 }
 
+export interface DirectTerminalSessions {
+  readonly instanceId?: string | undefined
+  bind?(local: SessionId, conversation: SessionId): boolean
+  startCommand(input: StartInput, cwd: AbsolutePath, env?: SessionEnv): Promise<SessionResult<TerminalCommand>>
+  resumeCommand(sessionId: SessionId, cwd: string, env?: SessionEnv): Promise<SessionResult<TerminalCommand>>
+  /** Merkt vor dem Start einer direkten PTY-Session die schon bekannten Session-IDs für `cwd`. */
+  snapshotKnownIds?(cwd: string): Promise<ReadonlySet<SessionId>>
+  /** Sucht nach dem Start einer direkten PTY-Session die neu entstandene Session-ID für `cwd`. */
+  discoverStartedSession?(
+    cwd: string,
+    knownIds: ReadonlySet<SessionId>,
+    prompt?: string,
+    output?: string
+  ): Promise<SessionId | undefined>
+}
+
 export interface AgentSessions {
   readonly inboxBackground?: InboxBackgroundControl
   listAgents(options?: SessionListingOptions): Promise<SessionResult<ListedAgent[]>>
+  /** `env` ergänzt die Variablen der Plattform um die des Worktrees. */
   startInBackground(input: StartInput, cwd: string, env?: SessionEnv): Promise<SessionResult<Backgrounded>>
+  /** `copy`: Die Session lief schon und die CLI hat stattdessen eine Kopie gestartet. */
   resumeInBackground(
     sessionId: SessionId,
     cwd: string,

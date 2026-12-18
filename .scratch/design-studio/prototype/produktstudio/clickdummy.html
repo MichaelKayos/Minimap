@@ -1,0 +1,3751 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dateien · Produktstudio – Minimap</title>
+<style>
+/* src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/source-serif-4-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/jetbrains-mono-latin-wght-italic.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --composer-background: #181818;
+  --composer-edge: #343434;
+  --composer-label: #afafaf;
+  --composer-control: #262626;
+  --composer-radius: var(--radius-l);
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Suchtreffer und Rückmeldungen im Dokument. */
+  --find-match: #ffe291;
+  --find-match-text: #1f242d;
+  --find-current: #ec9a48;
+  --find-current-text: #131619;
+  --review-quote: rgba(222, 167, 40, 0.22);
+  --review-active: rgba(222, 167, 40, 0.42);
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* CodeMirror zeichnet die Markierung hinter den unveränderten Syntaxfarben. */
+  --source-selection: #426396;
+  --source-syntax: #d4e4ff;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  /*
+   * Diff im Feld (git/06, git-integration I20): hinzugefügt grün, entfernt rot,
+   * wie Diffs es kennen. Nur dort; sonst meint Grün „bereit“.
+   */
+  --diff-added-bg: #19291f;
+  --diff-removed-bg: var(--red-bg);
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --reader-sans: 'Inter', var(--sans);
+  --reader-serif: 'Source Serif 4', Georgia, serif;
+  --reader-mono: 'JetBrains Mono', var(--mono);
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-reader: 15px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* Die Dokumentfläche bleibt vom Rahmen und den Dialogen getrennt. */
+[data-reader-theme] {
+  --reader-ground: var(--base);
+  --reader-code-ground: var(--inset);
+  --reader-code-selection: #a7caff;
+  --reader-code-ink: #111419;
+  --reader-selection: var(--reader-code-selection);
+  --reader-selected-text: var(--reader-code-ink);
+}
+
+[data-reader-theme='light'] {
+  --reader-ground: #ffffff;
+  --reader-text: #202636;
+  --reader-muted: #505c6e;
+  --reader-link: #2954a2;
+  --reader-wash: #f0f3f8;
+  --reader-hover: #e4eaf3;
+  --reader-line: #c9d1db;
+  --reader-edge: #79879e;
+  --reader-selection: #2954a2;
+  --reader-selected-text: #fff;
+}
+
+[data-reader-theme='paper'] {
+  --reader-ground: #f6efdf;
+  --reader-text: #3b3226;
+  --reader-muted: #635746;
+  --reader-link: #244f88;
+  --reader-wash: #eee5d3;
+  --reader-hover: #e6dac3;
+  --reader-line: #ccbea6;
+  --reader-edge: #897a62;
+  --reader-selection: #64451b;
+  --reader-selected-text: #fff;
+}
+
+:is([data-reader-theme='light'], [data-reader-theme='paper']) .markdown-view[data-profile='file'] {
+  color-scheme: light;
+  --text: var(--reader-text);
+  --muted: var(--reader-muted);
+  --hidden: var(--reader-muted);
+  --accent: var(--reader-link);
+  --inset: var(--reader-wash);
+  --surface: var(--reader-wash);
+  --hover: var(--reader-hover);
+  --line: var(--reader-line);
+  --line-strong: var(--reader-edge);
+  --amber: #794000;
+  --red: #98211b;
+}
+
+/* Das Lesetheme liefert die Vorgabe. Ein lokales Diagrammtheme ändert nur die Zeichnung. */
+.diagram[data-tone='light'] {
+  --drawing-bg: #fff;
+  --drawing-text: #202636;
+  --drawing-surface: #eef3f8;
+  --drawing-accent: #2954a2;
+  --drawing-line: #52617a;
+}
+.diagram[data-tone='paper'] {
+  --drawing-bg: #f6efdf;
+  --drawing-text: #3b3226;
+  --drawing-surface: #ecdec2;
+  --drawing-accent: #244f88;
+  --drawing-line: #69584a;
+}
+.diagram[data-tone='dark'] {
+  --drawing-bg: #13171d;
+  --drawing-text: #ebeff5;
+  --drawing-surface: #242c36;
+  --drawing-accent: #b7ceff;
+  --drawing-line: #a4afbf;
+}
+
+/* src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* src/renderer/src/styles/layout.css */
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}
+
+/* src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * Ein Umschalter aus Segmenten (`.segmented` mit role="group"), etwa Karten | Tabelle:
+ * eine Rille, das gedrückte Segment (`aria-pressed="true"`) liegt ruhig getönt darin.
+ * Größe, Abstände und Schrift der Segmente setzt jede Ansicht selbst.
+ */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+:where(.segmented) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--muted);
+  font: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.segmented > button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.segmented > button:disabled {
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .segmented > button[aria-pressed='true'] {
+    color: Highlight;
+    border-color: Highlight;
+  }
+}
+
+/* src/renderer/src/styles/fields.css */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* src/renderer/src/styles/forms.css */
+/*
+ * Felder in Dialogen mit Formular (`form-dialog`): WorkflowDialog.vue und
+ * „Neue Session“. Ein Feld (`.field`) ist Beschriftung (`.caption`, „optional“
+ * als `small` leise dahinter), Eingabe und Hinweis (`.hint`). Unter der Klasse
+ * des Dialogs, damit die Namen nicht in andere Ansichten greifen; was ein Dialog
+ * darüber hinaus braucht, bleibt bei ihm.
+ */
+.form-dialog h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+}
+
+.form-dialog .field {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-dialog .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-dialog .caption small {
+  font-weight: 400;
+}
+
+.form-dialog .hint,
+.form-dialog small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .error {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
+.form-dialog .dialog-note {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
+.form-dialog .error-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-dialog .error-row .error {
+  flex: 1 1 16em;
+}
+
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form-dialog .toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* src/renderer/src/styles/utilities.css */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt: 14 px, klein (`.small`) 12 px; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+.spinner.small {
+  width: 12px;
+  height: 12px;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* Abstände und Ausrichtung gemeinsamer Listen und Reihen aus Steuerelementen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* src/renderer/src/styles/components.css */
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/*
+ * Die Kopfzeile einer Vorschau im Feld: Datei und Worktree-Kopie eines Tickets
+ * (`FilePreview.vue`, `TicketCopyPreview.vue`). Aktiv, wenn mehr als ein Feld
+ * offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session.
+ */
+.preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  min-height: var(--header-height, 62px);
+  box-sizing: border-box;
+  padding: 9px 15px;
+  white-space: nowrap;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+/* Der Name der Datei in dieser Kopfzeile, mit ihrem Zeichen davor. */
+.preview-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/*
+ * Zustände einer Zeile der Seitenleiste, die man wählt und mit der Tastatur
+ * erreicht: Sessions (SessionTreeRow.vue) und Worktrees (WorktreeMainRow.vue,
+ * WorktreeItem.vue). Gewählt heißt `.current`.
+ */
+.side-row:hover {
+  background: var(--hover);
+}
+
+.side-row.current {
+  background: var(--selected);
+}
+
+.side-row:focus {
+  outline: none;
+}
+
+.side-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .side-row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .side-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Ohne Wort daneben ist der Punkt das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
+  .side-row .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+/*
+ * Eine Liste der Seitenleiste in Abschnitten, mit Überschrift je Abschnitt: Worktrees
+ * (WorktreeList.vue) und Studio (StudioPanel.vue).
+ */
+.side-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+  list-style: none;
+}
+
+.side-section {
+  margin: 12px 0 4px;
+  padding: 0 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/*
+ * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
+ * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.
+ */
+.combobox-results {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.combobox-results > ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/*
+ * Rahmen eines Suchfelds mit der Taste rechts darin (Board, Feature Backlog, Inbox-Reiter);
+ * die Breite setzt jede Seite selbst.
+ */
+.search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+/*
+ * Die Taste rechts in einem leeren Suchfeld (Board, Feature Backlog, Inbox-Reiter); bei Fokus
+ * verschwindet sie. Das Feld steht mit ihr in einem Rahmen mit `position: relative`.
+ */
+.field-key {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:focus + .field-key {
+  display: none;
+}
+
+/* Das Symbol vorn in einer Zeile der Suche: Treffer (SearchHitRow.vue) und Kopf einer Datei (SearchGroupHead.vue). */
+.search-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  color: var(--muted);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die aufgeklappte Ausgabe eines Schritts in Mono: im Aufbau einer Session
+ * (sessions/StartSteps.vue) und unter „Hängengeblieben“ im Dialog „Autopilot“.
+ * Fläche, Abstände und Höhe setzt jede Stelle selbst.
+ */
+.output-block {
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
+}
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+/* src/renderer/src/styles/pages.css */
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+/* src/renderer/src/styles/dialogs.css */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1`, darunter wahlweise `.subtitle`, und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css. Reiter unter dem Kopf: `.config-tabs`,
+ * Abschnitte darunter: `.config-sections`.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+/* Eine Zeile unter dem Titel, etwa der Name oder der Zweck. Leicht: Ein Dialog darf sie anders setzen. */
+:where(.modal-dialog .dialog-heading) .subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+/*
+ * Reiter unter dem Kopf (`.config-tabs`, role="tablist"), wie der Schalter
+ * „Board | Liste“: „Workflow konfigurieren“ und „Autopilot“. Nicht schrumpfen:
+ * In einer scrollenden Spalte schnitte `overflow: hidden` die Knöpfe sonst ab.
+ */
+.modal-dialog .config-tabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 12px 16px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.modal-dialog .config-tabs button {
+  min-height: 28px;
+  padding: 4px 14px;
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.modal-dialog .config-tabs button + button {
+  border-left: 1px solid var(--line);
+}
+
+.modal-dialog .config-tabs button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.modal-dialog .config-tabs button[aria-selected='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+/*
+ * Abschnitte (`.group` mit `h2`) eines Dialogs mit `.config-sections`:
+ * „Workflow konfigurieren“ und „Autopilot“. Gleiche Abstände, durch eine
+ * Linie getrennt; den Abstand darin darf ein Dialog enger setzen.
+ */
+.config-sections .group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.config-sections .group + .group {
+  border-top: 1px solid var(--line);
+}
+
+.config-sections .group h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+
+/* Neu für die Discovery */
+* {
+  box-sizing: border-box;
+  scrollbar-color: var(--line-strong) var(--base);
+  scrollbar-width: thin;
+}
+body {
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 14px;
+}
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+header,
+nav,
+.row,
+.tools,
+.zoom,
+.prompt,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header,
+nav {
+  padding: 10px 18px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+nav {
+  background: var(--surface);
+  padding-block: 8px;
+}
+header strong {
+  margin-right: 12px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: calc(var(--text-l) + 4px);
+}
+h2 {
+  font-size: var(--text-l);
+}
+h3 {
+  font-size: var(--text-reader);
+}
+small,
+.sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+.spacer {
+  flex: 1;
+}
+svg {
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+}
+.button {
+  font-size: 13px;
+}
+.button.on,
+.button.on:hover {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: var(--line-accent);
+}
+input,
+textarea,
+select {
+  min-width: 0;
+  background: var(--inset);
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  accent-color: var(--accent);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+main {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+}
+#board {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background-image: radial-gradient(var(--line) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+#world {
+  transform-origin: 0 0;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#world > * {
+  position: absolute;
+  pointer-events: auto;
+}
+#world > svg {
+  overflow: visible;
+  pointer-events: none;
+}
+.note,
+.suggest {
+  padding: 15px 16px;
+  width: 222px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: var(--radius-m);
+  cursor: move;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.note:hover {
+  border-color: var(--line-hover);
+}
+.note.chosen {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.note p,
+.suggest p {
+  margin: 10px 0 15px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.note .row {
+  justify-content: space-between;
+}
+.suggest {
+  width: 242px;
+  background: var(--sidebar);
+  border: 1px dashed var(--line-accent);
+}
+.suggest p {
+  font-size: 14px;
+}
+.blue {
+  color: var(--blue);
+}
+.amber {
+  color: var(--amber);
+}
+.green {
+  color: var(--green);
+}
+.frame {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  pointer-events: none !important;
+}
+.frame b {
+  position: absolute;
+  top: -30px;
+}
+#world .pointer {
+  pointer-events: none;
+  max-width: 205px;
+  color: var(--accent);
+  display: flex;
+  align-items: start;
+  gap: 1px;
+  transition: 320ms ease-out;
+}
+.pointer span {
+  margin-top: 20px;
+  padding: 4px 9px;
+  background: var(--selected);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.tools,
+.zoom,
+.prompt,
+.actions,
+.welcome {
+  position: absolute;
+  background: var(--sidebar);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  padding: 6px;
+  cursor: default;
+}
+.tools {
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+.tools button,
+.zoom button {
+  padding: 6px 8px;
+}
+.zoom {
+  bottom: 18px;
+  left: 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.prompt {
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(590px, 100% - 400px);
+}
+.prompt input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+}
+.actions {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 96%;
+  flex-wrap: wrap;
+}
+.welcome {
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  padding: 26px;
+  display: grid;
+  gap: 14px;
+  width: min(385px, 70%);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--hover);
+  font-size: 14px;
+  font-weight: 600;
+}
+.avatar svg {
+  width: 100%;
+  height: 100%;
+}
+.row > * {
+  min-width: 0;
+}
+.clip {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 175px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.stack {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.sheet {
+  max-width: 1040px;
+  padding: 28px;
+  margin: auto;
+}
+.library {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(320px, 1.42fr);
+  gap: 26px;
+}
+.list {
+  max-height: calc(100dvh - 275px);
+  overflow: auto;
+}
+.person {
+  width: 100%;
+  background: none;
+  text-align: left;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  padding: 12px;
+  gap: 12px;
+}
+.person.on {
+  background: var(--selected);
+  border-color: var(--line-accent);
+  border-radius: var(--radius-m);
+}
+.person:hover {
+  background: var(--hover);
+}
+.person b,
+.person small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.person .avatar {
+  width: 42px;
+  height: 42px;
+}
+.box,
+dialog,
+.step {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: var(--radius-l);
+  padding: 20px;
+  color: inherit;
+}
+.box {
+  overflow-wrap: anywhere;
+}
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.cols {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+dialog {
+  width: min(480px, 95vw);
+  max-height: 90vh;
+  color: var(--text);
+}
+dialog::backdrop {
+  background: var(--backdrop);
+}
+#panel {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 355px;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 81px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.step + .step:before {
+  content: '';
+  position: absolute;
+  top: -19px;
+  height: 18px;
+  left: 29px;
+  border-left: 1px solid var(--line-accent);
+}
+.seq {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.flowgrid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(260px, 0.86fr);
+  gap: 28px;
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  margin: 2px 0;
+}
+#announce {
+  position: fixed;
+  bottom: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--selected);
+  border-radius: var(--radius-m);
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+#announce:not(:empty) {
+  padding: 9px 16px;
+}
+@media (max-width: 940px) {
+  .prompt {
+    width: calc(100% - 216px);
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+  .sheet {
+    padding: 18px;
+  }
+  .library,
+  .flowgrid {
+    gap: 14px;
+  }
+  .hide {
+    display: none;
+  }
+  .button {
+    padding-inline: 8px;
+  }
+  header,
+  nav {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .clip {
+    max-width: 108px;
+  }
+}
+@media (max-width: 680px) {
+  .library,
+  .flowgrid,
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .prompt {
+    width: calc(100% - 24px);
+  }
+  .zoom {
+    bottom: 81px;
+  }
+  .list {
+    max-height: 200px;
+  }
+  .tools {
+    left: 5px;
+  }
+  .actions {
+    width: 95%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+.launch {
+  max-width: 740px;
+  margin: clamp(28px, 14vh, 165px) auto;
+  padding: 24px;
+  gap: 20px;
+}
+.launch h1 {
+  font-size: var(--text-display);
+  line-height: 1.2;
+}
+.launch textarea {
+  font-size: var(--text-l);
+  resize: vertical;
+  min-height: 110px;
+}
+.launch .box {
+  background: var(--sidebar);
+}
+.launch .button {
+  white-space: normal;
+  text-align: left;
+}
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 32%);
+  gap: 30px;
+  max-width: 1240px;
+  margin: auto;
+  padding: 30px;
+}
+.lab h1 {
+  line-height: 1.35;
+  max-width: 55ch;
+}
+.lab,
+.launch {
+  overflow-wrap: anywhere;
+}
+.lab aside {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.lab aside .row {
+  gap: 4px;
+}
+.lab aside .button {
+  padding-inline: 9px;
+  white-space: normal;
+}
+.lab fieldset {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  padding: 12px;
+  gap: 9px;
+  margin: 0;
+}
+.lab legend {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+.stage {
+  background: radial-gradient(var(--line) 1px, transparent 1.3px) center/20px 20px var(--inset);
+  border: 1px solid var(--line);
+  min-height: 360px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border-radius: var(--radius-m);
+}
+.stage .box {
+  width: min(100%, 510px);
+  min-width: 0;
+}
+.stage .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.testrow {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 8px;
+}
+.lab select {
+  max-width: 100%;
+}
+@media (max-width: 980px) {
+  .lab {
+    padding: 16px;
+    gap: 16px;
+  }
+  .lab aside {
+    padding-left: 12px;
+  }
+  .stage {
+    padding: 10px;
+  }
+  .stage .box {
+    padding: 12px;
+  }
+  .lab aside .button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 740px) {
+  .lab {
+    grid-template-columns: 1fr;
+  }
+  .lab aside {
+    padding-left: 0;
+    border-left: none;
+  }
+  .stage {
+    min-height: 220px;
+  }
+  .launch {
+    margin: 12px auto;
+  }
+  .launch h1 {
+    font-size: var(--text-l);
+  }
+}
+</style>
+<body><div id="app"></div><dialog id="dialog"></dialog><dialog id="panel"></dialog><div role="status" id="announce"></div>
+<script>
+const $ = (q) => document.querySelector(q),
+  esc = (t) =>
+    String(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const paths = {
+  board: 'M3 4h18v16H3z M9 4v16 M9 11h12',
+  people: 'M2 20v-2a6 6 0 0112 0v2 M8 10a4 4 0 100-8 4 4 0 000 8 M16 4q6 3 0 6 M17 13q5 1 5 7',
+  flow: 'M3 3h7v6H3z M14 15h7v6h-7z M6 9v9h8 M10 6h8v9',
+  note: 'M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8 M8 12h4',
+  plus: 'M4 12h16 M12 4v16',
+  minus: 'M4 12h16',
+  fit: 'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+  pointer: 'M4 3l16 9-7 1-3 7z',
+  send: 'M12 20V4 M5 11l7-7 7 7',
+  mic: 'M9 5a3 3 0 016 0v7a3 3 0 01-6 0z M5 11a7 7 0 0014 0 M12 18v4',
+  undo: 'M8 5L3 10l5 5 M4 10h10q7 0 6 9',
+  pen: 'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4',
+  close: 'M5 5l14 14 M19 5L5 19',
+  group: 'M3 4h18v16H3z M7 9h3v6H7z M14 9h3v6h-3z',
+  trash: 'M3 6h18 M9 3h6 M6 6l1 15h10l1-15 M10 11v5 M14 11v5'
+}
+function icon(k) {
+  return (
+    '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    paths[k] +
+    '"/></svg>'
+  )
+}
+function button(action, label, k = '', cls = 'quiet', off = false) {
+  return (
+    '<button type="button" class="button ' +
+    cls +
+    '" data-act="' +
+    action +
+    '" ' +
+    (off ? 'disabled' : '') +
+    '>' +
+    (k ? icon(k) : '') +
+    esc(label) +
+    '</button>'
+  )
+}
+const tool = (act, label, k, disabled = false) =>
+  button(act, '', k, 'quiet', disabled).replace('type=', 'title="' + label + '" aria-label="' + label + '" type=')
+const options = (items, current) =>
+  items
+    .map((v, i) => '<option value="' + i + '" ' + (current == i ? 'selected' : '') + '>' + esc(v) + '</option>')
+    .join('')
+function face(n) {
+  const hair = [
+    'M3 18Q0 3 16 2Q31 3 29 20L24 15L21 8Q16 15 3 18',
+    'M4 16Q2 7 8 7Q8 1 14 4Q19 0 22 5Q29 4 28 16L21 11L16 13L9 10Z',
+    'M3 22Q0 2 16 2Q31 1 30 25L24 21L19 9L9 15L7 24Z'
+  ][n % 3]
+  return (
+    '<span class="avatar"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--line-strong)"/><path d="M5 30Q16 17 27 30" fill="var(--muted)"/><ellipse cx="16" cy="16" rx="10" ry="11" fill="var(--text)"/><path d="' +
+    hair +
+    '" fill="var(--inset)"/><path d="M12 16v2 M20 16v2 M14 22q2 1 4 0" fill="none" stroke="var(--inset)" stroke-width="1.5" stroke-linecap="round"/></svg></span>'
+  )
+}
+const modes = ['Zuhören', 'Mitschreiben', 'Co-Design', 'Kritisch prüfen'],
+  looks = ['Nur Name', 'Cursor', 'Cursor und Avatar'],
+  profiles = ['Neugierig, experimentell', 'Analytisch, direkt', 'Ruhig, präzise']
+const people = [
+  ['Alex', 'Product Designer'],
+  ['Robin', 'Software Architect'],
+  ['Sam', 'UX Researcher']
+]
+const sample = [
+  'Ich wechsle in eine andere Session.',
+  'Die Datei ist noch nicht gespeichert.',
+  'Was passiert beim Abbrechen?'
+]
+const exampleSteps = [
+  'Datei mit Änderungen verlassen',
+  'Speichern, verwerfen oder abbrechen',
+  'Abbrechen · Text und Ansicht bleiben erhalten'
+]
+// Ideation im Clickdummy. Die Szenarien laufen ausschließlich lokal.
+const scenarios = [
+  {
+    title: 'Datei verlassen',
+    idea: 'Ich möchte eine geänderte Datei verlassen, ohne meinen Entwurf zu verlieren.',
+    question: 'Wann stört die Rückfrage und wann schützt sie vor Verlust?',
+    task: 'Wechsle die Session und kehre zu deiner Notiz zurück.',
+    choices: ['Rückfrage', 'Entwurf automatisch merken'],
+    risk: 'Was passiert, wenn sich die Datei inzwischen extern geändert hat?',
+    source: 'User Flows · Datei bearbeiten, Abschnitt 18a',
+    labels: ['Session wechseln', 'Zurück zur Datei']
+  },
+  {
+    title: 'Ticket übernehmen',
+    idea: 'Ich möchte im Team sofort sehen, wer gerade welches Ticket bearbeitet.',
+    question: 'Reicht die sichtbare Belegung, um Doppelarbeit zu verhindern?',
+    task: 'Übernimm ein Ticket und wechsle zur zweiten Person.',
+    choices: ['Alle Tickets', 'Nur freie Tickets'],
+    risk: 'Was sieht die zweite Person, wenn der Stand veraltet ist?',
+    source: 'Beispielszenario · Zwei Personen, drei Tickets',
+    labels: ['Übernehmen', 'Freigeben']
+  },
+  {
+    title: 'Schnellerfassung',
+    idea: 'Ich möchte spontane Ideen direkt beim Arbeiten sammeln.',
+    question: 'Welche Angaben braucht es wirklich beim ersten Erfassen?',
+    task: 'Halte einen Gedanken fest und ergänze einen zweiten.',
+    choices: ['Mit Bestätigung', 'Sofort einfügen'],
+    risk: 'Wie erkennst du eine doppelt erfasste Idee?',
+    source: 'Freier Entwurf · Erfassung als Beispielmuster',
+    labels: ['Erfassen', 'Verwerfen']
+  }
+]
+function labState() {
+  return {
+    text: '',
+    research: true,
+    rounds: [],
+    current: 0,
+    tab: 'feedback',
+    draft: '',
+    runs: {},
+    custom: '',
+    choice: 0,
+    kind: -1
+  }
+}
+function openIdea(s, idea, kind) {
+  const l = s.lab
+  const k = kind ?? (/datei|entwurf|speicher/i.test(idea) ? 0 : /team|ticket|zuweis/i.test(idea) ? 1 : 2)
+  l.rounds.push({
+    idea,
+    k,
+    mode: 0,
+    caption: scenarios[k].labels[0],
+    research: l.research,
+    parent: null,
+    comment: '',
+    target: ''
+  })
+  l.current = l.rounds.length - 1
+  prepare(l)
+}
+function suggestChange(text) {
+  const l = S.lab
+  const r = l.rounds[l.current]
+  const rules = [
+    [/mit rückfrage|nachfragen|erst fragen/i, /ohne rückfrage|kein dialog|automatisch|direkt wechseln/i],
+    [/alle tickets|alle anzeigen/i, /nur freie|belegte ausblenden/i],
+    [/mit bestätigung|erst bestätigen/i, /ohne bestätigung|sofort|direkt einfügen/i]
+  ]
+  const mode = rules[r.k].findIndex((pattern) => pattern.test(text))
+  if (mode >= 0) {
+    l.choice = mode
+    $('#revise input[value="' + mode + '"]').checked = true
+  }
+  const label = text.match(/(?:button|aktion|beschriftung)[^„"]{0,30}[„"]([^“"]{1,35})[“"]/i)
+  if (label) {
+    l.custom = label[1]
+    $('#caption').value = l.custom
+  }
+}
+function prepare(l) {
+  const r = l.rounds[l.current]
+  l.choice = r.mode
+  l.custom = r.caption
+  l.draft = r.pending || ''
+  l.tab = 'feedback'
+  l.target = 'Gesamter Ablauf'
+  if (!l.runs[l.current]) restart(l)
+}
+function restart(l) {
+  l.runs[l.current] = {
+    state: 'start',
+    note: 'Rückmeldung für das nächste Review',
+    saved: '',
+    person: 0,
+    owners: [null, 0, null],
+    entries: [],
+    entry: ''
+  }
+}
+function startView() {
+  const l = S.lab
+  return `<main><div class="launch stack"><div class="row">${face(S.active)}<small>${esc(actor().name)} · ${esc(actor().role)}</small></div>
+ <h1>Was möchtest du ausprobieren?</h1>
+ <form id="ideaForm" class="stack box"><textarea aria-label="Feature-Idee" id="ideaText" maxlength="400" required rows="3" placeholder="Meine Idee …">${esc(l.text)}</textarea>
+ <div class="row wrap"><select id="pattern" aria-label="Interaktionsmuster"><option value="-1">Muster automatisch wählen</option>${options(
+   scenarios.map((s) => s.title),
+   l.kind
+ )}</select><label class="row"><input type="checkbox" id="research" ${l.research ? 'checked' : ''}>Feature Research starten · simuliert</label><div class="spacer"></div><button class="button primary">${icon('send')} Clickdummy starten</button></div></form>
+ <div class="row wrap"><small>Beispiele</small>${scenarios.map((v, i) => button('demo:' + i, v.title, '', '')).join('')}</div>
+ ${
+   l.rounds.length
+     ? '<hr><h3>Zuletzt ausprobiert</h3>' +
+       l.rounds
+         .map((r, j) =>
+           button('round:' + j, '#' + (j + 1) + ' · ' + r.idea.slice(0, 42) + ' · ' + scenarios[r.k].choices[r.mode])
+         )
+         .reverse()
+         .join('')
+     : ''
+ }
+ </div></main>`
+}
+function sampleApp(r, u) {
+  const b = (op, caption, disabled = false) => button('test:' + op, caption, '', '', disabled)
+  if (r.k === 0) {
+    if (u.state === 'away')
+      return (
+        '<h2>Session · Review</h2><p class="green">' +
+        (u.saved ? 'Entwurf gemerkt' : 'Datei geschlossen') +
+        '</p>' +
+        b('return', 'Zurück zur Datei')
+      )
+    if (u.state === 'confirm')
+      return (
+        '<h2>Änderungen an Notizen.md?</h2><p>' +
+        esc(u.note) +
+        '</p><div class="row wrap">' +
+        b('keep', 'Entwurf merken') +
+        b('drop', 'Verwerfen') +
+        b('cancel', 'Abbrechen') +
+        '</div>'
+      )
+    return (
+      '<h2>Notizen.md</h2><label>Ungespeicherte Änderungen<textarea id="demoNote" rows="4">' +
+      esc(u.note) +
+      '</textarea></label><div class="row wrap">' +
+      b('switch', r.caption) +
+      (u.state === 'restored' ? '<small class="green">Entwurf wiederhergestellt</small>' : '') +
+      '</div>'
+    )
+  }
+  if (r.k === 1) {
+    const names = ['Mira', 'Jan']
+    return (
+      '<div class="row wrap"><h2>Teamboard</h2><div class="spacer"></div><select id="demoPerson" aria-label="Perspektive">' +
+      options(names, u.person) +
+      '</select></div>' +
+      ['Anmeldung prüfen', 'Suche verfeinern', 'Navigation skizzieren']
+        .map((name, i) => {
+          const who = u.owners[i],
+            mine = who === u.person
+          if (r.mode && who !== null && !mine) return ''
+          return (
+            '<div class="row wrap testrow"><div class="spacer"><b>' +
+            name +
+            '</b><br><small class="' +
+            (who === null ? '' : 'blue') +
+            '">' +
+            (who === null ? 'Frei' : 'In Arbeit bei ' + names[who]) +
+            '</small></div>' +
+            b(i, mine ? 'Freigeben' : r.caption, !mine && who !== null) +
+            '</div>'
+          )
+        })
+        .join('') +
+      (r.mode
+        ? '<small>' +
+          u.owners.filter((x) => x !== null && x !== u.person).length +
+          ' fremde Belegungen ausgeblendet</small>'
+        : '')
+    )
+  }
+  return (
+    '<h2>Ideen sammeln</h2>' +
+    (u.state === 'confirm'
+      ? '<p>' + esc(u.entry) + '</p><div class="row">' + b('keep', 'Übernehmen') + b('cancel', 'Zurück') + '</div>'
+      : '<form class="row wrap" id="capture"><input id="demoEntry" aria-label="Gedanke" class="spacer" maxlength="140" required placeholder="Ein Gedanke …" value="' +
+        esc(u.entry) +
+        '"><button class="button">' +
+        esc(r.caption) +
+        '</button></form>') +
+    u.entries
+      .map(
+        (v, i) =>
+          '<div class="row testrow"><span class="spacer">' +
+          esc(v) +
+          '</span>' +
+          tool('test:' + i, 'Entfernen', 'trash') +
+          '</div>'
+      )
+      .join('')
+  )
+}
+function ideation() {
+  const l = S.lab,
+    r = l.rounds[l.current]
+  if (l.start || !r) return startView()
+  const spec = scenarios[r.k],
+    u = l.runs[l.current],
+    num = l.current + 1
+  const tabs = ['Feedback', 'Research', 'Verlauf']
+    .map((v, i) => button('labtab:' + i, v, '', l.tab === ['feedback', 'research', 'history'][i] ? 'on' : 'quiet'))
+    .join('')
+  const feedback = `<form class="stack" id="revise"><label>Feedback zu<select id="target">${['Gesamter Ablauf', 'Aktion', 'Ergebnis'].map((t) => '<option ' + (l.target === t ? 'selected' : '') + '>' + t + '</option>').join('')}</select></label>
+ <textarea id="thought" aria-label="Feedback" rows="3" maxlength="400" placeholder="Was möchtest du ändern?">${esc(l.draft)}</textarea>
+ <fieldset class="stack"><legend>Nächster Versuch</legend>${spec.choices.map((v, i) => '<label class="row"><input name="proposal" type="radio" value="' + i + '" ' + (l.choice === i ? 'checked' : '') + '>' + v + '</label>').join('')}</fieldset>
+ <label>Beschriftung der Aktion<input id="caption" required maxlength="35" value="${esc(l.custom)}"></label><button class="button primary">Neue Version testen</button></form>`
+  const research = r.research
+    ? `<small>Rechercheentwurf · simuliert</small><h3>Offene Frage</h3><p>${spec.question}</p><h3>Gegenprobe</h3><p>${spec.risk}</p><small>${spec.source}</small>${button('brief', 'Research-Auftrag öffnen', '', '')}`
+    : button('researchNow', 'Feature Research starten', '', '')
+  const history = l.rounds
+    .map(
+      (v, i) =>
+        `<div class="stack testrow">${button('round:' + i, '#' + (i + 1) + ' · ' + scenarios[v.k].choices[v.mode], '', i === l.current ? 'on' : '')}<small>${v.parent === null ? esc(v.idea) : 'Aus #' + (v.parent + 1) + ' · ' + esc(v.target)}</small><p>${esc(v.comment)}</p></div>`
+    )
+    .reverse()
+    .join('')
+  return `<nav><b>Ideation</b>${button('newIdea', 'Neue Idee', 'plus')}<div class="spacer"></div><small>Lokale Simulation</small>${button('brief', 'Research-Auftrag')}</nav>
+ <main><div class="lab"><div class="stack"><h1>${esc(r.idea)}</h1>
+ <div class="row wrap"><select id="roundPicker" aria-label="Versuch">${options(
+   l.rounds.map((v, i) => '#' + (i + 1) + ' · ' + scenarios[v.k].choices[v.mode]),
+   l.current
+ )}</select><div class="spacer"></div>${button('restart', 'Neu spielen', 'undo')}</div>
+ <div class="stage"><div class="box stack">${sampleApp(r, u)}</div></div>
+ <div class="row">${face(S.active)}<span>${spec.task}</span></div>
+ ${r.comment ? '<div class="testrow"><small>Feedback aus #' + (r.parent + 1) + ' · ' + esc(r.target) + '</small><p>' + esc(r.comment) + '</p></div>' : ''}</div>
+ <aside class="stack"><div class="row wrap">${tabs}</div>${l.tab === 'feedback' ? feedback : l.tab === 'research' ? research : history}</aside></div></main>`
+}
+function labAction(op, arg) {
+  const l = S.lab,
+    r = l.rounds[l.current],
+    u = l.runs[l.current]
+  if (op === 'ideas') {
+    S.view = 'ideas'
+  } else if (op === 'demo') {
+    openIdea(S, scenarios[+arg].idea, +arg)
+    l.start = false
+  } else if (op === 'newIdea') {
+    l.start = true
+    l.kind = -1
+    l.text = ''
+  } else if (op === 'round') {
+    l.current = +arg
+    l.start = false
+    prepare(l)
+  } else if (op === 'labtab') l.tab = ['feedback', 'research', 'history'][+arg]
+  else if (op === 'restart') restart(l)
+  else if (op === 'researchNow') {
+    r.research = true
+    log('Research · ' + r.idea)
+  } else if (op === 'brief') {
+    const spec = scenarios[r.k]
+    const trail = []
+    for (let j = l.current; j !== null; j = l.rounds[j].parent) {
+      const v = l.rounds[j]
+      trail.unshift(
+        '#' +
+          (j + 1) +
+          ' · ' +
+          spec.choices[v.mode] +
+          ' · ' +
+          v.caption +
+          (v.comment ? '\n' + v.target + ' · ' + v.comment : '')
+      )
+    }
+    const text = [
+      'Bitte nutze feature-discovery-research für folgende Idee.',
+      r.idea,
+      'Prüffrage: ' + spec.question,
+      'Gegenprobe: ' + spec.risk,
+      'Prototypen und Feedback (Simulation):',
+      ...trail,
+      l.draft ? 'Offenes Feedback: ' + l.draft : '',
+      'Vergleiche den heutigen Ablauf mit diesen Entwürfen. Trenne Beobachtungen von Annahmen. Schlage den nächsten klickbaren Versuch vor.'
+    ].join('\n\n')
+    modal(
+      'Research-Auftrag',
+      '<textarea id="brief" aria-label="Research-Auftrag" readonly rows="13">' +
+        esc(text) +
+        '</textarea>' +
+        button('copyBrief', 'Kopieren', '', 'primary')
+    )
+    return true
+  } else if (op === 'copyBrief') {
+    const el = $('#brief')
+    el.select()
+    if (document.execCommand('copy')) {
+      $('#dialog').close()
+      tell('Auftrag kopiert')
+    } else el.focus()
+    return true
+  } else if (op === 'test') {
+    if (r.k === 0) {
+      if (arg === 'switch' && !r.mode) u.state = 'confirm'
+      else if (arg === 'cancel') u.state = 'start'
+      else if (arg === 'return') {
+        u.state = u.saved ? 'restored' : 'start'
+        u.note = u.saved
+      } else {
+        u.saved = arg === 'drop' ? '' : u.note
+        u.state = 'away'
+      }
+    } else if (r.k === 1) {
+      u.owners[arg] = u.owners[arg] === null ? u.person : null
+    } else if (arg === 'cancel') u.state = 'start'
+    else if (arg === 'keep') {
+      u.entries.unshift(u.entry)
+      u.entry = ''
+      u.state = 'start'
+    } else u.entries.splice(+arg, 1)
+  } else return false
+  redraw()
+  if (l.start) $('#ideaText')?.focus()
+  return true
+}
+function labSubmit(id) {
+  const l = S.lab,
+    r = l.rounds[l.current],
+    u = l.runs[l.current]
+  if (id === 'ideaForm') {
+    if (!l.text.trim()) return
+    openIdea(S, l.text.trim(), l.kind < 0 ? undefined : l.kind)
+    l.start = false
+  } else if (id === 'capture') {
+    if (!u.entry.trim()) return
+    if (!r.mode) u.state = 'confirm'
+    else {
+      u.entries.unshift(u.entry)
+      u.entry = ''
+    }
+  } else if (id === 'revise') {
+    if (!l.custom.trim()) return
+    if (l.choice === r.mode && l.custom.trim() === r.caption) {
+      tell('Ablauf oder Beschriftung für den nächsten Versuch ändern')
+      return
+    }
+    r.pending = ''
+    l.rounds.push({
+      ...r,
+      mode: l.choice,
+      caption: l.custom.trim(),
+      comment: l.draft.trim(),
+      target: l.target,
+      parent: l.current
+    })
+    l.current = l.rounds.length - 1
+    prepare(l)
+  } else return
+  log('Ideation · ' + (l.current + 1))
+  redraw()
+}
+
+function init(hash) {
+  const h = new URLSearchParams(hash.replace(/^#/, ''))
+  const actors = Array.from({ length: h.has('stress') ? 27 : 3 }, (_, i) => ({
+    name: people[i % 3][0] + (i > 2 ? ' ' + (i + 1) : ''),
+    role: people[i % 3][1],
+    person: i % 3,
+    mode: [2, 3, 1][i % 3],
+    look: 2
+  }))
+  const filled = ['beispiel', 'vorschlag', 'flow', 'vergleich', 'konflikt', 'stress', 'abnahme'].some((x) => h.has(x))
+  const s = {
+    actors,
+    active: 0,
+    edit: 0,
+    view: h.has('actors') ? 'actors' : (!hash || h.has('idee') || h.has('testen') || h.has('research')) ? 'ideas' : 'board',
+    lab:labState(),
+    notes: [],
+    pick: [],
+    history: [],
+    proposal: null,
+    log: [],
+    scale: 1,
+    x: 0,
+    y: 0,
+    group: null,
+    seq: 0,
+    variant: 0,
+    version: 0,
+    variants: [],
+    pin: null,
+    compare: false,
+    query: '',
+    input: '',
+    check: '',
+    issue: h.has('unbekannt'),
+    muted: h.has('archiv')
+  }
+  if (filled) seed(s, h.has('stress'))
+  if (h.has('vorschlag') || h.has('konflikt')) {
+    s.proposal = {
+      source: s.notes.map((x) => x.text),
+      text: 'Beim Abbrechen bleiben Text und Ansicht erhalten.',
+      by: 0,
+      rev: h.has('konflikt') ? -1 : 0
+    }
+  }
+  if (h.has('flow') || h.has('vergleich') || h.has('abnahme')) {
+    s.variants = [
+      [[...exampleSteps.slice(0, 2), 'Abbrechen · Text bleibt erhalten'], exampleSteps.slice()],
+      [[exampleSteps[0], 'Entwurf lokal vormerken', 'Session wechseln']]
+    ]
+    s.view = 'flow'
+    s.version = 1
+    s.compare = h.has('vergleich')
+    if (h.has('abnahme')) {
+      s.pin = { v: 0, r: 1, reason: 'Keine unbemerkten Änderungen an der Datei' }
+      s.variants[0].push([...exampleSteps.slice(0, 2), 'Rückkehr zur Dateiliste'])
+      s.version = 2
+    }
+  }
+  if (h.has('testen')||h.has('research')) openIdea(s,scenarios[0].idea,0)
+  if (h.has('research')) s.lab.tab='research'
+  return s
+}
+function seed(s, stress = false) {
+  s.notes = Array.from({ length: stress ? 24 : 3 }, (_, i) => ({
+    id: ++s.seq,
+    text:
+      stress && i === 4
+        ? 'Änderungen in mehreren gleichzeitig geöffneten Umgebungen sicher wiederherstellen und prüfen'
+        : sample[i % 3],
+    x: (i % 3) * 282,
+    y: Math.floor(i / 3) * 225,
+    by: -1
+  }))
+  s.group = { title: 'Datei verlassen', ids: s.notes.map((n) => n.id) }
+}
+let S = init(location.hash)
+const actor = () => S.actors[S.active],
+  picked = () => S.notes.filter((n) => S.pick.includes(n.id)),
+  varName = (i) => 'Variante ' + String.fromCharCode(i + 65),
+  ref = (v, r) => varName(v) + ' · v' + (r + 1)
+function tell(t) {
+  clearTimeout(S.timer)
+  $('#announce').textContent = t
+  S.timer = setTimeout(() => ($('#announce').textContent = ''), 3500)
+}
+function log(t) {
+  S.log.unshift(t)
+}
+function remember() {
+  S.history.push(structuredClone({ notes: S.notes, group: S.group }))
+  S.rev = (S.rev || 0) + 1
+}
+function redraw(fit = false) {
+  $('#app').innerHTML =
+    '<header><strong>Minimap</strong>' + (S.view === 'ideas' ? '<span class="sub hide">Produktstudio</span>' : '<span class="sub hide">Feature /</span><b class="hide">Dateien</b>') + '<div class="spacer"></div>' +
+    [
+      ['ideas','Ideation','pen'],
+      ['actors', 'Actors', 'people'],
+      ['board', 'Whiteboard', 'board'],
+      ['flow', 'User Flow', 'flow']
+    ]
+      .map(([key, title, k]) => button(key, title, k, S.view === key ? 'on' : 'quiet'))
+      .join('') +
+    '<div class="spacer"></div>' +
+    button('panel', 'Prototyp') +
+    '</header>' +
+    { ideas: ideation, actors: library, board: board, flow: flow }[S.view]()
+  if ($('#ideaText'))$('#ideaText').focus()
+  if (S.view === 'board') {
+    if (fit) fitBoard()
+    else position()
+  }
+}
+
+function library() {
+  const a = S.actors[S.edit]
+  return (
+    '<main><div class="sheet stack"><div class="row"><h1>Actor-Bibliothek</h1><span class="sub">' +
+    S.actors.length +
+    '</span><div class="spacer"></div>' +
+    button('newActor', 'Aus Vorlage', 'plus', '') +
+    '</div><div class="library"><div class="stack"><input id="filter" type="search" placeholder="Actors suchen" aria-label="Actors suchen" value="' +
+    esc(S.query) +
+    '"><div class="list">' +
+    list() +
+    '</div></div><form id="profile" class="box stack"><div class="row">' +
+    face(S.edit) +
+    '<h2>Profil bearbeiten</h2></div><div class="cols"><label>Name<input name="name" required maxlength="45" value="' +
+    esc(a.name) +
+    '"></label><label>Rolle<input name="role" required maxlength="60" value="' +
+    esc(a.role) +
+    '"></label></div><label>Persönlichkeit<select name="person">' +
+    options(profiles, a.person) +
+    '</select></label><div class="cols"><label>Zusammenarbeit<select name="mode">' +
+    options(modes, a.mode) +
+    '</select></label><label>Präsenz<select name="look">' +
+    options(looks, a.look) +
+    '</select></label></div><label>Eigene Arbeitsweise<textarea name="style" rows="3" maxlength="160" placeholder="Zuerst offene Fragen sammeln …">' +
+    esc(a.style || '') +
+    '</textarea></label><hr><div class="row wrap">' +
+    button('save', 'Speichern', '', '') +
+    '<div class="spacer"></div><button class="button primary">Am Board einsetzen</button></div></form></div></div></main>'
+  )
+}
+function list() {
+  return (
+    S.actors
+      .map((a, i) => [a, i])
+      .filter(([a]) => (a.name + ' ' + a.role).toLowerCase().includes(S.query.toLowerCase()))
+      .map(
+        ([a, i]) =>
+          '<button class="row person ' +
+          (S.edit === i ? 'on' : '') +
+          '" data-act="editActor:' +
+          i +
+          '">' +
+          face(i) +
+          '<div><b>' +
+          esc(a.name) +
+          '</b><small>' +
+          esc(a.role) +
+          '</small></div><div class="spacer"></div>' +
+          (S.active === i ? '<small class="green">Am Board</small>' : '') +
+          '</button>'
+      )
+      .join('') || '<p>Keine Treffer</p>'
+  )
+}
+function bounds(ns) {
+  const x = Math.min(...ns.map((n) => n.x)),
+    y = Math.min(...ns.map((n) => n.y))
+  return { x, y, w: Math.max(...ns.map((n) => n.x + 222)) - x, h: Math.max(...ns.map((n) => n.y + height(n))) - y }
+}
+function height(n) {
+  return $('#n' + n.id)?.offsetHeight || 155
+}
+function board() {
+  const a = actor(),
+    p = S.proposal,
+    sel = picked(),
+    last = S.notes.at(-1),
+    stale = p && p.rev !== (S.rev || 0)
+  const group = S.notes.filter((n) => S.group?.ids.includes(n.id)),
+    b = group.length ? bounds(group) : null
+  const status = S.muted ? 'Archiviert' : S.issue ? 'Profil fehlt' : p ? 'Vorschlag' : modes[a.mode]
+  let html =
+    '<nav><b>Whiteboard</b><span class="sub hide">/</span><span class="hide">Datei verlassen</span>' +
+    button('template', 'Vorlagen') +
+    '<div class="spacer"></div>' +
+    (!S.issue && a.look === 2 ? face(S.active) : '') +
+    '<button class="button quiet clip" data-act="actors">' +
+    (S.issue ? 'Unbekannt' : esc(a.name)) +
+    '</button><select aria-label="Zusammenarbeit" id="mode" ' +
+    (S.muted || S.issue ? 'disabled' : '') +
+    '>' +
+    options(modes, a.mode) +
+    '</select>' +
+    button('make', 'Flow erstellen', 'flow', 'primary', !last || S.muted) +
+    '</nav><main id="board"><div id="world">'
+  if (b)
+    html +=
+      '<div class="frame" style="left:' +
+      (b.x - 24) +
+      'px;top:' +
+      (b.y - 24) +
+      'px;width:' +
+      (b.w + 48) +
+      'px;height:' +
+      (b.h + 48) +
+      'px"><b>' +
+      esc(S.group.title) +
+      '</b></div>'
+  if (p) html += '<svg aria-hidden="true" id="links" width="1" height="1"></svg>'
+  html += S.notes
+    .map(
+      (n, i) =>
+        '<div id="n' +
+        n.id +
+        '" tabindex="0" role="button" aria-pressed="' +
+        S.pick.includes(n.id) +
+        '" data-note="' +
+        n.id +
+        '" class="note ' +
+        (S.pick.includes(n.id) ? 'chosen' : '') +
+        '" style="left:' +
+        n.x +
+        'px;top:' +
+        n.y +
+        'px"><div class="row"><small>' +
+        esc(n.type || ['Beobachtung', 'Situation', 'Offene Frage'][sample.indexOf(n.text)] || 'Notiz') +
+        '</small>' +
+        icon('note') +
+        '</div><p>' +
+        esc(n.text) +
+        '</p><small>' +
+        esc(n.by < 0 ? 'Du' : S.actors[n.by].name) +
+        '</small></div>'
+    )
+    .join('')
+  if (p)
+    html +=
+      '<div class="suggest" style="left:' +
+      p.x +
+      'px;top:' +
+      p.y +
+      'px"><b class="' +
+      (stale ? 'amber' : 'blue') +
+      '">' +
+      (stale ? 'Stand geändert' : 'Vorschlag') +
+      ' · ' +
+      esc(S.actors[p.by].name) +
+      '</b><p>' +
+      esc(p.text) +
+      '</p><div class="row">' +
+      button(stale ? 'retry' : 'apply', stale ? 'Neu prüfen' : 'Übernehmen', '', '') +
+      button('reject', 'Verwerfen') +
+      '</div></div>'
+  if (a.look && !S.issue && !S.muted)
+    html +=
+      '<div class="pointer" style="left:' +
+      (p ? p.x + 235 : last ? last.x + 168 : 45) +
+      'px;top:' +
+      (p ? p.y + 60 : last ? last.y + height(last) - 10 : 30) +
+      'px">' +
+      icon('pointer') +
+      '<span>' +
+      esc(a.name) +
+      ' · ' +
+      status +
+      '</span></div>'
+  html +=
+    '</div><div class="tools">' +
+    tool('note', 'Neue Notiz', 'note', S.muted) +
+    tool('all', 'Alle markieren', 'group', !last) +
+    tool('undo', 'Rückgängig', 'undo', !S.history.length || S.muted) +
+    '</div>'
+  if (!last && !p)
+    html +=
+      '<div class="welcome"><h2>Leeres Whiteboard</h2><div class="row wrap">' +
+      button('note', 'Neue Notiz', 'plus', '', S.muted) +
+      button('example', 'Datei verlassen', 'board', '', S.muted) +
+      '</div></div>'
+  if (sel.length)
+    html +=
+      '<div class="actions"><small>' +
+      sel.length +
+      ' ausgewählt</small>' +
+      (sel.length === 1 ? tool('edit', 'Bearbeiten', 'pen') : '') +
+      button('group', 'Gruppieren', 'group', '', S.muted) +
+      button('suggest', 'Vorschlag', '', '', S.issue || S.muted || !!p) +
+      tool('delete', 'Löschen', 'trash', S.muted) +
+      tool('clear', 'Auswahl aufheben', 'close') +
+      '</div>'
+  html +=
+    '<div class="zoom">' +
+    tool('out', 'Verkleinern', 'minus') +
+    '<span id="percent"></span>' +
+    tool('in', 'Vergrößern', 'plus') +
+    tool('fit', 'Alles zeigen', 'fit') +
+    '</div>'
+  html +=
+    '<form class="prompt" id="prompt"><small class="' +
+    (S.muted || S.issue ? 'amber' : 'blue') +
+    '">' +
+    (S.muted || S.issue ? status : sel.length ? sel.length + ' Notizen' : 'Ganzes Board') +
+    '</small><input aria-label="Auftrag" id="input" placeholder="Mit ' +
+    esc(a.name) +
+    ' arbeiten …" value="' +
+    esc(S.input) +
+    '" ' +
+    (S.issue || S.muted ? 'disabled' : '') +
+    '>' +
+    tool('voice', 'Sprache simulieren', 'mic', S.issue || S.muted) +
+    '<button class="button" aria-label="Senden" ' +
+    (p || S.issue || S.muted ? 'disabled' : '') +
+    '>' +
+    icon('send') +
+    '</button></form></main>'
+  return html
+}
+function position() {
+  const world = $('#world')
+  if (!world) return
+  const p = S.proposal,
+    ns = S.notes.filter((n) => S.group?.ids.includes(n.id)),
+    frame = $('.frame')
+  if (frame && ns.length) {
+    const b = bounds(ns)
+    Object.assign(frame.style, {
+      left: b.x - 24 + 'px',
+      top: b.y - 24 + 'px',
+      width: b.w + 48 + 'px',
+      height: b.h + 48 + 'px'
+    })
+  }
+  if (p && $('.suggest')) {
+    const b = S.notes.length ? bounds(S.notes) : { x: -110, w: 220, h: 0, y: 0 }
+    p.x = b.x + b.w / 2 - 121
+    p.y = b.y + b.h + 66
+    $('.suggest').style.left = p.x + 'px'
+    $('.suggest').style.top = p.y + 'px'
+    const nodes = S.notes.filter((v) => !p.ids || p.ids.includes(v.id))
+    $('#links').innerHTML = nodes
+      .map((v) => {
+        const x = v.x + 111,
+          y = v.y + height(v),
+          end = p.x + 121
+        return (
+          '<path d="M' +
+          x +
+          ' ' +
+          y +
+          ' C' +
+          x +
+          ' ' +
+          (p.y - 25) +
+          ' ' +
+          end +
+          ' ' +
+          (p.y - 45) +
+          ' ' +
+          end +
+          ' ' +
+          p.y +
+          '" stroke="var(--line-accent)" fill="none" stroke-dasharray="5 5"/>'
+        )
+      })
+      .join('')
+  }
+  if ($('.pointer')) {
+    const n = S.notes.at(-1)
+    $('.pointer').style.left = (p ? p.x + 235 : n ? n.x + 175 : 105) + 'px'
+    $('.pointer').style.top = (p ? p.y + 60 : n ? n.y + height(n) - 15 : 65) + 'px'
+  }
+  world.style.transform = 'translate(' + S.x + 'px,' + S.y + 'px) scale(' + S.scale + ')'
+  $('#percent').textContent = Math.round(S.scale * 100) + '%'
+  $('#board').style.backgroundPosition = S.x + 'px ' + S.y + 'px'
+}
+function fitBoard() {
+  if (!$('#board')) return
+  position()
+  const b = S.notes.length ? bounds(S.notes) : { x: 0, y: 0, w: 0, h: 0 }
+  const { clientWidth: w, clientHeight: h } = $('#board')
+  const width = Math.max(b.w, S.proposal ? 490 : 1),
+    height = b.h + (S.proposal ? $('.suggest').offsetHeight + 66 : 0)
+  S.scale = Math.max(0.15, Math.min(1, (w - 128) / width, (h - 206) / Math.max(height, 1)))
+  S.x = w / 2 + (w < 940 && S.notes.length ? 25 : 0) - (b.x + b.w / 2) * S.scale
+  S.y = h / 2 - (b.y + height / 2) * S.scale
+  position()
+}
+function zoom(f) {
+  const b = $('#board'),
+    next = Math.max(0.15, Math.min(2, S.scale * f)),
+    ratio = next / S.scale
+  S.x = (b.clientWidth / 2) * (1 - ratio) + S.x * ratio
+  S.y = (b.clientHeight / 2) * (1 - ratio) + S.y * ratio
+  S.scale = next
+  position()
+}
+const steps = () => S.variants[S.variant]?.[S.version] || []
+function sequence(seq, edit = false) {
+  return (
+    '<div class="seq">' +
+    seq
+      .map(
+        (t, i) =>
+          '<div class="step"><span class="avatar">' +
+          (i + 1) +
+          '</span><div style="flex:1"><small>' +
+          (i === 0 ? 'Einstieg' : i === seq.length - 1 ? 'Ergebnis' : 'Schritt') +
+          '</small><h3>' +
+          esc(t) +
+          '</h3></div>' +
+          (edit ? tool('step:' + i, 'Schritt bearbeiten', 'pen') : '') +
+          '</div>'
+      )
+      .join('') +
+    '</div>'
+  )
+}
+function flow() {
+  if (!steps().length)
+    return (
+      '<main><div class="sheet stack"><h1>Keine User Flows</h1><div class="row">' +
+      button('board', 'Zum Whiteboard', 'board', 'primary') +
+      '</div></div></main>'
+    )
+  const pin = S.pin,
+    alt = (S.variant + 1) % S.variants.length,
+    other = S.variants[alt]
+  const frozen = pin ? S.variants[pin.v][pin.r] : null
+  return (
+    '<nav><b>' +
+    esc(S.title || 'Datei verlassen') +
+    '</b><div class="spacer"></div><select id="variant" aria-label="Variante">' +
+    options(
+      S.variants.map((_, i) => varName(i)),
+      S.variant
+    ) +
+    '</select><select id="version" aria-label="Version">' +
+    options(
+      S.variants[S.variant].map((_, i) => 'v' + (i + 1)),
+      S.version
+    ) +
+    '</select>' +
+    button('branch', 'Variante', 'plus', '', S.variants.length >= 26) +
+    button('compare', 'Vergleichen', '', S.compare ? 'on' : '', S.variants.length < 2) +
+    button('pin', 'Fixieren', '', 'primary') +
+    '</nav><main><div class="sheet"><div class="flowgrid"><div class="stack"><div class="row wrap"><h2>' +
+    ref(S.variant, S.version) +
+    '</h2><div class="spacer"></div>' +
+    button('play', 'Durchspielen') +
+    button('append', 'Schritt', 'plus', '') +
+    '</div>' +
+    sequence(steps(), true) +
+    '<div class="row wrap">' +
+    S.variants[S.variant]
+      .map((_, i) => button('revision:' + i, 'v' + (i + 1), '', S.version === i ? 'on' : ''))
+      .join('') +
+    '</div></div><div class="stack">' +
+    (S.compare
+      ? '<h2>' + ref(alt, other.length - 1) + '</h2>' + sequence(other.at(-1))
+      : '<h2>Abnahme</h2>' +
+        (pin
+          ? '<div class="box stack"><b class="green">Fixiert · ' +
+            ref(pin.v, pin.r) +
+            '</b><p>' +
+            esc(pin.reason) +
+            '</p>' +
+            button('goto', 'Stand öffnen', '', '') +
+            '</div>' +
+            sequence(frozen) +
+            '<div class="row wrap">' +
+            button('rejectCheck', 'Nacharbeit', '', '') +
+            button('accept', 'Abnehmen', '', '') +
+            '<b class="' +
+            (S.check === 'Abgenommen' ? 'green' : 'amber') +
+            '">' +
+            (S.check || 'Prüfung offen') +
+            '</b></div>'
+          : '<div class="box stack"><span class="sub">Kein Stand fixiert</span>' +
+            button('pin', 'Stand für die Abnahme wählen', '', '') +
+            '</div>')) +
+    '</div></div></div></main>'
+  )
+}
+function modal(title, content, submit, fn) {
+  const d = $('#dialog')
+  d.innerHTML =
+    '<form class="stack"><div class="row"><h2>' +
+    esc(title) +
+    '</h2><div class="spacer"></div>' +
+    tool('close', 'Schließen', 'close') +
+    '</div>' +
+    content +
+    (submit
+      ? '<div class="row">' +
+        button('close', 'Abbrechen') +
+        '<div class="spacer"></div><button class="button primary">' +
+        esc(submit) +
+        '</button></div>'
+      : '') +
+    '</form>'
+  d.firstChild.onsubmit = (e) => {
+    e.preventDefault()
+    const data = Object.fromEntries(new FormData(e.target))
+    if (Object.values(data).some((x) => !x.trim())) return
+    d.close()
+    fn(data)
+  }
+  d.showModal()
+  d.querySelector('textarea,input,select')?.focus()
+}
+const field = (label, value = '') =>
+  '<label>' + label + '<textarea name="value" required maxlength="126" rows="3">' + esc(value) + '</textarea></label>'
+function add(text, by = -1) {
+  remember()
+  const b = S.notes.length ? bounds(S.notes) : null
+  const n = { id: ++S.seq, text, x: b ? b.x + (b.w - 222) / 2 : 0, y: b ? b.y + b.h + 65 : 0, by }
+  S.notes.push(n)
+  S.pick = []
+  log('Whiteboard · Notiz von ' + (by < 0 ? 'dir' : S.actors[by].name))
+}
+function propose() {
+  const src = S.pick.length ? picked() : S.notes,
+    a = actor()
+  const quote = (S.input.trim() || src.at(-1)?.text || 'Datei verlassen').slice(0, 86)
+  const demo = src.some((n) => n.text === sample[2])
+  const text =
+    a.mode === 1
+      ? quote
+      : a.mode === 3
+        ? 'Was passiert bei einer externen Änderung?'
+        : demo
+          ? 'Beim Abbrechen bleiben Text und Ansicht erhalten.'
+          : ['Alternative erproben: ', 'Voraussetzung prüfen: ', 'Offene Frage klären: '][a.person] + quote
+  S.proposal = {
+    ids: src.map((n) => n.id),
+    by: S.active,
+    text,
+    rev: S.rev || 0,
+    source: src.map((n) => n.text),
+    request: S.input
+  }
+  S.input = ''
+  S.pick = []
+  log(a.name + ' · Vorschlag aus ' + src.length + ' Notizen')
+  redraw(true)
+}
+function panel() {
+  const d = $('#panel')
+  d.innerHTML =
+    '<div class="stack"><div class="row"><h2>Prototyp</h2><div class="spacer"></div>' +
+    tool('close', 'Schließen', 'close') +
+    '</div><p>Lokale Simulation. Kein Modell, kein Mikrofon, keine Projektdateien.</p><small>Notizen anklicken, mit Umschalt mehrfach auswählen. Doppelklick zum Bearbeiten. Freie Fläche ziehen oder mit dem Mausrad zoomen.</small><h3>Szenarien · startet neu</h3>' +
+    Object.entries({
+      idee:'Idee eingeben', testen:'Clickdummy ausprobieren', research:'Rechercheentwurf',
+      leer: 'Leeres Whiteboard',
+      beispiel: 'Datei verlassen',
+      vorschlag: 'Actor-Vorschlag',
+      konflikt: 'Veralteter Vorschlag',
+      vergleich: 'Varianten',
+      abnahme: 'A2 fixiert, A3 offen',
+      stress: '24 Notizen · 27 Actors',
+      archiv: 'Archiviert',
+      unbekannt: 'Profil fehlt'
+    })
+      .map(([k, v]) => button('scene:' + k, v, '', ''))
+      .join('') +
+    button('scene:idee', 'Zurücksetzen', 'undo') +
+    '<hr><h3>Simulierte Änderungen</h3><small>Fiktive Ziele im Feature · board.canvas und flow.md, globales Profil · actor.json</small>' +
+    S.log.map((t) => '<div>' + esc(t) + '</div>').join('') +
+    '</div>'
+  d.showModal()
+}
+
+function preview() {
+  const pos = S.play,
+    seq = steps(),
+    last = pos === seq.length - 1
+  modal(
+    ref(S.variant, S.version),
+    '<small>Schritt ' +
+      (pos + 1) +
+      ' von ' +
+      seq.length +
+      '</small><div class="box stack"><h2>' +
+      esc(seq[pos]) +
+      '</h2>' +
+      (seq[pos] === exampleSteps[1]
+        ? '<div class="row wrap">' +
+          button('saved', 'Speichern', '', '') +
+          button('discarded', 'Verwerfen', '', '') +
+          button('next', 'Abbrechen', '', '') +
+          '</div>'
+        : '') +
+      '</div><div class="row">' +
+      button('previous', 'Zurück', '', '', pos === 0) +
+      '<div class="spacer"></div>' +
+      button(last ? 'close' : 'next', last ? 'Fertig' : 'Weiter', '', 'primary') +
+      '</div>'
+  )
+}
+function action(cmd) {
+  const [op, arg] = cmd.split(':'),
+    n = Number(arg),
+    sel = picked(),
+    p = S.proposal
+  if(labAction(op,arg))return
+  switch (op) {
+    case 'saved':
+    case 'discarded':
+      modal(
+        'Datei geschlossen',
+        '<p>' +
+          (op === 'saved' ? 'Änderungen gespeichert' : 'Änderungen verworfen') +
+          '</p>' +
+          button('play', 'Zum Einstieg')
+      )
+      return
+    case 'close':
+      document.querySelector('dialog[open]')?.close()
+      return
+    case 'scene':
+      $('#panel').close()
+      location.hash = arg
+      reset()
+      return
+    case 'panel':
+      panel()
+      return
+    case 'actors':
+      S.edit = S.active
+      S.query = ''
+      S.view = 'actors'
+      break
+    case 'board':
+    case 'flow':
+      S.view = op
+      break
+    case 'editActor':
+      S.edit = n
+      break
+    case 'newActor':
+      modal(
+        'Aus Vorlage erstellen',
+        '<label>Vorlage<select name="template">' +
+          options(
+            people.map((a) => a[1]),
+            0
+          ) +
+          '</select></label><label>Name<input name="name" required maxlength="45"></label>',
+        'Erstellen',
+        (d) => {
+          S.query = ''
+          S.edit = S.actors.length
+          S.actors.push({ ...S.actors[d.template], name: d.name.trim() })
+          log('Actors · ' + d.name)
+          redraw()
+        }
+      )
+      return
+    case 'save':
+      save(false)
+      return
+    case 'example':
+      remember()
+      seed(S)
+      S.pick = []
+      log('Whiteboard · Vorlage eingefügt')
+      break
+    case 'template':
+      modal(
+        'Whiteboard-Vorlagen',
+        button('insert:0', 'Datei verlassen', 'board', '', S.muted) +
+          button('insert:1', 'Problem, Idee, Frage', 'note', '', S.muted)
+      )
+      return
+    case 'insert': {
+      $('#dialog').close()
+      remember()
+      const prior = S.notes.slice(),
+        y = prior.length ? bounds(prior).y + bounds(prior).h + 90 : 0
+      seed(S)
+      S.notes.forEach((v, i) => {
+        v.y += y
+        if (n) v.text = ['Problem', 'Idee', 'Frage'][i]
+      })
+      if (n) S.group.title = 'Exploration'
+      S.notes.unshift(...prior)
+      S.pick = []
+      log('Whiteboard · Vorlage eingefügt')
+      break
+    }
+    case 'note':
+    case 'edit': {
+      if (S.muted) return
+      const note = op === 'edit' ? sel[0] : null
+      modal(
+        note ? 'Notiz bearbeiten' : 'Neue Notiz',
+        field('Text', note?.text) +
+          '<label>Art<select name="type">' +
+          options(
+            ['Notiz', 'Beobachtung', 'Hypothese', 'Anforderung'],
+            ['Notiz', 'Beobachtung', 'Hypothese', 'Anforderung'].indexOf(note?.type)
+          ) +
+          '</select></label>',
+        'Übernehmen',
+        (d) => {
+          if (note) {
+            remember()
+            note.text = d.value
+            log('Whiteboard · Notiz geändert')
+          } else add(d.value)
+          ;(note || S.notes.at(-1)).type = ['Notiz', 'Beobachtung', 'Hypothese', 'Anforderung'][d.type]
+          redraw(true)
+        }
+      )
+      return
+    }
+    case 'undo':
+      Object.assign(S, S.history.pop())
+      S.rev++
+      S.pick = []
+      log('Whiteboard · Rückgängig')
+      break
+    case 'delete':
+      remember()
+      S.notes = S.notes.filter((v) => !sel.includes(v))
+      S.pick = []
+      log('Whiteboard · Auswahl gelöscht')
+      break
+    case 'all':
+      S.pick = S.notes.map((v) => v.id)
+      redraw()
+      return
+    case 'clear':
+      S.pick = []
+      redraw()
+      return
+    case 'group':
+      modal(
+        'Gruppe benennen',
+        '<label>Titel<input name="title" required maxlength="45"></label>',
+        'Gruppieren',
+        (d) => {
+          remember()
+          S.group = { title: d.title, ids: S.pick.slice() }
+          S.pick = []
+          log('Whiteboard · ' + d.title)
+          redraw(true)
+        }
+      )
+      return
+    case 'in':
+      zoom(1.2)
+      return
+    case 'out':
+      zoom(1 / 1.2)
+      return
+    case 'fit':
+      fitBoard()
+      return
+    case 'voice':
+      modal(
+        'Sprache simulieren',
+        field('Beispieltranskript', 'Beim Abbrechen möchte ich in der Datei bleiben.'),
+        'In Eingabe übernehmen',
+        (d) => {
+          S.input = d.value
+          redraw()
+          $('#input').focus()
+        }
+      )
+      return
+    case 'suggest':
+      propose()
+      return
+    case 'retry':
+      S.input = p.request || ''
+      S.proposal = null
+      S.pick = []
+      redraw()
+      tell('Bereich erneut auswählen und Vorschlag anfordern')
+      return
+    case 'apply':
+      if (p.rev !== (S.rev || 0)) return
+      add(p.text, p.by)
+      S.proposal = null
+      break
+    case 'reject':
+      S.proposal = null
+      log('Whiteboard · Vorschlag verworfen')
+      break
+    case 'make': {
+      const items = sel.length ? S.pick.map((id) => S.notes.find((v) => v.id === id)) : S.notes
+      const orderedSteps =
+        items.length >= 3 && sample.every((v, i) => v === items[i].text)
+          ? [
+              ...exampleSteps.slice(0, 2),
+              ...items.slice(3).map((v) => v.text),
+              ...(items.length === 3 ? [exampleSteps[2]] : [])
+            ]
+          : items.map((v) => v.text)
+      modal(
+        S.variants.length ? 'Neue Variante aus Notizen' : 'User Flow erstellen',
+        '<label>Titel<input name="title" maxlength="40" required value="' +
+          esc(S.title || S.group?.title || 'Datei verlassen') +
+          '"></label><small>' +
+          orderedSteps.length +
+          ' Schritte · Reihenfolge</small>' +
+          orderedSteps
+            .map(
+              (x) =>
+                '<div class="row"><span class="stepname">' +
+                esc(x) +
+                '</span><div class="spacer"></div>' +
+                tool('up', 'Nach oben', 'send') +
+                '</div>'
+            )
+            .join(''),
+        S.variants.length ? 'Variante erstellen' : 'Flow erstellen',
+        (d) => {
+          S.title = d.title
+          const ordered = Array.from($('#dialog').querySelectorAll('.stepname'), (e) => e.textContent)
+          S.variants.push([ordered])
+          S.variant = S.variants.length - 1
+          S.version = 0
+          S.compare = false
+          S.view = 'flow'
+          log('Flow · ' + ref(S.variant, 0))
+          redraw()
+        }
+      )
+      return
+    }
+    case 'up':
+      return
+    case 'play':
+      S.play = 0
+      preview()
+      return
+    case 'next':
+      S.play++
+      preview()
+      return
+    case 'previous':
+      S.play--
+      preview()
+      return
+    case 'branch':
+      S.variants.push([steps().slice()])
+      S.variant = S.variants.length - 1
+      S.version = 0
+      S.compare = false
+      log('Flow · ' + ref(S.variant, 0))
+      break
+    case 'revision':
+      S.version = n
+      break
+    case 'step':
+    case 'append':
+      modal('Neue Version', field('Schritt', steps()[n] || ''), 'Als neue Version speichern', (d) => {
+        let next = steps().slice()
+        next[op === 'append' ? next.length : n] = d.value
+        S.variants[S.variant].push(next)
+        S.version = S.variants[S.variant].length - 1
+        log('Flow · ' + ref(S.variant, S.version))
+        redraw()
+      })
+      return
+    case 'pin':
+      modal(ref(S.variant, S.version) + ' fixieren', field('Entscheidungsgrund'), 'Fixieren', (d) => {
+        S.pin = { v: S.variant, r: S.version, reason: d.value }
+        S.check = ''
+        S.compare = false
+        log('Abnahme · ' + ref(S.variant, S.version) + ' fixiert')
+        redraw()
+      })
+      return
+    case 'goto':
+      S.variant = S.pin.v
+      S.version = S.pin.r
+      break
+    case 'compare':
+      S.compare = !S.compare
+      break
+    case 'accept':
+    case 'rejectCheck':
+      S.check = op === 'accept' ? 'Abgenommen' : 'Nacharbeit'
+      log(ref(S.pin.v, S.pin.r) + ' · ' + S.check)
+      break
+  }
+  redraw(true)
+}
+function save(join) {
+  const form = $('#profile')
+  if (!form.reportValidity()) return
+  const d = Object.fromEntries(new FormData(form))
+  if (!d.name.trim() || !d.role.trim()) return
+  S.actors[S.edit] = { ...d, person: +d.person, look: +d.look, mode: +d.mode }
+  log('Actor-Profil · ' + d.name)
+  if (join) {
+    S.active = S.edit
+    S.issue = false
+    S.view = 'board'
+  }
+  redraw(true)
+  tell(join ? d.name + ' am Board' : 'Profil gespeichert')
+}
+function pick(id, multi) {
+  S.pick = multi ? (S.pick.includes(id) ? S.pick.filter((v) => v !== id) : [...S.pick, id]) : [id]
+  redraw()
+  $('#n' + id)?.focus({ preventScroll: true })
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act]')
+  if (btn?.dataset.act === 'up') {
+    const r = btn.parentNode,
+      prev = r.previousElementSibling
+    if (prev?.querySelector('.stepname')) prev.before(r)
+    return
+  }
+  if (btn) action(btn.dataset.act)
+})
+document.addEventListener('input', (e) => {
+  const l=S.lab,u=l.runs[l.current]
+  const prop={ideaText:'text',thought:'draft',caption:'custom'}[e.target.id]
+  if(prop)l[prop]=e.target.value
+  if(e.target.id==='thought'){
+    l.rounds[l.current].pending=l.draft
+    suggestChange(l.draft)
+  }
+  if(e.target.id==='demoNote')u.note=e.target.value
+  if(e.target.id==='demoEntry')u.entry=e.target.value
+  if (e.target.id === 'filter') {
+    S.query = e.target.value
+    $('.list').innerHTML = list()
+  }
+  if (e.target.id === 'input') S.input = e.target.value
+})
+document.addEventListener('change', (e) => {
+  const v = +e.target.value
+  if(e.target.name==='proposal')S.lab.choice=v
+  switch (e.target.id) {
+    case 'pattern':S.lab.kind=v;return
+    case 'roundPicker':labAction('round',v);return
+    case 'target':S.lab.target=e.target.value;return
+    case 'research':S.lab.research=e.target.checked;return
+    case 'demoPerson':S.lab.runs[S.lab.current].person=v;break
+    case 'mode':
+      actor().mode = v
+      log('Modus · ' + modes[v])
+      break
+    case 'variant':
+      S.variant = v
+      S.version = S.variants[v].length - 1
+      break
+    case 'version':
+      S.version = v
+      break
+    default:
+      return
+  }
+  redraw()
+})
+document.addEventListener('submit', (e) => {
+  e.preventDefault()
+  labSubmit(e.target.id)
+  if (e.target.id === 'profile') save(true)
+  if (e.target.id === 'prompt' && !S.proposal && !S.issue && !S.muted) {
+    if (!S.input.trim()) {
+      tell('Auftrag eingeben')
+      return
+    }
+    if (actor().mode === 0) {
+      log('Gespräch · ' + S.input)
+      S.input = ''
+      redraw()
+      tell(actor().name + ' hört zu')
+    } else propose()
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if(e.target.id==='ideaText'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#ideaForm').requestSubmit();return}
+  if (document.querySelector('dialog[open]') || !$('#board') || e.target.matches('input,select,textarea')) return
+  if (e.key === 'Escape') action('clear')
+  if (e.target.dataset.note && ['Enter', ' '].includes(e.key)) {
+    e.preventDefault()
+    pick(+e.target.dataset.note, e.shiftKey)
+  }
+  if (e.key.toLowerCase() === 'n' && !e.ctrlKey) action('note')
+})
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-note]')
+  if ((!el && e.target.id !== 'board') || e.button !== 0) return
+  const note = el && S.notes.find((v) => v.id === +el.dataset.note)
+  S.drag = { el, note, x: e.clientX, y: e.clientY, a: note ? note.x : S.x, b: note ? note.y : S.y }
+})
+document.addEventListener('pointermove', (e) => {
+  const d = S.drag
+  if (!d) return
+  const x = e.clientX - d.x,
+    y = e.clientY - d.y
+  if (!d.moved && Math.hypot(x, y) < 4) return
+  if (d.note && S.muted) return
+  if (!d.moved && d.note) remember()
+  d.moved = true
+  if (d.note) {
+    d.note.x = d.a + x / S.scale
+    d.note.y = d.b + y / S.scale
+    d.el.style.left = d.note.x + 'px'
+    d.el.style.top = d.note.y + 'px'
+  } else {
+    S.x = d.a + x
+    S.y = d.b + y
+  }
+  position()
+})
+document.addEventListener('pointerup', (e) => {
+  const d = S.drag
+  if (!d) return
+  S.drag = null
+  if (d.moved) {
+    if (d.note) {
+      log('Whiteboard · Notiz bewegt')
+      redraw()
+    }
+    return
+  }
+  if (d.note) {
+    const twice = S.lastId === d.note.id && Date.now() - S.lastClick < 400
+    S.lastId = d.note.id
+    S.lastClick = Date.now()
+    pick(d.note.id, e.shiftKey)
+    if (twice && !e.shiftKey) action('edit')
+  } else action('clear')
+})
+document.addEventListener('pointercancel', () => (S.drag = null))
+document.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.target.closest('#board')) {
+      e.preventDefault()
+      zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1)
+    }
+  },
+  { passive: false }
+)
+function reset() {
+  clearTimeout(S.timer)
+  $('#announce').textContent = ''
+  S = init(location.hash)
+  redraw(true)
+  if (location.hash.includes('&panel')) panel()
+}
+window.onhashchange = reset
+window.onresize = fitBoard
+reset()
+
+</script></body></html>

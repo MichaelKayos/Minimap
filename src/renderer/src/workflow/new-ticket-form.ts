@@ -74,6 +74,18 @@ export function createTicketRequest(
   }
 }
 
+/**
+ * Mit dem Haken „Session starten“ startet gleich eine Session am neuen Ticket, aus dem Dialog
+ * `entry` mit der Vorlage `choice` (workflow-board/53); ohne Haken nichts.
+ */
+export function ticketStart<Entry extends string, Choice>(
+  startNow: boolean,
+  entry: Entry,
+  choice: Choice
+): { entry: Entry; choice: Choice } | undefined {
+  return startNow ? { entry, choice } : undefined
+}
+
 /** Was der Dialog sagt, wenn kein Ticket entstand. */
 export function createProblem(
   result: Exclude<CreateResult, { kind: 'created' }>,

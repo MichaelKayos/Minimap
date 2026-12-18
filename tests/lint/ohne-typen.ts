@@ -1,8 +1,6 @@
-// ESLint für Tests, die Grenzen an ausgedachten Dateien prüfen (`…/probe.ts`).
-// Die typbasierten Regeln (codebase-quality/65) brauchen eine Datei, die ein
-// tsconfig kennt; eine ausgedachte kennt keins, und ESLint meldete statt der
-// Grenze einen Fehler beim Lesen. Die Grenzen brauchen keine Typen: Hier sind
-// Typinformation und die drei Regeln aus. Sie prüft tests/lint/typbasiert.test.ts.
+// ESLint für Tests, die Grenzen an ausgedachten Dateien prüfen (`…/probe.ts`). Seit infrastructure/24 hat ESLint keine
+// Typinformation mehr (die typbasierten Regeln prüft oxlint, tests/lint/typbasiert.test.ts); der Helfer schaltet sie
+// für alle Fälle trotzdem ausdrücklich ab, damit eine ausgedachte Datei nie ein tsconfig braucht.
 import { ESLint } from 'eslint'
 
 export function eslintWithoutTypes(options: ESLint.Options = {}): ESLint {

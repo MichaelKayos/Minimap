@@ -35,6 +35,8 @@ interface PrepareAgainParts {
 
 /** Wohin „Vorbereiten“ berichtet: den Schritt, die gerade zugelassenen Befehle (Q34) und das Signal von „Abbrechen“. */
 interface PrepareAgainReport {
+  permitted?: ((folder: string) => boolean) | undefined
+  branch?: string | undefined
   phase(step: 'copying' | 'setup'): void
   approved?: readonly string[] | undefined
   signal?: AbortSignal | undefined
@@ -66,20 +68,24 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
       environmentPath: string,
       path: string,
       activity: WorktreeActivity,
-      { phase, approved, signal }: PrepareAgainReport
+      { phase, approved, signal, permitted, branch }: PrepareAgainReport
     ): Promise<PrepareAgainAnswer> {
       const key = folderKey(path, platform)
       if (running.has(key)) return { ok: false, reason: 'busy' }
       running.add(key)
       try {
         const refused = await refusal(environmentPath, path, activity)
-        if (refused) return { ok: false, reason: refused }
+        if (refused && refused !== 'prepared') return { ok: false, reason: refused }
         const worktree = await worktrees.agentWorktreeOf(environmentPath, path)
+        if (permitted && !permitted(path)) return { ok: false, reason: 'denied' }
+        if (branch && branch !== worktree.branch) return { ok: false, reason: 'unknown' }
+        if (refused) return { ok: false, reason: refused }
         const prepared = await prepare(environmentPath, path, worktree, {
           phase,
           // Die Ausgabe der Befehle zeigt nur der Aufbau einer Session.
           output: () => {},
           approved,
+          permitted,
           signal
         })
         if (prepared.ok) worktrees.markPrepared(environmentPath, path, true)

@@ -237,7 +237,7 @@ export type ReadWorkflow = (
 
 /**
  * Das Lesen des Boards mit seinem Gedächtnis (workflow-board/54). Das Gedächtnis gehört zu dem Leser, den der
- * Zusammenbau baut (technik/170), nicht zum Modul. Ein Fehler betrifft nur seine Datei.
+ * Zusammenbau baut (architecture/94), nicht zum Modul. Ein Fehler betrifft nur seine Datei.
  */
 export function createWorkflowReader(): ReadWorkflow {
   const remembered = new Map<string, Memo>()

@@ -46,7 +46,7 @@ async function connectedPage() {
   return { view, send, connect }
 }
 
-describe('Fenster der gestarteten App (technik/198)', () => {
+describe('Fenster der gestarteten App (infrastructure/17)', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()

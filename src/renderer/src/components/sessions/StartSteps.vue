@@ -122,7 +122,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="root" class="start-steps" :style="rootStyle" tabindex="-1" @keydown="keydown" @mousedown="mousedown">
+  <!-- `data-takes-typing`: Getippte Zeichen gehen in den Vorab-Puffer, auch `?` (util/typing-target.ts). -->
+  <div
+    ref="root"
+    class="start-steps"
+    :style="rootStyle"
+    tabindex="-1"
+    data-takes-typing
+    @keydown="keydown"
+    @mousedown="mousedown"
+  >
     <!-- Angesagt wird im Live-Bereich des Fensters (use-announcer.ts), nicht hier. -->
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
@@ -142,7 +151,9 @@ onMounted(() => {
             {{ t.start.steps[detail.key] }}
           </button></span
         >
-        <pre v-for="detail in openDetails(step)" :key="detail.key" class="step-output">{{ detail.text }}</pre>
+        <pre v-for="detail in openDetails(step)" :key="detail.key" class="step-output output-block">{{
+          detail.text
+        }}</pre>
         <StartIncomplete v-if="step.state === 'incomplete'" :reason="build.failure" />
         <StartStop :step="step" :build="build" :anyway="anyway" />
         <StartApproval
@@ -303,19 +314,13 @@ onMounted(() => {
   background: var(--hover);
 }
 
+/* Dazu `.output-block` (styles/components.css). */
 .step-output {
   grid-column: 2 / -1;
   max-width: 90ch;
   max-height: 20em;
   margin: 2px 0 8px;
-  padding: 8px 10px;
-  overflow: auto;
-  color: var(--muted);
   background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  font: var(--text-s) / 1.5 var(--mono);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

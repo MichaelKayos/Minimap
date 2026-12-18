@@ -1,7 +1,8 @@
 /**
  * Die Sprache der App im Hauptprozess: gewählt im Menü, gemerkt in
  * `userData/settings.json`, sonst wie das System. `MINIMAP_LANGUAGE` nagelt sie
- * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2).
+ * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2); gelesen am Rand
+ * (`app/host-parts.ts`, Katalog in `shared/env-catalog.ts`), hier kommt sie als `fixedLanguage`.
  */
 import { resolveLanguage, type Language, type LanguageSetting } from '../../shared/i18n'
 import { useLanguage } from '../../shared/i18n/current'
@@ -10,8 +11,13 @@ import type { Settings } from '../settings'
 /**
  * Die Sprache, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt.
  * `systemLanguages`: die Sprachen des Systems, bevorzugte zuerst (`AppShell.preferredLanguages`).
+ * `fixedLanguage`: die festgenagelte Sprache aus `MINIMAP_LANGUAGE`, bei jeder Frage neu.
  */
-export function createLanguage(settings: Pick<Settings, 'get' | 'set'>, systemLanguages: () => readonly string[]) {
+export function createLanguage(
+  settings: Pick<Settings, 'get' | 'set'>,
+  systemLanguages: () => readonly string[],
+  fixedLanguage: () => Language | undefined = () => undefined
+) {
   const listeners = new Set<(language: Language) => void>()
 
   /** Was im Menü gewählt ist. */
@@ -20,7 +26,7 @@ export function createLanguage(settings: Pick<Settings, 'get' | 'set'>, systemLa
   }
 
   function chosenLanguage(): Language {
-    return resolveLanguage(languageSetting(), systemLanguages(), process.env['MINIMAP_LANGUAGE'])
+    return resolveLanguage(languageSetting(), systemLanguages(), fixedLanguage())
   }
 
   /** Sobald die App bereit ist: Ab dann liefert `messages()` die richtige Sprache. */

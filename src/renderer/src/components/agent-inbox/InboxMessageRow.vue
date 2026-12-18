@@ -129,7 +129,7 @@ function time(timestamp: string): string {
         ><span class="to">{{ recipients }}</span></template
       >
       <time :datetime="message.createdAt">{{ time(message.createdAt) }}</time>
-      <button v-if="canReply" class="button quiet quick" type="button" @click="emit('respond', message, false)">
+      <button v-if="canReply" class="button quiet quick small" type="button" @click="emit('respond', message, false)">
         {{ words.reply }}
       </button>
       <button
@@ -229,11 +229,6 @@ time {
 .continued {
   padding-top: 0;
   border-top: 0;
-}
-.quick {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: var(--text-s);
 }
 .actions {
   border: 1px solid var(--line-strong);

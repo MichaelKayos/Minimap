@@ -31,7 +31,7 @@ const cardClass = computed(() => ({
 }))
 /** Der Typ steht nur, wenn er nicht der übliche ist: „Bau-Ticket“ auf jeder Karte sagt nichts. */
 const showKind = computed(() => showKindOf(props.ticket))
-const blockers = computed(() => openBlockers(props.ticket, board.tickets))
+const blockers = computed(() => openBlockers(props.ticket, board.tickets, board.doneInMain))
 </script>
 
 <template>

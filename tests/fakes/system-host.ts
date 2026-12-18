@@ -1,5 +1,5 @@
 /**
- * Dialoge und Shell für den E2E-Build (technik/84): zuerst die echten aus
+ * Dialoge und Shell für den E2E-Build (architecture/47): zuerst die echten aus
  * `adapters/electron`, bis der Treiber (`tests/e2e/support/driver.mjs`,
  * `host.mockDialog`, `host.mockShell`) eine Methode des Ports ersetzt. Dafür
  * liegen die Ports unter `globalThis.__minimapHost`. Die Zwischenablage bleibt

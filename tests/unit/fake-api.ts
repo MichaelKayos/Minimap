@@ -6,7 +6,7 @@
  * (`event(…, { key })`) `emitFor('terminal.data', sessionId, wert)`. Antworten gibt ein Test mit
  * `answer(eintrag, fn)`: Sie laufen durch den Fake-Transport und werden gegen
  * das Schema des Eintrags geprüft; ein Ergebnis, das nicht passt, lehnt die
- * Anfrage ab (technik/171). `mockResolvedValue` an einer Funktion umgeht das.
+ * Anfrage ab (testing/29). `mockResolvedValue` an einer Funktion umgeht das.
  *
  * Im Projekt `dom` ersetzt `tests/unit/api-module.ts` das Modul `app/api`; je
  * Test gilt eine frische Fake-API (`tests/unit/setup-dom.ts`), die der Test mit
@@ -21,6 +21,8 @@ import { nameOf, type Entry, type EventEntry } from '../../src/shared/contract/d
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
 import { settingDefaults } from '../../src/shared/settings'
+import { targets } from '../../src/shared/provider-settings'
+import { models, efforts } from '../../src/shared/new-session'
 
 type Section = keyof typeof contract
 type Contract = typeof contract
@@ -77,7 +79,36 @@ export type FakeApiOverrides = {
 export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   const fake = createFakeTransport()
   // Die Einstellungen liest fast jedes Fenster; ohne Vorgabe des Tests gelten die Vorgaben der Liste.
+  fake.answer(contract.native.overview, () => ({ revision: 0, sessions: [] }))
   fake.answer(contract.settings.all, settingDefaults)
+  fake.answer(contract.providers.preferences, () => ({
+    value: {
+      primary: targets.background,
+      folder: null,
+      last: null,
+      direct: false,
+      remember: false,
+      disabled: [],
+      file: null,
+      policy: null
+    }
+  }))
+  fake.answer(contract.providers.targets, () => [targets.background, targets.chat, targets.gemini])
+  fake.answer(contract.providers.offer, (target) => ({
+    value: {
+      target,
+      state: 'ready',
+      actions: ['start'],
+      options: {
+        models: (target.instanceId === 'gemini' ? ['gemini-4-neon-high', 'gemini-test-dynamic'] : models).map((id) => ({
+          id,
+          efforts: [...efforts],
+          defaultEffort: null
+        })),
+        profiles: []
+      }
+    }
+  }))
   // Die Suche lädt beim Öffnen, was zuletzt verwendet wurde (suche/05); ohne Vorgabe ist nichts gemerkt.
   fake.answer(contract.recent.list, () => [])
   fake.answer(contract.environments.recent, () => [])
@@ -85,6 +116,9 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   fake.answer(contract.inbox.search, () => [])
   fake.answer(contract.inbox.viewMemory, initialMemory)
   fake.answer(contract.inbox.updateView, () => true)
+  fake.answer(contract.preview.reviewNotes, () => ({ notes: [], invalid: 0 }))
+  fake.answer(contract.preview.readMarkdownDraft, () => ({ draft: null }))
+  fake.answer(contract.preview.writeMarkdownDraft, ({ draft }) => ({ revision: draft ? 'test' : null }))
   const real = createApi(fake.transport)
 
   // Anmeldungen zählt die Hülle: `createApi` meldet sich je Kanal nur einmal beim Transport an.

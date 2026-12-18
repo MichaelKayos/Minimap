@@ -43,7 +43,7 @@ const shortcuts = computed(() => (canWorkOn(props.ticket, board.feature) ? moveK
 }
 
 /* Archiviert: nur der Titel tritt zurück, der Rest bleibt lesbar. Nach der Regel darüber, damit
-   sie bei gleichem Gewicht gewinnt (wie vor der Zerlegung, codebase-quality/14). */
+   sie bei gleichem Gewicht gewinnt (wie vor der Zerlegung, quality/20). */
 .ticket-list tr.archive .card-title {
   color: var(--hidden);
 }

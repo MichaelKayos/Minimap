@@ -1,5 +1,5 @@
 // Tests importieren über @src, @tests und @fixtures statt über vier oder mehr ../; der Quelltext kennt die
-// Aliase nicht, denn electron-vite baut ohne sie (codebase-quality/81, Zeilen `deepRelative` und
+// Aliase nicht, denn electron-vite baut ohne sie (quality/35, Zeilen `deepRelative` und
 // `testAliases` in `allowedModules`).
 import { describe, expect, it } from 'vitest'
 import { findings, probe, source } from './proben'
@@ -14,7 +14,7 @@ const aliasMessage = (rule: string): unknown =>
 const restricted = async (file: string, code: string): Promise<string[]> =>
   (await findings(file, code)).filter((finding) => finding.startsWith('no-restricted-'))
 
-describe('Aliase in Tests (codebase-quality/81)', { timeout: 30_000 }, () => {
+describe('Aliase in Tests (quality/35)', { timeout: 30_000 }, () => {
   it('meldet vier ../ in Spiegeln, Testhilfen, tests/lint und E2E', async () => {
     for (const file of [
       probe.unitTest,
@@ -24,7 +24,7 @@ describe('Aliase in Tests (codebase-quality/81)', { timeout: 30_000 }, () => {
       'tests/support/probe.ts',
       'tests/lint/probe.test.ts',
       'tests/e2e/support/probe.mjs',
-      'tests/e2e/fake/probe.e2e.mjs'
+      'tests/e2e/eigenschaften/probe.e2e.mjs'
     ]) {
       expect([file, await findings(file, deep)]).toEqual([file, [deepMessage]])
     }

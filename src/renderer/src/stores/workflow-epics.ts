@@ -10,6 +10,7 @@ import { newEpicId, unlistedEpicIds } from '../../../shared/workflow/epics'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText } from '../errors/readable-error'
+import { oneLine } from '../workflow/epic-field'
 
 type ConfigOutcome = { kind: 'saved' } | { kind: 'invalid' } | { kind: 'changed' | 'failed'; message: string }
 
@@ -27,9 +28,6 @@ interface Deps {
   features: () => readonly Feature[]
   saveConfig: (next: WorkflowConfig) => Promise<ConfigOutcome>
 }
-
-/** Beschreibung: „ein Satz ohne Markdown“, also ohne Zeilenumbrüche. */
-export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 export function epicActions({ config, features, saveConfig }: Deps) {
   const epicsNow = (): WorkflowEpic[] => [...(config()?.epics ?? [])]

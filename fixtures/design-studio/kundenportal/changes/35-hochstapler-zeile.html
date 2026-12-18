@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kundenportal – Kunden</title>
+<link rel="stylesheet" href="../portal.css">
+</head>
+<body>
+<header class="kp-top">
+  <span class="kp-brand">Kundenportal</span>
+  <nav class="kp-nav" aria-label="Hauptnavigation">
+    <a href="#/kunden" aria-current="page">Kunden</a>
+    <a href="#/auftraege">Aufträge</a>
+    <a href="#/berichte">Berichte</a>
+  </nav>
+</header>
+<main class="kp-main">
+  <div class="kp-head">
+    <h1>Kunden</h1>
+    <button class="kp-btn" type="button" data-testid="create-customer">+ Neu</button>
+  </div>
+  <div class="kp-filters" role="search">
+    <input class="kp-input" type="search" data-testid="search" aria-label="Suche" placeholder="Name oder Nummer">
+    <select class="kp-select" data-testid="status-filter" aria-label="Status">
+      <option>Alle Status</option>
+      <option>Aktiv</option>
+      <option>Interessentin</option>
+    </select>
+  </div>
+  <p class="kp-count">5 Kunden</p>
+  <table class="kp-table">
+    <thead>
+      <tr><th>Name</th><th>Status</th><th>Nummer</th><th><span class="sr">Aktionen</span></th></tr>
+    </thead>
+    <tbody>
+      <tr data-testid="row-KA-101"><td>Aylin Demir</td><td><span class="kp-pill">Aktiv</span></td><td>KA-101</td><td><a class="kp-link" href="#/kunden/KA-101">Details</a></td></tr>
+      <tr data-testid="row-KA-106"><td>Mira Bauer</td><td><span class="kp-pill lead">Interessentin</span></td><td>KA-106</td><td><a class="kp-link" href="#/kunden/KA-106">Details</a></td></tr>
+      <tr data-testid="row-KA-103"><td>Noah Roth</td><td><span class="kp-pill">Aktiv</span></td><td>KA-103</td><td><a class="kp-link" href="#/kunden/KA-103">Details</a></td></tr>
+      <tr data-testid="row-KA-104"><td>Lena Vogt</td><td><span class="kp-pill">Aktiv</span></td><td>KA-104</td><td><a class="kp-link" href="#/kunden/KA-104">Details</a></td></tr>
+      <tr data-testid="row-KA-105"><td>Jonas Weber</td><td><span class="kp-pill lead">Interessentin</span></td><td>KA-105</td><td><a class="kp-link" href="#/kunden/KA-105">Details</a></td></tr>
+    </tbody>
+  </table>
+  <nav class="kp-pager" aria-label="Seiten">
+    <button class="kp-btn ghost" type="button" disabled>Zurück</button>
+    <span>Seite 1 von 3</span>
+    <button class="kp-btn ghost" type="button">Weiter</button>
+  </nav>
+  <section class="kp-panel" aria-labelledby="form-title">
+    <h2 id="form-title">Kunde anlegen</h2>
+    <form class="kp-form">
+      <label for="kunde-name">Name</label>
+      <input class="kp-input" id="kunde-name" type="text" autocomplete="off">
+      <label for="kunde-status">Status</label>
+      <select class="kp-select" id="kunde-status">
+        <option>Aktiv</option>
+        <option>Interessentin</option>
+      </select>
+      <div class="kp-actions">
+        <button class="kp-btn" type="submit" data-testid="save-customer">Speichern</button>
+        <button class="kp-btn ghost" type="button">Abbrechen</button>
+      </div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,30 @@
+/* Die Zeile unter dem Namen im Kopf: eines Worktrees (WorktreeMeta.vue) und des Hauptordners (MainFolderMeta.vue). */
+.worktree-top .meta {
+  margin: 0 0 17px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.worktree-top .meta .separator {
+  margin-inline: 6px;
+}
+
+.worktree-top .meta .state {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.worktree-top .meta .state.missing {
+  color: var(--red);
+}
+
+.worktree-top .meta .number {
+  color: var(--hidden);
+  font-family: var(--mono);
+}
+
+.worktree-top .meta .mono {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}

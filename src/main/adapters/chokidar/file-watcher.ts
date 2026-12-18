@@ -7,7 +7,7 @@
  * ein Wächter im neu angelegten Ordner nichts mehr). Darum sieht der Adapter
  * selbst nach der Wurzel: bei jedem Ereignis, das sie betreffen kann, und alle
  * `checkMs`, aber nur, solange sie fehlt oder ein Fehler anliegt. Im Leerlauf
- * fragt er das Dateisystem nicht (technik/121). Hat sich die Wurzel geändert
+ * fragt er das Dateisystem nicht (performance/01). Hat sich die Wurzel geändert
  * oder gab es einen Fehler, beobachtet ein neuer Wächter, und es kommt `rescan`.
  */
 import { realpath, stat } from 'node:fs/promises'

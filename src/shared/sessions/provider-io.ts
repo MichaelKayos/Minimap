@@ -28,5 +28,10 @@ export interface ListedAgent {
   waitingFor?: unknown
 }
 
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
+/**
+ * Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht.
+ * `studio`: Das Studio startet die Session (design-studio/24); `mcpConfig`: die
+ * Datei des Studio-Werkzeugs für diesen ersten Start, sobald es sie gibt.
+ */
+export type StartInput = NewSessionChoices &
+  Partial<Pick<NewSessionRequest, 'name' | 'prompt' | 'studio'>> & { mcpConfig?: string | undefined }

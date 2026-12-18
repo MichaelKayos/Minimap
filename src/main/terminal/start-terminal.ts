@@ -8,10 +8,11 @@
  * (`openStartTerminal` in `terminals.ts`): Hier entstehen nur die PTY, die
  * Ausgabe und das Ergebnis (terminal/29).
  */
-import { newSession } from '../../shared/contract/new-session'
-import { exitCodeOfPty, type StartTerminalData, type StartTerminalExit, type TerminalSize } from '../../shared/terminal'
+import { terminalLaunchFailure } from '../../shared/sessions/background-writer'
+import { messages } from '../../shared/i18n/current'
+import type { Failure } from '../../shared/failure'
+import { exitCodeOfPty, type StartScreen } from '../../shared/terminal'
 import { startFilter, steadyCursor } from '../../shared/terminal/terminal-output'
-import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
 import type { ShellResult } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
@@ -36,7 +37,7 @@ export function runInStartTerminal(
   platform: Pick<HostPlatform, 'claudeTerminal'>,
   args: readonly string[],
   cwd: string,
-  size: TerminalSize,
+  { size, connection }: StartScreen,
   owner: Page,
   requestId: number,
   ptyPort: PtyPort,
@@ -44,18 +45,18 @@ export function runInStartTerminal(
   terminals: Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal'>,
   stop?: AbortSignal,
   env?: Readonly<Record<string, string>>
-): Promise<ShellResult> {
+): Promise<ShellResult & { failure?: Failure }> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
   return new Promise((resolve) => {
     let done = false
     let collected = ''
     const command = platform.claudeTerminal(args)
-    const pty = terminals.openStartTerminal(owner, requestId, size, (start) => {
-      // Nur fürs Fenster: Das Ergebnis bekommt die Ausgabe, wie sie kam (terminal/26).
-      const cursor = steadyCursor((data) => {
-        publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
-      })
+    const pty = terminals.openStartTerminal(owner, requestId, size, (start, show) => {
+      // Nur fürs Fenster, mit Flusskontrolle (terminal/78): Das Ergebnis bekommt die Ausgabe, wie sie kam (terminal/26).
+      const cursor = steadyCursor(show)
       return {
+        kind: 'start',
+        ...(connection !== undefined && { connection }),
         pty: ptyPort.spawn({
           file: command.file,
           args: command.args,
@@ -78,11 +79,13 @@ export function runInStartTerminal(
         ended(exit) {
           done = true
           stop?.removeEventListener('abort', stopNow)
-          // Ging es nicht wie gewohnt zu Ende, schreibt das Fenster den Grund ins Terminal.
-          if (exit) {
-            publish(owner, newSession.terminalExit, { requestId, exit } satisfies StartTerminalExit)
-          }
-          resolve({ stdout: collected, stderr: '', exitCode: exit ? exitCodeOfPty(exit) : 1 })
+          const failure = terminalLaunchFailure(exit, messages().failures)
+          resolve({
+            stdout: collected,
+            stderr: '',
+            exitCode: exit ? exitCodeOfPty(exit) : 1,
+            ...(failure && { failure })
+          })
         }
       }
     })

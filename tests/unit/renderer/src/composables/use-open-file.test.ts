@@ -1,3 +1,4 @@
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOpenFile } from '@src/renderer/src/composables/use-open-file'
@@ -54,4 +55,33 @@ describe('useOpenFile: eine Datei öffnen wie Cmd+P (Entscheidung 55/10)', () =>
     expect(mainView.jumpOf(mainView.activePane!)).toMatchObject({ line: 42, column: 7, path: 'src/foo.ts' })
     expect(document.activeElement).toBe(drawn().field)
   })
+})
+it('ersetzt ein Feld und nutzt ein bereits geöffnetes Ziel ohne Duplikat', async () => {
+  const view = useViewStore()
+  await view.showFile('Plan.md')
+  const source = view.activePane!
+  const open = useOpenFile()
+  await open('Abschnitt.md', undefined, source, 'here')
+  expect(view.activePane).toBe(source)
+  expect(view.activeFile).toBe('Abschnitt.md')
+  await open('src/a.ts', { line: 42, endLine: 60 }, source, 'background')
+  expect(view.activePane).toBe(source)
+  const other = view.paneOfFile('src/a.ts')!
+  expect(other).not.toBe(source)
+  expect(view.jumpOf(other)).toMatchObject({ line: 42, endLine: 60, background: true })
+  await open('src/a.ts', undefined, source, 'beside')
+  expect(view.activePane).toBe(other)
+  expect(view.panes).toHaveLength(2)
+})
+
+it('lässt den ungespeicherten Entwurf im Feld, wenn der Nutzer abbricht', async () => {
+  const view = useViewStore()
+  await view.showFile('Plan.md')
+  const source = view.activePane!
+  const guards = useLeaveGuardsStore()
+  const confirm = vi.fn(async () => false)
+  guards.registerLeaveGuard(source, confirm, () => true)
+  await useOpenFile()('Ziel.md', undefined, source, 'here')
+  expect(confirm).toHaveBeenCalledOnce()
+  expect(view.activeFile).toBe('Plan.md')
 })

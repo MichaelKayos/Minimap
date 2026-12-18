@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
-import type { AppData } from '@src/main/ports/app-data'
 import type { PathPlatform } from '@src/shared/path-containment'
+import { fakeAppData } from '@tests/fakes/app-data'
 
 function memoryOf(stored: unknown, read = () => stored, platform: PathPlatform = 'posix') {
   const setKey = vi.fn()
   const log = { error: vi.fn() }
-  const appData = { read, setKey, update: vi.fn() } as unknown as AppData
+  const appData = fakeAppData({ read, setKey })
   return { memory: createWorktreeMemory(appData, log, platform), setKey, log }
 }
 

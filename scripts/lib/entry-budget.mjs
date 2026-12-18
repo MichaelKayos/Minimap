@@ -1,4 +1,4 @@
-// Budget für den Einstieg der Oberfläche (technik/142, codebase-quality/74): Was vor dem ersten Bild
+// Budget für den Einstieg der Oberfläche (performance/02, quality/33): Was vor dem ersten Bild
 // geladen wird, soll nicht unbemerkt wachsen. Gemessen wird der gebaute Einstieg (out/renderer, Bericht von
 // scripts/quality/entry-report.mjs), nicht der Quelltext.
 

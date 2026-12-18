@@ -1,5 +1,5 @@
 /**
- * Der Zusammenbau, zweiter Teil (technik/123): Protokoll, Rechte der Seiten und zwei
+ * Der Zusammenbau, zweiter Teil (architecture/64): Protokoll, Rechte der Seiten und zwei
  * Aufrufe von `compose` nebeneinander. Die Ersatzteile stehen in `compose-fakes.ts`.
  */
 import { readFileSync } from 'node:fs'
@@ -21,7 +21,31 @@ import { fakeShell, host, parts, run, settle, started, useComposeFolder } from '
 useComposeFolder()
 
 describe('compose: Protokoll und Rechte', () => {
-  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (technik/147)', async () => {
+  it('überlässt ausschließlich registrierte Browser-Gäste ihrer Quellprüfung', async () => {
+    const { shell, emit } = fakeShell()
+    const given = parts()
+    const browser = given.browserHost()
+    given.browserHost = () => browser
+    const registered = new Set<number>()
+    vi.spyOn(browser, 'isGuest').mockImplementation((page) => registered.has(page.id))
+    const composed = compose(given, shell)
+    await settle()
+    const page = createFakeWebContents({ url: 'http://localhost:5173/' })
+    emit('web-contents-created', {}, page)
+    const attempt = () => {
+      const event = { url: 'http://localhost:5173/test', isMainFrame: false, preventDefault: vi.fn() }
+      page.emit('will-navigate', event)
+      page.emit('will-frame-navigate', event)
+      return event.preventDefault
+    }
+    expect(attempt()).toHaveBeenCalledTimes(2)
+    registered.add(page.id)
+    expect(attempt()).not.toHaveBeenCalled()
+    registered.delete(page.id)
+    expect(attempt()).toHaveBeenCalledTimes(2)
+    composed.dispose()
+  })
+  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (architecture/80)', async () => {
     const { shell, send } = fakeShell()
     const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -51,7 +75,7 @@ describe('compose: Protokoll und Rechte', () => {
     composed.dispose()
   })
 
-  it('schreibt eine Zeile „start“ mit den Abschnitten, sobald die Oberfläche bedienbar ist (technik/151)', async () => {
+  it('schreibt eine Zeile „start“ mit den Abschnitten, sobald die Oberfläche bedienbar ist (performance/03)', async () => {
     const { shell, send } = fakeShell()
     let at = 5_000
     const startClock = { origin: 5_000, now: () => (at += 40) }
@@ -91,6 +115,10 @@ describe('compose: Protokoll und Rechte', () => {
     started.pages = [{ id: 1 } satisfies Pick<Page, 'id'>]
     emit('activate')
     expect(started.order).toEqual(['fenster.start'])
+    // Nur verborgene Fenster: Das Dock zeigt das zuletzt benutzte wieder (ADR 0025, app-rahmen/79).
+    started.visible = false
+    emit('activate')
+    expect(started.order).toEqual(['fenster.start', 'fenster.nachVorn'])
     // Unter Linux endet die App mit dem letzten Fenster, über den Ablauf zum Beenden.
     emit('window-all-closed')
     expect(spy.quit).toHaveBeenCalledOnce()
@@ -98,7 +126,7 @@ describe('compose: Protokoll und Rechte', () => {
   })
 })
 
-describe('zwei Aufrufe von compose (technik/170)', () => {
+describe('zwei Aufrufe von compose (architecture/94)', () => {
   it('teilen keinen Zustand: Eine offene Rückfrage der einen Instanz sieht die andere nicht', async () => {
     const first = fakeShell()
     const second = fakeShell()
@@ -135,7 +163,7 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     two.dispose()
   })
 
-  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche, Branch und Checkout baut jeder Zusammenbau selbst (technik/177)', async () => {
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche, Branch und Checkout baut jeder Zusammenbau selbst (architecture/99)', async () => {
     const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
     const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
       for (const spy of used) spy.mockClear()

@@ -1,13 +1,14 @@
 /**
- * Port `WindowHost` mit `BrowserWindow` von Electron (technik/169). Jedes Fenster
+ * Port `WindowHost` mit `BrowserWindow` von Electron (architecture/93). Jedes Fenster
  * bekommt hier seinen Rahmen und seine Seite; was die App mit ihren Fenstern tut,
  * entscheidet `windows/windows.ts`. Den Schutz vor Navigation und neuen Fenstern
- * bekommt jede Seite an einer Stelle (`page/page-guards.ts`, technik/182).
+ * bekommt jede Seite an einer Stelle (`page/page-guards.ts`, security/07).
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, net, protocol, type BaseWindow } from 'electron'
 import { LANGUAGE_ARGUMENT } from '../../../shared/i18n'
+import { readEnv } from '../../../shared/env-catalog'
 import type { AppWindow, WindowHost } from '../../ports/app-windows'
 import type { PlatformId } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
@@ -26,7 +27,7 @@ import { changeZoom, fitTitleBarOverlay, frameOptions } from './title-bar'
 const APP_ROOT = join(import.meta.dirname, '../renderer')
 
 /**
- * Liefert die Dateien der Oberfläche über `app://` aus (technik/181), mit der CSP
+ * Liefert die Dateien der Oberfläche über `app://` aus (security/06), mit der CSP
  * als Kopfzeile. Was nicht im Ordner der Oberfläche liegt, gibt es nicht (404).
  */
 async function serveAppFile(request: Request): Promise<Response> {
@@ -58,6 +59,10 @@ export function pageOfWindow(window: BaseWindow | null | undefined): Page | null
   return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.id === window.id)?.webContents ?? null
 }
 
+/** Nur im E2E-Bau: Fenster im Hintergrund öffnen, ohne unter macOS den Fokus des Nutzers zu nehmen. */
+const backgroundForTest = (): boolean =>
+  import.meta.env.MINIMAP_E2E_SEAMS === 'on' && readEnv(process.env).values.MINIMAP_E2E_BACKGROUND
+
 /** Je `BrowserWindow` ein Objekt des Ports, damit dasselbe Fenster dasselbe Objekt bleibt. */
 const wrapped = new WeakMap<BrowserWindow, AppWindow>()
 
@@ -79,10 +84,22 @@ function wrap(window: BrowserWindow): AppWindow {
     setTitle: (title) => window.setTitle(title),
     bringToFront() {
       if (window.isMinimized()) window.restore()
+      if (backgroundForTest()) {
+        window.showInactive()
+        return
+      }
       window.show()
       window.focus()
     },
     close: () => window.close(),
+    hide() {
+      // Unter macOS bliebe vom Vollbild sonst ein schwarzer Raum: erst verlassen, dann verbergen.
+      if (!window.isFullScreen()) return window.hide()
+      window.once('leave-full-screen', () => window.hide())
+      window.setFullScreen(false)
+    },
+    isVisible: () => window.isVisible(),
+    isMinimized: () => window.isMinimized(),
     setBusy(busy) {
       if (busy) window.setProgressBar(2, { mode: 'indeterminate' })
       else window.setProgressBar(-1)
@@ -124,8 +141,10 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
 
   return {
     open({ title, state, minimum, language, icon }) {
+      const background = backgroundForTest()
       const window = new BrowserWindow({
         title,
+        show: !background,
         // Keine Titelleiste und keine Menüleiste des Systems: Die Titelzeile zeichnet die Seite (ADR 0012).
         ...frameOptions(host),
         ...(icon ? { icon } : {}),
@@ -146,10 +165,15 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
           nodeIntegration: false,
           // Die Rechtschreibprüfung von Chromium unterstreicht Code und Befehle und lädt Wörterbücher nach.
           spellcheck: false,
+          // Verborgen (Tray, minimiert) verarbeitet xterm die Ausgabe weiter und bestätigt sie; gebremst hielte die
+          // Flusskontrolle die PTY an, und ein Agent stünde (app-rahmen/79, terminal/78). Damit bleibt die Seite für
+          // die Page Visibility API sichtbar: Was nur im sichtbaren Fenster laufen soll, fragt `windowShown`.
+          backgroundThrottling: false,
           // So kennt die Seite ihre Sprache schon beim ersten Bild.
           additionalArguments: [`${LANGUAGE_ARGUMENT}${language}`]
         }
       })
+      if (background) window.showInactive()
       // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
       window.on('page-title-updated', (event) => event.preventDefault())
       // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.

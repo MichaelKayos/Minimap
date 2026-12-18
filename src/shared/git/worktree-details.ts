@@ -11,8 +11,11 @@ import type { GitAnswer } from './git-availability'
 /** So viele Commits liest `git log` höchstens; wie viele es insgesamt sind, sagt `rev-list --count`. */
 export const MAX_DETAIL_COMMITS = 100
 
-/** So viele committete Dateien gehen höchstens an die Seite; die Zahl aller kommt mit. */
-export const MAX_DETAIL_FILES = 500
+/**
+ * So viele committete Dateien gehen höchstens an die Seite; die Zahl aller kommt mit.
+ * So viel, dass der Filter der Ansicht (Q54) praktisch jede findet; gezeigt werden sie in Teilen.
+ */
+export const MAX_DETAIL_FILES = 5000
 
 /** Ein Commit des Branches, den die Basis nicht hat. `time` in Millisekunden. */
 export interface BranchCommit {
@@ -57,13 +60,8 @@ export interface UncommittedFile {
 
 /** Was die Ansicht eines Worktrees zeigt. Jeder Teil ist `null`, wenn Git dazu nichts Lesbares sagte oder er nicht gilt. */
 export interface WorktreeDetails {
-  /** Der Commit von `HEAD`; `null` ohne Commit. */
-  head: string | null
-  /** Ein anderer als Minimap sperrt den Worktree (`worktree lock`). */
-  locked: boolean
-  /** Commits des Branches, die der Basis fehlen, und umgekehrt. */
+  /** Commits des Branches, die der Basis fehlen; den Abstand zurück nennt `WorktreeView.behind`. */
   ahead: number | null
-  behind: number | null
   /** Die neuesten Commits des Branches seit der Abzweigung, höchstens `MAX_DETAIL_COMMITS`. */
   commits: BranchCommit[] | null
   /** Die committeten Dateien, höchstens `MAX_DETAIL_FILES`; `fileCount` zählt alle. */
@@ -71,6 +69,22 @@ export interface WorktreeDetails {
   fileCount: number
   uncommitted: UncommittedFile[] | null
 }
+
+/**
+ * Was ein aufgeklappter Commit der Liste zeigt (worktree-management/34): der Rest
+ * der Nachricht ohne die erste Zeile und seine Dateien gegen den ersten Elter,
+ * höchstens `MAX_COMMIT_FILES` (`commit-details.ts`): ohne Filter, und viele bleiben im Speicher; `fileCount` zählt alle.
+ */
+export interface WorktreeCommit {
+  body: string
+  files: CommittedFile[]
+  fileCount: number
+}
+
+/** Warum nicht: `unknown` keine Umgebung, `unlisted` der Commit steht nicht in der Liste, `git` Git sagte nichts Lesbares. */
+export const WORKTREE_COMMIT_REASONS = ['unknown', 'unlisted', 'git'] as const
+
+export type WorktreeCommitReason = (typeof WORKTREE_COMMIT_REASONS)[number]
 
 /** Warum es keine Ansicht gibt: `unknown` kein Worktree der Umgebung, `git` Git sagte nichts Lesbares. */
 export const WORKTREE_DETAILS_REASONS = ['unknown', 'git'] as const

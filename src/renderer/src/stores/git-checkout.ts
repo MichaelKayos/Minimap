@@ -16,7 +16,12 @@ export const useGitCheckoutStore = defineStore('git-checkout', () => {
   /** Beginnt zu beobachten; gibt zurück, was wieder loslässt. */
   function watch(): () => void {
     if (users++ === 0) {
-      stop = api.git.onCheckout((now) => (checkout.value = now))
+      const off = api.git.onCheckout((now) => (checkout.value = now))
+      const installation = api.gitActions.onInstallationChanged(() => api.git.watchCheckout())
+      stop = () => {
+        off()
+        installation()
+      }
       api.git.watchCheckout()
     }
     let released = false

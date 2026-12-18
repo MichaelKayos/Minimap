@@ -1,4 +1,18 @@
-import type { Session } from '../../../shared/session'
+import { runsInBackground, type Session } from '../../../shared/session'
+import { m } from '../composables/use-i18n'
+/**
+ * Ob „Beenden“ geht. `blocked` sagt, warum nicht, obwohl die Session läuft.
+ * `undefined`: Sie ist beendet oder ihr Ort unbekannt.
+ */
+export function stopOption(session: Session): { blocked?: string } | undefined {
+  if (session.kind === 'native') return undefined
+  if (runsInBackground(session.location)) return {}
+  if (session.location !== 'terminal') return undefined
+  // Aus diesen Programmen lässt sich nichts übernehmen.
+  const { hostApp } = session
+  const words = m().environment.stop
+  return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
+}
 
 /**
  * Warum „Beenden“ gesperrt ist, oder `undefined`: der Grund aus `stopOption`,

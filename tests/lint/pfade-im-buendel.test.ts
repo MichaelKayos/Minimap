@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Pfade des Hauptprozesses zur Laufzeit (codebase-quality/70, Schritt 1 – Nachtrag):
+// Pfade des Hauptprozesses zur Laufzeit (architecture/106, Schritt 1 – Nachtrag):
 // Electron Vite bündelt src/main in eine Datei. `import.meta.dirname` ist darum der
 // Ordner des Bündels (`main` in package.json, also out/main), nicht der Ordner der
 // Quelldatei. Wer eine Datei verschiebt, darf solche Pfade nicht mitverschieben.
 
-/** Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (technik/181) und der Preload. */
+/** Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (security/06) und der Preload. */
 const BUILD_FILES = ['out/renderer', 'out/preload/index.cjs']
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { main: string }

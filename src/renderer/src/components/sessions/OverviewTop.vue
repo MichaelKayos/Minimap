@@ -1,18 +1,22 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
- * „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
+ * „Autopilot“, „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
- * Sessions im Terminal. Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
+ * Sessions im Terminal. Das Zahnrad springt zur Gruppe Anbieter der Seite Einstellungen (app-rahmen/76). Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
 import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
+import type { StatusChoice } from '../../sessions/session-identity'
 import { useMessages } from '../../composables/use-i18n'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { miniature, MINIATURE } from '../../frame/layout-memory'
+import { useSessionFilters } from '../../stores/session-filters'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
 import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
+import AutopilotButton from '../autopilot/AutopilotButton.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 import type { SimplePage } from '../../frame/pages'
@@ -21,7 +25,8 @@ defineProps<{
   tableMode: boolean
   counts: { status: SessionStatus; count: number | undefined }[]
   showCounts: boolean
-  statusFilter: SessionStatus | undefined
+  /** Der gewählte Status aus Zählern und Menü „Filtern“ (app-rahmen/74). */
+  statusFilter: readonly StatusChoice[]
 }>()
 const emit = defineEmits<{
   list: [kind: SimplePage]
@@ -31,13 +36,16 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const filters = useSessionFilters()
 const settings = useSettingsStore()
 const view = useViewStore()
 const switcher = useWorkspaceSwitcherStore()
 const t = useMessages()
+const actions = useSidebarActions()
 const heading = useTemplateRef('heading')
 
-const ended = computed(() => store.ended?.length ?? 0)
+/** Die beendeten, die zu Anbieter, Art und Konto passen (app-rahmen/74); das Archiv zählt alle. */
+const ended = computed(() => store.ended?.filter(filters.acceptsIdentity).length ?? 0)
 const archived = computed(() => store.archived?.length ?? 0)
 /** Die gemerkte Anordnung hinter dem Raster; die Miniatur zeigt ihre Felder, das aktive gefüllt. */
 const kept = computed(() => view.parked)
@@ -94,6 +102,8 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
             <AppIcon name="right" />
           </button>
         </div>
+        <!-- Der Autopilot vor „Beendet“, der Zustand als Wort (always-on-agents/08). -->
+        <AutopilotButton />
         <button type="button" class="button" :disabled="!ended" @click="emit('list', 'ended')">
           <AppIcon name="history" /> {{ t.environment.view.ended(ended) }}
         </button>
@@ -112,6 +122,15 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         @toggle="(status) => emit('toggle', status)"
         @show-all="emit('showAll')"
       />
+      <button
+        type="button"
+        class="button quiet preferences"
+        :aria-label="t.sessionDialogs.newSession.native.settings"
+        :title="t.sessionDialogs.newSession.native.preference"
+        @click="actions.settings('providers')"
+      >
+        <AppIcon name="settings" />
+      </button>
       <div class="view-switch segmented" role="group" :aria-label="t.environment.view.sessionsLayout.label">
         <button type="button" :aria-pressed="!tableMode" @click="settings.set('sessionsLayout', 'cards')">
           <AppIcon name="cards" class="small" /> {{ t.environment.view.sessionsLayout.cards }}

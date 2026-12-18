@@ -8,13 +8,13 @@ Features, Spalten und Ticket-Titel stammen aus diesem Repo (Stand 10. Dezember 2
 
 1. **Knopf** im Kopf von „Sessions“ vor „Beendet (n)“. Er hat drei Zustände:
    - „Autopilot aus“
-   - „Autopilot · 1 von 1 läuft · 7 in Ready“, mit einem blauen Punkt nur, wenn etwas läuft
+   - „Autopilot · 1 von 1 läuft · 7 in Ready“; läuft nichts, entfällt „n von m läuft“ („Autopilot · 7 in Ready“, im Untertitel des Dialogs ebenso), mit einem blauen Punkt nur, wenn etwas läuft
    - „Autopilot angehalten“, rot, weil es ein Fehlerzustand ist
 
    Farbe steht nur dort, wo sie Status ist; „an“ selbst ist nicht eingefärbt. Ein Klick öffnet den Dialog, Knopf und Untertitel nutzen dieselbe Formel.
 2. **Dialog, Reiter „Tickets“** (öffnet zuerst; was dich braucht, steht oben):
    - **Hängengeblieben:** zweizeilig. Darunter steht die Ursache als Wort, etwa „Vorbereitung gescheitert“ in Rot, mit Zeit und Worktree. „Ausgabe“ klappt die Ausgabe des gescheiterten Schritts auf. „Erneut starten“ zeigt „Startet …“; danach wandert das Ticket nach „In Arbeit“ oder bekommt eine neue Zeit.
-   - **In Arbeit:** *braucht dich* zuerst, dann *läuft*; ein frisch abgeholtes Ticket trägt „gerade“.
+   - **In Arbeit:** *braucht dich* zuerst, dann *läuft*; Zeiten stehen hier nicht; nur ein Ticket, das vor weniger als 60 s abgeholt wurde, trägt „gerade“ (Q45, Q66).
    - **Als Nächstes aus Ready:** in der Reihenfolge des Wächters (Q9). Die Liste scrollt ab sechs Zeilen.
    - **Blockiert:** zugeklappt.
    - **Letzte Läufe:** nur abgeschlossene Läufe, die oben nicht schon stehen.

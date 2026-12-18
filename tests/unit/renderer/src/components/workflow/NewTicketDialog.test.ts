@@ -192,6 +192,31 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     wrapper.unmount()
   })
 
+  it('merkt beim Abbrechen eines Bugs nichts', async () => {
+    const { wrapper, api } = mountDialog({ bug: true, choice: { bug: true } })
+    await startBox(wrapper).setValue(false)
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().startsWith('Abbrechen'))!
+      .trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(api.settings.set).not.toHaveBeenCalled()
+    expect(useWorkflowDialogsStore().sessionDefault('bug')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('Esc in der Auswahl der Vorlage führt zurück in „Neues Ticket“, der Titel bleibt (session-templates/05)', async () => {
+    const { wrapper } = mountDialog({ config: { ticketSession: true } })
+    await titleInput(wrapper).setValue('Direkt')
+    await wrapper.get('button.arrow').trigger('click')
+    await wrapper.get('dialog.template-picker').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('dialog.template-picker').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.get('h1').text()).toBe('Neues Ticket')
+    expect((titleInput(wrapper).element as HTMLInputElement).value).toBe('Direkt')
+    wrapper.unmount()
+  })
+
   it('merkt die Wahl eines Bugs getrennt', async () => {
     const { wrapper, api } = mountDialog({ bug: true, choice: { bug: true } })
     await titleInput(wrapper).setValue('Bug ohne Session')

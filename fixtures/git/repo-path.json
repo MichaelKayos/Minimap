@@ -1,0 +1,25 @@
+{
+  "comment": "Pfade für schreibende Git-Befehle (`isSafeRepoPath`) und Git-Ordner von Worktrees (`isWorktreeGitDir`, I12).",
+  "paths": [
+    { "path": "src/a.ts", "expected": true },
+    { "path": "a b/ü.md", "expected": true },
+    { "path": "-rf", "expected": true },
+    { "path": ":(glob)*", "expected": true },
+    { "path": "", "expected": false },
+    { "path": ".", "expected": false },
+    { "path": "a/../b", "expected": false },
+    { "path": "../a", "expected": false },
+    { "path": "/etc/hosts", "expected": false },
+    { "path": "C:/x", "expected": false },
+    { "path": "a\\b", "expected": false },
+    { "path": "a//b", "expected": false },
+    { "path": "a/", "expected": false },
+    { "path": "a\nb", "expected": false }
+  ],
+  "gitDirs": [
+    { "gitDir": "/repo/.git", "expected": false },
+    { "gitDir": "/repo/.git/worktrees/feature-a", "expected": true },
+    { "gitDir": "C:\\repo\\.git\\worktrees\\x", "expected": true },
+    { "gitDir": "/repo/.git/modules/sub", "expected": false }
+  ]
+}

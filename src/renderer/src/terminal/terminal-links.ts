@@ -24,6 +24,28 @@ export function linkKindOf(uri: string): 'web' | 'file' | 'other' {
   return /^file:/i.test(uri) ? 'file' : 'other'
 }
 
+/**
+ * Was ein Klick auf einen Link des Programms (OSC 8) tut: Eine Datei öffnet in der App
+ * (`file`); ein Web-Link, dessen Text sein Ziel nennt, öffnet im Browser (`open`), nennt der
+ * Text ein anderes, fragt die App mit der vollen Adresse (`ask`, A2); jede andere Adresse,
+ * etwa `mailto:`, tut nichts. Den Text liest es nur für Web-Links.
+ */
+export function linkActivation(
+  uri: string,
+  text: () => string
+): { kind: 'file' } | { kind: 'open' } | { kind: 'ask'; text: string } | { kind: 'none' } {
+  const kind = linkKindOf(uri)
+  if (kind === 'file') return { kind: 'file' }
+  if (kind !== 'web') return { kind: 'none' }
+  const shown = text()
+  return linkNamesTarget(shown, uri) ? { kind: 'open' } : { kind: 'ask', text: shown }
+}
+
+/** Das Ziel an der Maus: nur Web-Links nennen es; ein Dateilink und jede andere Adresse zeigen keinen Tooltip. */
+export function linkTipAt(uri: string, x: number, y: number): { uri: string; x: number; y: number } | undefined {
+  return linkKindOf(uri) === 'web' ? { uri, x, y } : undefined
+}
+
 /** Das, was ein Bereich im Puffer zeigt. Spalten und Zeilen zählen ab 1, das Ende gehört dazu. */
 interface TextRange {
   start: { x: number; y: number }

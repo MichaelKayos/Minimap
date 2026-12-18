@@ -1,5 +1,6 @@
 import type { StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
-import type { LayoutPreset } from '../../../shared/contract/workspace-library'
+import type { LayoutPreset, SavedView, WorkspaceDraft } from '../../../shared/contract/workspace-library'
+import type { Messages } from '../../../shared/i18n'
 import { fromStored } from './layout-memory'
 import { panes, type Layout } from './layout'
 
@@ -10,6 +11,14 @@ export interface WorkspacePickerEntry {
   layout?: Layout | undefined
   preset?: LayoutPreset | undefined
   manage?: 'view' | 'preset' | undefined
+}
+
+/** Eine gespeicherte Ansicht oder Vorlage, wie ihr Menü sie bearbeitet. */
+export type WorkspaceMenuEntry = { id: string; name: string; kind: 'preset' | 'view' }
+
+/** Nur eine gespeicherte Ansicht oder Vorlage hat ein Menü (infrastructure/27, aus `use-workspace-row-menu.ts`). */
+export function rowMenuEntry(row: WorkspacePickerEntry): WorkspaceMenuEntry | undefined {
+  return row.id && row.manage ? { id: row.id, name: row.name, kind: row.manage } : undefined
 }
 
 export interface WorkspacePickerGroup {
@@ -27,6 +36,65 @@ const split = (direction: 'row' | 'column', children: StoredNode[], shares = [50
 })
 
 const shape = (root: StoredNode): StoredLayout => ({ root, active: 0, durable: true })
+
+/** Woraus die Auswahl der Workspaces ihre Gruppen baut. */
+export interface PickerSources {
+  titles: Pick<Messages['workspace'], 'current' | 'currentGroup' | 'drafts' | 'views' | 'presets'>
+  /** Die behaltene Anordnung, solange ein gespeicherter Workspace offen ist. */
+  remembered: StoredLayout | null
+  /** Die Anordnung im Hauptbereich. */
+  arrangement: Layout | undefined
+  activeId: string | null
+  draft: WorkspaceDraft | null
+  views: readonly SavedView[]
+  presets: readonly LayoutPreset[]
+  query: string
+  locale: string
+}
+
+/**
+ * Die Gruppen der Auswahl: die Arbeitsanordnung, eine ungespeicherte Ansicht, gespeicherte
+ * Ansichten und Vorlagen, gefiltert nach dem Suchtext; leere Gruppen fehlen. Mit einem offenen
+ * Workspace zeigt „Aktuelle Anordnung“ die behaltene, sonst die im Hauptbereich.
+ */
+export function pickerGroups(sources: PickerSources): WorkspacePickerGroup[] {
+  const cached = sources.remembered ? layoutPreview(sources.remembered) : undefined
+  const working: WorkspacePickerEntry = {
+    key: 'current',
+    id: null,
+    name: sources.titles.current,
+    layout: sources.activeId ? cached : sources.arrangement
+  }
+  const { draft } = sources
+  const drafts: WorkspacePickerEntry[] = draft ? [{ ...draft, key: draft.id, layout: layoutPreview(draft.layout) }] : []
+  const views = sources.views.map((entry): WorkspacePickerEntry => ({
+    ...entry,
+    key: entry.id,
+    manage: 'view',
+    layout: layoutPreview(entry.layout)
+  }))
+  const presets = sources.presets.map((entry): WorkspacePickerEntry => ({
+    ...entry,
+    key: entry.id,
+    manage: 'preset',
+    preset: entry,
+    layout: layoutPreview(entry.layout)
+  }))
+  const phrase = sources.query.trim().toLocaleLowerCase(sources.locale)
+  const base = [
+    { key: 'currentGroup', rows: [working] },
+    { key: 'drafts', rows: drafts },
+    { key: 'views', rows: views },
+    { key: 'presets', rows: presets }
+  ] as const
+  return base
+    .map(({ key, rows }) => ({
+      title: sources.titles[key],
+      key,
+      rows: rows.filter((row) => row.name.toLocaleLowerCase(sources.locale).includes(phrase))
+    }))
+    .filter(({ rows }) => rows.length)
+}
 
 /** Die Formen der Neuanlage aus dem Clickdummy. */
 export const workspaceShapes = [

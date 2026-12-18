@@ -16,21 +16,18 @@ type PlatformId = HostInfo['id']
  */
 export interface WorktreeMenuState {
   host: PlatformId
-  /** Der Ordner fehlt: Öffnen gesperrt, statt „Aufräumen“ „Eintrag entfernen …“. */
+  /** Der Ordner fehlt: Öffnen fehlt, statt „Aufräumen“ „Eintrag entfernen …“. */
   missing: boolean
   merged: boolean
   /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
   cleanable: boolean
-  /**
-   * Zusammengeführt, aber der Hauptordner steht nicht auf der Basis: statt „Aufräumen“ „Worktree entfernen …“
-   * (worktree-management/18, Q39). Ist ein Eintrag gesperrt, sagt das Wort dahinter warum (`heldLabels` in der Oberfläche).
-   */
-  mergedElsewhere?: boolean | undefined
+  /** Ginge, aber eine Session, ein Terminal oder eine fremde Sperre hält ihn: „Aufräumen“ steht gesperrt, mit dem Wort dahinter (`heldLabels` in der Oberfläche). */
+  cleanUpHeld?: boolean
   /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
   removable: boolean
   /** „Sauber“ oder „n Commits voraus“ ohne laufende Session: „Worktree entfernen …“ (worktree-management/17, `removeOffered`). */
   folderRemovable?: boolean
-  /** Ginge, aber eine Session oder ein Terminal hält ihn: „Worktree entfernen …“ steht gesperrt, mit dem Wort dahinter. */
+  /** Ginge, aber eine Session, ein Terminal oder eine fremde Sperre hält ihn: „Worktree entfernen …“ steht gesperrt, mit dem Wort dahinter. */
   removeHeld?: boolean
   /** „nicht vorbereitet“ (worktree-management/20): „Vorbereiten“ steht da. */
   unprepared?: boolean
@@ -41,18 +38,22 @@ export interface WorktreeMenuState {
 
 const present = (s: Pick<WorktreeMenuState, 'missing'>): boolean => !s.missing
 
-/** Es gibt etwas zusammenzuführen: Der Ordner ist da und nicht schon zusammengeführt. Menü ⋯ und Kopf der Ansicht. */
-export const mergeable = (s: Pick<WorktreeMenuState, 'missing' | 'merged'>): boolean => present(s) && !s.merged
+/** Es gibt etwas zusammenzuführen: Der Ordner ist da und nicht schon zusammengeführt. */
+const mergeable = (s: Pick<WorktreeMenuState, 'missing' | 'merged'>): boolean => present(s) && !s.merged
 
+/**
+ * Nie stumm gesperrt (worktree-management/33): Was zum Zustand nicht passt, fehlt. Gesperrt steht
+ * nur da, was gerade etwas hält, mit dem Wort dahinter.
+ */
 export const worktreeMenuCommands = {
   'worktree-open-folder': {
     title: (m, s) => m.sidebar.worktreeList.menu.openFolder[s.host],
-    enabled: present,
+    visible: present,
     section: 'open'
   },
   'worktree-open-terminal': {
     title: (m) => m.sidebar.worktreeList.menu.openTerminal,
-    enabled: (s) => present(s) && s.offers.shell,
+    visible: (s) => present(s) && s.offers.shell,
     section: 'open'
   },
   'worktree-prepare': {
@@ -64,19 +65,19 @@ export const worktreeMenuCommands = {
   'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, section: 'copy' },
   'worktree-merge': {
     title: (m) => m.sidebar.worktreeList.menu.merge,
-    enabled: (s) => mergeable(s) && s.offers.merge,
+    visible: (s) => mergeable(s) && s.offers.merge,
     section: 'merge'
   },
   'worktree-clean-up': {
     title: (m) => m.sidebar.worktreeList.menu.cleanUp,
-    visible: (s) => present(s) && !s.mergedElsewhere,
-    enabled: (s) => s.cleanable && s.offers.cleanUp,
+    visible: (s) => present(s) && s.offers.cleanUp && (s.cleanable || s.cleanUpHeld === true),
+    enabled: (s) => s.cleanable,
     section: 'merge',
     danger: true
   },
   'worktree-remove': {
     title: (m) => m.sidebar.worktreeList.menu.removeWorktree,
-    // Nie stumm gesperrt: bei offenen Änderungen, ohne Branch oder ohne lesbaren Zustand gar nicht.
+    // Bei offenen Änderungen, ohne Branch oder ohne lesbaren Zustand gar nicht.
     visible: (s) => present(s) && (s.folderRemovable === true || s.removeHeld === true),
     enabled: (s) => s.folderRemovable === true,
     section: 'merge',
@@ -84,11 +85,17 @@ export const worktreeMenuCommands = {
   },
   'worktree-remove-entry': {
     title: (m) => m.sidebar.worktreeList.menu.removeEntry,
-    visible: (s) => s.missing && s.removable,
-    enabled: (s) => s.offers.removeEntry,
+    visible: (s) => s.missing && s.removable && s.offers.removeEntry,
     section: 'merge',
     danger: true
   }
+} as const satisfies Group<string, WorktreeMenuState>
+
+/** Die Werkzeuge des Hauptordners (worktree-management/31): Er hat keinen Schritt und ist nie aufzuräumen. */
+export const mainFolderCommands = {
+  'worktree-open-folder': worktreeMenuCommands['worktree-open-folder'],
+  'worktree-open-terminal': worktreeMenuCommands['worktree-open-terminal'],
+  'worktree-copy-path': worktreeMenuCommands['worktree-copy-path']
 } as const satisfies Group<string, WorktreeMenuState>
 
 export type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands

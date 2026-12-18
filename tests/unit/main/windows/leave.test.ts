@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { app as appContract } from '@src/shared/contract/app'
@@ -20,7 +21,7 @@ function createFakeWebContents(): ReturnType<typeof createContents> {
 
 /** Der Dialog des Systems, je Fall neu: Er fragt, wenn die Seite nicht antwortet. */
 let host = fakeSystemHost()
-/** Je Fall neu: Die offenen Fragen gehören zum Objekt des Zusammenbaus (technik/170). */
+/** Je Fall neu: Die offenen Fragen gehören zum Objekt des Zusammenbaus (architecture/94). */
 let { askToLeave, answerLeave } = createLeave()
 beforeEach(() => {
   host = fakeSystemHost()
@@ -153,3 +154,101 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
     }
   })
 })
+
+it('verwirft nur die bestätigte Revision beim tatsächlichen Schließen des Fensters', async () => {
+  const discard = vi.fn()
+  const leave = createLeave(discard)
+  const contents = createFakeWebContents()
+  const page = asContents(contents)
+  const drafts = [{ path: 'Plan.md', revision: 'eins' }]
+  const answer = leave.askToLeave(page, host.dialog, scopes.scopeOf)
+  leave.answerLeave(requestId(contents), true, page, drafts)
+  expect(await answer).toBe(true)
+  expect(discard).not.toHaveBeenCalled()
+  leave.closed(page.id, absolutePath('/projekt'))
+  expect(discard).toHaveBeenCalledWith('/projekt', drafts[0])
+})
+
+it('übernimmt nach einem Abbruch keine Löschung in die nächste Rückfrage', async () => {
+  const discard = vi.fn()
+  const leave = createLeave(discard)
+  const contents = createFakeWebContents()
+  const page = asContents(contents)
+  const answer = leave.askToLeave(page, host.dialog, scopes.scopeOf)
+  leave.answerLeave(requestId(contents), true, page, [{ path: 'Plan.md', revision: 'eins' }])
+  expect(await answer).toBe(true)
+  const again = leave.askToLeave(page, host.dialog, scopes.scopeOf)
+  leave.answerLeave(requestId(contents), true, page)
+  expect(await again).toBe(true)
+  leave.closed(page.id, absolutePath('/projekt'))
+  expect(discard).not.toHaveBeenCalled()
+})
+
+it('widerruft die Freigabe nur für die bestehende Rückfrage im selben Fenster', async () => {
+  const leave = createLeave()
+  const contents = createFakeWebContents()
+  const page = asContents(contents)
+  const first = leave.askToLeave(page, host.dialog, scopes.scopeOf)
+  const old = requestId(contents)
+  leave.answerLeave(old, true, page)
+  expect(await first).toBe(true)
+  const transition = Symbol()
+  const second = leave.askToLeave(page, host.dialog, scopes.scopeOf, transition)
+  const id = requestId(contents)
+  leave.answerLeave(id, true, page)
+  expect(await second).toBe(true)
+  leave.answerLeave(id, false, asContents(createFakeWebContents()))
+  leave.answerLeave(old, false, page)
+  expect(leave.stillAllowed(page, transition)).toBe(true)
+  leave.answerLeave(id, false, page)
+  expect(leave.stillAllowed(page, transition)).toBe(false)
+})
+
+it('übergeht eine laufende Studio-Rückfrage auch nach der Frist nicht', async () => {
+  vi.useFakeTimers()
+  try {
+    const leave = createLeave()
+    const contents = createFakeWebContents()
+    const page = asContents(contents)
+    const answer = leave.askToLeave(page, host.dialog, scopes.scopeOf)
+    const id = requestId(contents)
+    leave.checkingLeave(id, page)
+    await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS * 2)
+    expect(host.dialog.message).not.toHaveBeenCalled()
+    leave.answerLeave(id, false, page)
+    expect(await answer).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['App', 'Fenster'])(
+  'eine zweite Frage erneuert die widerrufene Zustimmung zum Schließen von %s nicht',
+  async (first) => {
+    const leave = createLeave()
+    const a = createFakeWebContents()
+    const b = createFakeWebContents()
+    const page = asContents(a)
+    const other = asContents(b)
+    const quit = Symbol('App')
+    const close = Symbol('Fenster')
+    const original = first === 'App' ? quit : close
+    const next = first === 'App' ? close : quit
+    const initial = leave.askToLeave(page, host.dialog, scopes.scopeOf, original)
+    const old = requestId(a)
+    leave.answerLeave(old, true, page)
+    expect(await initial).toBe(true)
+    const waiting = leave.askToLeave(other, host.dialog, scopes.scopeOf, quit)
+    leave.answerLeave(old, false, page)
+    const again = leave.askToLeave(page, host.dialog, scopes.scopeOf, next)
+    leave.answerLeave(requestId(b), true, other)
+    expect(await waiting).toBe(true)
+    expect(leave.stillAllowed(page, original)).toBe(false)
+    expect(leave.stillAllowed(page, next)).toBe(false)
+    leave.answerLeave(requestId(a), true, page)
+    expect(await again).toBe(true)
+    expect(leave.stillAllowed(page, original)).toBe(false)
+    expect(leave.stillAllowed(page, next)).toBe(true)
+    expect(leave.stillAllowed(other, quit)).toBe(true)
+  }
+)

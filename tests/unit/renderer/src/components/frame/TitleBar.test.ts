@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Environment } from '@src/shared/environment'
-import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { targets } from '@src/shared/provider-settings'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
 import type { View } from '@src/renderer/src/frame/view-history'
@@ -11,6 +13,7 @@ import TitleBar from '@src/renderer/src/components/frame/TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
 
+afterAll(() => vi.dynamicImportSettled())
 let unmount: (() => void) | undefined
 afterEach(() => {
   unmount?.()
@@ -36,6 +39,18 @@ const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit): void => {
 }
 
 describe('TitleBar (app-rahmen/28)', () => {
+  it('öffnet ohne geladene Umgebung auch bei belegtem Kürzel keinen Session-Dialog', () => {
+    mountBar()
+    useSettingsStore().set('providerActions', { 'provider-second': targets.chat })
+    key('keydown', { key: 'F7', ctrlKey: true })
+    expect(useDialogsStore().open).toBeFalsy()
+  })
+  it('trägt kein Zahnrad für die Anbieter mehr; der Weg dorthin ist die Seite Einstellungen (app-rahmen/76)', () => {
+    const { wrapper } = mountBar({ environment })
+    expect(wrapper.get('[data-ideate-global]').attributes('aria-label')).toBe('Idee ausarbeiten')
+    expect(wrapper.find('button.provider-settings').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Anbieter"]').exists()).toBe(false)
+  })
   it('Startseite, Laden, Hinweis: nur ☰ und Ziehfläche, ohne die Teile einer Umgebung', () => {
     const { wrapper } = mountBar()
     const menu = wrapper.get('button[aria-haspopup="menu"]')

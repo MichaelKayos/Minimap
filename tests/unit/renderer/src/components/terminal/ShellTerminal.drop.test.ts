@@ -10,6 +10,7 @@ import type { HostInfo } from '@src/shared/host'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import ShellTerminal from '@src/renderer/src/components/terminal/ShellTerminal.vue'
 import { xterm } from './xterm.testutil'
+import { openedConnection, openTerminal } from '@tests/fakes/terminal-id'
 
 vi.mock('@xterm/xterm', async () => ({ Terminal: (await import('./xterm.testutil')).FakeTerminal }))
 vi.mock('@xterm/addon-fit', () => ({
@@ -23,12 +24,6 @@ vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
 }))
 
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
-vi.mock('@xterm/addon-webgl', () => ({
-  WebglAddon: class {
-    onContextLoss(): void {}
-    dispose(): void {}
-  }
-}))
 
 beforeEach(() => {
   xterm.instances.length = 0
@@ -128,10 +123,22 @@ describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/61)', () => {
     target.remove()
   })
 
+  it('in der Kachel: ein Ordner aus dem Baum geht als absoluter Pfad, ohne Tastatur (testing/42)', async () => {
+    const { wrapper, target, terminal } = await mountWithTarget(false)
+    expect(dragOn('dragover', target, fromTree('docs', 'folder')).defaultPrevented).toBe(true)
+    dragOn('drop', target, fromTree('docs', 'folder'))
+    expect(terminal.pasted).toEqual(["'/home/ich/Minimap/docs' "])
+    expect(terminal.focused).toBe(false)
+    wrapper.unmount()
+    target.remove()
+  })
+
   it('eine beendete Shell nimmt nichts an', async () => {
     const { wrapper, api, target, terminal } = await mountWithTarget(true)
-    api.emitFor('shell.exit', '1', {
-      shellId: '1',
+    const terminalId = openTerminal(api, openedConnection(api), 1, 'shell')
+    api.emitFor('terminal.exit', terminalId, {
+      terminalId,
+      kind: 'shell',
       exit: { kind: 'exited', code: 2, beforeOutput: false, killed: false }
     })
     expect(dragOn('dragover', target, fromTree('a.md')).defaultPrevented).toBe(false)

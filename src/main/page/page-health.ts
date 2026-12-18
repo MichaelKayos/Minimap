@@ -1,6 +1,6 @@
 /**
  * Eine Oberfläche, die abstürzt, hängt oder nicht lädt, bleibt nicht als leeres
- * oder stummes Fenster stehen (A15, technik/182): Die App protokolliert es und
+ * oder stummes Fenster stehen (A15, security/07): Die App protokolliert es und
  * fragt über dem Fenster, ob sie neu laden soll. Die Sessions laufen im
  * Hauptprozess und in Claude Code weiter; nach dem Neuladen hängen sich die
  * Terminals wieder an.

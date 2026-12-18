@@ -7,7 +7,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { sessionMove } from '../../../shared/workflow/board'
-import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
+import { adoptsConfigPrompts, builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
 import type { Ticket } from '../../../shared/workflow/model'
 import { fillWorktreePlaceholders } from '../../../shared/git/worktree-agent'
 import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../shared/workflow/prompt'
@@ -33,7 +33,7 @@ import { useWorkflowStateStore } from './workflow-state'
 
 /**
  * Eine Anfrage an Vorlagen, die selbst scheiterte: Der Router hat den Fehler
- * protokolliert, die Oberfläche sagt nur, dass es nicht ging (technik/164).
+ * protokolliert, die Oberfläche sagt nur, dass es nicht ging (reliability/09).
  */
 const requestFailed = { kind: 'failed', reason: 'failed', entry: '' } as const
 
@@ -53,8 +53,8 @@ export const useWorkflowTemplatesStore = defineStore('workflow-templates', () =>
    */
   const builtinTemplates = computed<SessionTemplate[]>(() =>
     state.config
-      ? // Sobald es Datei-Vorlagen gibt, sind die alten Prompts der Konfiguration keine Quelle mehr.
-        builtinSet(currentLanguage(), state.config, templates.value.length === 0)
+      ? // Sobald eine Datei-Vorlage einen Einstieg der übernehmenden Vorgaben anbietet, sind die alten Prompts der Konfiguration keine Quelle mehr.
+        builtinSet(currentLanguage(), state.config, adoptsConfigPrompts(templates.value))
       : []
   )
   /** Die Vorlagen, die ein Einstieg anbietet, nach ID. */

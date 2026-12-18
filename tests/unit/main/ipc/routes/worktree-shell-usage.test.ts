@@ -9,7 +9,7 @@ import { createTerminals } from '@src/main/terminal'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { git } from '@src/shared/contract/git'
 import { shell } from '@src/shared/contract/shell'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { fakePage } from '@tests/fakes/page'
 import { fakePtyPort } from '@tests/fakes/pty'
@@ -153,7 +153,7 @@ function world({ startedAtOnce = true } = {}) {
     /** „Im Terminal öffnen“ (worktree-management/22): aus dem Hauptfenster, mit dem Pfad, wie Git ihn nennt. */
     openInWorktree: () => route.call(shell.open, { shellId: 's3', size, worktree: listedFolder }, mainWindow),
     kept: () => route.call(shell.kept, undefined, worktreeWindow),
-    close: () => route.send(shell.close, { shellId: 's1' }, worktreeWindow),
+    close: () => route.send(shell.forget, { shellId: 's1' }, worktreeWindow),
     dispose() {
       scopes.dispose()
       for (const pty of ptys.spawned) pty.exit()

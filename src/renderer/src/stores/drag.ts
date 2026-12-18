@@ -26,7 +26,7 @@ interface PickerFor {
 /**
  * Ziehen an die Randzonen der Felder und den äußeren Rand des Hauptbereichs,
  * und das Popup mit dem Raster, aus dem man Sessions zieht oder wählt. Aus dem
- * Terminals-Store gezogen (technik/136).
+ * Terminals-Store gezogen (user-interface/02).
  */
 export const useDragStore = defineStore('drag', () => {
   const view = useViewStore()
@@ -47,6 +47,8 @@ export const useDragStore = defineStore('drag', () => {
   /** Für welches Feld das Popup offen ist. */
   const pickerFor = ref<PickerFor>()
   const pickerOpen = computed(() => picker.value !== 'closed')
+  /** Die Auswahl einer Session ist offen (nicht beim Ziehen): Alles dahinter ruht. */
+  const pickerBlocks = computed(() => picker.value === 'open')
   const fromSidebar = computed(() => dragging.value === 'from-sidebar')
   const movesResource = computed(() => fromSidebar.value || dragging.value === 'session')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
@@ -288,6 +290,7 @@ export const useDragStore = defineStore('drag', () => {
     picker,
     pickerFor,
     pickerOpen,
+    pickerBlocks,
     zonesShown,
     centerShown,
     fileDragStarted,

@@ -17,7 +17,7 @@ import {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
-import { failure, name, requestId, revision, sessionId } from './values'
+import { backgroundSessionId, failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(sessionMenuCommandIds)
 
@@ -34,40 +34,58 @@ const menuEntries = schemaOf<SessionMenuEntry[]>()(
   )
 )
 
+const uuid = v.pipe(v.string(), v.uuid())
 const status = v.picklist(sessionStatuses)
 
 const session = schemaOf<Session>()(
-  v.object({
-    id: sessionId,
-    cwd: v.string(),
-    worktree: v.optional(v.string()),
-    worktreeRemoved: v.optional(v.literal(true)),
-    lastActivity: v.number(),
-    archived: v.boolean(),
-    status: v.optional(status),
-    location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
-    origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
-    hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
-    waitingFor: v.optional(v.string()),
-    replaces: v.optional(v.array(sessionId)),
-    startedFrom: v.optional(sessionId),
-    title: v.optional(v.string()),
-    model: v.optional(v.string()),
-    lastMessage: v.optional(v.string()),
-    recentMessages: v.optional(v.array(v.string())),
-    subagents: v.optional(
-      v.array(
-        v.object({
-          id: v.string(),
-          name: v.string(),
-          status: v.picklist(['running', 'finished', 'unknown'])
-        })
+  v.pipe(
+    v.object({
+      kind: v.optional(v.picklist(['terminal', 'native'])),
+      providerId: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
+      accountNumber: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
+      hasNativeDraft: v.optional(v.boolean()),
+      historyUnsaved: v.optional(v.boolean()),
+      id: sessionId,
+      cwd: v.string(),
+      worktree: v.optional(v.string()),
+      worktreeRemoved: v.optional(v.literal(true)),
+      lastActivity: v.number(),
+      archived: v.boolean(),
+      status: v.optional(status),
+      location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
+      origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
+      automatic: v.optional(v.literal(true)),
+      hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
+      waitingFor: v.optional(v.string()),
+      replaces: v.optional(v.array(sessionId)),
+      startedFrom: v.optional(sessionId),
+      title: v.optional(v.string()),
+      model: v.optional(v.string()),
+      lastMessage: v.optional(v.string()),
+      recentMessages: v.optional(v.array(v.string())),
+      lastTurnInterrupted: v.optional(v.literal(true)),
+      subagents: v.optional(
+        v.array(
+          v.object({
+            id: v.string(),
+            name: v.string(),
+            status: v.picklist(['running', 'finished', 'unknown'])
+          })
+        )
       )
-    )
-  })
+    }),
+    v.check((item) => item.kind !== 'native' || v.is(uuid, item.id))
+  )
 )
 
-const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
+export const sessionList = schemaOf<SessionList>()(
+  v.object({
+    revision,
+    sessions: v.array(session),
+    unavailable: v.optional(v.literal(true)),
+    deleted: v.optional(v.array(sessionId))
+  })
+)
 
 export const sessionHistorySchema = schemaOf<HistoryEntry[]>()(
   v.array(
@@ -143,7 +161,7 @@ export const sessions = {
    * Fenster sie danach an. Läuft sie schon im Hintergrund, ist das Ergebnis
    * ebenfalls `resumed`.
    */
-  resume: request('sessions.resume', { in: sessionId, out: resumeResult }),
+  resume: request('sessions.resume', { in: backgroundSessionId, out: resumeResult }),
   /**
    * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
    * fragt die App vorher nach. Scheitert es, meldet sie das selbst; der Grund

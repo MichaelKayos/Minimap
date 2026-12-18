@@ -24,6 +24,11 @@ export const dialogs = {
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
   },
   quit: {
+    nativeClosing: (count: number) =>
+      count === 1 ? '1 Agenten-Auftrag wird unterbrochen.' : count + ' Agenten-Aufträge werden unterbrochen.',
+    keepTerminals: 'Terminal-Sessions weiterlaufen lassen',
+    nativeDetail:
+      'Nur Terminal-Sessions können im Hintergrund weiterlaufen. Die Verläufe der Agenten-Sessions bleiben gespeichert.',
     inboxClosing: (count: number) =>
       count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
     inboxQuit: (count: number) =>
@@ -81,6 +86,7 @@ export const dialogs = {
     terminalHere: 'Terminal hier öffnen',
     /** Steht die Datei schon in einem Feld, macht dieser Eintrag es aktiv; die beiden „daneben“-Einträge sind dann aus (app-rahmen/39). */
     activatePane: 'Feld aktivieren',
+    reload: 'Neu laden',
     openBeside: 'Rechts daneben öffnen',
     openBelow: 'Darunter öffnen',
     openDefault: 'Im Standardprogramm öffnen',

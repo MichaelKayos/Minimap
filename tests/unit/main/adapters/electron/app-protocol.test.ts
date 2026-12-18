@@ -22,7 +22,7 @@ const directives = (policy: string) =>
 const DEV_ONLY_DIFFERENCES: Record<string, string> = {}
 const fileOf = (url: string) => appFileOf(url, root, 'posix')
 
-describe('Schema app:// der Oberfläche (technik/181)', () => {
+describe('Schema app:// der Oberfläche (security/06)', () => {
   it('liefert Dateien aus dem Ordner der Oberfläche', () => {
     expect(fileOf('app://minimap/index.html')).toBe(posix.join(root, 'index.html'))
     expect(fileOf('app://minimap/assets/index-abc.js?v=1#x')).toBe(posix.join(root, 'assets/index-abc.js'))

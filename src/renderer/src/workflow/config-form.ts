@@ -2,6 +2,7 @@
  * Regeln der Feature-Übersicht und von „Workflow konfigurieren“, ohne Vue:
  * warum eine Spalte bleiben muss, ob ein Entwurf geändert ist und Hinweistexte mit `Code`.
  */
+import type { Messages } from '../../../shared/i18n'
 import type { WorkflowConfig } from '../../../shared/workflow/model'
 
 /** Warum eine Spalte nicht entfernt werden kann, oder `undefined`: Sie kann weg. */
@@ -49,6 +50,15 @@ export function footerNote(
   if (failure) return { text: failure, error: true }
   if (blocker) return { text: blocker, error: false }
   return undefined
+}
+
+/** Der Satz zum Grund, der das Speichern aufhält (`saveBlocker`); ohne Grund keiner (infrastructure/27). */
+export function blockerNote(
+  reason: 'root' | 'title' | undefined,
+  texts: Pick<Messages['workflow']['config'], 'blockedRoot' | 'blockedTitle'>
+): string | undefined {
+  if (reason === 'root') return texts.blockedRoot
+  return reason === 'title' ? texts.blockedTitle : undefined
 }
 
 /** Die erste nicht leere Zeile einer Vorlage, für die eingeklappte Ansicht. */

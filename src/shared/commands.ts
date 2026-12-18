@@ -1,5 +1,5 @@
 /**
- * Befehls-Register (technik/140, Review 5.2 O6): Kennung, Titel, Kürzel je System,
+ * Befehls-Register (user-interface/05, Review 5.2 O6): Kennung, Titel, Kürzel je System,
  * `visible`/`enabled` über einen kleinen Zustand. Was ein Befehl tut, steht in
  * einer Tabelle von Handlern je Gruppe bei dem, der ihn ausführt; Menü und Taste
  * rufen sie über `execute` (app-rahmen/49). App-Menü und Explorer-Menü: eigene Module.
@@ -17,12 +17,15 @@ import type { Messages } from './i18n'
 import type { Command, Group } from './command-types'
 import { paneMenuCommands } from './pane-menu-commands'
 import type { WorktreeMenuCommandId } from './worktree-menu-commands'
+import type { GitCommitMenuCommandId } from './git-commit-commands'
+import type { RibbonMenuCommandId } from './ribbon-menu-commands'
+import type { StudioAddCommandId, StudioMenuCommandId } from './studio-menu-commands'
 
 export type { Command, Group } from './command-types'
 export { paneMenuCommands } from './pane-menu-commands'
 // Das Menü ⋯ eines Worktrees steht in einer eigenen Datei (worktree-management/20, sonst zu viele Zeilen).
 export {
-  mergeable,
+  mainFolderCommands,
   worktreeMenuCommands,
   type WorktreeMenuCommandId,
   type WorktreeMenuState
@@ -54,6 +57,7 @@ export function commandForKey<Id extends string>(
 
 /** Was das Menü einer Session über sie weiß. */
 export interface SessionMenuState {
+  native?: boolean
   /** Kachel (nativ) oder Baum. */
   place: 'tile' | 'tree'
   /** Ort bekannt oder Terminal offen. */
@@ -110,13 +114,13 @@ export const sessionMenuCommands = {
   },
   'session-stop': {
     title: (m, s) => (inTree(s) ? m.sidebar.menu.endSession : m.sidebar.menu.stop),
-    visible: (s) => !s.ended && (inTree(s) || !!s.stop),
+    visible: (s) => !s.native && !s.ended && (inTree(s) || !!s.stop),
     enabled: (s) => !!s.stop && !s.stop.blocked && !s.stopping,
     reason: (_m, s) => s.stop?.blocked,
     section: 'stop',
     danger: true
   },
-  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'stop' }
+  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: (s) => inTree(s) && !s.native, section: 'stop' }
 } as const satisfies Group<string, SessionMenuState>
 
 export type SessionMenuCommandId = keyof typeof sessionMenuCommands
@@ -138,7 +142,7 @@ export interface TreeHeadingState {
 export const treeHeadingCommands = {
   'tree-archive-all': {
     title: (m, s) => m.sidebar.menu.archiveAll(s.count),
-    visible: (s) => s.kind === 'fold',
+    visible: (s) => s.kind === 'fold' && s.count > 0,
     enabled: (s) => !s.archiving
   },
   'ticket-open': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => s.kind === 'ticket' },
@@ -288,15 +292,30 @@ type WorkspaceMenuCommandId = keyof typeof workspaceMenuCommands
  * eine Taste des Fensters für sich nehmen (Strg+F auf Board, Feature Backlog und Inbox).
  */
 export const uiCommands = {
+  'provider-first': { title: (m) => m.providerSettings.quickSlots.first, keys: 'Mod+F6', scope: 'window' },
+  'provider-second': { title: (m) => m.providerSettings.quickSlots.second, keys: 'Mod+F7', scope: 'window' },
+  'provider-third': { title: (m) => m.providerSettings.quickSlots.third, keys: 'Mod+F8', scope: 'window' },
   // Die Suche (suche/02, Q13, Q20): auch auf der Startseite und vor dem Terminal; Strg+K der Shell geht dafür verloren.
   'app-search': { title: (m) => m.search.open, keys: 'Mod+K', scope: 'window' },
+  'link-open': { title: (m) => m.files.markdown.openHere },
+  'link-beside': { title: (m) => m.files.markdown.openBeside },
+  'link-background': { title: (m) => m.files.markdown.openBackground },
   'workspace-switcher': { title: (m) => m.workspace.switch, keys: 'Mod+Shift+L', scope: 'window' },
+  // Die Übersicht der Tastenkürzel (hotkeys-anzeigen/04), auch auf der Startseite; nicht beim Tippen in einem
+  // Feld, Editor oder Terminal (`questionMarkOpens`). Das Kürzel mit Zusatztaste steht im App-Menü (`key-overview`).
+  'key-overview-question-mark': { title: (m) => m.keyOverview.title, keys: '?', scope: 'window' },
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
   'board-new-ticket': { title: (m) => m.workflow.board.newTicket, keys: 'N', scope: 'board' },
   'board-filter': { title: (m) => m.workflow.board.search, keys: '/', scope: 'board' },
   'ticket-status': { title: (m) => m.workflow.statusMenu.label },
   // Die Suche mit „Sessions“ (suche/07, Q13); auf Board, Feature Backlog und Inbox der Filter der Seite.
   'sessions-search': { title: (m) => m.search.openSessions, keys: 'Mod+F', scope: 'window' },
+  'document-selection-close': { title: (m) => m.selectionActions.close, keys: 'Escape', scope: 'selection-actions' },
+  'document-selection': { title: (m) => m.selectionActions.title, keys: 'Alt+F10', scope: 'markdown' },
+  'document-find': { title: (m) => m.documentFind.title, keys: 'Mod+F', scope: 'markdown' },
+  'document-edit': { title: (m) => m.files.markdown.editBlock, keys: 'Mod+Shift+P', scope: 'window' },
+  'document-focus': { title: (m) => m.files.preview.focusMode, keys: 'Mod+Shift+Y', scope: 'window' },
+  'native-find': { title: (m) => m.nativeChat.find, keys: 'Mod+F', scope: 'native-chat' },
   'features-search': { title: (m) => m.workflow.features.search, keys: 'Mod+F', scope: 'features' },
   'board-search': { title: (m) => m.workflow.board.search, keys: 'Mod+F', scope: 'board' },
   'inbox-search': { title: (m) => m.inbox.search, keys: 'Mod+F', scope: 'inbox' },
@@ -311,9 +330,12 @@ export const uiCommands = {
     scope: 'window'
   },
   // Die Karte nimmt Entf und Rücktaste über Vue (`@keydown.delete`); hier steht die Taste für `aria-keyshortcuts`.
-  'recent-forget': { title: (m) => m.start.forget, keys: 'Delete' },
+  // `@keydown.delete` nimmt Entf und Rückschritt; unter macOS ist es die Rückschritt-Taste (⌫).
+  'recent-forget': { title: (m) => m.start.forget, keys: { darwin: 'Backspace', other: 'Delete' } },
   'ticket-move-back': { title: (m) => m.workflow.board.moveBack, keys: 'Alt+Left', scope: 'board-ticket' },
-  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: 'Alt+Right', scope: 'board-ticket' }
+  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: 'Alt+Right', scope: 'board-ticket' },
+  // Esc im Studio, aus der App oder als Ereignis `escape` aus dem Gast (design-studio/09).
+  'studio-escape': { title: (m) => m.browser.leaveMode, keys: 'Esc', scope: 'studio' }
 } as const satisfies Group<string, void>
 
 export type UiCommandId = keyof typeof uiCommands
@@ -325,11 +347,15 @@ export type CommandId =
   | EpicMenuCommandId
   | PaneMenuCommandId
   | WorktreeMenuCommandId
+  | RibbonMenuCommandId
+  | StudioMenuCommandId
+  | StudioAddCommandId
   | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
   | WorkspaceMenuCommandId
   | UiCommandId
+  | GitCommitMenuCommandId
 
 export interface MenuEntry<Id extends string> {
   id: Id

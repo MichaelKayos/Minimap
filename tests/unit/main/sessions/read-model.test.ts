@@ -18,7 +18,7 @@ import { sid } from '@tests/fakes/session-id'
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
 /** Das Protokoll, das die Sessions sonst reichen. */
-const log = { error: vi.fn(), info: vi.fn() }
+const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = absolutePath(resolve('/demo'))
 /** Die Umgebung ohne Worktrees, wie ohne Git. */
@@ -52,7 +52,7 @@ function fromStore(store: NonNullable<Parameters<typeof claudeData>[3]>) {
       managedSettingsDir: () => join(home, 'managed'),
       readsLocalSettingsAtRepositoryRoot: false
     },
-    { error: vi.fn(), info: vi.fn() },
+    { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     fakeFileWatcher(),
     store
   )

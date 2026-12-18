@@ -8,6 +8,7 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleibt das Lesen.
  * Den Stand des SDK hält session-inventory.ts.
  */
+import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
@@ -208,6 +209,7 @@ export async function sessionsOf(
       const live = activity.activityOf(info.sessionId)
       return {
         id: info.sessionId,
+        providerId: info.providerId ?? DEFAULT_PROVIDER_ID,
         cwd: info.cwd,
         worktree: worktreeRootOf(info.cwd, environment.roots, pathPlatform),
         worktreeRemoved: inRemoved(info.cwd, environment),

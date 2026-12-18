@@ -5,9 +5,11 @@ import {
   type RunnableCommandId,
   type WindowCommandId
 } from '../app-menu-commands'
+import { draftReference } from '../markdown-draft'
+import { providersCheckStatusSchema, type ProvidersCheckStatus } from '../agent-provider'
 import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
-import type { Language } from '../i18n'
+import type { Language, LanguageSetting } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
@@ -27,7 +29,7 @@ export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 /** Zeitpunkte in Millisekunden seit 1970; der Hauptprozess rechnet sie auf seine Zeitachse um. */
 const startTime = v.pipe(v.number(), v.minValue(0), v.maxValue(8.64e15))
 
-/** Die Startzeiten der Oberfläche für die Zeile `start` im Protokoll (technik/151). */
+/** Die Startzeiten der Oberfläche für die Zeile `start` im Protokoll (performance/03). */
 const startReportSchema = v.object({ firstPaint: startTime, usable: startTime })
 
 export type StartReport = v.InferOutput<typeof startReportSchema>
@@ -49,10 +51,6 @@ export interface QuitQuestion {
   /** Der Fokus liegt auf „Abbrechen“: Die Antwort schließt Terminals, in denen ein Programm läuft (terminal/44). */
   focusCancel?: boolean
 }
-
-/** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer, Sessions oder Worktrees (worktree-management/09). */
-export const SIDEBAR_TABS = ['explorer', 'sessions', 'worktrees'] as const
-export type SidebarTab = (typeof SIDEBAR_TABS)[number]
 
 /** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
 const pagePoint = v.object({
@@ -77,6 +75,7 @@ const claudeStatus = schemaOf<ClaudeStatus>()(
 
 // Nur der Typ aus `../i18n`: Der Wert zöge die Kataloge in den Preload.
 const language = schemaOf<Language>()(v.picklist(['de', 'en']))
+const languageSetting = schemaOf<LanguageSetting>()(v.picklist(['system', 'de', 'en']))
 
 const environment = schemaOf<Environment>()(v.object({ name: v.string(), path: v.string() }))
 
@@ -105,14 +104,39 @@ export const app = {
   recheckClaude: request('app.recheck-claude', { in: none, out: claudeStatus }),
   /** Der Stand der Prüfung hat sich geändert. Geht an alle Fenster. */
   claudeStatusChanged: event('app.claude-status-changed', claudeStatus),
+  /** Status aller registrierten KI-Anbieter (claude, gemini, …). */
+  providersStatus: request('app.providers-status', {
+    in: none,
+    out: schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema),
+    reads: true
+  }),
+  /** Prüft alle registrierten KI-Anbieter erneut. */
+  recheckProviders: request('app.recheck-providers', {
+    in: none,
+    out: schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema)
+  }),
+  /** Der Status der KI-Anbieter hat sich geändert. Geht an alle Fenster. */
+  providersStatusChanged: event(
+    'app.providers-status-changed',
+    schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema)
+  ),
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   environment: request('app.environment', { in: none, out: v.nullable(environment), reads: true }),
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
   showStartPage: request('app.show-start-page', { in: none, out: nothing, reads: true }),
+  /** Ob ein Symbol im Statusbereich steht (ADR 0025); ohne gilt „Knopf Schließen: In den Tray“ nicht (app-rahmen/81). */
+  trayAvailable: request('app.tray-available', { in: none, out: v.boolean(), reads: true }),
+  /** Das Symbol kam später (Linux: Antwort über DBus, app-rahmen/81). Geht an alle Fenster. */
+  trayAvailableChanged: event('app.tray-available-changed', v.boolean()),
   /** Die Sprache der App jetzt. Das Fenster kennt sie schon beim Laden; nach „Neu laden“ kann die von dort veraltet sein. */
   language: request('app.language', { in: none, out: language, reads: true }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', language),
+  /**
+   * Die Wahl der Sprache von der Seite Einstellungen (app-rahmen/75): wie die Wahl im Menü
+   * über `setLanguageSetting`, damit Menü und alle Fenster folgen.
+   */
+  setLanguage: message('app.set-language', { in: languageSetting }),
   /**
    * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
    * die Dateien darin, die sich nicht wiederherstellen lassen. `null` ohne
@@ -176,13 +200,15 @@ export const app = {
    */
   notice: event(
     'app.notice',
-    schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))
+    schemaOf<WindowNotice>()(
+      v.object({ message: v.string(), detail: v.exactOptional(v.string()), calm: v.exactOptional(v.literal(true)) })
+    )
   ),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /**
    * Das erste Bild und die bedienbare Oberfläche, einmal je Seitenladen. Der
-   * Hauptprozess schreibt daraus die Zeile `start` (technik/151). Eine Nachricht:
+   * Hauptprozess schreibt daraus die Zeile `start` (performance/03). Eine Nachricht:
    * Ginge sie verloren, fehlte nur die Zeile.
    */
   reportStart: message('app.report-start', { in: startReportSchema }),
@@ -194,8 +220,16 @@ export const app = {
    * nicht angemeldet ist, hat nichts zu verlieren.
    */
   leaveRequested: event('app.leave-requested', v.number()),
-  /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
-  answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
+  /** Das Studio wartet auf die Entscheidung. Keine parallele native Rückfrage. */
+  checkingLeave: message('app.checking-leave', { in: v.object({ requestId }) }),
+  /** Bei neuer Eingabe darf das Fenster seine vorherige Zustimmung widerrufen. */
+  answerLeave: message('app.answer-leave', {
+    in: v.object({
+      requestId,
+      allowed: v.boolean(),
+      drafts: v.exactOptional(v.pipe(v.array(draftReference), v.maxLength(MAX_STORED_PANES)))
+    })
+  }),
   /**
    * Öffnet einen Link im Browser. Der Hauptprozess prüft ihn (nur http und
    * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).
@@ -225,4 +259,6 @@ export interface WindowNotice {
   message: string
   /** Was das System dazu sagte, eine Zeile darunter. */
   detail?: string
+  /** Ein ruhiger Hinweis, kein Fehler (ADR 0025: erstes Verbergen): `role="status"` statt `alert`. */
+  calm?: true
 }

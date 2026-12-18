@@ -1,11 +1,11 @@
 /**
  * Was ein Blick des Beobachters (`worktree-watch.ts`) einer Sicht auf einen
  * Worktree über Zustand und Besitzer hinaus mitgibt, jede Angabe nur, wenn sie
- * gilt: „Basis n neuer“ (worktree-management/24), der Commit (16), ob der
+ * gilt: „n Commits zurück“ (worktree-management/24), der Commit (16), ob der
  * Hauptordner auf der Basis steht (18), die fremde Sperre (24) und „nicht
  * vorbereitet“ (20). Aus worktree-watch.ts, dort wären es zu viele Zeilen.
  */
-import { isPruneCandidate, withOffBase } from '../../shared/git/worktree-cleanup'
+import { withOffBase } from '../../shared/git/worktree-cleanup'
 import type { WorktreeView } from '../../shared/git/worktrees'
 
 interface ViewExtras {
@@ -28,8 +28,8 @@ export function withExtras(view: WorktreeView, { behind, main, head, folder, loc
   withOffBase(view, main)
   // Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu.
   if (head) view.head = head
-  // Fehlt der Ordner und sperrt ein anderer den Eintrag, lässt „Eintrag entfernen …“ ihn stehen.
-  if (!folder && !isPruneCandidate({ folder, locked, own })) view.lockedByOther = true
+  // Eine fremde Sperre löst Minimap nie: Aufräumen und Entfernen lehnte der Hauptprozess ab (`locked`).
+  if (locked && !own) view.lockedByOther = true
   if (folder && !prepared) view.unprepared = true
   return view
 }

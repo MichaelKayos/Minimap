@@ -8,7 +8,7 @@ export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.stat
 export const isArchived = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'archived'
 
 /** Erledigt für Abhängigkeiten: geschlossen, auch wenn es danach archiviert wurde. */
-const isDone = (ticket: Pick<Ticket, 'status' | 'archivedFrom'>): boolean =>
+export const isDone = (ticket: Pick<Ticket, 'status' | 'archivedFrom'>): boolean =>
   isClosed(ticket) || (isArchived(ticket) && statusLineWord(ticket.archivedFrom) === 'resolved')
 
 /** Wird ein offenes Ticket bei „Feature einstellen“ zu `wontfix`? */
@@ -67,8 +67,16 @@ export interface Blocker {
 export const blockerLabel = (blocker: Pick<Blocker, 'feature' | 'number' | 'elsewhere'>): string =>
   blocker.elsewhere ? `${blocker.feature} #${blocker.number}` : `#${blocker.number}`
 
-/** Die offenen oder fehlenden Abhängigkeiten, im selben Feature und in anderen. */
-export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocker[] {
+/**
+ * Die offenen oder fehlenden Abhängigkeiten, im selben Feature und in anderen.
+ * Eine Regel für Board, Details, „Session starten“, Schließen und Autopilot
+ * (always-on-agents Q50, Q58): Erledigt ist nur, was es im Hauptordner ist.
+ * Eine Fassung aus einem Worktree zählt nur, wenn ihr Pfad in `doneInMain`
+ * (`WorkflowSnapshot.doneInMain`) steht, ihr Stand im ungemergten Worktree nicht.
+ */
+export function openBlockers(ticket: Ticket, tickets: readonly Ticket[], doneInMain: readonly string[]): Blocker[] {
+  const done = (blocker: Ticket): boolean =>
+    blocker.worktree === undefined ? isDone(blocker) : doneInMain.includes(blocker.path)
   return ticket.blockedBy
     .map((id) => {
       const { feature = ticket.feature, number } = splitBlockerId(id)
@@ -82,7 +90,7 @@ export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocke
         )
       }
     })
-    .filter(({ ticket: blocker }) => !blocker || !isDone(blocker))
+    .filter(({ ticket: blocker }) => !blocker || !done(blocker))
 }
 
 interface TicketCounts {
@@ -94,14 +102,19 @@ interface TicketCounts {
   archived: number
 }
 
-export function countTickets(tickets: readonly Ticket[], all: readonly Ticket[] = tickets): TicketCounts {
+/** `all`: alle Tickets, für Blocker in anderen Features; `doneInMain` wie bei `openBlockers`. */
+export function countTickets(
+  tickets: readonly Ticket[],
+  all: readonly Ticket[],
+  doneInMain: readonly string[]
+): TicketCounts {
   let closed = 0
   let blocked = 0
   let archived = 0
   for (const ticket of tickets) {
     if (isArchived(ticket)) archived++
     else if (isClosed(ticket)) closed++
-    else if (openBlockers(ticket, all).length) blocked++
+    else if (openBlockers(ticket, all, doneInMain).length) blocked++
   }
   return { open: tickets.length - closed - archived, blocked, closed, archived }
 }
@@ -220,28 +233,33 @@ export function sessionMove(
 /** Schließen geht, wenn alle Kriterien geprüft und alle Abhängigkeiten aufgelöst sind. */
 export function closeRefusal(
   ticket: Ticket,
-  tickets: readonly Ticket[]
+  tickets: readonly Ticket[],
+  doneInMain: readonly string[]
 ): 'closed' | 'criteria' | 'blocked' | undefined {
   if (isClosed(ticket) || isArchived(ticket)) return 'closed'
   if (!ticket.criteria.length || ticket.criteria.some(({ checked }) => !checked)) return 'criteria'
-  if (openBlockers(ticket, tickets).length) return 'blocked'
+  if (openBlockers(ticket, tickets, doneInMain).length) return 'blocked'
   return undefined
 }
 
 /** Warum sich an einem Ticket keine Session starten lässt, sonst `undefined`. */
 type StartRefusal = 'closed' | 'archived' | 'wontfix' | 'blocked'
 
-function startRefusal(ticket: Ticket, tickets: readonly Ticket[]): StartRefusal | undefined {
+function startRefusal(
+  ticket: Ticket,
+  tickets: readonly Ticket[],
+  doneInMain: readonly string[]
+): StartRefusal | undefined {
   if (isClosed(ticket)) return 'closed'
   if (isArchived(ticket)) return 'archived'
   if (ticket.status === 'wontfix') return 'wontfix'
-  if (openBlockers(ticket, tickets).length) return 'blocked'
+  if (openBlockers(ticket, tickets, doneInMain).length) return 'blocked'
   return undefined
 }
 
 /** Eine Session lässt sich starten, solange das Ticket offen und nicht blockiert ist. */
-export function canStartSession(ticket: Ticket, tickets: readonly Ticket[]): boolean {
-  return startRefusal(ticket, tickets) === undefined
+export function canStartSession(ticket: Ticket, tickets: readonly Ticket[], doneInMain: readonly string[]): boolean {
+  return startRefusal(ticket, tickets, doneInMain) === undefined
 }
 
 /**
@@ -362,11 +380,12 @@ export interface NextStart {
 export function nextStart(
   ticket: Ticket,
   tickets: readonly Ticket[],
+  doneInMain: readonly string[],
   config: WorkflowConfig,
   find: (id: string) => LinkedSession | undefined,
   sunset = false
 ): NextStart {
-  const refusal = sunset ? 'sunset' : startRefusal(ticket, tickets)
+  const refusal = sunset ? 'sunset' : startRefusal(ticket, tickets, doneInMain)
   const session = linkedSessions(ticket, find)[0]
   return {
     phase: sessionPhase(ticket, config),

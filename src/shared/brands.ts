@@ -1,5 +1,5 @@
 /**
- * Marken für Pfade (technik/185, 187): Ein `string`, das der Übersetzer nicht mit
+ * Marken für Pfade (architecture/101, architecture/103): Ein `string`, das der Übersetzer nicht mit
  * einem anderen verwechselt. Eine Marke aus einem `string` entsteht nur an den
  * Rändern: in den Schemas für gespeicherte oder fremde Daten (`v.brand` mit
  * demselben Namen, `entry` in `contract/values.ts`), in den Adaptern und dort,
@@ -8,9 +8,11 @@
  * `allowedCalls` (`eslint.config.js`) begrenzt `entryPath` und `absolutePath`
  * auf diese Orte. Überall sonst verlängert `childEntry` einen schon markierten
  * Eintrag. Ein `as` für eine Marke gibt es nur in den Funktionen dieser Datei.
- * `SessionId` (technik/186) entsteht nur über ihr Schema: `sessionIdSchema` beim
+ * `SessionId` (architecture/102) entsteht nur über ihr Schema: `sessionIdSchema` beim
  * Lesen, `sessionIdFrom` für einen einzelnen Wert; beide prüfen, keines castet.
- * `AttachId` mit `attachIdFrom` steht in `claude/claude-cli.ts`.
+ * `AttachId` mit `attachIdFrom` steht in `claude/claude-cli.ts`. `TerminalId`
+ * (terminal/77) vergibt nur der Kern (`terminalIdOf` in `main/terminal/terminal-ids.ts`);
+ * die Oberfläche bekommt sie über den Vertrag und liest sie über ihr Schema.
  *
  * - `EntryPath`: ein Eintrag der Umgebung, relativ zu ihr, mit `/`; `''` ist die Umgebung selbst.
  *   Ob er wirklich in der Umgebung liegt, prüft der Datei-Port bei jedem Aufruf.
@@ -25,7 +27,7 @@ export type AbsolutePath = string & v.Brand<'AbsolutePath'>
 
 /**
  * Die volle ID einer Session, wie `claude agents` und die Transkripte sie nennen
- * (technik/186). Sessions, Terminal und Board führen sie nur als Marke.
+ * (architecture/102). Sessions, Terminal und Board führen sie nur als Marke.
  */
 export const sessionIdSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200), v.brand('SessionId'))
 export type SessionId = v.InferOutput<typeof sessionIdSchema>
@@ -38,6 +40,16 @@ export function sessionIdFrom(value: unknown): SessionId | undefined {
   const read = v.safeParse(sessionIdSchema, value)
   return read.success ? read.output : undefined
 }
+
+/**
+ * Die Kennung eines Terminals jeder Art (`attach`, `start`, `direct`, `shell`;
+ * ADR 0026 Q37): Unter ihr laufen `terminal.write`, `resize`, `ack`, `close`,
+ * `data` und `exit`. Der Kern vergibt sie beim Öffnen und meldet sie mit
+ * `terminal.opened`; sie gilt, solange das Terminal lebt, auch über das
+ * Neuladen des Fensters. Für die Oberfläche ist sie ohne Bedeutung.
+ */
+export const terminalIdSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64), v.brand('TerminalId'))
+export type TerminalId = v.InferOutput<typeof terminalIdSchema>
 
 /** Die Umgebung selbst als Eintrag; der Anfang jedes festen Pfads der App (`childEntry(ROOT_ENTRY, '.minimap')`). */
 export const ROOT_ENTRY = '' as EntryPath

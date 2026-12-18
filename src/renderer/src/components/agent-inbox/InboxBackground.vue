@@ -43,12 +43,6 @@ label {
   justify-content: space-between;
   gap: 12px;
 }
-input {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  accent-color: var(--accent);
-}
 p {
   color: var(--muted);
   margin: 6px 0 0;

@@ -22,7 +22,7 @@ import { attentionOf, gameEpics, gameFeatures, gameTickets } from '../../game-re
 /** Die Zähler je Feature aus den Tickets, wie die Übersicht sie rechnet. */
 function figuresOf(id: string): Figures {
   const own = gameTickets.filter((one) => one.feature === id)
-  const counts = countTickets(own, gameTickets)
+  const counts = countTickets(own, gameTickets, [])
   return { open: counts.open, blocked: counts.blocked, closed: counts.closed, total: own.length }
 }
 
@@ -106,7 +106,7 @@ describe('Epic-Karten: Summen und Zeile „braucht dich … läuft …“', () =
     const all = [...gameTickets, blocked]
     const figures = (id: string): Figures => {
       const own = all.filter((one) => one.feature === id)
-      const counts = countTickets(own, all)
+      const counts = countTickets(own, all, [])
       return { open: counts.open, blocked: counts.blocked, closed: counts.closed, total: own.length }
     }
     const farm = epicCards(input({ figuresOf: figures })).find(({ id }) => id === 'farm')!

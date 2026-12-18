@@ -24,7 +24,7 @@ interface ExplorerParts {
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
-  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/177). */
+  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (architecture/99). */
   explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
 }
@@ -44,6 +44,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         insertTitle,
         canOpenBeside,
         inPane = false,
+        reload,
         paneLocked,
         paneLayout,
         newSession,
@@ -55,9 +56,15 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, insertTitle, canOpenBeside, inPane, paneLocked, paneLayout, newSession, newSessionFiles },
+        { canInsert, insertTitle, canOpenBeside, inPane, reload, paneLocked, paneLayout, newSession, newSessionFiles },
         sender
       ),
+    linkTarget: async (path, sender) => {
+      const root = environmentPathOf(sender)
+      if ((await files.kind(root, path)) === 'folder') return { kind: 'folder' as const, path }
+      const [file] = await existingFiles(files, root, [path], pathPlatformFor(parts.host))
+      return file ? { kind: 'file' as const, path: file } : null
+    },
     // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `null`, kein Fehler.
     existingFiles: async (entries, sender) => {
       const environment = registry.environmentOf(sender)

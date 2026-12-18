@@ -34,6 +34,11 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     )
   })
 
+  it('nennt den Installationsbefehl mit curl und bash (testing/64)', () => {
+    const platform = createMacPlatform(loginShell('command'), vi.fn())
+    expect(platform.claudeInstallCommand).toBe('curl -fsSL https://claude.ai/install.sh | bash')
+  })
+
   it('startet das Terminal direkt, ohne Startdateien wegzuschneiden', async () => {
     const platform = createMacPlatform(loginShell('command'), vi.fn())
     await platform.findClaude()

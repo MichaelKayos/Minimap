@@ -6,10 +6,9 @@ import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useWorktreePreparationStore } from '@src/renderer/src/stores/worktree-preparation'
-import { session, snapshot, ticket } from '@tests/unit/builders'
+import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 
 let mounted: { unmount(): void } | undefined
@@ -57,9 +56,6 @@ async function list(options: { support?: 'git' | 'none'; worktrees?: WorktreeVie
   return { wrapper, api }
 }
 
-const names = (wrapper: Awaited<ReturnType<typeof list>>['wrapper']) =>
-  wrapper.findAll('.worktree-item .name').map((name) => name.text())
-
 describe('Reiter „Worktrees“ (worktree-management/09)', () => {
   it('ohne Git „Kein Git“ statt einer leeren Liste', async () => {
     const { wrapper } = await list({ support: 'none', worktrees: [] })
@@ -69,34 +65,27 @@ describe('Reiter „Worktrees“ (worktree-management/09)', () => {
 
   it('ohne Worktrees der Hauptordner und „Keine Worktrees“', async () => {
     const { wrapper } = await list({ worktrees: [] })
-    expect(wrapper.get('.caption').text()).toBe('0 Worktrees')
+    // Die Zeile mit der Anzahl entfällt unter der Kopfzeile „Worktrees“ (app-rahmen/66).
+    expect(wrapper.find('.caption').exists()).toBe(false)
     expect(wrapper.get('.main-row').text()).toContain('Hauptordner')
-    expect(wrapper.text()).toContain('Keine Worktrees')
+    // „Keine Worktrees“ steht neben dem Baum, nicht darin (worktree-management/33).
+    expect(wrapper.get('.empty').text()).toBe('Keine Worktrees')
+    expect(wrapper.get('[role="tree"]').find('.empty').exists()).toBe(false)
   })
 
-  it('die Zahl ohne den Hauptordner; seine Zeile mit Branch und der Zahl seiner Sessions (Q29)', async () => {
+  it('der Hauptordner zählt nicht als Worktree; seine Zeile mit Branch und der Zahl seiner Sessions (Q29); kein Suchfeld (suche/07, Q14, Q27)', async () => {
     const { wrapper } = await list()
-    expect(wrapper.get('.caption').text()).toBe('3 Worktrees')
+    expect(wrapper.findAll('.worktree-item')).toHaveLength(3)
     const main = wrapper.get('.main-row')
     expect(main.get('.main-branch').text()).toBe('main')
     expect(main.get('.count').text()).toBe('1')
     expect(main.attributes('aria-label')).toBe('Hauptordner, main, 1 Session')
     expect(main.find('.more').exists()).toBe(false)
-  })
-
-  it('neueste zuerst, zusammengeführte unter „Zusammengeführt (n)“', async () => {
-    const { wrapper } = await list()
-    expect(names(wrapper)).toEqual(['board-12', 'alt', 'fertig'])
-    expect(wrapper.get('.section').text()).toBe('Zusammengeführt (1)')
-  })
-
-  it('hat kein Suchfeld mehr und keinen Ersatz dafür (suche/07, Q14, Q27)', async () => {
-    const { wrapper } = await list()
     expect(wrapper.find('input').exists()).toBe(false)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
-  it('je Worktree Zustand · Besitzer und Branch ← Basis', async () => {
+  it('je Worktree dieselben Felder wie im Kopf: Zustand · Besitzer und Branch ← Basis', async () => {
     const { wrapper } = await list()
     const item = wrapper.get(`[data-path="${board.path}"]`)
     expect(item.get('.state').text()).toBe('2 Commits voraus')
@@ -140,6 +129,47 @@ describe('Reiter „Worktrees“ (worktree-management/09)', () => {
     expect(item.attributes('aria-current')).toBe('page')
     expect(wrapper.findAll('[tabindex="0"]').map((one) => one.attributes('data-path'))).toEqual([old.path])
   })
+
+  it('auch über dem Diff einer ihrer Dateien bleibt sie markiert, nicht über dem der Git-Leiste', async () => {
+    const { wrapper } = await list()
+    const view = useViewStore()
+    const marked = () => wrapper.findAll('[aria-current="page"]').map((one) => one.attributes('data-path'))
+    await view.navigate({ type: 'worktree', path: old.path })
+    const target = { worktree: old.path, comparison: { kind: 'uncommitted' as const }, path: 'x.md' }
+    await view.showOverlay({ kind: 'worktreeDiff', target })
+    await flushPromises()
+    expect(marked()).toEqual([old.path])
+    await view.showOverlay({ kind: 'gitDiff', target: { kind: 'unstaged', path: 'x.md', from: null } })
+    await flushPromises()
+    expect(marked()).toEqual([])
+  })
+})
+
+describe('Rollen im Reiter „Worktrees“ (worktree-management/33)', () => {
+  it('ein benannter Baum mit den Zeilen als Einträge einer Ebene, „Zusammengeführt (n)“ als benannte Gruppe', async () => {
+    const { wrapper } = await list()
+    const tree = wrapper.get('[role="tree"]')
+    expect(tree.attributes('aria-label')).toBe('Worktrees')
+    const rows = tree.findAll('[role="treeitem"]')
+    expect(rows.map((row) => row.attributes('aria-label')?.split(',')[0])).toEqual([
+      'Hauptordner',
+      'board-12',
+      'alt',
+      'fertig'
+    ])
+    expect(rows.every((row) => row.attributes('aria-level') === '1')).toBe(true)
+    expect(wrapper.findAll('[data-worktree-item]')).toHaveLength(rows.length)
+    const group = tree.get('[role="group"]')
+    expect(group.findAll('[role="treeitem"]')).toHaveLength(1)
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('Zusammengeführt (1)')
+  })
+
+  it('zwischen Baum und Zeile steht nur, was ein Baum enthalten darf', async () => {
+    const { wrapper } = await list()
+    const tree = wrapper.get('[role="tree"]').element
+    const between = [...tree.querySelectorAll('*')].filter((one) => !one.closest('[role="treeitem"]'))
+    expect(between.map((one) => one.getAttribute('role'))).toEqual(['none', 'none', 'none', 'group'])
+  })
 })
 
 describe('Tastatur im Reiter „Worktrees“', () => {
@@ -177,7 +207,6 @@ describe('Tastatur im Reiter „Worktrees“', () => {
       'Im Terminal öffnen',
       'Pfad kopieren',
       'Zusammenführen …',
-      'Aufräumen',
       'Worktree entfernen …'
     ])
   })
@@ -228,137 +257,13 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([old.path])
   })
 
-  it('Zusammenführen nicht mehr, wenn zusammengeführt; Terminal bleibt frei', async () => {
-    const { item } = await menuOf(done.path)
-    expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBeUndefined()
-    expect(item('Zusammenführen …').attributes('aria-disabled')).toBe('true')
-    expect(item('Pfad kopieren').attributes('aria-disabled')).toBeUndefined()
-  })
-
-  it('fehlt der Ordner: „Eintrag entfernen …“ statt „Aufräumen“, Öffnen gesperrt', async () => {
+  it('fehlt der Ordner: Zustand „fehlt“ und „Eintrag entfernen …“ im Menü', async () => {
     const gone = worktree('weg', 4, { kind: 'missing' })
     const { wrapper } = await list({ worktrees: [gone] })
     expect(wrapper.get(`[data-path="${gone.path}"] .state`).text()).toBe('fehlt')
     await wrapper.get(`[data-path="${gone.path}"]`).trigger('contextmenu')
     const items = wrapper.findAll('[role="menuitem"]')
     expect(items.map((one) => one.text())).toContain('Eintrag entfernen …')
-    expect(items.map((one) => one.text())).not.toContain('Aufräumen')
-    expect(items.find((one) => one.text() === 'Im Explorer öffnen')?.attributes('aria-disabled')).toBe('true')
-    expect(items.find((one) => one.text() === 'Im Terminal öffnen')?.attributes('aria-disabled')).toBe('true')
-  })
-
-  it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, den die Rückfrage nicht entfernt', async () => {
-    const held: WorktreeView = { ...worktree('fremd', 4, { kind: 'missing' }), lockedByOther: true }
-    const { wrapper } = await list({ worktrees: [held] })
-    await wrapper.get(`[data-path="${held.path}"]`).trigger('contextmenu')
-    const items = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
-    expect(items).toContain('Pfad kopieren')
-    expect(items).not.toContain('Eintrag entfernen …')
-  })
-})
-
-describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
-  it('der Knopf „Aufräumen“ steht nur am zusammengeführten ohne laufende Session; er öffnet die Rückfrage', async () => {
-    const { wrapper } = await list()
-    expect(wrapper.findAll('.offer button').length).toBe(1)
-    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
-    expect(offer.text()).toBe('Aufräumen')
-    await offer.trigger('click')
-    expect(useWorktreesStore().cleaning).toBe(done.path)
-    expect(wrapper.emitted('open-worktree')).toBeUndefined()
-  })
-
-  it('im Menü ⋯ dasselbe; arbeitet eine Session darin, gesperrt und sagt es, im Menü wie am Knopf (worktree-management/18)', async () => {
-    const { wrapper } = await list()
-    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
-    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text().startsWith('Aufräumen'))!
-    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
-    useSessionsStore().sessions = [...sessions, session({ id: 'f1', status: 'running', worktree: done.path })]
-    await flushPromises()
-    expect(cleanUp().text()).toBe('Aufräumen · 1 Session läuft')
-    expect(cleanUp().attributes('aria-disabled')).toBe('true')
-    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
-    expect(offer.text()).toBe('Aufräumen · 1 Session läuft')
-    expect(offer.attributes('disabled')).toBeDefined()
-  })
-
-  it('eine freie Session aus „Zusammenführen …“ sperrt nicht: Die Rückfrage beendet sie (Q38)', async () => {
-    const { wrapper } = await list()
-    useSessionsStore().sessions = [
-      ...sessions,
-      session({ id: 'f2', status: 'free', location: 'background', worktree: done.path })
-    ]
-    await flushPromises()
-    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
-    expect(offer.text()).toBe('Aufräumen')
-    expect(offer.attributes('disabled')).toBeUndefined()
-  })
-
-  it('steht der Hauptordner nicht auf der Basis: Wort statt Knopf, „Worktree entfernen …“ statt „Aufräumen“ (Q39)', async () => {
-    const off = { ...worktree('daneben', 6, { kind: 'merged' }), offBase: { mainBranch: 'feature-x' } }
-    const { wrapper } = await list({ worktrees: [off] })
-    const item = wrapper.get(`[data-path="${off.path}"]`)
-    expect(item.get('.state').text()).toBe('zusammengeführt in main · Hauptordner auf feature-x')
-    expect(item.find('.offer').exists()).toBe(false)
-    await item.trigger('contextmenu')
-    const labels = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
-    expect(labels).not.toContain('Aufräumen')
-    const remove = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Worktree entfernen …')!
-    expect(remove.attributes('aria-disabled')).toBeUndefined()
-    await remove.trigger('click')
-    expect(useWorktreesStore().removingWorktree).toBe(off.path)
-  })
-
-  it('ist ein Terminal darin offen, gesperrt mit Wort; ein beendetes zählt nicht (worktree-management/22)', async () => {
-    const { wrapper } = await list()
-    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
-    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text().startsWith('Aufräumen'))!
-    useShellsStore().$patch({
-      shells: [{ id: 't1', state: 'ended', connected: true, folder: done.path }]
-    })
-    await flushPromises()
-    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
-    useShellsStore().$patch({
-      shells: [{ id: 't2', state: 'open', connected: false, worktree: done.path }]
-    })
-    await flushPromises()
-    expect(cleanUp().attributes('aria-disabled')).toBe('true')
-    expect(cleanUp().text()).toBe('Aufräumen · 1 Terminal offen')
-    expect(wrapper.get(`[data-path="${done.path}"] .offer button`).attributes('disabled')).toBeDefined()
-  })
-
-  it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {
-    const gone = worktree('weg', 4, { kind: 'missing' })
-    const { wrapper } = await list({ worktrees: [gone] })
-    await wrapper.get(`[data-path="${gone.path}"]`).trigger('contextmenu')
-    const entry = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Eintrag entfernen …')!
-    expect(entry.attributes('aria-disabled')).toBeUndefined()
-    await entry.trigger('click')
-    expect(useWorktreesStore().removingEntries).toBe(true)
-  })
-
-  it('keine Sammelaktion: kein „Alle aufräumen“ (Q31)', async () => {
-    const { wrapper } = await list({ worktrees: [done, worktree('auch-fertig', 5, { kind: 'merged' })] })
-    expect(wrapper.text()).not.toMatch(/Alle aufräumen/)
-    expect(wrapper.findAll('.offer button').length).toBe(2)
-  })
-})
-
-describe('Zustand im Reiter (worktree-management/24)', () => {
-  it('Ticket im Board geschlossen: „Ticket erledigt · n Commits voraus“, dazu „Basis n neuer“', async () => {
-    const { wrapper } = await list({ worktrees: [{ ...board, behind: 4 }] })
-    useWorkflowStateStore().snapshot = snapshot({
-      tickets: [
-        ticket({ feature: 'board', number: '12', status: 'resolved', path: '.scratch/board/issues/12-karte.md' })
-      ]
-    })
-    await flushPromises()
-    expect(wrapper.get('.worktree-item .state').text()).toBe('Ticket erledigt · 2 Commits voraus · Basis 4 neuer')
-  })
-
-  it('fehlt mit fremder Sperre: „fehlt · fremd gesperrt“', async () => {
-    const { wrapper } = await list({ worktrees: [{ ...old, state: { kind: 'missing' }, lockedByOther: true }] })
-    expect(wrapper.get('.worktree-item .state').text()).toBe('fehlt · fremd gesperrt')
   })
 })
 
@@ -366,18 +271,17 @@ describe('„nicht vorbereitet“ im Reiter und „Vorbereiten“ im Menü ⋯ (
   it('der Zustand steht am Eintrag; „Vorbereiten“ öffnet den Dialog für diesen Worktree', async () => {
     const unprepared = { ...old, unprepared: true as const }
     const { wrapper, api } = await list({ worktrees: [unprepared] })
-    expect(wrapper.get(`[data-path="${old.path}"]`).text()).toContain('sauber · nicht vorbereitet')
+    expect(
+      wrapper
+        .get(`[data-path="${old.path}"]`)
+        .findAll('.state')
+        .map((one) => one.text())
+    ).toEqual(['sauber', 'nicht vorbereitet'])
     await wrapper.get(`[data-path="${old.path}"]`).trigger('contextmenu')
     const prepare = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Vorbereiten')!
     expect(prepare.attributes('aria-disabled')).toBeUndefined()
     api.git.prepareWorktree.mockReturnValue(new Promise(() => {}))
     await prepare.trigger('click')
     expect(useWorktreePreparationStore().preparing?.path).toBe(old.path)
-  })
-
-  it('vorbereitet: kein „Vorbereiten“', async () => {
-    const { wrapper } = await list({ worktrees: [old] })
-    await wrapper.get(`[data-path="${old.path}"]`).trigger('contextmenu')
-    expect(wrapper.findAll('[role="menuitem"]').map((one) => one.text())).not.toContain('Vorbereiten')
   })
 })

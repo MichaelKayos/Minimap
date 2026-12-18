@@ -2,7 +2,7 @@ import { absolutePath, type AbsolutePath, type EntryPath } from '@src/shared/bra
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
 import { holdsIn, type WorktreeActivity } from '@src/main/git/worktree-holds'
-import type { StopDependencies } from '@src/main/quit'
+import { stop } from './git-stop'
 import { blocked } from '@src/shared/git/worktree-holds'
 import { routeGit } from '@src/main/ipc/routes/git'
 import { createWindowScopes } from '@src/main/page/window-scope'
@@ -27,6 +27,9 @@ const worktrees = {
   show: vi.fn(),
   rootsOf: () => ['/repo.worktrees/a'],
   details: vi.fn(async () => ({ ok: false as const, reason: 'git' as const })),
+  announceNextLook: vi.fn(),
+  commitContent: async () => ({ ok: false as const, reason: 'git' as const }),
+  diff: async () => ({ ok: false as const, reason: 'git' as const }),
   fileIn: async (_environment: string, path: string, file: string) =>
     path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   fileForPreview: async (_environment: string, path: string, file: string) =>
@@ -99,37 +102,17 @@ const sessions = {
   ])
 }
 
-/** Das Beenden einer Session: Die Liste nennt sie frei im Hintergrund, `claude stop` gelingt. */
-const stop = {
-  platform: { id: 'linux' },
-  cli: { stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
-  listedNow: vi.fn(async () => undefined),
-  listedAfresh: vi.fn(async () => ({
-    status: 'free' as const,
-    location: 'background' as const,
-    attachId: aid('1234abcd')
-  })),
-  continuationOf: vi.fn(async () => undefined),
-  pushNow: vi.fn(async () => {}),
-  forgetLocation: vi.fn(),
-  schedulePush: vi.fn(),
-  terminals: {
-    stopSession: vi.fn((_id, run) => run()),
-    stopsSucceeded: vi.fn(),
-    closeTerminal: vi.fn(async () => undefined),
-    hasTerminalWork: vi.fn(() => false)
-  }
-} as unknown as StopDependencies
-
-/** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (technik/177). */
+/** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (architecture/99). */
 function routeWith(
   router: Parameters<typeof routeGit>[0],
   cli: ReturnType<typeof fakeGitCli>,
-  routeRegistry: Parameters<typeof routeGit>[3] = registry
+  routeRegistry: Parameters<typeof routeGit>[3] = registry,
+  setupAllowed?: (root: string, folder: string, provider?: string) => boolean
 ) {
   const checkouts = createCheckoutWatch()
   return routeGit(router, files, cli, routeRegistry, scopes.scopeOf, createBranchWatch(checkouts), checkouts, {
     worktrees,
+    ...(setupAllowed ? { setupAllowed } : {}),
     platform: 'posix',
     shell,
     sessions,
@@ -415,6 +398,23 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
 describe('„Vorbereiten“ (worktree-management/20)', () => {
   const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
 
+  it('prüft beim erneuten Vorbereiten Anbieter, Ordner und Branch', async () => {
+    page = pageWith(33)
+    const allowed = vi.fn(() => false)
+    const harness = routeHarness<Page>((router) => routeWith(router, fakeGitCli(), registry, allowed))
+    const path = '/repo.worktrees/a'
+    const chat = { providerId: 'claude', branch: 'minimap/a' }
+    const input = { path, requestId: 11, chat, approved: ['npm ci'] }
+    worktrees.prepare.mockClear()
+    expect(await harness.call(git.prepareWorktree, input, page)).toEqual({ ok: false, reason: 'denied' })
+    expect(allowed).toHaveBeenCalledWith('/repo', path, 'claude')
+    allowed.mockReturnValue(true)
+    expect(await harness.call(git.prepareWorktree, { ...input, chat: { ...chat, branch: 'other' } }, page)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+    expect(worktrees.prepare).not.toHaveBeenCalled()
+  })
   it('eine laufende Vorbereitung hält den Worktree: Aufräumen und Entfernen warten, nicht neben ihr', async () => {
     const sender = pageWith(32)
     page = sender

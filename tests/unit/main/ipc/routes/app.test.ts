@@ -6,6 +6,8 @@ import { fakeSystemHost } from '../../../fake-system-host'
 import { routeHarness } from '@tests/support/route-harness'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { routeApp, type AppRouteDependencies } from '@src/main/ipc/routes/app'
+import { createLanguage } from '@src/main/i18n'
+import type { LanguageSetting } from '@src/shared/i18n'
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
@@ -19,19 +21,21 @@ const log = { error: vi.fn(), info: vi.fn(), uiError: vi.fn() }
 /** Was der Zusammenbau den Routen gibt; hier zählen nur Links und Menü. */
 const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDependencies => ({
   claude: { status: vi.fn(), recheck: vi.fn() },
+  providersStatus: { status: vi.fn(), recheck: vi.fn() },
   windows,
   commands: { run: vi.fn(), recording: vi.fn(() => false) },
   registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
   scopes,
   shell: host.shell,
-  leave: { answerLeave: vi.fn() },
+  leave: { answerLeave: vi.fn(), checkingLeave: vi.fn() },
   quit: { quitAnswerReceived: vi.fn() },
-  language: { chosenLanguage: vi.fn() },
+  language: { chosenLanguage: vi.fn(), setLanguageSetting: vi.fn() },
   layouts: { remembered: vi.fn(), writer: vi.fn() },
   workspaceLibrary: { read: vi.fn(), change: vi.fn() },
   files: { kind: vi.fn() },
   log,
-  startReport: { rendered: vi.fn() }
+  startReport: { rendered: vi.fn() },
+  tray: { available: vi.fn(() => true) }
 })
 
 let lastId = 0
@@ -47,6 +51,13 @@ function openRoute(): (url: string, sender: WebContents) => void {
   const route = routes({ showStartPage: vi.fn(), showMenu: vi.fn() })
   return (url, sender) => route.send(app.openExternal, { url }, sender)
 }
+
+it.each([true, false])('meldet, ob ein Tray steht: %s (app-rahmen/81)', async (available) => {
+  const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  deps.tray.available = vi.fn(() => available)
+  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  await expect(route.call(app.trayAvailable, undefined, page())).resolves.toBe(available)
+})
 
 it('liest und ändert die Workspace-Bibliothek nur für die Umgebung des Absenders', async () => {
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
@@ -163,6 +174,26 @@ it('führt einen Befehl aus der Suche im Hauptprozess aus, nur mit bekannter Ken
     [sender, 'open-folder'],
     [sender, 'go-features']
   ])
+})
+
+it('stellt die Sprache von der Seite Einstellungen über setLanguageSetting um, wie das Menü (app-rahmen/75)', () => {
+  let stored: LanguageSetting = 'system'
+  const language = createLanguage(
+    { get: () => stored, set: (_key: string, value: unknown) => void (stored = value as LanguageSetting) } as never,
+    () => ['de-DE']
+  )
+  const changed = vi.fn()
+  // Darauf baut `menu.ts` das Menü neu und schickt `languageChanged` an alle Fenster.
+  language.onLanguageChanged(changed)
+  const deps = { ...dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() }), language }
+  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+
+  route.send(app.setLanguage, 'en', page())
+  expect(stored).toBe('en')
+  expect(changed).toHaveBeenCalledOnce()
+  route.send(app.setLanguage, 'fr' as never, page())
+  expect(stored).toBe('en')
+  expect(changed).toHaveBeenCalledOnce()
 })
 
 it('sagt der Suche, ob eine Aufzeichnung läuft (suche/02)', async () => {

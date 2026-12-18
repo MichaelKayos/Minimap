@@ -15,7 +15,7 @@ import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
 
 /**
  * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
- * Terminals-Store gezogen (technik/136).
+ * Terminals-Store gezogen (user-interface/02).
  */
 /** So lang darf der Name der Session im Menü werden. */
 const MAX_MENU_TITLE = 40
@@ -49,13 +49,35 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     insert(text)
     return true
   }
+  const prompts = shallowReactive(new Map<SessionId, (text: string) => boolean>())
+  const handoffTargets = computed(() =>
+    (sessions.sessions ?? [])
+      .filter(
+        (session) =>
+          !session.archived && !session.worktreeRemoved && session.status === 'free' && prompts.has(session.id)
+      )
+      .map(({ id }) => ({ id, title: insertTitle(id) }))
+  )
+
+  function insertPrompt(id: SessionId, text: string) {
+    return handoffTargets.value.some((item) => item.id === id) && prompts.get(id)?.(text) === true
+  }
+
   /** Das Terminal der Session nimmt Eingaben an. */
-  function setInsertable(sessionId: SessionId, insert: (text: string) => void): void {
+  function setInsertable(
+    sessionId: SessionId,
+    insert: (text: string) => void,
+    prompt?: (text: string) => boolean
+  ): void {
+    if (prompt) prompts.set(sessionId, prompt)
+    else prompts.delete(sessionId)
     insertables.set(sessionId, insert)
   }
   /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
   function clearInsertable(sessionId: SessionId, insert: (text: string) => void): void {
-    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
+    if (insertables.get(sessionId) !== insert) return
+    prompts.delete(sessionId)
+    insertables.delete(sessionId)
   }
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
@@ -67,6 +89,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
         sessionFiles: { path: string; mention: string }[]
         pane?: PaneId | undefined
         movePane?: (() => void) | undefined
+        reload?: (() => void) | undefined
         restoreCount: number
       }
     | undefined
@@ -88,16 +111,19 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
       sessionFiles = [],
       inPane = false,
       pane,
-      movePane
+      movePane,
+      reload
     }: {
       targets?: string[]
       sessionFiles?: { path: string; mention: string }[]
       inPane?: boolean
       pane?: PaneId | undefined
       movePane?: () => void
+      /** „Neu laden“: nur im Kopfmenü der Vorschau, die die Datei zeigt. */
+      reload?: () => void
     } = {}
   ): void {
-    entryMenu = { path, mention, targets, sessionFiles, pane, movePane, restoreCount: view.restorations }
+    entryMenu = { path, mention, targets, sessionFiles, pane, movePane, reload, restoreCount: view.restorations }
     const target = insertTargetId.value
     const canInsert = mention !== undefined && target !== undefined
     const paneLayout = movePane && filePaneLayout(path, pane)
@@ -107,6 +133,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
       ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
       canOpenBeside,
       ...(inPane ? { inPane } : {}),
+      ...(reload ? { reload: true } : {}),
       ...(paneLayout && { paneLayout }),
       ...(pane !== undefined && view.paneOfFile(path) === pane ? { paneLocked: view.isPaneLocked(pane) } : {}),
       newSession: sessionFiles.length > 0,
@@ -171,6 +198,13 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (pane !== undefined && view.paneOfFile(path) === pane) view.setPaneLocked(pane, !view.isPaneLocked(pane))
   }
 
+  /** „Neu laden“: Die Vorschau, deren Menü es war, liest ihre Datei neu. */
+  function entryReloadChosen(path: string): void {
+    const reload = entryMenu?.path === path ? entryMenu.reload : undefined
+    entryMenu = undefined
+    reload?.()
+  }
+
   function filePaneLayout(path: string, pane: PaneId | undefined): 'free' | undefined {
     if (pane === undefined || !view.isSplit || view.view.kind !== 'open' || view.paneOfFile(path) !== pane) return
     return 'free'
@@ -192,11 +226,14 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     api.explorer.onBesideChosen(entryBesideChosen),
     api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onPaneLockChosen(entryPaneLockChosen),
+    api.explorer.onReloadChosen(entryReloadChosen),
     api.explorer.onPaneLayoutChosen(entryPaneLayoutChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
   ])
 
   return {
+    handoffTargets,
+    insertPrompt,
     insertText,
     setInsertable,
     clearInsertable,

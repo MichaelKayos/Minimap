@@ -8,7 +8,7 @@
  *
  * Heute erfüllt ihn `adapters/chokidar`; ein anderer Wächter (etwa `notify` in
  * Rust) kann es auch. Den Adapter wählt nur der Zusammenbau (`AppParts.watcher`,
- * technik/167); alle anderen bekommen den Port gereicht.
+ * architecture/91); alle anderen bekommen den Port gereicht.
  */
 
 export type WatchEvent =

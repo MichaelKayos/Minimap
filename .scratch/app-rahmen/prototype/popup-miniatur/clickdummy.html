@@ -430,7 +430,7 @@ textarea,
   /*
    * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
    * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
-   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (testing/27).
    * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
    */
   .xterm .xterm-cursor.xterm-cursor-blink {
@@ -1029,13 +1029,13 @@ const BASE_SESSIONS = [
   { id: 's36', title: 'app-rahmen/36 Mehrere Files und Terminals', status: 'running', origin: 'App' },
   { id: 's45', title: 'sessions/45 Kosten je Session', status: 'needs-you', origin: 'App' },
   { id: 's52', title: 'app-rahmen/52 Overlays und eine Rückfrage', status: 'free', origin: 'VS Code' },
-  { id: 's137', title: 'technik/137 Tasten der Overlays', status: 'running', origin: 'CLI' },
+  { id: 's137', title: 'user-interface/03 Tasten der Overlays', status: 'running', origin: 'CLI' },
   { id: 'sLost', title: 'workflow-board/12 Epics', status: 'ended', origin: 'CLI', lost: true }
 ]
 const STRESS_EXTRA = [
   'dateien/06 Datei neben das Vollbild ziehen, auch aus dem Explorer und mit langen Pfaden',
   'session-templates/03 Vorlagen für wiederkehrende Sessions',
-  'codebase-quality/06 Duplikate und Komplexität blockieren',
+  'quality/13 Duplikate und Komplexität blockieren',
   'worktree-management/02 Worktree beim Start anlegen',
   'terminal/14 Scrollback beim Wiederverbinden',
   'kosten/04 Monatsübersicht',

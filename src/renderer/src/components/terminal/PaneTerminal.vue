@@ -9,7 +9,7 @@
 import { useTemplateRef, type ClassValue } from 'vue'
 import type { Failure } from '../../../../shared/failure'
 import type { Session } from '../../../../shared/session'
-import type { TerminalSize } from '../../../../shared/terminal'
+import type { StartScreen } from '../../../../shared/terminal'
 import type { PaneId } from '../../../../shared/pane'
 import type { Build } from '../../sessions/start-steps'
 import SessionHeader from '../sessions/SessionHeader.vue'
@@ -42,7 +42,7 @@ const emit = defineEmits<{
   run: []
   cancel: []
   key: [event: KeyboardEvent]
-  ready: [size: TerminalSize]
+  ready: [screen: StartScreen]
 }>()
 
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -61,7 +61,7 @@ defineExpose({ stage })
         v-if="startRequestId !== undefined"
         :key="startRequestId"
         :request-id="startRequestId"
-        @ready="(size) => emit('ready', size)"
+        @ready="(screen) => emit('ready', screen)"
       />
       <Transition :name="fade">
         <SessionReconnect v-if="build?.restartBlocked" @retry="emit('retry')" />

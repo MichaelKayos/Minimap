@@ -1,4 +1,7 @@
 import { computed, shallowRef } from 'vue'
+import { menuEntries, workspaceMenuCommands } from '../../../shared/commands'
+import { api } from '../app/api'
+import { toMenuItems } from '../menus/menu-items'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import type { LayoutPreset } from '../../../shared/contract/workspace-library'
 import { layoutPreview } from '../frame/workspace-switcher'
@@ -44,10 +47,11 @@ export function useWorkspacePickerActions(onOpened: () => void) {
     ui.open = false
   }
 
+  /** Zurück in den Umschalter; ohne ihn (Kontextmenü der Seitenleiste) bleibt nur der Fehler. */
   function returnToPicker(): void {
     name.value = undefined
     apply.value = undefined
-    ui.open = true
+    if (ui.anchor) ui.open = true
   }
 
   function cancel(): void {
@@ -62,8 +66,11 @@ export function useWorkspacePickerActions(onOpened: () => void) {
       returnToPicker()
       return
     }
-    cancel()
-    if (result.ok && moved) onOpened()
+    if (!result.ok || !moved) return cancel()
+    name.value = undefined
+    apply.value = undefined
+    ui.closeAfterSwitch()
+    onOpened()
   }
 
   async function select(id: string | null): Promise<void> {
@@ -151,6 +158,16 @@ export function useWorkspacePickerActions(onOpened: () => void) {
     finish(await library.remove(entry.kind, entry.id), moved)
   }
 
+  /** Das Menü eines Eintrags im Umschalter und in der Seitenleiste: bearbeiten (Vorlage), umbenennen, duplizieren, löschen. */
+  function entryMenu(entry: Entry) {
+    return toMenuItems(menuEntries(workspaceMenuCommands, t.value, entry.kind, api.host.id), {
+      'workspace-edit': () => askName('edit', entry, library.presets.find(({ id }) => id === entry.id)?.layout),
+      'workspace-rename': () => askName('rename', entry),
+      'workspace-duplicate': () => askName('duplicate', entry),
+      'workspace-remove': () => void remove(entry)
+    })
+  }
+
   const applyLayout = computed(() => apply.value && layoutPreview(apply.value.preset.layout))
   return {
     name,
@@ -164,6 +181,7 @@ export function useWorkspacePickerActions(onOpened: () => void) {
     openPreset,
     askName,
     submit,
-    remove
+    remove,
+    entryMenu
   }
 }

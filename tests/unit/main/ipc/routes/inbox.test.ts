@@ -16,7 +16,7 @@ import {
   emptyDeliverySnapshot
 } from '@src/main/agent-inbox'
 import { routeHarness } from '@tests/support/route-harness'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { fakePage } from '@tests/fakes/page'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
@@ -120,8 +120,8 @@ function setup() {
     watchInbox: model.subscribe
   })
   const status = vi.spyOn(delivery, 'read').mockResolvedValue(emptyDeliverySnapshot)
-  const tray = vi.fn(() => ({ update: vi.fn(), dispose: vi.fn() }))
-  const background = createInboxBackground({ data, delivery, tray, open: vi.fn(), quit: vi.fn() })
+  const tray = { available: () => true, inbox: vi.fn() }
+  const background = createInboxBackground({ data, delivery, tray })
   const routes = routeHarness<Page>((router) =>
     routeInbox(
       router,
@@ -191,7 +191,7 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     expect(await routes.call(inbox.archiveInactive, null, sender)).toBe(0)
     expect(current).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
-    expect(tray).not.toHaveBeenCalled()
+    expect(tray.inbox).not.toHaveBeenCalled()
   })
 
   it('liest nur die Historie des eigenen Ordners, wenn die Bindung nicht mehr verfügbar ist', async () => {
@@ -288,7 +288,7 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     expect(await routes.call(inbox.background, {}, sender)).toBe('off')
     expect(await routes.call(inbox.background, { enabled: true }, sender)).toBe('on')
     expect(data.read(APP_FILES.inboxBackground)).toEqual({ [id]: true })
-    expect(tray).toHaveBeenCalledOnce()
+    expect(tray.inbox).toHaveBeenLastCalledWith(expect.objectContaining({ roots: 1 }))
     expect(await routes.call(inbox.background, { enabled: false }, sender)).toBe('off')
     expect(background.active()).toBe(false)
   })
@@ -307,7 +307,7 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     vi.spyOn(sender, 'isDestroyed').mockReturnValue(true)
     expect(await routes.call(inbox.reviewRoles, {}, sender)).toEqual(unavailable)
     expect(await routes.call(inbox.background, { enabled: true }, sender)).toBe('unavailable')
-    expect(tray).not.toHaveBeenCalled()
+    expect(tray.inbox).not.toHaveBeenCalled()
     expect(data.read(APP_FILES.inboxBackground)).toBeUndefined()
   })
 

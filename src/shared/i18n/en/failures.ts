@@ -7,13 +7,21 @@ const hostApps: Record<HostApp, string> = {
 }
 
 export const failures: FailuresMessages = {
+  profileFileType: 'Unexpected file type in the profile.',
+  providerRegistry: {
+    chat: 'The chat instance is missing.',
+    background: 'The background instance is missing.',
+    invalid: 'A provider instance is invalid or registered twice.'
+  },
   common: {
+    launchDenied: 'Launch approval is no longer valid.',
     removingWorktree: 'This worktree is reserved for removal. The session cannot start here.',
     unknown: 'Unknown error.',
     unexpected: 'That did not work. The log has details.',
     details: 'Details',
     unexpectedId: (id) => `Unexpected ID: ${id}`,
     notInBackground: 'The session is not running in the background.',
+    executionDenied: 'Local rules for this folder prevent this action.',
     noEnvironment: 'This window shows no folder.',
     commandFailed: (command, exitCode) => `"${command}" failed (exit code ${exitCode}).`,
     exitCode: (exitCode) => `Exit code ${exitCode}.`,
@@ -44,6 +52,8 @@ export const failures: FailuresMessages = {
   },
   newSession: {
     workspaceTrust: 'Claude Code wants you to confirm that you trust this folder.',
+    unclear:
+      'Claude Code did not report a unique launch ID. Check running sessions. The working directory stays reserved as a precaution.',
     bypassDisclaimer: 'Claude Code wants you to confirm before it works without asking.',
     bypassDeclined:
       'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',

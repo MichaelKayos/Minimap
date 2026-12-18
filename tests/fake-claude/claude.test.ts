@@ -42,7 +42,9 @@ describe('Nachgebautes claude hinter dem echten Adapter', () => {
   // unter der Last der ganzen Suite bis 0,7. Zusammen reichen die üblichen
   // 5 Sekunden dann nicht; je Aufruf gelten 2.
   it('startet im Hintergrund, listet, stoppt und entfernt', { timeout: 7 * 2_000 }, async () => {
-    const started = await cli.startInBackground({ folder: '', name: 'Probe', prompt: 'Hallo Welt' }, project)
+    const result = await cli.startInBackground({ folder: '', name: 'Probe', prompt: 'Hallo Welt' }, project)
+    if (!result.ok) throw Error(result.failure.message)
+    const started = result.value
     expect(started.attachId).toMatch(/^[0-9a-f]{8}$/)
     expect(started.output).toContain('Starting background service')
 

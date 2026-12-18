@@ -14,10 +14,12 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 - [Eigener Fensterrahmen](specs/fensterrahmen.md): Eine Titelzeile im Stil der App ersetzt Titelleiste, Menüleiste und Kopfzeile; Tickets 28 bis 31.
 - [Felder im Hauptbereich](specs/felder.md): Der Hauptbereich lässt sich wie ein Terminal-Multiplexer beliebig oft neben- und untereinander teilen, je Feld eine Session oder Datei, gemerkt je Umgebung; Tickets 37 bis 44, entschieden in 36.
 - [Feste Anordnungsvorlagen und gespeicherte Ansichten](specs/gespeicherte-anordnungen.md) (Entwurf) untersucht füllbare Vorlagen und den Wechsel zwischen benannten Ansichten.
+- [Ribbon und Seitenleiste](specs/seitenleiste.md): Eine Symbolleiste links wird die Hauptnavigation, die Seitenleiste zeigt den Inhalt des gewählten Bereichs; Tickets 64 bis 77.
+- [Schließen in den Tray](../../docs/adr/0025-schliessen-legt-das-fenster-in-den-tray.md) (ADR 0025): Der Knopf Schließen verbirgt das Fenster, ein Tray hält die App, Beenden nur über Tray, App-Menü oder Cmd+Q; Tickets 78 bis 81.
 
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
 - `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 20
-- `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 15, 16, 17, 18, 19
+- `feinschliff` ([Spezifikation](../quality/specs/feinschliff.md)): 15, 16, 17, 18, 19
 
 Die Tickets 22 bis 26 („Projekt einrichten“) stehen seit 2026-12-08 im Bereich [Setup & Onboarding](../setup-onboarding/spec.md) als 01 bis 05.

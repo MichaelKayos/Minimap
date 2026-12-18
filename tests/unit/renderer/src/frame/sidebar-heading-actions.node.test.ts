@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from 'vitest'
+import { de } from '@src/shared/i18n/de'
+import { headingActions, type HeadingActionServices } from '@src/renderer/src/frame/sidebar-heading-actions'
+
+const services = (more: Partial<HeadingActionServices> = {}): HeadingActionServices => ({
+  collapse: vi.fn(),
+  addWorkspace: vi.fn(),
+  newSessionDialog: vi.fn(),
+  newFeature: vi.fn(),
+  newWorkflow: vi.fn(),
+  addPrototype: vi.fn(),
+  canAddWorkspace: true,
+  newSessionTitle: 'Neue Session … (Strg+Umschalt+N)',
+  ...more
+})
+
+const keys = (area: Parameters<typeof headingActions>[0]) => headingActions(area, services()).map(({ key }) => key)
+const opener = {} as HTMLElement
+
+describe('Kopfzeile der Seitenleiste: Aktionen je Bereich (app-rahmen/66)', () => {
+  it.each([
+    ['workspace', ['plus']],
+    ['sessions', ['plus', 'filter', 'collapse']],
+    ['features', ['plus']],
+    ['inbox', []],
+    ['workflows', ['plus']],
+    ['explorer', ['collapse']],
+    ['worktrees', []],
+    ['studio', ['plus']],
+    ['settings', []]
+  ] as const)('„%s“ zeigt %j in dieser Reihenfolge', (area, expected) => {
+    expect(keys(area)).toEqual(expected)
+  })
+
+  it('Workspace: das Plus öffnet den Dialog, gesperrt, solange kein Workspace angelegt werden kann', () => {
+    const [plus] = headingActions('workspace', services())
+    expect(plus).toMatchObject({
+      label: de.workspace.add,
+      title: de.workspace.addTitle,
+      popup: 'dialog',
+      disabled: false
+    })
+    expect(headingActions('workspace', services({ canAddWorkspace: false }))[0]).toMatchObject({ disabled: true })
+  })
+
+  it('Sessions: das Plus trägt den Titel mit Kürzel, ohne Popup und ohne Sperre', () => {
+    const [plus, , collapse] = headingActions('sessions', services())
+    expect(plus).toEqual({
+      key: 'plus',
+      icon: 'plus',
+      label: de.sidebar.nav.newSessionWithOptions,
+      title: 'Neue Session … (Strg+Umschalt+N)',
+      run: expect.any(Function)
+    })
+    expect(collapse).toEqual({
+      key: 'collapse',
+      icon: 'collapseAll',
+      label: de.sidebar.collapseAll,
+      run: expect.any(Function)
+    })
+  })
+
+  it('Studio: das Plus öffnet ein Menü am Knopf', () => {
+    expect(headingActions('studio', services())[0]).toMatchObject({ label: de.studio.add, popup: 'menu' })
+  })
+
+  it('Jeder Knopf ruft seinen Dienst; das Plus im Studio mit dem Knopf als Anker', () => {
+    const s = services()
+    const run = (area: Parameters<typeof headingActions>[0], index = 0) => {
+      const slot = headingActions(area, s)[index]
+      if (slot && 'run' in slot) slot.run(opener)
+    }
+    run('workspace')
+    run('sessions')
+    run('sessions', 2)
+    run('features')
+    run('workflows')
+    run('explorer')
+    run('studio')
+    expect(s.addWorkspace).toHaveBeenCalledOnce()
+    expect(s.newSessionDialog).toHaveBeenCalledOnce()
+    expect(s.collapse).toHaveBeenCalledTimes(2)
+    expect(s.newFeature).toHaveBeenCalledOnce()
+    expect(s.newWorkflow).toHaveBeenCalledOnce()
+    expect(s.addPrototype).toHaveBeenCalledWith(opener)
+  })
+})

@@ -303,7 +303,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     try {
       const result = await deps.save(text, baseHash, create)
       if (result.kind !== 'failed') return result
-      // Der Grund kommt als Daten (technik/164); hier wird er zum Satz.
+      // Der Grund kommt als Daten (reliability/09); hier wird er zum Satz.
       return {
         kind: 'notSaved',
         missing: result.reason === 'missing',

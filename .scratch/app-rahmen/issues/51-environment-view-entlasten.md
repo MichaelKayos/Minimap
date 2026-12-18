@@ -7,11 +7,11 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** [app-rahmen/49](49-befehle-und-tasten-aus-dem-register.md), [technik/178](../../technik/issues/178-navigation-an-einer-stelle.md), [technik/179](../../technik/issues/179-besitz-in-der-oberflaeche-ueber-vue-scope.md)
+**Blocked by:** [app-rahmen/49](49-befehle-und-tasten-aus-dem-register.md), [user-interface/10](../../user-interface/issues/10-navigation-an-einer-stelle.md), [architecture/100](../../architecture/issues/100-besitz-in-der-oberflaeche-ueber-vue-scope.md)
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 4.5, Größe M, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 4.5, Größe M, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 

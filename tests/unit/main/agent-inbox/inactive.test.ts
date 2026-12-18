@@ -5,7 +5,7 @@ import { defaultDeliverySettings, type DeliverySnapshot } from '@src/shared/agen
 import { initialMemory, changeMemory, inboxMemory } from '@src/shared/agent-inbox/view-memory'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { createInboxThreadWriter } from '@src/main/agent-inbox/thread-writer'
 import { archiveInactive, archiveEligible } from '@src/main/agent-inbox/inactive'
 

@@ -11,7 +11,7 @@ beforeEach(() => {
   store = useEditingStore()
 })
 
-// Den Einstellungen folgt die App für das ganze Fenster (technik/179), nicht mehr `editing.follow()`.
+// Den Einstellungen folgt die App für das ganze Fenster (architecture/100), nicht mehr `editing.follow()`.
 describe('der Schalter „Automatisch speichern“ aus den Einstellungen (app-rahmen/50)', () => {
   it('ist aus, bis der Hauptprozess etwas sagt', () => {
     expect(store.autoSave).toBe(false)

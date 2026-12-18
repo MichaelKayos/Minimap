@@ -11,13 +11,15 @@ interface PopupMenuOptions {
   show: (focus: OpenFocus) => void
   /** Buchstaben springen (Vorgabe: ja). */
   letters?: boolean
+  /** Der Zustand offen oder zu, wenn ihn noch jemand liest oder setzt (ohne: eigener). */
+  open?: Ref<boolean>
 }
 
 /**
  * Ein kleines Menü an einem Knopf, etwa „Neues Ticket ▾“ oder das Statuswort in
  * den Ticket-Details: offen oder zu, Schließen mit oder ohne Fokus zurück auf den
  * Knopf, und ein Klick daneben schließt es. Offen liegt es im Stapel der
- * Overlays (technik/137). Tasten wie im Kontextmenü (`menuKey`).
+ * Overlays (user-interface/03). Tasten wie im Kontextmenü (`menuKey`).
  *
  * `root` umfasst Knopf und Menü, `toggle` ist der Knopf.
  */
@@ -31,7 +33,7 @@ export function usePopupMenu(
   onToggleKey: (event: KeyboardEvent) => void
   onMenuKey: (event: KeyboardEvent) => void
 } {
-  const open = ref(false)
+  const open = options.open ?? ref(false)
   useOverlay('menu', () => open.value)
 
   function hide(returnFocus: boolean): void {

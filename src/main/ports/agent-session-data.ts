@@ -1,3 +1,4 @@
+import type { AgentProviderId } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { HistoryEntry, HostApp, Origin } from '../../shared/session'
 import type { AttachId } from '../../shared/sessions/provider-io'
@@ -5,7 +6,8 @@ import type { AttachId } from '../../shared/sessions/provider-io'
 /** Eine Session, deren Arbeitsordner bekannt ist. */
 export interface LocatedSession {
   sessionId: SessionId
-  /** Der Arbeitsordner als voller Pfad, markiert im Adapter (technik/187). */
+  providerId?: AgentProviderId | undefined
+  /** Der Arbeitsordner als voller Pfad, markiert im Adapter (architecture/103). */
   cwd: AbsolutePath
   /** Titel oder Anfang der ersten Nachricht; leer, wenn nichts bekannt ist. */
   summary: string
@@ -26,6 +28,8 @@ export interface TranscriptSummary {
   continuedIn?: SessionId | undefined
   /** Die Session lief im Hintergrund (`claude --bg`). */
   background?: boolean | undefined
+  /** Der letzte Zug endete mit einem Abbruch durch den Nutzer (Esc), N11. */
+  lastTurnInterrupted?: true | undefined
 }
 
 export interface SubagentMeta {
@@ -68,8 +72,11 @@ export interface TranscriptChange {
 export interface TranscriptIndex {
   /** Frische Gegenprobe: Für den Zugang genügt die Einzelabfrage des SDK. */
   canReadSingle(sessionId: SessionId): Promise<boolean>
-  /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
-  summaryOf(sessionId: SessionId): Promise<TranscriptSummary>
+  /**
+   * Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles.
+   * `fresh`: am Zwischenspeicher vorbei, auch bevor der Wächter eine Änderung meldet.
+   */
+  summaryOf(sessionId: SessionId, options?: { fresh?: boolean }): Promise<TranscriptSummary>
   /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */
   modifiedAt(sessionId: SessionId): number | undefined
   /**

@@ -4,6 +4,8 @@ Erzeugt von `scripts/scratch-migration/mapping.mjs` vor dem Verschieben (`move.m
 
 **Nachtrag 2026-12-11:** Der Bereich `integrationen` heißt jetzt `git` (`.scratch/git/`), Feature im Epic „Integrations“. Die Tabellen unten und die TSV-Dateien zeigen den Stand der Umstellung und bleiben so; `integrationen/NN` ist heute `git/NN`.
 
+**Nachtrag 2026-12-17:** Die Bereiche `technik` und `codebase-quality` sind aufgelöst. Ihre Tickets, Pläne und Recherchen stehen jetzt in den Features des Epics „Cross Cutting Concerns“: `architecture`, `quality`, `testing`, `infrastructure`, `security`, `compliance`, `performance`, `user-interface` und `reliability`. Jedes Ticket bekam eine neue Nummer; die alte steht vorn in seiner Zeile **Früher:**, die ganze Zuordnung in [cross-cutting.tsv](cross-cutting.tsv). Die Tabellen unten zeigen weiter den Stand von damals: `technik/NN` und `codebase-quality/NN` schlägt man dort nach.
+
 | Bereich | Tickets | offen | davon Blocker in anderem Bereich |
 |---|---|---|---|
 | `sessions` | 39 | 4 | 7 |

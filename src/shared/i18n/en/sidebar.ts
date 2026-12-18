@@ -36,11 +36,36 @@ export const sidebar: SidebarMessages = {
     noSessions: 'No running sessions available.',
     noTerminals: 'No terminals available.'
   },
-  tabs: { sessions: 'Work', explorer: 'Files', worktrees: 'Worktrees' },
+  /** Das Ribbon links der Seitenleiste (app-rahmen/65): Bereiche, Einstellungen, Ein- und Ausklappen. */
+  ribbon: {
+    label: 'Areas',
+    areaLabel: (name: string, count: string) => `${name}, ${count}`,
+    areas: {
+      workspace: 'Workspace',
+      sessions: 'Sessions',
+      features: 'Feature Backlog',
+      inbox: 'Inbox',
+      workflows: 'Workflows',
+      explorer: 'Files',
+      worktrees: 'Worktrees',
+      studio: 'Studio'
+    },
+    settings: 'Settings',
+    expand: 'Expand bar',
+    collapse: 'Collapse bar',
+    menu: {
+      label: 'Customize bar',
+      hide: 'Hide',
+      up: 'Move up',
+      down: 'Move down',
+      show: (name) => `Show ${name}`,
+      reset: 'Reset'
+    },
+    features: (count) => (count === 1 ? '1 feature' : `${count} features`)
+  },
   sessions: 'Sessions',
   worktreeList: {
     label: 'Worktrees',
-    count: (count) => (count === 1 ? '1 worktree' : `${count} worktrees`),
     mainFolder: 'Main folder',
     mainLabel: (branch, sessions) =>
       `Main folder${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 session' : `${sessions} sessions`}`,
@@ -51,11 +76,13 @@ export const sidebar: SidebarMessages = {
     more: (count) => `+${count}`,
     moreLabel: (count) => (count === 1 ? '1 more session' : `${count} more sessions`),
     actions: (name) => `Actions for ${name}`,
-    cleanUp: 'Clean up',
     held: {
       sessions: (count) => (count === 1 ? '1 session running' : `${count} sessions running`),
       terminals: (count) => (count === 1 ? '1 terminal open' : `${count} terminals open`)
     },
+    tools: 'Tools',
+    trail: 'Way back',
+    stepChanged: (name, step) => `${name}: ${step ?? 'no step'}`,
     menu: {
       openFolder: { darwin: 'Open in Finder', win32: 'Open in Explorer', linux: 'Open in file manager' },
       openTerminal: 'Open in terminal',
@@ -142,10 +169,22 @@ export const sidebar: SidebarMessages = {
       }
     }
   },
+  /** Die Listen unter Workspace und Feature Backlog (app-rahmen/70); leer ohne Hinweissatz. */
+  lists: {
+    workspaces: 'Workspaces',
+    unsaved: 'unsaved',
+    panes: 'Panes of the layout',
+    noPanes: 'No panes',
+    features: 'Features',
+    noFeatures: 'No features',
+    tickets: (count: number) => (count === 1 ? '1 ticket' : `${count} tickets`)
+  },
+  /** Die Kopfzeile je Bereich (app-rahmen/66): Mit offenem Eintrag führt der Name zurück zur Übersicht. */
+  heading: {
+    backTo: (area: string) => `Back to ${area}`
+  },
   nav: {
-    label: 'Views',
     allSessions: 'All sessions',
-    features: 'Feature Backlog',
     newSessionWithOptions: 'New session with options …',
     newFeature: 'New feature …'
   },
@@ -163,6 +202,7 @@ export const sidebar: SidebarMessages = {
   subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
   /** After the title of a session that already stands in a pane of the arrangement (app-rahmen/39). */
   inField: 'in a pane',
+  place: (feature: string, ticket?: string) => (ticket ? `${feature} › ${ticket}` : feature),
   archiving: 'archiving …',
   resuming: 'resuming …',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',

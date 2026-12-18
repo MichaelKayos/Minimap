@@ -8,6 +8,7 @@ import type { SessionOverviewRow } from '../../sessions/overview-rows'
 import { formatTime, formatWhen } from '../../util/format'
 import TicketLink from '../workflow/TicketLink.vue'
 import SubagentList from './SubagentList.vue'
+import { providerLabel } from '../../sessions/session-identity'
 
 const props = defineProps<{ row: SessionOverviewRow; index: number }>()
 const emit = defineEmits<{ open: [] }>()
@@ -35,6 +36,7 @@ const drag = computed(() => sidebarDrag.bind(props.row.menu && { sessionId: prop
     </button>
     <span v-else :id="titleId" class="row-title truncate" :title="t.sidebar.cannotOpen">{{ row.title }}</span>
     <div class="row-meta">
+      <span>{{ providerLabel(row.session, t.providerSettings) }}</span>
       <span v-if="row.session.lastMessage" class="message truncate" :title="row.session.lastMessage">{{
         row.session.lastMessage
       }}</span>

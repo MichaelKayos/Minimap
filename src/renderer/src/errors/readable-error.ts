@@ -42,8 +42,8 @@ export function errorText(error: unknown): string {
   return readableError(error).text
 }
 
-/** Der Satz zu einem Dateifehler aus dem Hauptprozess (technik/164), in der Sprache der Oberfläche. */
+/** Der Satz zu einem Dateifehler aus dem Hauptprozess (reliability/09), in der Sprache der Oberfläche. */
 export const fileProblemMessage = (problem: FileProblem): string => fileProblemText(problem, m().failures.file)
 
-/** Ein Fehler als Ergebnis mit seiner Art; ohne Art mit dem allgemeinen Satz statt des rohen Texts (technik/164). */
+/** Ein Fehler als Ergebnis mit seiner Art; ohne Art mit dem allgemeinen Satz statt des rohen Texts (reliability/09). */
 export const readableFailure = (error: unknown): Failure => failureFrom(error, m().failures.common.unexpected)

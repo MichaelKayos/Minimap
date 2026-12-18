@@ -11,6 +11,18 @@ Stand: 11. Dezember 2026. Grundlage: Spec Q1–Q22, Clickdummy Runde 1 und das K
 
 Die Belegstärke steht in jedem Bericht: Doku geöffnet, Forum geöffnet oder nur Suchtreffer. Reddit ließ sich nicht abrufen. Studien gibt es fast nur zu allgemeinen KI-Leitlinien, nicht zu Feedback-Werkzeugen.
 
+## Spikes
+
+Stand: 12. Dezember 2026. Gemessen unter Windows 11 mit Electron 45.7.0; macOS, Linux und das gepackte Paket misst Ticket [22](../issues/22-sicherheits-und-plattform-gate.md). Entscheidungen daraus: S1–S11 in der [Spec](../spec.md#entscheidungen-runde-3-spikes-2026-12-12). Der Spike-Code bleibt auf den lokalen Branches `spike/design-studio-03` bis `spike/design-studio-07` und wird nicht gemergt; die Fixtures liegen unter `fixtures/design-studio/`.
+
+| Bericht | Ergebnis |
+|---|---|
+| [03 WebContentsView und CDP](spikes/03-webcontentsview-cdp.md) (SP-01) | Go mit Bedingungen: Lage auf 1 DIP, eingefrorene Aufnahme unter Dialogen (p95 134 ms), CDP-Teile gehen, Abbau ohne Reste; Adaptervertrag `BrowserHost`, [ADR 0020](../../../docs/adr/0020-design-studio-zeigt-seiten-in-einer-webcontentsview-mit-cdp.md). |
+| [04 Quellen und Isolation](spikes/04-quellen-isolation.md) (SP-02) | Projekt-HTML und Dev-URL frei mit Quellpolicy (Gast-Session je Quelle, Haken, Proxy weist alles ab, WebRTC-Richtlinie); externes HTTPS nur mit Egress-Proxy, bleibt aus. |
+| [05 Anker-Korpus](spikes/05-anker-korpus.md) (SP-03) | 39 Fassungen, 468 Zellen; 90 / 30 / 45 mit zwei Regeln: 0 falsche automatische Treffer, Q-04 100 %; ohne `data-testid` nie automatisch. |
+| [06 MCP-Konfiguration](spikes/06-mcp-config.md) (SP-04) | Claude (`-p`, `--bg`) und Codex App Server grün, Bindung über Token je Start und Pipe; Antigravity nicht messbar, entfällt vorerst. |
+| [07 Ablage](spikes/07-ablage-studio.md) (SP-05) | Eine Datei je Datensatz mit IDs aus Zeit und Zufall, Vergleich über den Inhalt; Lücke beim externen Editor (etwa 1 : 7.500) angenommen, `claimReplace` als reliability/13; Worktree-Regel. |
+
 ## Was Nutzer am meisten stört
 
 1. **„Fertig“ ohne Prüfung.** Agenten melden Erfolg, ohne die gerenderte Seite anzusehen. Das ist das am stärksten belegte Problem: mehrere Claude-Code-Issues, Foren von Replit und Google AI Studio, die Fallstudie von Chrome.

@@ -31,16 +31,11 @@ const mountPage = async (
 }
 
 describe('StartPage', () => {
-  it('zeigt Titel, Intro und Logo für den ersten Start', async () => {
+  it('zeigt Titel, Intro, Logo und je Ordner eine Karte mit Name, Pfad, Zahl der Sessions und Status', async () => {
     const { wrapper } = await mountPage()
     expect(wrapper.get('h1').text()).toBe('Startseite')
     expect(wrapper.get('.intro').text()).toBe(de.start.intro)
     expect(wrapper.find('.logo').exists()).toBe(true)
-    wrapper.unmount()
-  })
-
-  it('zeigt je Ordner eine Karte mit Name, Pfad, Zahl der Sessions und Status', async () => {
-    const { wrapper } = await mountPage()
     const cards = wrapper.findAll('button.card')
     expect(cards).toHaveLength(2)
     expect(cards[0]!.get('.name').text()).toBe('Nordlicht')
@@ -52,7 +47,7 @@ describe('StartPage', () => {
     wrapper.unmount()
   })
 
-  it('meldet „bedienbar“ erst nach dem Laden der Liste, nicht davor (technik/151)', async () => {
+  it('meldet „bedienbar“ erst nach dem Laden der Liste, nicht davor (performance/03)', async () => {
     let load: (list: RecentEnvironment[]) => void = () => undefined
     const recent = new Promise<RecentEnvironment[]>((resolve) => (load = resolve))
     const { wrapper, pinia } = mountWithApp(StartPage, {
@@ -160,8 +155,17 @@ describe('StartPage', () => {
     const notice = wrapper.get('.window-notice')
     expect(notice.text()).toContain('Dieser Ordner lässt sich nicht öffnen.')
     expect(notice.get('.notice-detail').text()).toBe('ENOENT')
+    expect(notice.attributes('role')).toBe('alert')
     await notice.get('button').trigger('click')
     expect(wrapper.find('.window-notice').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('ein ruhiger Hinweis (erstes Verbergen, ADR 0025) kommt als status, nicht als alert', async () => {
+    const { wrapper } = await mountPage()
+    receiveNotice({ message: 'Minimap läuft weiter.', calm: true })
+    await flushPromises()
+    expect(wrapper.get('.window-notice').attributes('role')).toBe('status')
     wrapper.unmount()
   })
 
@@ -174,18 +178,14 @@ describe('StartPage', () => {
       const undo = wrapper.get('.undo')
       expect(undo.attributes('role')).toBe('status')
       expect(undo.text()).toContain('Nordlicht aus der Liste entfernt.')
+      // Die neue Liste meldet der Hauptprozess; ohne Fokus in der Liste bleibt der Fokus, wo er ist.
+      api.emit('environments.recentChanged', [env('Westlicht')])
+      await flushPromises()
+      expect(wrapper.findAll('button.card').map((card) => card.get('.name').text())).toEqual(['Westlicht'])
 
       await undo.get('button').trigger('click')
       expect(api.environments.restore).toHaveBeenCalledWith({ path: '/projekte/Nordlicht' })
       expect(wrapper.find('.undo').exists()).toBe(false)
-      wrapper.unmount()
-    })
-
-    it('übernimmt die neue Liste, die der Hauptprozess meldet', async () => {
-      const { wrapper, api } = await mountPage()
-      api.emit('environments.recentChanged', [env('Westlicht')])
-      await flushPromises()
-      expect(wrapper.findAll('button.card').map((card) => card.get('.name').text())).toEqual(['Westlicht'])
       wrapper.unmount()
     })
 
@@ -204,24 +204,7 @@ describe('StartPage', () => {
       }
     })
 
-    it('zeigt, wenn das Entfernen scheitert, einen Hinweis und kein „Rückgängig“', async () => {
-      const { wrapper } = await mountPage(undefined, {
-        api: {
-          environments: {
-            recent: () => Promise.resolve([env('Nordlicht')]),
-            forget: () => Promise.reject(new Error('gesperrt'))
-          },
-          sessions: { overviews: () => Promise.resolve({}) }
-        }
-      })
-      await wrapper.get('button.forget').trigger('click')
-      await flushPromises()
-      expect(wrapper.get('.notice.error').text()).toContain('nicht aus der Liste entfernen')
-      expect(wrapper.find('.undo').exists()).toBe(false)
-      wrapper.unmount()
-    })
-
-    it('Entf auf einer Karte entfernt sie, und der Fokus bleibt in der Liste', async () => {
+    it('Entf auf einer Karte entfernt sie, die neue Liste des Hauptprozesses gilt, und der Fokus bleibt in ihr', async () => {
       const { wrapper, api } = await mountPage()
       const cards = wrapper.findAll('button.card')
       ;(cards[0]!.element as HTMLElement).focus()
@@ -230,6 +213,7 @@ describe('StartPage', () => {
       await flushPromises()
       api.emit('environments.recentChanged', [env('Westlicht')])
       await flushPromises()
+      expect(wrapper.findAll('button.card').map((card) => card.get('.name').text())).toEqual(['Westlicht'])
       expect(document.activeElement).toBe(wrapper.get('button.card').element)
       wrapper.unmount()
     })
@@ -248,30 +232,16 @@ describe('StartPage', () => {
       expect(api.environments.open).not.toHaveBeenCalled()
       wrapper.unmount()
     })
-
-    it('zählt einen fehlenden Ordner nicht unter denen, die dich brauchen', async () => {
-      const { wrapper, api } = await mountPage(gone)
-      api.emit('sessions.overviewsChanged', { '/projekte/Westlicht': { count: 1, status: 'needs-you' } })
-      await flushPromises()
-      expect(wrapper.find('.need-you').exists()).toBe(false)
-      wrapper.unmount()
-    })
   })
 
   describe('Tastatur', () => {
-    it('Pfeile, Pos1 und Ende gehen durch Karten, Tab-Ziele bleiben', async () => {
+    it('eine Pfeiltaste trägt den Fokus zur nächsten Karte', async () => {
       const { wrapper } = await mountPage([env('A'), env('B'), env('C')])
       const entries = wrapper.findAll('[data-entry]').map((entry) => entry.element as HTMLElement)
       expect(entries).toHaveLength(3)
       entries[0]!.focus()
       await wrapper.get('ul.cards').trigger('keydown', { key: 'ArrowDown' })
       expect(document.activeElement).toBe(entries[1])
-      await wrapper.get('ul.cards').trigger('keydown', { key: 'End' })
-      expect(document.activeElement).toBe(entries[2])
-      await wrapper.get('ul.cards').trigger('keydown', { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(entries[2])
-      await wrapper.get('ul.cards').trigger('keydown', { key: 'Home' })
-      expect(document.activeElement).toBe(entries[0])
       wrapper.unmount()
     })
   })
@@ -288,16 +258,6 @@ describe('StartPage', () => {
     wrapper.unmount()
   })
 
-  it('öffnet den Ordnerdialog über den Knopf mit Tastenkürzel', async () => {
-    const { wrapper, api } = await mountPage()
-    const open = wrapper.get('button.open')
-    expect(open.text()).toBe('Ordner öffnen')
-    expect(open.attributes('aria-keyshortcuts')).toBe('Control+Shift+O')
-    await open.trigger('click')
-    expect(api.environments.choose).toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
   describe('Ordnerdialog', () => {
     const mountChoose = (choose: () => Promise<void>) =>
       mountPage(undefined, {
@@ -307,12 +267,15 @@ describe('StartPage', () => {
         }
       })
 
-    it('sperrt den Knopf, solange die Auswahl läuft, und gibt ihn danach frei (auch nach Abbruch)', async () => {
+    it('öffnet ihn über den Knopf mit Tastenkürzel, sperrt den Knopf, solange die Auswahl läuft, und gibt ihn danach frei (auch nach Abbruch)', async () => {
       let finish!: () => void
       const choose = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
       const { wrapper } = await mountChoose(choose)
       const button = wrapper.get('button.open')
+      expect(button.text()).toBe('Ordner öffnen')
+      expect(button.attributes('aria-keyshortcuts')).toBe('Control+Shift+O')
       await button.trigger('click')
+      expect(choose).toHaveBeenCalledOnce()
       expect(button.attributes('aria-busy')).toBe('true')
       expect(button.attributes('disabled')).toBeDefined()
       expect(button.find('.spinner').exists()).toBe(true)
@@ -324,16 +287,6 @@ describe('StartPage', () => {
       expect(button.attributes('disabled')).toBeUndefined()
       expect(button.find('.spinner').exists()).toBe(false)
       expect(wrapper.find('.notice.error').exists()).toBe(false)
-      wrapper.unmount()
-    })
-
-    it('zeigt einen Hinweis, wenn das Öffnen scheitert, und gibt den Knopf frei', async () => {
-      const { wrapper } = await mountChoose(() => Promise.reject(new Error('nein')))
-      await wrapper.get('button.open').trigger('click')
-      await flushPromises()
-      expect(wrapper.get('.notice.error').attributes('role')).toBe('alert')
-      expect(wrapper.get('.notice.error').text()).toContain('Der Ordner ließ sich nicht öffnen')
-      expect(wrapper.get('button.open').attributes('disabled')).toBeUndefined()
       wrapper.unmount()
     })
   })

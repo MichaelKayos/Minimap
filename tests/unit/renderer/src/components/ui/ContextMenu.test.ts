@@ -1,4 +1,4 @@
-// Das Kontextmenü der Oberfläche (technik/140): Einträge aus dem Register, Tasten wie die Menüs an einem Knopf (`menuKey`).
+// Das Kontextmenü der Oberfläche (user-interface/05): Einträge aus dem Register, Tasten wie die Menüs an einem Knopf (`menuKey`).
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'

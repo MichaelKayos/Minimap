@@ -65,7 +65,13 @@ function run(
   }
   return new Promise((resolve, reject) => {
     const start = performance.now()
-    const child = spawn(file, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    let child
+    try {
+      child = spawn(file, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (error) {
+      reject(new NotStarted(error instanceof Error ? error.message : String(error)))
+      return
+    }
     const spawned = performance.now()
     record('spawn', start, spawned)
     let stdout = ''

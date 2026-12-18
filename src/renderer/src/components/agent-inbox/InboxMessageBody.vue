@@ -22,16 +22,33 @@ const html = computed(() => renderMessageMarkdown(props.message.body, currentLan
     <template v-for="(section, index) in sections" :key="index">
       <details v-if="section.title" :open="index === 0 || index === sections.length - 1">
         <summary>{{ section.title }}</summary>
-        <MarkdownView class="message-body" :html="section.html" @click.capture="emit('follow', $event)" />
+        <MarkdownView
+          :context="{ profile: 'inbox' }"
+          class="message-body"
+          :html="section.html"
+          @click.capture="emit('follow', $event)"
+        />
       </details>
-      <MarkdownView v-else class="message-body" :html="section.html" @click.capture="emit('follow', $event)" />
+      <MarkdownView
+        :context="{ profile: 'inbox' }"
+        v-else
+        class="message-body"
+        :html="section.html"
+        @click.capture="emit('follow', $event)"
+      />
     </template>
     <details>
       <summary>{{ words.showSource }}</summary>
       <pre>{{ message.body }}</pre>
     </details>
   </details>
-  <MarkdownView v-else class="message-body" :html="html" @click.capture="emit('follow', $event)" />
+  <MarkdownView
+    :context="{ profile: 'inbox' }"
+    v-else
+    class="message-body"
+    :html="html"
+    @click.capture="emit('follow', $event)"
+  />
 </template>
 <style scoped>
 .message-body {

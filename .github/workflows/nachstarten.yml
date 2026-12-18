@@ -1,0 +1,42 @@
+name: Neustart ohne Runner
+
+# Startet einen roten Lauf der Prüfungen oder der E2E einmal neu, wenn jeder rote Job ohne einen einzigen Schritt blieb:
+# Er bekam keinen Runner (unter macOS 21 bis 26 % der Jobs, infrastructure/23) und brach an `timeout-minutes` ab. Ein roter
+# Job mit Schritten ist ein Befund und wird nie neu gestartet; `retries` bleibt 0 (docs/electron-testing.md).
+# Läuft mit Schreibrecht für Actions vom Stand auf main und checkt darum keinen Code aus. Neu gestartet wird nur der
+# erste Versuch, nur ohne Fork und nur, wenn der Branch noch auf dem geprüften Commit steht.
+on:
+  workflow_run:
+    workflows: [Prüfungen, Electron E2E]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  nachstarten:
+    name: Neustart ohne Runner
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          QUELLE: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          if [ "$QUELLE" != "$GITHUB_REPOSITORY" ]; then echo "Fork: kein Neustart."; exit 0; fi
+          # Schritte je rotem Job; das Tor „CI grün“ wird rot, weil ein anderer Job rot ist, und zählt nicht.
+          schritte=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/1/jobs" --paginate \
+            --jq '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "CI grün") | (.steps | length)')
+          if [ -z "$schritte" ]; then echo "Kein roter Job."; exit 0; fi
+          if printf '%s\n' $schritte | grep -qv '^0$'; then
+            echo "Mindestens ein roter Job lief: ein Befund, kein Neustart."; exit 0
+          fi
+          stand=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" --jq .commit.sha) || exit 0
+          if [ "$stand" != "$SHA" ]; then echo "Überholt: $BRANCH steht auf $stand."; exit 0; fi
+          echo "Jeder rote Job blieb ohne Runner: Neustart."
+          gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"

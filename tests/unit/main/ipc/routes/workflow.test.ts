@@ -10,11 +10,12 @@ import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-
 import { readTicketImage, ticketImageToOpen } from '@src/main/workflow/images'
 import { resolveRoot } from '@src/main/workflow/read'
 import { checkReference } from '@src/main/workflow/entries'
-import type { AppData } from '@src/main/ports/app-data'
 import type { Page } from '@src/main/ports/page'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
 import { config, content, contentsOf, saved, sentTo, settle, titles, windowOf, type FakeWindow } from './workflow-fakes'
+import { templateLists } from './workflow-fakes'
 
 /** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
 const files = memoryFiles({})
@@ -74,7 +75,7 @@ vi.mock('@src/main/workflow/templates', () => ({
   seedBuiltinTemplates: mocks.seedBuiltinTemplates,
   planBuiltinTemplates: vi.fn()
 }))
-/** Die Wächter des Boards, ersetzt: Die Zuhörer merkt sich der Test (technik/165, 170). */
+/** Die Wächter des Boards, ersetzt: Die Zuhörer merkt sich der Test (reliability/10, architecture/94). */
 const board = {
   state: {},
   watch: {
@@ -124,7 +125,7 @@ beforeEach(() => {
     files,
     images: { forPage: () => ({}) },
     board,
-    appData: {} as AppData,
+    appData: fakeAppData(),
     appFiles: { file: (...parts: string[]) => ['/profil', ...parts].join('/') },
     registry: {
       // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
@@ -137,7 +138,7 @@ beforeEach(() => {
     log: mocks.log
   } as unknown as WorkflowParts
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
-  // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
+  // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (reliability/10).
   following = followWorkflow(parts)
 })
 
@@ -241,6 +242,19 @@ describe('workflow.saveConfig („Speichern“ im Einstellungsdialog)', () => {
     expect(sentTo(west, workflow.configChanged)).toEqual([])
   })
 
+  it('behält die Prompts in der Datei, wenn Datei-Vorlagen nur Einstiege des Autopiloten anbieten (always-on-agents/05)', async () => {
+    mocks.workflowConfigState.mockResolvedValue(config('repo'))
+    mocks.writeRepoConfig.mockResolvedValue({ kind: 'saved', hash: 'h3' })
+    mocks.readTemplateLists.mockResolvedValue(templateLists({ auto: ['auto-ticket'] }, { bug: ['auto-bug-ticket'] }))
+    await call(workflow.saveConfig, input)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), 'h1', true)
+
+    // Bietet eine Datei einen Einstieg der Übernahme an, fallen sie weg.
+    mocks.readTemplateLists.mockResolvedValue(templateLists({ auto: ['auto-ticket', 'new-feature'] }))
+    await call(workflow.saveConfig, input)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), 'h1', false)
+  })
+
   it('gibt einen Fehler beim Schreiben unverändert weiter und sagt keinem Fenster etwas', async () => {
     const failed = { kind: 'failed', reason: 'locked', entry: '.minimap/workflow.json' }
     mocks.workflowConfigState.mockResolvedValue(config('repo'))
@@ -312,13 +326,18 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     expect(sentTo(ost, workflow.configChanged)).toEqual([after])
   })
 
-  it('nimmt die Prompts nur mit in die Datei, solange es keine Datei-Vorlagen gibt', async () => {
+  it('nimmt die Prompts nur mit in die Datei, solange keine Datei-Vorlage einen ihrer Einstiege anbietet', async () => {
     mocks.workflowConfigState.mockResolvedValue(config('local'))
     mocks.writeRepoConfig.mockResolvedValue({ kind: 'refused' })
     await call(workflow.storeConfigInRepo, undefined)
     expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), null, true, undefined)
 
-    mocks.readTemplateLists.mockResolvedValue({ repo: [], local: [{ id: 'x' }], invalid: [] })
+    // Eine Vorlage nur für den Autopiloten: Die Prompts bleiben Quelle und bleiben in der Datei.
+    mocks.readTemplateLists.mockResolvedValue(templateLists({ auto: ['auto-ticket'] }))
+    await call(workflow.storeConfigInRepo, undefined)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), null, true, undefined)
+
+    mocks.readTemplateLists.mockResolvedValue(templateLists({}, { x: ['ticket'] }))
     await call(workflow.storeConfigInRepo, undefined)
     expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), null, false, undefined)
   })
@@ -444,7 +463,7 @@ describe('Wächter der Vorlagen (Änderung von außen)', () => {
   })
 })
 
-describe('Zuhörer des Boards (technik/165)', () => {
+describe('Zuhörer des Boards (reliability/10)', () => {
   it('entstehen nicht in den Routen: routeWorkflow allein meldet nichts an', () => {
     state.templatesListener = undefined
     state.configListener = undefined
@@ -452,7 +471,7 @@ describe('Zuhörer des Boards (technik/165)', () => {
       routeWorkflow(router, {
         files,
         board,
-        appData: {} as AppData,
+        appData: fakeAppData(),
         appFiles: { file: (name: string) => name },
         registry: { environmentOf: () => null, environmentPages: () => [] },
         log: mocks.log

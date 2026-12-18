@@ -35,7 +35,7 @@ const host = {
 
 const { createQuitQuestion, questionPage, questionText, closeWindowText } = await import('@src/main/quit/quit-question')
 const { useLanguage } = await import('@src/shared/i18n/current')
-/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
+/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (architecture/94). */
 const { askQuit, askCloseWindow, quitAnswerReceived } = createQuitQuestion()
 const { QUESTION_TIMEOUT_MS } = await import('@src/main/page/window-question')
 
@@ -374,4 +374,14 @@ describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)'
     electron.nativeResponse = 1
     await expect(askCloseWindow(window({ loading: true }), 1, closeHost())).resolves.toBe(false)
   })
+})
+it('unterscheidet weiterlaufende Terminal-Sessions von endenden Agenten-Aufträgen', () => {
+  const question = questionText(2, 1, 1, 3)
+  expect(question.message).toContain('3 Agenten-Aufträge')
+  expect(question.message).toContain('1 Terminal')
+  expect(question.message).toContain('1 Inbox-Turn')
+  expect(question.focusCancel).toBe(true)
+  expect(questionText(0, 0, 0, 1).message).toContain('1 Agenten-Auftrag')
+  expect(closeWindowText(0, 1).message).toContain('1 Agenten-Auftrag')
+  expect(closeWindowText(2, 1).message).toContain('2 Terminals')
 })

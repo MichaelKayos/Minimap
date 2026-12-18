@@ -1,6 +1,7 @@
-// Playwright für den Rauchtest im Browser (`npm run test:web`, technik/85): Chromium und WebKit
+// Playwright für den Rauchtest im Browser (`npm run test:web`, testing/16): Chromium und WebKit
 // gegen `npm run dev:web`. Kein Teil von `npm run check` und `npm run test:e2e`. WebKit
 // braucht `npx playwright install webkit`, Chromium `npx playwright install chromium`.
+// Ein Browser allein: `npm run test:web -- --project=chromium` (so in der CI unter Windows; WebKit prüft macOS).
 import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 

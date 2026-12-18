@@ -1,8 +1,8 @@
 import { expect, find, inPage, switchTo, test, waitUntil } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
-import { nordlicht } from '../../fake/support/nordlicht.mjs'
-import { capture } from '../../fake/support/shared.mjs'
-import { inboxFixture, owner, qaAgent, openInbox, deliverySnapshot } from '../../fake/support/inbox-fixture.mjs'
+import { nordlicht } from '../../support/nordlicht.mjs'
+import { shotTo } from '../../support/shared.mjs'
+import { inboxFixture, owner, qaAgent, openInboxForMeasure, deliverySnapshot } from '../../support/inbox-fixture.mjs'
 
 const review = 'agent:inbox-ansicht-review'
 const build = 'agent:inbox-ansicht-build'
@@ -56,7 +56,7 @@ async function example(files) {
 async function shot(name, width) {
   const directory = process.env.MINIMAP_E2E_ARTIFACTS
   if (!directory) throw new Error('Das Verzeichnis für die Prüfbilder fehlt.')
-  await capture('inbox-' + name + '-' + width, directory, width, 900)
+  await shotTo(directory, 'inbox-' + name + '-' + width, width, 900)
   await host.viewport.set(width, 900)
 }
 
@@ -97,7 +97,7 @@ nordlicht(({ openProject }) => {
     try {
       const { task, questionId } = await example(files)
       const projectWindow = await openProject()
-      await openInbox()
+      await openInboxForMeasure()
       // Die manuelle Aktivierung liefert eine sichtbare Zustellung ohne Modellaufruf.
       const job = await files.message(task, 'Bitte prüfe die Änderungen unter Windows.', { to: [review] })
       await waitUntil(async () => (await deliverySnapshot()).deliveries.some((row) => row.messageId === job), {

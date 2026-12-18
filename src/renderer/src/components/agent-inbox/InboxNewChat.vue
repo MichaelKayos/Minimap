@@ -3,6 +3,8 @@ import InboxContinuation from './InboxContinuation.vue'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { authoredMessageKinds, type NewChatInput } from '../../../../shared/agent-inbox/chat-writes'
 import { useMessages } from '../../composables/use-i18n'
+import { useInboxNewChat } from '../../composables/use-inbox-new-chat'
+import { kindPatch } from '../../agent-inbox/composer'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useInboxChatWrites } from '../../stores/inbox-chat-writes'
 import { useInboxStore } from '../../stores/inbox'
@@ -44,14 +46,21 @@ const draft = ref<NewChatInput>({
 })
 const kind = computed({
   get: () => draft.value.kind,
-  set: (value: NewChatInput['kind']) => {
-    draft.value.kind = value
-    if (value === 'message') draft.value.expectsResponse = false
-  }
+  set: (value: NewChatInput['kind']) => void Object.assign(draft.value, kindPatch(value))
 })
-const busy = ref(false)
-const failed = ref(false)
-const canSend = computed(() => ready.value && !busy.value && !!draft.value.body.trim() && draft.value.to.length > 0)
+const { busy, failed, canSend, send } = useInboxNewChat(
+  { draft: () => draft.value, key: () => key.value, title: () => title.value, ready: () => ready.value },
+  {
+    first: () => inbox.snapshot.threads.length === 0,
+    saveDraft: () => store.save(slot),
+    clearDraft: () => store.clear(slot),
+    create: (input) => writes.create(input),
+    created: (id) => emit('created', id),
+    ignoreOffered: () => writes.ignoreOffered(),
+    confirm: (question) => dialogs.confirm(question),
+    ignore: () => writes.ignore()
+  }
+)
 
 onMounted(async () => {
   const existing = await store.load(slot)
@@ -87,37 +96,6 @@ function shortcut(event: KeyboardEvent) {
   if (event.isComposing || (!event.metaKey && !event.ctrlKey)) return
   event.preventDefault()
   void send()
-}
-async function send(): Promise<void> {
-  if (!canSend.value) return
-  const first = inbox.snapshot.threads.length === 0
-  busy.value = true
-  failed.value = false
-  await store.save(slot)
-  const result = await writes.create({
-    ...draft.value,
-    idempotencyKey: key.value,
-    title: title.value.trim() || undefined
-  })
-  busy.value = false
-  if ('reason' in result) {
-    failed.value = true
-    return
-  }
-  await store.clear(slot)
-  emit('created', result.id)
-  await offerIgnore(first)
-}
-
-async function offerIgnore(first: boolean): Promise<void> {
-  if (!first || !(await writes.ignoreOffered())) return
-  const confirmed = await dialogs.confirm({
-    title: words.value.ignoreTitle,
-    action: words.value.ignoreAction,
-    body: words.value.ignoreBody,
-    name: 'chat-ignore-question'
-  })
-  if (confirmed) await writes.ignore()
 }
 </script>
 

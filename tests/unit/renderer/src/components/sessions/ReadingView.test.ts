@@ -102,7 +102,7 @@ describe('ReadingView', () => {
       expect(wrapper.get('.handover summary').text()).toBe('Wie übernehmen?')
     })
 
-    it('sagt nicht „Kopiert“, wenn der Hauptprozess nichts kopiert hat (technik/98)', async () => {
+    it('sagt nicht „Kopiert“, wenn der Hauptprozess nichts kopiert hat (reliability/06)', async () => {
       const { wrapper, api } = await open(history, {}, { location: 'terminal' })
       api.clipboard.writeText.mockResolvedValue({ ok: false })
       await wrapper.get('.handover button.copy').trigger('click')
@@ -111,7 +111,7 @@ describe('ReadingView', () => {
       expect(wrapper.find('.handover .copy-status').exists()).toBe(false)
     })
 
-    it('kopiert `/bg` über den Vertrag und sagt es (technik/47)', async () => {
+    it('kopiert `/bg` über den Vertrag und sagt es (architecture/15)', async () => {
       const { wrapper, api } = await open(history, {}, { location: 'terminal' })
       api.clipboard.writeText.mockResolvedValue({ ok: true })
       await wrapper.get('.handover button.copy').trigger('click')

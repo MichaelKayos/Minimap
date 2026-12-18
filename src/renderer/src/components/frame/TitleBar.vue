@@ -17,18 +17,19 @@
  *
  * Solange die Schublade offen ist, ist alles außer ihrem Knopf `inert`.
  */
-import { computed, onMounted, onScopeDispose, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onScopeDispose, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { altAlone } from '../../terminal/alt-alone'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import { historyShortcut } from '../../frame/history-keys'
+import { useInterviewsStore } from '../../stores/interviews'
 import { useMessages } from '../../composables/use-i18n'
-import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import { useDialogsStore } from '../../stores/dialogs'
 import { keyLabel } from '../../../../shared/command-keys'
 import { commandKeys } from '../../../../shared/commands'
+import { useDocumentFocusStore } from '../../stores/document-focus'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewHistoryStore } from '../../stores/view-history'
@@ -38,10 +39,13 @@ import ProjectSetup from '../setup/ProjectSetup.vue'
 
 defineProps<{ environment?: Environment | undefined }>()
 
+const interviews = useInterviewsStore()
 const t = useMessages()
+// Erst im Projekt braucht der Zähler die Inbox- und Session-Stores.
+const TitleAttention = defineAsyncComponent(() => import('./TitleAttention.vue'))
 const drawer = useDrawerStore()
+const focus = useDocumentFocusStore()
 const sidebar = useSidebarStore()
-const attention = useInboxAttentionStore()
 const viewHistory = useViewHistoryStore()
 const dialogs = useDialogsStore()
 /** Die Lupe: nur der Name und das Kürzel, keine Erklärung (suche/02). */
@@ -50,10 +54,10 @@ const searchTitle = computed(() => t.value.search.openTitle(keyLabel(commandKeys
 /** Unter macOS steht das Menü in der Menüleiste des Systems, links die Ampel. */
 const mac = api.host.id === 'darwin'
 /** Zu sehen ist die Seitenleiste als Schublade (schmal) oder als Spalte (breit, nicht eingeklappt). */
-const sidebarExpanded = computed(() => (drawer.narrow ? drawer.visible : !sidebar.collapsed))
+const sidebarExpanded = computed(() => !focus.active && (drawer.narrow ? drawer.visible : !sidebar.collapsed))
 const drawerOpen = computed(() => drawer.visible || drawer.rightDrawerVisible)
 /** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
-const sidebarClosed = computed(() => !drawer.narrow && sidebar.collapsed)
+const sidebarClosed = computed(() => focus.active || (!drawer.narrow && sidebar.collapsed))
 const menuButton = useTemplateRef('menuButton')
 /** Ein Fenster ohne Fokus nimmt seine Titelzeile zurück. */
 const active = ref(true)
@@ -170,12 +174,21 @@ if (!mac) {
     </div>
     <div v-if="environment" class="main" :inert="drawerOpen">
       <FolderSwitcher :environment="environment" />
-      <span v-if="attention.total" class="title-attention status-needs-you status-word">
-        {{ t.workflow.needsYou.count(attention.total) }}
-      </span>
+      <TitleAttention />
       <span class="space"></span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (setup-onboarding/01). -->
       <ProjectSetup :environment-name="environment.name" />
+      <button
+        type="button"
+        class="bar-button"
+        data-ideate-global
+        :title="t.studio.interview.open"
+        :aria-label="t.studio.interview.open"
+        :inert="drawerOpen"
+        @click="interviews.open()"
+      >
+        <AppIcon name="chat" />
+      </button>
     </div>
     <!-- Die Suche (suche/02): direkt vor der rechten Seitenleiste, auch auf der Startseite. -->
     <button
@@ -209,11 +222,6 @@ if (!mac) {
 </template>
 
 <style scoped>
-.title-attention {
-  font-size: var(--text-s);
-  white-space: nowrap;
-  padding-inline: 8px;
-}
 .title-bar {
   display: flex;
   flex: none;

@@ -1,0 +1,113 @@
+import * as v from 'valibot'
+import type { activities } from './activities'
+import type { contextUsage } from './context-usage'
+
+const block = v.object({ type: v.string() })
+const textBlock = v.object({ text: v.string() })
+const streaming = v.object({
+  uuid: v.optional(v.string()),
+  event: v.object({
+    type: v.string(),
+    delta: v.optional(v.unknown()),
+    content_block: v.optional(v.unknown())
+  })
+})
+const message = v.object({
+  message: v.object({ content: v.union([v.string(), v.array(v.unknown())]) }),
+  tool_use_result: v.optional(v.unknown()),
+  uuid: v.optional(v.string())
+})
+type Actions = ReturnType<typeof activities>
+
+/** Textdeltas sofort zeigen. Die CLI sendet denselben Block danach nochmals als assistant. */
+export function messages(actions: Actions, send: (text: string) => void, context: ReturnType<typeof contextUsage>) {
+  let partial = ''
+  let answered = false
+  const received = new Set<string>()
+  function duplicate(role: string, uuid: string | undefined) {
+    if (!uuid) return false
+    const key = role + ':' + uuid
+    if (received.has(key)) return true
+    received.add(key)
+    return false
+  }
+  function text(data: unknown, stream: boolean) {
+    const read = v.safeParse(textBlock, data)
+    if (!read.success) return false
+    const value = read.output.text
+    if (value) answered = true
+    if (stream) {
+      partial += value
+      send(value)
+    } else {
+      if (value.startsWith(partial)) send(value.slice(partial.length))
+      else send(value)
+      partial = ''
+    }
+    return true
+  }
+  function start(data: unknown) {
+    const read = v.safeParse(block, data)
+    if (!read.success) return false
+    switch (read.output.type) {
+      case 'tool_use':
+        return actions.use(data, true)
+      case 'thinking':
+      case 'redacted_thinking':
+        return true
+      case 'text':
+        return text(data, true)
+      default:
+        return false
+    }
+  }
+  function stream(data: unknown) {
+    const read = v.safeParse(streaming, data)
+    if (!read.success) return false
+    if (duplicate('stream', read.output.uuid)) return true
+    const event = read.output.event
+    if (event.type === 'message_start' || event.type === 'message_delta') context.partial(data)
+    if (event.type === 'content_block_start') return start(event.content_block)
+    // message_delta enthält z.B. nur stop_reason, ohne delta.type.
+    if (event.type !== 'content_block_delta') return true
+    const delta = v.safeParse(block, event.delta)
+    if (!delta.success) return false
+    return delta.output.type !== 'text_delta' || text(event.delta, true)
+  }
+  function complete(data: unknown, user: boolean, rawOutput: unknown) {
+    const read = v.safeParse(block, data)
+    if (!read.success) return false
+    switch (read.output.type) {
+      case 'tool_use':
+        return !user && actions.use(data, false)
+      case 'tool_result':
+        answered = false
+        partial = ''
+        return user && actions.result(data, rawOutput)
+      case 'image':
+        return user
+      case 'text':
+        return user || text(data, false)
+      case 'thinking':
+      case 'redacted_thinking':
+        return !user
+      default:
+        return false
+    }
+  }
+  function accept(data: unknown, user: boolean) {
+    const read = v.safeParse(message, data)
+    if (!read.success) return false
+    const {
+      uuid,
+      message: { content }
+    } = read.output
+    if (duplicate(user ? 'user' : 'assistant', uuid)) return true
+    if (!user) context.assistant(data)
+    if (typeof content === 'string') return user || text({ text: content }, false)
+    // Bei mehreren Blöcken ist die Zuordnung der zusätzlichen Ausgabe nicht eindeutig.
+    const rawOutput = content.length === 1 ? read.output.tool_use_result : undefined
+    return content.every((item) => complete(item, user, rawOutput))
+  }
+  return { stream, accept, answered: () => answered }
+}

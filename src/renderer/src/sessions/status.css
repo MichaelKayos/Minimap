@@ -18,6 +18,11 @@
   --status-color: var(--muted);
 }
 
+/* Ein Fehler als Zustand, etwa „Autopilot angehalten“ oder „Start gescheitert“ (always-on-agents Q34). */
+.status-failed {
+  --status-color: var(--red);
+}
+
 /* Der Punkt in der Farbe des Status, immer neben dem Wort. */
 .status-dot {
   flex: none;

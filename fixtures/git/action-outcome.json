@@ -1,0 +1,18 @@
+{
+  "comment": "Der Grund einer gescheiterten Aktion (`failureReason`, git-integration/04): aus Aktion, Exit-Code, dem Checkout danach (`git status --porcelain=v2 --branch`, `null`: nichts Lesbares) und bei Push der Ausgabe. Exit-Codes aufgezeichnet mit Git 2.48.",
+  "cases": [
+    { "name": "Pull mit Merge hinterlässt Konflikte (Exit 1)", "action": { "kind": "pull", "mode": "merge" }, "exitCode": 1, "checkout": { "conflicts": 1, "ahead": 1, "behind": 1 }, "expected": "conflict" },
+    { "name": "Rebase fortsetzen mit neuem Konflikt", "action": { "kind": "continue", "operation": "rebase" }, "exitCode": 1, "checkout": { "conflicts": 2, "ahead": null, "behind": null }, "expected": "conflict" },
+    { "name": "Stash anwenden mit Konflikt", "action": { "kind": "stash-pop", "index": 0 }, "exitCode": 1, "checkout": { "conflicts": 1, "ahead": 0, "behind": 0 }, "expected": "conflict" },
+    { "name": "Pull nur vorspulen, auseinandergelaufen (Exit 128)", "action": { "kind": "pull", "mode": "ff-only" }, "exitCode": 128, "checkout": { "conflicts": 0, "ahead": 1, "behind": 1 }, "expected": "diverged" },
+    { "name": "Pull nur vorspulen, Netzfehler, nur zurück", "action": { "kind": "pull", "mode": "ff-only" }, "exitCode": 128, "checkout": { "conflicts": 0, "ahead": 0, "behind": 3 }, "expected": "failed" },
+    { "name": "Pull ohne lesbaren Checkout", "action": { "kind": "pull", "mode": "ff-only" }, "exitCode": 128, "checkout": null, "expected": "failed" },
+    { "name": "Wechseln mit störenden Änderungen (Exit 1)", "action": { "kind": "switch", "branch": "side" }, "exitCode": 1, "checkout": null, "expected": "local-changes" },
+    { "name": "Wechseln auf unbekannten Branch (Exit 128)", "action": { "kind": "switch", "branch": "nope" }, "exitCode": 128, "checkout": null, "expected": "failed" },
+    { "name": "Remote-Branch auschecken mit störenden Änderungen", "action": { "kind": "track", "remote": "origin", "branch": "x" }, "exitCode": 1, "checkout": null, "expected": "local-changes" },
+    { "name": "Konflikt zählt nur nach Aktionen, die ihn erzeugen", "action": { "kind": "commit", "message": "m" }, "exitCode": 1, "checkout": { "conflicts": 1, "ahead": 0, "behind": 0 }, "expected": "failed" },
+    { "name": "Push abgewiesen", "action": { "kind": "push" }, "exitCode": 1, "checkout": null, "output": "!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\n", "expected": "rejected" },
+    { "name": "Force Push mit veraltetem Stand", "action": { "kind": "force-push" }, "exitCode": 1, "checkout": null, "output": "!\trefs/heads/main:refs/heads/main\t[rejected] (stale info)\r\n", "expected": "rejected" },
+    { "name": "Push vom Hook verweigert", "action": { "kind": "push" }, "exitCode": 1, "checkout": null, "output": "!\trefs/heads/main:refs/heads/main\t[remote rejected] (hook declined)\r\n", "expected": "failed" }
+  ]
+}

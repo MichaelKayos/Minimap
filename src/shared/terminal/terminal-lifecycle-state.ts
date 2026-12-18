@@ -10,12 +10,13 @@ import type { KillMode, Ending, EndingTimer, EndingEffect } from './terminal-end
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 export const SHOW_ALL_AFTER_MS = 10_000
 /**
- * So lange hält die App eine Shell nach dem Neuladen ihres Fensters, bis die
- * neue Seite sie wieder öffnet; dann endet sie wie beim Schließen (terminal/48, wie VS Code).
+ * So lange hält die App eine Shell oder ein direktes Terminal nach dem Neuladen
+ * ihres Fensters, bis die neue Seite sie wieder öffnet; dann enden sie wie beim
+ * Schließen (terminal/48, terminal/73, wie VS Code).
  */
 export const RECONNECT_WITHIN_MS = 60_000
 
-/** `reconnect`: die Frist einer Shell nach dem Neuladen ihres Fensters (terminal/48). */
+/** `reconnect`: die Frist einer Shell oder eines direkten Terminals nach dem Neuladen ihres Fensters (terminal/48, terminal/73). */
 export type LifecycleTimer = EndingTimer | 'show-all' | 'reconnect'
 
 export interface Waiting {
@@ -28,16 +29,23 @@ export interface Waiting {
 export interface Attached {
   /** Dieselbe ID wie der Schlüssel, als Marke: `Object.keys` kennt nur `string`. */
   readonly sessionId: SessionId
-  readonly attachId: AttachId
+  readonly attachId?: AttachId | undefined
   readonly pty: number
   /** Die `id` des Fensters, das das Terminal zeigt. */
   readonly owner: number
   readonly started: boolean
+  /** Ein direktes Terminal (Codex, Gemini): Die PTY ist der Agent selbst, kein `claude attach` (terminal/73). */
+  readonly direct?: true
+  /**
+   * Nur ein direktes: Das Fenster lädt neu. Bis die neue Seite die Session
+   * wieder anhängt, ruht die Eingabe, die Ausgabe geht in den Puffer (terminal/73, terminal/78).
+   */
+  readonly away?: true
 }
 
 export interface Detached {
   readonly sessionId: SessionId
-  readonly attachId: AttachId
+  readonly attachId?: AttachId | undefined
   /**
    * Nachfolgende IDs derselben Session nach `/clear`. Claude Code beendet
    * dabei das alte `claude attach` nicht (terminal/28).
@@ -76,7 +84,7 @@ export interface Shell extends Owned {
   readonly away?: true
   /**
    * Sie endete von selbst, nicht mit Code 0: Sie bleibt mit Puffer und Ende
-   * stehen, auch über ein Neuladen, bis ihr Fenster sie vergisst oder schließt (Entscheidung 10).
+   * stehen, auch über ein Neuladen, bis ihr Fenster sie schließt (Entscheidung 10).
    */
   readonly exited?: PtyExit
 }
@@ -105,12 +113,31 @@ export type LifecycleEvent =
   | {
       readonly type: 'attach'
       readonly sessionId: SessionId
-      readonly attachId: AttachId
+      readonly attachId?: AttachId | undefined
       readonly owner: number
       readonly size: TerminalSize
+      /** Ein direktes Terminal: Es übersteht das Neuladen seines Fensters (terminal/73). */
+      readonly direct?: true
+      /** Die Verbindung im Fenster; zählt nur, wenn die neue Seite ein gehaltenes Terminal wieder anhängt. */
+      readonly connection?: string
     }
   | { readonly type: 'resize'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
-  | { readonly type: 'write'; readonly sessionId: SessionId; readonly owner: number; readonly data: string }
+  | {
+      readonly type: 'write'
+      readonly sessionId: SessionId
+      readonly owner: number
+      readonly data: string
+      /** Automatische Eingabe (`terminalForInput`): Sie hält die Sperre `prompt` selbst und kommt durch sie. */
+      readonly automated?: true
+    }
+  /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle für jede Art, terminal/78). */
+  | {
+      readonly type: 'ack'
+      readonly sessionId: SessionId
+      readonly owner: number
+      readonly chars: number
+      readonly connection?: string
+    }
   | { readonly type: 'started'; readonly pty: number }
   | { readonly type: 'output'; readonly pty: number; readonly data: string }
   | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit; readonly processEnded?: true }
@@ -127,7 +154,7 @@ export type LifecycleEvent =
   | { readonly type: 'cleared'; readonly sessionId: SessionId; readonly movedTo: SessionId }
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
   | { readonly type: 'close'; readonly sessionId: SessionId }
-  /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells (terminal/48). */
+  /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells und direkten Terminals (terminal/48, terminal/73). */
   | { readonly type: 'detach-window'; readonly owner: number; readonly reload?: true }
   /** Die App endet. */
   | { readonly type: 'detach-all' }
@@ -136,6 +163,7 @@ export type LifecycleEvent =
   | { readonly type: 'start'; readonly owner: number; readonly requestId: number; readonly size: TerminalSize }
   | { readonly type: 'start-write'; readonly owner: number; readonly requestId: number; readonly data: string }
   | { readonly type: 'start-resize'; readonly owner: number; readonly requestId: number; readonly size: TerminalSize }
+  | { readonly type: 'start-ack'; readonly owner: number; readonly requestId: number; readonly chars: number }
   /** Das Fenster verlässt die Bestätigung. */
   | { readonly type: 'start-close'; readonly owner: number; readonly requestId: number }
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
@@ -143,6 +171,7 @@ export type LifecycleEvent =
   /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, startet nichts, die Flusskontrolle beginnt neu. */
   | {
       readonly type: 'shell-open'
+      readonly awaitView?: true
       readonly owner: number
       readonly shellId: string
       readonly size: TerminalSize
@@ -170,8 +199,6 @@ export type LifecycleEvent =
       readonly chars: number
       readonly connection?: string
     }
-  /** Das Fenster braucht die beendete Shell nicht mehr, etwa weil ihre Kachel schloss. */
-  | { readonly type: 'shell-forget'; readonly owner: number; readonly shellId: string }
   /** Das Fenster schließt die Shell (terminal/43): Eine offene endet wie beim Schließen des Fensters, eine beendete fällt heraus. */
   | { readonly type: 'shell-close'; readonly owner: number; readonly shellId: string }
 
@@ -206,19 +233,22 @@ export type LifecycleEffect =
   | { readonly kind: 'start-ended'; readonly pty: number; readonly exit?: PtyExit }
   /** Die Shell endete von selbst; ihr Fenster erfährt es. Kein `changed`: Eine Shell ist keine Session. */
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
-  /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
-  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number; readonly connection?: string }
+  /** Das Fenster des Terminals hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter (jede Art, terminal/78). */
+  | { readonly kind: 'acked'; readonly pty: number; readonly chars: number; readonly connection?: string }
   /**
    * Das Fenster öffnet die Shell, die es zeigt, erneut (sein Terminal wurde neu aufgebaut): Was das alte
-   * Terminal nicht bestätigt hat, zählt nicht mehr. Dieselbe Flusskontrolle (`reset`) wie `shell-away` und `shell-replay`.
+   * Terminal nicht bestätigt hat, zählt nicht mehr. Dieselbe Flusskontrolle (`reset`) wie `away` und `replay`.
    */
   | { readonly kind: 'shell-reopened'; readonly pty: number; readonly connection?: string }
-  /** Ausgabe einer Shell, deren Fenster neu lädt: nur in ihren Puffer, nicht ans Fenster. */
-  | { readonly kind: 'shell-hold'; readonly pty: number; readonly data: string }
-  /** Das Fenster der Shell lädt neu: Was es noch nicht bestätigt hat, zählt nicht mehr (Flusskontrolle). */
-  | { readonly kind: 'shell-away'; readonly pty: number }
-  /** Die neue Seite öffnet die Shell wieder: Sie bekommt den Puffer als Ausgabe. */
-  | { readonly kind: 'shell-replay'; readonly pty: number; readonly rows?: number; readonly connection?: string }
+  /** Ausgabe einer Shell oder eines direkten Terminals, deren Fenster neu lädt: nur in den Puffer, nicht ans Fenster (terminal/78). */
+  | { readonly kind: 'hold'; readonly pty: number; readonly data: string }
+  /** Das Fenster einer Shell oder eines direkten Terminals lädt neu: Was es noch nicht bestätigt hat, zählt nicht mehr (Flusskontrolle). */
+  | { readonly kind: 'away'; readonly pty: number }
+  /**
+   * Die neue Seite öffnet die Shell wieder oder hängt das direkte Terminal wieder an
+   * (terminal/73, terminal/78): Ausgabe und Ende gehen an ihre Verbindung, sie bekommt den Puffer als Ausgabe.
+   */
+  | { readonly kind: 'replay'; readonly pty: number; readonly rows?: number; readonly connection?: string }
 
 /** Ein Ereignis dieser Art. */
 export type Of<K extends LifecycleEvent['type']> = Extract<LifecycleEvent, { type: K }>

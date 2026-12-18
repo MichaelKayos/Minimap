@@ -88,15 +88,27 @@ export type SessionOverviews = Record<string, SessionOverview>
 
 /**
  * Die Sessions einer Umgebung, wie sie ans Fenster gehen. `revision` zählt die
- * Sessions-Daten des Hauptprozesses je Stand hoch; ein größerer Wert ist neuer (technik/149).
+ * Sessions-Daten des Hauptprozesses je Stand hoch; ein größerer Wert ist neuer (architecture/82).
  */
 export interface SessionList {
   revision: number
   sessions: Session[]
+  /** Eine fehlgeschlagene Suche ist kein leeres Inventar. */
+  unavailable?: true | undefined
+  /** Nur ausdrücklich vom Anbieter bestätigte Löschungen. */
+  deleted?: SessionId[] | undefined
 }
 
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
+  /** Ohne Art ist es eine bestehende Terminal-Session. */
+  kind?: 'native' | 'terminal' | undefined
+  providerId?: string | undefined
+  /** Lokale Nummer für die Filter der App. Keine Kontokennung. */
+  accountNumber?: number | undefined
+  /** Text, Bezüge oder Folgeaufträge, auch wenn der Chat noch nicht geöffnet ist. */
+  hasNativeDraft?: boolean | undefined
+  historyUnsaved?: boolean | undefined
   id: SessionId
   /** Arbeitsordner. */
   cwd: string
@@ -116,6 +128,8 @@ export interface Session {
   location?: SessionLocation | undefined
   /** Fehlt, wenn das Transkript sie nicht nennt. */
   origin?: Origin | undefined
+  /** Der Autopilot hat sie gestartet (always-on-agents/06, Q17): Zusatz „automatisch“ an der Herkunft. */
+  automatic?: true | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
   hostApp?: HostApp | undefined
   /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
@@ -129,6 +143,8 @@ export interface Session {
   lastMessage?: string | undefined
   /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
   recentMessages?: string[] | undefined
+  /** Der letzte Zug im heutigen Transkript endete mit einem Abbruch durch den Nutzer (Esc); für den Ausgang eines Auftrags (N11). */
+  lastTurnInterrupted?: true | undefined
   /** Fehlt ohne Transkript: Dann lässt sich nichts über sie sagen. */
   subagents?: Subagent[] | undefined
 }

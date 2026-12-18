@@ -152,9 +152,6 @@ label {
   font-weight: 600;
   min-height: 32px;
 }
-input {
-  accent-color: var(--accent);
-}
 footer {
   justify-content: flex-end;
   font-size: var(--text-base);

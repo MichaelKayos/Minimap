@@ -1,9 +1,9 @@
 /**
- * Port „Fenster-Register“ (technik/118): welche Seiten offen sind, was sie
+ * Port „Fenster-Register“ (architecture/61): welche Seiten offen sind, was sie
  * zeigen, und die wenigen Dinge, die der Hauptprozess an ihrem Fenster tut.
  * Heraus kommen nur `Page` und JSON, nie ein Fenster-Objekt; Fenster gelten
  * nach der `id` ihrer Seite. Fenster anlegen und Menüs zeigen gehört nicht
- * dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts` (technik/169).
+ * dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts` (architecture/93).
  * Umgesetzt in `windows/windows.ts` über den Port `WindowHost`.
  */
 import type { AbsolutePath } from '../../shared/brands'
@@ -22,6 +22,9 @@ interface EnvironmentPage {
   page: Page
 }
 
+/** Zustimmung zum Schließen. Erst nach allen Rückfragen darf das Fenster Aufträge stoppen. */
+export type ClosePermission = true | { stop(): Promise<void | boolean> }
+
 export interface WindowRegistry {
   /** Die Umgebung, die die Seite zeigt. `null`: die Startseite oder kein Fenster der App. */
   environmentOf(page: Pick<Page, 'id'>): OpenEnvironment | null
@@ -29,6 +32,12 @@ export interface WindowRegistry {
   focusedPage(): Page | null
   /** Das Fenster der Seite nach vorn. Ohne offenes Fenster geschieht nichts. */
   focusPage(pageId: number): void
+  /**
+   * Ob das Fenster der Seite zu sehen ist: offen, nicht verborgen (Tray), nicht
+   * minimiert. Die Seite selbst weiß das nicht: Ohne Bremse im Hintergrund
+   * (app-rahmen/79) bleibt sie für die Page Visibility API immer sichtbar.
+   */
+  pageShown(pageId: number): boolean
   /** Die Seiten aller offenen Fenster. */
   pages(): Page[]
   /** Die Seiten der offenen Umgebungs-Fenster, mit ihrer Umgebung. */
@@ -36,11 +45,11 @@ export interface WindowRegistry {
   /** `null`, wenn das Fenster mit der Startseite nicht offen ist. */
   startPage(): Page | null
   /**
-   * Schließt das Fenster der Seite; es fragt dabei vielleicht nach. Mit
-   * `shellsAsked` fragt es nicht noch einmal nach Shells: Ein Wechsel der
+   * Schließt das Fenster der Seite. Mit `permission` fragt es nicht
+   * noch einmal nach Shells und Aufträgen. Ein Wechsel der
    * Umgebung hat das vor dem Öffnen getan (terminal/44, Entscheidung 18).
    */
-  closePage(pageId: number, options?: { shellsAsked?: boolean }): void
+  closePage(pageId: number, permission?: ClosePermission): void
   /** Fortschritt in Taskleiste und Titel des Fensters, etwa beim Beenden. `undefined` nimmt ihn weg. */
   setProgress(pageId: number, text: string | undefined): void
   /** Zeigt am Fenster und an der App, welche Sessions der Umgebung dich brauchen. */

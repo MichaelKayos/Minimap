@@ -1,5 +1,5 @@
 /**
- * Das Menü der App im Befehls-Register (technik/140, app-rahmen/49): Titel,
+ * Das Menü der App im Befehls-Register (user-interface/05, app-rahmen/49): Titel,
  * Kürzel, Untermenü und Abschnitt, ob ein Eintrag wählbar ist und wer ihn
  * ausführt. Ein Befehl mit `window: true` geht als `app.commandRequested` an das
  * Fenster vorn; die übrigen führt der Hauptprozess aus (`menu/menu.ts`). Die
@@ -50,11 +50,26 @@ const startsSession = (state: AppMenuState): boolean => state.inEnvironment && s
 /** Die Befehle unter „Gehe zu“; ihre Titel stehen unter `menu.go`. */
 export type GoCommand = Exclude<keyof Messages['menu']['go'], 'label'>
 
-/** Ein Eintrag unter „Gehe zu“: geht an das Fenster einer Umgebung. */
-const go = (command: GoCommand, section: string, keys: KeySpec): AppMenuCommand & { readonly window: true } => ({
+/** Ein Eintrag unter „Gehe zu“: geht an das Fenster einer Umgebung. Sein Titel liest keinen Zustand. */
+const go = (
+  command: GoCommand,
+  section: string,
+  keys: KeySpec
+): Omit<AppMenuCommand, 'title'> & {
+  title(m: Messages): string
+  readonly window: true
+  readonly keys: KeySpec
+} => ({ ...goArea(command, section), keys, scope: 'app' })
+
+/**
+ * Ein Eintrag unter „Gehe zu“ ohne Kürzel: die Ribbon-Bereiche außer Sessions, Feature Backlog
+ * und Dateien (app-rahmen/64, Entscheidung 16).
+ */
+const goArea = (
+  command: GoCommand,
+  section: string
+): Omit<AppMenuCommand, 'title'> & { title(m: Messages): string; readonly window: true } => ({
   title: (m) => m.menu.go[command],
-  keys,
-  scope: 'app',
   enabled: inEnvironment,
   menu: 'go',
   section,
@@ -133,17 +148,35 @@ export const appMenuCommands = {
     section: 'sidebar',
     window: true
   },
+  // Wie die Quellcodeverwaltung in VS Code (git/06, G6); „Zurück zum Raster“ gab die Taste dafür ab.
+  'git-bar-toggle': {
+    title: (m) => m.menu.view.gitBar,
+    keys: 'Mod+Shift+G',
+    scope: 'app',
+    enabled: inEnvironment,
+    menu: 'view',
+    section: 'sidebar',
+    window: true
+  },
   // Dieselben Kürzel wie die Rollen `resetZoom`, `zoomIn` und `zoomOut`.
   'zoom-reset': { title: (m) => m.menu.view.resetZoom, keys: 'Mod+0', scope: 'app', menu: 'view', section: 'zoom' },
   'zoom-in': { title: (m) => m.menu.view.zoomIn, keys: 'Mod+Plus', scope: 'app', menu: 'view', section: 'zoom' },
   'zoom-out': { title: (m) => m.menu.view.zoomOut, keys: 'Mod+-', scope: 'app', menu: 'view', section: 'zoom' },
   language: { title: (m) => m.language.menu, menu: 'view', section: 'language' },
-  'go-backToGrid': go('backToGrid', 'view', 'Mod+Shift+G'),
+  'go-backToGrid': go('backToGrid', 'view', 'Mod+Shift+R'),
   'go-features': go('features', 'view', 'Mod+Shift+F'),
-  // Die Reiter der Seitenleiste (sessions/42); Strg+Umschalt+S war „Session wechseln“.
+  // Die Bereiche Dateien und Sessions des Ribbons (früher Reiter der Seitenleiste, sessions/42); Strg+Umschalt+S war „Session wechseln“.
   'go-explorer': go('explorer', 'view', 'Mod+Shift+E'),
   'go-sessions': go('sessions', 'view', 'Mod+Shift+S'),
   'go-nextNeedsYou': go('nextNeedsYou', 'view', 'Mod+Shift+A'),
+  // Die übrigen Ribbon-Bereiche in seiner Reihenfolge (`ribbon-areas.ts`); kein Kürzel, auch später nicht.
+  'go-workspace': goArea('workspace', 'areas'),
+  'go-inbox': goArea('inbox', 'areas'),
+  'go-workflows': goArea('workflows', 'areas'),
+  'go-worktrees': goArea('worktrees', 'areas'),
+  'go-studio': goArea('studio', 'areas'),
+  // Die Seite Einstellungen (app-rahmen/75, Entscheidung 27): ohne Kürzel, wie die Bereiche ohne.
+  'go-settings': goArea('settings', 'areas'),
   // Das aktive Feld teilen und vergrößern (app-rahmen/38, 42): dieselben Tasten wie im ⋯-Menü des Feldes.
   'go-splitRight': go('splitRight', 'pane', paneMenuCommands['pane-split-right'].keys),
   'go-splitDown': go('splitDown', 'pane', paneMenuCommands['pane-split-down'].keys),
@@ -155,9 +188,32 @@ export const appMenuCommands = {
   'go-paneRight': go('paneRight', 'neighbour', 'Mod+Alt+Right'),
   'go-paneUp': go('paneUp', 'neighbour', 'Mod+Alt+Up'),
   'go-paneDown': go('paneDown', 'neighbour', 'Mod+Alt+Down'),
+  // Die Übersicht der Tastenkürzel (hotkeys-anzeigen/04), auch auf der Startseite; schaltet um. Strg+/ gehört
+  // nicht dazu: Das Terminal schickt dafür Strg+_, in Claude Code „Rückgängig“. F1 nimmt das Terminal einer Session nicht
+  // (`menuFunctionKeys`), die reine Shell behält es. Titel wie die Zeile der Übersicht, die `?` dazunimmt.
+  'key-overview': {
+    title: (m) => m.keyOverview.title,
+    keys: { darwin: 'Command+/', other: 'F1' },
+    scope: 'app',
+    menu: 'help',
+    section: 'keys',
+    window: true
+  },
   // Unter macOS steht „Über Minimap“ als Rolle im App-Menü.
   about: { title: (m) => m.menu.help.about, visible: ({ host }) => host !== 'darwin', menu: 'help', section: 'about' },
   'log-folder': { title: (m) => m.menu.help.logFolder, menu: 'help', section: 'log' },
+  // Die Seite mit den Prozessen der App (systemmonitor/01, Q26), oben unter „Diagnose“: im Hauptbereich eines
+  // Ordners, darum nur dort.
+  // Strg+Umschalt+J: Die Buchstaben eines Merkworts (M, P, S, T, U) sind vergeben; Strg+J bleibt für `claude`.
+  'system-monitor': {
+    title: (m) => m.menu.diagnostics.systemMonitor,
+    keys: 'Mod+Shift+J',
+    scope: 'app',
+    enabled: inEnvironment,
+    menu: 'diagnostics',
+    section: 'monitor',
+    window: true
+  },
   'diagnostics-start': {
     title: (m) => m.menu.diagnostics.start,
     enabled: ({ recording }) => !recording,
@@ -176,7 +232,7 @@ export const appMenuCommands = {
     menu: 'diagnostics',
     section: 'diagnostics'
   },
-  // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (technik/182).
+  // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (security/07).
   'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'diagnostics', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
@@ -225,4 +281,13 @@ export function menuLettersWithCtrlShift(host: PlatformId): ReadonlySet<string> 
     return match ? [match[1]!.toLowerCase()] : []
   })
   return new Set(letters)
+}
+
+/**
+ * Die Funktionstasten ohne Zusatztaste, die zum Menü gehören (F1 für die Übersicht
+ * der Tastenkürzel). Das Terminal einer Session gibt sie nicht an `claude` weiter;
+ * die reine Shell behält sie (`terminalKeysFor`).
+ */
+export function menuFunctionKeys(host: PlatformId): ReadonlySet<string> {
+  return new Set(appMenuIds.map((id) => appMenuKeys(host, id)).filter((keys) => /^F\d{1,2}$/.test(keys)))
 }

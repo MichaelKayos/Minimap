@@ -1,4 +1,4 @@
-// Mutationstests mit Stryker (codebase-quality/86): nur von Hand (`npm run test:mutation`), nicht in `check` und nicht in
+// Mutationstests mit Stryker (testing/103): nur von Hand (`npm run test:mutation`), nicht in `check` und nicht in
 // der CI, und ohne Schwelle, die blockiert. Der Bericht zeigt, welche Änderungen am Code kein Test bemerkt; abgebaut wird
 // nach und nach. Ein Lauf über alles dauert lange, darum meist eingegrenzt:
 // `npm run test:mutation -- --mutate "src/shared/workflow/**/*.ts"`.

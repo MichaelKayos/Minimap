@@ -69,7 +69,11 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
         draggable="false"
         @error="imageBroken = true"
       />
-      <MarkdownView v-else-if="fileHtml !== undefined" :html="fileHtml" />
+      <MarkdownView
+        v-else-if="fileHtml !== undefined"
+        :html="fileHtml"
+        :context="{ profile: 'canvas', path: resolvedPath }"
+      />
       <pre v-else-if="preview.kind === 'text'" class="plain">{{ preview.text }}</pre>
     </div>
   </div>

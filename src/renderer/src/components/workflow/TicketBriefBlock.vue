@@ -26,7 +26,12 @@ defineProps<{
     <ol v-if="steps" class="steps">
       <li v-for="(step, at) in steps" :key="at">{{ step }}</li>
     </ol>
-    <MarkdownView v-else-if="text && html !== undefined" class="rich" :html="html" />
+    <MarkdownView
+      v-else-if="text && html !== undefined"
+      class="rich"
+      :html="html"
+      :context="{ profile: 'ticket', path: worktree ? undefined : ticketPath }"
+    />
     <p v-else-if="text" class="text">{{ text }}</p>
     <div v-if="images.length" class="images">
       <TicketImageView

@@ -5,9 +5,10 @@
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
 import { sessionIdFrom } from '../brands'
-import { Failed } from '../failure'
+import type { Failure } from '../failure'
 import type { Messages } from '../i18n'
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
+import { studioStartArguments } from '../studio/studio-tool'
 
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
 import { stripVTControlCharacters } from '../terminal/vt-control'
@@ -89,7 +90,7 @@ export function isAttachHelp(output: string): boolean {
   return /^Usage: claude attach\b/m.test(output)
 }
 
-/** Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter. */
+/** Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter. Mit `mcpConfig` nur der Server „studio“. */
 export function newSessionArguments(input: StartInput): string[] {
   // Ein Nullzeichen passt in keinen Befehl.
   const clean = (text = ''): string => text.replaceAll('\0', '')
@@ -101,7 +102,9 @@ export function newSessionArguments(input: StartInput): string[] {
     ...option('--effort', input.effort),
     ...option('--permission-mode', input.permissionMode),
     // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
-    ...option('--name', clean(input.name).trim())
+    ...option('--name', clean(input.name).trim()),
+    // Nur beim ersten Start einer Session aus dem Studio; Fortsetzen geht ohne (Spike 06 §2.3).
+    ...(input.mcpConfig ? studioStartArguments(input.mcpConfig) : [])
   ]
   if (prompt.trim()) {
     // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
@@ -148,14 +151,15 @@ function withoutOsc(output: string): string {
   )
 }
 
-/** Warum `claude --bg` gescheitert ist, als Fehlerart aus `shared/failure.ts`. */
-export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult, text: Messages): Failed {
+/** Ein erfolgreicher Exit ohne Kennung ist keine Ablehnung. */
+export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult, text: Messages): Failure {
+  if (exitCode === 0) return { kind: 'unclear-start', message: text.failures.newSession.unclear }
   const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
-  if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
-    return new Failed('workspace-trust', text.failures.newSession.workspaceTrust)
+  if (/^\s*Workspace not trusted\./m.test(output)) {
+    return { kind: 'workspace-trust', message: text.failures.newSession.workspaceTrust }
   }
-  if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
-    return new Failed('bypass-disclaimer', text.failures.newSession.bypassDisclaimer)
+  if (/bypassPermissions requires accepting the disclaimer/.test(output)) {
+    return { kind: 'bypass-disclaimer', message: text.failures.newSession.bypassDisclaimer }
   }
-  return new Failed('cli-failed', `${text.failures.common.commandFailed(name, exitCode)}\n${output}`)
+  return { kind: 'cli-failed', message: `${text.failures.common.commandFailed(name, exitCode)}\n${output}` }
 }

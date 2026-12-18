@@ -1,6 +1,6 @@
 # Ansicht im Hauptbereich
 
-Der Hauptbereich zeigt genau eine `View` (technik/136); geändert wird sie nur über `navigate` im Store `src/renderer/src/stores/view.ts` (technik/178). Zurück und Vor merken sich jeden Wechsel von selbst. Dieses Rezept gilt für eine **Seite** statt des Rasters, wie das Archiv. Ein neuer Inhalt eines Feldes (neben Session und Datei) ist ein eigener Umbau und hier nicht beschrieben.
+Der Hauptbereich zeigt genau eine `View` (user-interface/02); geändert wird sie nur über `navigate` im Store `src/renderer/src/stores/view.ts` (user-interface/10). Zurück und Vor merken sich jeden Wechsel von selbst. Dieses Rezept gilt für eine **Seite** statt des Rasters, wie das Archiv. Ein neuer Inhalt eines Feldes (neben Session und Datei) ist ein eigener Umbau und hier nicht beschrieben.
 
 Vorhandene Stelle als Vorbild: die Liste „Archiv“ (`{ kind: 'archive' }`, Komponente `src/renderer/src/components/sessions/ArchiveList.vue`).
 
@@ -20,7 +20,7 @@ Zusätzlich das Rezept [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md), We
 
 ## Tests
 
-- `tests/unit/renderer/src/frame/pages.test.ts` (Register, Bedingung für Zurück und Vor), `tests/unit/renderer/src/frame/main-view.test.ts` (Übergänge), `tests/unit/renderer/src/stores/view.navigate.test.ts` (Wächter, Eintritt und Austritt).
+- `tests/unit/renderer/src/frame/pages.node.test.ts` (Register, Bedingung für Zurück und Vor), `tests/unit/renderer/src/frame/main-view.node.test.ts` (Übergänge), `tests/unit/renderer/src/stores/view.navigate.node.test.ts` (Wächter, Eintritt und Austritt).
 - Komponente unter `tests/unit/renderer/src/components/` mit `mountWithApp` aus `tests/unit/mount.ts`.
 
-Dateien ohne Tests, nachgezählt am 10. Dezember 2026 (technik/178): 3 Pflicht (Schritte 1 bis 3), 4 mit eigenem Auslöser, 6 mit Texten (de und en sind zwei Dateien); eine Bedingung für Zurück und Vor kostet keine Datei mehr. Vorher (technik/136, nach den Feldern): 5 Pflicht, 8 mit Auslöser und Texten, 9 mit Bedingung in `use-view-history.ts`. Mit „Gehe zu“ kommen die vier Dateien des Menübefehls dazu (7 Pflicht), mit einer neuen Art von Plan `goTo` in `src/renderer/src/composables/use-go-commands.ts` (8), dazu die Liste in `tests/unit/main/menu/app-menu-items.test.ts`.
+Dateien ohne Tests, nachgezählt am 10. Dezember 2026 (user-interface/10): 3 Pflicht (Schritte 1 bis 3), 4 mit eigenem Auslöser, 6 mit Texten (de und en sind zwei Dateien); eine Bedingung für Zurück und Vor kostet keine Datei mehr. Vorher (user-interface/02, nach den Feldern): 5 Pflicht, 8 mit Auslöser und Texten, 9 mit Bedingung in `use-view-history.ts`. Mit „Gehe zu“ kommen die vier Dateien des Menübefehls dazu (7 Pflicht), mit einer neuen Art von Plan `goTo` in `src/renderer/src/composables/use-go-commands.ts` (8), dazu die Liste in `tests/unit/main/menu/app-menu-items.test.ts`.

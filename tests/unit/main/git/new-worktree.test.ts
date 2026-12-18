@@ -348,3 +348,17 @@ describe('Anlegen abbrechen (worktree-management/19)', () => {
     expect(remembered.remember).toHaveBeenCalled()
   })
 })
+
+it('verweigert einen anderen Zweig als in der Chat-Vorschau', async () => {
+  const cli = repo()
+  const { parts } = sources(cli)
+  const add = vi.spyOn(cli, 'addWorktree')
+  const result = await createWorktree(
+    '/repo',
+    { kind: 'new', short: '7f3a', base: 'main', expected: { path: '/other', branch: 'other' } },
+    parts,
+    { remember: vi.fn() }
+  )
+  expect(result).toEqual({ reason: 'exists' })
+  expect(add).not.toHaveBeenCalled()
+})

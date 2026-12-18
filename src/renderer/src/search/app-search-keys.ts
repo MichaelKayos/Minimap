@@ -82,7 +82,7 @@ export function opensBeside(press: Pick<AppSearchKeyPress, 'ctrlKey' | 'metaKey'
 }
 
 /**
- * `/` irgendwo im Reiter „Work“ öffnet die Suche mit „Sessions“ (suche/07, Q27),
+ * `/` irgendwo im Bereich Sessions der Seitenleiste (früher Reiter „Work“) öffnet die Suche mit „Sessions“ (suche/07, Q27),
  * auch auf „Neue Session“ eines leeren Baums; nicht beim Tippen in einem Feld.
  * Umschalt zählt nicht mit: Auf deutscher Tastatur ist `/` Umschalt+7.
  */

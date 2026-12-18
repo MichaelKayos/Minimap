@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Viewport</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0c0;
+      }
+      body::after {
+        content: 'desktop';
+      }
+      @media (max-width: 600px) {
+        body::after {
+          content: 'mobile';
+        }
+      }
+      #edge {
+        display: none;
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 20px;
+        height: 100%;
+        background: #f0f;
+      }
+      body.edge #edge {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="edge"></div>
+  </body>
+</html>

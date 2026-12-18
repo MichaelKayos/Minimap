@@ -12,7 +12,7 @@ Map: [Session-App (Minimap)](../specs/session-app-map.md)
 
 **Status:** resolved
 
-**Blocked by:** 01, 02, terminal/01, app-rahmen/01, dateien/01, technik/01, 03, 04, 05, technik/02, technik/03, technik/04
+**Blocked by:** 01, 02, terminal/01, app-rahmen/01, dateien/01, architecture/01, architecture/02, architecture/03, infrastructure/02, infrastructure/01, architecture/02, architecture/03
 
 ## Question
 

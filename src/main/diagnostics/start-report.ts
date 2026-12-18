@@ -1,5 +1,5 @@
 /**
- * Die Startzeit im Protokoll (technik/151): eine Zeile `start` mit den Abschnitten
+ * Die Startzeit im Protokoll (performance/03): eine Zeile `start` mit den Abschnitten
  * ab Start des Hauptprozesses, jeder in Millisekunden. Nur beim ersten Fenster
  * eines Prozesses; nichts verlässt den Rechner.
  *

@@ -6,7 +6,7 @@
  * der Oberfläche (`ContextMenu`), mit Pfeiltasten; Esc gibt den Fokus zurück.
  * Die Übersicht, ihre Abschnitte, die Suche und die Seite eines Epics nutzen sie.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
 import { menuEntries, featureMenuCommands, type FeatureMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
@@ -25,6 +25,7 @@ import ContextMenu from '../ui/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
 import FeatureRow from './FeatureRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
+import { useRowDeparture } from '../../composables/use-row-departure'
 
 const props = defineProps<{
   features: readonly Feature[]
@@ -52,58 +53,11 @@ let menuCount = 0
 let menuOpener: HTMLElement | undefined
 const list = useTemplateRef<HTMLElement>('list')
 
-/**
- * Wohin der Fokus geht, wenn die Zeile aus der Liste verschwindet (aus dem Epic
- * entfernt oder in ein anderes gelegt): die nächste Zeile, sonst die
- * vorherige, sonst die Überschrift der Liste. Sonst fiele er auf `body`.
- */
-let departing: { id: string; neighbours: string[] } | undefined
-
-function planFocus(feature: Feature): void {
-  const at = props.features.findIndex(({ id }) => id === feature.id)
-  departing = {
-    id: feature.id,
-    neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? [])
-  }
-}
-
-function focusAfterDeparture(): void {
-  const plan = departing
-  if (!plan) return
-  // Ein Dialog hat den Fokus noch: wenn er zu ist, noch einmal (der Stapel der Overlays, nicht das DOM).
-  if (overlays.has('dialog')) return void (afterDialog = true)
-  const active = document.activeElement
-  departing = undefined
-  // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
-  if (active && active !== document.body && active.isConnected) return
-  const row = plan.neighbours
-    .map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`))
-    .find((one) => !!one)
-  const heading = props.labelledby ? document.getElementById(props.labelledby) : null
-  if (!row && heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
-  ;(row ?? heading)?.focus()
-}
-
-/** Das Feature ging, während ein Dialog offen war: Der Fokus folgt, sobald er zu ist. */
-let afterDialog = false
-watch(
-  () => overlays.has('dialog'),
-  (open) => {
-    if (open || !afterDialog) return
-    afterDialog = false
-    void nextTick(focusAfterDeparture)
-  }
-)
-
-watch(
-  () => props.features,
-  (now) => {
-    if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
-  }
-)
-// Die letzte Zeile ging: Die Liste verschwindet mit ihrem Aufrufer.
-onBeforeUnmount(() => {
-  if (departing) void nextTick(focusAfterDeparture)
+const departure = useRowDeparture({
+  rows: () => props.features,
+  dialogOpen: () => overlays.has('dialog'),
+  row: (id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`),
+  heading: () => (props.labelledby ? document.getElementById(props.labelledby) : null)
 })
 
 const menuItems = computed<MenuItem[]>(() => {
@@ -122,7 +76,7 @@ const menuItems = computed<MenuItem[]>(() => {
     'feature-start-session': () => void workflow.startBoardSession(feature.id),
     'feature-edit': () => workflowDialogs.editFeature(feature.id),
     'feature-epic': () => {
-      if (inOpenEpic) planFocus(feature)
+      if (inOpenEpic) departure.plan(feature.id)
       workflowDialogs.openEpic({ kind: 'pick', feature: feature.id })
     },
     'feature-remove-from-epic': () => void removeFromEpic(feature)
@@ -132,7 +86,7 @@ const menuItems = computed<MenuItem[]>(() => {
 /** „Aus Epic entfernen“: nur die Zeile `epic:` der `spec.md` verschwindet. */
 async function removeFromEpic(feature: Feature): Promise<void> {
   const text = t.value.workflow.epic
-  planFocus(feature)
+  departure.plan(feature.id)
   const result = await board.epicWork.assign([feature.id], '')
   boardNotices.notifyPage(
     !result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title)

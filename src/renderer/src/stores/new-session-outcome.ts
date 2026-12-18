@@ -63,8 +63,23 @@ function stopped(build: steps.Build, failure: Failure, now: number): steps.Build
   return cancelled(steps.reach(build, 'copying', now), failure.message, now)
 }
 
+export function progressUpdate(
+  state: NewSessionState | undefined,
+  progress: SessionProgress,
+  now: number
+): NewSessionState | undefined {
+  if (progress.kind === 'stop') return
+  if (state?.requestId !== progress.requestId) return
+  // Meldung und Antwort kommen auf getrennten Wegen: Was zum Kopieren und die
+  // letzte Ausgabe dürfen nach einem Fehler oder der Rückfrage noch kommen
+  // (worktree-management/25). Jeder neue Versuch hat eine eigene `requestId`;
+  // Schritte ändern am gescheiterten Aufbau nichts (`reach`).
+  if (state.failure && progress.kind === 'start') return
+  return { ...state, build: progressed(state.build, progress, now) }
+}
+
 /** Ein Fortschritt aus dem Hauptprozess im Aufbau: Ausgabe, Meldung zum Kopieren (worktree-management/25) oder Schritt. */
-export function progressed(build: steps.Build, progress: Exclude<SessionProgress, { kind: 'stop' }>, now: number) {
+function progressed(build: steps.Build, progress: Exclude<SessionProgress, { kind: 'stop' }>, now: number) {
   if (progress.kind === 'output') return steps.addOutput(build, progress.text)
   if (progress.kind === 'copy') return steps.noteCopy(build, progress.note, now)
   return steps.reach(build, steps.stepOfPhase[progress.phase], now)

@@ -12,6 +12,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterEach, describe, expect, it } from 'vitest'
+import { skipAllIf } from '@tests/support/skip'
 import { ptyHost, type PtyMessage } from '@src/main/adapters/node-pty/win32/host'
 import { loadProcessJobs, type ProcessJobs } from '@src/main/adapters/node-pty/win32/job-object'
 
@@ -93,7 +94,8 @@ async function runTree(jobs: ProcessJobs | undefined, ending: Array<'kill' | 'fo
   return { survivor, listed, exit: sent.find((message) => message.kind === 'exit') }
 }
 
-describe.skipIf(process.platform !== 'win32')('Prozessbaum unter Windows mit echtem ConPTY (terminal/25)', () => {
+describe('Prozessbaum unter Windows mit echtem ConPTY (terminal/25)', () => {
+  skipAllIf(process.platform !== 'win32', 'nur unter Windows: Job-Objekte und echtes ConPTY')
   const loaded = loadProcessJobs(ADDON, (path) => require(path))
 
   it('das Addon lädt unter Node', () => {

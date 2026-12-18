@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // Die Ordner des Hauptprozesses als Funktionen (codebase-quality/77, Review 5.2). Ein zweiter Lauf von
+  // Die Ordner des Hauptprozesses als Funktionen (architecture/108, Review 5.2). Ein zweiter Lauf von
   // `fallow architecture --boundaries` mit dieser Datei (scripts/quality/quality.mjs); alles andere erbt sie
   // von .fallowrc.jsonc, nur `boundaries` steht hier neu.
   //
@@ -25,6 +25,12 @@
         "patterns": ["src/main/agent-inbox/**"],
         "publicFiles": ["src/main/agent-inbox/index.ts"]
       },
+      { "name": "browser", "patterns": ["src/main/browser/**"], "publicFiles": ["src/main/browser/index.ts"] },
+      {
+        "name": "autopilot",
+        "patterns": ["src/main/autopilot/**"],
+        "publicFiles": ["src/main/autopilot/index.ts"]
+      },
       {
         "name": "claude-check",
         "patterns": ["src/main/claude-check/**"],
@@ -46,14 +52,22 @@
       { "name": "i18n", "patterns": ["src/main/i18n/**"], "publicFiles": ["src/main/i18n/index.ts"] },
       { "name": "lifecycle", "patterns": ["src/main/lifecycle/**"], "publicFiles": ["src/main/lifecycle/index.ts"] },
       { "name": "menu", "patterns": ["src/main/menu/**"], "publicFiles": ["src/main/menu/index.ts"] },
+      { "name": "providers", "patterns": ["src/main/providers/**"], "publicFiles": ["src/main/providers/index.ts"] },
       { "name": "quit", "patterns": ["src/main/quit/**"], "publicFiles": ["src/main/quit/index.ts"] },
       { "name": "rename", "patterns": ["src/main/rename/**"], "publicFiles": ["src/main/rename/index.ts"] },
       { "name": "sessions", "patterns": ["src/main/sessions/**"], "publicFiles": ["src/main/sessions/index.ts"] },
+      { "name": "studio", "patterns": ["src/main/studio/**"], "publicFiles": ["src/main/studio/index.ts"] },
+      {
+        "name": "system-monitor",
+        "patterns": ["src/main/system-monitor/**"],
+        "publicFiles": ["src/main/system-monitor/index.ts"]
+      },
       { "name": "setup", "patterns": ["src/main/setup/**"], "publicFiles": ["src/main/setup/index.ts"] },
       { "name": "settings", "patterns": ["src/main/settings/**"], "publicFiles": ["src/main/settings/index.ts"] },
       { "name": "terminal", "patterns": ["src/main/terminal/**"], "publicFiles": ["src/main/terminal/index.ts"] },
       { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
       { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
+      { "name": "workflows", "patterns": ["src/main/workflows/**"], "publicFiles": ["src/main/workflows/index.ts"] },
       // Was der Hauptprozess von einer Seite weiß: keine Funktion, jede Datei darf importiert werden.
       { "name": "page", "patterns": ["src/main/page/**"] },
       // Zusammenbau, IPC und der Einstieg src/main/index.ts: kennen jede Funktion über ihren Einstieg.
@@ -66,22 +80,33 @@
       { "from": "diagnostics", "allow": [] },
       { "from": "host", "allow": [] },
       { "from": "lifecycle", "allow": [] },
+      { "from": "providers", "allow": [] },
       { "from": "rename", "allow": [] },
       { "from": "page", "allow": ["diagnostics", "lifecycle"] },
+      // Die Browser-Tabs des Studios melden ihren Stand über `publish` und schließen mit dem Fensterbereich.
+      { "from": "browser", "allow": ["page", "terminal"] },
       { "from": "environment", "allow": ["page"] },
-      { "from": "git", "allow": ["page"] },
+      { "from": "git", "allow": ["page", "terminal"] },
       { "from": "settings", "allow": ["page"] },
       { "from": "i18n", "allow": ["settings"] },
       { "from": "workflow", "allow": ["lifecycle", "page"] },
-      // Board und Einrichtung nichts aus dem Explorer (technik/71): Auflösen und Lesen gehen über den Port.
+      { "from": "workflows", "allow": ["providers"] },
+      { "from": "studio", "allow": ["page", "providers"] },
+      // Der Systemmonitor schickt seinen Stand über `publish` und endet mit dem Fensterbereich (systemmonitor/01);
+      // die Terminals nennen ihm ihre Prozessbäume und wohin „Zeigen“ führt (systemmonitor/02). Sein Messen
+      // startet ohne die Kennung der Anfrage (diagnostics: `outsideRequests`, architecture/120).
+      { "from": "system-monitor", "allow": ["diagnostics", "page", "terminal"] },
+      // Board und Einrichtung nichts aus dem Explorer (architecture/37): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
-      { "from": "terminal", "allow": ["page", "rename"] },
+      { "from": "terminal", "allow": ["page", "providers", "rename"] },
       { "from": "windows", "allow": ["host", "i18n", "page"] },
       // Die HTML-Vorschau drosselt Link-Anfragen und das Neuladen (diagnostics: `rateLimit`), Links mit
       // derselben Grenze wie `app.openExternal` (windows: `LINKS_PER_WINDOW`).
       { "from": "explorer", "allow": ["diagnostics", "environment", "host", "page", "windows"] },
       { "from": "quit", "allow": ["page", "terminal", "windows"] },
-      { "from": "sessions", "allow": ["environment", "page", "quit", "rename", "terminal"] },
+      { "from": "sessions", "allow": ["environment", "page", "providers", "quit", "rename", "terminal"] },
+      // Der Start ohne Klick (always-on-agents/03): der Start der Sessions und das Schreiben ins Ticket.
+      { "from": "autopilot", "allow": ["sessions", "workflow"] },
       {
         "from": "menu",
         "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "settings", "windows"]
@@ -90,6 +115,8 @@
         "from": "assembly",
         "allow": [
           "agent-inbox",
+          "browser",
+          "autopilot",
           "claude-check",
           "diagnostics",
           "environment",
@@ -99,14 +126,18 @@
           "i18n",
           "lifecycle",
           "menu",
+          "providers",
           "quit",
           "rename",
           "sessions",
           "settings",
           "setup",
+          "studio",
+          "system-monitor",
           "terminal",
           "windows",
           "workflow",
+          "workflows",
           "page"
         ]
       }
@@ -122,6 +153,8 @@
         "src/renderer/**",
         "tests/**",
         "scripts/**",
+        // Seiten des Studio-Korpus (design-studio/05, 19): HTML, kein Code des Hauptprozesses.
+        "fixtures/**",
         "*.*"
       ]
     }

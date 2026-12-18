@@ -15,7 +15,7 @@ import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { memoryFiles } from '../../../fakes/memory-files'
 
-/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (technik/170). */
+/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (architecture/94). */
 let readWorkflow: ReadWorkflow
 beforeEach(() => {
   readWorkflow = createWorkflowReader()

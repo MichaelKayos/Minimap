@@ -1,7 +1,7 @@
 /**
  * Verbindet die Umgebung mit dem Verlauf ihrer Ansichten (app-rahmen/30):
  * merkt sich, was der Hauptbereich zeigt (`stores/view.ts`), und setzt bei
- * Zurück und Vor die gemerkte Ansicht wieder (technik/136). Zurück und Vor
+ * Zurück und Vor die gemerkte Ansicht wieder (user-interface/02). Zurück und Vor
  * selbst tragen die Titelzeile, die Kürzel und die Maustasten des Fensters.
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
@@ -18,7 +18,7 @@ import { useViewStore, type ViewChange } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
-import { contentsOf, historyView, type View } from '../frame/view-history'
+import { contentsOf, historyView, viewKey, type ViewHistoryEntry, type View } from '../frame/view-history'
 import { useDomEvent } from './use-dom-event'
 import { useKeys, type KeyContext } from './use-keys'
 
@@ -114,8 +114,9 @@ export function useViewHistory(): void {
    * Führt der Schritt aus der Anordnung heraus, bleibt sie behalten wie bei
    * Zurück zum Raster und fragt nichts.
    */
-  async function show(view: View): Promise<boolean> {
+  async function show({ reading, ...view }: ViewHistoryEntry): Promise<boolean> {
     drag.closePicker()
+    if (reading && viewKey(view) === viewKey(shown.view)) return true
     // Beim letzten Schritt gibt der nun deaktivierte Knopf die Tastatur ab.
     const stillWanted = terminals.newFocusIntent(true, (focused) =>
       focused.matches('button.history-back:disabled, button.history-forward:disabled')
@@ -126,6 +127,8 @@ export function useViewHistory(): void {
     const valid = (): boolean =>
       stillWanted() && shown.view === origin && shown.parked === parked && shown.maximized === zoom
     const target = await restored(view)
+    // Fällt das einzige Leseziel weg, bleibt die aktuelle Ansicht. Andere Felder dürfen weiter aufgehen.
+    if (reading && target.kind !== 'open' && target.kind !== 'detail') return false
     if (!valid() || (await shownElsewhere(target, valid))) return false
     if (!valid()) return false
     return shown.navigate({ type: 'restore', view: target }, { valid })

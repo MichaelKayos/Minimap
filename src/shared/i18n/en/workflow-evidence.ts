@@ -1,0 +1,23 @@
+export const workflowEvidence = {
+  copy: 'Copy prompt template',
+  copied: 'Template copied. Nothing sent.',
+  copyFailed: 'Could not copy the template.',
+  known: 'Project session',
+  unknown: 'Session not found in this project',
+  unconfirmed: 'Unconfirmed association',
+  noEvidence: 'No confirmed session. Outcome unknown, no automatic restart.',
+  evidence: 'Sessions and files',
+  open: 'Open read-only view',
+  recovery: 'Reconciliation required',
+  test: 'Single task test',
+  testStart: 'Test service task',
+  warning: 'This test executes the selected service task. Its changes persist. No other tasks start.',
+  confirm: 'Run this task only',
+  inputs: 'Test inputs',
+  results: 'Test result',
+  duration: 'Duration',
+  milliseconds: 'ms',
+  worktree: 'File in isolated worktree',
+  invalid: 'Test inputs do not match the schema.',
+  none: 'No output values'
+}

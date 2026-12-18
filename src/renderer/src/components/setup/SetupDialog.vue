@@ -8,13 +8,9 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fileReasonText } from '../../../../shared/file-problem'
-import type { Language } from '../../../../shared/i18n'
-import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
+import type { AgentProviderId } from '../../../../shared/agent-provider'
 import { api } from '../../app/api'
-import { errorText } from '../../errors/readable-error'
 import {
-  canChooseLanguage,
   canSubmit as canSubmitNow,
   closeOnly as closeOnlyNow,
   configuredNotice,
@@ -22,22 +18,22 @@ import {
   createdNote,
   failureOf,
   isFinished,
-  isRootLocked,
-  planInput,
   planProblem,
-  requestFailed,
   rootNote,
-  rootToPlan,
   runInput,
-  shouldStartSession
+  setupFailureText,
+  setupSessionStarts
 } from '../../setup/setup-state'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { latest } from '../../util/latest'
+import { useSetupPlan } from '../../composables/use-setup-plan'
+import { useSetupRun } from '../../composables/use-setup-run'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from '../../setup/plan-groups'
+import { providerAvailability, resolveInitialProvider } from '../../sessions/new-session-form'
+import { useSettingsStore } from '../../stores/settings'
 import { useSetupStore } from '../../stores/setup'
 import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
@@ -49,74 +45,61 @@ const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 const notices = useNoticesStore()
 const workflow = useWorkflowBoardStore()
+const settings = useSettingsStore()
+const startup = useStartupStore()
 /** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
 const startSession = ref(true)
+const providerId = ref<AgentProviderId>(
+  resolveInitialProvider({
+    defaultProvider: settings.values.defaultProvider,
+    providers: startup.providers,
+    stateOf: (id) => providerAvailability(id, startup.providerState(id), startup.sessionBlock)
+  })
+)
 
-const root = ref('')
-/** Die Sprache der Dateien (setup-onboarding/05): vorbelegt mit der der App, geraten wird nicht. */
-const language = ref<Language>(currentLanguage())
-const plan = ref<SetupPlan>()
-/** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
-const items = ref<SetupPlanItem[]>([])
-const checking = ref(true)
-const busy = ref(false)
-const result = ref<SetupResult>()
-const loadFailed = ref(false)
-
-const nextCheck = latest()
-async function load(wanted: string | undefined): Promise<void> {
-  const isLatest = nextCheck()
-  checking.value = true
-  try {
-    const latest = await api.setup.plan(planInput(wanted, language.value))
-    if (!isLatest()) return
-    plan.value = latest
-    loadFailed.value = false
-    if (latest.kind === 'ready') {
-      items.value = latest.items
-      // Die Vorbelegung (oder der Ordner aus `.minimap/workflow.json`) steht im Feld.
-      if (wanted === undefined || latest.rootLocked) root.value = latest.root
-    }
-  } catch {
-    if (isLatest()) loadFailed.value = true
-  } finally {
-    if (isLatest()) checking.value = false
+const { busy, result, submit } = useSetupRun(
+  {
+    canSubmit: () => canSubmit.value,
+    request: () => runInput(locked.value, root.value, language.value),
+    reload: () => load(locked.value ? undefined : root.value),
+    // Ohne bereiten gewählten Anbieter keine Einrichtungs-Session.
+    startWanted: () =>
+      setupSessionStarts(
+        startSession.value,
+        providerId.value,
+        startup.providerState(providerId.value),
+        startup.sessionBlock
+      ),
+    providerId: () => providerId.value
+  },
+  {
+    run: (request) => useSetupStore().run(request),
+    close: () => emit('close'),
+    notice: (text) => notices.showNotice(text),
+    startSession: (start) => workflow.startSetupSession(start)
   }
-}
-
+)
+/** Ticket-Ordner, Sprache der Dateien (setup-onboarding/05, vorbelegt mit der der App) und der Plan dazu. */
+const { root, language, plan, items, checking, loadFailed, locked, load, input, chooseLanguage, dispose } =
+  useSetupPlan(currentLanguage(), {
+    plan: (request) => api.setup.plan(request),
+    setTimer: (run, ms) => {
+      const id = setTimeout(run, ms)
+      return () => clearTimeout(id)
+    },
+    busy: () => busy.value
+  })
 onMounted(() => void load(undefined))
+onBeforeUnmount(dispose)
 
-/** Geprüft wird erst, wenn eine Weile nichts getippt wird; bis dahin gilt die Liste als veraltet. */
-let pending: ReturnType<typeof setTimeout> | undefined
-function input(value: string): void {
-  root.value = value
-  checking.value = true
-  clearTimeout(pending)
-  pending = setTimeout(() => void load(value), 250)
-}
-onBeforeUnmount(() => clearTimeout(pending))
-
-/** Eine andere Sprache ändert Namen und Inhalte (etwa das erste Feature): neu planen. */
-function chooseLanguage(next: Language): void {
-  if (!canChooseLanguage(next, language.value, busy.value)) return
-  language.value = next
-  clearTimeout(pending)
-  void load(rootToPlan(locked.value, root.value))
-}
-
-const locked = computed(() => isRootLocked(plan.value))
 const problem = computed(() => planProblem(plan.value))
 const configured = computed(() => configuredPlan(plan.value))
 const notice = computed(() => configuredNotice(plan.value, result.value))
 const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
-/** Der Satz zum Fehler: ein Grund des Datei-Ports übersetzt (technik/164), sonst der Text des Fehlers. */
-const failureText = computed(() => {
-  const found = failure.value
-  if (!found) return ''
-  const detail = found.fileReason ? fileReasonText(found.fileReason, t.value.failures.file) : found.message
-  return t.value.setup.dialog.failed(found.path, found.reason, detail)
-})
+const failureText = computed(() =>
+  setupFailureText(failure.value, { dialog: t.value.setup.dialog, file: t.value.failures.file })
+)
 const canSubmit = computed(() =>
   canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value })
 )
@@ -141,43 +124,6 @@ const rootState = computed(() => {
 })
 /** Nach einem Fehler: ob schon etwas angelegt ist; die Liste dazu folgt. */
 const createdBefore = computed(() => t.value.setup.dialog[createdNote(failure.value)])
-
-async function submit(): Promise<void> {
-  if (!canSubmit.value) return
-  busy.value = true
-  try {
-    result.value = await useSetupStore().run(runInput(locked.value, root.value, language.value))
-  } catch (error) {
-    result.value = requestFailed(error)
-  } finally {
-    busy.value = false
-  }
-  // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
-  if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  // Ohne bereites Claude Code keine Einrichtungs-Session (app-rahmen/32).
-  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock))
-    await startSetupSession(result.value)
-}
-
-/**
- * Startet die Einrichtungs-Session mit den gemerkten Optionen, wie eine
- * Session aus dem Board, am Ticket „Einrichtung prüfen“. Der Dialog schließt sich; was angelegt wurde, sagt
- * eine Meldung im Fenster.
- */
-async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): Promise<void> {
-  emit('close')
-  notices.showNotice(t.value.setup.dialog.done(done.created.length))
-  try {
-    // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
-    await workflow.startSetupSession({
-      prompt: done.initPrompt,
-      name: t.value.setup.dialog.sessionName,
-      ticket: done.ticket
-    })
-  } catch (error) {
-    notices.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
-  }
-}
 </script>
 
 <template>
@@ -242,6 +188,7 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
     <template #actions="{ keys }">
       <SetupActions
         v-model:start-session="startSession"
+        v-model:provider-id="providerId"
         :close-only="closeOnly"
         :busy="busy"
         :can-submit="canSubmit"

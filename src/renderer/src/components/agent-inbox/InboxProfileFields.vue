@@ -64,9 +64,10 @@ function changeTargets() {
     </div>
     <label class="field"
       ><span class="caption">{{ t.inboxProfile.provider }}</span>
-      <select v-model="fields.provider">
+      <select v-model="fields.provider" @change="fields.model = 'default'">
         <option value="mailbox">{{ t.inboxProfile.mailbox }}</option>
         <option value="claude-code">{{ t.inboxProfile.claude }}</option>
+        <option value="gemini">{{ t.providerSettings.gemini }}</option>
       </select>
     </label>
     <p>{{ t.inboxProfile.reviewHint }}</p>

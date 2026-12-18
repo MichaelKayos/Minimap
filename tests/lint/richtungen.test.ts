@@ -1,4 +1,4 @@
-// Die Richtungen zwischen den Zonen prüft allein fallow (`boundaries` in .fallowrc.jsonc, codebase-quality/75).
+// Die Richtungen zwischen den Zonen prüft allein fallow (`boundaries` in .fallowrc.jsonc, architecture/107).
 // Je Richtung ein Import in einem ausgedachten Baum mit der echten Konfiguration (`boundaryViolations` aus
 // ./proben); fallow muss genau diese Stelle melden. Die erlaubten Richtungen stehen im letzten Test.
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -17,8 +17,8 @@ const forbidden: [string, string, string][] = [
   ['adapters → Funktionen', probe.electronAdapter, probe.main],
   ['adapters → app', probe.filesAdapter, probe.app],
   ['adapters → ipc', probe.ptyAdapter, probe.ipc],
-  ['Funktion → ipc (technik/133)', probe.main, probe.ipcRoute],
-  ['page → ipc (technik/133)', probe.page, probe.ipc],
+  ['Funktion → ipc (architecture/74)', probe.main, probe.ipcRoute],
+  ['page → ipc (architecture/74)', probe.page, probe.ipc],
   ['explorer → ipc', probe.explorer, probe.ipc],
   ['src/main/*.ts → ipc', probe.mainRoot, probe.ipc],
   ['Funktion → app', probe.explorer, probe.app],
@@ -26,15 +26,15 @@ const forbidden: [string, string, string][] = [
   ['ipc → adapters', probe.ipc, probe.chokidarAdapter],
   ['preload → main', probe.preload, probe.environment],
   ['Oberfläche → main', probe.renderer, probe.environment],
-  ['reines Modul → Store (technik/143)', probe.renderer, probe.store],
+  ['reines Modul → Store (architecture/78)', probe.renderer, probe.store],
   ['reines Modul → Komponente', probe.renderer, probe.vue],
-  ['reines Modul → Composable außer der Sprache (codebase-quality/80)', probe.renderer, probe.composable],
-  ['.ts unter components/ → Store (codebase-quality/80)', probe.componentTs, probe.store],
+  ['reines Modul → Composable außer der Sprache (architecture/109)', probe.renderer, probe.composable],
+  ['.ts unter components/ → Store (architecture/109)', probe.componentTs, probe.store],
   ['Sprache → Store', probe.language, probe.store],
   ['API-Zugang → Store', probe.rendererApi, probe.store],
-  ['Store → Komponente (technik/143)', probe.store, probe.vue],
+  ['Store → Komponente (architecture/78)', probe.store, probe.vue],
   ['Composable → Komponente', probe.composable, probe.vue],
-  ['reines Modul → Einstieg (technik/158)', probe.renderer, entry],
+  ['reines Modul → Einstieg (architecture/86)', probe.renderer, entry],
   ['Store → Einstieg', probe.store, entry],
   ['Composable → Einstieg', probe.composable, entry],
   ['Komponente → Einstieg', probe.vue, entry],

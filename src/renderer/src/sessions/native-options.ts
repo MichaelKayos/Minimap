@@ -1,0 +1,110 @@
+import { permittedNativeProfiles, type NativeCapabilities } from '../../../shared/sessions/native-provider'
+import type { NativeDraft } from '../../../shared/contract/native'
+import { m } from '../composables/use-i18n'
+
+/** Ein Eintrag in einem Menü der Optionen einer nativen Session. */
+export type OptionItem = { key: string; label: string; detail?: string; disabled?: boolean }
+
+type Options = NativeDraft['options']
+
+/**
+ * Der Zugriff, den das Menü als gewählt zeigt (infrastructure/27, aus `use-native-options.ts`): beim
+ * Planen `plan`, sonst der laufenden Session (`active`) oder des Entwurfs; Freigabe mit Befehlen
+ * heißt `shell`.
+ */
+export function accessOf(planning: boolean, active: Options | undefined, options: Options): string {
+  if (planning) return 'plan'
+  const current = active ?? options
+  return current.profile === 'approval' && current.shell ? 'shell' : current.profile
+}
+
+/**
+ * Die Einträge im Menü „Zugriff“: nur lesen, planen (gesperrt, wenn es nicht geht), Dateien
+ * freigeben (gesperrt ohne Freigabe), dazu Befehle erst fragen, freier Arbeitsbereich und ohne
+ * Rückfrage (`bypass`), wenn der Anbieter sie kann.
+ */
+export function permissionItems(state: {
+  profiles: readonly string[]
+  /** Freigaben gehen (`approval` erlaubt). */
+  approval: boolean
+  /** Auch Befehle lassen sich freigeben. */
+  commands: boolean
+  planAvailable: boolean
+  /** Ein Plan ist schon vorgemerkt. */
+  planReserved: boolean
+  /** Der Anbieter ist Claude Code. */
+  claude: boolean
+}): OptionItem[] {
+  const words = m().nativeOptions
+  const plan = m().nativePlan
+  const rows: OptionItem[] = [
+    { key: 'read-only', label: words.profiles['read-only'] },
+    {
+      key: 'plan',
+      label: plan.title,
+      detail: state.planReserved ? plan.reserved : plan.explanation,
+      disabled: !state.planAvailable
+    },
+    {
+      key: 'approval',
+      label: state.approval ? words.fileApproval : words.profiles.approval,
+      disabled: !state.approval
+    }
+  ]
+  if (state.commands) rows.push({ key: 'shell', label: words.askFirst, detail: words.askCommands })
+  // Claudes Arbeitsordnerprofil ändert nur Dateien; das von Codex führt auch Befehle in der Sandbox aus.
+  if (state.profiles.includes('workspace'))
+    rows.push({
+      key: 'workspace',
+      label: words.profiles.workspace,
+      detail: state.claude ? words.autoEditHint : words.workspaceHint
+    })
+  if (state.profiles.includes('bypass'))
+    rows.push({ key: 'bypass', label: words.profiles.bypass, detail: words.bypassHint })
+  return rows
+}
+
+export function selectModel(model: NativeCapabilities['models'][number], previous: string | null) {
+  const effort = previous && model.efforts.includes(previous) ? previous : model.defaultEffort
+  return { model: model.id, effort, adjusted: previous !== null && previous !== effort }
+}
+
+export function canApprove(data: NativeCapabilities) {
+  return permittedNativeProfiles(data).includes('approval')
+}
+
+function nextProfile(
+  data: NativeCapabilities,
+  previous?: NativeDraft['options']
+): Pick<NativeDraft['options'], 'profile' | 'shell'> {
+  if (previous?.profile !== 'approval' || !canApprove(data)) return { profile: 'read-only' }
+  if (previous.shell && data.features['command-approval'] === 'confirmed') return { profile: 'approval', shell: true }
+  return { profile: 'approval' }
+}
+export function nextOptions(data: NativeCapabilities, previous?: NativeDraft['options']) {
+  const model = data.models.find((item) => item.id === previous?.model) ?? data.models[0]
+  if (!model || !data.profiles.includes('read-only')) return
+  const { effort } = selectModel(model, previous?.effort ?? null)
+  return {
+    model: model.id,
+    effort,
+    ...nextProfile(data, previous)
+  } satisfies NativeDraft['options']
+}
+
+export function referenceLabel(reference: NativeDraft['references'][number]): string {
+  switch (reference.kind) {
+    case 'attachment':
+      return reference.name
+    case 'skill':
+      return reference.id
+    case 'file':
+      return reference.entry
+    case 'lines':
+      return reference.entry + ':' + reference.from + '–' + reference.to
+    case 'review-line':
+      return reference.entry + ':' + reference.line
+    case 'quote':
+      return reference.text
+  }
+}

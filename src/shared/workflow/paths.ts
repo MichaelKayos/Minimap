@@ -18,7 +18,7 @@ const isWindowsName = (name: string): boolean => !FORBIDDEN.test(name) && !isRes
 
 /**
  * Ob jeder Name in `entry` (getrennt mit `/` oder `\`) auf dem System so
- * gilt, wie er dasteht (technik/113). Unter Windows nicht: `:` (sonst legt
+ * gilt, wie er dasteht (architecture/56). Unter Windows nicht: `:` (sonst legt
  * das Speichern von `a.md:x` einen alternativen Datenstrom an), reservierte
  * Namen wie `con`, ein Punkt oder Leerzeichen am Ende. `.` und `..` prüft die
  * Pfadprüfung. Anderswo gilt jeder Name.

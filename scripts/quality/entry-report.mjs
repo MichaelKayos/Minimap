@@ -1,6 +1,6 @@
 // Vite-Plugin für den Build der Oberfläche: Es schreibt je Einstieg `.vite/entry-report-<name>.json` neben
 // die Dateien in out/renderer (für die Seite `index`, für die Arbeits-Threads `render.worker` und
-// `search.worker`). Der Bericht misst, was der Build wirklich liefert (codebase-quality/74): wie viele Bytes
+// `search.worker`). Der Bericht misst, was der Build wirklich liefert (quality/33): wie viele Bytes
 // der Einstieg samt seiner statischen Importe vor dem ersten Bild lädt, welche Pakete darin stecken und welche
 // Pakete insgesamt gebündelt sind. `scripts/quality/entry-budget.mjs` liest ihn und prüft das Budget und die
 // Liste der gebündelten Pakete gegen den Build, statt eine eigene zu pflegen.

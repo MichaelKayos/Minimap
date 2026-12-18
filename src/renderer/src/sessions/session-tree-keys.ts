@@ -101,5 +101,6 @@ export function treeKey<R extends KeyRow>(
   const known = table<R>().get(key)
   if (known) return known({ rows, index, row })
   if (key === ' ') return state.typing ? { kind: 'type', key } : STAY
-  return [...key].length === 1 ? { kind: 'type', key } : undefined
+  // `?` bleibt dem Fenster: Es öffnet die Übersicht der Tastenkürzel (hotkeys-anzeigen).
+  return [...key].length === 1 && key !== '?' ? { kind: 'type', key } : undefined
 }

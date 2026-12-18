@@ -23,6 +23,10 @@ export const dialogs: DialogsMessages = {
     detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
   },
   quit: {
+    nativeClosing: (count) =>
+      count === 1 ? '1 agent task will be interrupted.' : count + ' agent tasks will be interrupted.',
+    keepTerminals: 'Keep terminal sessions running',
+    nativeDetail: 'Only terminal sessions can continue in the background. Agent session history will be saved.',
     inboxClosing: (count) => (count === 1 ? '1 inbox turn will stop.' : `${count} inbox turns will stop.`),
     inboxQuit: (count) =>
       count === 1 ? '1 inbox turn will stop. Quit Minimap?' : `${count} inbox turns will stop. Quit Minimap?`,
@@ -66,6 +70,7 @@ export const dialogs: DialogsMessages = {
     terminalHere: 'Open Terminal Here',
     /** When the file already stands in a pane, this entry activates it and the two “beside” entries are off (app-rahmen/39). */
     activatePane: 'Activate Pane',
+    reload: 'Reload',
     openBeside: 'Open to the Right',
     openBelow: 'Open Below',
     openDefault: 'Open in Default App',

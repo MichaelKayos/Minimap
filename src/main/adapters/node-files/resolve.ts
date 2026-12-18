@@ -1,6 +1,6 @@
 /**
  * Pfade aus der Oberfläche auflösen und prüfen, dass sie in der Umgebung
- * liegen (technik/71): die eine Stelle dafür, mit `node:fs`. Vorher gab es
+ * liegen (architecture/37): die eine Stelle dafür, mit `node:fs`. Vorher gab es
  * sieben Varianten (`explorer/entries`, `explorer/save`, `explorer/canvas-file`,
  * `explorer/delete`, `folders`, `workflow/read`, `workflow/write`; heute
  * `environment/folders` und `workflow/write-*`).
@@ -30,7 +30,7 @@ const inside = (environmentPath: string, path: string): boolean => containsPath(
  * Der Kern: Erst der Pfad, wie er dasteht (kein `..` hinaus, nicht die Umgebung
  * selbst), dann sein Ordner nach dem Auflösen aller Verweise, zuletzt das Ziel
  * des Eintrags. Das letzte Glied selbst wird nicht aufgelöst. Vorher die
- * Namensregeln des Systems für jeden Eintrag (technik/113): Unter Windows
+ * Namensregeln des Systems für jeden Eintrag (architecture/56): Unter Windows
  * gilt etwa `a.md:x` als draußen, sonst schriebe man in einen Datenstrom.
  */
 export async function resolve(environmentPath: string, entry: unknown): Promise<Resolved> {
@@ -82,7 +82,7 @@ export async function linkTarget(environmentPath: string, path: string): Promise
 }
 
 /**
- * Wie `resolve` gegen die Umgebung, wie sie dasteht (technik/111): Vorher
+ * Wie `resolve` gegen die Umgebung, wie sie dasteht (architecture/54): Vorher
  * löste `checkReference` die Umgebung selbst noch einmal auf und nahm damit
  * auch eine Umgebung hinter einem Verweis, die `resolve` ablehnt.
  */

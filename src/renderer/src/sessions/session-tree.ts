@@ -27,6 +27,14 @@ interface SessionNode<S extends TreeSession = TreeSession> {
   session: S
   title: string
   children: TreeNode<S>[]
+  /** Ohne Gruppierung (app-rahmen/73): wo die Session hängt, leise hinter dem Titel. */
+  where?: SessionPlace | undefined
+}
+
+/** Feature und Ticketnummer einer Session, wie die Liste ohne Gruppierung sie nennt. */
+export interface SessionPlace {
+  feature: string
+  ticket?: string
 }
 
 interface FoldNode<S extends TreeSession = TreeSession> {
@@ -49,6 +57,8 @@ interface TicketNode<S extends TreeSession = TreeSession> {
 interface TreeShell {
   id: string
   title: string
+  /** Die Anbieterkennung gehört zum Direktstart, normale Shells haben keine. */
+  agent?: string
   /** Die Shell läuft nicht mehr: Ihre Zeile ist gedämpft. */
   ended: boolean
 }
@@ -88,6 +98,8 @@ export interface TreeInput<S extends TreeSession> {
   shells?: readonly TreeShell[] | undefined
   /** Jetzt, in Millisekunden. */
   now: number
+  /** `false`: Beendete stehen gleich in der Ebene, ohne Zeile „n beendet“ (Filter „beendet“, app-rahmen/72). */
+  foldEnded?: boolean
 }
 
 /** So lange bleibt eine beendete Session im Baum. Mit laufenden Nachkommen länger. */
@@ -101,16 +113,16 @@ export const TERMINALS_KEY = 'f:terminals'
 export const shellKey = (id: string): string => `sh:${id}`
 
 /** Die Überschriften der Gruppen ohne Ticket, in der Sprache der App. */
-interface GroupTitles {
+export interface GroupTitles {
   loose: string
   hosted: string
   terminals: string
 }
 
-const isEnded = (session: TreeSession): boolean => session.status === 'ended'
+export const isEnded = (session: TreeSession): boolean => session.status === 'ended'
 
 /** Die Sessions im Baum: nicht archiviert; beendete nur kürzlich oder mit laufenden Nachkommen. */
-function shownSessions<S extends TreeSession>(input: TreeInput<S>, parentOf: Map<string, S>): S[] {
+export function shownSessions<S extends TreeSession>(input: TreeInput<S>, parentOf: Map<string, S>): S[] {
   const active = input.sessions.filter((session) => !session.archived)
   const keep = new Set(active.filter((s) => !isEnded(s) || input.now - s.lastActivity <= RECENT_ENDED_MS))
   // Die Vorfahren einer laufenden Session bleiben, damit die Kette sichtbar ist.
@@ -125,8 +137,13 @@ function shownSessions<S extends TreeSession>(input: TreeInput<S>, parentOf: Map
   return active.filter((session) => keep.has(session))
 }
 
+/** Die Sessions, die der ungefilterte Baum zeigt; das Menü „Filtern“ zählt sie (app-rahmen/72). */
+export function sessionsInTree<S extends TreeSession>(sessions: readonly S[], now: number): S[] {
+  return shownSessions({ sessions, now, tickets: [], features: [], titleOf: () => '' }, parents(sessions))
+}
+
 /** Die Eltern je Session (heutige ID), ohne Kreise und ohne archivierte. */
-function parents<S extends TreeSession>(sessions: readonly S[]): Map<string, S> {
+export function parents<S extends TreeSession>(sessions: readonly S[]): Map<string, S> {
   const find = sessionLookup(sessions.filter((session) => !session.archived))
   const parentOf = new Map<string, S>()
   for (const session of sessions) {
@@ -155,13 +172,14 @@ const hasLive = (node: SessionNode): boolean =>
  * die Reihenfolge. Beendete ohne laufende Nachkommen fassen sich zu einer Zeile
  * zusammen, die am Ende steht.
  */
-function fold<S extends TreeSession>(nodes: SessionNode<S>[], parentKey: string): TreeNode<S>[] {
+function fold<S extends TreeSession>(nodes: SessionNode<S>[], parentKey: string, folds = true): TreeNode<S>[] {
   const sorted = nodes
     .map((node) => ({ node, rank: activityRank(node) }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ node }) => node)
   const live = sorted.filter(hasLive)
   const ended = sorted.filter((node) => !hasLive(node))
+  if (!folds) return [...live, ...ended]
   return ended.length ? [...live, { kind: 'fold', key: `fold:${parentKey}`, children: ended }] : live
 }
 
@@ -174,7 +192,8 @@ interface Context<S extends TreeSession> {
 function sessionNode<S extends TreeSession>(session: S, context: Context<S>): SessionNode<S> {
   const key = `s:${session.id}`
   const kids = (context.childrenOf.get(session.id) ?? []).map((child) => sessionNode(child, context))
-  return { kind: 'session', key, session, title: context.input.titleOf(session), children: fold(kids, key) }
+  const children = fold(kids, key, context.input.foldEnded)
+  return { kind: 'session', key, session, title: context.input.titleOf(session), children }
 }
 
 function sessionNodes<S extends TreeSession>(
@@ -184,14 +203,15 @@ function sessionNodes<S extends TreeSession>(
 ): TreeNode<S>[] {
   return fold(
     list.map((session) => sessionNode(session, context)),
-    parentKey
+    parentKey,
+    context.input.foldEnded
   )
 }
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
 
 /** Je Session (heutige ID) der erste Eintrag, der sie in `sessions` führt. */
-function ownerOf<T extends { sessions?: readonly string[] | undefined }, S extends TreeSession>(
+export function ownerOf<T extends { sessions?: readonly string[] | undefined }, S extends TreeSession>(
   owners: readonly T[],
   sessions: readonly S[]
 ): Map<string, T> {
@@ -289,7 +309,7 @@ function groupNode<S extends TreeSession>(
 }
 
 /** „Terminals“: jede Shell eine Zeile, in der Reihenfolge der Erstellung. Shells brauchen nie dich. */
-function terminalsNode<S extends TreeSession>(title: string, shells: readonly TreeShell[]): GroupNode<S> {
+export function terminalsNode<S extends TreeSession>(title: string, shells: readonly TreeShell[]): GroupNode<S> {
   const children = shells.map((shell): ShellNode => ({
     kind: 'shell',
     key: shellKey(shell.id),
