@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 10: Hilfe aus Sessions, Feature Backlog und Board öffnen
 
 **What to build:** Drei Hilfe-Symbole öffnen direkt den passenden Artikel und führen mit Zurück an die Ausgangsstelle.
@@ -22,3 +26,5 @@ Vorbild sind die Fragezeichen im Clickdummy. Die Zuordnung erfolgt in den jeweil
 - [ ] Eine E2E-Journey nach der Teststrategie prüft Hilfe, Suche, Artikellink, Zurück und den englischen Ersatz offline mit Beispieldaten. Die Ansicht bei 1280, 1030 und 700 px mit dem abgenommenen Entwurf vergleichen.
 
 ## Comments
+
+- d657e2892, gebaut in Welle 7, Prüfung am Ende.
