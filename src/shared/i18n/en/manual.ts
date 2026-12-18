@@ -1,6 +1,7 @@
 import type { ManualMessages } from '../de/manual'
 
 export const manual: ManualMessages = {
+  help: { sessions: 'Session status help', first: 'Feature backlog help', move: 'Help moving tickets' },
   home: 'Overview',
   catalog: 'Article list',
   close: 'Close article list',

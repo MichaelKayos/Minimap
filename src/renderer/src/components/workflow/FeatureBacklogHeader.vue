@@ -6,6 +6,7 @@ import { useInterviewsStore } from '../../stores/interviews'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
+import ManualHelp from '../manual/ManualHelp.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import FeatureNeedsYouLine from './FeatureNeedsYouLine.vue'
 
@@ -39,7 +40,10 @@ function newEpic(): void {
   <header>
     <div class="title-row">
       <div class="heading">
-        <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
+        <div class="inline-content">
+          <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
+          <ManualHelp article="first" />
+        </div>
         <p v-if="board.snapshot" class="meta">
           <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
           <code class="root" :title="t.workflow.features.rootLabel">{{ board.snapshot.root }}/</code>

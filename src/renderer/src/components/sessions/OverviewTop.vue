@@ -17,6 +17,7 @@ import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
 import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
 import AutopilotButton from '../autopilot/AutopilotButton.vue'
+import ManualHelp from '../manual/ManualHelp.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 import type { SimplePage } from '../../frame/pages'
@@ -58,7 +59,10 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 <template>
   <div class="top raster-top">
     <div class="overview-title">
-      <h1 ref="heading" tabindex="-1" class="page-title">{{ t.environment.view.sessions }}</h1>
+      <div class="inline-content">
+        <h1 ref="heading" tabindex="-1" class="page-title">{{ t.environment.view.sessions }}</h1>
+        <ManualHelp article="sessions" />
+      </div>
       <div class="list-buttons">
         <div class="workspace-split" role="group" :aria-label="t.environment.pane.workspace">
           <button

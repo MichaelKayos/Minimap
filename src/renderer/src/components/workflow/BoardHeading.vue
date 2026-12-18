@@ -5,6 +5,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useExplorerStore } from '../../stores/explorer'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import ManualHelp from '../manual/ManualHelp.vue'
 import AppIcon from '../ui/AppIcon.vue'
 
 const board = useWorkflowStateStore()
@@ -24,6 +25,7 @@ function showIssues(): void {
   <div class="heading">
     <div class="name">
       <h1 id="board-title" tabindex="-1" class="page-title">{{ title }}</h1>
+      <ManualHelp article="move" />
       <button
         v-if="board.feature"
         type="button"

@@ -1,4 +1,9 @@
 export const manual = {
+  help: {
+    sessions: 'Hilfe zum Sessionstatus',
+    first: 'Hilfe zum Feature Backlog',
+    move: 'Hilfe zum Verschieben von Tickets'
+  },
   home: 'Übersicht',
   catalog: 'Artikelliste',
   close: 'Artikelliste schließen',
