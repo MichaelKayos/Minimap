@@ -28,6 +28,7 @@ import { useExplorerStore } from '../../stores/explorer'
 import { useSessionFilters } from '../../stores/session-filters'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewStore } from '../../stores/view'
+import AppIcon from '../ui/AppIcon.vue'
 import FileExplorer from '../explorer/FileExplorer.vue'
 import SessionTree from '../sessions/SessionTree.vue'
 import WorktreeList from '../sessions/WorktreeList.vue'
@@ -150,6 +151,14 @@ defineExpose({ reveal, focusCurrent })
       <FileExplorer ref="fileExplorer" :environment-name="environmentName" @open-file="actions.openedFile" />
     </div>
     <div v-show="shown === 'workspace'" class="area-panel workspace-panel">
+      <button
+        type="button"
+        class="button quiet dashboard-link"
+        :aria-current="mainView.page === 'dashboard' ? 'page' : undefined"
+        @click="actions.dashboard()"
+      >
+        <AppIcon name="app" />{{ t.dashboard.name }}
+      </button>
       <div
         id="sidebar-panel-workspace"
         class="workspace-section"
@@ -250,6 +259,14 @@ defineExpose({ reveal, focusCurrent })
 </template>
 
 <style scoped>
+.dashboard-link {
+  margin: 4px 8px;
+  justify-content: flex-start;
+}
+.dashboard-link[aria-current] {
+  background: var(--selected);
+  color: var(--accent);
+}
 .side-panel {
   display: contents;
 }

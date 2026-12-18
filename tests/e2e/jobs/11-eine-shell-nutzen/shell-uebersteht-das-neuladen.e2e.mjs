@@ -2,7 +2,7 @@
 // schreibt alle 100 ms `tick n` wie ein Dev-Server, `warten` startet ein echtes Kindprogramm. Die Shell
 // gehört dem Hauptprozess und läuft durch das Neuladen der Seite weiter (terminal/48).
 import { Key, byRole, expect, inPage, keys, page, test } from '../../support/harness.mjs'
-import { backToGrid, sidebarTab } from '../../support/shared.mjs'
+import { backToGrid, showProjectGrid, sidebarTab } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   useStartState,
@@ -77,6 +77,7 @@ nordlicht(({ openProject }) => {
 
       await test.step('Neu laden: die Kachel trägt den Namen', async () => {
         await page().reload()
+        await showProjectGrid()
         await expect(shellTile(name)).toBeVisible()
       })
 

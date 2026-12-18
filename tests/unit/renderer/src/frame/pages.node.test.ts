@@ -15,6 +15,14 @@ import { viewKey } from '@src/renderer/src/frame/view-history'
 const facts: PageFacts = { featureExists: (id) => id === 'f', epicExists: (id) => id === 'e' }
 
 describe('pages', () => {
+  it('öffnet das Dashboard als eigene Seite und erhält das Raster als eigenes Ziel', () => {
+    expect(isSimplePage('dashboard')).toBe(true)
+    const home = advance({ view: { kind: 'grid' }, paneCount: 0 }, { type: 'page', kind: 'dashboard' })
+    expect(pageOf(home.view)).toBe('dashboard')
+    expect(pageResolves(home.view, facts)).toBe(true)
+    expect(advance(home, { type: 'grid' }).view).toEqual({ kind: 'grid' })
+  })
+
   it('kennt die Seiten, nicht Raster, Anordnung und Start', () => {
     expect(pageOf({ kind: 'archive' })).toBe('archive')
     expect(pageOf({ kind: 'board' })).toBe('board')
