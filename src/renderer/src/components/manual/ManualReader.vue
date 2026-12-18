@@ -6,6 +6,8 @@ import { loadManual, type ManualArticle as Source } from '../../manual/bundle'
 import { selectCatalog } from '../../manual/catalog'
 import { useManualStore } from '../../stores/manual'
 import ManualOutline from './ManualOutline.vue'
+import ManualSidebar from './ManualSidebar.vue'
+import { manualHits, revealHit } from '../../manual/search'
 import ManualArticle from './ManualArticle.vue'
 
 const t = useMessages()
@@ -18,7 +20,8 @@ const page = computed(() => (manual.current ? catalog.value.byId.get(manual.curr
 const groups = computed(() =>
   types.map((type) => ({ type, items: catalog.value.pages.filter((item) => item.type === type) }))
 )
-const collapsed = ref(new Set<Source['type']>())
+const query = ref('')
+const term = computed(() => query.value.trim())
 const sidebar = ref(true)
 const narrow = ref(false)
 const scroll = useTemplateRef('scroll')
@@ -27,8 +30,13 @@ const outline = useTemplateRef('outline')
 watch(page, () => {
   article.value = undefined
 })
-
-const home = useTemplateRef('home')
+function firstHit() {
+  if (!article.value || !scroll.value || !term.value) return
+  const hit = manualHits(article.value, term.value)[0]
+  if (hit) revealHit(hit, scroll.value)
+}
+watch([article, term], firstHit, { flush: 'post' })
+const catalogPanel = useTemplateRef('catalogPanel')
 const toggle = useTemplateRef('toggle')
 let screen: MediaQueryList | undefined
 
@@ -47,12 +55,14 @@ onMounted(async () => {
 onBeforeUnmount(() => screen?.removeEventListener('change', resize))
 
 async function select(id?: string) {
+  if (!id) query.value = ''
   manual.select(id)
-  if (page.value) collapsed.value.delete(page.value.type)
+  if (page.value) catalogPanel.value?.expand(page.value.type)
   if (narrow.value) sidebar.value = false
   await nextTick()
   if (scroll.value) {
     scroll.value.scrollTop = 0
+    firstHit()
     scroll.value.focus({ preventScroll: true })
   }
 }
@@ -64,7 +74,7 @@ function dismiss() {
 async function toggleSidebar() {
   sidebar.value = !sidebar.value
   await nextTick()
-  if (sidebar.value) home.value?.focus()
+  if (sidebar.value) catalogPanel.value?.focus()
 }
 </script>
 <template>
@@ -77,33 +87,15 @@ async function toggleSidebar() {
       :aria-label="t.manual.close"
       @click="dismiss"
     ></button>
-    <aside v-show="sidebar" class="catalog" :aria-label="t.manual.catalog">
-      <button ref="home" class="home" type="button" @click="select()">{{ t.sidebar.ribbon.manual }}</button>
-      <nav>
-        <template v-for="{ type, items } in groups" :key="type">
-          <button
-            type="button"
-            class="category"
-            :aria-expanded="!collapsed.has(type)"
-            @click="collapsed.has(type) ? collapsed.delete(type) : collapsed.add(type)"
-          >
-            <AppIcon :name="collapsed.has(type) ? 'right' : 'down'" />{{ t.manual.groups[type] }}
-          </button>
-          <template v-if="!collapsed.has(type)">
-            <button
-              v-for="p in items"
-              :key="p.id"
-              type="button"
-              class="entry"
-              :aria-current="p.id === manual.current ? 'page' : undefined"
-              @click="select(p.id)"
-            >
-              <span :lang="p.language">{{ p.title }}</span><small v-if="p.fallback">{{ t.manual.english }}</small>
-            </button>
-          </template>
-        </template>
-      </nav>
-    </aside>
+    <ManualSidebar
+      v-show="sidebar"
+      ref="catalogPanel"
+      v-model="query"
+      :current="manual.current"
+      :groups="groups"
+      :pages="catalog.pages"
+      @select="select"
+    />
     <section class="reading" :inert="narrow && sidebar">
       <header>
         <button

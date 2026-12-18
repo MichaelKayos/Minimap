@@ -21,6 +21,7 @@ watch(
     const notice = document.createElement('p')
     if (page.fallback) {
       notice.className = 'fallback'
+      notice.setAttribute('data-search-ignore', '')
       notice.lang = currentLanguage()
       notice.textContent = t.value.manual.fallback
       root.append(notice)

@@ -16,7 +16,11 @@ export const manual = {
     'how-to': 'Wie erledige ich eine Aufgabe?',
     reference: 'Was kann ich nachschlagen?',
     explanation: 'Wie funktioniert das Board?'
-  }
+  },
+  search: 'Handbuch durchsuchen',
+  clear: 'Suche leeren',
+  empty: 'Keine Treffer',
+  results: (count: number) => `Artikel (${count})`
 }
 
 export type ManualMessages = typeof manual

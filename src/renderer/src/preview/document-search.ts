@@ -20,7 +20,7 @@ export interface DocumentHit {
 }
 
 const excluded =
-  'button,select,input,textarea,script,style,.code-controls,.code-summary,.table-tools,.task-progress,.remote-controls,.section-actions,.reading-stats,[aria-hidden="true"]'
+  'button,select,input,textarea,script,style,.code-controls,.code-summary,.table-tools,.task-progress,.remote-controls,.section-actions,.reading-stats,[data-search-ignore],[aria-hidden="true"]'
 
 /** Text über Hervorhebungen hinweg verbinden. Absätze bleiben getrennt. */
 export function readSearchText(root: HTMLElement): SearchText {

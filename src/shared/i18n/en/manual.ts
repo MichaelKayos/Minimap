@@ -18,5 +18,9 @@ export const manual: ManualMessages = {
     'how-to': 'How do I complete a task?',
     reference: 'What can I look up?',
     explanation: 'How does the board work?'
-  }
+  },
+  search: 'Search manual',
+  clear: 'Clear search',
+  empty: 'No results',
+  results: (count) => `Articles (${count})`
 }

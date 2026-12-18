@@ -9,7 +9,7 @@
   overflow: hidden;
   font-size: var(--text-m);
 }
-.manual button {
+.manual :deep(button) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -22,19 +22,19 @@
   cursor: pointer;
   line-height: 1.45;
 }
-.manual button:hover:not(:disabled) {
+.manual :deep(button:hover:not(:disabled)) {
   background: var(--hover);
   color: var(--text);
 }
-.manual button:disabled {
+.manual :deep(button:disabled) {
   opacity: 0.45;
   cursor: default;
 }
-.manual button[aria-current] {
+.manual :deep(button[aria-current]) {
   background: var(--selected);
   color: var(--text);
 }
-.manual .ui-icon {
+.manual :deep(.ui-icon) {
   width: 17px;
   height: 17px;
   flex: none;
@@ -48,29 +48,6 @@
   flex-direction: column;
   flex: none;
   padding: 0 8px;
-}
-.catalog .home {
-  font-weight: 600;
-  margin: 8px 0;
-  align-self: start;
-}
-nav {
-  overflow: auto;
-  padding: 3px 4px 40px;
-  color: var(--muted);
-}
-nav button {
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-.catalog .category {
-  margin-top: 9px;
-  color: var(--text);
-  font-weight: 600;
-  padding-left: 2px;
-}
-.catalog .entry {
-  padding-left: 25px;
 }
 small {
   font-size: var(--text-s);
