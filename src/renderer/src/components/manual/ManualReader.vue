@@ -117,7 +117,7 @@ async function toggleSidebar() {
         <span class="spacer" />
       </header>
       <main ref="scroll" tabindex="-1" class="paper" :aria-label="page?.title ?? t.sidebar.ribbon.manual">
-        <ManualArticle v-if="page" :page="page" />
+        <ManualArticle v-if="page" :page="page" @select="select" />
         <div v-else class="start">
           <h1>{{ t.sidebar.ribbon.manual }}</h1>
           <section v-for="{ type, items } in groups" :key="type">
