@@ -2,16 +2,16 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { ManualPage } from '../../manual/catalog'
+import type { ManualGroup, ManualPage } from '../../manual/catalog'
 import { indexManual, searchManual } from '../../manual/search'
 
 const props = defineProps<{
   pages: ManualPage[]
-  groups: { type: ManualPage['type']; items: ManualPage[] }[]
+  groups: ManualGroup[]
   current: string | undefined
 }>()
 const query = defineModel<string>({ required: true })
-const emit = defineEmits<{ select: [id?: string] }>()
+const emit = defineEmits<{ select: [id?: string]; submit: [delta: number, firstId: string | undefined] }>()
 const t = useMessages()
 const input = useTemplateRef('input')
 const term = computed(() => query.value.trim())
@@ -46,9 +46,8 @@ function clear() {
   query.value = ''
   input.value?.focus()
 }
-function submit() {
-  const first = results.value[0]
-  if (first) emit('select', first.page.id)
+function submit(event: KeyboardEvent) {
+  if (!event.isComposing) emit('submit', event.shiftKey ? -1 : 1, results.value[0]?.page.id)
 }
 function expand(type: ManualPage['type']) {
   if (!term.value) collapsed.value.delete(type)
