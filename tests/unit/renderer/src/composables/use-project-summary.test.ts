@@ -1,3 +1,4 @@
+import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -21,13 +22,15 @@ afterEach(() => {
 })
 
 function openDashboard() {
-  return mount({
-    setup() {
-      useProjectVisit(() => '/a')
-      return { project: useProjectSummary() }
-    },
-    render: () => null
-  })
+  return mount(
+    defineComponent({
+      setup() {
+        useProjectVisit(() => '/a')
+        return { project: useProjectSummary() }
+      },
+      render: () => null
+    })
+  )
 }
 
 it('zeigt wartende Sessions zuerst und lässt einen unbekannten Status offen, auch ohne Git', async () => {
