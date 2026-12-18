@@ -17,8 +17,8 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 8. Plan: [
 ## Entwurf
 
 - `docs/review/tauri-readiness.md`: 131 Vertragseinträge (58 Anfragen, 30 Nachrichten, 43 Ereignisse) statt 121; 14 Änderungsarten statt 15; Abschnitt F: `-webkit-app-region` steht an 12 Stellen, `structuredClone` an 3, Anchor Positioning auch in `TicketStatusMenu.vue`. Oben einen Verweis auf `docs/review/foundation-review.md`.
-- `testing/13` und `testing/19`: umgesetzt (`61144a7`, `983494c`), aber ohne `stage`; je ein Kriterium ist offen. Unter `## Comments` festhalten, was fehlt; nicht in die Prüfspalte schieben, solange ein Kriterium offen ist.
-- `testing/20`: Das Kriterium „Ursache benannt“ ist abgehakt, der eigene Kommentar sagt „nicht bewiesen“; `Status: needs-triage` widerspricht `stage: verify`. Das Häkchen zurücknehmen und `stage` entfernen.
+- `testarchitektur/15` und `testarchitektur/17`: umgesetzt (`61144a7`, `983494c`), aber ohne `stage`; je ein Kriterium ist offen. Unter `## Comments` festhalten, was fehlt; nicht in die Prüfspalte schieben, solange ein Kriterium offen ist.
+- `testarchitektur/18`: Das Kriterium „Ursache benannt“ ist abgehakt, der eigene Kommentar sagt „nicht bewiesen“; `Status: needs-triage` widerspricht `stage: verify`. Das Häkchen zurücknehmen und `stage` entfernen.
 - `42`: Der Kommentar nennt 55 Fälle, es sind 51.
 
 ## Abnahmekriterien

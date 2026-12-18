@@ -19,14 +19,14 @@ import { cleanUpHeading, endingSessions, ignoredPreview, lostSessions, nextStep 
 import { titleOf } from '../../sessions/status'
 import { reportError } from '../../errors/report-error'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreeManagementStore } from '../../stores/worktree-management'
 import WorktreeQuestionDialog from './WorktreeQuestionDialog.vue'
 
 const props = defineProps<{ path: string; keepsBranch?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const t = useMessages()
-const store = useWorktreesStore()
+const store = useWorktreeManagementStore()
 const sessions = useSessionsStore()
 const words = computed(() =>
   props.keepsBranch ? t.value.sidebar.worktreeList.removeWorktreeDialog : t.value.sidebar.worktreeList.cleanUpDialog
@@ -91,7 +91,7 @@ const waiting = computed(() => !failure.value && (running.value || !preview.valu
 
 onMounted(async () => {
   try {
-    const read = await api.git.cleanUpPreview({ path: props.path })
+    const read = await api.worktrees.cleanUpPreview({ path: props.path })
     if (read.ok) {
       preview.value = read
       if (read.untracked.length) failure.value = words.value.untracked

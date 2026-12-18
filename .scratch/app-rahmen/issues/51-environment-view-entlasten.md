@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** [app-rahmen/49](49-befehle-und-tasten-aus-dem-register.md), [user-interface/10](../../user-interface/issues/10-navigation-an-einer-stelle.md), [architecture/100](../../architecture/issues/100-besitz-in-der-oberflaeche-ueber-vue-scope.md)
+**Blocked by:** [49](49-befehle-und-tasten-aus-dem-register.md), [user-interface/10](../../user-interface/issues/10-navigation-an-einer-stelle.md), [architecture/100](../../architecture/issues/100-besitz-in-der-oberflaeche-ueber-vue-scope.md)
 
 **Status:** ready-for-agent
 

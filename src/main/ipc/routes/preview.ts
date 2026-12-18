@@ -29,7 +29,7 @@ import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import { environmentPathIn } from './window'
 
 /** Was die Routen der Vorschau brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */

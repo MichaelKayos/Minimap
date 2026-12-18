@@ -1,7 +1,7 @@
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { routeHarness } from '@tests/support/route-harness'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { AttachId, Backgrounded } from '@src/main/ports/claude-cli'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { Whereabouts } from '@src/main/sessions/activity'
@@ -12,7 +12,7 @@ import { stopRunning } from '@src/main/quit/stop'
 import { renameSession } from '@src/main/rename'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
 import { aid } from '@tests/fakes/session-id'
@@ -30,11 +30,11 @@ const id = aid
 
 /** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
 export function world(terminalAllowed?: TerminalDependencies['terminalAllowed']) {
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const ptys = fakePtyPort()
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
-  const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
+  const environmentOf = vi.fn<(page: Pick<Page, 'id'>) => OpenEnvironment | null>(() => home)
   const focusPage = vi.fn<(pageId: number) => void>()
   const pages = new Set<Page>()
   const registry = { environmentOf, focusPage, pages: () => [...pages] }

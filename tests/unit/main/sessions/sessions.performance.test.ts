@@ -3,11 +3,12 @@
  * Vorgänge mit falscher Uhr, misst nie Zeit.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
 import { sid } from '@tests/fakes/session-id'
 import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
+import { fakePage } from '@tests/fakes/connection'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -23,11 +24,11 @@ describe('Leistungsvertrag: Sendungen der Sessionliste je Änderung', () => {
     vi.useFakeTimers()
     const sent: SessionList[] = []
     const page = {
-      id: 1,
+      ...fakePage(1),
       send: (channel: string, value: SessionList) => {
         if (channel === contract.changed.channel) sent.push(value)
       },
-      isDestroyed: () => false
+      isClosed: () => false
     } as unknown as Page
     const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
     const slowList = async () =>

@@ -263,9 +263,6 @@ describe('createApi', () => {
     expect(Object.keys(api).sort()).toEqual([...Object.keys(contract), 'host', 'language', 'onListenerError'].sort())
     expect(Object.keys(api.git).sort()).toEqual([
       'cancelPreparation',
-      'cleanUp',
-      'cleanUpPreview',
-      'deleteKeptBranch',
       'discardIncomplete',
       'fileReview',
       'markdownHead',
@@ -275,12 +272,8 @@ describe('createApi', () => {
       'onPreparation',
       'onWorktreeSupport',
       'onWorktrees',
-      'openFolder',
       'openWorktreeFile',
       'prepareWorktree',
-      'removeEntries',
-      'removeEntriesPreview',
-      'removeWorktree',
       'reviewDiff',
       'revokeSetupApproval',
       'saveFileReview',
@@ -289,10 +282,20 @@ describe('createApi', () => {
       'watchBranch',
       'watchCheckout',
       'watchWorktrees',
-      'worktreeCommit',
       'worktreeDetails',
       'worktreeDiff',
       'worktreeText'
+    ])
+    // Die Verwaltung der Worktrees steht im Bereich der Kern-Erweiterung, mit den alten Kanälen (erweiterungen/08).
+    expect(Object.keys(api.worktrees).sort()).toEqual([
+      'cleanUp',
+      'cleanUpPreview',
+      'deleteKeptBranch',
+      'openFolder',
+      'removeEntries',
+      'removeEntriesPreview',
+      'removeWorktree',
+      'worktreeCommit'
     ])
   })
 

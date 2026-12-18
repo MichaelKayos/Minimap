@@ -23,9 +23,9 @@ import {
 } from '../../shared/studio/check-tab'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
 import type { BrowserHost } from '../ports/browser-host'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 
-type Owner = Pick<Page, 'id' | 'isDestroyed' | 'send'>
+type Owner = Pick<WindowConnection, 'id' | 'pageId' | 'isClosed' | 'send'>
 
 /** Ein Prüftab, wie die Prüfschritte ihn sehen. */
 export interface CheckTabView {

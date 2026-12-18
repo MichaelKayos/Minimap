@@ -1,6 +1,7 @@
 import type { Refused } from '../file-problem'
 import * as v from 'valibot'
-import { inboxIdSchema, messageSchema, profileIdSchema } from './model'
+import { inboxIdSchema, messageSchema } from './model'
+import { profileIdSchema } from '../agent-profiles/model'
 
 const inboxRights = ['read', 'send', 'create', 'delegate', 'claim', 'activate', 'continue', 'round', 'execute'] as const
 export const inboxTrust = ['approval', 'verified', 'trusted'] as const

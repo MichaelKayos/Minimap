@@ -1,4 +1,3 @@
-import type { Page } from '@src/main/ports/page'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { dependencies, folder, pageId, releaseNewSessionsOf } from './new-session-fakes'
 import { expect, it, vi } from 'vitest'
@@ -7,6 +6,7 @@ import { backgroundWriter, pendingBackground } from '@src/main/sessions/backgrou
 import { watchActivity } from '@src/main/sessions/activity'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/connection'
 
 it('übernimmt einen kurz sichtbaren Start bereits bei der Ermittlung der Session-ID', async () => {
   const background = pendingBackground('posix')
@@ -111,7 +111,7 @@ it.each(['not-started', 'unclear-start'] as const)(
   async (kind) => {
     const dispose = vi.fn()
     const holdBackground = vi.fn()
-    const owner = { id: pageId() } as Page
+    const owner = fakePage(pageId())
     const deps = { ...dependencies(vi.fn()), reserveManual: async () => ({ dispose }), holdBackground }
     try {
       const result = await startNewSession(deps, folder, { folder: '' }, owner, undefined, async () => ({

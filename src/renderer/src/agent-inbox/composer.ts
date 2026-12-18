@@ -1,5 +1,6 @@
 import type { ChatDraft } from '../../../shared/agent-inbox/chat-writes'
-import type { AgentProfile, InboxMessage } from '../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import type { InboxThread } from './threads'
 import { INBOX_OWNER, profileOf } from './threads'
 

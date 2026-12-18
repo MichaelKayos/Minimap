@@ -1,0 +1,131 @@
+import type { SessionId } from '../../shared/brands'
+import type { MailJob, MailVoice } from '../../shared/sessions/native-mail'
+import type { NativeReply } from '../ports/native-agent-provider'
+import type { NativeSessions } from './native-sessions'
+import type { NativeConversation } from './native-conversation'
+import { command, question, synthesis, type Part } from './mail-journal'
+
+export type Owner = (id: SessionId) => boolean
+interface Delivery {
+  source: NativeConversation
+  job: MailJob
+  part: Part
+  allowed: Owner
+  automatic: boolean
+}
+export function localWork(item: NativeConversation) {
+  const draft = item.entry.draft
+  return item.running() || !!(draft?.items.length || draft?.plan || draft?.review)
+}
+
+export function mailDelivery(sessions: NativeSessions) {
+  function permits(item: NativeConversation, automatic: boolean, model?: string) {
+    const { environment, cwd } = item.entry
+    return (
+      item.snapshot.phase !== 'ended' &&
+      sessions.permits(
+        environment,
+        {
+          instanceId: item.snapshot.providerId,
+          kind: 'native',
+          handoff: true,
+          autonomous: automatic,
+          preview: !model,
+          profile: 'read-only',
+          model
+        },
+        cwd
+      )
+    )
+  }
+  async function account(item: NativeConversation) {
+    const access = await sessions.providerFor(item.snapshot.providerId)?.connection()
+    return access?.state === 'ready' && access.accountId === item.snapshot.accountId
+  }
+  async function open(delivery: Delivery, v: MailVoice): Promise<NativeReply<NativeConversation>> {
+    const { source, allowed, automatic } = delivery
+    const { target } = v
+    const root = source.entry.environment
+    if (target.kind !== 'new') return { reason: 'missing' }
+    const provider = sessions.providerFor(target.providerId)
+    if (!provider) return { reason: 'unsupported' }
+    const lease = await sessions.claimFolder(root, target.folder, false)
+    if ('reason' in lease) return lease
+    const { path, key } = lease.value
+    try {
+      const permitted = () =>
+        allowed(source.snapshot.sessionId) &&
+        permits(source, automatic) &&
+        (!automatic || source.entry.cwd === path) &&
+        sessions.permits(
+          root,
+          {
+            instanceId: target.providerId,
+            kind: 'native',
+            handoff: true,
+            autonomous: automatic,
+            profile: 'read-only',
+            model: target.model
+          },
+          path
+        )
+      const reply = await sessions.openLinked(root, path, key, provider, {
+        permitted,
+        recheck: () => account(source),
+        name: target.name,
+        text: '',
+        accountId: target.accountId,
+        parentLink: { kind: 'task', id: command(v), sessionId: source.snapshot.sessionId }
+      })
+      if ('reason' in reply) return reply
+      v.sessionId = reply.value.snapshot.sessionId
+      return sessions.find(root, v.sessionId)
+    } finally {
+      lease.value.dispose()
+    }
+  }
+  async function resolve(delivery: Delivery) {
+    const { source, part } = delivery
+    if (!('messageId' in part)) return { value: source }
+    if (part.sessionId) return sessions.find(source.entry.environment, part.sessionId)
+    return open(delivery, part)
+  }
+  async function modelFor(item: NativeConversation, part: Part) {
+    if ('target' in part && part.target.kind === 'new') return part.target.model
+    const model = item.snapshot.lastRun?.config.model
+    if (model) return model
+    const provider = sessions.providerFor(item.snapshot.providerId)
+    const result = await provider?.capabilities(item.snapshot.sessionId)
+    if (result && 'value' in result) return result.value.models.find((m) => permits(item, false, m.id))?.id
+  }
+  async function send(delivery: Delivery): Promise<NativeReply<true>> {
+    const { source, job, part, allowed, automatic } = delivery
+    if (!allowed(job.sessionId) || !permits(source, automatic)) return { reason: 'permission-required' }
+    if (!(await account(source))) return { reason: 'wrong-account' }
+    const reply = await resolve(delivery)
+    if ('reason' in reply) return reply
+    const item = reply.value
+    const { sessionId } = item.snapshot
+    if (localWork(item)) return { reason: 'busy' }
+    const model = await modelFor(item, part)
+    if (!model) return { reason: 'unsupported' }
+    const current = () =>
+      allowed(job.sessionId) && allowed(sessionId) && permits(source, automatic) && permits(item, automatic, model)
+    if (!current()) return { reason: 'permission-required' }
+    const prompt = 'messageId' in part ? question(job, part) : synthesis(job, part)
+    const result = await item.start(
+      {
+        sessionId,
+        commandId: command(part),
+        prompt,
+        references: [],
+        options: { model, profile: 'read-only', effort: null }
+      },
+      async () => (await account(source)) && current(),
+      false,
+      current
+    )
+    return 'reason' in result ? result : { value: true }
+  }
+  return { send, permits, account }
+}

@@ -69,6 +69,10 @@ export const ENV_HANDOFFS = {
   MINIMAP_STUDIO_PIPE: { secret: false },
   /** Token des Studio-Werkzeugs; der MCP-Prozess löscht es nach dem Lesen. */
   MINIMAP_STUDIO_TOKEN: { secret: true },
+  /** Ordner der einen Erweiterung, Vorlage und Datei des Grants für den MCP-Server „extensions“ (`shared/extension-tools/tools.ts`). */
+  MINIMAP_EXTENSION_FOLDER: { secret: false },
+  MINIMAP_EXTENSION_TEMPLATE: { secret: false },
+  MINIMAP_EXTENSION_GRANT: { secret: false },
   /** Name, Branch, Basis und Portblock eines Worktrees für Agenten und Skripte darin (`shared/git/worktree-agent.ts`). */
   MINIMAP_WORKTREE: { secret: false },
   MINIMAP_WORKTREE_BRANCH: { secret: false },

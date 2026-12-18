@@ -4,6 +4,7 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { providePluginSlots } from '@src/renderer/src/plugins'
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
@@ -64,6 +65,8 @@ const column = (html: string, id: string): string =>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  // Die Hinweise am Ticket kommen von der Erweiterung Worktrees (erweiterungen/08), wie im Setup der Umgebung.
+  providePluginSlots()
   workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
 })

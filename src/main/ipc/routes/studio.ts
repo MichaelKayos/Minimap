@@ -26,9 +26,9 @@ import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import type { AppRouter } from '../sender'
 
 interface StudioParts {
@@ -56,7 +56,7 @@ export function routeStudio(router: AppRouter, parts: StudioParts): Disposable {
 
   /** Führt eine Änderung in der Umgebung des Fensters aus und liest danach gleich neu. */
   async function write(
-    sender: Page,
+    sender: WindowConnection,
     action: (environment: AbsolutePath) => Promise<{ ok: true } | Refused<StudioWriteReason>>
   ): Promise<StudioWriteResult> {
     const environment = registry.environmentOf(sender)?.path
@@ -74,7 +74,7 @@ export function routeStudio(router: AppRouter, parts: StudioParts): Disposable {
     }
   }
 
-  async function resolveSource(id: string, sender: Page): Promise<ResolvedSource | Refused<'gone'>> {
+  async function resolveSource(id: string, sender: WindowConnection): Promise<ResolvedSource | Refused<'gone'>> {
     const environment = registry.environmentOf(sender)?.path
     const entry = prototypeEntry(id)
     if (!environment || !entry) return { reason: 'gone' }

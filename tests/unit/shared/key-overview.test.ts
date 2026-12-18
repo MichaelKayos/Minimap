@@ -13,6 +13,8 @@ import {
   type OverviewArea,
   type OverviewRow
 } from '@src/shared/key-overview'
+import { corePlugins } from '@src/shared/plugins'
+import { stoppedCommands } from '@src/shared/plugins/registry'
 
 type PlatformId = HostInfo['id']
 
@@ -250,5 +252,21 @@ describe('Übersicht der Tastenkürzel: Vollständigkeit des Registers', () => {
       const labels = new Set(rows(overview(host)).flatMap((row) => row.keys))
       for (const [id, keys] of omitted) expect(labels.has(overviewKeyLabel(keys, host, de)), id).toBe(true)
     }
+  })
+})
+
+describe('Übersicht der Tastenkürzel: abgeschaltete Erweiterungen (erweiterungen/07)', () => {
+  it('zeigt die Befehle einer abgeschalteten Erweiterung nicht, auch nicht ihre der Oberfläche', () => {
+    const on = overview('darwin')
+    expect(rowOf(on, 'system-monitor')).toBeDefined()
+    expect(rowOf(on, 'inbox-search')).toBeDefined()
+
+    const stopped = stoppedCommands(corePlugins, ['inbox', 'system-monitor'])
+    const off = buildKeyOverview({ host: 'darwin', window: 'environment', m: de, stopped })
+    expect(rowOf(off, 'system-monitor')).toBeUndefined()
+    expect(rowOf(off, 'inbox-search')).toBeUndefined()
+    expect(rowOf(off, 'go-inbox')).toBeUndefined()
+    // Der Rest bleibt.
+    expect(rows(off).length).toBeGreaterThan(rows(on).length - 4)
   })
 })

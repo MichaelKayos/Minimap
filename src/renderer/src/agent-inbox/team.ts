@@ -1,5 +1,5 @@
 import type { InboxProfileFields, InboxProfileWrite } from '../../../shared/agent-inbox/profile-edit'
-import type { AgentProfile } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import type { Messages } from '../../../shared/i18n'
 import { profilePresets, presetRights, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
 import { editableProfile } from './profiles'

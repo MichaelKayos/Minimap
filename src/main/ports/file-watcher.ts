@@ -35,14 +35,19 @@ export type WatchEvent =
  * direkt in der Wurzel.
  */
 export interface WatchRule {
-  /** Die tiefste beobachtete Tiefe. */
-  depth: 0 | 1 | 2 | 3
+  /** Die tiefste beobachtete Tiefe; tiefer als 3 nur der Wächter je Umgebung (erweiterungen/20). */
+  depth: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
   /**
    * Gibt es für eine Tiefe Einträge, bleibt dort nur, was einen davon erfüllt
    * (Name gleich `name`, endet auf `suffix`), samt allem darunter. Tiefen ohne
    * Eintrag behalten alles.
    */
   keep?: readonly { depth: number; name?: string; suffix?: string }[]
+  /**
+   * Einträge mit einem dieser Namen fallen in jeder Tiefe weg, samt allem darunter (`.git`, `node_modules`); vor
+   * `keep` geprüft. Die Wurzel selbst zählt nicht.
+   */
+  skip?: readonly string[]
   /**
    * Ob Verweise unterhalb der Wurzel verfolgt werden: Ein Verweis auf einen
    * Ordner wird dann wie der Ordner beobachtet. Standard `false`. Die Wurzel
@@ -74,6 +79,8 @@ export interface FileWatcher {
  */
 export function ruleKeeps(rule: WatchRule, parts: readonly string[]): boolean {
   if (parts.length - 1 > rule.depth) return false
+  const { skip } = rule
+  if (skip && parts.some((name) => skip.includes(name))) return false
   return parts.every((name, depth) => {
     const rules = rule.keep?.filter((keep) => keep.depth === depth) ?? []
     return (

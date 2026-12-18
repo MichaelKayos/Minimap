@@ -153,6 +153,8 @@ Ohne Session mit Status *läuft* endet die App ohne Rückfrage. Sessions mit and
 
 ## 8. Neue Session starten
 
+Im nativen Chat führen [Direktnachrichten, Subsessions und Councils](session-kommunikation.md) zu weiteren Sessions.
+
 **Schnellstart**
 1. Klick auf **Neue Session** oder Cmd+N. Der Schnellstart nimmt die Wahl, die du zuletzt im Dialog getroffen hast.
 2. Sofort steht das Vollbild mit Kopfzeile: Status „startet“, Name „Neue Session“ oder der Name aus dem Dialog. Im Raster steht die Kachel der neuen Session schon an ihrem Platz, mit dem laufenden Schritt als einer Zeile.

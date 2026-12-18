@@ -1,5 +1,5 @@
 /**
- * Die abstrakten Programme der PTY-Konformitätssuite (testing/13, architecture/58) und was
+ * Die abstrakten Programme der PTY-Konformitätssuite (testarchitektur/15, architecture/58) und was
  * sie ausgeben. Jeder Treiber bildet sie auf sich ab: der echte Unix-Adapter auf
  * `/bin/sh`, die Schleifen-Treiber auf `scriptedProcess`, das Fake-PTY auf
  * Aufrufe von `output` und `exit`. Die Beschreibung steht in

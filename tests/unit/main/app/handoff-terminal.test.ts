@@ -4,9 +4,9 @@ import { handoffDraft, handoffRequest } from '@src/shared/sessions/native-handof
 import { chatTerminal } from '@src/main/ipc/routes/handoff-terminal'
 import { dependencies, folder, releaseNewSessionsOf, pageId } from '@tests/unit/main/sessions/new-session-fakes'
 import { sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSessionOwnership } from '@src/main/providers'
 import { appProviders, registeredChat } from '@src/main/app/provider-registry'
 import { createNativeSessions, createHandoffs } from '@src/main/sessions'
@@ -26,7 +26,7 @@ import type { NewSessionDependencies } from '@src/main/sessions'
 function launch(options?: Partial<NewSessionDependencies>) {
   const owner = fakePage(pageId())
   const ptys = fakePtyPort()
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     attachSession: vi.fn(),
     pty: ptys.port,

@@ -1,19 +1,20 @@
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '@src/shared/contract/app'
 import { absolutePath } from '@src/shared/brands'
 import { fakeSystemHost } from '../../../fake-system-host'
 import { routeHarness } from '@tests/support/route-harness'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeApp, type AppRouteDependencies } from '@src/main/ipc/routes/app'
 import { createLanguage } from '@src/main/i18n'
 import type { LanguageSetting } from '@src/shared/i18n'
+import { fakePage } from '@tests/fakes/connection'
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn(), uiError: vi.fn() }
@@ -29,6 +30,8 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   shell: host.shell,
   leave: { answerLeave: vi.fn(), checkingLeave: vi.fn() },
   quit: { quitAnswerReceived: vi.fn() },
+  switchOff: { mayDisable: vi.fn(async () => true), panesAnswered: vi.fn() },
+  plugins: { failures: () => new Map([['inbox', 'load-failed' as const]]) },
   language: { chosenLanguage: vi.fn(), setLanguageSetting: vi.fn() },
   layouts: { remembered: vi.fn(), writer: vi.fn() },
   workspaceLibrary: { read: vi.fn(), change: vi.fn() },
@@ -40,28 +43,46 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
 
 let lastId = 0
 /** Eine Seite; `id` nur, wenn der Test dieselbe Seite als anderes Objekt braucht. */
-const page = (id = ++lastId) => ({ id, isDestroyed: () => false }) as unknown as WebContents
+const page = (id = ++lastId) => ({ ...fakePage(id), isClosed: () => false }) as unknown as WindowConnection
 
 /** Meldet die Routen der App am echten Router an. */
 const routes = (windows: AppRouteDependencies['windows']) =>
-  routeHarness<WebContents>((router) => routeApp(router, dependencies(windows)))
+  routeHarness<WindowConnection>((router) => routeApp(router, dependencies(windows)))
 
 /** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
-function openRoute(): (url: string, sender: WebContents) => void {
+function openRoute(): (url: string, sender: WindowConnection) => void {
   const route = routes({ showStartPage: vi.fn(), showMenu: vi.fn() })
   return (url, sender) => route.send(app.openExternal, { url }, sender)
 }
 
+it('Abschalten einer Kern-Erweiterung: Frage und Antwort der Felder gehen an die Rückfragen (erweiterungen/08)', async () => {
+  const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
+  const sender = page()
+  await expect(route.call(app.mayDisablePlugin, { id: 'inbox' }, sender)).resolves.toBe(true)
+  expect(deps.switchOff.mayDisable).toHaveBeenCalledWith('inbox', sender)
+  await route.send(app.answerPluginLeaving, { requestId: 4, allowed: false }, sender)
+  expect(deps.switchOff.panesAnswered).toHaveBeenCalledWith(4, false, sender)
+  await expect(route.call(app.mayDisablePlugin, { id: 'Keine Kennung' }, sender)).rejects.toThrow()
+})
+
+it('nennt die Kern-Erweiterungen, deren Start fehlschlug, mit Grund (erweiterungen/07)', async () => {
+  const route = routes({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  await expect(route.call(app.pluginFailures, undefined, page())).resolves.toEqual([
+    { id: 'inbox', reason: 'load-failed' }
+  ])
+})
+
 it.each([true, false])('meldet, ob ein Tray steht: %s (app-rahmen/81)', async (available) => {
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
   deps.tray.available = vi.fn(() => available)
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   await expect(route.call(app.trayAvailable, undefined, page())).resolves.toBe(available)
 })
 
 it('liest und ändert die Workspace-Bibliothek nur für die Umgebung des Absenders', async () => {
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   const sender = page()
   const edit = { kind: 'activate', id: null } as const
   await expect(route.call(app.workspaceLibrary, undefined, sender)).resolves.toEqual({
@@ -150,7 +171,7 @@ it('gibt eine ausstehende Pfadprüfung beim Neuladen nicht an den neuen Fenster-
   })
   let answer!: (kind: 'file') => void
   vi.mocked(deps.files.kind).mockReturnValue(new Promise((resolve) => (answer = resolve)))
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   const sender = page()
   const pending = route.call(app.layout, undefined, sender)
   scopes.endScopeOf(sender, 'reload')
@@ -162,7 +183,7 @@ it('gibt eine ausstehende Pfadprüfung beim Neuladen nicht an den neuen Fenster-
 
 it('führt einen Befehl aus der Suche im Hauptprozess aus, nur mit bekannter Kennung (suche/02)', () => {
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   const sender = page()
 
   route.send(app.runCommand, 'open-folder', sender)
@@ -186,7 +207,7 @@ it('stellt die Sprache von der Seite Einstellungen über setLanguageSetting um, 
   // Darauf baut `menu.ts` das Menü neu und schickt `languageChanged` an alle Fenster.
   language.onLanguageChanged(changed)
   const deps = { ...dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() }), language }
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
 
   route.send(app.setLanguage, 'en', page())
   expect(stored).toBe('en')
@@ -198,7 +219,7 @@ it('stellt die Sprache von der Seite Einstellungen über setLanguageSetting um, 
 
 it('sagt der Suche, ob eine Aufzeichnung läuft (suche/02)', async () => {
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
-  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   expect(await route.call(app.recording, undefined, page())).toBe(false)
   vi.mocked(deps.commands.recording).mockReturnValue(true)
   expect(await route.call(app.recording, undefined, page())).toBe(true)

@@ -1,10 +1,14 @@
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import type { WebContents } from 'electron'
-import type { Page } from '@src/main/ports/page'
+import {
+  windowConnectionId,
+  type Connection,
+  type WindowConnection,
+  type WindowConnection as Page
+} from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '@src/shared/contract/workflow'
 import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '@src/shared/workflow/model'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
@@ -26,7 +30,7 @@ vi.mock('@src/main/workflow/read', () => ({
 }))
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 import { createBoardWatch, type BoardWatch } from '@src/main/workflow/watch'
@@ -37,12 +41,12 @@ let watch: BoardWatch
 const onRepoConfigChange: BoardWatch['onRepoConfigChange'] = (listener) => watch.onRepoConfigChange(listener)
 const onTemplatesChange: BoardWatch['onTemplatesChange'] = (folder, listener) =>
   watch.onTemplatesChange(folder, listener)
-const showWorkflow = (environmentPath: AbsolutePath, root: string, target: WebContents): void =>
+const showWorkflow = (environmentPath: AbsolutePath, root: string, target: WindowConnection): void =>
   watch.showWorkflow(environmentPath, root, target as unknown as Page)
-const refreshWorkflow = (target: WebContents): void => watch.refreshWorkflow(target as unknown as Page)
+const refreshWorkflow = (target: WindowConnection): void => watch.refreshWorkflow(target as unknown as Page)
 
 let sent: { channel: string; value: unknown }[]
-let contents: WebContents
+let contents: WindowConnection
 const COLLECT = 120
 
 const slashed = (path: string): string => path.replace(/[\\]/g, '/')
@@ -71,9 +75,9 @@ beforeEach(() => {
   rootMissing = false
   contents = {
     send: (channel: string, value: unknown) => sent.push({ channel, value }),
-    isDestroyed: () => false,
+    isClosed: () => false,
     on: () => contents
-  } as unknown as WebContents
+  } as unknown as WindowConnection
 })
 afterEach(() => {
   scopes.endScopeOf(contents)
@@ -90,7 +94,7 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('meldet eine Änderung an .minimap/workflow.json von außen gesammelt dem Board (workflow-board/41)', async () => {
-    const heard: [string, Page][] = []
+    const heard: [string, Connection][] = []
     onRepoConfigChange((environment, target) => heard.push([environment, target]))
     showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
@@ -187,10 +191,10 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (performance/01)', async () => {
-    const heard: [string, Page][] = []
+    const heard: [string, Connection][] = []
     onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))
-    const first = { ...contents, id: 1 } as unknown as WebContents
-    const other = { ...contents, id: 2 } as unknown as WebContents
+    const first = { ...contents, id: windowConnectionId(1), pageId: 1 } as unknown as WindowConnection
+    const other = { ...contents, id: windowConnectionId(2), pageId: 2 } as unknown as WindowConnection
     showWorkflow(absolutePath('/env'), '.scratch', first)
     showWorkflow(absolutePath('/env2'), '.scratch', other)
     await vi.advanceTimersByTimeAsync(0)

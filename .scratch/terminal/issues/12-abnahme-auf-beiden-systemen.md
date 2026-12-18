@@ -30,8 +30,8 @@ Seit dem letzten Lauf auf einem Mac hat sich dort viel geändert, geprüft ist d
 
 1. `npm ci`, danach `npm ls node-pty` ohne Fehler.
 2. `npm run check` grün. Am Ende nennt es die übersprungenen Tests mit Grund.
-3. `npm run test:e2e` grün, alle Stufen (`fake`, `real`, `sprache`, `englisch`). Die Stufe `real` nutzt die echte Plattform mit nachgebautem `claude` vorn im `PATH`; unter macOS hängt sie davon ab, dass die Login-Shell diesen Ordner vorn behält (`testing/02`).
-4. `npm run install-app`, dann Minimap aus dem Finder starten (Programme, nicht aus dem Terminal). Dabei ansehen, was im Paket liegt: `mac.files` in `electron-builder.yml` ersetzt die allgemeine Liste und besteht nur aus einem Ausschluss, bringt also vermutlich das ganze Repository mit (`infrastructure/05`).
+3. `npm run test:e2e` grün, alle Stufen (`fake`, `real`, `sprache`, `englisch`). Die Stufe `real` nutzt die echte Plattform mit nachgebautem `claude` vorn im `PATH`; unter macOS hängt sie davon ab, dass die Login-Shell diesen Ordner vorn behält (`testarchitektur/08`).
+4. `npm run install-app`, dann Minimap aus dem Finder starten (Programme, nicht aus dem Terminal). Dabei ansehen, was im Paket liegt: `mac.files` in `electron-builder.yml` ersetzt die allgemeine Liste und besteht nur aus einem Ausschluss, bringt also vermutlich das ganze Repository mit (`prozesse-und-zusammenbau/08`).
 5. Mit echtem `claude`: neue Session per Schnellstart und über den Dialog, eine vorhandene öffnen, Kachel und Vollbild, geteilte Ansicht, Teiler ziehen, Session beenden, App mit offenen Sessions beenden. Die Start-Ansicht zeigt einen Rahmen ohne Sprung.
 6. Tastatur im Terminal: Cmd+V mit Text, mit mehreren Zeilen, mit Bild. Cmd+C kopiert. Wahltaste-Zeichen wie `@ { } [ ] | ~ €` kommen an. Die Kürzel aus `docs/user-flows.md` (Cmd+Shift+G, S, A, D, Cmd+O) erreichen das Menü.
 7. Minimap einmal aus einer Shell von Claude Code starten (`open -a Minimap` oder die App direkt). Die Session ist farbig, `claude` verhält sich wie nach dem Start aus dem Finder (A6).
@@ -50,7 +50,7 @@ Seit dem letzten Lauf auf einem Mac hat sich dort viel geändert, geprüft ist d
 
 ## Comments
 - Nachtrag 4. Dezember 2026 (Feinschliff 24): Die Zielwerte aus `spec.md` Abschnitt 6 haben jetzt eine Spalte „Nachher“ mit Aufzeichnung (`quality/assets/feinschliff/24-messung/`). Fünf von sieben erreicht; verfehlt: erste Ausgabe nach dem Start der PTY (Median 348 bis 365 ms statt unter 300 ms, Rest liegt in `claude attach`) und Hauptschleife beim Öffnen mit zehn Sessions (80 % statt 99 % unter 50 ms, Rechner ohne freien Zusagespeicher). Kriterium 4 darum nicht abgehakt.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testing/issues/04-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testing/issues/05-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testarchitektur/issues/09-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testarchitektur/issues/10-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
 - Gebündelt (6. Dezember 2026): Die Messung ist Teil von [Zehn Sessions auf einem Rechner mit genug Speicher messen](19-zehn-sessions-mit-genug-speicher-messen.md) und wird hier abgehakt.
 - Gebündelt (6. Dezember 2026): Ob die verfehlten Zielwerte und die Bremse so bleiben, entscheidet [Verfehlte Zielwerte und die Bremse: entscheiden](21-verfehlte-zielwerte-und-bremse-entscheiden.md).

@@ -12,13 +12,13 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { keptBranches } from '../../sessions/worktree-cleanup'
 import { reportError } from '../../errors/report-error'
-import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreeManagementStore } from '../../stores/worktree-management'
 import WorktreeQuestionDialog from './WorktreeQuestionDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
 const t = useMessages()
-const store = useWorktreesStore()
+const store = useWorktreeManagementStore()
 const words = computed(() => t.value.sidebar.worktreeList.removeEntryDialog)
 
 const entries = ref<{ path: string; branch: string | null }[]>()
@@ -36,7 +36,7 @@ const detail = computed(() => {
 
 onMounted(async () => {
   try {
-    const read = await api.git.removeEntriesPreview()
+    const read = await api.worktrees.removeEntriesPreview()
     if (read.ok) entries.value = read.entries
     else failure.value = read.reason
   } catch (error) {

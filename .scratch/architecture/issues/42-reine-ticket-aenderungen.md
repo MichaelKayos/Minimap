@@ -29,7 +29,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D2. Plan: [T
 
 ## Risiken
 
-- `quality/20` (Prüfspalte) hat `applyChange` schon zerlegt, `testing/70` (ready-for-agent) plant Tests dafür: abgleichen.
+- `quality/20` (Prüfspalte) hat `applyChange` schon zerlegt, `testarchitektur/27` (ready-for-agent) plant Tests dafür: abgleichen.
 
 ## Abnahmekriterien
 
@@ -47,6 +47,6 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D2. Plan: [T
 - Abweichung im Entwurf: `revive` trug bisher eine Funktion `note(status)`, die nicht in JSON passt. Jetzt `{ kind: 'revive', date }`; den Vermerk baut die reine Funktion mit `reviveNotes[language]`. So ist `today()` ein Parameter, wie im Entwurf verlangt. `wontfix` trägt weiter den fertigen Vermerk.
 - Fakten: `reference` ist `null`, wenn der Pfad nach draußen zeigt; fehlt ein Fakt, gilt die Referenz als draußen, das Board als leer, das Feature als aktiv. `factsNeeded` fragt keine Referenz an, wenn `pathProblem` den Pfad schon abweist (wie bisher: dann kein `checkReference`).
 - Kleiner Unterschied ohne sichtbare Folge: Bei `status` liest die Hülle jetzt immer, ob das Feature eingestellt ist, auch bei geschlossenen oder archivierten Tickets, die danach mit `closed` abgelehnt werden. Bisher kam die Prüfung erst nach dieser Ablehnung.
-- `quality/20` und `testing/70` abgeglichen: 14 hatte `applyChange` in Handler zerlegt, die Tabelle zieht unverändert mit; 19 betrifft andere Funktionen (Routen, Wächter, Einstellungen), kein Konflikt.
+- `quality/20` und `testarchitektur/27` abgeglichen: 14 hatte `applyChange` in Handler zerlegt, die Tabelle zieht unverändert mit; 19 betrifft andere Funktionen (Routen, Wächter, Einstellungen), kein Konflikt.
 - 108 (Review, 2026-12-08): Die Fallzahl oben war falsch, 55 statt 51. Gezählt mit `python3` über das Feld `cases` aller 14 Dateien in `src/shared/workflow/fixtures/changes/` (3+6+2+4+4+2+2+3+6+3+3+5+6+2 = 51). Die Zahl „14 Arten“ oben stimmt; das Abnahmekriterium „für alle 15 Arten“ oben wurde nicht geändert und ist falsch (es sind 14: 12 Varianten von `TicketChange` in `src/shared/workflow/model.ts` plus `wontfix` und `revive` aus `Change`).
 

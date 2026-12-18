@@ -29,12 +29,6 @@ export const dialogs = {
     keepTerminals: 'Terminal-Sessions weiterlaufen lassen',
     nativeDetail:
       'Nur Terminal-Sessions können im Hintergrund weiterlaufen. Die Verläufe der Agenten-Sessions bleiben gespeichert.',
-    inboxClosing: (count: number) =>
-      count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
-    inboxQuit: (count: number) =>
-      count === 1
-        ? '1 Inbox-Turn wird beendet. Minimap beenden?'
-        : `${count} Inbox-Turns werden beendet. Minimap beenden?`,
     stillRunning: (count: number) =>
       count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
     stillRunningDetail:
@@ -48,6 +42,8 @@ export const dialogs = {
     stopFailedItem: (title: string, reason: string) => `„${title}“: ${reason}`,
     staysOpen: 'Minimap bleibt offen.'
   },
+  /** Vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08): Knopf und Frage mit „?“. */
+  switchOff: (name: string) => `${name} abschalten`,
   // Shells, in denen ein Programm läuft, enden mit dem Fenster und mit der App (terminal/44).
   shells: {
     closing: (count: number) =>

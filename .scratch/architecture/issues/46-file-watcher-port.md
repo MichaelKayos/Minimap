@@ -33,7 +33,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 
 ## Risiken
 
-- Zeitabhängige Tests. `dateien/21` und `git/03` (wacklige Wächter-Tests) und `testing/85` betreffen dieselben Dateien.
+- Zeitabhängige Tests. `testarchitektur/57` und `testarchitektur/59` (wacklige Wächter-Tests) und `testing/85` betreffen dieselben Dateien.
 - `explorer/watch.ts` nutzt `raw`-Ereignisse und folgt dem Ordner über die Inode; das Verhalten bei ersetztem Ordner erhalten.
 
 ## Abnahmekriterien
@@ -46,7 +46,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 
 ## Comments
 
-- Offen: „E2E-Fälle zu Änderungen von außen (Explorer, Board, Vorlagen) laufen unter Linux“ ist nicht geprüft; E2E lief in dieser Sitzung nicht (Vorgabe). Darum bleibt das Ticket in seiner Spalte. Zu beobachten wegen `testing/20`: Explorer, Board und Vorlagen bei Änderungen von außen, Ordner, die erst später entstehen oder ersetzt werden, und `.minimap/workflow.json`.
+- Offen: „E2E-Fälle zu Änderungen von außen (Explorer, Board, Vorlagen) laufen unter Linux“ ist nicht geprüft; E2E lief in dieser Sitzung nicht (Vorgabe). Darum bleibt das Ticket in seiner Spalte. Zu beobachten wegen `testarchitektur/18`: Explorer, Board und Vorlagen bei Änderungen von außen, Ordner, die erst später entstehen oder ersetzt werden, und `.minimap/workflow.json`.
 - Umsetzung: Port `src/main/ports/file-watcher.ts` (mit `ruleKeeps`, der Auslegung der Regel), Adapter `src/main/adapters/chokidar/file-watcher.ts` mit Konformitätssuite gegen Temp-Ordner, Helfer `src/shared/collect.ts` (+ Test). ESLint (`boundaries`) erlaubt `chokidar` nur unter `src/main/adapters/chokidar`, auch nicht in Tests; Test in `tests/lint/grenzen.test.ts`.
 - Wie der Adapter `rescan` erkennt: chokidar 6.0.0 folgt einer Wurzel nicht verlässlich (bei Tiefe 0 meldet ein Wächter nach dem Neuanlegen des Ordners nichts mehr, bei fehlendem Elternordner nur den Vorfahren). Der Adapter prüft die Wurzel (realpath, dev, inode) bei jedem Ereignis an der Wurzel oder außerhalb und sonst alle 2 s; ändert sie sich, beobachtet ein neuer chokidar-Wächter, und nach dessen `ready` kommt `rescan`. Die eine 2-s-Prüfung im Adapter ersetzt die vier Schleifen der Aufrufer. Wurzeln durch einen Verweis beobachtet er über den echten Pfad und meldet die Pfade unter dem genannten.
 - Der Adapter meldet `touched` für chokidars Ereignisse und für die rohen (`raw`), gefiltert nach Tiefe und `keep`. Das brauchte der Explorer schon (Datei rasch durch gleichnamigen Ordner ersetzt); die übrigen Aufrufer bekommen dadurch mehr Meldungen als bisher, sammeln sie aber (`collect`) bzw. nehmen in `watch-folder.ts` eine Datei nur auf, wenn sich `dev:ino:size:mtimeMs` geändert hat.
@@ -57,4 +57,4 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 - Vorlagen: Ein Fehler des Wächters wird protokolliert und gemeldet; der Wächter wird nicht mehr nach 2 s neu angehängt (die Wurzelprüfung im Adapter übernimmt Verschwinden und Ersetzen). `WatchTiming.retryMs` entfällt.
 - Entprellen unverändert: Explorer und Basisordner sammeln ab der ersten Meldung (50 ms bzw. dynamisch, 120 ms), `workflow.json` und Vorlagen beginnen bei jeder Meldung neu (120 ms), jetzt über `collect(ms, run, { restart })`.
 - `npm run check` grün (2026-12-08).
-- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `2cfb3b7` grün, fake 98, real 3, sprache 1, englisch 1; kein Muster aus `testing/20`.
+- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `2cfb3b7` grün, fake 98, real 3, sprache 1, englisch 1; kein Muster aus `testarchitektur/18`.

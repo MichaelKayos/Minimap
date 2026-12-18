@@ -3,42 +3,51 @@
  * Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo,
  * der Git-Branch; mit nutzbarem Git daneben der Zustand des Checkouts (app-rahmen/48).
  * Branch und Zustand sind zusammen ein Knopf, der die Git-Leiste öffnet und schließt (git/06).
+ * Dahinter die Wörter der Erweiterungen (erweiterungen/05) und im abgesicherten Start das leise Wort
+ * „ohne Erweiterungen“ (erweiterungen/12, Abnahme 06); hier hört das Fenster auch, wenn der Kern eine abschaltet.
+ * Dazwischen die Kontingente der Anbieter (`ProviderQuota.vue`).
  */
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { checkoutParts } from '../../frame/checkout-parts'
-import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useGitBarStore } from '../../stores/git-bar'
 import { useGitBranchStore } from '../../stores/git-branch'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
+import { useUserExtensionsStore } from '../../stores/user-extensions'
 import AppIcon from '../ui/AppIcon.vue'
 import ProviderQuota from './ProviderQuota.vue'
 
 defineProps<{ path: string }>()
 
 const t = useMessages()
-const delivery = useInboxDelivery()
+const slots = usePluginSlotsStore()
 /** Der Git-Branch der Umgebung; den Beobachter teilt sie mit dem Umschalter der Titelzeile. */
 const store = useGitBranchStore()
 const { branch: gitBranch } = storeToRefs(store)
 const checkoutStore = useGitCheckoutStore()
 const gitBar = useGitBarStore()
+const users = useUserExtensionsStore()
 const { checkout } = storeToRefs(checkoutStore)
 const parts = computed(() =>
   gitBranch.value && checkout.value ? checkoutParts(checkout.value, t.value.environment.view.checkout) : []
 )
 let release: (() => void) | undefined
 let releaseCheckout: (() => void) | undefined
+let releaseDisabled: (() => void) | undefined
 
 onMounted(() => {
   release = store.watch()
   releaseCheckout = checkoutStore.watch()
+  releaseDisabled = users.listen()
+  void users.loadMode()
 })
 onBeforeUnmount(() => {
   release?.()
   releaseCheckout?.()
+  releaseDisabled?.()
 })
 </script>
 
@@ -68,8 +77,9 @@ onBeforeUnmount(() => {
         >
       </span>
     </button>
-    <span v-if="delivery.snapshot.settings.paused" class="inbox-paused">{{ t.inbox.delivery.settings.paused }}</span>
+    <component :is="item" v-for="(item, index) in slots.statusItems" :key="index" />
     <ProviderQuota />
+    <span v-if="users.safeMode" class="safe-mode" data-safe-mode>{{ t.extensions.safeMode.word }}</span>
   </footer>
 </template>
 
@@ -95,6 +105,12 @@ onBeforeUnmount(() => {
 
 .statusbar > .git-toggle {
   margin-inline-start: auto;
+}
+
+/* Abgesicherter Start (erweiterungen/12): ein leises Wort, nie gekürzt, ohne eigene Farbe. */
+.statusbar > .safe-mode {
+  flex: none;
+  margin-inline-start: 10px;
 }
 
 /* Branch und Zustand als ein Knopf (git/06): ruhig wie Text, beim Überfahren und offen hinterlegt. */
@@ -172,11 +188,6 @@ onBeforeUnmount(() => {
 
 .checkout [data-kind='operation'] {
   color: var(--amber);
-}
-
-.inbox-paused {
-  color: var(--red);
-  font-weight: 600;
 }
 
 .statusbar .ui-icon {

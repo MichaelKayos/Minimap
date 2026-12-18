@@ -1,0 +1,7 @@
+{
+  "id": "inbox",
+  "name": "Falsche Inbox",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "messages": { "en": {} }
+}

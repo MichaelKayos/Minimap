@@ -9,7 +9,10 @@ import NativeActivity from './NativeActivity.vue'
 import NativeExploration from './NativeExploration.vue'
 import { useEnvironmentStore } from '../../stores/environment'
 import AppIcon from '../ui/AppIcon.vue'
+import { mailTranscript } from '../../sessions/mail-transcript'
+import type { MailJob } from '../../../../shared/sessions/native-mail'
 const props = defineProps<{
+  mailJobs?: MailJob[] | undefined
   rows: NativeRow[]
   texts: Map<string, string>
   ready: boolean
@@ -61,11 +64,11 @@ const answers = computed<Answers>((previous) => {
 })
 const copied = ref<string>()
 const copyFailed = ref(false)
-const showIntro = computed(() => !props.rows.length && props.ready)
+const showIntro = computed(() => !props.rows.length && !props.mailJobs?.length && props.ready)
 const canFork = (id: string) => !props.observing && id.startsWith('u') && !!(props.ready || props.ended)
 const displayRows = computed(() => {
   let prompt: string | undefined
-  return grouped(props.rows).map((row) => {
+  return grouped(mailTranscript(props.rows, props.mailJobs)).map((row) => {
     if (row.kind === 'exploration') return row
     if (row.kind === 'event') return { ...row, prompt, retryable: !props.observing && !props.ended && !!prompt }
     const text = row.text ?? props.texts.get(row.id)

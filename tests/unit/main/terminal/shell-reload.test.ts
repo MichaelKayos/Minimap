@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { TERMINAL_REPLAY } from '@src/main/terminal/terminal-replay'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 
 function harness() {
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const owner = fakePage(1)
   const ptys = fakePtyPort()
   const command = { file: '/bin/zsh', args: [], env: {}, name: 'zsh' }

@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { sources } from './quellen'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
@@ -33,21 +32,14 @@ const OLD_FORMS = [
   'WindowsCommandResult'
 ]
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(path)
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
-  })
-}
-
 type Declaration = ts.TypeAliasDeclaration | ts.InterfaceDeclaration
 
 function collect(): { exported: Declaration[]; byName: Map<string, Declaration> } {
   const exported: Declaration[] = []
   const byName = new Map<string, Declaration>()
-  for (const file of sourceFiles('src')) {
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  for (const { file, text } of sources) {
+    if (!/\.tsx?$/.test(file) || file.endsWith('.d.ts')) continue
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     for (const node of source.statements) {
       if (!ts.isTypeAliasDeclaration(node) && !ts.isInterfaceDeclaration(node)) continue
       byName.set(node.name.text, node)

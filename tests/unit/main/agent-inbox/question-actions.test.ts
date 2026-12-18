@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { AgentProfile } from '@src/shared/agent-profiles/model'
 import type { Delivery } from '@src/shared/agent-inbox/delivery'
 import { inboxAttention, openQuestions } from '@src/shared/agent-inbox/questions'
 import { answerInboxQuestion } from '@src/main/agent-inbox/question-actions'

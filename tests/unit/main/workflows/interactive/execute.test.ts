@@ -4,7 +4,7 @@ import type { WorkflowExecution } from '@src/main/workflows/executor'
 import { absolutePath } from '@src/shared/brands'
 import { startWorkflow, advanceWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 
 const box = { x: 0, y: 0, width: 40, height: 40 }

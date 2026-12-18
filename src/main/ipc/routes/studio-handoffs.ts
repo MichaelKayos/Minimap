@@ -19,7 +19,7 @@ import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 
@@ -48,10 +48,10 @@ const noEnvironment: HandoffResult = { reason: 'no-environment' }
 export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsParts): Disposable {
   const { registry, sessions, terminals } = parts
   /** Die Fenster, die die Aufträge zeigen, nach ihrer `id`. */
-  const shown = new Map<number, { page: Page; environment: AbsolutePath }>()
+  const shown = new Map<number, { page: WindowConnection; environment: AbsolutePath }>()
   let revision = 0
 
-  function publishTo(page: Page, environment: AbsolutePath): void {
+  function publishTo(page: WindowConnection, environment: AbsolutePath): void {
     revision += 1
     publish(page, studioHandoffs.snapshot, {
       revision,
@@ -63,7 +63,7 @@ export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsPart
   /** Jedes Fenster dieser Umgebung bekommt den Stand; geschlossene fallen weg, ihre Umgebung endet. */
   function publishAll(environment: AbsolutePath): void {
     for (const [id, { page, environment: of }] of shown) {
-      if (page.isDestroyed()) shown.delete(id)
+      if (page.isClosed()) shown.delete(id)
       else if (of === environment) publishTo(page, of)
     }
     results.keep(new Set([...shown.values()].map(({ environment: of }) => of)))
@@ -107,7 +107,7 @@ export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsPart
 
   /** Führt eine Aktion in der Umgebung des Fensters aus. */
   async function inEnvironment(
-    sender: Page,
+    sender: WindowConnection,
     action: (environment: AbsolutePath) => HandoffResult | Promise<HandoffResult>
   ): Promise<HandoffResult> {
     const environment = registry.environmentOf(sender)?.path
@@ -118,7 +118,7 @@ export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsPart
     show: (_input, sender) => {
       const environment = registry.environmentOf(sender)?.path
       if (!environment) return
-      shown.set(sender.id, { page: sender, environment })
+      shown.set(sender.pageId, { page: sender, environment })
       results.show(environment)
       publishTo(sender, environment)
     },

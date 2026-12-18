@@ -4,7 +4,6 @@ import * as v from 'valibot'
 import {
   sessionStatuses,
   type ArchiveSessionResult,
-  type HistoryEntry,
   type RenameSessionResult,
   type ResumeSessionResult,
   type Session,
@@ -17,6 +16,7 @@ import {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
+import { sessionHistorySchema } from './session-history'
 import { backgroundSessionId, failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(sessionMenuCommandIds)
@@ -85,15 +85,6 @@ export const sessionList = schemaOf<SessionList>()(
     unavailable: v.optional(v.literal(true)),
     deleted: v.optional(v.array(sessionId))
   })
-)
-
-export const sessionHistorySchema = schemaOf<HistoryEntry[]>()(
-  v.array(
-    v.variant('kind', [
-      v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
-      v.object({ kind: v.literal('tool'), name: v.string(), subagent: v.boolean() })
-    ])
-  )
 )
 
 const overviews = schemaOf<SessionOverviews>()(

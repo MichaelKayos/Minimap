@@ -15,7 +15,7 @@ import { reviewOverview } from '../../shared/workflow/review-overview'
 import type { ReviewNote } from '../../shared/workflow/review-notes'
 import type { CommittedFile } from '../../shared/git/worktree-details'
 import type { Ticket } from '../../shared/workflow/model'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { createWorkflowRuns } from '../workflows'
 import type { BoardWrite } from './board'
 import { extraDecisions } from './extra-choices'
@@ -28,7 +28,7 @@ type Notes = ReturnType<typeof createReviewNotes>
 interface Verification {
   parts: ReviewParts
   board: BoardWrite
-  sender: Page
+  sender: Connection
   root: AbsolutePath
   input: QuickRequest
   ticket: Ticket
@@ -170,7 +170,7 @@ async function outcomesClear(state: Verification) {
   )
 }
 function currentWindow({ sender, parts, board }: Verification) {
-  return !sender.isDestroyed() && parts.registry.environmentOf(sender)?.path === board.environmentPath
+  return !sender.isClosed() && parts.registry.environmentOf(sender)?.path === board.environmentPath
 }
 async function stillCurrent(state: Verification) {
   const { parts, board, ticket, input } = state

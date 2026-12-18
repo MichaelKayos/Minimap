@@ -29,10 +29,10 @@ import { PROCESS_COMMAND_MAX, type MonitoredTerminal, type MonitorSnapshot } fro
 import { poll } from '../../shared/util/follow'
 import { outsideRequests } from '../diagnostics'
 import { publish } from '../page/publish'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { ProcessMetrics } from '../ports/process-metrics'
 import type { SystemProcesses } from '../ports/system-processes'
 import type { WindowRegistry } from '../ports/window-registry'
@@ -106,15 +106,15 @@ export function createSystemMonitor({ metrics, system, terminals, registry, scop
   }
 
   /** Ab jetzt misst er für dieses Fenster; der erste Stand kommt sofort. Ein zweites Abo ändert nichts. */
-  function watch(page: Page): void {
+  function watch(page: WindowConnection): void {
     const scope = scopeOf(page)
     const watcher = watchers.of(scope, () => new MonitorOfWindow())
-    // Eine Seite, die schon weg ist, bekommt kein Abo mehr.
-    if (watcher.close || !scope.alive) return
+    // Eine Seite, die schon weg ist, bekommt kein Abo mehr, ebenso keine nach dem Abschalten.
+    if (watcher.close || !scope.alive || !watchers.alive) return
     const poller = poll<MonitorSnapshot | typeof NOT_SHOWN>({
       // Die Seite meldet das Verbergen nicht ab (app-rahmen/79): Der Hauptprozess fragt je Takt selbst. So bleibt
       // es beim Grundabstand, und wieder zu sehen kommt der nächste Stand binnen 2 s.
-      look: async () => (registry.pageShown(page.id) ? measure() : NOT_SHOWN),
+      look: async () => (registry.pageShown(page.pageId) ? measure() : NOT_SHOWN),
       same: () => false,
       async apply(snapshot, live) {
         if (live() && snapshot !== NOT_SHOWN) publish(page, monitor.snapshot, snapshot)
@@ -127,7 +127,7 @@ export function createSystemMonitor({ metrics, system, terminals, registry, scop
   }
 
   /** Die Seite ist zu oder das Fenster verborgen: nicht mehr messen. */
-  function unwatch(page: Page): void {
+  function unwatch(page: WindowConnection): void {
     watchers.find(scopeOf(page))?.dispose()
   }
 
@@ -138,16 +138,17 @@ export function createSystemMonitor({ metrics, system, terminals, registry, scop
    */
   function show(terminalId: TerminalId): boolean {
     const found = terminals.terminalToShow(terminalId)
-    if (!found || found.owner.isDestroyed()) return false
+    if (!found || found.owner.isClosed()) return false
     const { owner, target } = found
-    registry.focusPage(owner.id)
+    registry.focusPage(owner.pageId)
     if (target.kind === 'session') publish(owner, terminal.show, target.sessionId)
     else if (target.kind === 'shell') publish(owner, shell.show, target.shellId)
     return true
   }
 
   // Das Messen gehört zu keiner Anfrage, auch wenn das Abo in einer beginnt (architecture/120).
-  return outsideRequests({ watch, unwatch, show }, ['watch'])
+  // `dispose`: Abgeschaltet endet das Messen in allen Fenstern (erweiterungen/07, Q11).
+  return { ...outsideRequests({ watch, unwatch, show }, ['watch']), dispose: () => watchers.dispose() }
 }
 
 export type SystemMonitor = ReturnType<typeof createSystemMonitor>

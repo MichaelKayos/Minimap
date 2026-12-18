@@ -4,9 +4,9 @@ import type { SessionId } from '../../shared/brands'
 import type { PreviewAgent, PreviewRequest, PreviewState } from '../../shared/sessions/native-preview'
 import { asObject } from '../../shared/util/as-object'
 import { readCheckRef } from '../../shared/studio/check-tab'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { NetworkNotice } from '../ports/browser-host'
-import type { WindowScope } from '../page/window-scope'
+import type { ConnectionScope } from '../page/connection-scope'
 import type { previewGuests } from './preview-guests'
 import { toolsFor, stepInput, type Step } from './preview-tools'
 
@@ -14,7 +14,12 @@ type Guests = ReturnType<typeof previewGuests>
 type Action = PreviewRequest['action']
 type Status = NonNullable<PreviewState['step']>
 type Result = { step: Status; image?: Uint8Array }
-type Binding = { page: Page; sessionId: SessionId; scope: WindowScope; allowed: (write: boolean) => boolean }
+type Binding = {
+  page: WindowConnection
+  sessionId: SessionId
+  scope: ConnectionScope
+  allowed: (write: boolean) => boolean
+}
 type Grant = {
   agent: PreviewAgent
   binding: Binding

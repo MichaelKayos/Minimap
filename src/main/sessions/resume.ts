@@ -20,7 +20,7 @@ import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Whereabouts } from './activity'
 import type { Terminals } from '../terminal'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { SessionFolderUse } from './session-folder'
 import { backgroundWriter, launchAttempt, type ManualWriter } from './background-writer'
 
@@ -83,7 +83,7 @@ export function resumeSession(
   deps: ResumeDependencies,
   environmentPath: AbsolutePath,
   sessionId: SessionId,
-  owner: Page
+  owner: WindowConnection
 ): Promise<ResumeSessionResult> {
   return deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
 }

@@ -29,7 +29,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B2. Plan: [T
 
 ## Risiken
 
-- `quality/01` (ready-for-human) beschreibt die geprüften Grenzen; dieses Ticket erweitert sie.
+- `testarchitektur/55` (ready-for-human) beschreibt die geprüften Grenzen; dieses Ticket erweitert sie.
 
 ## Abnahmekriterien
 

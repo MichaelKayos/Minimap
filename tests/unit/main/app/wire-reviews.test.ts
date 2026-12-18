@@ -18,8 +18,8 @@ vi.mock('@src/main/independent-review/automatic-review', () => ({
 }))
 
 function setup() {
-  const page = { isDestroyed: () => false, send: vi.fn() }
-  const other = { isDestroyed: () => false, send: vi.fn() }
+  const page = { isClosed: () => false, send: vi.fn() }
+  const other = { isClosed: () => false, send: vi.fn() }
   const assignments = { read: vi.fn(() => null as unknown) }
   const released = { board: vi.fn(), trees: vi.fn() }
   const worktrees = {

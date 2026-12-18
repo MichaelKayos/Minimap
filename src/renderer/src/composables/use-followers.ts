@@ -1,4 +1,14 @@
-import { effectScope, getCurrentInstance, onMounted, onScopeDispose, ref, type Ref } from 'vue'
+import {
+  effectScope,
+  getCurrentInstance,
+  getCurrentScope,
+  onMounted,
+  onScopeDispose,
+  ref,
+  watch,
+  type EffectScope,
+  type Ref
+} from 'vue'
 
 /** Ein Store, der dem Hauptprozess folgt (architecture/100). */
 export interface Follower {
@@ -36,5 +46,40 @@ export function followOnce(start: () => readonly (() => void)[], following: Ref<
       following.value = false
       for (const stop of stops) stop()
     }, true)
+  }
+}
+
+/**
+ * Die Stores der Erweiterungen, die laufen (erweiterungen/08, Schalter der Liste): je Erweiterung (`id`) ein eigener
+ * Bereich. Geht eine aus, endet ihrer und ihre Stores melden sich ab; geht sie an, folgen sie in einem neuen. Mit dem
+ * Bereich des Aufrufers enden alle.
+ */
+export function switchedFollowers(
+  running: () => readonly (readonly [id: string, make: () => readonly Follower[]])[]
+): Follower {
+  return {
+    follow() {
+      const owner = getCurrentScope()
+      const scopes = new Map<string, EffectScope>()
+      watch(
+        running,
+        (now) => {
+          const ids = new Set(now.map(([id]) => id))
+          for (const [id, scope] of scopes)
+            if (!ids.has(id)) {
+              scope.stop()
+              scopes.delete(id)
+            }
+          for (const [id, make] of now) {
+            if (scopes.has(id)) continue
+            // Ein Kind des Aufrufers: Es endet mit ihm, auch wenn es erst später entsteht.
+            const scope = owner?.run(() => effectScope()) ?? effectScope(true)
+            scopes.set(id, scope)
+            scope.run(() => make().forEach((follower) => follower.follow()))
+          }
+        },
+        { immediate: true }
+      )
+    }
   }
 }

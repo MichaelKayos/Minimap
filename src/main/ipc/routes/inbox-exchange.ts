@@ -16,7 +16,7 @@ export function routeInboxExchange(router: AppRouter, parts: Parts) {
     run(command, page) {
       const context = parts.registry.environmentOf(page)?.path
       if (!context || !parts.inboxCoordinator) return { reason: 'unavailable' as const }
-      const live = () => !page.isDestroyed() && parts.registry.environmentOf(page)?.path === context
+      const live = () => !page.isClosed() && parts.registry.environmentOf(page)?.path === context
       return exchangeInbox(
         { context, live, coordinator: parts.inboxCoordinator, files: parts.files, data: parts.appData },
         command

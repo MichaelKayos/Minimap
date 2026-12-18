@@ -34,18 +34,22 @@ export interface SessionListingOptions {
   onUnreadable?: (count: number) => void
 }
 
-type InboxBackgroundFailure = 'unavailable' | 'failed' | 'unclear'
-export type InboxBackgroundResult<T> = { value: T } | Refused<InboxBackgroundFailure>
+/**
+ * Einen Zug im Hintergrund anhalten und mit einer Antwort fortsetzen (Claude: `claude stop`, `--bg --resume`). Die
+ * Inbox nutzt es für Antworten auf Fragen ihrer Agenten.
+ */
+type BackgroundTurnFailure = 'unavailable' | 'failed' | 'unclear'
+export type BackgroundTurnResult<T> = { value: T } | Refused<BackgroundTurnFailure>
 
-export interface InboxBackgroundControl {
-  stop(attachId: AttachId, cwd: string): Promise<InboxBackgroundResult<true>>
+export interface BackgroundTurnControl {
+  stop(attachId: AttachId, cwd: string): Promise<BackgroundTurnResult<true>>
   resume(
     sessionId: SessionId,
     attachId: AttachId,
     cwd: string,
     answer: string,
     stillStopped: () => Promise<boolean>
-  ): Promise<InboxBackgroundResult<{ attachId: AttachId; copy: boolean }>>
+  ): Promise<BackgroundTurnResult<{ attachId: AttachId; copy: boolean }>>
 }
 
 export interface DirectTerminalSessions {
@@ -65,7 +69,7 @@ export interface DirectTerminalSessions {
 }
 
 export interface AgentSessions {
-  readonly inboxBackground?: InboxBackgroundControl
+  readonly backgroundTurns?: BackgroundTurnControl
   listAgents(options?: SessionListingOptions): Promise<SessionResult<ListedAgent[]>>
   /** `env` ergänzt die Variablen der Plattform um die des Worktrees. */
   startInBackground(input: StartInput, cwd: string, env?: SessionEnv): Promise<SessionResult<Backgrounded>>

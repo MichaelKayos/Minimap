@@ -11,9 +11,10 @@ import { computed, nextTick, watch } from 'vue'
 import { pathPlatformFor } from '../../../../shared/path-containment'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorktreeDetails } from '../../composables/use-worktree-details'
+import { useWorktreeDetails } from '../../composables/use-worktree-view'
 import { placeOf } from '../../sessions/worktree-details'
 import { useWorktreeDetailsStore } from '../../stores/worktree-details'
+import { useWorktreeCommitsStore } from '../../stores/worktree-commits'
 import { useWorktreeFilesStore } from '../../stores/worktree-files'
 import { useWorktreesStore } from '../../stores/worktrees'
 import WorktreeCommitList from './WorktreeCommitList.vue'
@@ -31,12 +32,15 @@ const props = defineProps<{
 const t = useMessages()
 const store = useWorktreeDetailsStore()
 const files = useWorktreeFilesStore()
+const commits = useWorktreeCommitsStore()
 const worktrees = useWorktreesStore()
 const words = computed(() => t.value.environment.worktree.details)
 
 watch(
   () => props.path,
-  (path) => files.showPlace(props.environmentPath, path),
+  (path) => {
+    if (files.showPlace(props.environmentPath, path)) commits.reset()
+  },
   { immediate: true }
 )
 useWorktreeDetails(() => ({ path: props.path, hidden: props.hidden }))

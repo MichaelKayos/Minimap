@@ -5,17 +5,17 @@ import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { StopQuestions } from './stop-question'
 import { showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
-import type { ScopeOf } from '../page/window-scope'
+import type { ScopeOf } from '../page/connection-scope'
 import type { SessionId } from '../../shared/brands'
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
 function confirmed(
   { askStop }: Pick<StopQuestions, 'askStop'>,
-  contents: Page,
+  contents: WindowConnection,
   scopeOf: ScopeOf,
   title: string,
   attached = false
@@ -35,7 +35,7 @@ interface StopRequest {
   question: Pick<StopQuestions, 'askStop'>
   sessionId: SessionId
   title: string
-  contents: Page
+  contents: WindowConnection
   progress: (phase: StopPhase) => void
 }
 
@@ -112,7 +112,7 @@ export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
     deps: StopFromWindowDependencies,
     sessionId: SessionId,
     title: string,
-    contents: Page,
+    contents: WindowConnection,
     progress: (phase: StopPhase) => void
   ): Promise<StopSessionResult> {
     if (requested.has(sessionId)) return notStopped

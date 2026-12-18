@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, shallowRef } from 'vue'
 import { useFileViews } from '@src/renderer/src/composables/use-file-views'
+import { usePluginStates } from '@src/renderer/src/composables/use-plugin-states'
+import { usePluginSlotsStore } from '@src/renderer/src/stores/plugin-slots'
 import type { FilePreview } from '@src/shared/explorer'
 import type { ReaderSettings } from '@src/shared/settings'
 
@@ -13,6 +16,31 @@ vi.mock('@src/renderer/src/composables/use-rendered-preview', () => ({
     renderedSource: computed(() => 'x')
   })
 }))
+
+// Die Canvas bringt ihre Erweiterung als Inhaltsart der Felder (erweiterungen/08): hier eine Ansicht zum Schein.
+const banner = (mode: string) => `Hinweis ${mode}`
+beforeEach(() => {
+  setActivePinia(createPinia())
+  const view = { load: () => Promise.resolve({ default: {} }), banner }
+  usePluginSlotsStore().parts = [{ id: 'canvas', slots: { ...emptySlots(), paneKinds: [['canvas', view]] } }]
+})
+
+function emptySlots() {
+  return {
+    followers: [],
+    searchSources: [],
+    statusItems: [],
+    folderSettings: [],
+    sidebarLists: [],
+    ribbonCounts: {},
+    sessionOverviewItems: [],
+    agentProfiles: undefined,
+    paneKinds: [],
+    dialogs: [],
+    ticketHints: [],
+    worktreeView: undefined
+  }
+}
 
 const text = (fields: Partial<Extract<FilePreview, { kind: 'text' }>> = {}): FilePreview => ({
   kind: 'text',
@@ -57,6 +85,15 @@ describe('useFileViews (Zustand der Vorschau einer Datei)', () => {
     const canvas = setup('Board.canvas')
     canvas.views.canvasMode.value = 'tooLarge'
     expect(canvas.views.showCanvas.value).toBe(false)
+    expect(canvas.views.canvasBanner.value).toBe('Hinweis tooLarge')
+  })
+
+  it('läuft die Canvas nicht, ist eine Canvas-Datei Text, den der Editor bearbeitet (erweiterungen/08)', () => {
+    usePluginStates().setEnabled('canvas', false)
+    const { views } = setup('Board.canvas')
+    expect(views.isCanvas.value).toBe(false)
+    expect(views.editable.value).toBe(true)
+    expect(views.canvasBanner.value).toBeUndefined()
   })
 
   it('Aufgaben zählen erst, wenn das Markdown gerendert ist', () => {

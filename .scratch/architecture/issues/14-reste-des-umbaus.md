@@ -11,7 +11,7 @@
 5. **Oberfläche** (T19): `NewSessionState.phase` entfällt. Die Schritt-Zeile wird an einer Stelle formatiert. „Anhängen gescheitert“ hat eine Quelle statt drei. `TerminalPane.vue` nutzt durchgehend `api.host`.
 6. **Mess-Skripte** (B12): `scripts/measure-terminal.mjs` und `diagnose-terminal-colors.mjs` nutzen die Suche nach `claude` und die Umgebung aus der App, statt beides nachzubauen.
 
-**Blocked by:** reliability/02
+**Blocked by:** prozesse-und-zusammenbau/11
 
 **Status:** resolved
 

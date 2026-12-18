@@ -5,6 +5,7 @@ import type { IpcEventLike, RouterIpc } from '@src/main/ports/app-shell'
 import { folderLog } from '@src/main/diagnostics'
 import { createRequestContext } from '@src/main/diagnostics/request-context'
 import { createRouter } from '@src/main/ipc/router'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Eine Zeile des Protokolls, wie JSON sie liefert. */
 interface Entry {
@@ -27,7 +28,7 @@ function fakeIpc() {
   return { ipc, handlers, listeners }
 }
 
-const fromApp: IpcEventLike = { sender: { id: 1 } }
+const fromApp: IpcEventLike = { sender: fakePage(1) }
 const open = request('test.open', { in: v.string(), out: v.string() })
 const write = message('test.write', { in: v.string() })
 

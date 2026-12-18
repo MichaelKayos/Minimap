@@ -2,13 +2,13 @@ import { it, expect, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { workflow } from '@src/shared/contract/workflow'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
 import { createWorkflowReader } from '@src/main/workflow/read'
 import { createReviewHistory } from '@src/main/workflow/review-history'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 
 it('unterscheidet Wiederöffnen und Rückgabe und zählt keinen Schreibkonflikt', async () => {
   const root = absolutePath('/test')

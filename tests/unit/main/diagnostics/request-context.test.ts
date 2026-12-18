@@ -6,9 +6,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { folderLog } from '@src/main/diagnostics'
 import { createRequestContext, outsideRequests } from '@src/main/diagnostics/request-context'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSystemMonitor } from '@src/main/system-monitor'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeProcessMetrics } from '@tests/fakes/process-metrics'
 import { fakePtyPort } from '@tests/fakes/pty'
 
@@ -41,7 +41,7 @@ describe('Arbeit ohne die Kennung der Anfrage, in der sie beginnt (architecture/
     vi.spyOn(metrics, 'appProcesses').mockImplementation(() => {
       throw new Error('kaputt')
     })
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     // Wie im Zusammenbau: außerhalb jeder Anfrage angelegt.
     const monitor = createSystemMonitor({
       metrics,

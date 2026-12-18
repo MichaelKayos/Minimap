@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Page } from '@src/main/ports/page'
 import { startCancels } from '@src/main/ipc/routes/start-cancels'
+import { fakePage } from '@tests/fakes/connection'
 
 describe('Laufende Starts abbrechen (worktree-management/19)', () => {
-  const one = { id: 1 } as Page
-  const two = { id: 2 } as Page
+  const one = fakePage(1)
+  const two = fakePage(2)
 
   it('bricht nur den Start mit dieser `requestId` in diesem Fenster ab', () => {
     const cancels = startCancels()
@@ -12,7 +12,7 @@ describe('Laufende Starts abbrechen (worktree-management/19)', () => {
     const otherRequest = cancels.begin(one, 8)
     const otherWindow = cancels.begin(two, 7)
     // Dasselbe Fenster, als anderes Objekt.
-    cancels.cancel({ id: 1 } as Page, 7)
+    cancels.cancel(fakePage(1), 7)
     expect(mine.signal.aborted).toBe(true)
     expect(otherRequest.signal.aborted).toBe(false)
     expect(otherWindow.signal.aborted).toBe(false)

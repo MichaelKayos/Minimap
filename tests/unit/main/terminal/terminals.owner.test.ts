@@ -1,11 +1,11 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from '@src/main/adapters/claude-cli'
 import { terminal } from '@src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
 import { createTerminals, type Terminals } from '@src/main/terminal/terminals'
 import { sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import {
   type Current,
   type Scopes,
@@ -355,9 +355,9 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
   }
 
   it('ein Start im Worktree eines anderen Fensters hält das Anhängen im Hauptordner auf', async () => {
-    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(pageId()), isClosed: () => false } as unknown as Page
     const done = withWorktrees.beginStart(starter, '/repo.worktrees/x', 'posix')
-    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    const looked = attachFrom('/repo', { ...fakePage(pageId()), isClosed: () => false } as unknown as Page)
     await settle()
     expect(looked.up).toBe(false)
     done()
@@ -366,9 +366,9 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
   })
 
   it('und umgekehrt: ein Start im Hauptordner hält das Anhängen im Worktree auf', async () => {
-    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(pageId()), isClosed: () => false } as unknown as Page
     const done = withWorktrees.beginStart(starter, '/repo', 'posix')
-    const looked = attachFrom('/repo.worktrees/x', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    const looked = attachFrom('/repo.worktrees/x', { ...fakePage(pageId()), isClosed: () => false } as unknown as Page)
     await settle()
     expect(looked.up).toBe(false)
     done()
@@ -377,9 +377,9 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
   })
 
   it('ein Start in einer fremden Umgebung hält nicht auf', async () => {
-    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(pageId()), isClosed: () => false } as unknown as Page
     const done = withWorktrees.beginStart(starter, '/anderswo', 'posix')
-    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    const looked = attachFrom('/repo', { ...fakePage(pageId()), isClosed: () => false } as unknown as Page)
     await settle()
     expect(looked.up).toBe(true)
     done()
@@ -388,7 +388,7 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
 
 describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
   it('nennt offene Starts je Ordner: der vorhandene Worktree ja, der Ort eines neuen nur für sich (worktree-management/11)', () => {
-    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(pageId()), isClosed: () => false } as unknown as Page
     const existing = terminals.beginStart(starter, '/repo', 'posix', ['/repo.worktrees/a'])
     const fresh = terminals.beginStart(starter, '/repo', 'posix', ['/repo.worktrees'])
     expect(terminals.isStartingIn('/repo.worktrees/a')).toBe(true)
@@ -402,13 +402,13 @@ describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort au
   })
 
   it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
-    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(pageId()), isClosed: () => false } as unknown as Page
     const done = terminals.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
     const looked = { up: false }
     void terminals.attachSession(
       sid('s'),
       { cols: 80, rows: 24 },
-      { id: pageId(), isDestroyed: () => false } as unknown as Page,
+      { ...fakePage(pageId()), isClosed: () => false } as unknown as Page,
       {
         environment: '/repo.worktrees/session-7f3a',
         lookUp: async () => {

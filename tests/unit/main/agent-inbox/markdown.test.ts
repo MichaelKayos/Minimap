@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readMessage, readProfile, readThread } from '@src/main/agent-inbox/markdown'
+import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 
 const timestamp = '2026-12-11T10:00:00Z'
 const threadId = 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c'

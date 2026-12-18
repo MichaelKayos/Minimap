@@ -7,7 +7,7 @@ import { childEntry, ROOT_ENTRY } from '@src/shared/brands'
 import { GUEST_SCHEME, type GuestSource } from '@src/shared/browser-policy'
 import { FRAME_CSP } from '@src/shared/preview-frame'
 
-const owner = { id: 7 }
+const owner = { pageId: 7 }
 const entry = childEntry(ROOT_ENTRY, 'docs', 'kunden.html')!
 const file = { kind: 'file', root: 'C:/projekt', entry } as const
 const dev: GuestSource = { kind: 'url', origin: 'http://127.0.0.1:5173', route: '/kunden' }

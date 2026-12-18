@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { toJsonSchema } from '@valibot/to-json-schema'
-import { inboxIdSchema as id, messageSchema, profileIdSchema } from '../../shared/agent-inbox/model'
+import { inboxIdSchema as id, messageSchema } from '../../shared/agent-inbox/model'
+import { profileIdSchema } from '../../shared/agent-profiles/model'
 import { registrationSchema } from '../../shared/agent-inbox/access'
 
 const name = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(128))

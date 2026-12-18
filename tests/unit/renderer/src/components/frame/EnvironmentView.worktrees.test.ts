@@ -167,7 +167,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   it('Aktionen im Kopf: Explorer öffnet den Worktree, Terminal eine Shell darin, im Hauptordner dort (worktree-management/22)', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
-    api.git.openFolder.mockResolvedValue({ ok: true })
+    api.worktrees.openFolder.mockResolvedValue({ ok: true })
     const buttons = wrapper.findAll('.worktree-top .tools button')
     expect(buttons.map((button) => button.text())).toEqual([
       'Im Explorer öffnen',
@@ -185,7 +185,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
       true
     ])
     await buttons[0]!.trigger('click')
-    expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
+    expect(api.worktrees.openFolder).toHaveBeenCalledWith({ path: board.path })
     await buttons[1]!.trigger('click')
     expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path])
     await open(null)

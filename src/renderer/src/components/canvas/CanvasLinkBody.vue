@@ -17,7 +17,7 @@ function openLink(): void {
 </script>
 
 <template>
-  <button type="button" class="body link-card" :title="t.files.canvas.openLink(host)" @click="openLink">
+  <button type="button" class="body link-card" :title="t.canvas.openLink(host)" @click="openLink">
     <strong v-if="host">{{ host }}</strong>
     <span class="url">{{ node.url }}</span>
   </button>

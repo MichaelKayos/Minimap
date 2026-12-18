@@ -6,7 +6,7 @@ import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { watchPageHealth } from '@src/main/page/page-health'
 import { messages } from '@src/shared/i18n/current'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type FakeWindow } from '../../fake-window'
+import { asContents, type FakeWindow } from '../../fake-window'
 import { type Windows, closeHint, dialog, environment, leave, loaderFor, mayCloseShells } from './windows.testutil'
 
 const electron = vi.hoisted(() => ({
@@ -34,7 +34,8 @@ const load = loaderFor(
   () => hides
 )
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
-const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+const windowOf = (page: { pageId: number }): FakeWindow =>
+  created().find((window) => window.webContents.id === page.pageId)!
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const closeEvent = () => ({ preventDefault: vi.fn() })
 /** Die Hinweise, die die Seite des Fensters bekam. */
@@ -71,7 +72,7 @@ describe('Schließen verbirgt das Fenster (app-rahmen/79)', () => {
     expect(leave.closed).not.toHaveBeenCalled()
     // Autopilot und Inbox sehen den Ordner weiter offen (ADR 0025, Q19).
     expect(windows.registry.environmentPages().map(({ environment }) => environment.path)).toEqual([environment.path])
-    expect(windows.registry.environmentOf(window.webContents)).toEqual(environment)
+    expect(windows.registry.environmentOf(asContents(window.webContents))).toEqual(environment)
     expect(inbox.dispose).not.toHaveBeenCalled()
   })
 
@@ -104,7 +105,7 @@ describe('Schließen verbirgt das Fenster (app-rahmen/79)', () => {
     start.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
     expect(start.hide).toHaveBeenCalledOnce()
-    expect(windows.registry.startPage()).toBe(start.webContents)
+    expect(windows.registry.startPage()).toBe(asContents(start.webContents))
   })
 
   it('zeigt ein verborgenes Fenster mit unverändertem Inhalt wieder: „Zeigen“, Linksklick, erneutes Öffnen', () => {
@@ -118,7 +119,7 @@ describe('Schließen verbirgt das Fenster (app-rahmen/79)', () => {
     windows.bringAppToFront()
     expect(window.isVisible()).toBe(true)
     window.emit('close', closeEvent())
-    expect(windows.showEnvironmentWindow(environment)).toEqual({ page: window.webContents, opened: false })
+    expect(windows.showEnvironmentWindow(environment)).toEqual({ page: asContents(window.webContents), opened: false })
     expect(window.isVisible()).toBe(true)
     expect(windows.hasVisibleWindow()).toBe(true)
     expect(window.webContents.reload).not.toHaveBeenCalled()

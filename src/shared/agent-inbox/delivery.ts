@@ -3,7 +3,8 @@ import { providerAuthStatusSchema, turnFailureReasonSchema } from '../agent-prov
 import { sessionIdSchema } from '../brands'
 import { schemaOf } from '../contract/define'
 import type { Refused } from '../file-problem'
-import { inboxIdSchema, profileIdSchema } from './model'
+import { inboxIdSchema } from './model'
+import { profileIdSchema } from '../agent-profiles/model'
 
 const count = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
 const timestamp = count(0, Number.MAX_SAFE_INTEGER)

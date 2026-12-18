@@ -4,12 +4,13 @@
  */
 import { absolutePath } from '@src/shared/brands'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
 import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
 import { sid } from '@tests/fakes/session-id'
 import { resolve } from 'node:path'
+import { fakePage } from '@tests/fakes/connection'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -21,7 +22,7 @@ it('teilt parallele Abfragen und ruft bei Deaktivierung weder Inventar noch CLI 
   const path = absolutePath('/a')
   const load = vi.fn(async () => [])
   const { sessions, listAgents } = sessionsWithFakes(
-    () => [{ environment: { path, name: 'a' }, page: { isDestroyed: () => true } } as EnvironmentPage],
+    () => [{ environment: { path, name: 'a' }, page: { isClosed: () => true } } as EnvironmentPage],
     load,
     { enabled: () => enabled }
   )
@@ -76,11 +77,11 @@ it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antwo
   vi.useFakeTimers()
   const sent: SessionList[] = []
   const page = {
-    id: 1,
+    ...fakePage(1),
     send: (channel: string, value: SessionList) => {
       if (channel === contract.changed.channel) sent.push(value)
     },
-    isDestroyed: () => false
+    isClosed: () => false
   } as unknown as Page
   const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
   const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
@@ -99,11 +100,11 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
   vi.useFakeTimers()
   const sent: SessionList[] = []
   const page = {
-    id: 1,
+    ...fakePage(1),
     send: (channel: string, value: SessionList) => {
       if (channel === contract.changed.channel) sent.push(value)
     },
-    isDestroyed: () => false
+    isClosed: () => false
   } as unknown as Page
   const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
   const { sessions, attachments } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
@@ -169,7 +170,7 @@ it('meldet auch, wenn eine Session im Worktree ihren Status wechselt, nicht bei 
     },
     { sessionId: sid('main'), cwd: environment.path, summary: 'Im Ordner', lastModified: 1 }
   ]
-  const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const page = { ...fakePage(1), send: vi.fn(), isClosed: () => false } as unknown as Page
   const sessionCwdsChanged = vi.fn()
   const { sessions, listAgents } = sessionsWithFakes(
     () => [{ environment, page } as EnvironmentPage],
@@ -197,7 +198,7 @@ it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meld
   const environment = { path: absolutePath(resolve('/demo')), name: 'demo' }
   const cwd = absolutePath(resolve('/demo.worktrees/board-12/src'))
   const listed = [{ sessionId: sid('wt'), cwd, summary: 'Im Worktree', lastModified: 1 }]
-  const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const page = { ...fakePage(1), send: vi.fn(), isClosed: () => false } as unknown as Page
   const sessionCwdsChanged = vi.fn()
   const { sessions } = sessionsWithFakes(
     () => [{ environment, page } as EnvironmentPage],
@@ -223,11 +224,11 @@ it('eine Session, die der Autopilot gestartet hat, trägt „automatisch“ in A
   ]
   const sent: SessionList[] = []
   const page = {
-    id: 1,
+    ...fakePage(1),
     send: (channel: string, value: SessionList) => {
       if (channel === contract.changed.channel) sent.push(value)
     },
-    isDestroyed: () => false
+    isClosed: () => false
   } as unknown as Page
   const { sessions } = sessionsWithFakes(
     () => [{ environment, page } as EnvironmentPage],

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSessionOwnership } from '@src/main/providers'
 import { createTerminals } from '@src/main/terminal/terminals'
 import type { HostPlatform } from '@src/main/ports/host-platform'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort, type FakePtyOptions } from '@tests/fakes/pty'
 import { aid, sid } from '@tests/fakes/session-id'
 import type { AttachId } from '@src/shared/claude/claude-cli'
@@ -28,7 +28,7 @@ function world({
   claudeTerminal?: HostPlatform['claudeTerminal']
 } = {}) {
   const ptys = fakePtyPort(options)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const log = { info: vi.fn() }
   const ownership = createSessionOwnership()
   const terminals = createTerminals({

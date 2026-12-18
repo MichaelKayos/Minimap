@@ -4,6 +4,8 @@ Der Hauptbereich zeigt genau eine `View` (user-interface/02); geändert wird sie
 
 Vorhandene Stelle als Vorbild: die Liste „Archiv“ (`{ kind: 'archive' }`, Komponente `src/renderer/src/components/sessions/ArchiveList.vue`).
 
+Gehört die Seite zu einer Kern-Erweiterung, steht sie in ihren Daten und ihrem Renderer-Teil statt hier: Rezept [Neue Kern-Erweiterung](neue-kern-erweiterung.md) (erweiterungen/03).
+
 ## Dateien in dieser Reihenfolge
 
 1. `src/renderer/src/frame/pages.ts`: der Name in `simplePages`. Damit gibt es die Ansicht `{ kind: '…' }` (`View`), das Ereignis `{ type: 'page', kind }` (`ViewEvent`) und `page` im Store. Braucht die Seite eine Bedingung, wann Zurück und Vor sie noch zeigen dürfen (wie das Board): ein Eintrag in `resolvers` derselben Datei.

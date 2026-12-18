@@ -17,7 +17,7 @@ description: "Welche fallow-Befunde sind echt, welche Fehlalarme, welche Schwell
 - [x] Jeder Befund aus dem Bericht unter `research/fallow/` ist mit dem Nutzer eingeordnet: echt, Fehlalarm (in der fallow-Konfiguration ausgenommen) oder bewusst behalten.
 - [ ] Die Schwellen für Duplikate und Komplexität sind mit dem Nutzer festgelegt und stehen in der fallow-Konfiguration und in `../spec.md`.
 - [x] Die echten Befunde sind in Aufräum-Tickets ab 07 aufgeteilt (nach Analyse oder Bereich des Codes).
-- [x] Ticket 13 listet diese Aufräum-Tickets unter `**Blocked by:**`.
+- [x] Ticket testarchitektur/56 listet diese Aufräum-Tickets unter `**Blocked by:**`.
 
 ## Comments
 

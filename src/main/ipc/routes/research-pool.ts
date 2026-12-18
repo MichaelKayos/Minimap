@@ -7,7 +7,7 @@ import {
 } from '../../../shared/contract/research-pool'
 import type { AppData } from '../../ports/app-data'
 import type { Disposable } from '../../ports/disposable'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { accessResearchPool } from '../../studio'
 import type { AppRouter } from '../sender'
@@ -17,7 +17,11 @@ export function routeResearchPool(
   data: AppData,
   registry: Pick<WindowRegistry, 'environmentOf'>
 ): Disposable {
-  function access(sender: Page, expected: string, draft?: ResearchDraft | ResearchLink | InsightDraft): ResearchResult {
+  function access(
+    sender: Connection,
+    expected: string,
+    draft?: ResearchDraft | ResearchLink | InsightDraft
+  ): ResearchResult {
     const path = registry.environmentOf(sender)?.path
     if (!path || path !== expected) return { reason: 'unavailable' }
     return accessResearchPool(data, path, draft)

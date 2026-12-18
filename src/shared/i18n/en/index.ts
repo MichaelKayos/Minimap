@@ -4,19 +4,10 @@ import { providerSettings } from './provider-settings'
 import { documents } from './documents'
 import { autopilot } from './autopilot'
 import { dialogs } from './dialogs'
-import { inboxExchange } from './inbox-exchange'
-import { inboxArtifacts } from './inbox-artifacts'
-import { inboxAlerts } from './inbox-alerts'
-import { inboxBackground } from './inbox-background'
-import { inboxDiagnosis } from './inbox-diagnosis'
 import { environment } from './environment'
 import { failures } from './failures'
 import { files } from './files'
 import { gitEn } from './git'
-import { inbox } from './inbox'
-import { inboxProfile } from './inboxProfile'
-import { inboxJobs } from './inbox-jobs'
-import { inboxAccess } from './inbox-access'
 import { language } from './language'
 import { menu } from './menu'
 import { nativeChat } from './native-chat'
@@ -34,11 +25,13 @@ import { nativePlan } from './native-plan'
 import { nativeOptions } from './native-options'
 import { nativeChanges } from './native-changes'
 import { nativeTeam } from './native-team'
+import { nativeMail } from './native-mail'
 import { nativeGit } from './native-git'
 import { nativeReferences } from './native-references'
 import { sessionDialogs } from './sessionDialogs'
 import { setup } from './setup'
 import { settingsPage } from './settings-page'
+import { extensions } from './extensions'
 import { sessionFilters } from './session-filters'
 import { sidebar } from './sidebar'
 import { start } from './start'
@@ -49,23 +42,13 @@ import { workflows } from './workflows'
 import { workspace } from './workspace'
 import { search } from './search'
 import { keyOverview } from './key-overview'
-import { systemMonitor } from './system-monitor'
-
-const inboxMessages = {
-  inbox,
-  inboxAlerts,
-  inboxArtifacts,
-  inboxExchange,
-  inboxDiagnosis,
-  inboxBackground,
-  inboxProfile,
-  inboxAccess,
-  inboxJobs
-}
+import { corePlugins } from '../../plugins'
+import { messagesOf } from '../../plugins/registry'
 
 export const en: Messages = {
   nativeChanges,
   nativeTeam,
+  nativeMail,
   nativeGit,
   nativeReferences,
   providerSettings,
@@ -97,7 +80,6 @@ export const en: Messages = {
   start,
   menu,
   dialogs,
-  ...inboxMessages,
   ...documents,
   failures,
   environment,
@@ -110,10 +92,12 @@ export const en: Messages = {
   setup,
   sidebar,
   settingsPage,
+  extensions,
   sessionFilters,
   studio,
   search,
   keyOverview,
   autopilot,
-  systemMonitor
+  // Die Teile der Kern-Erweiterungen (erweiterungen/03); dass sie keinen Namen des Kerns tragen, prüft `de`.
+  ...messagesOf(corePlugins, 'en')
 }

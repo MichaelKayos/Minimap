@@ -19,11 +19,11 @@ import { gitVersionSuffices } from '../../shared/git/git-version'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
 import { createNextLook } from './next-look'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Disposable } from '../ports/disposable'
 import type { GitCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 
 /** Der Grundabstand; ohne Änderung wächst er bis aufs Vierfache (`poll`). */
 const CHECK_MS = 2_000
@@ -130,7 +130,7 @@ export function createCheckoutWatch() {
   /** Ab jetzt zeigt das Fenster den Zustand des Checkouts der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
   function showGitCheckout(
     environmentPath: AbsolutePath,
-    contents: Page,
+    contents: Connection,
     scopeOf: ScopeOf,
     sources: CheckoutSources
   ): void {
@@ -149,13 +149,13 @@ export function createCheckoutWatch() {
   }
 
   /** Der Branch des Fensters wechselte: Der Zustand gilt nicht mehr, gleich nachsehen. */
-  function refreshGitCheckout(contents: Page, scopeOf: ScopeOf): void {
+  function refreshGitCheckout(contents: Connection, scopeOf: ScopeOf): void {
     const scope = scopeOf(contents)
     checkouts.find(scope)?.watch?.now()
   }
 
   /** Das Fenster erfährt einmal auch einen Blick, der nichts Neues fand (`git.looked`). */
-  function announceNextLook(contents: Page, scopeOf: ScopeOf): void {
+  function announceNextLook(contents: Connection, scopeOf: ScopeOf): void {
     checkouts.find(scopeOf(contents))?.nextLook.want()
   }
 

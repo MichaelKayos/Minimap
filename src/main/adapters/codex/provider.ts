@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { quotaReports } from '../provider-quota'
 import { imageFile } from '../../../shared/sessions/native-context'
-import type { NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
+import type { MailToolHandler, NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
 import { nativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
@@ -23,7 +23,8 @@ function conversation(
   input: NativeOpen | NativeResume,
   emit: Emit,
   remove: () => void,
-  quota: (data: unknown) => void
+  quota: (data: unknown) => void,
+  mail?: MailToolHandler
 ) {
   const { sessionId, cwd, accountId } = input
   let sequence = 'sequence' in input ? input.sequence : 0
@@ -33,11 +34,18 @@ function conversation(
   let current: Awaited<ReturnType<typeof server.start>> | undefined
   let busy = false
   let closed: Promise<void> | undefined
-  const server = runtime(backend, accountId, (message) => {
-    if (!message) void close('connection-lost')
-    else if (message.method === 'account/rateLimits/updated' && message.id === undefined) quota(message.params)
-    else return active?.receive(message)
-  })
+  const server = runtime(
+    backend,
+    accountId,
+    (message) => {
+      if (!message) void close('connection-lost')
+      else if (message.method === 'account/rateLimits/updated' && message.id === undefined) quota(message.params)
+      else return active?.receive(message)
+    },
+    !!mail
+  )
+  const supportsMail = () =>
+    !!mail && !closed && current && !('reason' in current) && current.capabilities.version === qualified
 
   function close(kind: 'closed' | 'connection-lost') {
     if (closed) return closed
@@ -53,7 +61,7 @@ function conversation(
     const next = await server.start()
     current = next
     if ('reason' in next || next.reused) return next
-    const bound = await bind(next.rpc, cwd, threadId)
+    const bound = await bind(next.rpc, cwd, threadId, !!supportsMail())
     if ('reason' in bound) {
       void close('connection-lost')
       return bound
@@ -109,7 +117,8 @@ function conversation(
       },
       () => {
         active = undefined
-      }
+      },
+      supportsMail() ? mail : undefined
     )
     active = turn
     const result = await turn.start()
@@ -187,6 +196,7 @@ function conversation(
     discover,
     steer,
     capabilities,
+    supportsMail,
     turn: (runId: string) => (active?.runId === runId ? active : undefined)
   }
 }
@@ -194,6 +204,8 @@ function conversation(
 export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
   const conversations = new Map<SessionId, Conversation>()
   const reports = quotaReports()
+  let handler: MailToolHandler | undefined
+  const invoke: MailToolHandler = async (input) => (handler ? handler(input) : { reason: 'permission-required' })
   let login = 0
   function cancel() {
     login++
@@ -207,7 +219,14 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
   async function open(input: NativeOpen | NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
     const key = input.sessionId
     if (conversations.has(key)) return { reason: 'busy' }
-    const entry = conversation(backend, input, emit, () => conversations.delete(key), reports.fromCodex)
+    const entry = conversation(
+      backend,
+      input,
+      emit,
+      () => conversations.delete(key),
+      reports.fromCodex,
+      handler && invoke
+    )
     conversations.set(key, entry)
     const result = await entry.open()
     if ('reason' in result) void entry.close('closed')
@@ -216,6 +235,15 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
   return {
     id,
     open,
+    supportsMail: (key) => !!handler && !!conversations.get(key)?.supportsMail(),
+    bindMail(next) {
+      handler = next
+      return {
+        dispose() {
+          if (handler === next) handler = undefined
+        }
+      }
+    },
     resume: open,
     async discover(key, query, known) {
       return conversations.get(key)?.discover(query, known) ?? { reason: 'connection-lost' }

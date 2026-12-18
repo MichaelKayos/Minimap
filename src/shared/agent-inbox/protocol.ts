@@ -1,20 +1,12 @@
 import * as v from 'valibot'
-import { capabilityProfileSchema } from '../agent-provider'
-import {
-  agentProfileSchema,
-  inboxIdSchema,
-  inboxProviders,
-  messageSchema,
-  profileIdSchema,
-  threadSchema
-} from './model'
+import { profileDocumentSchema as profileDocument } from '../agent-profiles/model'
+import { inboxIdSchema, messageSchema, threadSchema } from './model'
 
 // Der Dateivertrag verwendet snake_case. Unbekannte Felder bleiben nur im Dokument,
 // das Lesemodell übernimmt daraus keine zusätzlichen Befugnisse.
 const version = v.literal(2)
 const thread = threadSchema.entries
 const message = messageSchema.entries
-const profile = agentProfileSchema.entries
 const common = {
   schema_version: version,
   id: inboxIdSchema,
@@ -44,22 +36,6 @@ const messageDocument = v.looseObject({
   question: message.question,
   question_action: message.questionAction
 })
-const profileDocument = v.looseObject({
-  schema_version: version,
-  id: profileIdSchema,
-  name: profile.name,
-  description: v.optional(v.pipe(v.string(), v.maxLength(1000))),
-  provider: v.picklist(inboxProviders),
-  capabilities: profile.capabilities,
-  model: v.optional(thread.title),
-  effort: v.optional(thread.title),
-  template: profile.template,
-  activation: v.picklist(['addressed', 'manual', 'disabled', 'mailbox']),
-  allowed_targets: thread.participants,
-  capability_profile: capabilityProfileSchema,
-  max_concurrent_runs: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)))
-})
-
 const refusal = v.strictObject({
   reason: v.picklist([
     'invalid_input',

@@ -1,5 +1,5 @@
 import { sampleProviders } from './sample-providers'
-import { sampleMonitor } from './sample-monitor'
+import { samplePlugins } from './plugin-samples'
 import { reviewVersion } from '../../src/renderer/src/preview/review-anchor'
 import { toLf } from '../../src/shared/text-shape'
 import { sampleHandoff } from './sample-handoff'
@@ -11,8 +11,6 @@ import { sampleHandoff } from './sample-handoff'
  * mit einigen Tickets. Bewusst nicht: Terminals mit Ausgabe, Wächter, Schreiben
  * von Tickets, mehrere Fenster. Alles andere bekommt `undefined`.
  */
-import { initialMemory } from '../../src/shared/agent-inbox/view-memory'
-import { defaultDeliverySettings } from '../../src/shared/agent-inbox/delivery'
 import chart from '../../fixtures/markdown/chart.svg?raw'
 import formulas from '../../fixtures/markdown/formulas.md?raw'
 import { sampleReviews } from './sample-reviews'
@@ -285,7 +283,8 @@ function sampleMarkdown(mib: number): string {
 export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de', host: HostInfo = { id: 'linux' }) {
   const fake = createFakeTransport({ host, language })
   sampleProviders(fake, environment.path)
-  sampleMonitor(fake)
+  // Die Beispieldaten der Kern-Erweiterungen, je eine Datei unter `plugins/` (erweiterungen/05).
+  samplePlugins(fake)
   const { answer, emit } = fake
   const {
     app,
@@ -326,19 +325,11 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(clipboard.writeText, same({ ok: true }))
   answer(app.environment, same(view === 'start' ? null : environment))
   answer(app.trayAvailable, same(true))
+  // Ohne Hauptprozess hat keine Erweiterung laufende Arbeit: Abschalten geht ohne Rückfrage (erweiterungen/08).
+  answer(app.mayDisablePlugin, same(true))
+  answer(app.pluginFailures, same([]))
   answer(app.language, same(language))
   answer(settings.all, sampleSettings)
-  answer(contract.inbox.viewMemory, initialMemory)
-  answer(contract.inbox.deferrals, () => ({ revision: 0, entries: {} }))
-  answer(contract.inbox.list, () => ({ revision: 1, baseline: 1, threads: [], profiles: [], diagnostics: [] }))
-  answer(contract.inbox.deliveries, () => ({
-    revision: 1,
-    deliveries: [],
-    settings: defaultDeliverySettings,
-    pausedThreads: [],
-    authStatus: 'unknown',
-    journalAvailable: false
-  }))
   answer(environments.recent, same(recent))
   answer(contract.native.overview, () => ({ revision: 0, sessions: [] }))
   answer(sessionRoutes.list, () => ({ revision: ++revision, sessions: view === 'start' ? [] : sessions }))

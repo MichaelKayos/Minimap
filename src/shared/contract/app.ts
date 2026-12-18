@@ -13,6 +13,8 @@ import type { Language, LanguageSetting } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
+import { CLI_NAME } from '../plugins/define'
+import { FAILURE_REASONS } from '../plugins/failure'
 import { entry, MAX_PATH, requestId } from './values'
 import { workspaceChange, workspaceLibraryRead, workspaceWrite } from './workspace-library'
 
@@ -230,6 +232,30 @@ export const app = {
       drafts: v.exactOptional(v.pipe(v.array(draftReference), v.maxLength(MAX_STORED_PANES)))
     })
   }),
+  /**
+   * Vor dem Abschalten einer Kern-Erweiterung (erweiterungen/07, 08): Jedes Fenster eines Ordners schließt erst
+   * ihre Felder, wie beim Schließen einer geänderten Datei, eines nach dem anderen; dann fragt das schaltende Fenster
+   * nach ihrer laufenden Arbeit wie beim Beenden (`quitQuestion`). `true`: Sie darf aus. Ändert selbst nichts
+   * (`reads`): Abgeschaltet wird danach über `settings.set`, gespeichert in den Fenstern über ihre eigenen Anfragen.
+   */
+  mayDisablePlugin: request('app.may-disable-plugin', {
+    in: v.object({ id: v.pipe(v.string(), v.maxLength(200), v.regex(CLI_NAME)) }),
+    out: v.boolean(),
+    reads: true
+  }),
+  /**
+   * Die Kern-Erweiterungen, deren Start im Hauptprozess fehlschlug, mit Grund (erweiterungen/07, `switchMainPlugins`):
+   * Die Liste zeigt sie als „fehlgeschlagen“; wer sie nutzt, als „braucht X“. Aus und wieder ein versucht es neu.
+   */
+  pluginFailures: request('app.plugin-failures', {
+    in: none,
+    out: v.array(v.object({ id: v.pipe(v.string(), v.maxLength(200)), reason: v.picklist(FAILURE_REASONS) })),
+    reads: true
+  }),
+  /** Das Fenster soll die Felder der Erweiterung `plugin` abschließen; Antwort mit `answerPluginLeaving`. */
+  pluginLeaving: event('app.plugin-leaving', v.object({ requestId: v.number(), plugin: v.string() })),
+  /** `allowed`: Die Felder sind gespeichert oder verworfen; `false`: abgebrochen, die Erweiterung bleibt an. */
+  answerPluginLeaving: message('app.answer-plugin-leaving', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /**
    * Öffnet einen Link im Browser. Der Hauptprozess prüft ihn (nur http und
    * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).

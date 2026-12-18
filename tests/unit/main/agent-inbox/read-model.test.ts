@@ -8,7 +8,7 @@ import { DeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
-import { readInboxCheckout } from '@src/main/git'
+import { readSettledCheckout } from '@src/main/git'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { InboxSnapshot } from '@src/shared/agent-inbox/model'
 import type { WatchEvent } from '@src/main/ports/file-watcher'
@@ -78,7 +78,7 @@ describe('Dateien und Wächter der Inbox', () => {
           }
         }
       },
-      branchOf: (path) => readInboxCheckout(path, nodeGitFiles),
+      branchOf: (path) => readSettledCheckout(path, nodeGitFiles),
       log: { error: vi.fn() }
     })
   })

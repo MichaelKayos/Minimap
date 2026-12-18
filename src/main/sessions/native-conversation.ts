@@ -251,7 +251,8 @@ export function createNativeConversation(
   async function start(
     draft: NativeDraft,
     guard?: () => Promise<boolean>,
-    attended = false
+    attended = false,
+    currentPermission?: () => boolean
   ): Promise<NativeReply<Conversation>> {
     const previous = checkCommand(entry, draft)
     if (previous) return previous
@@ -275,12 +276,12 @@ export function createNativeConversation(
         release()
         return { reason: 'permission-required' }
       }
-      return await send(draft)
+      return await send(draft, currentPermission)
     } finally {
       starting = false
     }
   }
-  async function send(draft: NativeDraft): Promise<NativeReply<Conversation>> {
+  async function send(draft: NativeDraft, currentPermission?: () => boolean): Promise<NativeReply<Conversation>> {
     const { commandId, sessionId, options, references, prompt } = draft
     const { history } = entry.conversation
     const context = await prepareContext(provider, entry.cwd, contextFiles, draft, inspection.valid)
@@ -291,6 +292,10 @@ export function createNativeConversation(
     if (!attached || closing) {
       release()
       return { reason: 'connection-lost' }
+    }
+    if (currentPermission && !currentPermission()) {
+      release()
+      return { reason: 'permission-required' }
     }
     if (!acceptsPlan(entry, draft) || (allowed && !allowed(entry.environment, entry.cwd, options))) {
       release()

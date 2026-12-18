@@ -158,8 +158,8 @@ test.describe('Viewports: Layoutbreite über CDP-Emulation (design-studio/12)', 
   })
 
   test('verkleinert ein Preset breiter als die Fläche: Die View hat die Größe des Rahmens, ihr Bild zeigt die ganze Layoutbreite', async () => {
-    // testing/65: Unter Linux (xvfb) fehlt der Streifen im Bild; nachts prüfen macOS und Windows.
-    test.skip(process.platform === 'linux', 'testing/65: Bildaufnahme der View unter xvfb')
+    // testarchitektur/22: Unter Linux (xvfb) fehlt der Streifen im Bild; nachts prüfen macOS und Windows.
+    test.skip(process.platform === 'linux', 'testarchitektur/22: Bildaufnahme der View unter xvfb')
     const rect = { x: 40, y: 60, width: 576, height: 360 }
     const desktop = { width: 1440, height: 900 }
     await openShown(`${a}/`, rect, desktop)

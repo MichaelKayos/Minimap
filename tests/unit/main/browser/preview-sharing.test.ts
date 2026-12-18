@@ -3,8 +3,8 @@ import { parse } from 'valibot'
 import { absolutePath } from '@src/shared/brands'
 import { nativeSessionId } from '@src/shared/sessions/native-values'
 import { createSourceResolver, previewGuests } from '@src/main/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import { fakePage } from '@tests/fakes/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeCaptureStore } from '@tests/fakes/capture-store'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
@@ -28,7 +28,7 @@ it('teilt Host und Tab-IDs zwischen Studio und Chat, trennt jedoch Freigaben und
     registered: { captureStore, resolve },
     watcher: fakeFileWatcher(),
     log: { error: vi.fn() },
-    scopeOf: createWindowScopes(vi.fn()).scopeOf,
+    scopeOf: createConnectionScopes(vi.fn()).scopeOf,
     appData: {
       read: vi.fn(),
       inspect: vi.fn(),

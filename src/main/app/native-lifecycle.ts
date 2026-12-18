@@ -2,7 +2,7 @@ import type { AbsolutePath } from '../../shared/brands'
 import { terminalOccupancy } from '../../shared/sessions/checkout-occupancy'
 import type { PathPlatform } from '../../shared/path-containment'
 import { createNativeFolders, type createWorktrees } from '../git'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { DialogHost } from '../ports/host-dialog'
 import { runningShells, type Quit } from '../quit'
 import { messages } from '../../shared/i18n/current'
@@ -15,7 +15,7 @@ import type { NativeFolders } from '../ports/native-folders'
 import type { createTerminals } from '../terminal'
 import type { AppParts } from './app-parts'
 import { createChatPreview } from '../browser'
-import type { ScopeOf } from '../page/window-scope'
+import type { ScopeOf } from '../page/connection-scope'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 
@@ -66,7 +66,11 @@ export function nativeRegistry(
   )
 }
 
-export async function confirmHistory(page: Page | null, dialog: Pick<DialogHost, 'message'>, saved: boolean) {
+export async function confirmHistory(
+  page: WindowConnection | null,
+  dialog: Pick<DialogHost, 'message'>,
+  saved: boolean
+) {
   if (saved) return true
   const text = messages().nativeChat.historySave
   return (
@@ -87,7 +91,7 @@ interface ActiveRuns {
 }
 
 export async function allowClose(
-  page: Page,
+  page: WindowConnection,
   windows: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>,
   native: ActiveRuns,
   shells: number,
@@ -112,7 +116,7 @@ export async function allowClose(
 }
 
 export async function closeNativeWindow(
-  page: Page,
+  page: WindowConnection,
   windows: WindowRegistry,
   native: ReturnType<typeof nativeRegistry>,
   terminals: ReturnType<typeof createTerminals>,
@@ -141,7 +145,7 @@ export function nativeHistoryGuard(
   let accepted: string | undefined
   let immediate: string | undefined
 
-  async function confirm(page: Page | null, root?: AbsolutePath, prior?: string, closing = false) {
+  async function confirm(page: WindowConnection | null, root?: AbsolutePath, prior?: string, closing = false) {
     if (native.flushHistory(root)) return true
     const revision = native.historyRevision(root)
     if (!(await confirmHistory(page, dialog, revision === prior))) return false
@@ -173,7 +177,7 @@ export function nativeHistoryGuard(
   return {
     ask,
     lastWindowClosed,
-    closing(page: Page, root: AbsolutePath, closing: boolean) {
+    closing(page: WindowConnection, root: AbsolutePath, closing: boolean) {
       accepted = undefined
       return confirm(page, root, undefined, closing)
     }

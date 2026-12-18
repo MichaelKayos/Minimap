@@ -1,0 +1,1 @@
+Probe-Erweiterung, die abstürzt (erweiterungen/12). Gehört nach userData/extensions/absturz-probe/. Ihr Haupt-Teil beendet den Erweiterungs-Host beim Laden; nach einem Neustart des Hosts stürzt sie wieder ab, und Minimap schaltet sie mit Grund „abgestürzt“ ab.

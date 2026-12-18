@@ -8,14 +8,14 @@ import type { AbsolutePath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { collect, type Collector } from '../../shared/util/collect'
 import { follow } from '../../shared/util/follow'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Logger } from '../ports/logger'
 import { resolveRoot, type ReadWorkflow } from './read'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
@@ -28,8 +28,8 @@ const COLLECT_MS = 120
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
-type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
-type SnapshotListener = (environmentPath: AbsolutePath, contents: Page, snapshot: WorkflowSnapshot) => void
+type ChangeListener = (environmentPath: AbsolutePath, contents: Connection) => void
+type SnapshotListener = (environmentPath: AbsolutePath, contents: Connection, snapshot: WorkflowSnapshot) => void
 
 /**
  * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (architecture/94).
@@ -111,7 +111,7 @@ class WorkflowOfWindow implements Disposable {
     read: () => this.read(),
     same: sameWorkflow,
     publish: (snapshot, revision) => {
-      if (this.contents.isDestroyed()) return
+      if (this.contents.isClosed()) return
       publish(this.contents, workflow.snapshot, { ...snapshot, revision })
       const environmentPath = this.shown?.environmentPath
       if (environmentPath)
@@ -122,7 +122,7 @@ class WorkflowOfWindow implements Disposable {
     failed: (error) => this.log.error('Workflow melden', error)
   })
 
-  private readonly contents: Page
+  private readonly contents: Connection
   private readonly files: EnvironmentFiles
   private readonly fileWatcher: FileWatcher
   private readonly log: Pick<Logger, 'error'>
@@ -132,7 +132,7 @@ class WorkflowOfWindow implements Disposable {
   private readonly reviewSince: BoardWatchParts['reviewSince']
   private readonly disposed: () => void
   constructor(
-    contents: Page,
+    contents: Connection,
     { files, watcher, log, readWorkflow, worktreesOf, reviewSince }: BoardWatchParts,
     shared: SharedWatch,
     disposed: () => void
@@ -172,8 +172,7 @@ class WorkflowOfWindow implements Disposable {
     const configCollector = collect(
       COLLECT_MS,
       () => {
-        if (!this.closed && !this.contents.isDestroyed())
-          this.shared.repoConfigListener?.(environmentPath, this.contents)
+        if (!this.closed && !this.contents.isClosed()) this.shared.repoConfigListener?.(environmentPath, this.contents)
       },
       { restart: true }
     )
@@ -193,7 +192,7 @@ class WorkflowOfWindow implements Disposable {
     this.templatesEnvironment = environmentPath
     const { localFolder, listener } = templateWatch
     const changed = (): void => {
-      if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
+      if (!this.closed && !this.contents.isClosed()) listener(environmentPath, this.contents)
     }
     this.templateWatchers = [
       watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, this.fileWatcher),
@@ -358,7 +357,7 @@ export function createBoardWatch(parts: BoardWatchParts) {
   const open = new Set<WorkflowOfWindow>()
   return {
     /** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
-    showWorkflow(environmentPath: AbsolutePath, root: string, contents: Page): void {
+    showWorkflow(environmentPath: AbsolutePath, root: string, contents: Connection): void {
       watchers
         .of(scopeOf(contents), () => {
           const window: WorkflowOfWindow = new WorkflowOfWindow(contents, parts, shared, () => open.delete(window))
@@ -372,7 +371,7 @@ export function createBoardWatch(parts: BoardWatchParts) {
       for (const window of open) window.worktreesChanged(environmentPath)
     },
     /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
-    refreshWorkflow(contents: Page): void {
+    refreshWorkflow(contents: Connection): void {
       watchers.find(scopeOf(contents))?.schedule()
     },
     /** Meldet jeden neuen Stand, den ein Fenster bekommt, mit Umgebung und Fenster; mehrere Zuhörer zugleich. */

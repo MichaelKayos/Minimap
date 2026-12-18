@@ -15,7 +15,7 @@ import type { AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { WindowRegistry } from '../ports/window-registry'
 import { disposeAll } from '../lifecycle'
 import type { Board } from './board'
@@ -62,7 +62,11 @@ export const workflowConfigOf = async (
 ): Promise<WorkflowConfigState['config']> => (await workflowState(parts, environmentPath)).config
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
-async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: AbsolutePath): Promise<void> {
+async function publishTemplatesTo(
+  parts: FollowParts,
+  contents: Connection,
+  environmentPath: AbsolutePath
+): Promise<void> {
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
   publish(contents, workflow.templatesChanged, lists)
 }
@@ -83,11 +87,11 @@ export function publishTemplates(parts: PublishParts, origin: TemplateFileOrigin
 
 function publishConfigTo(
   parts: FollowParts,
-  contents: Page,
+  contents: Connection,
   environmentPath: AbsolutePath,
   state: WorkflowConfigState
 ): void {
-  if (contents.isDestroyed()) return
+  if (contents.isClosed()) return
   publish(contents, workflow.configChanged, state)
   parts.board.watch.showWorkflow(environmentPath, state.config.root, contents)
 }

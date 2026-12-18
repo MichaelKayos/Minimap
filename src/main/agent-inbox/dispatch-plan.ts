@@ -1,4 +1,5 @@
-import type { InboxSnapshot, AgentProfile } from '../../shared/agent-inbox/model'
+import type { InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { InboxAccessSnapshot } from '../../shared/agent-inbox/access'
 import type { Delivery } from '../../shared/agent-inbox/delivery'
 import type { InboxClaimRow } from './claim-ledger'

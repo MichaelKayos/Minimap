@@ -11,6 +11,7 @@ import { LANGUAGES, languageNames, type LanguageSetting } from '../../../../shar
 import { api } from '../../app/api'
 import { reportError } from '../../errors/report-error'
 import { useMessages } from '../../composables/use-i18n'
+import { areaName } from '../../frame/ribbon'
 import { shownCloseButton } from '../../settings/close-button'
 import { useRibbonLayout } from '../../composables/use-ribbon-layout'
 import { useSettingsStore } from '../../stores/settings'
@@ -85,7 +86,7 @@ const languages = computed(() => [
         :name="`ribbon-${area}`"
         :checked="!isHidden(area)"
         @change="setHidden(area, !($event.target as HTMLInputElement).checked)"
-      />{{ t.sidebar.ribbon.areas[area] }}</label
+      />{{ areaName(t.sidebar.ribbon.areas, area) }}</label
     >
   </div>
 </template>

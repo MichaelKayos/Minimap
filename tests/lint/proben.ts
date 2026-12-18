@@ -37,6 +37,7 @@ export const probe = {
   // übrige Schichten und Tests
   shared: 'src/shared/probe.ts',
   preload: 'src/preload/probe.ts',
+  extensionHost: 'src/extension-host/probe.ts',
   renderer: 'src/renderer/src/probe/probe.ts',
   rendererTest: 'src/renderer/src/probe/probe.test.ts',
   rendererApi: 'src/renderer/src/app/probe.ts',

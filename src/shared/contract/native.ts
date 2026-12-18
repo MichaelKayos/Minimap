@@ -19,6 +19,7 @@ import { automationCommand, automationList, automationNotice } from '../sessions
 import { historyQuery, historyPage } from '../sessions/provider-history'
 import { changeQuery, changeRequest, nativeChangesResult } from '../sessions/native-changes'
 import { teamState, teamLaunch, teamEvidence } from '../sessions/native-team'
+import { mailCommand, mailState } from '../sessions/native-mail'
 import { gitQuery, gitRequest, gitStatus, gitOutcome } from '../sessions/native-git'
 import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
 import {
@@ -85,6 +86,9 @@ const draft = v.strictObject({
 export type NativeDraft = v.InferOutput<typeof draft>
 
 export const native = {
+  mail: request('native.mail', { in: sessionId, out: reply(mailState), reads: true }),
+  mailCommand: request('native.mail-command', { in: mailCommand, out: reply(mailState) }),
+  mailChanged: event('native.mail-changed', sessionId),
   verifyPreview: request('native.verify-preview', { in: verificationRequest, out: reply(verificationOutcome) }),
   preview: request('native.preview', { in: previewRequest, out: reply(previewState) }),
   discover: request('native.discover', {

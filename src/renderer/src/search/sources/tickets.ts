@@ -7,7 +7,8 @@
 import { isArchived, isClosed } from '../../../../shared/workflow/board'
 import type { Feature, Ticket, WorkflowEpic } from '../../../../shared/workflow/model'
 import type { Messages } from '../../../../shared/i18n'
-import type { SearchHit, SearchIcon, SearchSource } from '../app-search'
+import type { SearchIcon } from '../../../../shared/search-icon'
+import type { SearchHit, SearchSource } from '../app-search'
 import { endedHit, fadedLast, rankedHits } from './ranked'
 
 export interface TicketSearchData {

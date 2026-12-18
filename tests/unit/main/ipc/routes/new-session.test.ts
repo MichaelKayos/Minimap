@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import { newSession } from '@src/shared/contract/new-session'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeNewSession, type NewSessionRouteDependencies } from '@src/main/ipc/routes/new-session'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticket (worktree-management/04)', async () => {
   const form = vi.fn(async () => ({
@@ -17,9 +18,7 @@ it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticke
     worktrees: { form, expectsSetup: async () => false, rootsOf: () => [], create: vi.fn() }
   } as unknown as NewSessionRouteDependencies
   const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
-  const answer = await route.call(newSession.worktreeForm, { ticket: '.scratch/board/issues/12-karte.md' }, {
-    id: 1
-  } as Page)
+  const answer = await route.call(newSession.worktreeForm, { ticket: '.scratch/board/issues/12-karte.md' }, fakePage(1))
   expect(form).toHaveBeenCalledWith('/repo', { ticket: '.scratch/board/issues/12-karte.md', feature: undefined })
   expect(answer).toMatchObject({ dirty: true, names: { name: 'board-12' } })
 })
@@ -32,10 +31,10 @@ it('sagt dem Dialog, ob es Befehle der Vorbereitung gibt (worktree-management/06
     worktrees: { form, expectsSetup, rootsOf: () => [], create: vi.fn() }
   } as unknown as NewSessionRouteDependencies
   const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
-  expect(await route.call(newSession.worktreeForm, {}, { id: 1 } as Page)).toMatchObject({ prepares: true })
+  expect(await route.call(newSession.worktreeForm, {}, fakePage(1))).toMatchObject({ prepares: true })
   expect(expectsSetup).toHaveBeenCalledWith('/repo')
   expectsSetup.mockResolvedValueOnce(false)
-  expect(await route.call(newSession.worktreeForm, {}, { id: 1 } as Page)).not.toHaveProperty('prepares')
+  expect(await route.call(newSession.worktreeForm, {}, fakePage(1))).not.toHaveProperty('prepares')
 })
 
 it.each(['belegt', 'Umgebung gewechselt', 'Erlaubnis widerrufen'])(
@@ -60,7 +59,7 @@ it.each(['belegt', 'Umgebung gewechselt', 'Erlaubnis widerrufen'])(
       terminals: { beginStart: () => done }
     } as unknown as NewSessionRouteDependencies
     const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
-    const page = { id: 1, isDestroyed: () => false } as Page
+    const page = { ...fakePage(1), isClosed: () => false } as Page
     const result = await route.call(
       newSession.start,
       {
@@ -117,7 +116,7 @@ it('löst beim Schnellstart ohne Dialog den verfügbaren Anbieter auf und entfer
   } as unknown as NewSessionRouteDependencies
 
   const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
-  const page = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const page = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page
   const result = await route.call(newSession.start, { requestId: 2 }, page)
 
   expect(result).toMatchObject({ ok: true })

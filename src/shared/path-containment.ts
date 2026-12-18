@@ -130,6 +130,15 @@ export function sameFolder(a: string, b: string, platform: PathPlatform): boolea
 }
 
 /**
+ * Derselbe Pfad nach den strengen Regeln von `containsPath`, in beide Richtungen: für eine Sicherheitsprüfung auf
+ * Gleichheit (der Entwicklungsordner ist genau der Ordner einer Erweiterung, erweiterungen/13). Anders als
+ * `sameFolder` nicht nachsichtig.
+ */
+export function samePath(a: string, b: string, platform: PathPlatform): boolean {
+  return containsPath(a, b, platform) && containsPath(b, a, platform)
+}
+
+/**
  * Ein Ordner als Schlüssel in den App-Daten (Gedächtnis der Worktrees,
  * Zustimmung zur Vorbereitung): unter Windows ohne Groß und klein und mit `/`,
  * wie Git ihn nennt; sonst wie er ist.

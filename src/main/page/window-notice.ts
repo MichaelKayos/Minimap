@@ -4,16 +4,16 @@
  */
 import { app as contract, type WindowNotice } from '../../shared/contract/app'
 import { publish } from './publish'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { DialogHost } from '../ports/host-dialog'
 
 /** `page`: die Seite des Fensters, zu dem die Meldung gehört. `dialog`: ohne Fenster der Dialog des Systems. */
 export function showNotice(
   dialog: Pick<DialogHost, 'message'>,
-  page: Pick<Page, 'isDestroyed' | 'send'> | null | undefined,
+  page: Pick<WindowConnection, 'isClosed' | 'send'> | null | undefined,
   notice: WindowNotice
 ): void {
-  if (page && !page.isDestroyed()) {
+  if (page && !page.isClosed()) {
     publish(page, contract.notice, notice)
     return
   }

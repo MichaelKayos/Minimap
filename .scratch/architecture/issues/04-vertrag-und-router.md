@@ -4,7 +4,7 @@
 
 **What to build:** `shared/contract/` mit `request`, `message` und `event`. `ipc/router.ts` prüft bei jeder Anfrage den Absender (Hauptrahmen eines Fensters der App) und die Eingabe. Das Preload-Skript leitet `window.minimap` aus dem Vertrag ab. Heute braucht ein Kanal vier handgepflegte Stellen, und die Typen sind im Hauptprozess nur behauptet (Befund B1 im [Review](../../../docs/review/review.md)). Skizze der Interfaces: Abschnitt 2.4 im [Plan](../../../docs/review/spec.md). Bezug: Plan, Phase 1, Arbeitspaket 1.1.
 
-**Blocked by:** terminal/03, infrastructure/03, infrastructure/04, quality/01, testing/01, reliability/01, quality/02, quality/03 (Phase 0); Entscheidung E-1 (kleine Schema-Bibliothek oder eigene Prüf-Funktionen), festzuhalten als ADR unter `docs/adr/`
+**Blocked by:** terminal/03, testarchitektur/52, infrastructure/04, testarchitektur/55, testing/01, reliability/01, quality/02, quality/03 (Phase 0); Entscheidung E-1 (kleine Schema-Bibliothek oder eigene Prüf-Funktionen), festzuhalten als ADR unter `docs/adr/`
 
 **Status:** resolved
 

@@ -87,7 +87,7 @@ nordlicht(({ openProject, restartAndOpenProject, startPage }) => {
     })
 
     // Der Schalter steht schon in den App-Daten, wie nach einem früheren „Einschalten“ (Q10). Ein frischer
-    // Hauptprozess wie nach einem Neustart: Der Wächter des ersten Falls hielte sonst seinen Stand (testing/67).
+    // Hauptprozess wie nach einem Neustart: Der Wächter des ersten Falls hielte sonst seinen Stand (testarchitektur/24).
     test('Ist der Autopilot an, holt schon das Öffnen der Umgebung das Ticket, und der Verlauf hält den Lauf fest', async () => {
       await test.step('Autopilot für Nordlicht an, Minimap neu starten und Nordlicht öffnen', async () => {
         await autopilotOn()

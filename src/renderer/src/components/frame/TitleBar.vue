@@ -41,7 +41,7 @@ defineProps<{ environment?: Environment | undefined }>()
 
 const interviews = useInterviewsStore()
 const t = useMessages()
-// Erst im Projekt braucht der Zähler die Inbox- und Session-Stores.
+// Erst im Projekt braucht der Zähler die Stores der Sessions und der Erweiterungen.
 const TitleAttention = defineAsyncComponent(() => import('./TitleAttention.vue'))
 const drawer = useDrawerStore()
 const focus = useDocumentFocusStore()

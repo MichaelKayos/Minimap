@@ -16,8 +16,8 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
 import type { StudioToolHost } from '../ports/studio-tool'
 import type { BrowserStudio } from '../browser'
-import type { WindowScope } from '../page/window-scope'
-import type { Page } from '../ports/page'
+import type { ConnectionScope } from '../page/connection-scope'
+import type { Connection } from '../ports/connection'
 import { createCheckApprovals, createStudioTool, type CheckApprovals, type StudioTool } from '../studio'
 
 interface StudioToolSources {
@@ -28,7 +28,7 @@ interface StudioToolSources {
   cli: Pick<ClaudeCli, 'listAgents'>
   log: Pick<Logger, 'error'>
   browser: Pick<BrowserStudio, 'checkTab' | 'runCheck' | 'onHostEvent'>
-  scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope
+  scopeOf(page: Pick<Connection, 'id' | 'isClosed'>): ConnectionScope
 }
 
 /** Das Werkzeug mit den Prüftab-Freigaben der Fenster. */

@@ -13,7 +13,7 @@ import type { Session } from '../../shared/session'
 import { acceptedFiles, fileReviews } from '../git'
 import { createWorkflowRuns } from '../workflows'
 import type { AppData } from '../ports/app-data'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { ReturnSources, ReviewParts, ReviewTrees as Trees } from './review-parts'
 import { createReviewThreads } from './review-threads'
 
@@ -86,7 +86,7 @@ export async function captureCode(
 
 async function captureChat(
   parts: ReviewParts,
-  sender: Page,
+  sender: Connection,
   root: AbsolutePath,
   path: string
 ): Promise<ReturnSnapshot['chat']> {
@@ -102,7 +102,7 @@ async function captureChat(
 
 export function returnSources(
   parts: ReviewParts,
-  sender: Page,
+  sender: Connection,
   root: AbsolutePath | undefined,
   environment: AbsolutePath
 ) {

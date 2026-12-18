@@ -106,7 +106,7 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
     watcher = fakeFileWatcher()
     session = { id: kunde, status: 'running' }
     journal = createHandoffJournal(memoryAppData())
-    changed.mockClear()
+    changed.mockReset()
     interruptedNow = false
   })
 
@@ -227,12 +227,18 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
   })
 
   it('der Wächter sammelt und liest nach einer Änderung neu', async () => {
+    watcher = fakeFileWatcher({ ready: false })
     journal.put(env, record())
     const shown = start()
     await shown.refresh(env)
     expect(shown.views(env)[0]?.problem).toBe('missing')
     await write(env, await handoffWith(`### ${first}\n- Änderung: Text\n`))
-    watcher.at(join(env, '.minimap/studio/handoffs'))?.touch(`${handoff}.md`)
-    await vi.waitFor(() => expect(shown.views(env)[0]?.result?.notes).toHaveLength(1))
+    const watch = watcher.at(join(env, '.minimap/studio/handoffs'))
+    expect(watch).toBeDefined()
+    // Nach dem Einlesen und Schreiben der Notiz meldet die App die neue Ansicht.
+    const published = new Promise<AbsolutePath>((resolve) => changed.mockImplementationOnce(resolve))
+    watch!.touch(`${handoff}.md`)
+    expect(await published).toBe(env)
+    expect(shown.views(env)[0]?.result?.notes).toHaveLength(1)
   })
 })

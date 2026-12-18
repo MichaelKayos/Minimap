@@ -148,7 +148,7 @@ it.each(['rename', 'start'])('bindet nach abgelehntem %s den neuen Ordner an ein
   await wrapper.get('textarea').setValue('Test')
   await startButton(wrapper).trigger('click')
   await flushPromises()
-  await wrapper.findAll('.agent-options select').at(-1)!.setValue('b')
+  await wrapper.get('select[name=agent-folder]').setValue('b')
   await startButton(wrapper).trigger('click')
   await flushPromises()
   expect(api.native.open).toHaveBeenLastCalledWith({ providerId: 'codex', folder: 'b' })

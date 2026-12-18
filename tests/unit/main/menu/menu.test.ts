@@ -11,6 +11,7 @@ import type { MenuParts } from '@src/main/menu/menu'
 
 import { installMenu } from '@src/main/menu/menu'
 import type { MenuActions, MenuHost } from '@src/main/ports/menu-host'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Das native Menü ohne Electron (Port `MenuHost`): zählt, wie oft es gesetzt wurde, und merkt sich die Schalter. */
 function fakeMenus() {
@@ -38,7 +39,7 @@ function listeners<T extends unknown[]>() {
   }
 }
 
-function menuParts({ ready: isReady = true, focusedEnvironment = true } = {}) {
+function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled = [] as string[] } = {}) {
   const native = fakeMenus()
   const language = listeners<[Language]>()
   const ready = listeners<[]>()
@@ -49,7 +50,12 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true } = {}) {
     menus: native.menus,
     platform: { id: 'linux' },
     appFiles: { info: () => ({ packaged: false, version: '1.0.0', runtime: '1' }), logFolder: () => '/logs' },
-    settings: { get: () => false, set: vi.fn(), onSet: settings.add },
+    // Ohne Angabe ist keine Erweiterung abgeschaltet (erweiterungen/07); die übrigen Schalter sind aus.
+    settings: {
+      get: (key: SettingKey) => (key === 'disabledPlugins' ? disabled : false),
+      set: vi.fn(),
+      onSet: settings.add
+    },
     opener: { chooseEnvironment: vi.fn(() => Promise.resolve()) },
     broadcast,
     diagnostics: { diagnosticsRecording: () => false },
@@ -120,6 +126,24 @@ describe('installMenu', () => {
     expect(start.native.switched.get('open-folder')).toBeUndefined()
   })
 
+  it('schaltet die Befehle einer abgeschalteten Erweiterung aus und nach dem Einschalten wieder an (erweiterungen/07)', () => {
+    const disabled: string[] = ['system-monitor']
+    const off = menuParts({ disabled })
+    const menu = installMenu(off.parts)
+    expect(off.native.switched.get('system-monitor')).toBe(false)
+    expect(off.native.switched.get('file-search')).toBe(true)
+    const page = { ...fakePage(7), isClosed: () => false, send: vi.fn() }
+    menu.run(page as never, 'system-monitor')
+    expect(page.send).not.toHaveBeenCalled()
+
+    disabled.length = 0
+    for (const listener of off.settings.set) listener('disabledPlugins')
+    expect(off.native.switched.get('system-monitor')).toBe(true)
+    menu.run(page as never, 'system-monitor')
+    expect(page.send).toHaveBeenCalledOnce()
+    menu.dispose()
+  })
+
   it('hakt „Ansicht → Seitenleiste“ nach dem Stand an, auch wenn er gleich bleibt (app-rahmen/31)', () => {
     const { parts, settings, native } = menuParts()
     const menu = installMenu(parts)
@@ -133,7 +157,8 @@ describe('installMenu', () => {
   it('hakt „Datei → Automatisch speichern“ nach dem Stand an, auch wenn die Seite Einstellungen ihn setzt (app-rahmen/75)', () => {
     const { parts, settings, native } = menuParts()
     let autoSave = true
-    parts.settings.get = ((key: SettingKey) => (key === 'autoSave' ? autoSave : false)) as MenuParts['settings']['get']
+    const value = (key: SettingKey) => (key === 'disabledPlugins' ? [] : key === 'autoSave' ? autoSave : false)
+    parts.settings.get = value as MenuParts['settings']['get']
     const menu = installMenu(parts)
     for (const listener of settings.set) listener('autoSave')
     expect(native.menus.setChecked).toHaveBeenLastCalledWith('auto-save', true)
@@ -147,7 +172,7 @@ describe('installMenu', () => {
     const { parts, native } = menuParts()
     installMenu(parts).dispose()
     const actions = native.menus.setAppMenu.mock.calls[0]![0] as MenuActions
-    const page = { isDestroyed: () => false, send: vi.fn() }
+    const page = { isClosed: () => false, send: vi.fn() }
     actions.toWindow({ page: page as never, checked: false }, 'go-features')
     expect(page.send).toHaveBeenCalledOnce()
     expect(JSON.stringify(page.send.mock.calls[0])).toContain('go-features')
@@ -184,7 +209,7 @@ describe('installMenu', () => {
     const environmentOf = vi.fn((_page: { id: number }) => ({ path: '/a' }) as { path: string } | null)
     Object.assign(parts, { registry: { focusedPage: () => null, environmentOf } })
     const menu = installMenu(parts)
-    const page = { id: 7, isDestroyed: () => false, send: vi.fn() }
+    const page = { ...fakePage(7), isClosed: () => false, send: vi.fn() }
 
     menu.run(page as never, 'go-features')
     expect(page.send).toHaveBeenCalledOnce()
@@ -220,7 +245,7 @@ describe('installMenu', () => {
     function withDiagnostics(overrides: Record<string, unknown>) {
       const made = menuParts()
       let recording = false
-      const page = { isDestroyed: () => false, send: vi.fn() }
+      const page = { isClosed: () => false, send: vi.fn() }
       Object.assign(made.parts, {
         registry: { focusedPage: () => page, environmentOf: () => ({ path: '/a' }) },
         diagnostics: {

@@ -5,8 +5,8 @@ import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
 import { createTerminals } from '@src/main/terminal'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import { fakePage } from '@tests/fakes/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import type { AttachId } from '@src/main/ports/claude-cli'
 
@@ -143,7 +143,7 @@ it.each([
     .mockResolvedValueOnce(snapshot([]))
     .mockResolvedValueOnce(snapshot([current]))
   const ptys = fakePtyPort()
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     pty: ptys.port,
     attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
@@ -222,7 +222,7 @@ it.each([
     .mockResolvedValueOnce(snapshot([job]))
     .mockResolvedValue(snapshot([job, current]))
   const ptys = fakePtyPort({ startedAtOnce })
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     pty: ptys.port,
     attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),

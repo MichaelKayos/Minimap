@@ -1,28 +1,28 @@
 import { absolutePath } from '@src/shared/brands'
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TextSearchChunk } from '@src/shared/text-search'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { CHUNK_MS, createTextSearch } from '@src/main/explorer/text-search'
 import { fakeTextSearch, lineMatch, type FakeTextSearch } from '@tests/fakes/text-search'
 
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 const root = absolutePath('/ordner')
 const limits = { perFile: 20, total: 3, lineLength: 300 } as const
 
 let port: FakeTextSearch
 let chunks: TextSearchChunk[]
-let contents: WebContents
+let contents: WindowConnection
 
 beforeEach(() => {
   vi.useFakeTimers()
   port = fakeTextSearch()
   chunks = []
   contents = {
-    isDestroyed: () => false,
+    isClosed: () => false,
     send: (_channel: string, chunk: TextSearchChunk) => chunks.push(chunk)
-  } as unknown as WebContents
+  } as unknown as WindowConnection
 })
 
 afterEach(() => {

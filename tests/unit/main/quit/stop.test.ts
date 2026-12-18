@@ -1,7 +1,7 @@
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { skipAllIf } from '@tests/support/skip'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import type { Failure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
@@ -15,7 +15,7 @@ import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 /** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
@@ -138,7 +138,7 @@ describe('Session stoppen', () => {
       process.platform !== 'win32',
       'nur unter Windows: Nur dort beendet die App eine Session mit offenem Terminal über dieses'
     )
-    const owner = { isDestroyed: () => false } as WebContents
+    const owner = { isClosed: () => false } as WindowConnection
 
     beforeEach(() => {
       vi.mocked(hasTerminalWork).mockImplementation((sessionId) => sessionId === id)

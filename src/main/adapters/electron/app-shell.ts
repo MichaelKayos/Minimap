@@ -9,10 +9,12 @@ import {
   session,
   webFrameMain,
   type IpcMainEvent,
-  type IpcMainInvokeEvent
+  type IpcMainInvokeEvent,
+  type WebContents
 } from 'electron'
-import type { AppShell, AppShellEvents } from '../../ports/app-shell'
+import type { AppShell, AppShellEvents, RouterIpc } from '../../ports/app-shell'
 import type { Disposable } from '../../ports/disposable'
+import { pageOf, type ElectronPage } from './window-connection'
 
 /** Ohne Rechte: nach dem Abbau. Ohne Handler gäbe Electron jedes Recht. */
 const denyAll = (): void => {
@@ -41,7 +43,54 @@ function onEveryWindow(event: string, listener: Parameters<NodeJS.EventEmitter['
   }
 }
 
-export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
+type EmitterListener = Parameters<NodeJS.EventEmitter['on']>[1]
+
+/** Ereignisse, deren Seite der Adapter als Verbindung weitergibt (architecture/112). */
+const translated: { [E in keyof AppShellEvents]?: (listener: AppShellEvents[E]) => EmitterListener } = {
+  'web-contents-created': (listener) => (event: unknown, contents: WebContents) => listener(event, pageOf(contents))
+}
+
+/** Ein Ereignis von `ipcMain` mit der Seite als Verbindung (architecture/112). */
+interface PageIpcEvent {
+  readonly sender: ElectronPage
+  readonly senderFrame: IpcMainEvent['senderFrame']
+}
+
+type IpcListener = (event: PageIpcEvent, ...args: unknown[]) => unknown
+
+/** Erst beim Lesen: Der Rahmen kann schon weg sein, wenn der Router prüft. */
+const asPageEvent = (event: IpcMainEvent | IpcMainInvokeEvent): PageIpcEvent => ({
+  sender: pageOf(event.sender),
+  get senderFrame() {
+    return event.senderFrame
+  }
+})
+
+/**
+ * `ipcMain` mit Seiten als Verbindungen: Der Router und die Routen sehen nie
+ * `WebContents`. Je Kanal und Zuhörer eine Hülle, damit das Abmelden sie findet.
+ */
+function pageIpc(): RouterIpc<PageIpcEvent> {
+  const listeners = new Map<string, WeakMap<IpcListener, (event: IpcMainEvent, ...args: unknown[]) => void>>()
+  return {
+    handle: (channel, listener) => ipcMain.handle(channel, (event, ...args) => listener(asPageEvent(event), ...args)),
+    removeHandler: (channel) => ipcMain.removeHandler(channel),
+    on(channel, listener) {
+      const wrapped = (event: IpcMainEvent, ...args: unknown[]): void => void listener(asPageEvent(event), ...args)
+      const ofChannel = listeners.get(channel) ?? new WeakMap()
+      listeners.set(channel, ofChannel.set(listener, wrapped))
+      ipcMain.on(channel, wrapped)
+    },
+    removeListener(channel, listener) {
+      const wrapped = listeners.get(channel)?.get(listener)
+      if (!wrapped) return
+      listeners.get(channel)?.delete(listener)
+      ipcMain.removeListener(channel, wrapped)
+    }
+  }
+}
+
+export const electronAppShell: AppShell<PageIpcEvent> = {
   setAppUserModelId: (id) => app.setAppUserModelId(id),
   requestSingleInstance: () => app.requestSingleInstanceLock(),
   info: () => ({
@@ -54,7 +103,7 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
   }),
   whenReady: () => app.whenReady(),
   isReady: () => app.isReady(),
-  ipc: ipcMain,
+  ipc: pageIpc(),
   restrictPermissions(allows) {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(allows(permission)))
     // Auch die stille Abfrage, etwa `navigator.permissions.query`, sagt nein (A12).
@@ -65,8 +114,9 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     if (windowEvents.has(event)) return onEveryWindow(event, listener)
     // Die Überladungen von `app.on` kennen nur je ein Ereignis; der Emitter nimmt jedes.
     const emitter: NodeJS.EventEmitter = app
-    emitter.on(event, listener)
-    return { dispose: () => void emitter.removeListener(event, listener) }
+    const handler = translated[event]?.(listener) ?? listener
+    emitter.on(event, handler)
+    return { dispose: () => void emitter.removeListener(event, handler) }
   },
   handleScheme(scheme, respond) {
     protocol.handle(scheme, async (request) => {

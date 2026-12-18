@@ -62,7 +62,8 @@ describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
       closeHintShown: false,
       closeButton: 'tray',
       ribbonOrder: [],
-      ribbonHidden: []
+      ribbonHidden: [],
+      disabledPlugins: []
     })
     expect(log.info).not.toHaveBeenCalled()
     expect(log.error).not.toHaveBeenCalled()

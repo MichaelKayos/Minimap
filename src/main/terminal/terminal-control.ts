@@ -12,7 +12,7 @@ import type { SessionId, TerminalId } from '../../shared/brands'
 import type { AccessEffect, AccessEvent } from '../../shared/sessions/session-access'
 import type { Lifecycle, LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
 import type { TerminalSize } from '../../shared/terminal'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import { ptyOfTerminal } from './terminal-ids'
 
 /**
@@ -70,7 +70,7 @@ export function terminalControl(
   }
   return {
     /** Was das Fenster `owner` ins Terminal tippt; ein fremdes Fenster schreibt nichts. */
-    write(ref: TerminalRef, data: string, owner: Page): void {
+    write(ref: TerminalRef, data: string, owner: WindowConnection): void {
       const target = resolve(ref)
       if (!target) return
       if (target.kind === 'session')
@@ -86,7 +86,7 @@ export function terminalControl(
       else dispatchTerminal({ type: 'start-write', owner: owner.id, requestId: target.requestId, data })
     },
     /** Die Größe, die das Fenster `owner` meldet; ein fremdes Fenster ändert nichts. */
-    resize(ref: TerminalRef, size: TerminalSize, owner: Page): void {
+    resize(ref: TerminalRef, size: TerminalSize, owner: WindowConnection): void {
       const target = resolve(ref)
       if (!target) return
       if (target.kind === 'session')
@@ -105,7 +105,7 @@ export function terminalControl(
      * Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle,
      * `output-flow.ts`), für jede Art (terminal/78); ein fremdes Fenster bestätigt nichts.
      */
-    ack(ref: TerminalRef, chars: number, owner: Page): void {
+    ack(ref: TerminalRef, chars: number, owner: WindowConnection): void {
       const target = resolve(ref)
       if (!target) return
       if (target.kind === 'session')
@@ -131,7 +131,7 @@ export function terminalControl(
      * auf Wunsch zur neuen ID `movedTo` (siehe `terminal.detach`); mit Verbindung
      * nur, wenn es noch ihre ist. Ein Start-Terminal endet ohne Session.
      */
-    close(ref: TerminalRef, owner: Page, movedTo?: SessionId): void {
+    close(ref: TerminalRef, owner: WindowConnection, movedTo?: SessionId): void {
       const target = 'terminalId' in ref ? targetOf(lifecycle(), ref.terminalId, ref.connection) : ref
       if (!target) return
       if (target.kind === 'shell')

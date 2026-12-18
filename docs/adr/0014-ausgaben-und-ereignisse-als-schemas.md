@@ -34,3 +34,7 @@ Die fünf Stellen mit `v.strictObject` (`app.ts`: Fehlerbericht, Stelle des Men�
 **Offen.** `v.instance(Uint8Array)` in der Eingabe von `workflow.createTicket` bleibt bis architecture/48. Bytes in Ergebnissen erkennt `bytes` (`values.ts`) am Typ-Kennzeichen statt mit `instanceof`, weil eine Kopie über `contextBridge` oder `structuredClone` aus einem anderen Realm kommen kann.
 
 Entschieden am 9. Dezember 2026.
+
+**Nachtrag (erweiterungen/17, 17. Dezember 2026).** Das Manifest liegt jetzt unter `src/shared/contract/manifest.ts`: Die MCP-Werkzeuge `describe_api` und `list_events` liefern daraus die API v1 und den Ereigniskatalog als Daten. `@valibot/to-json-schema` steht dafür unter `dependencies`.
+
+**Nachtrag (Spec-Review P1-9, 18. Dezember 2026).** Die Werkzeuge laufen auch im ausgelieferten Paket. Der MCP-Prozess ist das Programm der App mit dem Startschalter `--minimap-mcp-server=<art>`, nicht mehr Electron als Node mit eigenem Skript (`ELECTRON_RUN_AS_NODE`), das die Fuse `runAsNode` im Paket verbietet. Die Fuse bleibt aus: Der Schalter startet nur den festen Code der App. Erwogen und verworfen: ein mitgeliefertes Node-Skript mit einem gefundenen Node des Systems (ob es eines gibt, weiß die App nicht, und `describe_api` wie `list_events` sollen ohne Node gehen). `build_extension` dagegen nimmt `node` aus `PATH` (sonst `node-missing`), weil ein Bau Code aus dem Ordner ausführt. Einzelheiten in [erweiterungs-api.md](../erweiterungs-api.md#werkzeuge-für-agenten-über-mcp-erweiterungen17-q35-q36).

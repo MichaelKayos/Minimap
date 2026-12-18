@@ -35,8 +35,8 @@ export interface EnvironmentFolders {
   roots: readonly string[]
   /** Die entfernten Worktrees (worktree-management/11): Ihre Sessions gehören weiter dazu, als „Worktree entfernt“. */
   removed?: readonly string[]
-  /** Inbox-Sessions gehen weder als Inventar noch als Live-Status in die Ansicht ein. */
-  inboxSessionIds?: ReadonlySet<SessionId>
+  /** Sessions der Erweiterungen und native: weder als Inventar noch als Live-Status in der Ansicht. */
+  hiddenSessionIds?: ReadonlySet<SessionId>
 }
 
 /** Die Ordner, deren Sessions zur Umgebung gehören: die Worktrees und die entfernten. */
@@ -50,7 +50,7 @@ export const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolde
 
 /** Die Sessions im Ordner der Umgebung und ihren Worktrees, auch die laufenden ohne Transkript. */
 function sessionsInside(environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) {
-  const hidden = environment.inboxSessionIds
+  const hidden = environment.hiddenSessionIds
   const background = activity.inBackground()
   return listedInside(
     environment.path,
@@ -68,7 +68,7 @@ export function isSessionInside(
   all: LocatedSession[],
   activity: Pick<ActivityWatch, 'inBackground'>
 ): boolean {
-  if (environment.inboxSessionIds?.has(sessionId)) return false
+  if (environment.hiddenSessionIds?.has(sessionId)) return false
   const roots = allRoots(environment)
   const recorded = all.filter((info) => info.sessionId === sessionId)
   // Ein vorhandenes Transkript hat auch dann Vorrang, wenn sein Ordner außerhalb liegt.
@@ -114,7 +114,7 @@ async function currentSessions(
 ): Promise<CurrentSessions> {
   const inside = sessionsInside(environment, all, activity)
   const shown = inside.map((info) => info.sessionId)
-  const visible = (id: SessionId): boolean => !environment.inboxSessionIds?.has(id)
+  const visible = (id: SessionId): boolean => !environment.hiddenSessionIds?.has(id)
   const neighbours = transcripts.neighboursOf(shown).filter(visible)
   /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
   const jobRounds = new Map<string, SessionId[]>()

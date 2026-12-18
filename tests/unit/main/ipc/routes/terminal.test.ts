@@ -7,10 +7,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import type { AttachSessionResult } from '@src/shared/terminal'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { aid, sid } from '@tests/fakes/session-id'
 
 import { deferred, ENVIRONMENT, world } from './terminal-route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Ergebnisse von `terminal.attach` (sessions/50: Fehler als Ergebnis, nicht als Ausnahme). */
 const attached: AttachSessionResult = { ok: true, attached: true }
@@ -25,7 +26,7 @@ let lastPageId = 0
 
 /** Eine Seite, die Ereignisse empfängt. */
 function window(destroyed = false): Page & { send: ReturnType<typeof vi.fn> } {
-  return { id: ++lastPageId, isDestroyed: () => destroyed, send: vi.fn() } as unknown as Page & {
+  return { ...fakePage(++lastPageId), isClosed: () => destroyed, send: vi.fn() } as unknown as Page & {
     send: ReturnType<typeof vi.fn>
   }
 }

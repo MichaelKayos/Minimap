@@ -85,7 +85,7 @@ describe('View-Adapter: Öffnen und Partition (S9, S16)', () => {
     for (let index = 0; index < 8; index++) await open(`t${index}`)
     expect(await host.open(owner, { tabId: 't0', slot: 0, address: dev })).toEqual({ reason: 'failed' })
     expect(await host.open(owner, { tabId: 't8', slot: 8, address: dev })).toEqual({ reason: 'limit' })
-    const other = { id: 2 }
+    const other = { pageId: 2 }
     const file = { kind: 'file', root: 'C:/p', entry: 'a.txt' } as never
     expect(await host.open(other, { tabId: 'f', slot: 0, address: file })).toEqual({ reason: 'invalid-address' })
     closeWindow()
@@ -188,10 +188,10 @@ describe('View-Adapter: Öffnen und Partition (S9, S16)', () => {
   it('kennt seine Gäste für die Wächter, auch erst nach dem Konstruktor', async () => {
     const { host, open, view } = setup()
     await open()
-    expect(host.isGuest({ id: view().webContents.id })).toBe(true)
-    expect(host.isGuest({ id: 1 })).toBe(false)
+    expect(host.isGuest({ pageId: view().webContents.id })).toBe(true)
+    expect(host.isGuest({ pageId: 1 })).toBe(false)
     await host.close('t1')
-    expect(host.isGuest({ id: view().webContents.id })).toBe(false)
+    expect(host.isGuest({ pageId: view().webContents.id })).toBe(false)
   })
 })
 
@@ -313,7 +313,7 @@ describe('View-Adapter: Esc und Schließen', () => {
     await host.closeScope(owner)
     expect(electron.views.every((found) => found.webContents.destroyed)).toBe(true)
     expect(window.contentView.removeChildView).not.toHaveBeenCalled()
-    expect(host.isGuest({ id: view().webContents.id })).toBe(false)
+    expect(host.isGuest({ pageId: view().webContents.id })).toBe(false)
   })
 
   it('schließt den Gast auch, wenn das Fenster beim Abbau schon wirft', async () => {

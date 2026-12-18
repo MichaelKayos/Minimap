@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
 import {
@@ -15,6 +15,7 @@ import {
   releaseNewSessionsOf,
   terminals
 } from './new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 describe('Start im Worktree (worktree-management/04)', () => {
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
@@ -34,7 +35,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   }
 
   it('legt den Worktree an und startet claude --bg mit ihm als Startordner', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await worktreeFolder()
     const create = vi.fn(async () => ({ path, branch: 'minimap/session-7f3a', base: 'main' }))
     const phases: string[] = []
@@ -65,7 +66,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('scheitert der Start danach, nennt das Ergebnis den Worktree, der bleibt', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await worktreeFolder()
     try {
       const result = await startNewSession(
@@ -84,7 +85,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('entsteht der Worktree nicht, startet nichts, und der Grund steht als Wort da', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
       withWorktrees(async () => ({ reason: 'exit' as const })),
@@ -107,7 +108,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it("Git's erste Zeile kommt mit dem Grund (worktree-management/17)", async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const result = await startNewSession(
       withWorktrees(async () => ({ reason: 'exit' as const, gitMessage: 'fatal: invalid reference: nope' })),
       folder,
@@ -125,7 +126,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('halb angelegt: kein Start, kein Versuch darin, das Ergebnis nennt den halben Worktree (worktree-management/17)', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
       withWorktrees(async () => ({ reason: 'incomplete' as const, worktree: '/repo.worktrees/session-7f3a' })),
@@ -145,7 +146,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('ein vorhandener Worktree der Umgebung ist der Startordner', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await worktreeFolder()
     const create = vi.fn()
     const viaTerminal = vi.fn(started)
@@ -172,7 +173,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('während des Entfernens startet keine Session in einem vorhandenen Worktree', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = tmpdir()
     const viaTerminal = vi.fn(started)
     const deps = withWorktrees(vi.fn(), [path])
@@ -187,7 +188,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
   })
 
   it('einen Ordner, der kein Worktree der Umgebung ist, nimmt es nicht', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
       withWorktrees(vi.fn(), ['/repo.worktrees/a']),
@@ -205,7 +206,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const facts = (path: string) => ({ path, branch: 'minimap/session-7f3a', base: 'main' })
 
     it('kopiert und bereitet vor, mit Ausgabe, bevor claude startet; ein vorhandener Worktree nicht', async () => {
-      const owner = { id: pageId(), isDestroyed: () => false } as Page
+      const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
       const path = await worktreeFolder()
       const prepare = vi.fn(
         async (
@@ -269,7 +270,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         'Git nannte die ignorierten Dateien nicht. Aus .worktreeinclude wurde nichts kopiert.'
       ]
     ] as const)('scheitert sie (%o), startet nichts, und der Worktree bleibt', async (prepared, message) => {
-      const owner = { id: pageId(), isDestroyed: () => false } as Page
+      const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
       const viaTerminal = vi.fn(started)
       const result = await startNewSession(
         {
@@ -303,7 +304,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
   const commands = ['npm ci', 'npm run gen']
 
   it('fragt der neue Worktree nach seinen Befehlen, endet der Start mit ihnen, und das Anhängen wartet nicht mehr', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(started)
     const path = '/repo.worktrees/session-7f3a'
     const result = await startNewSession(
@@ -330,12 +331,12 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
     })
     expect(viaTerminal).not.toHaveBeenCalled()
     // Kein offener Start hält ein anderes Fenster auf, während der Nutzer überlegt.
-    const other = { id: pageId(), isDestroyed: () => false } as Page
+    const other = { ...fakePage(pageId()), isClosed: () => false } as Page
     expect(await mayAttach(sid('andere-session'), other, folder)).toEqual({ attachId: undefined })
   })
 
   it('„Ausführen“: der vorhandene Worktree wird mit genau den zugelassenen Befehlen vorbereitet, dann startet claude', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const prepare = vi.fn<NewSessionDependencies['worktrees']['prepare']>(async () => ({ ok: true }))
     const viaTerminal = vi.fn(started)
@@ -366,7 +367,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
 
 describe('Ein neuer Worktree hält sich während seines eigenen Starts (worktree-management/18)', () => {
   it('sobald Git ihn angelegt hat, zählt er als „startet“, bis der Start endet', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const base = dependencies(
       vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 })),
@@ -415,7 +416,7 @@ describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => 
       },
       absolutePath('/repo'),
       { folder: '' },
-      { id: pageId(), isDestroyed: () => false } as Page,
+      { ...fakePage(pageId()), isClosed: () => false } as Page,
       () => {},
       undefined,
       { kind: 'new', base: 'main', short: '7f3a' }

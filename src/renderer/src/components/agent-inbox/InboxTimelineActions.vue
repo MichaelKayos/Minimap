@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { useInboxViewStore } from '../../stores/inbox-view'
 import { isIncoming, type InboxRow } from '../../agent-inbox/threads'
-import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { useMessages } from '../../composables/use-i18n'
 import InboxQuestionCard from './InboxQuestionCard.vue'
 const props = defineProps<{

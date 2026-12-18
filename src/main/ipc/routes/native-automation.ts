@@ -17,9 +17,7 @@ interface Parts {
 }
 export function scheduledChecks(parts: Parts) {
   const pages = (root: AbsolutePath) =>
-    parts.registry
-      .environmentPages()
-      .filter(({ environment, page }) => environment.path === root && !page.isDestroyed())
+    parts.registry.environmentPages().filter(({ environment, page }) => environment.path === root && !page.isClosed())
   return createNativeAutomations({
     sessions: parts.nativeSessions,
     data: parts.appData,

@@ -3,6 +3,7 @@
  * `createWindows` legt sie im Zusammenbau an; was offen ist, gehört zu diesem Objekt.
  * Die nativen Fenster kommen über den Port `WindowHost` (`adapters/electron/windows.ts`).
  */
+import type { EventSink } from '../ports/event-sink'
 import type { AppFiles } from '../host'
 import type { DialogHost } from '../ports/host-dialog'
 import type { AppData } from '../ports/app-data'
@@ -19,8 +20,8 @@ import { rememberWindowState, windowStateOf } from './window-state-store'
 import type { Leave } from './leave'
 import type { AbsolutePath } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
-import type { Page } from '../ports/page'
-import type { ScopeOf } from '../page/window-scope'
+import type { WindowConnection } from '../ports/connection'
+import type { ScopeOf } from '../page/connection-scope'
 import type { ClosePermission, OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 import { createAttention } from './attention-window'
 import { createWindowTitles } from './window-title'
@@ -40,9 +41,11 @@ export interface WindowParts {
   /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
   leave: Pick<Leave, 'askToLeave' | 'closed' | 'stillAllowed'>
   /** Fragt nach laufenden Shells und Aufträgen (terminal/44). */
-  mayCloseShells(page: Page): Promise<ClosePermission | false>
+  mayCloseShells(page: WindowConnection): Promise<ClosePermission | false>
   /** Der Zusteller übersteht das Neuladen einer Seite, solange das Fenster offen bleibt. */
   onEnvironmentOpen?(root: AbsolutePath): Disposable
+  /** Hier entstehen `environment.opened` und `environment.closed` (erweiterungen/14). */
+  events?: Pick<EventSink, 'publish'> | undefined
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -76,13 +79,14 @@ export function createWindows(
     workAreas,
     quitting,
     onEnvironmentOpen,
+    events,
     hidesOnClose,
     closeHint
   }: WindowParts
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
-  const { showAttention, showInboxAttention } = createAttention(titles)
+  const { showAttention, showPluginAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Das Fenster, das zuletzt den Fokus hatte; der Tray der App zeigt es (app-rahmen/78). */
   let lastUsed: AppWindow | undefined
@@ -103,10 +107,10 @@ export function createWindows(
    * Schließen das Fenster (`close-hides.ts`), fragt es nicht: Die Fragen kommen beim Beenden.
    */
   function askBeforeClosing(window: AppWindow, root: AbsolutePath): void {
-    const pageId = window.page.id
+    const connection = window.page.id
     let confirmed = false
     let asking = false
-    window.on('closed', () => leave.closed(pageId, confirmed || quitting() ? root : undefined))
+    window.on('closed', () => leave.closed(connection, confirmed || quitting() ? root : undefined))
 
     async function closeIfAllowed(prior: ClosePermission | undefined) {
       const transition = Symbol()
@@ -122,8 +126,8 @@ export function createWindows(
       if (quitting() || confirmed || closeHides.hides(window)) return
       event.preventDefault()
       // Gilt nur für dieses eine Schließen, auch wenn schon eine Frage aussteht; ein abgelehntes fragt beim nächsten Mal wieder.
-      const prior = permissions.get(window.page.id)
-      permissions.delete(window.page.id)
+      const prior = permissions.get(window.page.pageId)
+      permissions.delete(window.page.pageId)
       if (asking) return
       asking = true
       void closeIfAllowed(prior)
@@ -164,8 +168,8 @@ export function createWindows(
     })
     // Zuerst: Verbirgt Schließen das Fenster, fragt danach niemand mehr (app-rahmen/79).
     closeHides.watch(window)
-    // Titel und Fortschritt gelten nach der `id` der Seite; nach `closed` ist sie nicht mehr zu lesen.
-    const pageId = window.page.id
+    // Titel und Fortschritt gelten nach der Nummer der Seite; nach `closed` ist sie nicht mehr zu lesen.
+    const pageId = window.page.pageId
     log.info('window.open', { window: pageId, kind })
     window.on('closed', () => {
       titles.forgetTitle(pageId)
@@ -190,7 +194,7 @@ export function createWindows(
   }
 
   /** Die Rückfrage über dem Fenster: neu laden, oder schließen bzw. bei einer hängenden Seite warten. */
-  async function askAboutPage(page: Page, trouble: PageTrouble): Promise<TroubleAnswer> {
+  async function askAboutPage(page: WindowConnection, trouble: PageTrouble): Promise<TroubleAnswer> {
     const text = messages().dialogs
     const { message, detail, reload, other, otherAnswer } =
       trouble === 'crashed'
@@ -234,7 +238,7 @@ export function createWindows(
    * Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn,
    * und `opened` ist `false`.
    */
-  function showEnvironmentWindow(environment: OpenEnvironment): { page: Page; opened: boolean } {
+  function showEnvironmentWindow(environment: OpenEnvironment): { page: WindowConnection; opened: boolean } {
     const open = environmentWindows.get(environment.path)
     if (open) {
       open.window.bringToFront()
@@ -246,20 +250,22 @@ export function createWindows(
     askBeforeClosing(window, environment.path)
     environmentWindows.set(environment.path, { window, environment })
     const inbox = onEnvironmentOpen?.(environment.path)
+    events?.publish('environment.opened', { environment: environment.path })
     window.on('closed', () => {
       environmentWindows.delete(environment.path)
       inbox?.dispose()
+      events?.publish('environment.closed', { environment: environment.path })
     })
     return { page: window.page, opened: true }
   }
 
   /** Zoomt das Fenster der Seite aus dem Menü; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
-  function zoomPage(page: Pick<Page, 'id'>, step: ZoomStep): void {
+  function zoomPage(page: Pick<WindowConnection, 'pageId'>, step: ZoomStep): void {
     native.zoom(page, step)
   }
 
   /** Die Entwicklerwerkzeuge der Seite, aus dem Menü „Diagnose“ (security/07). */
-  function openDevTools(page: Pick<Page, 'id'>): void {
+  function openDevTools(page: Pick<WindowConnection, 'pageId'>): void {
     native.openDevTools(page)
   }
 
@@ -281,11 +287,11 @@ export function createWindows(
     },
 
     focusPage(pageId) {
-      native.ofPage({ id: pageId })?.bringToFront()
+      native.ofPage({ pageId })?.bringToFront()
     },
 
     pageShown(pageId) {
-      const window = native.ofPage({ id: pageId })
+      const window = native.ofPage({ pageId })
       return window !== null && window.isVisible() && !window.isMinimized()
     },
 
@@ -305,31 +311,31 @@ export function createWindows(
     },
 
     closePage(pageId, permission) {
-      const window = native.ofPage({ id: pageId })
+      const window = native.ofPage({ pageId })
       if (!window) return
       if (permission) permissions.set(pageId, permission)
       closeHides.closeForReal(window)
     },
 
     setProgress(pageId, text) {
-      const window = native.ofPage({ id: pageId })
+      const window = native.ofPage({ pageId })
       if (!window) return
       window.setBusy(text !== undefined)
       titles.setTitleProgress(pageId, window, text)
     },
 
-    showInboxAttention(root, ids) {
+    showPluginAttention(root, ids) {
       const current = environmentWindows.get(root)
       if (!current) return
       const { window, environment } = current
-      showInboxAttention(host, window.page.id, window, environment.name, root, ids, {
+      showPluginAttention(host, window.page.pageId, window, environment.name, root, ids, {
         dock: (badge, bounce) => native.setDock(badge, bounce),
         log
       })
     },
 
     showAttention(pageId, name, sessions) {
-      const window = native.ofPage({ id: pageId })
+      const window = native.ofPage({ pageId })
       if (window)
         showAttention(host, pageId, window, name, sessions, {
           dock: (badge, bounce) => native.setDock(badge, bounce),
@@ -342,7 +348,7 @@ export function createWindows(
     registry,
     isAppPage: (url: string) => native.isAppPage(url),
     /** Gehört der Absender einer Anfrage zu einem Fenster der App? Für `ipc/sender.ts`. */
-    hasAppWindow: (page: Pick<Page, 'id'>) => native.ofPage(page) !== null,
+    hasAppWindow: (page: Pick<WindowConnection, 'pageId'>) => native.ofPage(page) !== null,
     bringAppToFront,
     /** Verbirgt Schließen gerade das Fenster? Sonst beendet das letzte die App wie bisher. */
     hidesOnClose,

@@ -79,7 +79,7 @@ Drei Subagenten ohne Vorwissen aus der Umsetzung, je eine Sicht, über `git diff
 - *Fehler:* Ein Fehler an der Leitung einer PTY (etwa wenn `claude` abstürzt) beendete den ganzen Helfer und damit alle Terminals; node-pty wirft ihn, solange niemand zuhört. Jetzt endet nur das eine Terminal.
 - *Fehler:* Nach jedem fertigen Bild durfte ein Terminal wieder von selbst neu verbinden; ein Helfer, der immer wieder abstürzt, hätte einen Kreislauf ausgelöst. Jetzt höchstens einmal je Minute.
 
-**Nicht behoben, als Tickets:** [`security/02`](../../security/issues/02-ipc-haerten.md) (fünf kleine IPC-Härtungen), [`07`](../issues/07-kleine-fehler-aus-der-review.md) (elf kleine Fehler), [`infrastructure/06`](../../infrastructure/issues/06-macos-paket-und-dev-start.md) (macOS-Paket, `npm run dev` neben der App), [`terminal/18`](../../terminal/issues/18-zehn-sessions-auf-8-gb.md) (Speicher mit zehn Sessions).
+**Nicht behoben, als Tickets:** [`security/02`](../../security/issues/02-ipc-haerten.md) (fünf kleine IPC-Härtungen), [`07`](../issues/07-kleine-fehler-aus-der-review.md) (elf kleine Fehler), [`prozesse-und-zusammenbau/09`](../../prozesse-und-zusammenbau/issues/09-macos-paket-und-dev-start.md) (macOS-Paket, `npm run dev` neben der App), [`terminal/18`](../../terminal/issues/18-zehn-sessions-auf-8-gb.md) (Speicher mit zehn Sessions).
 
 **Grenze zu macOS:** Die Review nennt jede Änderung, die macOS trifft. Bewusst und dokumentiert: Start-Ansicht, Sprachen, Menüs („Gehe zu“, „Hilfe“), Fenster (Titel, Mindestgröße, Lage), Dock-Zeichen und Hüpfen, Rückfrage vor Programmen, Vorab-Tippen (Wahltaste, Pfeile), Sperre gegen eine zweite Instanz. Nicht ausdrücklich dokumentiert und darum hier: Ohne `fit()` nach verlorenem WebGL-Kontext rechnet ein Terminal unter macOS danach nicht neu (zurück zum Stand vor `0a404c9`, mit mehr Kacheln aber wahrscheinlicher); die Vorschau in der Kachel ist 0,64 statt 0,7 skaliert. Nichts davon lief auf einem Mac.
 
@@ -174,7 +174,7 @@ Zählung: 83 behoben, 12 teilweise, 3 bewusst gelassen, 1 offen (von 99). „Tei
 | U25 | Barrierefreiheit: 11 px, `forced-colors` | teilweise | Ticket 17, 136b4e5: echter Windows-Kontrastmodus ungeprüft, nur nachgestellt; Luis soll prüfen. |
 | Q1 | `node-pty` installiert 1.1.0 statt Beta | behoben | Ticket 01, 408705c |
 | Q2 | Keine Messung des ausgelieferten Stands | teilweise | Ticket 24, 92b80f4: Spalte „Nachher“ da, fünf von sieben Zielen erreicht; erste Ausgabe und Hauptschleife verfehlt, zehn Sessions mit genug Speicher wartet auf Luis. |
-| Q3 | CI läuft nicht, kein `check`-Skript | teilweise | Ticket 01, 408705c: `check`/`check:full` da; GitHub Actions weiter blockiert, Besitzer muss prüfen (`infrastructure/03`). |
+| Q3 | CI läuft nicht, kein `check`-Skript | teilweise | Ticket 01, 408705c: `check`/`check:full` da; GitHub Actions weiter blockiert, Besitzer muss prüfen (`testarchitektur/52`). |
 | Q4 | macOS stark geändert, nie gelaufen | teilweise | Ticket 23, 4c60fac: Mac-Abschnitt in `terminal/12` neu; Lauf auf Mac steht aus (Luis). |
 | Q5 | `terminal/specs/windows-terminal.md` widerspricht Stand | behoben | Ticket 23, 4c60fac |
 | Q6 | Umgesetzte Tickets auf `ready-for-agent` | behoben | Ticket 23, 4c60fac, und dieser Abschluss: jedes Ticket `resolved`, `ready-for-human` mit Zeile, wer was tut, oder `ready-for-agent` mit Grund (Abschnitt 8). |
@@ -200,14 +200,14 @@ Wertung unsicher:
 
 ## 7. Was ein Mensch prüfen muss
 
-- **macOS** (kein Mac hier): die Liste in [`terminal/12`](../../terminal/issues/12-abnahme-auf-beiden-systemen.md) (`npm ci`, `check`, `test:e2e`, `install-app`, echte Session, Tastatur, Start aus Finder und aus einer Shell von Claude Code, Seite „claude fehlt“), dazu [`infrastructure/06`](../../infrastructure/issues/06-macos-paket-und-dev-start.md) (was im Paket liegt).
-- **Windows, mit Explorer:** `Minimap.exe` per Doppelklick starten und eine Session öffnen (`infrastructure/05`); Dateien aus dem Explorer aufs Terminal ziehen (`app-rahmen/17`).
+- **macOS** (kein Mac hier): die Liste in [`terminal/12`](../../terminal/issues/12-abnahme-auf-beiden-systemen.md) (`npm ci`, `check`, `test:e2e`, `install-app`, echte Session, Tastatur, Start aus Finder und aus einer Shell von Claude Code, Seite „claude fehlt“), dazu [`prozesse-und-zusammenbau/09`](../../prozesse-und-zusammenbau/issues/09-macos-paket-und-dev-start.md) (was im Paket liegt).
+- **Windows, mit Explorer:** `Minimap.exe` per Doppelklick starten und eine Session öffnen (`prozesse-und-zusammenbau/08`); Dateien aus dem Explorer aufs Terminal ziehen (`app-rahmen/17`).
 - **Deutsche Tastatur, echte 125 % und 150 %, zwei Bildschirme, Rechner ohne Cascadia Mono:** nicht geprüft; hier liefen 100 % und die Tests mit emulierten Größen.
 - **Windows-Kontrastmodus:** nur nachgestellt (`app-rahmen/19`); das Umstellen ist eine Systemeinstellung.
 - **Bild aus dem Snipping Tool einfügen:** `terminal/16`.
 - **Ende des Punkts „braucht dich“ beim Wechsel:** Entscheidung offen (`sessions/34`).
 - **Zehn Sessions mit genug Speicher:** Hauptschleife und Speicher nach zehn Minuten (`terminal/17`, `terminal/18`).
-- **PR 7:** Titel und Beschreibung nach Freigabe gesetzt ([Text](feinschliff-pr7-beschreibung.md)). GitHub Actions startet weiter keine Läufe (`infrastructure/03`); das prüft der Besitzer des Repos.
+- **PR 7:** Titel und Beschreibung nach Freigabe gesetzt ([Text](feinschliff-pr7-beschreibung.md)). GitHub Actions startet weiter keine Läufe (`testarchitektur/52`); das prüft der Besitzer des Repos.
 
 ## 8. Tickets dieses Plans
 
@@ -234,7 +234,7 @@ Auftrag von Luis, weitergegeben aus der Session „Windows Terminal Integration 
 
 **Offen bleibt:**
 
-- `infrastructure/06` (macOS-Paket, `npm run dev` neben der App) und `/04` (zehn Sessions auf 8 GB): nicht Teil dieses Auftrags.
+- `prozesse-und-zusammenbau/09` (macOS-Paket, `npm run dev` neben der App) und `/04` (zehn Sessions auf 8 GB): nicht Teil dieses Auftrags.
 - Meldung bei node-pty: Text in `07`, Luis entscheidet, ob er sie sendet.
 - Alles aus Abschnitt 7 (Mac, Explorer, Kontrastmodus, Snipping Tool, Entscheidung „braucht dich“, zehn Sessions mit genug Speicher, GitHub Actions).
 - Die Änderungen dieses Nachlaufs, die macOS treffen (Titel beim Beenden, Hinweise an die Startseite, Grenzen für Links und Fehler), liefen nicht auf einem Mac.

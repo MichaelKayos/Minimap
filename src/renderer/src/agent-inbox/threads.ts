@@ -1,5 +1,6 @@
 import { managedArtifact } from '../../../shared/agent-inbox/artifacts'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 
 import { INBOX_OWNER, openQuestions } from '../../../shared/agent-inbox/questions'
 

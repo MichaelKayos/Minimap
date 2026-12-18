@@ -4,9 +4,10 @@ import { showEntryMenu } from '@src/main/explorer/context-menu'
 import type { EntryMenuOffer } from '@src/shared/entry-menu-commands'
 import type { SystemHost } from '@src/main/host'
 import type { EntryKind, EnvironmentFiles, Resolved } from '@src/main/ports/environment-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import type { MenuHost, PopupEntry } from '@src/main/ports/menu-host'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Umgebung: Ordner `src` und `web.html`, Dateien `a.md` und `b.html`. */
 const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file', 'b.html': 'file', 'web.html': 'folder' }
@@ -24,7 +25,7 @@ const offer = { canInsert: false, canOpenBeside: true, inPane: false, newSession
 
 /** Zeigt das Menü, wählt `choose` (wenn es dasteht) und nennt die Kennungen und was die Seite bekam. */
 async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOffer['paneLayout']) {
-  const page = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const page = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page
   let ids: string[] = []
   const menus: Pick<MenuHost, 'popup'> = {
     popup: async <Id extends string>(_page: unknown, entries: readonly PopupEntry<Id>[]) => {

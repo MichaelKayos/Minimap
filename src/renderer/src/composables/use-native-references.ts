@@ -24,7 +24,12 @@ interface Input {
   activePane: boolean
   capabilities: NativeCapabilities | undefined
 }
-export function useNativeReferences(props: Input, draft: Draft, field: Readonly<Ref<HTMLTextAreaElement | null>>) {
+export function useNativeReferences(
+  props: Input,
+  draft: Draft,
+  field: Readonly<Ref<HTMLTextAreaElement | null>>,
+  sessions?: (range: Query) => boolean
+) {
   const environment = useEnvironmentStore()
   const query = ref<Query>()
   const files = shallowRef<string[]>()
@@ -90,7 +95,12 @@ export function useNativeReferences(props: Input, draft: Draft, field: Readonly<
     const el = field.value
     if (!el) return
     draft.references = keepSelectedSkills(draft.references, el.value)
-    show(queryAt(el.value, el.selectionStart))
+    const range = queryAt(el.value, el.selectionStart)
+    if (range?.tab === 'files' && props.capabilities?.features.references !== 'confirmed' && sessions?.(range)) {
+      show()
+      return
+    }
+    show(range)
   }
   function file(path: string) {
     const entry = relativePath(path)

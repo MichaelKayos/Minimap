@@ -8,7 +8,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { researchPool, type ResearchDraft } from '@src/shared/contract/research-pool'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { allRoutes } from './all-routes'
 
 const page = fakePage(7)
@@ -30,9 +30,9 @@ afterEach(async () => {
 
 function setup(startTurn = vi.fn(), profile = 'profil') {
   const appData = createAppData((name) => join(home, profile, name))
-  const roots = new Map([[page.id, environment]])
+  const roots = new Map<string, typeof environment>([[page.id, environment]])
   const registry = {
-    environmentOf({ id }: { id: number }) {
+    environmentOf({ id }: { id: string }) {
       const path = roots.get(id)
       return path ? { name: 'Test', path } : null
     }

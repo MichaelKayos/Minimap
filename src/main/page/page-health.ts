@@ -8,7 +8,7 @@
 import type { WindowPage } from '../ports/app-windows'
 
 /** Was die Wache von der Seite eines Fensters braucht; die Ereignisse stehen im Port. */
-type WatchedPage = Pick<WindowPage, 'on' | 'reload' | 'isDestroyed'>
+type WatchedPage = Pick<WindowPage, 'on' | 'reload' | 'isClosed'>
 
 interface HealthLog {
   error(operation: string, error: unknown): void
@@ -39,7 +39,7 @@ export function watchPageHealth(
     void ask(trouble)
       .then(
         (answer) => {
-          if (page.isDestroyed()) return
+          if (page.isClosed()) return
           if (answer === 'reload') page.reload()
           else if (answer === 'close') close()
         },

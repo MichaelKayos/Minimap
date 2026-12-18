@@ -257,7 +257,6 @@ describe('EnvironmentView: Strg+F öffnet die Suche mit „Sessions“, „Alle 
   })
 
   // Welche Seite die Taste ihrem Filter lässt, prüft `pages.node.test.ts` (`pageFilterTakesKey`).
-  // Welche Seite die Taste ihrem Filter lässt, prüft `pages.node.test.ts` (`pageFilterTakesKey`).
   it('lässt Strg+F dem Filter der Seite, solange er zu sehen ist; ohne Filter (Inbox nicht geladen) öffnet es die Suche', async () => {
     await view()
     const actions = useSidebarActions()
@@ -268,7 +267,7 @@ describe('EnvironmentView: Strg+F öffnet die Suche mit „Sessions“, „Alle 
     await flushPromises()
     expect(useDialogsStore().open).toBeUndefined()
     hide()
-    await actions.inbox()
+    await actions.overview('inbox')
     // Die Inbox lädt nach (defineAsyncComponent); so steht sie vor der Taste da.
     await vi.dynamicImportSettled()
     await flushPromises()

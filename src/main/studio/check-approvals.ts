@@ -18,17 +18,17 @@ import type { CheckEvidence, CheckScope, CheckTabState, CheckTool } from '../../
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
 import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { ToolGrant } from './tool-gateway'
 import type { StudioTool } from './tool'
 
-type Owner = Pick<Page, 'id' | 'isDestroyed' | 'send'>
+type Owner = Pick<WindowConnection, 'id' | 'pageId' | 'isClosed' | 'send'>
 type Answer = { ok: true; result?: unknown } | { reason: StudioRefusal }
 
 interface CheckApprovalParts {
   tool: Pick<StudioTool, 'grantOf' | 'approvals' | 'recordCheck'>
   /** Der Prüftab mit dieser Kennung und sein Fenster; `undefined` für jeden anderen Tab. */
-  checkTab(tabId: string): { owner: Pick<Page, 'id'> } | undefined
+  checkTab(tabId: string): { owner: Pick<WindowConnection, 'pageId'> } | undefined
   /** Ein Schritt im Prüftab (`createCheckRun` im Browser-Studio). */
   run(
     tabId: string,
@@ -90,12 +90,12 @@ export function createCheckApprovals(parts: CheckApprovalParts) {
     [...byOwner.values()].find((entry) => entry.grantId === grantId)
 
   function watchScope(owner: Owner): void {
-    if (watched.has(owner.id)) return
-    watched.add(owner.id)
+    if (watched.has(owner.pageId)) return
+    watched.add(owner.pageId)
     parts.onScopeEnd(owner, () => {
-      watched.delete(owner.id)
-      const entry = byOwner.get(owner.id)
-      byOwner.delete(owner.id)
+      watched.delete(owner.pageId)
+      const entry = byOwner.get(owner.pageId)
+      byOwner.delete(owner.pageId)
       entry?.expiry?.dispose()
       // Der Prüftab schließt mit dem Bereich; die Identität der Session bleibt (S10).
       if (entry) tool.approvals.endApproval(entry.grantId, 'tab')
@@ -109,7 +109,7 @@ export function createCheckApprovals(parts: CheckApprovalParts) {
   })
 
   return {
-    state: (owner: Pick<Page, 'id'>): CheckTabState | null => stateOf(byOwner.get(owner.id)),
+    state: (owner: Pick<WindowConnection, 'pageId'>): CheckTabState | null => stateOf(byOwner.get(owner.pageId)),
     /**
      * „Freigeben“: nur der Prüftab dieses Fensters, nur auf einer gebundenen Identität der Session,
      * die in `environment` (der Umgebung des Fensters) gestartet wurde.
@@ -119,24 +119,24 @@ export function createCheckApprovals(parts: CheckApprovalParts) {
       input: { session: SessionId; tabId: string; scope: CheckScope },
       environment: AbsolutePath | undefined
     ): ApproveResult {
-      if (parts.checkTab(input.tabId)?.owner.id !== owner.id) return { reason: 'no-check-tab' }
+      if (parts.checkTab(input.tabId)?.owner.pageId !== owner.pageId) return { reason: 'no-check-tab' }
       const grantId = environment && tool.grantOf(input.session, environment)
       if (!grantId) return { reason: 'no-identity' }
-      const previous = byOwner.get(owner.id)
+      const previous = byOwner.get(owner.pageId)
       if (previous && previous.grantId !== grantId) tool.approvals.endApproval(previous.grantId, 'revoked')
       previous?.expiry?.dispose()
       const approved = tool.approvals.approve(grantId, input.scope)
       if ('reason' in approved) return { reason: 'no-identity' }
       const entry: Entry = { owner, ...input, grantId, expiry: undefined }
       entry.expiry = timer(Math.max(approved.expiresAt - Date.now(), 0) + 1, () => send(entry))
-      byOwner.set(owner.id, entry)
+      byOwner.set(owner.pageId, entry)
       watchScope(owner)
       send(entry)
       return { ok: true }
     },
     /** „Widerrufen“. */
-    revoke(owner: Pick<Page, 'id'>): void {
-      const entry = byOwner.get(owner.id)
+    revoke(owner: Pick<WindowConnection, 'pageId'>): void {
+      const entry = byOwner.get(owner.pageId)
       if (entry) tool.approvals.endApproval(entry.grantId, 'revoked')
     },
     /** Das Gateway meldet das Ende einer Freigabe: Das Fenster zeigt es als Wort. */

@@ -39,7 +39,8 @@ describe('Linux ohne Tray (ADR 0025, app-rahmen/81)', () => {
       registry: { focusPage: () => true, environmentPages: () => [] }
     }),
     autopilot: () => ({ stateOf: () => ({ on: false, paused: false }) }),
-    quitting: () => ({ isQuitting: () => false, request: () => undefined })
+    quitting: () => ({ isQuitting: () => false, request: () => undefined }),
+    sections: () => []
   }
 
   it('Ersatz des Ports liefert undefined: Schließen schließt wie mit „beenden“, auch beim letzten Fenster', () => {

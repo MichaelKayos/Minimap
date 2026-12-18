@@ -10,9 +10,10 @@ import type { SideListRow } from '../frame/sidebar-lists'
 /**
  * Die Gruppen in ihrer Reihenfolge. Allgemein und Dokumente gelten für alle Ordner, Dieser
  * Ordner für den geöffneten (Entscheidung 25). Anbieter (app-rahmen/76) trennt in sich „Für
- * alle Ordner“ und „Für diesen Ordner“ wie früher der Dialog.
+ * alle Ordner“ und „Für diesen Ordner“ wie früher der Dialog. Die Liste der Erweiterungen
+ * steht am Ende (erweiterungen/07, Abnahme 06).
  */
-export const SETTINGS_GROUPS = ['general', 'documents', 'providers', 'folder'] as const
+export const SETTINGS_GROUPS = ['general', 'documents', 'providers', 'folder', 'extensions'] as const
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** Die feste ID des Abschnitts einer Gruppe; sein `h2` heißt `…-heading`. */

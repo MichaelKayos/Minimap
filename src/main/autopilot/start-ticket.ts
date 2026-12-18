@@ -48,7 +48,7 @@ import {
 import { ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Disposable } from '../ports/disposable'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import { lendWriter, startNewSession, type NewSessionDependencies, type StartInput } from '../sessions'
 import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import { linkStarted } from './link-started'
@@ -90,7 +90,7 @@ export interface UnattendedStartDependencies extends NewSessionDependencies, Tic
    * anhängt (`beginStart`, wie bei jedem Start). Ohne Fenster startet nichts:
    * Der Autopilot lebt nur, solange eines offen ist (Q10).
    */
-  ownerOf(environmentPath: AbsolutePath): Page | undefined
+  ownerOf(environmentPath: AbsolutePath): WindowConnection | undefined
   /** Blendet die Claude-Konfiguration für diesen Startordner `auto` aus (Q15)? */
   autoModeHidden(startFolder: string): Promise<boolean>
 }
@@ -147,7 +147,7 @@ interface StartPlan extends SelectedTicket {
   entry: EntryPath
   needed: EntryPath[]
   config: WorkflowConfig
-  owner: Page
+  owner: WindowConnection
   input: Omit<StartInput, 'permissionMode'>
   stage: string | undefined
 }
@@ -361,7 +361,7 @@ export async function startTicketUnattended(
     return { reason: 'start-failed', failure: 'busy' }
   const permitted = (folder: string) =>
     !sameFolder(environmentPath, folder, pathPlatformFor(deps.platform.id)) &&
-    !plan.owner.isDestroyed() &&
+    !plan.owner.isClosed() &&
     deps.ownerOf(environmentPath)?.id === plan.owner.id &&
     (deps.terminalAllowed?.(environmentPath, folder, settings.model, settings.provider) ?? true)
   const { assignments } = deps.board

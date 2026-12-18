@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { personas } from '@src/shared/contract/personas'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { allRoutes } from './all-routes'
 
 const page = fakePage(7)

@@ -40,8 +40,8 @@ Messen: `npm test` (schreibt `coverage/coverage-final.json`), dann `npm run qual
 
 Ticket 83 (Vue Test Utils, DOM-Umgebung, Fake-API) ist erledigt, die Blockade entfällt. Seit Ticket quality/19 (Nachtrag) misst die Coverage auch `.vue`-Dateien.
 
-Überschneidet sich mit Ticket 86 und 88: Tests, die dort entstehen, zählen hier mit, und umgekehrt.
+Überschneidet sich mit Ticket testarchitektur/40 und testarchitektur/42: Tests, die dort entstehen, zählen hier mit, und umgekehrt.
 
 2026-12-08, neu gemessen: `npm test` mit echter v8-Abdeckung, dann `npm run quality -- health`. Von den 13 aufgelisteten Funktionen werden 13 nicht mehr gemeldet (abgehakt), 0 weiter. Grund für die Verbesserung: Komponententests aus Ticket 83 und die Tickets 84–55 sowie herausgezogene Logik; vor diesem Zweig meldete dieselbe Messung auf PR 20 noch 164 CRAP-Befunde, jetzt 65. Zeilennummern stammen aus der neuen Messung. Alle Funktionen liegen unter der Schwelle.
 
-In die Prüfspalte (`verify`) gesetzt: alle 13 Funktionen sind unter der Schwelle. `npm run check` endet mit 0 (fallow meldet nur berichtend, Ticket quality/10); 3625 Tests grün, also Verhalten unverändert. `FileExplorer.test.ts` und `FilePreview.test.ts` hängen die Komponenten mit `mountWithApp()` ein; die übrige Logik liegt in reinen `.ts`-Modulen mit eigenen Tests (Tickets 86, 88).
+In die Prüfspalte (`verify`) gesetzt: alle 13 Funktionen sind unter der Schwelle. `npm run check` endet mit 0 (fallow meldet nur berichtend, Ticket quality/10); 3625 Tests grün, also Verhalten unverändert. `FileExplorer.test.ts` und `FilePreview.test.ts` hängen die Komponenten mit `mountWithApp()` ein; die übrige Logik liegt in reinen `.ts`-Modulen mit eigenen Tests (testarchitektur/40, testarchitektur/42).

@@ -4,11 +4,11 @@ import { routeWorkflowRuns } from '@src/main/ipc/routes/workflow-runs'
 import { runningInJournal } from '@src/main/workflows'
 import { createWorkflowRuns } from '@src/main/workflows'
 import type { AppData } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { WindowRegistry } from '@src/main/ports/window-registry'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 const root = absolutePath('/projekt')

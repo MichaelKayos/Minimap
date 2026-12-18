@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { InboxGrant } from '../../../../shared/agent-inbox/access'
-import { inboxProfileDir, inboxProfileFile, inboxProfileId } from '../../../../shared/agent-inbox/profile-edit'
+import { inboxProfileId } from '../../../../shared/agent-inbox/profile-edit'
+import { agentProfileDir, agentProfileFile } from '../../../../shared/agent-profiles/files'
 import { mergeTemplates } from '../../../../shared/workflow/templates'
 import { profileProblem, profileTargets } from '../../agent-inbox/profiles'
 import { useMessages } from '../../composables/use-i18n'
@@ -75,7 +76,7 @@ const submitLabel = computed(() =>
 )
 
 function editFile(): void {
-  const path = id.value && inboxProfileFile(id.value)
+  const path = id.value && agentProfileFile(id.value)
   if (!path) return
   emit('close')
   void openFile(path)
@@ -98,9 +99,9 @@ function editFile(): void {
             {{ heading }}
           </h1>
           <p v-if="dialog.kind === 'list'" class="subtitle">
-            {{ t.inboxProfile.countIn(total) }} <span class="path">{{ inboxProfileDir }}/</span>
+            {{ t.inboxProfile.countIn(total) }} <span class="path">{{ agentProfileDir }}/</span>
           </p>
-          <p v-else-if="!prep" class="subtitle path">{{ inboxProfileFile(shownId) }}</p>
+          <p v-else-if="!prep" class="subtitle path">{{ agentProfileFile(shownId) }}</p>
         </div>
         <button
           class="button quiet close"

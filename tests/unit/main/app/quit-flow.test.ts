@@ -193,6 +193,24 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   })
 })
 
+describe('Der Ablauf beim Beenden: wer ihn verlangt, erfährt den Abbruch (erweiterungen/12)', () => {
+  it('nach „Abbrechen“ in der Frage ruft request seinen Rückruf, nach dem Beenden nicht', async () => {
+    const { flow, options, quitted } = setup(
+      () => [],
+      async () => false
+    )
+    const cancelled = vi.fn()
+    flow.request(cancelled)
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce())
+    options.ask.mockImplementation(async () => true)
+    const later = vi.fn()
+    flow.request(later)
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(later).not.toHaveBeenCalled()
+    expect(cancelled).toHaveBeenCalledOnce()
+  })
+})
+
 describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
   it('mit zwei wartenden Schritten: Reihenfolge eingehalten, quit genau einmal, auch bei einem zweiten Beenden während des Abbaus', async () => {
     let first!: ReturnType<typeof waitingStep>
@@ -361,17 +379,19 @@ describe('Der Ablauf beim Beenden: will-quit bleibt aus (app-rahmen/37)', () => 
     vi.useFakeTimers()
     try {
       const { log, requestQuit, abort, flow, options } = setup(() => [])
-      // Ein Fenster geht nicht zu, Electron bricht nach `before-quit` ab.
+      // Ein Fenster geht nicht zu, Electron bricht nach `before-quit` ab; wer das Beenden verlangte, erfährt es.
       abort(true)
-      requestQuit()
+      const cancelled = vi.fn()
+      flow.request(cancelled)
       await vi.advanceTimersByTimeAsync(0)
-      expect(log).toEqual(['before-quit angehalten', 'app.quit', 'abgebrochen'])
+      expect(log).toEqual(['app.quit', 'before-quit angehalten', 'app.quit', 'abgebrochen'])
       expect(flow.isQuitting()).toBe(true)
 
       await vi.advanceTimersByTimeAsync(9_999)
       expect(flow.isQuitting()).toBe(true)
       await vi.advanceTimersByTimeAsync(1)
       expect(flow.isQuitting()).toBe(false)
+      expect(cancelled).toHaveBeenCalledOnce()
 
       abort(false)
       requestQuit()

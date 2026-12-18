@@ -3,8 +3,14 @@ import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
 import { APP_FILES, type AppData } from '../ports/app-data'
-import type { AppTrayInbox } from '../ports/app-tray'
 import type { InboxDelivery } from './delivery-service'
+
+/** Die Einträge der Inbox im Hintergrund: Zähler für die Zeile mit dem Status. */
+export interface AppTrayInbox {
+  roots: number
+  running: number
+  paused: number
+}
 
 /**
  * Der Platz der Inbox im Tray der App (ADR 0025, app-rahmen/78): Sie liefert

@@ -2,10 +2,10 @@ import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '@src/shared/explorer'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
 
@@ -20,7 +20,7 @@ const settle = { timeout: 5_000 }
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Der Explorer eines Falls; das Dateisystem und der Wächter sind beim Bau fest. */
@@ -29,7 +29,11 @@ const explorerOf = (files: EnvironmentFiles): ExplorerWatch['showExplorerFolders
 
 let show: ExplorerWatch['showExplorerFolders']
 
-const showExplorerFolders = (environmentPath: AbsolutePath, folders: readonly string[], target: WebContents): void =>
+const showExplorerFolders = (
+  environmentPath: AbsolutePath,
+  folders: readonly string[],
+  target: WindowConnection
+): void =>
   show(
     environmentPath,
     folders.map((folder) => entryPath(folder)),
@@ -38,7 +42,7 @@ const showExplorerFolders = (environmentPath: AbsolutePath, folders: readonly st
 
 let environment: AbsolutePath
 let listings: ExplorerListing[]
-let contents: WebContents
+let contents: WindowConnection
 
 beforeEach(async () => {
   environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-'))))
@@ -46,9 +50,9 @@ beforeEach(async () => {
   show = explorerOf(environmentFiles)
   listings = []
   contents = {
-    isDestroyed: () => false,
+    isClosed: () => false,
     send: (_channel: string, listing: ExplorerListing) => listings.push(listing)
-  } as unknown as WebContents
+  } as unknown as WindowConnection
 })
 
 afterEach(async () => {
@@ -65,7 +69,7 @@ const touched = (watcher: FakeWatch | undefined, name: string): void => watcher?
 
 // Echte Ordner und Verweise: Ein Fall wartet bis zu viermal `settle`, die Vorgabe von 5 s je Test ließ diesen Raum
 // unter Last nie zu (Windows-Runner: Zeitüberschreitung vor dem zweiten Warten). Frist wie die IO-Suites.
-describe('Der Baum folgt dem Dateisystem (dateien/22)', { timeout: 15_000 }, () => {
+describe('Der Baum folgt dem Dateisystem (testarchitektur/58)', { timeout: 15_000 }, () => {
   it('meldet den Inhalt beim Zeigen, dann jede Änderung, sonst nichts', async () => {
     await mkdir(join(environment, 'docs'))
     await writeFile(join(environment, 'docs', 'Konzept.md'), '#')

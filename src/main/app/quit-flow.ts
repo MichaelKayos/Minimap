@@ -40,6 +40,24 @@ interface QuitApp {
   quit(): void
 }
 
+/** Was `nothingToAsk` über den Stand der App fragt. */
+interface QuietParts {
+  registry: { environmentPages(): readonly unknown[] }
+  terminals: { anyStopping(): boolean }
+  contributions: { running(): number }
+  nativeSessions: { outstanding(): boolean; runningCount(): number }
+}
+
+/** Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an (`quiet`). */
+export const nothingToAsk =
+  ({ registry, terminals, contributions, nativeSessions }: QuietParts) =>
+  (): boolean =>
+    registry.environmentPages().length === 0 &&
+    !terminals.anyStopping() &&
+    !contributions.running() &&
+    !nativeSessions.outstanding() &&
+    !nativeSessions.runningCount()
+
 export const quitTimeouts = {
   /** Höchstdauer eines einzelnen Schritts beim Beenden. */
   stepLimitMs: 10_000,
@@ -62,8 +80,12 @@ interface QuitFlowOptions {
 }
 
 interface QuitFlow {
-  /** Verlangt das Beenden, etwa nach dem letzten Fenster. Die Rückfrage kommt trotzdem. */
-  readonly request: () => void
+  /**
+   * Verlangt das Beenden, etwa nach dem letzten Fenster. Die Rückfrage kommt trotzdem. Endet sie ohne Beenden
+   * („Abbrechen“, oder Electron bricht nach dem Beschluss ab), ruft der Ablauf `cancelled` einmal (erweiterungen/12:
+   * ein vorgemerkter Neustart gilt dann nicht mehr).
+   */
+  readonly request: (cancelled?: () => void) => void
   /** Die Rückfrage ist durch: Ein Fenster, das jetzt zugeht, fragt nicht mehr selbst. */
   readonly isQuitting: () => boolean
 }
@@ -122,6 +144,13 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   let again = false
   /** Läuft, solange der Beschluss auf `will-quit` wartet. */
   let deadline: ReturnType<typeof setTimeout> | undefined
+  /** Wer das Beenden verlangte und vom Abbruch erfahren will. */
+  let requesters: (() => void)[] = []
+
+  /** Das Beenden ist abgebrochen: Wer es verlangte, erfährt es einmal. */
+  function cancel(): void {
+    for (const cancelled of requesters.splice(0)) cancelled()
+  }
 
   /** Das einzige `app.quit()` im Hauptprozess (Lint-Test in `tests/lint/grenzen.test.ts`). */
   const quit = (): void => app.quit()
@@ -131,7 +160,9 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
     phase = 'allowed'
     clearTimeout(deadline)
     deadline = setTimeout(() => {
-      if (phase === 'allowed') phase = 'idle'
+      if (phase !== 'allowed') return
+      phase = 'idle'
+      cancel()
     }, options.allowedLimitMs)
   }
 
@@ -154,12 +185,14 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
         }
         phase = 'idle'
         if (again) question()
+        else cancel()
       })
   }
 
   /** Die Schritte; `true`, solange auf einen gewartet wird. Danach beendet der Ablauf die App selbst. */
   function finish(): boolean {
     clearTimeout(deadline)
+    requesters = []
     const list = steps()
     // Eine Zeile zum Beenden (architecture/120), bevor die Schritte das Protokoll womöglich schließen.
     log.info('app.quit', { steps: list.length })
@@ -208,7 +241,10 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   })
 
   return {
-    request: quit,
+    request(cancelled) {
+      if (cancelled) requesters.push(cancelled)
+      quit()
+    },
     isQuitting: () => phase !== 'idle' && phase !== 'asking'
   }
 }

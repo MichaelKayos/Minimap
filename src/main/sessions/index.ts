@@ -16,6 +16,7 @@ export { createHandoffs, type LaunchHandoff } from './native-handoff'
 export { createNativeSessions, type NativeSessions } from './native-sessions'
 export { createNativeAutomations, type NativeAutomations } from './native-automations'
 export { createNativeTeam } from './native-team'
+export { createNativeMail } from './native-mail'
 export { migrationPlan } from './migration-plan'
 
 export { verifyPreview } from './native-verification'

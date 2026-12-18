@@ -6,6 +6,7 @@ import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-management'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { session, snapshot, ticket } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
@@ -91,7 +92,7 @@ describe('Der Schritt in der Zeile (worktree-management/32)', () => {
     const { wrapper, step } = await row(done)
     await step().trigger('click')
     expect(wrapper.emitted('open-worktree')).toEqual([[done.path]])
-    expect(useWorktreesStore().cleaning).toBeUndefined()
+    expect(useWorktreeManagementStore().cleaning).toBeUndefined()
   })
 
   it('gesperrt nennt er den Grund, in der Zeile, im Namen und im Menü ⋯ (worktree-management/18)', async () => {
@@ -116,7 +117,7 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(first.text()).toBe('Aufräumen')
     expect(first.attributes('aria-disabled')).toBeUndefined()
     await first.trigger('click')
-    expect(useWorktreesStore().cleaning).toBe(done.path)
+    expect(useWorktreeManagementStore().cleaning).toBe(done.path)
     expect(wrapper.emitted('open-worktree')).toBeUndefined()
   })
 
@@ -149,7 +150,7 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(items.map((one) => one.text())).not.toContain('Aufräumen')
     expect(items[0]!.text()).toBe('Worktree entfernen …')
     await items[0]!.trigger('click')
-    expect(useWorktreesStore().removingWorktree).toBe(off.path)
+    expect(useWorktreeManagementStore().removingWorktree).toBe(off.path)
   })
 
   it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {
@@ -158,7 +159,7 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     const first = (await menu())[0]!
     expect(first.attributes('aria-disabled')).toBeUndefined()
     await first.trigger('click')
-    expect(useWorktreesStore().removingEntries).toBe(true)
+    expect(useWorktreeManagementStore().removingEntries).toBe(true)
   })
 
   it('keine Sammelaktion: kein „Alle aufräumen“ (Q31)', async () => {

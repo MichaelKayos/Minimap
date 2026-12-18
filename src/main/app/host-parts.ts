@@ -4,15 +4,17 @@
  * Aufzeichnung, Dialoge, Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
  * Nur hier werden Adapter für den Zusammenbau gewählt (architecture/92).
  */
+import { join } from 'node:path'
 import { safeStorage } from 'electron'
 import { workflowHttp } from '../adapters/node-https/workflow-http'
 import { electronWorkflowCipher } from '../adapters/electron/workflow-cipher'
 import { appTray } from '../adapters/electron/app-tray'
 import { statusNotifierWatched } from '../adapters/platform/status-notifier'
-import { notifyInbox } from '../adapters/electron/inbox-notice'
+import { showSystemNotice } from '../adapters/electron/system-notice'
 import { inboxHost } from '../adapters/app-data/inbox-host'
 import { imageNetwork } from '../adapters/node-https/image'
 import { inboxJournal } from '../adapters/app-data/inbox-journal'
+import { fileEventJournal } from '../adapters/event-journal'
 import { studioCaptures } from '../adapters/app-data/studio-captures'
 import { createAppData } from '../adapters/app-data'
 import { claudeCli } from '../adapters/claude-cli'
@@ -26,6 +28,8 @@ import { codexProvider } from '../adapters/electron/codex-provider'
 import { checkoutOwners } from '../adapters/checkout-owners'
 import { codexTerminal, resolveCodex } from '../adapters/codex/terminal'
 import { electronAppShell } from '../adapters/electron/app-shell'
+import { electronHostSpawn, extensionHostIpc } from '../adapters/electron/extension-host-port'
+import { relaunchApp } from '../adapters/electron/relaunch'
 import { electronBrowserHost } from '../adapters/electron/browser-host'
 import { createSourcePolicy } from '../adapters/electron/guest-policy'
 import { createDenyProxy } from '../adapters/electron/guest-proxy'
@@ -49,11 +53,13 @@ import {
   sharedProcessList,
   type SharedProcessList
 } from '../adapters/node-pty/process-list'
+import type { SystemProcesses } from '../ports/system-processes'
 import { unixPty } from '../adapters/node-pty/unix'
 import { jobObjectAddon, windowsPty } from '../adapters/node-pty/win32/pty'
 import { platform as systemPlatform } from '../adapters/platform'
 import { withRequiredGit } from '../adapters/platform/required-git'
 import { setupShellOn } from '../adapters/setup-shell/setup-shell'
+import { extensionToolsHost } from '../adapters/extension-tools/host'
 import { studioToolHost } from '../adapters/studio-tool/host'
 import { ripgrepTextSearch } from '../adapters/ripgrep/text-search'
 import type { AppIpcEvent } from '../ipc/sender'
@@ -64,6 +70,7 @@ import type { HostPlatform, PlatformId } from '../ports/host-platform'
 import { createWindows } from '../windows'
 import type { AppParts } from './compose'
 import { envValue, readEnv } from '../../shared/env-catalog'
+import { SAFE_MODE_SWITCH } from '../../shared/extension-api/host-process'
 
 /**
  * `platform`: das System, nach dem sich CLI, Dateien von Claude Code und PTY
@@ -71,6 +78,8 @@ import { envValue, readEnv } from '../../shared/env-catalog'
  */
 export function hostParts(host: HostPlatform = systemPlatform): AppParts {
   const platform = withRequiredGit(host)
+  // Das Hauptbündel neben `extension-host.js`: Beim Entwickeln startet Electron damit die MCP-Prozesse (P1-9).
+  const mainEntry = join(import.meta.dirname, 'index.js')
   const executable = (file?: string) => resolveCodex(platform.id, file)
   const processList = sharedProcessList(listProcesses)
   return {
@@ -93,15 +102,13 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
       }),
     watcher: fileWatcher,
     textSearch: ripgrepTextSearch,
-    inboxJournal,
-    inboxHost,
-    notifyInbox,
     appTray: trayOn(platform.id),
     gitFiles: nodeGitFiles,
     gitCli: gitCliOn(platform),
     setupShell: setupShellOn(platform),
     pty: ptyOn(platform.id, processList),
     appData: createAppData,
+    eventJournal: (folder, log) => fileEventJournal({ folder, log }),
     native: {
       inventory: nativeInventory(platform, environmentFiles),
       extensions: nativeExtensions(platform, environmentFiles),
@@ -112,6 +119,24 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     },
     workflowHttp,
     workflowCipher: electronWorkflowCipher(safeStorage, platform.id),
+    // Der Erweiterungs-Host-Prozess (erweiterungen/12): gebaut neben `index.js` (`mainInputs` in
+    // `electron.vite.config.ts`); `--safe-mode` startet ohne ihn (Q23).
+    extensionHost: {
+      ipc: extensionHostIpc(electronHostSpawn(join(import.meta.dirname, 'extension-host.js'))),
+      safeMode: process.argv.includes(SAFE_MODE_SWITCH),
+      relaunch: relaunchApp,
+      // Die Werkzeuge „extensions“ für Agenten (erweiterungen/17): Pipe, Dateien für `--mcp-config` unter den
+      // Nutzerdaten und die Vorlage aus dem Typenpaket (erweiterungen/09).
+      tools: (appFiles) =>
+        extensionToolsHost({
+          folder: appFiles.file('extension-tools'),
+          packaged: appFiles.info().packaged,
+          system: platform.id,
+          execPath: process.execPath,
+          entry: mainEntry,
+          template: appFiles.bundled('packages', 'extension-api', 'template')
+        })
+    },
     windows: (parts) =>
       createWindows(
         electronWindowHost({ host: parts.host, packaged: parts.appFiles.info().packaged, log: parts.log }),
@@ -120,8 +145,7 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     menus: electronMenuHost(platform.id),
     menu: installMenu,
     diagnostics: electronDiagnostics,
-    processMetrics: electronProcessMetrics(),
-    systemProcesses: systemProcessesOn(platform.id, processList),
+    pluginPorts: pluginPortsOn(platform.id, processList),
     // Die Quellpolicy der Gäste (S9): eigenes Schema für Projekt-HTML, abweisender Proxy (design-studio/11).
     captureStore: studioCaptures,
     // Das Studio-Werkzeug `report_result` (design-studio/24): Pipe und Dateien für `--mcp-config`.
@@ -130,7 +154,8 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
         folder: appFiles.file('studio-tool'),
         packaged: appFiles.info().packaged,
         system: platform.id,
-        execPath: process.execPath
+        execPath: process.execPath,
+        entry: mainEntry
       }),
     logged: (log) => {
       const data = claudeData(platform, log, fileWatcher)
@@ -175,7 +200,22 @@ export function ptyOn(system: PlatformId, processList: SharedProcessList): AppPa
 }
 
 /** Der Systemmonitor (systemmonitor/03) liest unter macOS und Linux dasselbe `ps` wie die Terminals, unter Windows nichts. */
-export function systemProcessesOn(system: PlatformId, processList: SharedProcessList): AppParts['systemProcesses'] {
+/**
+ * Die Ports, die nur Erweiterungen brauchen (`AppParts.pluginPorts`, erweiterungen/05). Kein Objekt im Ausdruck
+ * von `AppParts`: So bleibt ein Port stehen dürfen, dessen Erweiterung herausgenommen ist (keine Prüfung auf
+ * überzählige Felder); er bleibt im Kern wie seine Adapter.
+ */
+function pluginPortsOn(system: PlatformId, processList: SharedProcessList) {
+  return {
+    processMetrics: electronProcessMetrics(),
+    systemProcesses: systemProcessesOn(system, processList),
+    inboxJournal,
+    inboxHost,
+    systemNotice: showSystemNotice
+  }
+}
+
+export function systemProcessesOn(system: PlatformId, processList: SharedProcessList): SystemProcesses {
   return system === 'win32' ? noSystemProcesses : psSystemProcesses(processList)
 }
 

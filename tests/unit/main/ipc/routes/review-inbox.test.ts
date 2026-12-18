@@ -6,15 +6,15 @@ import { workflow } from '@src/shared/contract/workflow'
 import { messageSchema } from '@src/shared/agent-inbox/model'
 import { reviewEvent } from '@src/shared/agent-inbox/review-thread'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { uid } from '@tests/fakes/inbox-snapshot'
 import { routeHarness } from '@tests/support/route-harness'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
 import { routeInbox } from '@src/main/ipc/routes/inbox'
 import { createInboxCoordinator, createInboxThreadWriter, type InboxReadModel } from '@src/main/agent-inbox'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 
 const root = absolutePath('/main')
 const first = fakePage(1)
@@ -42,9 +42,9 @@ function setup(data = memoryAppData()) {
     gitFiles: { kind: async () => undefined, readText: async () => undefined },
     listWorktrees: async () => ({ reason: 'missing' })
   })
-  const registry = { environmentOf: ({ id }: { id: number }) => ({ path: absolutePath('/tree' + id), name: 'Demo' }) }
+  const registry = { environmentOf: ({ id }: { id: string }) => ({ path: absolutePath('/tree' + id), name: 'Demo' }) }
   const subscribe = vi.fn()
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const route = routeHarness<Page>((router) => {
     routeWorkflow(router, {
       registry,

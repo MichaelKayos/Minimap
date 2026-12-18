@@ -37,7 +37,8 @@ type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'> &
 
 export interface ClaudeTurnSettings {
   available(): Promise<boolean>
-  inboxCommand?(): Promise<string | undefined>
+  /** Das mitgelieferte Programm für verwaltete MCP-Werkzeuge eines Zugs (`managedMcp`, heute das der Inbox). */
+  managedMcpCommand?(): Promise<string | undefined>
   permissions(): Promise<object | undefined>
   savedBackgroundOptions?(attachId: string, sessionId: string, cwd: string): Promise<boolean>
 }
@@ -82,7 +83,7 @@ export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
   }
 
   return {
-    async inboxCommand() {
+    async managedMcpCommand() {
       const base = process.resourcesPath
       if (!platform.id || !base || !isAbsolute(base)) return
       const file = join(base, 'bin', platform.id === 'win32' ? 'minimap-inbox.exe' : 'minimap-inbox')

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { shell } from '@src/shared/contract/shell'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { routeShell } from '@src/main/ipc/routes/shell'
 import { createTerminals, type Terminals } from '@src/main/terminal'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { EntryKind, Resolved } from '@src/main/ports/environment-files'
 import { routeHarness } from '@tests/support/route-harness'
 import { terminalIdOf } from '@src/main/terminal/terminal-ids'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { command, environment, files } from './shell-environment'
 
@@ -46,7 +46,7 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChec
     numberShell: vi.fn(),
     renameShell: vi.fn()
   }
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const route = routeHarness<Page>((router) =>
     routeShell(router, {
       platform: { shellTerminal: () => command },
@@ -61,13 +61,13 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChec
   return { route, terminals, scopes }
 }
 
-const page = { id: 7, isDestroyed: () => false } as Page
+const page = { ...fakePage(7), isClosed: () => false } as Page
 
 it.each(['Fristablauf', 'Ende mit Code 0'])('öffnet nach %s aus einer alten Liste keine neue Shell', async (how) => {
   vi.useFakeTimers()
   const owner = fakePage(7)
   const ptys = fakePtyPort()
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     attachSession: () => ({ ...command, startMarker: null }),
     pty: ptys.port,
@@ -320,7 +320,7 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
 
   it('bündelt Anfragen derselben Shell und hält gleichnamige Shells anderer Fenster getrennt', async () => {
     const { route, terminals, checks, resolution, folder } = await waitingForFolder()
-    const other = { ...page, id: 8 }
+    const other = { ...page, id: windowConnectionId(8), pageId: 8 }
     const opening = route.call(shell.open, request, page)
     const duplicate = route.call(shell.open, request, page)
     expect(await route.call(shell.open, { shellId, size }, other)).toMatchObject({ ok: true })
@@ -420,7 +420,7 @@ it('nennt die Shells, die das Neuladen überstanden, und vergisst eine beendete 
     { shellId: '2', terminalId: terminalIdOf(9), shell: 'zsh', folder: '/u/src', ended: true }
   ])
   expect(terminals.shellsOf).toHaveBeenCalledExactlyOnceWith(page)
-  expect(await route.call(shell.kept, undefined, { id: 8, isDestroyed: () => true } as Page)).toEqual([])
+  expect(await route.call(shell.kept, undefined, { ...fakePage(8), isClosed: () => true } as Page)).toEqual([])
   route.send(shell.forget, { shellId: '2' }, page)
   // Auch eine offene: `forget` gilt, bevor das Fenster die Kennung kennt (terminal/77).
   expect(terminals.close).toHaveBeenCalledExactlyOnceWith({ kind: 'shell', shellId: '2' }, page)

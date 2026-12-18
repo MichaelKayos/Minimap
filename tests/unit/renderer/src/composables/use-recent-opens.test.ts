@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import { recentChatsFollower } from '@src/renderer/src/composables/use-inbox-frame'
 import { recentOpensFollower } from '@src/renderer/src/composables/use-recent-opens'
 import { useEnvironmentSearchSources } from '@src/renderer/src/composables/use-environment-search-sources'
 import type { SearchHit } from '@src/renderer/src/search/app-search'
@@ -56,6 +57,8 @@ describe('recentOpensFollower (suche/05, Q24)', () => {
 
   it('zählt einen Chat erst, wenn „Chat öffnen“ die Inbox zeigt (suche/03)', async () => {
     const { noted } = follow()
+    // Den Chat merkt die Inbox selbst, seit sie eine Kern-Erweiterung ist (erweiterungen/08).
+    recentChatsFollower().follow()
     const navigate = vi.spyOn(useViewStore(), 'navigate').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await useInboxChatOpenStore().openChat('c1')
     await useInboxChatOpenStore().openChat('c2', 'm1')

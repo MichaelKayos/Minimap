@@ -1,7 +1,8 @@
 import { hasDeliveryRequests } from './scan'
 import type { DeliveryRecord, DeliveryJournal } from './delivery-journal'
 import { isChainLimit } from '../../shared/agent-inbox/delivery'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import { authorized, routeRecipients, transition } from './delivery-policy'
 
 type Chat = InboxSnapshot['threads'][number]

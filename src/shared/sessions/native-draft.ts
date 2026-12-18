@@ -5,6 +5,7 @@ import { nativeMessage } from './native-provider'
 import { identifier, isUnattended, options, nativeSessionId, sequence } from './native-values'
 import { markdownPath } from '../markdown-draft'
 import { reviewReference } from '../review-notes'
+import { mailTargets } from './native-mail'
 
 // Keine Dateiinhalte oder Versandfreigaben. Die Auftragskennung schützt vor erneutem Senden.
 const reviewDraft = v.strictObject({
@@ -25,6 +26,7 @@ const savedOptions = v.pipe(
 )
 const queued = v.strictObject({ ...message, id: identifier, text: nativeMessage.prompt, options: savedOptions })
 export const savedDraft = v.strictObject({
+  mail: v.optional(v.strictObject({ targets: mailTargets, council: v.boolean(), id: v.pipe(v.string(), v.uuid()) })),
   revision: identifier,
   review: v.exactOptional(reviewDraft),
   plan: v.optional(nativePlan),

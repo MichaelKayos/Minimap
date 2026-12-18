@@ -38,7 +38,7 @@ export const useWorktreeCommitsStore = defineStore('worktree-commits', () => {
     setRead(hash, { kind: 'reading' })
     let read: CommitRead
     try {
-      const result = await api.git.worktreeCommit({ worktree, hash })
+      const result = await api.worktrees.worktreeCommit({ worktree, hash })
       read = result.ok ? { kind: 'read', commit: result } : { kind: 'failed', reason: result.reason }
     } catch (error) {
       reportError('Commit eines Worktrees lesen', error)

@@ -184,7 +184,7 @@ describe('Lesemodell aus Beispieldateien', () => {
       ...listed,
       { sessionId: stored, cwd: environment, summary: 'Inbox aus dem Inventar', lastModified: 1 }
     ])
-    const withInbox = { ...folders, inboxSessionIds: new Set([stored, running]) }
+    const withInbox = { ...folders, hiddenSessionIds: new Set([stored, running]) }
     const activity: ActivityWatch = {
       ...ended,
       inBackground: () => [[running, { cwd: environment, name: 'Inbox aus der laufenden Liste' }]],

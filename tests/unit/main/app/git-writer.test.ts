@@ -3,7 +3,7 @@ import { absolutePath } from '@src/shared/brands'
 import { createNativeFolders } from '@src/main/git/native-folders'
 import { createGitActions } from '@src/main/git/git-actions'
 import { gitWriterAuthorization } from '@src/main/ipc/routes/git-writer'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import type { Occupancy } from '@src/shared/sessions/checkout-occupancy'
@@ -44,7 +44,7 @@ function fixture() {
     visible: { pty: ptys.port, gitTerminal: async () => ({ file: 'git', name: 'git', args: [], env: {} }) },
     refresh: vi.fn()
   })
-  const caller = { page: page.id, requestId: 1, prompt: vi.fn(), output: vi.fn() }
+  const caller = { page: page.pageId, requestId: 1, prompt: vi.fn(), output: vi.fn() }
   const run = () =>
     actions.run(sub, action, {
       ...caller,

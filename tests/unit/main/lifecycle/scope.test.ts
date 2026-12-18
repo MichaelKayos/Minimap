@@ -1,17 +1,18 @@
 /**
  * Eine Suite für das Besitz-Primitiv `Scope` (architecture/99), an ihm selbst und am
- * Bereich eines Fensters (`WindowScope`): Beide folgen denselben Regeln, weil sie
+ * Bereich eines Fensters (`ConnectionScope`): Beide folgen denselben Regeln, weil sie
  * dieselbe Implementierung haben. Die Liste der App (`createLifecycle`) prüft
  * `tests/unit/main/app/lifecycle.test.ts`, auch als Elternbereich der Fenster.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { Scope } from '@src/main/lifecycle'
-import { createWindowScopes, WindowScope } from '@src/main/page/window-scope'
+import { createConnectionScopes, ConnectionScope } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
 
 type Create = (log: (operation: string, error: unknown) => void) => Pick<Scope, 'own' | 'dispose'>
 const users: [string, Create][] = [
   ['Bereich', (log) => new Scope({ error: log })],
-  ['Fensterbereich', (log) => new WindowScope(log)]
+  ['Fensterbereich', (log) => new ConnectionScope(log)]
 ]
 
 describe.each(users)('%s', (_name, create) => {
@@ -46,8 +47,8 @@ describe('Bereich eines Fensters als Kind', () => {
     const order: string[] = []
     const parent = new Scope({ error: vi.fn() })
     parent.own({ dispose: () => void order.push('pty') })
-    const { scopeOf } = createWindowScopes(vi.fn(), parent)
-    scopeOf({ id: 1, isDestroyed: () => false }).own({ dispose: () => void order.push('terminal') })
+    const { scopeOf } = createConnectionScopes(vi.fn(), parent)
+    scopeOf({ ...fakePage(1), isClosed: () => false }).own({ dispose: () => void order.push('terminal') })
 
     parent.dispose()
 
@@ -56,21 +57,21 @@ describe('Bereich eines Fensters als Kind', () => {
 
   it('ein Bereich, der vorher endete, endet nicht noch einmal; ein neuer nach dem Ende ist sofort zu Ende', () => {
     const parent = new Scope({ error: vi.fn() })
-    const { scopeOf, endScopeOf } = createWindowScopes(vi.fn(), parent)
-    const page = { id: 2, isDestroyed: () => false }
+    const { scopeOf, endScopeOf } = createConnectionScopes(vi.fn(), parent)
+    const page = { ...fakePage(2), isClosed: () => false }
     const held = scopeOf(page).own({ dispose: vi.fn() })
 
     endScopeOf(page)
     parent.dispose()
 
     expect(held.dispose).toHaveBeenCalledOnce()
-    expect(scopeOf({ id: 3, isDestroyed: () => false }).alive).toBe(false)
+    expect(scopeOf({ ...fakePage(3), isClosed: () => false }).alive).toBe(false)
   })
 })
 
 describe('Was ein Bereich hält', () => {
   it('ein Fensterbereich nimmt nur, was dispose hat; ein Bereich für mehr überspringt beim Abbau, was keins hat', () => {
-    const window = new WindowScope(vi.fn())
+    const window = new ConnectionScope(vi.fn())
     // @ts-expect-error Ein Fensterbereich hält nur Disposable (architecture/99).
     window.own({ name: 'ohne dispose' })
     const wider = new Scope<{ name: string } | { dispose(): void }>({ error: vi.fn() })

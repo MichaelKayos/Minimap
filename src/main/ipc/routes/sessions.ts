@@ -13,10 +13,10 @@ import {
 } from '../../sessions'
 import { renameSession, type RenameDependencies } from '../../rename'
 import { showSessionMenu } from '../../menu'
-import type { WindowScopes } from '../../page/window-scope'
+import type { ConnectionScopes } from '../../page/connection-scope'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { Quit, StopFromWindowDependencies } from '../../quit'
 import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -44,11 +44,11 @@ export interface SessionsDependencies {
     | 'sessionOverviews'
     | 'sessionInEnvironment'
   > &
-    Partial<Pick<Sessions, 'isInboxSession'>>
+    Partial<Pick<Sessions, 'isHiddenSession'>>
   registry: Pick<WindowRegistry, 'environmentOf'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
-  scopes: Pick<WindowScopes, 'scopeOf'>
+  scopes: Pick<ConnectionScopes, 'scopeOf'>
   terminals: Pick<Terminals, 'terminalOwner'>
   log: Pick<Logger, 'error'>
 }
@@ -64,11 +64,11 @@ async function resumeFrom(
     checkout
   }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals' | 'checkout'>,
   sessionId: SessionId,
-  asking: Page
+  asking: WindowConnection
 ): Promise<ResumeSessionResult> {
   const scope = scopes.scopeOf(asking)
   const path = registry.environmentOf(asking)?.path
-  if (list.isInboxSession && (await list.isInboxSession(sessionId)))
+  if (list.isHiddenSession && (await list.isHiddenSession(sessionId)))
     return { outcome: 'failed', failure: { kind: 'gone', message: messages().failures.resume.noHistory } }
   const owner = terminals.terminalOwner(sessionId)
   const allowedElsewhere =
@@ -76,14 +76,14 @@ async function resumeFrom(
     owner.id !== asking.id &&
     path !== undefined &&
     (await list.sessionInEnvironment(path, sessionId))
-  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== path)
+  if (!scope.alive || asking.isClosed() || registry.environmentOf(asking)?.path !== path)
     return { outcome: 'elsewhere' }
   const currentOwner = terminals.terminalOwner(sessionId)
-  if (currentOwner && !currentOwner.isDestroyed()) {
+  if (currentOwner && !currentOwner.isClosed()) {
     return { outcome: allowedElsewhere && currentOwner.id !== asking.id ? 'elsewhere' : 'resumed' }
   }
   const root = path ?? environmentPathIn(registry)(asking)
-  const current = () => scope.alive && !asking.isDestroyed() && registry.environmentOf(asking)?.path === root
+  const current = () => scope.alive && !asking.isClosed() && registry.environmentOf(asking)?.path === root
   const guarded: ResumeDependencies = checkout
     ? {
         ...dependencies,
@@ -127,7 +127,7 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
       dependencies.quit.stopAnswerReceived(requestId, confirmed, sender),
     stop: ({ sessionId, title, requestId }, sender) =>
       timeOperation('sessions:stop', async () => {
-        if (await list.isInboxSession?.(sessionId)) return { ok: true as const, stopped: false }
+        if (await list.isHiddenSession?.(sessionId)) return { ok: true as const, stopped: false }
         return dependencies.quit.stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
           reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
         )

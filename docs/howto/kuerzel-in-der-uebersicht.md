@@ -2,6 +2,8 @@
 
 Die Übersicht der Tastenkürzel (hotkeys-anzeigen) zeigt jedes Kürzel der App, gegliedert nach Bereichen: Allgemein, Suche, Gehe zu, Felder, Raster, Explorer und Session-Baum, Board, Ansicht, Terminal. Ihr Modell baut `buildKeyOverview({ host, window, m })` in `src/shared/key-overview.ts` aus zwei Quellen; der Filter ist `filterOverview` in `src/shared/key-overview-filter.ts`. Wohin ein neues Kürzel gehört, hängt davon ab, ob es ein Befehl ist.
 
+Gehört der Befehl zu einer Kern-Erweiterung, steht er mit Platz (`before`) in ihren Daten statt hier: Rezept [Neue Kern-Erweiterung](neue-kern-erweiterung.md) (erweiterungen/03).
+
 ## Befehl mit Taste: ins Register
 
 Ein Kürzel, das einen Befehl auslöst (meist mit Modifier, im ganzen Fenster oder in einer Ansicht), ist ein Eintrag im Befehls-Register: App-Menü in `src/shared/app-menu-commands.ts`, Kürzel der Oberfläche in `uiCommands` in `src/shared/commands.ts`. Wie, sagt [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md). Danach:

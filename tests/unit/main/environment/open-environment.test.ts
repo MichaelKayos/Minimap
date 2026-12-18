@@ -13,9 +13,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { Environment } from '@src/shared/environment'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { ClosePermission } from '@src/main/ports/window-registry'
-import { createFakeWindow, type FakeWindow } from '../../fake-window'
+import { asContents, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { fakeSystemHost } from '../../fake-system-host'
 
 const electron = { userData: '' }
@@ -71,7 +71,7 @@ const {
 /** Die Seite des Fensters, wie sie aus einer Anfrage kommt. */
 function pageOf(window: FakeWindow): Page {
   windows.known.push(window)
-  return window.webContents as unknown as Page
+  return asContents(window.webContents)
 }
 const recentFile = () => join(electron.userData, 'environments.json')
 const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8')).entries
@@ -98,7 +98,7 @@ beforeEach(() => {
   target = createFakeWindow()
   windows.known.push(target)
   windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({
-    page: target.webContents,
+    page: asContents(target.webContents),
     opened: true,
     environment
   }))
@@ -138,7 +138,7 @@ describe('Umgebung öffnen', () => {
     expect(origin.close).not.toHaveBeenCalled()
     expect(showNotice).toHaveBeenCalledWith(
       host.dialog,
-      origin.webContents,
+      asContents(origin.webContents),
       expect.objectContaining({ message: expect.any(String), detail: expect.any(String) })
     )
   })
@@ -166,7 +166,7 @@ describe('Umgebung öffnen', () => {
 
   it('bleibt im eigenen Fenster, wenn es schon die gewählte Umgebung zeigt', async () => {
     const path = folder('projekt')
-    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: asContents(target.webContents), opened: false })
     await openEnvironment(path, pageOf(target))
     expect(target.close).not.toHaveBeenCalled()
     expect(windows.recentShown).not.toHaveBeenCalled()
@@ -174,7 +174,7 @@ describe('Umgebung öffnen', () => {
 
   it('ist die Umgebung schon offen, kommt sie nach vorn: nichts wird neu gemerkt, das alte Fenster schließt', async () => {
     const origin = createFakeWindow()
-    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: asContents(target.webContents), opened: false })
     await openEnvironment(folder('projekt'), pageOf(origin))
     expect(() => readFileSync(recentFile())).toThrow()
     expect(origin.close).toHaveBeenCalledOnce()
@@ -193,7 +193,7 @@ describe('Umgebung öffnen', () => {
     windows.showEnvironmentWindow.mockImplementation(() => {
       const opened = !open
       open = true
-      return { page: target.webContents, opened }
+      return { page: asContents(target.webContents), opened }
     })
     await Promise.all([openEnvironment(path, null), openEnvironment(path, null)])
     expect(windows.showEnvironmentWindow).toHaveBeenCalledTimes(2)
@@ -209,7 +209,7 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(folder('projekt'), pageOf(origin))
     expect(origin.close).toHaveBeenCalledOnce()
     expect(showNotice).toHaveBeenCalledOnce()
-    expect(showNotice.mock.calls[0]![1]).toBe(target.webContents)
+    expect(showNotice.mock.calls[0]![1]).toBe(asContents(target.webContents))
   })
 })
 
@@ -260,7 +260,7 @@ describe('Rückfrage zu den Shells vor dem Wechsel (terminal/44, Entscheidung 18
     const path = folder('projekt')
     await openEnvironment(path, null)
     windows.environmentOf.mockReturnValue({ path, name: 'projekt' })
-    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: asContents(target.webContents), opened: false })
     await openEnvironment(path, pageOf(target))
     expect(mayCloseShells).not.toHaveBeenCalled()
     expect(target.close).not.toHaveBeenCalled()
@@ -425,7 +425,7 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const path = folder('offen')
     remember(path)
     const origin = createFakeWindow()
-    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: asContents(target.webContents), opened: false })
     await openRecentEnvironmentBeside(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
     expect(origin.close).not.toHaveBeenCalled()
@@ -445,7 +445,7 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(showNotice).toHaveBeenCalledWith(
       host.dialog,
-      origin.webContents,
+      asContents(origin.webContents),
       expect.objectContaining({ message: expect.any(String) })
     )
     expect(origin.close).not.toHaveBeenCalled()

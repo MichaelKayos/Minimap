@@ -4,7 +4,7 @@
  */
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type FakeWindow } from '../../fake-window'
+import { asContents, type FakeWindow } from '../../fake-window'
 import { type Windows, dialog, environment, leave, loaderFor, mayCloseShells, scopes } from './windows.testutil'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
@@ -29,7 +29,8 @@ let quitting = false
 const load = loaderFor(electron, () => quitting)
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (architecture/61). */
-const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+const windowOf = (page: { pageId: number }): FakeWindow =>
+  created().find((window) => window.webContents.id === page.pageId)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 
@@ -56,7 +57,12 @@ describe('Rückfrage beim Schließen', () => {
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents, dialog, scopes.scopeOf, expect.any(Symbol))
+    expect(leave.askToLeave).toHaveBeenCalledWith(
+      asContents(window.webContents),
+      dialog,
+      scopes.scopeOf,
+      expect.any(Symbol)
+    )
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
     // Das erneute close geht ohne Rückfrage durch.
     expect(leave.askToLeave).toHaveBeenCalledOnce()
@@ -105,8 +111,8 @@ describe('Rückfrage beim Schließen', () => {
     const window = openWindow(environment)
     window.emit('close', closeEvent())
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
-    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents)
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents))
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
   })
 
   it('lässt das Fenster offen, wenn die Rückfrage nach den Shells abgelehnt wird, und fragt danach wieder', async () => {
@@ -153,7 +159,7 @@ describe('Rückfrage beim Schließen', () => {
     window.close.mockImplementationOnce(() => void window.emit('close', event))
     windows.registry.closePage(window.webContents.id)
     expect(event.preventDefault).toHaveBeenCalled()
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
     await Promise.resolve()
     await Promise.resolve()
     expect(window.close).toHaveBeenCalledOnce()
@@ -168,7 +174,7 @@ describe('Rückfrage beim Schließen', () => {
     windows.registry.closePage(window.webContents.id, { stop })
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(2))
     expect(stop).toHaveBeenCalledOnce()
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
     expect(leave.askToLeave).toHaveBeenCalledOnce()
     expect(mayCloseShells).not.toHaveBeenCalled()
   })
@@ -188,7 +194,7 @@ describe('Rückfrage beim Schließen', () => {
     expect(leave.closed).not.toHaveBeenCalled()
     expect(window.close).toHaveBeenCalledOnce()
     window.emit('close', closeEvent())
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
   })
 
   it('verwirft die Zustimmung bei einer offenen Frage und fragt beim nächsten Schließen nach Shells', async () => {
@@ -204,7 +210,7 @@ describe('Rückfrage beim Schließen', () => {
     await Promise.resolve()
     await Promise.resolve()
     window.emit('close', closeEvent())
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
   })
 
   it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {
@@ -224,7 +230,7 @@ describe('Rückfrage beim Schließen', () => {
     window.emit('close', event)
     expect(leave.closed).not.toHaveBeenCalled()
     window.emit('closed')
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(leave.askToLeave).not.toHaveBeenCalled()
     expect(mayCloseShells).not.toHaveBeenCalled()

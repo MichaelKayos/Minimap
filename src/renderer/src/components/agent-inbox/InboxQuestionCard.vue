@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { personalApproval, forwardTargets, type QuestionAction } from '../../../../shared/agent-inbox/questions'
 import { referenceKey, type InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'

@@ -5,7 +5,7 @@ name: Electron E2E
 # prüft darum auf jedem System dasselbe. Was ein System eigen hat, prüft der Job „Plattform“ in checks.yml.
 # Hier laufen:
 # - nachts auf main alle drei Systeme, die README-Screenshots unter macOS und der Rauchtest im Browser unter macOS
-#   (`test:web`, Chromium und WebKit; Schrift und Layout sind Sache des Systems, testing/66);
+#   (`test:web`, Chromium und WebKit; Schrift und Layout sind Sache des Systems, testarchitektur/23);
 # - von Hand Linux, mit `systeme: alle` auch macOS, Windows und der Rauchtest;
 # - bei einem bereiten Pull Request mit dem Label `alle-systeme` macOS, Windows und der Rauchtest. Ohne das Label
 #   startet ein Pull Request hier keinen Job.
@@ -95,7 +95,7 @@ jobs:
       package-timeout: 35
       screenshots: ${{ github.event_name == 'schedule' }}
 
-  # Rauchtest im Browser gegen `dev:web` (tests/web/): unter Linux brach eine Leiste bei 200 % um (testing/66), darum
+  # Rauchtest im Browser gegen `dev:web` (tests/web/): unter Linux brach eine Leiste bei 200 % um (testarchitektur/23), darum
   # unter macOS. 170 Fälle mit einem Worker brauchen gut 10 Minuten; im Pull Request nur mit dem Label.
   browser:
     name: Rauchtest im Browser (macOS)

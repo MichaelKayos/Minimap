@@ -9,9 +9,9 @@ import { stopRunning, type StopDependencies } from '@src/main/quit/stop'
 import { createStopFromWindow } from '@src/main/quit/stop-from-window'
 import { toChoices } from '@src/main/sessions/new-session-choices'
 import { createTerminals } from '@src/main/terminal/terminals'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakePtyPort } from '@tests/fakes/pty'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies as baseDeps, folder, pageId } from './new-session-fakes'
 
@@ -46,7 +46,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
   })
 
   it('startet eine direkte Session über directTerminal, meldet Phasen und reserviert den Befehl', async () => {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const pty = fakePtyPort()
     const localTerminals = createTerminals({
       attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
@@ -114,7 +114,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
   })
 
   it('setzt eine beendete direkte Session über directTerminal.resumeCommand fort und weist fremde laufende ab', async () => {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const pty = fakePtyPort()
     const localTerminals = createTerminals({
       attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
@@ -216,7 +216,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
     const cliStop = vi.fn()
     const closeTerminal = vi.fn(async () => undefined)
     const askStop = vi.fn(async () => true)
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const page = fakePage(pageId())
     const stopFromWindow = createStopFromWindow({ askStop })
     const result = await stopFromWindow(
@@ -252,7 +252,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
   })
 
   it('merkt bekannte IDs vor dem direkten Start und reicht discoverSessionId am DirectCommand weiter', async () => {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const pty = fakePtyPort()
     const localTerminals = createTerminals({
       attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),

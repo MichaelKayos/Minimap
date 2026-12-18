@@ -17,8 +17,6 @@ import { createToolGateway, type ToolGrant } from '@src/main/studio/tool-gateway
 import type { StudioPipeListener } from '@src/main/ports/studio-tool'
 import { sid } from '../../../fakes/session-id'
 
-vi.mock('@src/main/adapters/studio-tool/server?modulePath', () => ({ default: 'server.js' }))
-
 const platform = pathPlatformFor(process.platform)
 const session = sid('11111111-1111-4111-8111-111111111111')
 const task = 'ho-01m9j8wh4r6m9wcn36'
@@ -70,7 +68,8 @@ beforeEach(async () => {
     folder: absolutePath(join(folder, 'configs')),
     packaged: false,
     system: process.platform,
-    execPath: process.execPath
+    execPath: process.execPath,
+    entry: 'index.js'
   })
   const listening = await host.listen(() => gateway.connect())
   if ('reason' in listening) throw new Error('Pipe geht nicht auf')

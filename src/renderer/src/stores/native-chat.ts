@@ -43,6 +43,7 @@ export const useNativeChatStore = defineStore('native-chat', () => {
     drafts.delete(id)
   }
   return {
+    mailCommand: api.native.mailCommand,
     verifyPreview: api.native.verifyPreview,
     saveHistory: api.native.saveHistory,
     saveDraft,

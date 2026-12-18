@@ -38,7 +38,7 @@ describe('ribbonGroups: die Knöpfe des Ribbons (app-rahmen/65, infrastructure/2
       badges: { inbox: 12 }
     })
     const inbox = areas.find(({ id }) => id === 'ribbon-inbox')!
-    expect(inbox.label).toBe(texts.areaLabel(texts.areas.inbox, '3 offen'))
+    expect(inbox.label).toBe(texts.areaLabel(de.inbox.title, '3 offen'))
     expect(inbox.badge).toBe('9+')
   })
 

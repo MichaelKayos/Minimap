@@ -55,4 +55,4 @@ export function fakeStudioToolHost(server: StudioServerCommand | undefined = fak
   }
 }
 
-const fakeServer: StudioServerCommand = { command: 'minimap', args: ['server.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }
+const fakeServer: StudioServerCommand = { command: 'minimap', args: ['--minimap-mcp-server=studio'], env: {} }

@@ -16,7 +16,6 @@ import {
   shellMenuCommands,
   treeHeadingCommands,
   uiCommands,
-  worktreeMenuCommands,
   type Group,
   type Handlers,
   type SessionMenuState,
@@ -24,6 +23,7 @@ import {
 } from '@src/shared/commands'
 import { acceleratorOf, ariaKeys, matchesKeys, keyLabel, type KeyPress } from '@src/shared/command-keys'
 import { entryMenuCommands } from '@src/shared/entry-menu-commands'
+import { worktreeMenuCommands } from '@src/shared/worktree-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 
 const de = messagesFor('de')

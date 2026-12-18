@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import type { InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { invalidProfileName, modelChoice, profileProblem, repairableProfile } from '../../agent-inbox/profiles'
 import { useMessages } from '../../composables/use-i18n'
 

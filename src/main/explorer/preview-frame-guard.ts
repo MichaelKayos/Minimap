@@ -15,8 +15,8 @@ import { LINKS_PER_WINDOW } from '../windows'
 import { LINK_GUARD_SCRIPT } from './preview-frame-links'
 import type { PreviewTickets } from './preview-tickets'
 
-/** Eine Seite, deren Rahmen der Wächter bewacht. `WebContents` erfüllt das ohne Hülle. */
-export type FramedPage = Pick<CreatedPage, 'id' | 'isDestroyed' | 'send' | 'on'>
+/** Eine Seite, deren Rahmen der Wächter bewacht, als Verbindung ihres Fensters (architecture/112). */
+export type FramedPage = Pick<CreatedPage, 'id' | 'kind' | 'pageId' | 'isClosed' | 'send' | 'on'>
 
 /** Die Hülle der App, soweit der Wächter sie braucht: `on` gibt den Abbau des Zuhörers zurück. */
 interface FramedApp extends Pick<AppShell, 'frameOf'> {

@@ -172,6 +172,7 @@ export function createNativeSessions(
     entry.draft = input.draft
     const result = save()
     if ('reason' in result) entry.draft = previous
+    else if (previous?.items.length || previous?.plan || previous?.review) overview.changed(root)
     return result
   }
 
@@ -272,6 +273,7 @@ export function createNativeSessions(
       {
         kind: 'native',
         environment: root,
+        ...(provider.supportsMail?.(id) && { mailTools: true as const }),
         cwd,
         folder,
         conversation,
@@ -378,6 +380,7 @@ export function createNativeSessions(
     canProbe: (root: AbsolutePath, id: NativeSnapshot['providerId']) => !!providerFor(id) && accessFor(id)(root, root),
     overview,
     providerFor,
+    mailProviders: Array.from(providers.values()),
     permittedOptions,
     claudeIds,
     list,

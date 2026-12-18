@@ -51,7 +51,6 @@ export const keyOverview: KeyOverviewMessages = {
     markdown: 'Markdown preview',
     selection: 'selection in a document',
     studio: 'Studio',
-    inbox: 'Inbox',
     nativeSession: 'native session'
   },
   keys: {

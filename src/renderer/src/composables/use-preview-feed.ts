@@ -13,7 +13,7 @@ export interface PreviewFeedServices {
   /** Speichern, Rückfrage, „Automatisch speichern“ und die Wächter der Felder (`useEditingStore`). */
   edits: Pick<
     ReturnType<typeof useEditingStore>,
-    'savePreview' | 'askOverwrite' | 'autoSave' | 'take' | 'register' | 'unregister'
+    'savePreview' | 'askOverwrite' | 'autoSave' | 'register' | 'unregister'
   >
   /** Der Slot der Vorschau im Feld; `release` sagt, ob er noch diesem Wächter gehörte (`pane-slots.ts`). */
   slots: { claim: (pane: PaneId, owner: object) => void; release: (pane: PaneId, owner: object) => boolean }
@@ -61,8 +61,7 @@ function keepCaret(area: () => HTMLTextAreaElement | null | undefined, focused: 
  * Die Datei einer Vorschau und ihr Stand (infrastructure/24): Der Hauptprozess meldet jeden neuen Stand
  * (`received`), der Editor (`createEditorSession`) entscheidet, was er übernimmt. Die erste
  * Fassung einer Markdown-Datei bleibt für den Vergleich (`firstVersion`). Lädt der Editor nach,
- * rückt die Schreibmarke so wenig wie möglich. Rückte das Feld an einen anderen Platz, gelten
- * seine Änderungen weiter. `start` meldet die Vorschau an, `stop` vor der nächsten Vorschau ab,
+ * rückt die Schreibmarke so wenig wie möglich. `start` meldet die Vorschau an, `stop` vor der nächsten Vorschau ab,
  * sonst beendete diese deren Beobachtung.
  */
 export function usePreviewFeed(inputs: PreviewFeedInputs, services: PreviewFeedServices) {
@@ -98,9 +97,6 @@ export function usePreviewFeed(inputs: PreviewFeedInputs, services: PreviewFeedS
     services.clearFailure()
     restoreCaret()
   }
-
-  const held = edits.take(inputs.path)
-  if (held) model.restore(held)
 
   function start(): void {
     edits.register(inputs.pane, guard)

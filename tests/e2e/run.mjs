@@ -130,7 +130,7 @@ process.env.MINIMAP_LANGUAGE = 'de'
  * Unter Linux läuft jede Stufe auf einer eigenen, virtuellen Anzeige (`xvfb-run`), wenn es
  * installiert ist: Auf dem echten Bildschirm bekommt ein offenes Fenster keine Bilder mehr,
  * sobald der Bildschirm ausgeht oder gesperrt wird, und die Fälle laufen in Zeitüberschreitungen
- * (testing/20). `MINIMAP_E2E_DISPLAY=host` nimmt den echten Bildschirm, etwa zum Zusehen.
+ * (testarchitektur/18). `MINIMAP_E2E_DISPLAY=host` nimmt den echten Bildschirm, etwa zum Zusehen.
  */
 async function virtualDisplay() {
   if (process.platform !== 'linux' || process.env.MINIMAP_E2E_DISPLAY === 'host') return undefined

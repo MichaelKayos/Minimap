@@ -5,7 +5,7 @@ import type { TerminalId } from '@src/shared/brands'
 import { OUTPUT_FLOW } from '@src/shared/terminal/output-flow'
 import { fakePtyPort, type FakePty } from '@tests/fakes/pty'
 import { aid, sid } from '@tests/fakes/session-id'
-import type { FakePage } from '@tests/fakes/page'
+import type { FakePage } from '@tests/fakes/connection'
 import { disposeTerminals, log, platform, terminalsFor, window, type Current } from './terminals.testutil'
 
 const CHUNK = 10_000

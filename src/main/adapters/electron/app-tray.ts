@@ -6,7 +6,7 @@
  */
 import { dialog, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
 import { messages } from '../../../shared/i18n/current'
-import type { AppTray, AppTrayActions, AppTraySymbol, AppTrayState } from '../../ports/app-tray'
+import type { AppTray, AppTrayActions, AppTraySection, AppTraySymbol, AppTrayState } from '../../ports/app-tray'
 import type { PlatformId } from '../../ports/host-platform'
 
 /**
@@ -30,34 +30,30 @@ function symbol(system: PlatformId) {
   return image
 }
 
-async function confirmStop(actions: AppTrayActions) {
-  const t = messages().inboxBackground
+async function confirmAction(action: NonNullable<AppTraySection['action']>) {
   const answer = await dialog.showMessageBox({
     type: 'warning',
-    message: t.confirm,
-    buttons: [t.cancel, t.emergency],
+    message: action.confirm.message,
+    buttons: [action.confirm.cancel, action.confirm.confirm],
     defaultId: 0,
     cancelId: 0
   })
-  if (answer.response === 1 && !(await actions.emergency())) dialog.showErrorBox(t.emergency, t.failure)
+  if (answer.response === 1 && !(await action.run())) dialog.showErrorBox(action.failure.title, action.failure.message)
 }
 
-/** Die Einträge der Inbox im Hintergrund, wie bisher: Status und Notstopp mit Rückfrage. */
-function inboxItems({ inbox }: AppTrayState, actions: AppTrayActions): MenuItemConstructorOptions[] {
-  if (!inbox) return []
-  const t = messages().inboxBackground
+/** Der Abschnitt einer Erweiterung (erweiterungen/05; die Inbox im Hintergrund): Zustand und Eintrag mit Rückfrage. */
+function sectionItems({ status, action }: AppTraySection): MenuItemConstructorOptions[] {
+  const fail = () => action && dialog.showErrorBox(action.failure.title, action.failure.message)
   return [
-    { label: t.status(inbox.roots, inbox.running, inbox.paused), enabled: false },
-    {
-      label: t.stop,
-      click: () => void confirmStop(actions).catch(() => dialog.showErrorBox(t.emergency, t.failure))
-    },
+    { label: status, enabled: false },
+    ...(action ? [{ label: action.label, click: () => void confirmAction(action).catch(fail) }] : []),
     { type: 'separator' }
   ]
 }
 
 /**
- * Das Menü nach ADR 0025: je offenem Ordner „Zeigen“, der Autopilot als Wort, die Inbox, „Beenden“.
+ * Das Menü nach ADR 0025: je offenem Ordner „Zeigen“, der Autopilot als Wort, die Abschnitte der Erweiterungen
+ * (die Inbox), „Beenden“.
  * Ohne Ordner „Minimap öffnen“ (zeigt das zuletzt benutzte Fenster): Unter Linux kommt der
  * Linksklick nicht überall an, ein verborgenes Fenster bliebe sonst unerreichbar (app-rahmen/79).
  */
@@ -69,7 +65,7 @@ function items(state: AppTrayState, actions: AppTrayActions): MenuItemConstructo
     { type: 'separator' },
     { label: t.autopilot(messages().autopilot[state.autopilot]), enabled: false },
     { type: 'separator' },
-    ...inboxItems(state, actions),
+    ...state.sections.flatMap(sectionItems),
     { label: t.quit, click: actions.quit }
   ]
 }

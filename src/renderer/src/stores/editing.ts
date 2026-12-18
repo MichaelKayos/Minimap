@@ -5,7 +5,7 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import type { EditGuard, HeldDraft, LeaveDecision } from '../explorer/edit-guard'
+import type { EditGuard, LeaveDecision } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 import { useSettingsStore } from './settings'
 
@@ -49,7 +49,6 @@ export const useEditingStore = defineStore('editing', () => {
   const guards = shallowReactive(new Map<PaneId, EditGuard>())
   /** Die Rückfrage, die gerade zu sehen ist. */
   const asking = shallowRef<Ask>()
-  const held = new Map<string, HeldDraft>()
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
   /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
@@ -76,13 +75,6 @@ export const useEditingStore = defineStore('editing', () => {
   /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen im Feld steht. */
   function unregister(pane: PaneId, guard: EditGuard): void {
     if (guards.get(pane) === guard) guards.delete(pane)
-  }
-
-  /** Die Änderungen, die für die Datei warten. */
-  function take(path: string): HeldDraft | undefined {
-    const draft = held.get(path)
-    held.delete(path)
-    return draft
   }
 
   /** Eine Rückfrage nach der anderen: Zwei Dialoge zugleich gäbe es nicht. */
@@ -251,8 +243,6 @@ export const useEditingStore = defineStore('editing', () => {
   /** Auch ungesicherte Änderungen zwischen Tastendruck und nächster Entwurfssicherung beachten. */
   function matchesReviewSource(path: string, source: string) {
     const text = toLf(source)
-    const previous = held.get(path)
-    if (previous && toLf(previous.draft) !== text) return false
     for (const guard of guards.values()) {
       if (guard.path !== path) continue
       const state = guard.snapshot()
@@ -272,18 +262,12 @@ export const useEditingStore = defineStore('editing', () => {
     return notes.every(({ id, version }) => revisions.get(id) === version)
   }
 
-  /** Speichert eine Canvas; Argumente und Antwort gehen unverändert durch. */
-  function saveCanvas(request: Parameters<typeof api.canvas.save>[0]): ReturnType<typeof api.canvas.save> {
-    return api.canvas.save(request)
-  }
-
   return {
     autoSave,
     addLeaveCheck,
     asking,
     register,
     unregister,
-    take,
     ask,
     askUnsaved,
     askOverwrite,
@@ -300,7 +284,6 @@ export const useEditingStore = defineStore('editing', () => {
     matchesReviewSource,
     saveReviewNote,
     reviewRevision,
-    saveCanvas,
     follow
   }
 })

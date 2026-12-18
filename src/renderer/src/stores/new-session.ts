@@ -9,7 +9,13 @@ import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
 import * as steps from '../sessions/start-steps'
-import { terminalRequest, type LaunchRequest, type DialogPreset, type SessionLink } from '../sessions/dialog-preset'
+import {
+  templatePreset,
+  terminalRequest,
+  type LaunchRequest,
+  type DialogPreset,
+  type SessionLink
+} from '../sessions/dialog-preset'
 import { failedStart, progressUpdate } from './new-session-outcome'
 import { createStartFollowUps } from './new-session-follow-ups'
 import { useWorkflowStateStore } from './workflow-state'
@@ -471,6 +477,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
       'new-session': () => void quickStart(true),
       'new-session-dialog': () => openDialog()
     }),
+    // Eine Erweiterung startet eine Session über den Ablauf „Neue Session“ (API v1, erweiterungen/09): nur der Dialog.
+    api.extensionApi.onStartAsked(({ template }) =>
+      openDialog({ name: template.name, prompt: template.prompt, ...templatePreset(template) })
+    ),
     api.sessions.onProgress((progress) => {
       const next = progressUpdate(terminals.newSession, progress, performance.now())
       if (next) terminals.newSession = next

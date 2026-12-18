@@ -18,7 +18,8 @@
       "@src/*": ["./src/*"],
       "@tests/*": ["./tests/*"],
       "@fixtures/*": ["./fixtures/*"],
-      "@clickdummy/*": ["./scripts/clickdummy/*"]
+      "@clickdummy/*": ["./scripts/clickdummy/*"],
+      "@minimap/extension-api": ["./packages/extension-api/index.d.ts"]
     }
   }
 }

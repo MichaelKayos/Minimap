@@ -47,7 +47,7 @@ const fakePrint: NonNullable<ClaudeProcess['printClaude']> = (args, options, std
   )
 
 const policy = {
-  inboxCommand: async () => join(process.cwd(), 'bin', windows ? 'minimap-inbox.exe' : 'minimap-inbox'),
+  managedMcpCommand: async () => join(process.cwd(), 'bin', windows ? 'minimap-inbox.exe' : 'minimap-inbox'),
   available: async () => true,
   permissions: async () => ({ allow: ['Read'], deny: ['Bash'] })
 }
@@ -128,7 +128,7 @@ describe('Claude-Turn mit Ersatz-CLI', () => {
 
   it('startet im Entwicklungsbetrieb ohne lokales Serverprogramm keinen verwalteten Turn', async () => {
     const print = vi.fn(fakePrint)
-    const adapter = claudeTurns(print, { ...policy, inboxCommand: async () => undefined })
+    const adapter = claudeTurns(print, { ...policy, managedMcpCommand: async () => undefined })
     const managedMcp = { handle: 'a'.repeat(64) }
     expect(await events({ managedMcp }, undefined, adapter)).toEqual([{ kind: 'failure', reason: 'invalid-input' }])
     expect(print).not.toHaveBeenCalled()

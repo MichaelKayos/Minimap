@@ -3,18 +3,23 @@ import type { DevScript, PreviewRequest, PreviewState } from '../../shared/sessi
 import { devOriginOf } from '../../shared/browser-policy'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeFolders } from '../ports/native-folders'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { Disposable } from '../ports/disposable'
-import type { WindowScope } from '../page/window-scope'
+import type { ConnectionScope } from '../page/connection-scope'
 import { previewAgent } from './preview-agent'
 import { previewGuests, type GuestParts } from './preview-guests'
 import { devServer, devScripts, type DevHost } from './dev-server'
 
 type Parts = GuestParts & DevHost & { folders: NativeFolders }
 type Owner = { environment: AbsolutePath; cwd: AbsolutePath; folder?: string | undefined }
-type Binding = Owner & { sessionId: SessionId; scope: WindowScope; page: Page; allowed: (write: boolean) => boolean }
+type Binding = Owner & {
+  sessionId: SessionId
+  scope: ConnectionScope
+  page: WindowConnection
+  allowed: (write: boolean) => boolean
+}
 type Runtime = ReturnType<typeof devServer>
-type Server = { scope: WindowScope; runtime: Runtime; allowed: () => boolean; stop: () => void }
+type Server = { scope: ConnectionScope; runtime: Runtime; allowed: () => boolean; stop: () => void }
 type Output = Pick<PreviewState, 'server' | 'output'>
 const denied = { reason: 'permission-required' } as const
 const missing = { reason: 'missing' } as const
@@ -27,7 +32,7 @@ function processes(parts: Parts) {
   const servers = new Map<SessionId, Server>()
   // Nach Ablauf behält nur dieses Fenster die letzten Ausgaben. Es blockiert
   // weder die Session noch einen Start in einem anderen Fenster.
-  const logs = new WeakMap<WindowScope, Map<SessionId, Output>>()
+  const logs = new WeakMap<ConnectionScope, Map<SessionId, Output>>()
   function remember({ scope, sessionId }: Binding, runtime: Runtime) {
     if (!scope.alive) return
     const past = logs.get(scope) ?? new Map<SessionId, Output>()
@@ -111,7 +116,7 @@ export function createChatPreview(parts: Parts, shared?: ReturnType<typeof previ
   const guests = shared ?? previewGuests(parts)
   const agent = previewAgent(guests)
   const servers = processes(parts)
-  const pending = new Map<WindowScope, Binding>()
+  const pending = new Map<ConnectionScope, Binding>()
   let disposed = false
   function read(
     binding: Binding,
@@ -198,7 +203,7 @@ export function createChatPreview(parts: Parts, shared?: ReturnType<typeof previ
     }
   }
   async function request(
-    page: Page,
+    page: WindowConnection,
     owner: Owner,
     { sessionId, action }: PreviewRequest,
     allowed: (write: boolean) => boolean

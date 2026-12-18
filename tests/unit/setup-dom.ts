@@ -20,7 +20,7 @@ const [{ FakeSearchWorker }, { setLanguage }, { useFakeApi }, { createFakeApi },
     import('../../src/renderer/src/composables/use-i18n'),
     import('./api-module'),
     import('./fake-api'),
-    import('./mount'),
+    import('./mounted'),
     import('@vue/test-utils')
   ])
 

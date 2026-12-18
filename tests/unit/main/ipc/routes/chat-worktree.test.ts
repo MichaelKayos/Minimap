@@ -1,12 +1,13 @@
 import { it, expect, vi } from 'vitest'
 import { newSession, type ChatWorktreeRequest } from '@src/shared/contract/new-session'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeNewSession, type NewSessionRouteDependencies } from '@src/main/ipc/routes/new-session'
 import { routeHarness } from '@tests/support/route-harness'
 import { dependencies, folder, pageId, releaseNewSessionsOf } from '@tests/unit/main/sessions/new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 function setup() {
-  const sender = { id: pageId(), isDestroyed: () => false } as Page
+  const sender = { ...fakePage(pageId()), isClosed: () => false } as Page
   const cli = vi.fn()
   const parts = dependencies(cli)
   const expected = { path: folder + '/tree', branch: 'minimap/session-a' }

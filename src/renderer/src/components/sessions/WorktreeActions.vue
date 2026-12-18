@@ -8,7 +8,8 @@
  * Werkzeuge (31).
  */
 import { computed } from 'vue'
-import { execute, type MenuEntry, type WorktreeMenuCommandId } from '../../../../shared/commands'
+import { execute, type MenuEntry } from '../../../../shared/commands'
+import type { WorktreeMenuCommandId } from '../../../../shared/worktree-menu-commands'
 import type { WorktreeView } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorktreeActions } from '../../composables/use-worktree-actions'

@@ -89,7 +89,7 @@ function reporting(fallowArgs) {
   if (status === 1) {
     // fallow schreibt am Ende „Failed: …“; der Schritt gilt trotzdem als bestanden.
     // Auf stderr, damit umgeleitete Ausgabe (etwa --format markdown > datei) sauber bleibt.
-    console.error('\nfallow läuft hier nur berichtend (quality/13): Befunde lassen den Lauf nicht scheitern.')
+    console.error('\nfallow läuft hier nur berichtend (testarchitektur/56): Befunde lassen den Lauf nicht scheitern.')
     return 0
   }
   return status

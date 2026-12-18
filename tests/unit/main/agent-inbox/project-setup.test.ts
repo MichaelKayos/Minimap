@@ -6,7 +6,8 @@ import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { createAppData } from '@src/main/adapters/app-data'
 import { projectSetup } from '@src/main/agent-inbox/project-setup'
-import { readMessage, readProfile, readThread } from '@src/main/agent-inbox/markdown'
+import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 import type { InboxSetupCommand } from '@src/shared/agent-inbox/project-setup'
 
 describe('Optionale Inbox-Einrichtung', { timeout: 30000 }, () => {

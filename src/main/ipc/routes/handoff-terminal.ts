@@ -1,4 +1,4 @@
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import { startNewSession, type LaunchHandoff } from '../../sessions'
 import { targets } from '../../../shared/provider-settings'
 import { terminalPrompt } from '../../../shared/sessions/native-handoff'
@@ -6,11 +6,11 @@ import { sessionIdFrom } from '../../../shared/brands'
 import type { NewSessionDependencies } from '../../sessions'
 import type { ShellDependencies } from './shell'
 import { startDirect } from './start-direct'
-export type LaunchTransfer = (page: Page) => LaunchHandoff
+export type LaunchTransfer = (page: WindowConnection) => LaunchHandoff
 
 async function directTransfer(
   shell: ShellDependencies,
-  page: Page,
+  page: WindowConnection,
   prompt: string,
   handoff: NonNullable<Parameters<typeof startDirect>[3]>
 ): ReturnType<LaunchHandoff> {

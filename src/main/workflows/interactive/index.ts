@@ -6,7 +6,7 @@ import { readDecision, readDecisionId } from '../../../shared/workflows/decision
 import { confirmedPrompt } from '../../../shared/workflows/settings'
 import { taskEffect, permitsSessionReuse, type TaskEffect } from '../../../shared/workflows/effects'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WorkflowExecution, WorkflowExecutor, WorkflowOutcome } from '../executor'
 
 const options = v.object({
@@ -18,7 +18,7 @@ export interface PromptRequest extends v.InferOutput<typeof options> {
   takeWriter?: WorkflowExecution['takeWriter']
   environment: AbsolutePath
   cwd?: AbsolutePath | undefined
-  page: Page
+  page: WindowConnection
   prompt: string
   target: string
   readOnly: boolean

@@ -7,9 +7,13 @@ import { mount, type ComponentMountingOptions, type VueWrapper } from '@vue/test
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { Component } from 'vue'
 import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
+import { providePluginSlots } from '../../src/renderer/src/plugins'
 import type { Language } from '../../src/shared/i18n'
 import { useFakeApi } from './api-module'
 import { createFakeApi, type FakeApi, type FakeApiOverrides } from './fake-api'
+import { mounted } from './mounted'
+
+export { forgetApp, unmountLeftovers } from './mounted'
 
 export interface MountOptions<C extends Component> {
   props?: ComponentMountingOptions<C>['props']
@@ -34,13 +38,13 @@ function isFakeApi(value: MountOptions<Component>['api']): value is FakeApi {
   return value !== undefined && typeof (value as Partial<FakeApi>).emit === 'function'
 }
 
-const leftovers = Symbol.for('minimap.tests.mounted')
-
 export function mountWithApp<C extends Component>(component: C, options: MountOptions<C> = {}): Mounted<C> {
   const api = useFakeApi(isFakeApi(options.api) ? options.api : createFakeApi(options.api))
   const pinia = options.pinia ?? createPinia()
   setActivePinia(pinia)
   setLanguage(options.language ?? 'de')
+  // Die Beiträge der Erweiterungen wie im Setup der Umgebung (`EnvironmentView`, erweiterungen/05, 08).
+  providePluginSlots()
   const wrapper = mount(
     component as Component,
     {
@@ -55,28 +59,4 @@ export function mountWithApp<C extends Component>(component: C, options: MountOp
   )
   mounted.push(wrapper)
   return { wrapper: wrapper as Mounted<C>['wrapper'], api, pinia }
-}
-
-// Auf `globalThis`, nicht im Modul: Eine Datei mit `vi.mock` bekommt frische Module (`mocks-modules.ts`) und damit ein
-// neues Exemplar dieser Datei; ihr Aufräumen muss auch finden, was das alte Exemplar eingehängt hat.
-const mounted: VueWrapper[] = ((globalThis as Record<symbol, VueWrapper[] | undefined>)[leftovers] ??= [])
-
-/**
- * Hängt nach einer Testdatei aus, was ihre Tests eingehängt gelassen haben (`setup-dom.ts`): Im Projekt `dom` teilen
- * sich die Dateien eines Workers das Fenster, und eine noch eingehängte Komponente hörte dort weiter auf Tasten.
- */
-export function unmountLeftovers(): void {
-  for (const wrapper of mounted.splice(0)) {
-    if (!(wrapper.vm.$ as { isUnmounted: boolean }).isUnmounted) wrapper.unmount()
-  }
-}
-
-/**
- * Vor und nach jeder Testdatei (`setup-dom.ts`): hängt Gebliebenes aus und vergisst die aktive Pinia. Ohne Isolation
- * teilen sich die Dateien eines Workers beides; ein Fall, dessen Frist abgelaufen ist, läuft weiter und kann noch nach
- * dem Aufräumen seiner Datei einhängen oder eine Pinia setzen (infrastructure/27). Sonst erbte das die nächste Datei.
- */
-export function forgetApp(): void {
-  unmountLeftovers()
-  setActivePinia(undefined)
 }

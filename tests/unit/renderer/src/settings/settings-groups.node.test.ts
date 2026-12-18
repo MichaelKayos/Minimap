@@ -8,8 +8,9 @@ import {
 } from '@src/renderer/src/settings/settings-groups'
 
 describe('Gruppen der Seite Einstellungen (app-rahmen/75)', () => {
-  it('stehen in der Reihenfolge Allgemein, Dokumente, Anbieter, Dieser Ordner, je mit fester ID', () => {
-    expect(SETTINGS_GROUPS).toEqual(['general', 'documents', 'providers', 'folder'])
+  it('stehen in der Reihenfolge Allgemein, Dokumente, Anbieter, Dieser Ordner, Erweiterungen, je mit fester ID', () => {
+    // Die Erweiterungen am Ende (erweiterungen/07, Abnahme 06).
+    expect(SETTINGS_GROUPS).toEqual(['general', 'documents', 'providers', 'folder', 'extensions'])
     expect(settingsGroupId('documents')).toBe('settings-documents')
     expect(isSettingsGroup('folder')).toBe(true)
     expect(isSettingsGroup('sidebarTabs')).toBe(false)
@@ -43,12 +44,19 @@ describe('Gruppen der Seite Einstellungen (app-rahmen/75)', () => {
   })
 
   it('die Gliederung hat je Gruppe eine Zeile, die sichtbare ist markiert', () => {
-    const names = { general: 'Allgemein', documents: 'Dokumente', providers: 'Anbieter', folder: 'Dieser Ordner' }
+    const names = {
+      general: 'Allgemein',
+      documents: 'Dokumente',
+      providers: 'Anbieter',
+      folder: 'Dieser Ordner',
+      extensions: 'Erweiterungen'
+    }
     expect(outlineRows(names, 'documents')).toEqual([
       { key: 'general', title: 'Allgemein', current: false },
       { key: 'documents', title: 'Dokumente', current: true },
       { key: 'providers', title: 'Anbieter', current: false },
-      { key: 'folder', title: 'Dieser Ordner', current: false }
+      { key: 'folder', title: 'Dieser Ordner', current: false },
+      { key: 'extensions', title: 'Erweiterungen', current: false }
     ])
   })
 })

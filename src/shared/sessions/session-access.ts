@@ -33,7 +33,7 @@ import type {
   Resume,
   SessionAccess
 } from './session-access-model'
-import type { SessionId } from '../brands'
+import type { ConnectionId, SessionId } from '../brands'
 
 import { beginTyping, endTyping } from './session-typing'
 import { cancelResume, resumeBegin } from './session-resume-access'
@@ -391,7 +391,7 @@ function stopDone(state: SessionAccess, { sessionId, stopped }: Of<'stop-done'>)
  * Fortsetzen bleibt, bis es fertig ist: Sonst begänne ein zweites. Ein
  * Anhängen der Seite startet keine PTY mehr.
  */
-function windowGone(state: SessionAccess, { owner, reload }: { owner: number; reload?: true }): AccessStep {
+function windowGone(state: SessionAccess, { owner, reload }: { owner: ConnectionId; reload?: true }): AccessStep {
   const reserved = Object.fromEntries(Object.entries(state.reserved).filter(([, held]) => held.owner !== owner))
   const effects: AccessOwnEffect[] = []
   const resuming = Object.fromEntries(

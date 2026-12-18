@@ -3,7 +3,7 @@ import type { GitCli } from '../../ports/git-cli'
 import type { AbsolutePath } from '../../../shared/brands'
 import { workflowRuns } from '../../../shared/contract/workflow-runs'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { Page } from '../../ports/page'
+import type { Connection, WindowConnection } from '../../ports/connection'
 import type { AppData } from '../../ports/app-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
@@ -61,7 +61,7 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
   let closed = false
   const polls = new Set<ReturnType<typeof poll>>()
   const monitors = new Map<AbsolutePath, ReturnType<typeof createRunMonitor>>()
-  function monitor(sender: Page) {
+  function monitor(sender: WindowConnection) {
     const environment = path(sender)
     const existing = monitors.get(environment)
     if (existing) return existing
@@ -69,8 +69,7 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
       manualRepeat: (ticket) => parts.board?.state.reviewHistory?.record(environment, ticket, 'repeat'),
       environment,
       triggers: projectEvents(environment, parts.files, parts.gitCli),
-      owns: (page) =>
-        !closed && !!page && !page.isDestroyed() && parts.registry.environmentOf(page)?.path === environment,
+      owns: (page) => !closed && !!page && !page.isClosed() && parts.registry.environmentOf(page)?.path === environment,
       data: parts.appData,
       library: createWorkflowLibrary(parts.files, environment),
       cipher: parts.workflowCipher,
@@ -100,10 +99,10 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
     )
     return local
   }
-  function live(root: AbsolutePath, sender: Page) {
-    return !closed && !sender.isDestroyed() && parts.registry.environmentOf(sender)?.path === root
+  function live(root: AbsolutePath, sender: WindowConnection) {
+    return !closed && !sender.isClosed() && parts.registry.environmentOf(sender)?.path === root
   }
-  async function repeat(root: AbsolutePath, sender: Page, input: RepeatInput, automatic = false) {
+  async function repeat(root: AbsolutePath, sender: WindowConnection, input: RepeatInput, automatic = false) {
     if (!live(root, sender)) return { reason: 'changed' as const }
     return monitor(sender).repeat(
       input,
@@ -123,8 +122,12 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
     }
   })
   const board = parts.board
-  const watch = board?.watch?.onSnapshot?.((root, page, snapshot) => {
-    if (snapshot.problem) return
+  // Das Board meldet je Verbindung; Prüfläufe starten nur aus einem Fenster dieser Umgebung.
+  const windowOf = (connection: Connection) =>
+    parts.registry.environmentPages().find(({ page }) => page.id === connection.id)?.page
+  const watch = board?.watch?.onSnapshot?.((root, connection, snapshot) => {
+    const page = windowOf(connection)
+    if (snapshot.problem || !page) return
     void board.state
       .serially('background-checks:' + root, async () => {
         const config = await workflowConfigOf(parts, root)

@@ -1,5 +1,7 @@
 /** Die Seite „Systemmonitor“ (systemmonitor/01): Prozesse mit CPU, Speicher und Art als Wort, nur zum Ansehen. */
 export const systemMonitor = {
+  /** Der Eintrag im Menü „Diagnose“ (erweiterungen/04: im eigenen Katalog). */
+  menu: 'Systemmonitor',
   title: 'Systemmonitor',
   intro:
     'Die Prozesse von Minimap und seinen Terminals, alle 2 s neu, solange diese Seite sichtbar ist. Nur zum Ansehen.',

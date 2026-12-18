@@ -14,6 +14,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { headingActionAttrs, headingLink, headingLinkAttrs, type HeadingArea } from '../../frame/sidebar-heading'
+import { areaName } from '../../frame/ribbon'
 import { headingActions, type HeadingAction } from '../../frame/sidebar-heading-actions'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions, type OverviewArea } from '../../composables/use-sidebar-actions'
@@ -74,7 +75,7 @@ const buttons = computed(() =>
 )
 
 const name = computed(() =>
-  props.area === 'settings' ? t.value.sidebar.ribbon.settings : t.value.sidebar.ribbon.areas[props.area]
+  props.area === 'settings' ? t.value.sidebar.ribbon.settings : areaName(t.value.sidebar.ribbon.areas, props.area)
 )
 const link = computed(() => {
   const view = mainView.view

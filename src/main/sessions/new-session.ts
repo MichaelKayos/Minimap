@@ -6,6 +6,8 @@ import type { Disposable } from '../ports/disposable'
 import { reserveSessionFolder, type SessionFolderUse } from './session-folder'
 import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { ExtensionToolsStart } from '../../shared/extension-tools/tools'
+import { extensionToolsFor } from './start-tools'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
 import { Failed, failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -32,7 +34,7 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Terminals } from '../terminal'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 
 export type { StartInput }
 
@@ -130,6 +132,11 @@ export interface NewSessionDependencies extends ManualWriter {
         ): Promise<{ config: string; bind(session: SessionId): void; cancel(): void } | undefined>
       }
     | undefined
+  /**
+   * Der Werkzeugsatz „extensions“ (erweiterungen/17): Nur ein Start mit `extension` (Vorlage „Neue Erweiterung“ oder
+   * Freigabe des Nutzers) bekommt die Datei für `--mcp-config`; jede andere Session bleibt ohne den Server.
+   */
+  extensionTools?: ExtensionToolsStart | undefined
 }
 
 /**
@@ -335,7 +342,8 @@ async function launchPrepared(
   cwd: AbsolutePath,
   env: Readonly<Record<string, string>> | undefined,
   options: {
-    toolConfig?: string | undefined
+    /** Die Datei für `--mcp-config`: Studio (`mcpConfig`) oder „extensions“ (`extensionToolsConfig`). */
+    tools?: Pick<StartInput, 'mcpConfig' | 'extensionToolsConfig'> | undefined
     progress: (phase: StartPhase) => void
     viaTerminal: RunInTerminal | undefined
     accepted?: ReturnType<typeof backgroundWriter>['accepted'] | undefined
@@ -345,7 +353,7 @@ async function launchPrepared(
   if (direct) return launchDirect(dependencies, direct, filled, cwd, env, options.progress)
   if (filled.providerId && filled.providerId !== DEFAULT_PROVIDER_ID)
     return { failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
-  const launchInput = options.toolConfig ? { ...filled, mcpConfig: options.toolConfig } : filled
+  const launchInput = { ...filled, ...options.tools }
   return launch(dependencies, launchInput, cwd, env, {
     progress: options.progress,
     viaTerminal: options.viaTerminal,
@@ -377,6 +385,8 @@ async function start(
   const filled = prepareStartInput(input, worktree, dependencies.literalPrompt)
   // Aus dem Studio: das Werkzeug `report_result` nur bei diesem ersten Start (design-studio/24).
   const tool = input.studio ? await dependencies.studioTool?.start(environmentPath, root) : undefined
+  // Baut die Session eine Erweiterung, bekommt sie den Werkzeugsatz „extensions“; nie zusammen mit dem Studio.
+  const extensionToolsConfig = await extensionToolsFor(dependencies.extensionTools, environmentPath, input)
   let reservation: ReturnType<typeof backgroundWriter> | undefined
   let bound = false
   try {
@@ -387,7 +397,7 @@ async function start(
       if (!allowed()) return denied()
     }
     const started = await launchPrepared(dependencies, filled, cwd, env, {
-      toolConfig: tool?.config,
+      tools: { mcpConfig: tool?.config, extensionToolsConfig },
       progress,
       viaTerminal,
       accepted: reservation?.accepted
@@ -433,7 +443,7 @@ export function startNewSession(
   dependencies: NewSessionDependencies,
   environmentPath: AbsolutePath,
   input: StartInput,
-  owner: Page,
+  owner: WindowConnection,
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal,
   worktree?: WorktreeRequest,
@@ -506,7 +516,7 @@ export async function provisionChatWorktree(
   dependencies: NewSessionDependencies,
   root: AbsolutePath,
   worktree: Extract<WorktreeRequest, { kind: 'new' }>,
-  page: Page,
+  page: WindowConnection,
   signal: AbortSignal,
   permitted: (folder: string) => boolean
 ) {

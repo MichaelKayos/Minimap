@@ -32,7 +32,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D5. Plan: [T
 
 ## Risiken
 
-- Überschneidung mit `workflow-board/22` (needs-triage) und `testing/70` (CRAP-Tests zu `write.ts`).
+- Überschneidung mit `testarchitektur/63` (needs-triage) und `testarchitektur/27` (CRAP-Tests zu `write.ts`).
 - Die Lint-Grenze „Adapter importieren nur Ports und shared“ gilt auch für den neuen Adapter.
 
 ## Abnahmekriterien

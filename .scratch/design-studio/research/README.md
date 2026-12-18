@@ -21,7 +21,7 @@ Stand: 12. Dezember 2026. Gemessen unter Windows 11 mit Electron 45.7.0; macOS, 
 | [04 Quellen und Isolation](spikes/04-quellen-isolation.md) (SP-02) | Projekt-HTML und Dev-URL frei mit Quellpolicy (Gast-Session je Quelle, Haken, Proxy weist alles ab, WebRTC-Richtlinie); externes HTTPS nur mit Egress-Proxy, bleibt aus. |
 | [05 Anker-Korpus](spikes/05-anker-korpus.md) (SP-03) | 39 Fassungen, 468 Zellen; 90 / 30 / 45 mit zwei Regeln: 0 falsche automatische Treffer, Q-04 100 %; ohne `data-testid` nie automatisch. |
 | [06 MCP-Konfiguration](spikes/06-mcp-config.md) (SP-04) | Claude (`-p`, `--bg`) und Codex App Server grün, Bindung über Token je Start und Pipe; Antigravity nicht messbar, entfällt vorerst. |
-| [07 Ablage](spikes/07-ablage-studio.md) (SP-05) | Eine Datei je Datensatz mit IDs aus Zeit und Zufall, Vergleich über den Inhalt; Lücke beim externen Editor (etwa 1 : 7.500) angenommen, `claimReplace` als reliability/13; Worktree-Regel. |
+| [07 Ablage](spikes/07-ablage-studio.md) (SP-05) | Eine Datei je Datensatz mit IDs aus Zeit und Zufall, Vergleich über den Inhalt; Lücke beim externen Editor (etwa 1 : 7.500) angenommen, `claimReplace` als kern-und-ports/09; Worktree-Regel. |
 
 ## Was Nutzer am meisten stört
 

@@ -2,14 +2,15 @@
 // (`ptyHandleControl` in eslint.config.js) im Hauptprozess außer in src/main/terminal. Die Regel prüft am Typ, darum
 // braucht jeder Fall eine echte Datei, die ein tsconfig kennt (wie tests/lint/typbasiert.test.ts); ESLint prüft den
 // Text, als stünde er dort.
-import { globSync, readFileSync } from 'node:fs'
+import { globSync } from 'node:fs'
+import { sources } from './quellen'
 import { dirname, relative } from 'node:path'
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
-import { ptyHandleOwners } from '../../eslint.config.js'
+import { beforeAll, describe, expect, it } from 'vitest'
+import config, { ptyHandleOwners } from '../../eslint.config.js'
 
 const RULE = 'minimap/pty-handle-control'
-const eslint = new ESLint({ cwd: process.cwd() })
+const eslint = new ESLint({ cwd: process.cwd(), overrideConfigFile: true, baseConfig: config })
 
 /** Die Befunde der Regel; Parserfehler zählen mit, damit kein Fall still durchgeht. */
 async function findings(filePath: string, code: string): Promise<string[]> {
@@ -41,7 +42,14 @@ const inside = [real('src/main/terminal/*.ts')]
 
 const control = (name: string) => [`${RULE}: ${name} eines PtyHandle`]
 
-// Der erste Aufruf baut das Typprogramm; unter Last dauert das.
+// Erst lintText startet den Project Service für den Hauptprozess. Unter Last
+// dauerte dieser einmalige Aufbau auf Windows bis zu 517 s. Er gehört zum
+// Aufbau der Suite und soll nicht die Frist der ersten Regelprobe verbrauchen.
+beforeAll(async () => {
+  const [result] = await eslint.lintText('export {}', { filePath: outside[0]! })
+  expect(result?.fatalErrorCount).toBe(0)
+}, 600_000)
+
 describe('Ein Weg in die Terminals (terminal/76)', { timeout: 120_000 }, () => {
   it('erlaubt die Aufrufe nur in src/main/terminal', () => {
     expect(ptyHandleOwners).toEqual(['src/main/terminal/**'])
@@ -81,9 +89,12 @@ describe('Ein Weg in die Terminals (terminal/76)', { timeout: 120_000 }, () => {
   })
 
   it('findet im Hauptprozess heute keinen Verstoß', async () => {
-    const users = globSync('src/main/**/*.ts').filter(
-      (file) => !file.endsWith('.d.ts') && /ports\/pty'/.test(readFileSync(file, 'utf8'))
-    )
+    const users = sources
+      .filter(
+        ({ file, text }) =>
+          file.startsWith('src/main/') && file.endsWith('.ts') && !file.endsWith('.d.ts') && /ports\/pty'/.test(text)
+      )
+      .map(({ file }) => file)
     expect(users.length).toBeGreaterThan(5)
     const results = await eslint.lintFiles(users)
     const found = results.flatMap((result) =>

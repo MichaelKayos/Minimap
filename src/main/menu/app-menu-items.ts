@@ -5,6 +5,8 @@
  */
 import { appMenuCommands, type AppMenuCommandId, type AppMenuState } from '../../shared/app-menu-commands'
 import type { Command } from '../../shared/commands'
+import { corePlugins } from '../../shared/plugins'
+import { stoppedCommands } from '../../shared/plugins/registry'
 
 /** „Ansicht → Seitenleiste“: Häkchen heißt „Seitenleiste ist zu sehen“ (app-rahmen/31). */
 export const SIDEBAR_MENU_ID: AppMenuCommandId = 'sidebar-toggle'
@@ -27,3 +29,11 @@ export const NEEDS_CLAUDE: readonly string[] = offWhen({ claudeReady: false })
  * der Startseite sind sie aus (U14).
  */
 export const ENVIRONMENT_ONLY: readonly string[] = offWhen({ inEnvironment: false })
+
+/** Die Befehle der Kern-Erweiterungen: aus, solange ihre Erweiterung nicht läuft (erweiterungen/07, Q11). */
+export const PLUGIN_COMMANDS: readonly string[] = [
+  ...stoppedCommands(
+    corePlugins,
+    corePlugins.map(({ id }) => id)
+  )
+]

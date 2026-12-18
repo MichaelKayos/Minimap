@@ -20,6 +20,7 @@ function view(name: string, fields: Partial<Parameters<typeof fileViewOf>[0]> = 
     mode: 'read',
     showSource: false,
     canvasMode: 'loading',
+    ownView: undefined,
     notice: undefined,
     reader: { theme: 'paper' } as unknown as ReaderSettings,
     ...fields
@@ -56,12 +57,19 @@ describe('fileViewOf: wie die Vorschau eine Datei zeigt (infrastructure/27)', ()
     expect(view('index.html', { preview: text({ tooLargeToRender: true }) }).htmlTooLarge).toBe(true)
   })
 
-  it('eine Canvas bearbeitet nie der Texteditor; ohne brauchbaren Stand zeigt sie den Quelltext mit Hinweis', () => {
-    expect(view('Board.canvas')).toMatchObject({ editable: false, showCanvas: true, canvasBanner: undefined })
-    expect(view('Board.canvas', { canvasMode: 'tooLarge' })).toMatchObject({
-      showCanvas: false,
-      canvasBanner: m().files.canvas.tooLarge
+  it('eine eigene Ansicht (Canvas) bearbeitet nie der Texteditor; ohne brauchbaren Stand der Quelltext mit Hinweis', () => {
+    // Die Ansicht bringt ihre Erweiterung mit dem Hinweis aus ihrem Katalog (erweiterungen/08).
+    const ownView = { banner: (key: string) => `Hinweis ${key}` }
+    expect(view('Board.canvas', { ownView })).toMatchObject({
+      editable: false,
+      showCanvas: true,
+      canvasBanner: undefined
     })
+    expect(view('Board.canvas', { ownView, canvasMode: 'tooLarge' })).toMatchObject({
+      showCanvas: false,
+      canvasBanner: 'Hinweis tooLarge'
+    })
+    expect(view('Board.canvas')).toMatchObject({ isCanvas: false, editable: true })
   })
 
   it('ohne Text kein Umschalter; der Hinweis zur Änderung von außen als Wort', () => {

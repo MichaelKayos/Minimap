@@ -23,12 +23,14 @@ import { claudeVersionOf } from './about'
 import type { AppWindows } from '../windows'
 import type { ZoomStep } from '../ports/app-windows'
 import type { WindowRegistry } from '../ports/window-registry'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { Logger } from '../ports/logger'
 import type { AppLanguage } from '../i18n'
 import { messages } from '../../shared/i18n/current'
 import type { ClaudeReady } from '../claude-check'
-import { AUTO_SAVE_MENU_ID, ENVIRONMENT_ONLY, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './app-menu-items'
+import { AUTO_SAVE_MENU_ID, ENVIRONMENT_ONLY, NEEDS_CLAUDE, PLUGIN_COMMANDS, SIDEBAR_MENU_ID } from './app-menu-items'
+import { corePlugins } from '../../shared/plugins'
+import { stoppedCommands } from '../../shared/plugins/registry'
 import { app as appContract } from '../../shared/contract/app'
 import type { Settings } from '../settings'
 import type { AppShell } from '../ports/app-shell'
@@ -52,6 +54,8 @@ export interface MenuParts {
   log: Pick<Logger, 'error'>
   /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (architecture/81). */
   shell: Pick<AppShell, 'on'>
+  /** „Ohne Erweiterungen neu starten“ (erweiterungen/12, Q23): über den Ablauf zum Beenden. */
+  restartWithoutExtensions?: () => void
 }
 
 const isWindowCommand = (id: RunnableCommandId): id is WindowCommandId =>
@@ -95,14 +99,20 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
     return registry.environmentOf(focused) !== null
   }
 
+  /** Die Befehle der Erweiterungen, die gerade nicht laufen (erweiterungen/07). */
+  const stopped = (): ReadonlySet<string> => stoppedCommands(corePlugins, settings.get('disabledPlugins'))
+
   /**
    * Die Einträge einer Umgebung sind im Fenster der Startseite aus (U14); die für
    * eine neue Session auch, solange Claude Code nicht geprüft und bereit ist (app-rahmen/32).
+   * Die einer Erweiterung, solange sie nicht läuft (erweiterungen/07).
    */
   function updateEnvironmentItems(): void {
     const enabled = focusedIsEnvironment()
-    for (const id of ENVIRONMENT_ONLY) {
-      menus.setEnabled(id, enabled && (!NEEDS_CLAUDE.includes(id) || claudeReady.ready()))
+    const off = stopped()
+    for (const id of new Set([...ENVIRONMENT_ONLY, ...PLUGIN_COMMANDS])) {
+      const here = !ENVIRONMENT_ONLY.includes(id) || (enabled && (!NEEDS_CLAUDE.includes(id) || claudeReady.ready()))
+      menus.setEnabled(id, here && !off.has(id))
     }
   }
 
@@ -136,7 +146,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
   }
 
   /** „Über Minimap“ unter Windows. Die Version von `claude` fragt es jedes Mal neu. */
-  async function showAbout(page: Page | null): Promise<void> {
+  async function showAbout(page: WindowConnection | null): Promise<void> {
     const claude = await platform.runClaude(['--version']).then(claudeVersionOf, (error: unknown) => {
       log.error('about.claude-version', error)
       return null
@@ -185,6 +195,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
     about: ({ page }) => void showAbout(page),
     'log-folder': () =>
       void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
+    'restart-without-extensions': () => parts.restartWithoutExtensions?.(),
     'diagnostics-start': () => void changeDiagnostics(true),
     'diagnostics-stop': () => void changeDiagnostics(false),
     'diagnostics-folder': () => void showDiagnosticFolder(),
@@ -206,7 +217,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
   }
 
   /** Aus der Suche: nur, was im Menü dieses Fensters gerade wählbar wäre. */
-  function runFromSearch(page: Page, id: RunnableCommandId): void {
+  function runFromSearch(page: WindowConnection, id: RunnableCommandId): void {
     const command: AppMenuCommand = appMenuCommands[id]
     const state: AppMenuState = {
       host: platform.id,
@@ -214,7 +225,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
       claudeReady: claudeReady.ready(),
       recording: diagnostics.diagnosticsRecording()
     }
-    if (command.visible?.(state) === false || command.enabled?.(state) === false) return
+    if (command.visible?.(state) === false || command.enabled?.(state) === false || stopped().has(id)) return
     const context = { page, checked: false }
     if (isWindowCommand(id)) actions.toWindow(context, id)
     else actions.run(context, id)
@@ -242,6 +253,7 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
       if (key === 'sidebarCollapsed') syncSidebarMenuItem()
       // Auch von der Seite Einstellungen (app-rahmen/75): Das Häkchen folgt.
       if (key === 'autoSave') menus.setChecked(AUTO_SAVE_MENU_ID, settings.get('autoSave'))
+      if (key === 'disabledPlugins') updateEnvironmentItems()
     }),
     language.onLanguageChanged((chosen) => {
       buildMenu()

@@ -57,7 +57,13 @@ export const APP_FILES = {
   studioHandoffs: 'studio-handoffs.json',
   /** Welche Session welche Datei für `--mcp-config` hat (design-studio/24, S4). */
   studioTool: 'studio-tool.json',
-  recentItems: 'recent-items.json'
+  recentItems: 'recent-items.json',
+  /** Vertrauen je Ordner in seine Erweiterungen, mit Hash je Erweiterung (erweiterungen/11, Q7). */
+  extensionTrust: 'extension-trust.json',
+  /** Die Grants der Werkzeuge „extensions“: welche Erweiterung welcher Umgebung eine Session baut (erweiterungen/17). */
+  extensionTools: 'extension-tools.json',
+  /** Entwicklermodus und Entwicklungsordner der Erweiterungen (erweiterungen/13, Q25, Q36). */
+  extensionDevelopment: 'extension-development.json'
 } as const
 
 // Verschiedene Koordinatoren dürfen die Freigaben anderer Inboxen auch beim gleichzeitigen Schreiben nicht ersetzen.
@@ -69,6 +75,9 @@ export type AppFile =
   | `inbox-access-${string}.json`
   | `inbox-setup-${string}.json`
   | `inbox-history-${string}.json`
+  | ExtensionFile
+/** Einstellungen und Daten einer Erweiterung, in ihrem eigenen Ordner (erweiterungen/09, Q18). */
+type ExtensionFile = `extension-data/${string}/settings.json` | `extension-data/${string}/data.json`
 export type HistoryFile = `markdown-history/${string}/v-${string}.json`
 export type HistoryIndex = `markdown-history/${string}/index.json`
 

@@ -2,11 +2,12 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, folder, noWorktrees, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)', () => {
   const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
@@ -37,7 +38,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   }
 
   it('ein neuer Worktree: claude --bg im Terminal bekommt die Variablen', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const viaTerminal = vi.fn(started)
     try {
@@ -60,7 +61,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   })
 
   it('die Vorbereitung eines neuen Worktrees bekommt dieselben Angaben samt Port-Block (worktree-management/06)', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const prepare = vi.fn(async () => ({ ok: true as const }))
     try {
@@ -88,7 +89,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   })
 
   it('claude --bg ohne Terminal bekommt die Variablen, die Platzhalter sind gefüllt', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const run = vi.fn<ClaudeProcess['runClaude']>(started)
     try {
@@ -113,7 +114,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   })
 
   it('auch der Weg über den Hinweis zu bypassPermissions bekommt die Variablen', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const run = vi.fn<ClaudeProcess['runClaude']>(started)
     try {
@@ -135,7 +136,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   })
 
   it('ohne Worktree: keine Variablen, die Platzhalter werden leer', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(started)
     try {
       const result = await startNewSession(

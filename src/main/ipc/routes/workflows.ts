@@ -1,9 +1,9 @@
 import { workflows } from '../../../shared/contract/workflows'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import { createWorkflowLibrary, createWorkflowTransfer } from '../../workflows'
-import { readEditableInboxProfile } from '../../agent-inbox'
+import { readAgentProfile } from '../../agent-profiles'
 import type { AppRouter } from '../sender'
 import { environmentPathIn } from './window'
 
@@ -13,10 +13,10 @@ export function routeWorkflows(
   registry: Pick<WindowRegistry, 'environmentOf'>
 ) {
   const path = environmentPathIn(registry)
-  const project = (sender: Page) => createWorkflowLibrary(files, path(sender))
+  const project = (sender: Connection) => createWorkflowLibrary(files, path(sender))
   // Eine Vergabe der Workflow- und Versionskennungen je Projekt, auch bei mehreren Fenstern.
   const pending = new Map<string, Promise<unknown>>()
-  function change<T>(sender: Page, run: (library: ReturnType<typeof project>) => Promise<T>) {
+  function change<T>(sender: Connection, run: (library: ReturnType<typeof project>) => Promise<T>) {
     const root = path(sender)
     const previous = pending.get(root) ?? Promise.resolve()
     const result = previous.then(() => run(createWorkflowLibrary(files, root)))
@@ -27,10 +27,10 @@ export function routeWorkflows(
     pending.set(root, tail)
     return result
   }
-  function transfer(sender: Page) {
+  function transfer(sender: Connection) {
     const root = path(sender)
     return createWorkflowTransfer(files, root, async (id) => {
-      const result = await readEditableInboxProfile(files, root, id)
+      const result = await readAgentProfile(files, root, id)
       return 'profile' in result && !!result.profile
     })
   }

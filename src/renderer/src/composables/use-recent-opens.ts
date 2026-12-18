@@ -2,13 +2,13 @@
  * Was als „zuletzt verwendet“ zählt (suche/05, Q24): jedes ausdrückliche Öffnen
  * in der App, nicht nur über die Suche. Gehört wird an den Aktionen der Stores,
  * die der Nutzer auslöst (Session, Ticket, Feature, Datei), nicht an der
- * Navigation; dazu der Chat, den „Chat öffnen“ zeigt (suche/03). Zurück und Vor und das Wiederherstellen eines Arbeitsbereichs
+ * Navigation. Den Chat, den „Chat öffnen“ zeigt (suche/03), merkt die Inbox selbst (`use-inbox-frame.ts`). Zurück
+ * und Vor und das Wiederherstellen eines Arbeitsbereichs
  * zählen nicht. Ruft ein Store eine eigene Aktion intern, zählt sie nicht doppelt
  * (`openTicket` öffnet das Board seines Features, ohne dass das Feature zählt).
  */
 import type { Follower } from './use-followers'
 import { followOnce } from './use-followers'
-import { useInboxChatOpenStore } from '../stores/inbox-chat-open'
 import { useRecentItemsStore } from '../stores/recent-items'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
@@ -21,7 +21,6 @@ export function recentOpensFollower(): Follower {
   const view = useViewStore()
   const navigation = useWorkflowNavigationStore()
   const state = useWorkflowStateStore()
-  const chats = useInboxChatOpenStore()
   return {
     follow: followOnce(() => [
       terminals.$onAction((action) => {
@@ -40,10 +39,6 @@ export function recentOpensFollower(): Follower {
         else if (action.name === 'openTicketOfSession') {
           action.after(() => state.ticketPath && recent.note('ticket', state.ticketPath))
         }
-      }),
-      // Zählt erst, wenn die Inbox wirklich aufging (nicht nach „Abbrechen“).
-      chats.$onAction((action) => {
-        if (action.name === 'openChat') action.after((shown) => shown && recent.note('chat', action.args[0]))
       })
     ])
   }

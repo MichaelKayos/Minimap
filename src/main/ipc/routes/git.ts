@@ -1,9 +1,8 @@
-/** Anfragen des Bereichs Git. */
+/** Anfragen des Bereichs Git; die Verwaltung der Worktrees meldet die Kern-Erweiterung Worktrees an (erweiterungen/08). */
 import { git } from '../../../shared/contract/git'
 import {
   fileReviews,
   readMarkdownHead,
-  createPrepareAgain,
   type BranchWatch,
   type GitCheckoutWatch,
   type SetupApprovals,
@@ -11,8 +10,12 @@ import {
   type Worktrees
 } from '../../git'
 import type { PathPlatform } from '../../../shared/path-containment'
+import type { StopDependencies } from '../../quit'
+import type { Sessions } from '../../sessions'
+import type { Terminals } from '../../terminal'
 import { publish } from '../../page/publish'
 import { startCancels } from './start-cancels'
+import { worktreeHoldChecks, type WorktreeHoldChecks } from './worktree-holds'
 import type { AppData } from '../../ports/app-data'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
@@ -20,15 +23,11 @@ import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { SessionId } from '../../../shared/brands'
-import type { ScopeOf } from '../../page/window-scope'
-import { stopIfFree, type StopDependencies } from '../../quit'
-import type { Sessions } from '../../sessions'
-import type { Terminals } from '../../terminal'
+import type { ScopeOf } from '../../page/connection-scope'
 import type { PreviewWatch } from '../../explorer'
 import { gitFolder } from '../../../shared/git/worktrees'
 
-/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17, 18). */
+/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 16, 17, 20, 30). */
 export interface WorktreeRouteParts {
   appData: AppData
   setupAllowed?: (root: string, folder: string, providerId?: string) => boolean
@@ -38,19 +37,12 @@ export interface WorktreeRouteParts {
     | 'announceNextLook'
     | 'rootsOf'
     | 'details'
-    | 'commitContent'
     | 'diff'
     | 'reviewDiff'
     | 'reviewText'
     | 'fileIn'
     | 'fileForPreview'
-    | 'cleanUpPreview'
-    | 'cleanUp'
-    | 'removeWorktree'
-    | 'deleteKeptBranch'
     | 'discardIncomplete'
-    | 'removeEntriesPreview'
-    | 'removeEntries'
     | 'isPrepared'
     | 'markPrepared'
     | 'agentWorktreeOf'
@@ -58,11 +50,16 @@ export interface WorktreeRouteParts {
     Pick<WorktreePreparation, 'prepare'>
   /** Für „Vorbereiten“ (worktree-management/20): Schlüssel der Ordner. */
   platform: PathPlatform
-  shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
-  /** Das Beenden einer Session, wie „Beenden“ es nutzt: Aufräumen beendet damit freie Sessions (Q38). */
+  /** Das Beenden einer Session, wie „Beenden“ es nutzt: Verwerfen beendet damit freie Sessions (Q38). */
   stop: StopDependencies
+  /**
+   * „Vorbereiten“ und was Worktrees hält (`worktreeHoldChecks`), geteilt mit der Erweiterung Worktrees (erweiterungen/08):
+   * Aufräumen dort wartet auf eine Vorbereitung hier. Ohne baut der Bereich sie selbst.
+   */
+  holds?: WorktreeHoldChecks | undefined
+  shell: Pick<ShellHost, 'openPath'>
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
   approvals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
   /** Die Vorschau je Fenster: eine Datei eines Worktrees neben dem Ordner nur lesend (worktree-management/16). */
@@ -77,37 +74,10 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  {
-    appData,
-    worktrees,
-    platform,
-    shell,
-    sessions,
-    terminals,
-    stop,
-    approvals,
-    previews,
-    setupAllowed
-  }: WorktreeRouteParts
+  { appData, worktrees, holds, shell, approvals, previews, setupAllowed, ...activityParts }: WorktreeRouteParts
 ): Disposable {
-  // Was einen Worktree hält und wie Minimap eine freie Session darin beendet (worktree-management/18).
-  const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
-  // „Vorbereiten“ (worktree-management/20) mit „Abbrechen“ je Fenster und `requestId`.
-  const prepareAgain = createPrepareAgain({
-    worktrees,
-    prepare: (...args) => worktrees.prepare(...args),
-    files: gitFiles,
-    platform
-  })
+  const { activity, prepareAgain, held } = holds ?? worktreeHoldChecks({ ...activityParts, worktrees, files: gitFiles })
   const preparations = startCancels()
-  // Aufräumen, Entfernen und Verwerfen warten auch auf eine laufende Vorbereitung, wie auf einen Start.
-  const held = {
-    ...activity,
-    terminals: {
-      ...terminals,
-      isStartingIn: (folder: string) => terminals.isStartingIn(folder) || prepareAgain.isPreparing(folder)
-    }
-  }
   const reviews = fileReviews(appData)
   return router.area(git, {
     fileReview: (scope, sender) => {
@@ -134,12 +104,9 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       if (environment) worktrees.show(environment.path, sender, scopeOf)
     },
-    // Nur der Hauptordner und die Worktrees, die das Fenster kennt: kein beliebiger Pfad aus der Seite.
-    openFolder: async ({ path }, sender) => {
+    worktreeDetails: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (!environment || (path !== environment.path && !worktrees.rootsOf(environment.path).includes(path)))
-        return { ok: false, reason: 'unknown' }
-      return (await shell.openPath(path)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+      return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
     },
     worktreeText: async (input, sender) => {
       const root = registry.environmentOf(sender)?.path
@@ -148,14 +115,6 @@ export function routeGit(
     reviewDiff: async (input, sender) => {
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.reviewDiff(environment.path, input) : { reason: 'unknown-worktree' as const }
-    },
-    worktreeDetails: async ({ path }, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
-    },
-    worktreeCommit: async ({ worktree, hash }, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.commitContent(environment.path, worktree, hash) : { ok: false, reason: 'unknown' }
     },
     worktreeDiff: async (target, sender) => {
       const environment = registry.environmentOf(sender)
@@ -183,31 +142,9 @@ export function routeGit(
       previews.showPreview(gitFolder(path), slot, file, sender)
       return { kind: 'shown' as const }
     },
-    cleanUpPreview: async ({ path }, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.cleanUpPreview(environment.path, path) : { ok: false, reason: 'unknown' }
-    },
-    cleanUp: async ({ path, end }, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.cleanUp(environment.path, path, held, end)
-    },
-    removeWorktree: async ({ path, end }, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.removeWorktree(environment.path, path, held, end)
-    },
-    deleteKeptBranch: async ({ branch }, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.deleteKeptBranch(environment.path, branch) : { ok: false, reason: 'unknown' }
-    },
     discardIncomplete: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.discardIncomplete(environment.path, path, held) : { ok: false, reason: 'unknown' }
-    },
-    removeEntriesPreview: async (_input, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.removeEntriesPreview(environment.path) : { ok: false, reason: 'unknown' }
     },
     setupApproval: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -218,7 +155,7 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
       const permitted = (folder: string) =>
-        !sender.isDestroyed() &&
+        !sender.isClosed() &&
         registry.environmentOf(sender)?.path === environment.path &&
         folder === path &&
         (setupAllowed?.(environment.path, folder, chat?.providerId) ?? !chat)
@@ -240,10 +177,6 @@ export function routeGit(
     revokeSetupApproval: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       return { ok: environment ? approvals.revoke(environment.path) : false }
-    },
-    removeEntries: async ({ paths }, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? worktrees.removeEntries(environment.path, paths) : { ok: false, reason: 'unknown' }
     }
   })
 }

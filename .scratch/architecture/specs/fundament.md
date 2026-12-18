@@ -13,18 +13,18 @@ Die Wellen folgen den Abhängigkeiten. Innerhalb einer Welle lassen sich Tickets
 
 ## Welle 0: Reparieren
 
-Fehler und Lücken bei der Datensicherheit, die heute unter Electron bestehen. Kleine, voneinander unabhängige Änderungen. Dazu gehört, dass CI wieder läuft (`infrastructure/03`, für einen Menschen).
+Fehler und Lücken bei der Datensicherheit, die heute unter Electron bestehen. Kleine, voneinander unabhängige Änderungen. Dazu gehört, dass CI wieder läuft (`testarchitektur/52`, für einen Menschen).
 
 | Ticket | Titel | Art | Blockiert von |
 |---|---|---|---|
 | [reliability/03](../../reliability/issues/03-textschreiber-bedingung-sperre-haltbar.md) | Textschreiber: Bedingung vor jedem Umbenennen, Sperre je Ziel, haltbar | task | – |
 | [dateien/25](../../dateien/issues/25-speichern-im-editor-ohne-halbe-datei.md) | Speichern im Editor kann eine leere oder halbe Datei hinterlassen | bug | `reliability/03` |
-| [reliability/04](../../reliability/issues/04-kaputte-einstellungsdatei-wird-ohne-spur-ersetzt.md) | Eine kaputte Einstellungsdatei wird ohne Spur ersetzt | bug | – |
+| [daten-und-persistenz/09](../../daten-und-persistenz/issues/09-kaputte-einstellungsdatei-wird-ohne-spur-ersetzt.md) | Eine kaputte Einstellungsdatei wird ohne Spur ersetzt | bug | – |
 | [reliability/05](../../reliability/issues/05-beenden-haengt-wenn-die-oberflaeche-nicht-antwortet.md) | Beenden hängt, wenn die Oberfläche nicht antwortet | bug | – |
 | [reliability/06](../../reliability/issues/06-nachrichten-handler-fangen-fehler-ab.md) | Nachrichten-Handler fangen Fehler ab; Kopieren meldet sein Ergebnis | task | – |
-| [reliability/07](../../reliability/issues/07-bom-macht-json-dateien-unlesbar.md) | Eine JSON-Datei mit BOM gilt als ungültig | bug | – |
+| [daten-und-persistenz/10](../../daten-und-persistenz/issues/10-bom-macht-json-dateien-unlesbar.md) | Eine JSON-Datei mit BOM gilt als ungültig | bug | – |
 | [infrastructure/13](../../infrastructure/issues/13-dev-web-haengt-auf-claude-wird-geprueft.md) | `dev:web` bleibt bei „Claude Code wird geprüft“ stehen | bug | – |
-| [testing/21](../../testing/issues/21-waechter-test-scheitert-unter-last.md) | Test „nimmt eine gemeldete Datei auf, nur wenn sie sich geändert hat“ scheitert unter Last | bug | – |
+| [testarchitektur/19](../../testarchitektur/issues/19-waechter-test-scheitert-unter-last.md) | Test „nimmt eine gemeldete Datei auf, nur wenn sie sich geändert hat“ scheitert unter Last | bug | – |
 | [app-rahmen/33](../../app-rahmen/issues/33-link-zur-installationshilfe-oeffnet-nichts.md) | Der Link zur Installationshilfe öffnet nichts | bug | – |
 | [app-rahmen/34](../../app-rahmen/issues/34-esc-in-rueckfrage-verlaesst-die-leseansicht.md) | Esc in einer Rückfrage verlässt vermutlich auch die Leseansicht | bug | – |
 | [terminal/23](../../terminal/issues/23-anhaengen-waehrend-des-neuladens.md) | Anhängen während des Neuladens: Das Terminal bleibt vermutlich leer | bug | – |
@@ -44,7 +44,7 @@ Was danach kommt, sind größere Umbauten. Die Tore sollen vorher halten: fallow
 | [quality/30](../../quality/issues/30-grenze-fuer-main-keine-adapter.md) | Grenze für `main`: keine Adapter, kein `node:fs` außerhalb der Adapter | task | – |
 | [quality/31](../../quality/issues/31-compiler-schalter-only-sperre-coverage-untergrenze.md) | Compiler-Schalter, Sperre für `.only`, Untergrenze für Coverage | task | – |
 | [security/03](../../security/issues/03-electron-fuses.md) | Electron-Fuses setzen und im Paket prüfen | task | – |
-| [infrastructure/14](../../infrastructure/issues/14-test-pty-und-test-web-in-check-full-und-ci.md) | `test:pty` und `test:web` laufen in `check:full` und in CI | task | `infrastructure/13` |
+| [testarchitektur/54](../../testarchitektur/issues/54-test-pty-und-test-web-in-check-full-und-ci.md) | `test:pty` und `test:web` laufen in `check:full` und in CI | task | `infrastructure/13` |
 | [security/04](../../security/issues/04-abhaengigkeiten-exakt-und-upgrade-ablauf.md) | Abhängigkeiten exakt festlegen; Ablauf für Upgrades; Vorabversionen als Risiko führen | task | – |
 | [testing/22](../../testing/issues/22-fixtures-ein-ort-und-erwartete-werte-als-daten.md) | Fixtures: ein Ort, erwartete Werte als Daten | task | – |
 | [testing/23](../../testing/issues/23-e2e-treiber-vollenden.md) | E2E-Treiber vollenden: kein `cdp`, keine Electron-Griffe im Geschirr, `host` mit Typen | task | – |
@@ -118,15 +118,15 @@ Die Oberfläche überlebt einen Wechsel des Backends unverändert, darum lohnt s
 | [76](../issues/76-entscheidung-ordnerumzug-features.md) | Entscheidung: Ordnerumzug nach `features/` im Hauptprozess und in der Oberfläche | 3 |
 | [terminal/25](../../terminal/issues/25-entscheidung-prozessbaum-beenden.md) | Entscheidung: Beendet Minimap den ganzen Prozessbaum eines Terminals? | 3 |
 
-Schon vorhanden und weiter offen: `infrastructure/03` (CI läuft seit dem 29. November 2026 nicht), `49` (Dateien vom System auf das Fenster ziehen), `50` (Funktionen, die es nur in Electron gibt), `testing/17` (PTY-Port unter Windows abnehmen), `infrastructure/11` (macOS-Paket prüfen).
+Schon vorhanden und weiter offen: `testarchitektur/52` (CI läuft seit dem 29. November 2026 nicht), `49` (Dateien vom System auf das Fenster ziehen), `prozesse-und-zusammenbau/07` (Funktionen, die es nur in Electron gibt), `testarchitektur/16` (PTY-Port unter Windows abnehmen), `infrastructure/11` (macOS-Paket prüfen).
 
 Im Ticket `dateien/25` steckt eine Wahl mit Folgen, die als Vorgabe getroffen ist: Das Speichern im Editor ersetzt die Datei künftig durch Umbenennen. Ein harter Verweis auf die Datei zeigt danach auf den alten Stand. Wer das nicht will, widerspricht vor der Umsetzung.
 
 ## Vorhandene Tickets, die dazugehören
 
-- `infrastructure/08` (CI unter Linux), `infrastructure/12` (alle E2E-Stufen in CI): hängen an `infrastructure/03`.
+- `testarchitektur/53` (CI unter Linux), `infrastructure/12` (alle E2E-Stufen in CI): hängen an `testarchitektur/52`.
 - `48` (Bilder über ein eigenes Schema): wartet auf `dateien/15` und `37`; bis dahin begrenzt ein Ticket der Welle 2 die Größe der Ereignisse.
-- `quality/13` (fallow blockierend) und `testing/69` bis `31` (Tests gegen CRAP-Befunde): 54 der 70 fallow-Befunde vom 8. Dezember sind ungetesteter Code. Die Tickets der Wellen 3 und 4, die Logik aus `compose.ts`, `quit.ts`, `terminals.ts`, `SessionTree.vue` und `TerminalPane.vue` herausziehen, erledigen einen Teil davon; dort abhaken, was entsteht.
+- `testarchitektur/56` (fallow blockierend) und `testarchitektur/26` bis `38` (ohne `testing/75`) (Tests gegen CRAP-Befunde): 54 der 70 fallow-Befunde vom 8. Dezember sind ungetesteter Code. Die Tickets der Wellen 3 und 4, die Logik aus `compose.ts`, `quit.ts`, `terminals.ts`, `SessionTree.vue` und `TerminalPane.vue` herausziehen, erledigen einen Teil davon; dort abhaken, was entsteht.
 
 ## Bewusst nicht Teil
 

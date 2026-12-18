@@ -6,7 +6,7 @@ import type { AppFiles } from '../host'
 import type { BrowserHost } from '../ports/browser-host'
 import type { CaptureStore } from '../ports/capture-store'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { createStudioAssignments, createStudioSources } from '../studio'
 
 type StudioDependencies = Parameters<typeof createBrowserStudio>[0]
@@ -28,7 +28,7 @@ interface Later {
       environment: AbsolutePath
     ): Promise<Pick<Session, 'id' | 'replaces' | 'worktree' | 'worktreeRemoved'>[]>
   }
-  registry: { environmentOf(page: Pick<Page, 'id'>): { path: AbsolutePath } | null | undefined }
+  registry: { environmentOf(page: Pick<Connection, 'id'>): { path: AbsolutePath } | null | undefined }
 }
 
 /**

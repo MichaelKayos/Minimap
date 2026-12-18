@@ -4,7 +4,7 @@ import type { EffectPlan } from '../../../shared/workflows/effects'
 import type { WorkflowDefinition } from '../../../shared/workflows/model'
 import { triggerOf } from '../../../shared/workflows/triggers'
 import type { AppData } from '../../ports/app-data'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { createWorkflowLibrary } from '../library'
 import type { createWorkflowRuns } from '../runs'
 import type { createWorkflowPolicy } from '../policy'
@@ -22,7 +22,7 @@ interface Parts {
   environment: AbsolutePath
   data: AppData
   ready?: Promise<void> | undefined
-  owns?: ((page: Page | undefined) => boolean) | undefined
+  owns?: ((page: WindowConnection | undefined) => boolean) | undefined
   library: Pick<ReturnType<typeof createWorkflowLibrary>, 'version'>
   policy: ReturnType<typeof createWorkflowPolicy>
   runs: ReturnType<typeof createWorkflowRuns>
@@ -133,7 +133,7 @@ export function createTriggers(parts: Parts) {
     return fields ? { fields, definition: doc.definition, plan } : undefined
   }
 
-  async function check(row: Activation, page?: Page, decision?: CatchUp['decision']): Promise<Outcome> {
+  async function check(row: Activation, page?: WindowConnection, decision?: CatchUp['decision']): Promise<Outcome> {
     const all = runs.list()
     if ('reason' in all) return all
     const update = await collectEvents(row, source, all.runs, decision)
@@ -161,7 +161,7 @@ export function createTriggers(parts: Parts) {
     return { ok: true }
   }
 
-  async function tick(page?: Page) {
+  async function tick(page?: WindowConnection) {
     const state = storage.read()
     if (!state || (parts.owns && !parts.owns(page))) return
     for (const entry of state.entries) {
@@ -177,7 +177,7 @@ export function createTriggers(parts: Parts) {
     }
   }
 
-  async function catchUp(input: CatchUp, page?: Page): Promise<Outcome> {
+  async function catchUp(input: CatchUp, page?: WindowConnection): Promise<Outcome> {
     const row = storage.read()?.entries.find((r) => r.file === input.file)
     if (!row || row.status !== 'waiting' || row.next !== input.next) return { reason: 'conflict' }
     return check(row, page, input.decision)

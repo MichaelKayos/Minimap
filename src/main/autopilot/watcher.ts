@@ -24,7 +24,7 @@
  * Status, Ort), nicht bei jedem Zuwachs eines Transkripts. Einschalten,
  * Ausschalten, „Fortsetzen“, das Öffnen des Dialogs und ein Start lesen sofort.
  */
-import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { AbsolutePath, ConnectionId, SessionId } from '../../shared/brands'
 import type { AutopilotConfig } from '../../shared/autopilot/config'
 import { queueFor, selectedSettings, retrySettings, type Look } from './start-selection'
 import type { TicketStartSettings } from './start-ticket'
@@ -58,7 +58,7 @@ import type { Session } from '../../shared/session'
 import { follow, type Follower } from '../../shared/util/follow'
 import type { WorkflowConfig, WorkflowSnapshot } from '../../shared/workflow/model'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { AutopilotStore } from './autopilot-store'
 import type { RunsStore } from './runs-store'
 
@@ -90,9 +90,9 @@ export interface AutopilotDependencies {
   /** Merkt eine Session als „automatisch“ (`sessions.markAutomatic`), die nach `launched` im Worktree auftauchte. */
   markAutomatic(sessionId: SessionId): void
   /** Schickt einem Fenster den Stand mit den Läufen (`autopilot.changed`). */
-  publish(page: Page, state: AutopilotView): void
+  publish(page: Connection, state: AutopilotView): void
   /** Ruft `closed`, sobald das Fenster zu ist oder neu lädt; sofort, wenn es das schon ist. */
-  whenClosed(page: Page, closed: () => void): void
+  whenClosed(page: Connection, closed: () => void): void
   now(): number
   /** Ruft `run` einmal nach `ms`; gibt zurück, wie man es absagt. Ab Werk `setTimeout`. */
   later?(ms: number, run: () => void): () => void
@@ -113,9 +113,9 @@ const afterTimeout = (ms: number, run: () => void): (() => void) => {
  */
 interface Folder {
   readonly environmentPath: AbsolutePath
-  readonly pages: Map<number, Page>
+  readonly pages: Map<ConnectionId, Connection>
   /** Die Fenster mit offenem Dialog „Autopilot“ (Q47): Solange eines da ist, liest der Wächter auch ausgeschaltet. */
-  readonly dialogs: Set<number>
+  readonly dialogs: Set<ConnectionId>
   /** Der gespeicherte Schalter, hier gehalten: Die Meldungen der Sessions kommen oft, auch ausgeschaltet. */
   on: boolean
   /** Der Fingerabdruck der Sessions der letzten Lesung oder Meldung; `undefined` vor der ersten. */
@@ -205,7 +205,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
     const text = JSON.stringify(state)
     if (text === folder.sent) return
     folder.sent = text
-    for (const page of folder.pages.values()) if (!page.isDestroyed()) deps.publish(page, state)
+    for (const page of folder.pages.values()) if (!page.isClosed()) deps.publish(page, state)
   }
 
   async function currentQueue(environmentPath: AbsolutePath) {
@@ -429,7 +429,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
   }
 
   /** Ein Fenster zeigt den Ordner (sein Board meldet einen Stand): Der Wächter lebt, solange eines offen ist. */
-  function attach(environmentPath: AbsolutePath, page: Page): void {
+  function attach(environmentPath: AbsolutePath, page: Connection): void {
     const key = keyOf(environmentPath)
     let folder = folders.get(key)
     if (!folder) {
@@ -455,7 +455,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
     touch,
     sessionsListed,
     /** Ein Fenster öffnet oder schließt den Dialog „Autopilot“ (Q47); Öffnen liest sofort. */
-    dialog(environmentPath: AbsolutePath, page: Page, open: boolean): void {
+    dialog(environmentPath: AbsolutePath, page: Connection, open: boolean): void {
       // Zu: in jedem Ordner, falls das Fenster inzwischen einen anderen zeigt.
       if (!open) return folders.forEach((folder) => folder.dialogs.delete(page.id))
       attach(environmentPath, page)

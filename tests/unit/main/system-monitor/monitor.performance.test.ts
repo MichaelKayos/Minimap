@@ -9,15 +9,15 @@
  * mit `tree()` (unter Unix dasselbe `ps`); ohne Abo keine.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSystemMonitor } from '@src/main/system-monitor'
 import { monitor } from '@src/shared/contract/monitor'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeProcessMetrics } from '@tests/fakes/process-metrics'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { createTerminals } from '@src/main/terminal'
 
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 beforeEach(() => vi.useFakeTimers())
@@ -106,11 +106,11 @@ describe('Leistungsvertrag: Messungen des Systemmonitors', () => {
     systemMonitor.watch(page)
     await vi.advanceTimersByTimeAsync(0)
     expect(metrics.measured).toBe(1)
-    hiddenPages.add(page.id)
+    hiddenPages.add(page.pageId)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(metrics.measured).toBe(1)
     expect(page.send).toHaveBeenCalledTimes(1)
-    hiddenPages.delete(page.id)
+    hiddenPages.delete(page.pageId)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(metrics.measured).toBe(2)
   })

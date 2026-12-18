@@ -1,25 +1,22 @@
 <script setup lang="ts">
-/** Rückfragen über dem offenen Dialog der Umgebung, in ihrer Reihenfolge. */
-import { defineAsyncComponent } from 'vue'
+/**
+ * Rückfragen über dem offenen Dialog der Umgebung, in ihrer Reihenfolge. Die Rückfragen der Erweiterungen
+ * (`dialogs`, erweiterungen/08; die Worktrees: Zusammenführen, Aufräumen, Entfernen) stehen nach denen des Kerns,
+ * vor der Frage beim Vorbereiten eines Worktrees.
+ */
 import { useDialogsStore } from '../../stores/dialogs'
 import { useEditingStore } from '../../stores/editing'
-import { useWorktreesStore } from '../../stores/worktrees'
-import WorktreeMergePicker from '../sessions/WorktreeMergePicker.vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import AskDialog from './AskDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import WorktreePrepareHost from './WorktreePrepareHost.vue'
 
-// Die Rückfragen beim Aufräumen eines Worktrees gehören nicht zum ersten Bild.
-const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
-const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
-
 const dialogs = useDialogsStore()
 const edits = useEditingStore()
-const worktrees = useWorktreesStore()
+const slots = usePluginSlotsStore()
 </script>
 
 <template>
-  <WorktreeMergePicker v-if="worktrees.merging !== undefined" :key="worktrees.merging" :path="worktrees.merging" />
   <ConfirmDialog
     v-if="dialogs.question"
     :key="dialogs.question.id"
@@ -27,19 +24,6 @@ const worktrees = useWorktreesStore()
     @answer="dialogs.answer"
   />
   <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
-  <WorktreeCleanUpDialog
-    v-if="worktrees.cleaning"
-    :key="worktrees.cleaning"
-    :path="worktrees.cleaning"
-    @close="worktrees.closeCleanUp"
-  />
-  <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
+  <component :is="dialog" v-for="(dialog, index) in slots.dialogs" :key="`plugin-dialog-${index}`" />
   <WorktreePrepareHost />
-  <WorktreeCleanUpDialog
-    v-if="worktrees.removingWorktree"
-    keeps-branch
-    :key="worktrees.removingWorktree"
-    :path="worktrees.removingWorktree"
-    @close="worktrees.closeRemoveWorktree"
-  />
 </template>

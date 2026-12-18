@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { menuEntries, worktreeMenuCommands, type WorktreeMenuState } from '@src/shared/commands'
+import { menuEntries } from '@src/shared/commands'
+import { worktreeMenuCommands, type WorktreeMenuState } from '@src/shared/worktree-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 
 const de = messagesFor('de')

@@ -1,0 +1,410 @@
+.desk {
+  display: flex;
+  height: 100dvh;
+  font-size: 14px;
+  line-height: 1.55;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+main,
+aside {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+aside {
+  flex: 0 0 250px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+header,
+.line,
+strong,
+button,
+.date,
+.suggest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suggest > small {
+  margin-right: 4px;
+}
+.settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.scope,
+.update,
+.parked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.parked,
+.update {
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--selected);
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+.update span,
+.parked small {
+  color: var(--accent);
+}
+.scope {
+  margin: 4px 0 18px;
+}
+.recommendation details {
+  font-size: 13px;
+  color: var(--muted);
+}
+.recommendation summary {
+  cursor: pointer;
+}
+.voice,
+.preview {
+  overflow-wrap: anywhere;
+}
+.results [aria-selected='true'] {
+  color: var(--accent);
+}
+.results .highlight {
+  box-shadow: inset 0 0 0 1px var(--line-accent);
+}
+dialog :deep(.role-choice select) {
+  background: var(--inset);
+  padding: 8px;
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: 7px;
+}
+dialog :deep(.role-choice label) {
+  color: var(--muted);
+}
+dialog > button.primary {
+  margin-left: auto;
+}
+dialog [role='alert'] {
+  color: var(--red);
+}
+.recipients {
+  max-height: 18dvh;
+  overflow: auto;
+}
+header {
+  height: 56px;
+  flex: none;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+button {
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+button:hover {
+  background: var(--hover);
+}
+button:disabled {
+  cursor: default;
+}
+.push {
+  margin-left: auto;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+strong svg,
+header svg {
+  color: var(--accent);
+  width: 19px;
+  height: 19px;
+}
+small,
+.demo {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.demo {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+aside section {
+  padding: 18px 10px;
+  overflow: auto;
+  flex: 1;
+}
+aside section > small {
+  margin: 0 10px 12px;
+}
+.row {
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 2px 0;
+}
+.row svg,
+.restart {
+  color: var(--muted);
+}
+.row.current,
+.chip,
+.sessions {
+  background: var(--selected);
+  color: var(--accent);
+}
+.current svg {
+  color: inherit;
+}
+i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--green);
+}
+.running {
+  background: var(--amber);
+}
+.off {
+  background: var(--muted);
+}
+.restart {
+  margin: 14px;
+}
+.feed {
+  flex: 1;
+  overflow: auto;
+}
+article,
+footer {
+  width: min(760px, 94%);
+  margin: 0 auto;
+}
+article {
+  padding: 30px 8px 20px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.date {
+  justify-content: center;
+  margin-bottom: 26px;
+}
+.mine {
+  margin: 20px 0 26px auto;
+  background: var(--hover);
+  padding: 12px 17px;
+  border-radius: 16px 16px 4px;
+  max-width: 80%;
+  white-space: pre-wrap;
+}
+p {
+  margin: 9px 0 14px;
+}
+strong {
+  font-weight: 600;
+}
+.link {
+  display: inline-flex;
+  color: var(--accent);
+  padding: 0;
+  font-size: inherit;
+}
+.voice {
+  border-left: 2px solid var(--line-strong);
+  padding: 6px 12px;
+  margin: 12px 0;
+}
+.voice p {
+  margin: 5px 0;
+}
+.job strong {
+  margin: 18px 0 10px;
+  flex-wrap: wrap;
+}
+footer {
+  padding: 10px 0 20px;
+}
+.suggest {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.suggest button,
+.tools button:not(.primary) {
+  padding: 6px 10px;
+}
+.suggest button {
+  border: 1px solid var(--line);
+}
+.suggest svg {
+  color: var(--accent);
+}
+form {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  border-radius: 15px;
+  padding: 12px;
+}
+form:focus-within {
+  border-color: var(--line-accent);
+}
+textarea {
+  display: block;
+  resize: none;
+  background: none;
+  border: none;
+  color: inherit;
+  width: 100%;
+  padding: 5px;
+  font-size: 15px;
+  outline: none;
+}
+textarea::placeholder {
+  color: var(--muted);
+}
+.recipients,
+.tools {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tools {
+  color: var(--muted);
+}
+.tools .button,
+dialog .button {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+.hint {
+  text-align: center;
+  margin-top: 8px;
+}
+.popup,
+dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 10px 38px #0006;
+  overflow: auto;
+}
+.popup {
+  padding: 6px;
+}
+.popup > button,
+.results button {
+  padding: 10px;
+  width: 100%;
+  text-align: left;
+}
+.results {
+  max-height: 30dvh;
+  overflow: auto;
+}
+.highlight {
+  background: var(--hover);
+}
+dialog {
+  padding: 22px;
+  width: min(450px, 94%);
+  max-height: 85dvh;
+}
+dialog::backdrop {
+  background: #05080e99;
+}
+dialog > .line:first-child {
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+dialog label {
+  display: block;
+  margin: 12px 0;
+  color: var(--muted);
+}
+input,
+select {
+  width: 100%;
+  background: var(--inset);
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: 7px;
+  padding: 8px;
+}
+.preview {
+  background: var(--inset);
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 759px) {
+  .suggest > small {
+    width: 100%;
+  }
+  .suggest {
+    gap: 4px;
+  }
+  dialog {
+    padding: 16px;
+  }
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    width: 250px;
+    box-shadow: 0 0 0 100vw #0007;
+  }
+  header small,
+  .hint {
+    display: none;
+  }
+  header {
+    padding: 0 12px;
+  }
+  article {
+    padding-top: 16px;
+    font-size: 14px;
+  }
+  footer {
+    padding-bottom: 48px;
+  }
+  .suggest button,
+  .tools button:not(.primary) {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .mine {
+    max-width: 94%;
+  }
+  .voice .line {
+    flex-wrap: wrap;
+  }
+  .date {
+    margin-bottom: 12px;
+  }
+}

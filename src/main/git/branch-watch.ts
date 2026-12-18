@@ -16,8 +16,8 @@ import type { AbsolutePath } from '../../shared/brands'
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
-import type { Page } from '../ports/page'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
+import type { Connection } from '../ports/connection'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
 import type { GitCheckoutWatch } from './checkout-watch'
@@ -62,7 +62,7 @@ export function createBranchWatch(checkouts: Pick<GitCheckoutWatch, 'refreshGitC
   const branches = new WindowPart<BranchOfWindow>()
 
   /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-  function showGitBranch(environmentPath: AbsolutePath, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
+  function showGitBranch(environmentPath: AbsolutePath, contents: Connection, scopeOf: ScopeOf, files: GitFiles): void {
     const scope = scopeOf(contents)
     const watcher = branches.of(scope, () => new BranchOfWindow())
     watcher.dispose()

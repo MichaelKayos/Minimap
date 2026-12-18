@@ -1,15 +1,10 @@
 import * as v from 'valibot'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
-import {
-  inboxIdSchema,
-  profileIdSchema,
-  type AgentProfile,
-  type InboxDiagnostic,
-  type InboxMessage,
-  type Thread
-} from '../../shared/agent-inbox/model'
+import { inboxIdSchema, type InboxDiagnostic, type InboxMessage, type Thread } from '../../shared/agent-inbox/model'
+import { profileIdSchema, type AgentProfile } from '../../shared/agent-profiles/model'
 import type { EnvironmentFiles, FolderEntry, Refused } from '../ports/environment-files'
-import { readMessage, readProfile, readThread } from './markdown'
+import { readProfile } from '../agent-profiles'
+import { readMessage, readThread } from './markdown'
 
 const metadataDir = childEntry(ROOT_ENTRY, '.minimap')
 const chatDir = childEntry(metadataDir, 'chats')
@@ -142,7 +137,7 @@ class Scan {
       this.problem(entry, 'profile', 'id-mismatch')
       return undefined
     }
-    const profile = await this.read(entry, 'profile', found, readProfile)
+    const profile = await this.read<AgentProfile>(entry, 'profile', found, readProfile)
     if (!profile) return undefined
     if (profile.value.id === id) return profile.value
     this.problem(entry, 'profile', 'id-mismatch')

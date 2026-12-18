@@ -29,12 +29,18 @@ vi.mock('node:child_process', async (importOriginal) => {
   }
 })
 function responses() {
+  const requests: string[] = []
   let hold = false
   let release: (() => void) | undefined
   let next: object | undefined
   let count = 0
   const http = createServer((req, res) => {
-    req.resume()
+    let body = ''
+    req.setEncoding('utf8')
+    req.on('data', (part: string) => {
+      body += part
+    })
+    req.on('end', () => requests.push(body))
     if (req.url !== '/v1/responses') {
       res.writeHead(404).end()
       return
@@ -64,6 +70,10 @@ function responses() {
   })
   return {
     http,
+    requests,
+    sessions() {
+      next = { type: 'function_call', name: 'minimap_sessions', call_id: 'sessions_' + count, arguments: '{}' }
+    },
     pause: () => {
       hold = true
     },
@@ -169,6 +179,7 @@ async function fixture(root: string, tools?: 'workspace') {
   }
   return {
     cwd,
+    provider,
     capabilities: () => provider.capabilities(open.sessionId),
     model,
     start,
@@ -181,6 +192,26 @@ async function fixture(root: string, tools?: 'workspace') {
     }
   }
 }
+
+it('reicht im lokalen Codex App Server einen gebundenen Session-Aufruf und die Antwort durch', async ({ skip }) => {
+  skip(process.env['MINIMAP_LOCAL_CODEX'] !== '1', 'nur auf Wunsch: MINIMAP_LOCAL_CODEX=1 fehlt')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-codex-')))
+  const test = await fixture(root)
+  try {
+    const handler = vi.fn(async () => ({ value: 'MINIMAP_ZIEL' }))
+    test.provider.bindMail?.(handler)
+    expect(await test.start()).toHaveProperty('value')
+    test.model.sessions()
+    await test.turn('read-only')
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: open.sessionId, action: { kind: 'list' } })
+    )
+    expect(test.model.requests.at(-1)).toContain('MINIMAP_ZIEL')
+  } finally {
+    test.dispose()
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+}, 90000)
 
 it('fragt im Coding-Profil schon beim ersten und erneut beim gleichen Befehl, ohne pauschale Schreibrechte', async ({
   skip

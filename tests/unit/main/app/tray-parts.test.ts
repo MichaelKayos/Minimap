@@ -2,11 +2,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { autopilotWord, createAppTray } from '@src/main/app/tray-parts'
+import type { AppTraySection } from '@src/main/ports/app-tray'
 import { fakeAppTray } from '@tests/fakes/app-tray'
 
 const folder = (id: number, name: string) => ({
   environment: { path: absolutePath(`/a/${name}`), name },
-  page: { id }
+  page: { pageId: id }
 })
 
 const paused = { reason: 'start-failures' as const, at: 1 }
@@ -22,12 +23,14 @@ function setup(available = true) {
     registry: { environmentPages: () => pages, focusPage: vi.fn() }
   }
   const quitting = { isQuitting: vi.fn(() => false), request: vi.fn() }
+  const sections: AppTraySection[] = []
   const tray = createAppTray(fake.port, {
     windows: () => windows,
     autopilot: () => ({ stateOf: (path: string) => states.get(path) ?? { on: false } }),
-    quitting: () => quitting
+    quitting: () => quitting,
+    sections: () => sections
   })
-  return { fake, tray, pages, states, windows, quitting }
+  return { fake, tray, pages, states, windows, quitting, sections }
 }
 
 describe('Tray der App', () => {
@@ -41,12 +44,13 @@ describe('Tray der App', () => {
         { page: 3, name: 'nordlicht' },
         { page: 5, name: 'website' }
       ],
-      autopilot: 'on'
+      autopilot: 'on',
+      sections: []
     })
     pages.pop()
     states.set('/a/nordlicht', { on: true, paused })
     tray.refresh()
-    expect(fake.last()).toEqual({ folders: [{ page: 3, name: 'nordlicht' }], autopilot: 'paused' })
+    expect(fake.last()).toEqual({ folders: [{ page: 3, name: 'nordlicht' }], autopilot: 'paused', sections: [] })
     started.dispose()
     expect(fake.disposed).toBe(1)
     expect(tray.available()).toBe(false)
@@ -71,18 +75,17 @@ describe('Tray der App', () => {
     expect(windows.registry.focusPage).toHaveBeenCalledOnce()
   })
 
-  it('nimmt die Einträge der Inbox auf und gibt den Notstopp an sie weiter', async () => {
-    const { fake, tray } = setup()
+  it('nimmt die Abschnitte der Erweiterungen bei jeder Meldung neu auf (erweiterungen/05)', () => {
+    const { fake, tray, sections } = setup()
     tray.start()
-    expect(await fake.actions?.emergency()).toBe(false)
-    const emergency = vi.fn(async () => true)
-    tray.inbox({ roots: 1, running: 2, paused: 0, emergency })
-    expect(fake.last()?.inbox).toEqual({ roots: 1, running: 2, paused: 0 })
-    expect(await fake.actions?.emergency()).toBe(true)
-    tray.inbox(undefined)
-    expect(fake.last()?.inbox).toBeUndefined()
-    expect(await fake.actions?.emergency()).toBe(false)
-    expect(emergency).toHaveBeenCalledOnce()
+    expect(fake.last()?.sections).toEqual([])
+    const section = { status: 'Inbox · 1 aktiv' }
+    sections.push(section)
+    tray.refresh()
+    expect(fake.last()?.sections).toEqual([section])
+    sections.pop()
+    tray.refresh()
+    expect(fake.last()?.sections).toEqual([])
   })
 
   it('bleibt ohne Statusbereich nicht verfügbar', () => {
@@ -90,9 +93,10 @@ describe('Tray der App', () => {
     tray.start()
     expect(fake.created).toBe(1)
     expect(tray.available()).toBe(false)
-    tray.inbox({ roots: 1, running: 0, paused: 0, emergency: async () => true })
+    tray.refresh()
     expect(fake.states).toEqual([])
-    expect(createAppTray(undefined, { windows: vi.fn(), autopilot: vi.fn(), quitting: vi.fn() }).start()).toBeDefined()
+    const parts = { windows: vi.fn(), autopilot: vi.fn(), quitting: vi.fn(), sections: vi.fn() }
+    expect(createAppTray(undefined, parts).start()).toBeDefined()
   })
 
   it('wartet auf ein Symbol, das erst nach der Prüfung des Statusbereichs kommt (app-rahmen/81)', async () => {
@@ -107,6 +111,7 @@ describe('Tray der App', () => {
       }),
       autopilot: () => ({ stateOf: () => ({ on: false }) }),
       quitting: () => ({ isQuitting: () => false, request: vi.fn() }),
+      sections: () => [],
       arrived
     })
     tray.start()
@@ -115,7 +120,7 @@ describe('Tray der App', () => {
     expect(arrived).not.toHaveBeenCalled()
     arrive(true)
     await vi.waitFor(() => expect(tray.available()).toBe(true))
-    expect(fake.last()).toEqual({ folders: [{ page: 3, name: 'nordlicht' }], autopilot: 'off' })
+    expect(fake.last()).toEqual({ folders: [{ page: 3, name: 'nordlicht' }], autopilot: 'off', sections: [] })
     // Wer vorher fragte (Inbox im Hintergrund, Einstellungen), erfährt es (app-rahmen/81).
     expect(arrived).toHaveBeenCalledOnce()
   })
@@ -129,6 +134,7 @@ describe('Tray der App', () => {
       windows: vi.fn(),
       autopilot: vi.fn(),
       quitting: vi.fn(),
+      sections: vi.fn(),
       arrived
     })
     tray.start().dispose()

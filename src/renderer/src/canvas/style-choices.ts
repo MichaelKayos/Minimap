@@ -16,7 +16,7 @@ import {
 import type { Messages } from '../../../shared/i18n'
 import { edgeBarState, fromEndField, nodeBarState, toEndField } from './style-bar'
 
-type EditTexts = Messages['files']['canvas']['edit']
+type EditTexts = Messages['canvas']['edit']
 
 /** Was eine Wahl an der Auswahl ändert: einen Stil-Wert oder Felder der Kanten. */
 export type StyleChange =

@@ -4,6 +4,7 @@
 // Das Profil muss vor app.whenReady() gesetzt sein.
 import './profile'
 import { observableBrowserHost } from './browser-host'
+import { mailProvider } from './mail-provider'
 import { resolve } from 'node:path'
 import { claudeTurns } from '../../../src/main/adapters/claude-provider/turns'
 import { claudeTurnSettings } from '../../../src/main/adapters/claude-provider/turn-settings'
@@ -17,17 +18,27 @@ import { withEarlyAttachFailures } from '../../fakes/pty'
 import { replaceableSystemHost } from '../../fakes/system-host'
 
 const parts = hostParts(platform)
+const mail = process.env['MINIMAP_E2E_MAIL'] === '1'
 const files = { ...parts.files }
 // Die Fake-CLI liest den Startauftrag im Prozess. Nur der Pfad des im Paket
 // enthaltenen Servers ist ersetzt. Alle anderen Prüfungen bleiben aktiv.
 if (!platform.printClaude) throw new Error('Ersatz für Claude fehlt')
 const turns = claudeTurns(platform.printClaude.bind(platform), {
   ...claudeTurnSettings(platform),
-  inboxCommand: async () => resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-minimap-inbox.cjs')
+  managedMcpCommand: async () => resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-minimap-inbox.cjs')
 })
 compose(
   {
     ...parts,
+    native: mail ? { codex: mailProvider } : parts.native,
+    appData: (file, log) =>
+      parts.appData(
+        (...path) =>
+          mail && ['native-sessions.json', 'layouts.json'].includes(path[0] ?? '')
+            ? file('mail-' + path[0])
+            : file(...path),
+        log
+      ),
     browserHost: observableBrowserHost(parts.browserHost),
     files,
     directTerminal(settings) {
@@ -49,7 +60,7 @@ compose(
       }
     },
     pty: (log, appFiles) => withEarlyAttachFailures(parts.pty(log, appFiles), terminalFixture),
-    autopilotQuestions: fakeAutopilotQuestionRuns(fixtureRoot),
+    pluginPorts: { ...parts.pluginPorts, autopilotQuestions: fakeAutopilotQuestionRuns(fixtureRoot) },
     // Ohne Tray schließt Schließen wie bisher (Ticket 81); darauf bauen die übrigen Fälle. Mit
     // `MINIMAP_E2E_TRAY=1` ein Tray, den der Treiber bedient (`host.tray`, app-rahmen/79).
     appTray: process.env['MINIMAP_E2E_TRAY'] === '1' ? exposedAppTray() : () => undefined,

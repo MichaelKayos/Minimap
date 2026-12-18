@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCheckoutWatch } from '@src/main/git/checkout-watch'
 import { createWorktrees } from '@src/main/git/worktree-watch'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath } from '@src/shared/brands'
 import { fakeAppData } from '../../../fakes/app-data'
 import { fakeGitCli } from '../../../fakes/git-cli'
 import { CLEAN, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Eine Seite, die mitschreibt, was sie bekommt; `looked`: wie oft und von wem „nachgesehen“. */
 function pageWith() {
   const send = vi.fn()
-  const page = { id: 1, isDestroyed: () => false, send } as unknown as Page
+  const page = { ...fakePage(1), isClosed: () => false, send } as unknown as Page
   const sent = (channel: string) => send.mock.calls.filter(([name]) => name === channel)
   return { page, sent, looked: () => sent('git.looked').map(([, source]) => source) }
 }
@@ -26,7 +27,7 @@ const cli = () =>
 
 describe('Nachgesehen, und nichts war anders (worktree-management/30)', () => {
   it('der Beobachter der Worktrees meldet es nur auf Wunsch, und je Wunsch einmal', async () => {
-    const { scopeOf, endScopeOf } = createWindowScopes(vi.fn())
+    const { scopeOf, endScopeOf } = createConnectionScopes(vi.fn())
     const { page, sent, looked } = pageWith()
     const worktrees = createWorktrees({
       cli: cli(),
@@ -56,7 +57,7 @@ describe('Nachgesehen, und nichts war anders (worktree-management/30)', () => {
   })
 
   it('der Beobachter des Checkouts ebenso', async () => {
-    const { scopeOf, endScopeOf } = createWindowScopes(vi.fn())
+    const { scopeOf, endScopeOf } = createConnectionScopes(vi.fn())
     const { page, sent, looked } = pageWith()
     const checkouts = createCheckoutWatch()
     checkouts.showGitCheckout(absolutePath('/repo'), page, scopeOf, {

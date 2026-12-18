@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import { createPromptPort } from '@src/main/app/workflow-session-delivery'
 
@@ -31,7 +31,7 @@ function setup(attach = true) {
         lastActivity: 1
       }
     ],
-    isInboxSession: async () => false,
+    isHiddenSession: async () => false,
     listedAfresh: async () => undefined,
     schedulePush: vi.fn()
   }

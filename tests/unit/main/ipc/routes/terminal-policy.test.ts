@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createProviderPolicy } from '@src/main/providers'
 import { aid, sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { world, ENVIRONMENT } from './terminal-route-harness'
 
 const session = sid('job')

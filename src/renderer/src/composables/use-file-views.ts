@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 import type { FilePreview } from '../../../shared/explorer'
 import type { ReaderSettings, SettingValue } from '../../../shared/settings'
-import type { CanvasMode } from '../canvas/notice'
-import { fileViewOf, shownText } from '../preview/file-view'
+import { fileViewOf, shownText, type ViewMode } from '../preview/file-view'
 import type { Notice } from './use-edit-model'
+import { usePaneKindView } from './use-pane-kind-view'
 import { useRenderedPreview } from './use-rendered-preview'
 
 type MarkdownMode = SettingValue<'markdownMode'>
@@ -25,15 +25,17 @@ interface FileViewInputs {
 
 /**
  * Wie die Vorschau eine Datei zeigt (infrastructure/24): Umschalter für Quelltext, Art des Markdowns
- * und Stand der Canvas als Zustand, dazu die Darstellung. Was daraus folgt, entscheidet
+ * und Stand der eigenen Ansicht (Canvas) als Zustand, dazu die Darstellung. Was daraus folgt, entscheidet
  * `fileViewOf` in `preview/file-view.ts` (infrastructure/27).
  */
 export function useFileViews(inputs: FileViewInputs) {
+  // Die eigene Ansicht (die Canvas) bringt ihre Erweiterung, solange sie läuft (`paneKinds`, erweiterungen/08).
+  const ownView = usePaneKindView(inputs.name)
   /** Bei Markdown und HTML: der Quelltext statt der Darstellung. */
   const showSource = ref(false)
   const mode = ref(inputs.mode)
-  /** Wie die Canvas-Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
-  const canvasMode = ref<CanvasMode>('loading')
+  /** Wie die eigene Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
+  const canvasMode = ref<ViewMode>('loading')
   const view = computed(() =>
     fileViewOf({
       name: inputs.name,
@@ -42,11 +44,13 @@ export function useFileViews(inputs: FileViewInputs) {
       mode: mode.value,
       showSource: showSource.value,
       canvasMode: canvasMode.value,
+      ownView: ownView.value,
       notice: inputs.notice(),
       reader: inputs.reader()
     })
   )
-  const { isMarkdown, isCanvas, isHtml } = view.value
+  const { isMarkdown, isHtml } = view.value
+  const isCanvas = computed(() => view.value.isCanvas)
   const editable = computed(() => view.value.editable)
   const paged = computed(() => view.value.paged)
   const text = computed(() => (paged.value ? undefined : shownText(editable.value, inputs.draft(), inputs.preview())))
@@ -61,6 +65,7 @@ export function useFileViews(inputs: FileViewInputs) {
   return {
     isMarkdown,
     isCanvas,
+    ownView,
     isHtml,
     showSource,
     mode,

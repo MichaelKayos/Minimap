@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { sources } from './quellen'
 import { describe, expect, it } from 'vitest'
 
 // Pfade des Hauptprozesses zur Laufzeit (architecture/106, Schritt 1 – Nachtrag):
@@ -7,19 +8,15 @@ import { describe, expect, it } from 'vitest'
 // Ordner des Bündels (`main` in package.json, also out/main), nicht der Ordner der
 // Quelldatei. Wer eine Datei verschiebt, darf solche Pfade nicht mitverschieben.
 
-/** Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (security/06) und der Preload. */
-const BUILD_FILES = ['out/renderer', 'out/preload/index.cjs']
+/**
+ * Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (security/06), der
+ * Preload, der Einstieg des Erweiterungs-Host-Prozesses (erweiterungen/12, `mainInputs` in electron.vite.config.ts)
+ * und das Hauptbündel selbst, mit dem Electron beim Entwickeln die MCP-Prozesse startet (Spec-Review P1-9).
+ */
+const BUILD_FILES = ['out/renderer', 'out/preload/index.cjs', 'out/main/extension-host.js', 'out/main/index.js']
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { main: string }
 const bundleDir = resolve(dirname(pkg.main))
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(path)
-    return /\.(ts|mts|cts)$/.test(entry.name) ? [path] : []
-  })
-}
 
 interface Use {
   file: string
@@ -29,16 +26,21 @@ interface Use {
 
 /** Jede Stelle mit `import.meta.dirname` oder `__dirname`, mit dem Pfad, falls sie ihn mit `join`/`resolve` bildet. */
 function uses(): Use[] {
-  return ['src/main', 'src/preload'].flatMap(sourceFiles).flatMap((file) => {
-    const code = readFileSync(file, 'utf8')
-    return [...code.matchAll(/import\.meta\.dirname|__dirname/g)].map((match) => {
-      const rest = code.slice(match.index)
-      const joined = /^(?:import\.meta\.dirname|__dirname)\s*,\s*'([^']+)'\s*\)/.exec(rest)
-      const before = code.slice(0, match.index).trimEnd()
-      const viaJoin = /(?:join|resolve)\($/.test(before)
-      return { file, text: rest.split('\n')[0] ?? '', target: viaJoin && joined?.[1] !== undefined ? joined[1] : null }
+  return sources
+    .filter(({ file }) => /^src\/(main|preload)\/.*\.(ts|mts|cts)$/.test(file))
+    .flatMap(({ file, text: code }) => {
+      return [...code.matchAll(/import\.meta\.dirname|__dirname/g)].map((match) => {
+        const rest = code.slice(match.index)
+        const joined = /^(?:import\.meta\.dirname|__dirname)\s*,\s*'([^']+)'\s*\)/.exec(rest)
+        const before = code.slice(0, match.index).trimEnd()
+        const viaJoin = /(?:join|resolve)\($/.test(before)
+        return {
+          file,
+          text: rest.split('\n')[0] ?? '',
+          target: viaJoin && joined?.[1] !== undefined ? joined[1] : null
+        }
+      })
     })
-  })
 }
 
 describe('Pfade relativ zum Bündel des Hauptprozesses', () => {

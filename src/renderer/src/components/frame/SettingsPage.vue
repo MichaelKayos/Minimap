@@ -13,6 +13,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSettingsSections } from '../../composables/use-settings-sections'
 import { SETTINGS_GROUPS, settingsGroupId, type SettingsGroup } from '../../settings/settings-groups'
 import SettingsDocuments from '../settings/SettingsDocuments.vue'
+import SettingsExtensionsGroup from '../settings/SettingsExtensionsGroup.vue'
 import SettingsFolder from '../settings/SettingsFolder.vue'
 import SettingsGeneral from '../settings/SettingsGeneral.vue'
 import SettingsProviders from '../settings/SettingsProviders.vue'
@@ -27,7 +28,8 @@ const groups: Record<SettingsGroup, Component> = {
   general: SettingsGeneral,
   documents: SettingsDocuments,
   providers: SettingsProviders,
-  folder: SettingsFolder
+  folder: SettingsFolder,
+  extensions: SettingsExtensionsGroup
 }
 </script>
 

@@ -12,15 +12,19 @@ import { mocksModules } from './mocks-modules'
 const fresh = mocksModules()
 if (fresh) vi.resetModules()
 
-const [{ useFakeApi }, { createFakeApi }, { setLanguage }, { setActivePinia }] = await Promise.all([
-  import('./api-module'),
-  import('./fake-api'),
-  import('../../src/renderer/src/composables/use-i18n'),
-  import('pinia')
-])
-useFakeApi(createFakeApi())
-setLanguage('de')
+const { setActivePinia } = await import('pinia')
 setActivePinia(undefined)
+// Frische Module bringen ihre Vorgaben schon mit (eigene Fake-API, Deutsch). Lüde diese Datei sie hier, hingen Vertrag
+// und Katalog an der echten Liste der Erweiterungen, bevor die Testdatei sie mit `vi.mock` ersetzt.
+if (!fresh) {
+  const [{ useFakeApi }, { createFakeApi }, { setLanguage }] = await Promise.all([
+    import('./api-module'),
+    import('./fake-api'),
+    import('../../src/renderer/src/composables/use-i18n')
+  ])
+  useFakeApi(createFakeApi())
+  setLanguage('de')
+}
 
 afterAll(() => {
   vi.useRealTimers()

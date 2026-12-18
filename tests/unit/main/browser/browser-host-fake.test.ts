@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeBrowserHost } from '../../../fakes/browser-host'
 import type { BrowserHostEvent } from '@src/shared/browser'
 
-const owner = { id: 1 }
+const owner = { pageId: 1 }
 const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/' } as const
 
 describe('Ersatz für den Browser-Host: Gründe und Generationen wie im Adaptervertrag', () => {
@@ -32,7 +32,7 @@ describe('Ersatz für den Browser-Host: Gründe und Generationen wie im Adapterv
     const host = fakeBrowserHost()
     for (let slot = 0; slot < 8; slot++) await host.open(owner, { tabId: `t${slot}`, slot, address: dev })
     expect(await host.open(owner, { tabId: 't8', slot: 8, address: dev })).toEqual({ reason: 'limit' })
-    expect(await host.open({ id: 2 }, { tabId: 'u0', slot: 0, address: dev })).not.toHaveProperty('reason')
+    expect(await host.open({ pageId: 2 }, { tabId: 'u0', slot: 0, address: dev })).not.toHaveProperty('reason')
   })
 
   it('antwortet nach einem Absturz mit crashed oder, wenn so eingestellt, nie', async () => {

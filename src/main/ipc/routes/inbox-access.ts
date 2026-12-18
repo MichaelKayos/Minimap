@@ -13,7 +13,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { InboxAccessDecision, InboxAccessResult } from '../../../shared/agent-inbox/access'
 import { inboxAccess } from '../../../shared/contract/inbox-access'
 import type { AppRouter } from '../sender'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 
 interface AccessParts {
@@ -30,11 +30,11 @@ interface AccessParts {
 const unavailable = { reason: 'unavailable' } as const
 const info = v.object({ value: v.object({ version: v.literal(2), registration_required: v.literal(true) }) })
 
-async function setup(parts: AccessParts, sender: Page, command: InboxSetupCommand): Promise<InboxSetupResult> {
+async function setup(parts: AccessParts, sender: Connection, command: InboxSetupCommand): Promise<InboxSetupResult> {
   const { files, appData, inboxCoordinator, registry } = parts
   const context = registry.environmentOf(sender)?.path
   if (!context || !files || !appData || !inboxCoordinator) return unavailable
-  const live = () => !sender.isDestroyed() && registry.environmentOf(sender)?.path === context
+  const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === context
   const result = await inboxCoordinator.run(context, (root) => projectSetup(files, appData, root, command, live))
   if (!live()) return unavailable
   if ('reason' in result) {
@@ -44,7 +44,11 @@ async function setup(parts: AccessParts, sender: Page, command: InboxSetupComman
   return result
 }
 
-async function configuration(parts: AccessParts, sender: Page, verify: boolean): Promise<InboxConfigurationResult> {
+async function configuration(
+  parts: AccessParts,
+  sender: Connection,
+  verify: boolean
+): Promise<InboxConfigurationResult> {
   const { registry, inboxCoordinator, appFiles, platform, gitFiles } = parts
   const context = registry.environmentOf(sender)?.path
   if (!context || !inboxCoordinator || !appFiles || !platform || !gitFiles) return unavailable
@@ -69,7 +73,7 @@ async function configuration(parts: AccessParts, sender: Page, verify: boolean):
       connection.value.close()
     }
   }
-  if (sender.isDestroyed() || registry.environmentOf(sender)?.path !== context) return unavailable
+  if (sender.isClosed() || registry.environmentOf(sender)?.path !== context) return unavailable
   return {
     value: {
       version: 2,
@@ -83,7 +87,7 @@ async function configuration(parts: AccessParts, sender: Page, verify: boolean):
 
 // Der Renderer übermittelt weder Stamm noch Identität. Nach der Git-Prüfung erneut ans Fenster binden.
 export function routeInboxAccess(router: AppRouter, parts: AccessParts) {
-  async function apply(sender: Page, decision?: InboxAccessDecision): Promise<InboxAccessResult> {
+  async function apply(sender: Connection, decision?: InboxAccessDecision): Promise<InboxAccessResult> {
     const context = parts.registry.environmentOf(sender)?.path
     if (!context || !parts.inboxAccess) return { reason: 'unavailable' }
     return parts.inboxAccess.review(context, () => parts.registry.environmentOf(sender)?.path === context, decision)

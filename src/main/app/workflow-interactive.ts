@@ -1,7 +1,7 @@
 import type { DialogHost } from '../ports/host-dialog'
 import type { NativeFolders } from '../ports/native-folders'
 import { pathPlatformFor } from '../../shared/path-containment'
-import type { ScopeOf } from '../page/window-scope'
+import type { ScopeOf } from '../page/connection-scope'
 import type { WindowRegistry } from '../ports/window-registry'
 import {
   startNewSession,
@@ -19,7 +19,7 @@ interface Parts {
   dialog: Pick<DialogHost, 'message'>
   start: NewSessionDependencies
   resume: ResumeDependencies
-  list: Pick<Sessions, 'environmentSessions' | 'isInboxSession' | 'listedAfresh' | 'schedulePush'>
+  list: Pick<Sessions, 'environmentSessions' | 'isHiddenSession' | 'listedAfresh' | 'schedulePush'>
   terminals: Pick<Terminals, 'terminalOwner' | 'beginPrompt' | 'endPrompt' | 'isStopping' | 'terminalForInput'>
   scopeOf: ScopeOf
   registry: Pick<WindowRegistry, 'environmentOf'>

@@ -21,14 +21,14 @@ import {
 } from '../../../shared/app-menu-commands'
 import { acceleratorOf } from '../../../shared/command-keys'
 import type { MenuActions, MenuState } from '../../ports/menu-host'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { PlatformId } from '../../ports/host-platform'
 
 const commandOf = (id: AppMenuCommandId): AppMenuCommand => appMenuCommands[id]
 const appMenuIds = Object.keys(appMenuCommands) as AppMenuCommandId[]
 
 /** Die Seite zum Fenster, das Electron beim Klick mitgibt; `null`: kein Fenster der App. */
-type PageOf = (window: BaseWindow | undefined) => Page | null
+type PageOf = (window: BaseWindow | undefined) => WindowConnection | null
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
 

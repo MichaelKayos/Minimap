@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** [terminal/51](51-dauerlast-messen.md)
+**Blocked by:** [51](51-dauerlast-messen.md)
 
 **Status:** ready-for-agent
 

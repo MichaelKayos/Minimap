@@ -12,6 +12,8 @@ import { sessionMenuCommands, uiCommands } from './commands'
 import { gitCommitMenuCommands } from './git-commit-commands'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
+import { corePlugins } from './plugins'
+import { inMenuOrder, overviewPlacesOf, type OverviewPlacesOf } from './plugins/registry'
 import {
   keyCatalog,
   overviewAreas,
@@ -28,6 +30,8 @@ interface OverviewContext {
   host: PlatformId
   window: WindowKind
   m: Messages
+  /** Die Befehle der Erweiterungen, die gerade nicht laufen (`stoppedCommands`, erweiterungen/07): nicht gezeigt. */
+  stopped?: ReadonlySet<string>
 }
 
 export interface OverviewRow {
@@ -81,12 +85,8 @@ const where =
   (m: Messages): string =>
     m.keyOverview.where[key]
 
-/**
- * Jeder Befehl des Registers mit Taste, in der Folge der Übersicht. Die Typprüfung
- * verlangt jeden Befehl mit Taste aus diesen Gruppen; eine neue Gruppe findet der
- * Test (`tests/unit/shared/key-overview.test.ts`, „Vollständigkeit des Registers“).
- */
-export const commandPlaces: CommandPlaces = {
+/** Jeder Befehl des Kerns mit Taste, in der Folge der Übersicht; die Befehle der Kern-Erweiterungen kommen dazu. */
+const corePlaces: Omit<CommandPlaces, keyof OverviewPlacesOf<typeof corePlugins>> = {
   'new-session': { area: 'general' },
   'new-session-dialog': { area: 'general' },
   'new-terminal': { area: 'general' },
@@ -100,13 +100,11 @@ export const commandPlaces: CommandPlaces = {
   // `?` vor dem Kürzel des Menüs: Beide sind eine Zeile, `?` zuerst.
   'key-overview-question-mark': { area: 'general', windows: 'both' },
   'key-overview': { area: 'general' },
-  'system-monitor': { area: 'general' },
   'app-search': { area: 'search', windows: 'both' },
   'file-search': { area: 'search' },
   'sessions-search': { area: 'search' },
   'document-find': { area: 'search', where: where('markdown') },
   'native-find': { area: 'search', where: where('nativeSession') },
-  'inbox-search': { area: 'search', where: where('inbox') },
   'go-backToGrid': { area: 'go' },
   'go-features': { area: 'go' },
   'go-explorer': { area: 'go' },
@@ -145,6 +143,13 @@ export const commandPlaces: CommandPlaces = {
   // Enter im Menü einer Session ist die Taste des Baums: Zeile tree-open im Katalog.
   'session-open': { omit: 'in-catalog' }
 }
+
+/**
+ * Jeder Befehl des Registers mit Taste, in der Folge der Übersicht: ein Befehl einer Kern-Erweiterung an seinem
+ * Platz `overview.before` (erweiterungen/03). Die Typprüfung verlangt jeden Befehl mit Taste aus diesen Gruppen;
+ * eine neue Gruppe findet der Test (`tests/unit/shared/key-overview.test.ts`, „Vollständigkeit des Registers“).
+ */
+export const commandPlaces: CommandPlaces = inMenuOrder(corePlaces, overviewPlacesOf(corePlugins))
 
 /**
  * Gilt ein Befehl des App-Menüs auf diesem System und in dieser Fensterart?
@@ -206,10 +211,10 @@ const registry: Record<string, { title(m: Messages): string; keys?: KeySpec }> =
 }
 const appCommands: Group<string, AppMenuState> = appMenuCommands
 
-function commandSources({ host, window }: OverviewContext): Source[] {
+function commandSources({ host, window, stopped }: OverviewContext): Source[] {
   return Object.entries(commandPlaces as Record<string, WindowPlace | Omitted>).flatMap(([id, place]) => {
     const command = registry[id]
-    if ('omit' in place || !command?.keys) return []
+    if ('omit' in place || !command?.keys || stopped?.has(id)) return []
     const app = Object.hasOwn(appCommands, id) ? appCommands[id] : undefined
     if (app ? !commandApplies(app, host, window) : !inWindow(place.windows, window)) return []
     const source: Source = {

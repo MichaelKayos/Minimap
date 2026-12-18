@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextAccess, noAccess } from '@src/shared/sessions/session-access'
+import { wid } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 
 const SIZE = { cols: 80, rows: 24 }
@@ -10,7 +11,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
     let state = nextAccess(noAccess, {
       type: 'start-begin',
       start: 1,
-      owner: 10,
+      owner: wid(10),
       environment: '/repo',
       platform: 'posix'
     }).state
@@ -26,7 +27,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
       type: 'attach-begin',
       attempt: 1,
       sessionId: id,
-      owner: 20,
+      owner: wid(20),
       environment: '/repo'
     })
     expect(foreign.effects).toContainEqual({ kind: 'denied', attempt: 1, reason: 'reserved' })
@@ -36,7 +37,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
       type: 'attach-begin',
       attempt: 2,
       sessionId: id,
-      owner: 10,
+      owner: wid(10),
       environment: '/repo'
     })
     expect(ownBegin.effects).toContainEqual({ kind: 'look-up', attempt: 2, generation: 1, direct: true })
@@ -57,7 +58,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
     const admitted = nextAccess(checked.state, { type: 'attach-admit', attempt: 2, generation: 1, size: SIZE })
     expect(admitted.effects).toContainEqual({ kind: 'spawn', sessionId: id, pty: 2, size: SIZE })
     expect(admitted.effects).toContainEqual({ kind: 'attach-admitted' })
-    expect(admitted.state.terminals.attached[id]).toMatchObject({ sessionId: id, owner: 10 })
+    expect(admitted.state.terminals.attached[id]).toMatchObject({ sessionId: id, owner: wid(10) })
     expect(admitted.state.terminals.attached[id]?.attachId).toBeUndefined()
 
     // Zweites Fenster kann dieselbe direkte Session nicht parallel öffnen.
@@ -65,7 +66,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
       type: 'attach-begin',
       attempt: 3,
       sessionId: id,
-      owner: 20,
+      owner: wid(20),
       environment: '/repo'
     })
     const secondLooked = nextAccess(secondBegin.state, { type: 'looked-up', attempt: 3, generation: 1 })
@@ -76,7 +77,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
 
   it('reserviert eine fortgesetzte direkte Session und übergibt direct: true beim Anhängen', () => {
     const id = sid('gem-resume-1')
-    const begun = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: id, owner: 10 })
+    const begun = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: id, owner: wid(10) })
     expect(begun.effects).toContainEqual({ kind: 'resume-run', resume: 1, sessionId: id })
 
     const done = nextAccess(begun.state, {
@@ -91,7 +92,7 @@ describe('session-access für direkte PTY-Sessions ohne attachId', () => {
       type: 'attach-begin',
       attempt: 1,
       sessionId: id,
-      owner: 10,
+      owner: wid(10),
       environment: '/repo'
     })
     expect(attach.effects).toContainEqual({ kind: 'look-up', attempt: 1, generation: 1, direct: true })

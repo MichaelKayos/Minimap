@@ -14,7 +14,6 @@ import {
 } from '../../../shared/explorer'
 import type { Language, Messages } from '../../../shared/i18n'
 import type { ReaderSettings, SettingValue } from '../../../shared/settings'
-import type { CanvasMode } from '../canvas/notice'
 import { m } from '../composables/use-i18n'
 import { visibleName } from '../terminal/mention'
 import { htmlModeOf } from './html-mode'
@@ -79,12 +78,17 @@ export function shownText(editable: boolean, draft: string, preview: FilePreview
   return preview?.kind === 'text' ? preview.text : undefined
 }
 
-/** Die Canvas-Ansicht hat einen brauchbaren Stand oder ist dabei, ihn zu laden. */
-export const isCanvasUsable = (mode: CanvasMode): boolean =>
-  mode === 'loading' || mode === 'edit' || mode === 'readOnly'
+/**
+ * In welchem Stand die eigene Ansicht einer Inhaltsart ist (erweiterungen/08, etwa die Canvas): Ohne brauchbaren
+ * Stand zeigt die Vorschau den Quelltext.
+ */
+export type ViewMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
+
+/** Die eigene Ansicht (etwa die Canvas) hat einen brauchbaren Stand oder ist dabei, ihn zu laden. */
+export const isCanvasUsable = (mode: ViewMode): boolean => mode === 'loading' || mode === 'edit' || mode === 'readOnly'
 
 /** Die Canvas steht an Stelle von Text und Bild. */
-export const showsCanvas = (isCanvas: boolean, showSource: boolean, mode: CanvasMode): boolean =>
+export const showsCanvas = (isCanvas: boolean, showSource: boolean, mode: ViewMode): boolean =>
   isCanvas && !showSource && isCanvasUsable(mode)
 
 /** Der Umschalter Gerendert/Quelltext: bei Markdown oder HTML mit Text und bei einer brauchbaren Canvas. */
@@ -100,7 +104,7 @@ export const showsModeSwitch = (input: {
 export function canvasBannerKey(
   isCanvas: boolean,
   showSource: boolean,
-  mode: CanvasMode
+  mode: ViewMode
 ): 'invalidAtStart' | 'tooLarge' | undefined {
   if (!isCanvas || showSource) return undefined
   if (mode === 'invalidAtStart') return 'invalidAtStart'
@@ -179,8 +183,13 @@ interface FileViewInput {
   mode: SettingValue<'markdownMode'>
   /** Bei Markdown und HTML: der Quelltext statt der Darstellung. */
   showSource: boolean
-  /** Wie die Canvas-Ansicht ihre Datei sieht. */
-  canvasMode: CanvasMode
+  /** Wie die eigene Ansicht ihre Datei sieht. */
+  canvasMode: ViewMode
+  /**
+   * Die eigene Ansicht der Inhaltsart (die Canvas), solange ihre Erweiterung läuft (`paneKinds`, erweiterungen/08),
+   * mit dem Hinweis, wenn sie ihre Datei nicht darstellt; ohne `undefined`.
+   */
+  ownView: { banner(key: 'invalidAtStart' | 'tooLarge'): string } | undefined
   notice: FileNotice | undefined
   /** Wie gelesenes Markdown aussieht (Einstellung `markdownReader`). */
   reader: ReaderSettings
@@ -189,7 +198,7 @@ interface FileViewInput {
 /**
  * Wie die Vorschau eine Datei zeigt (aus `use-file-views.ts` gezogen, infrastructure/27): Markdown
  * gelesen, geteilt oder als Quelltext, HTML im Rahmen, als „zu groß“ oder als Quelltext, eine
- * Canvas in ihrer Ansicht oder ohne brauchbaren Stand als Quelltext, alles andere als Text oder
+ * Datei mit eigener Ansicht (Canvas) in ihr oder ohne brauchbaren Stand als Quelltext, alles andere als Text oder
  * Bild. Große Markdown-Dateien liest die Vorschau abschnittsweise (`paged`), nie als ganzen Auftrag.
  * Den gezeigten Text selbst liefert `shownText`, damit nicht jeder Tastendruck alles neu ableitet.
  */
@@ -209,7 +218,7 @@ export function fileViewOf(input: FileViewInput) {
     markdownSource: isMarkdown && input.mode !== 'read' && !paged,
     ...htmlViewOf(kind, input.preview, showSource),
     showCanvas: showsCanvas(isCanvas, showSource, canvasMode),
-    canvasBanner: banner ? files.canvas[banner] : undefined,
+    canvasBanner: banner ? input.ownView?.banner(banner) : undefined,
     modeSwitch: showsModeSwitch({
       rendersText: isMarkdown || isHtml,
       hasText,
@@ -222,10 +231,10 @@ export function fileViewOf(input: FileViewInput) {
 }
 
 /** Die Art der Datei und wie ihr Text gelesen wird (Teil von `fileViewOf`). */
-function fileKindOf({ name, preview, editing, mode }: FileViewInput) {
+function fileKindOf({ name, preview, editing, mode, ownView }: FileViewInput) {
   const isMarkdown = isMarkdownName(name)
-  const isCanvas = name.toLowerCase().endsWith('.canvas')
-  // Eine Canvas schreibt nur die Canvas-Ansicht, nie der Texteditor: sonst schrieben zwei in dieselbe Datei.
+  const isCanvas = ownView !== undefined
+  // Eine Datei mit eigener Ansicht schreibt nur sie, nie der Texteditor: sonst schrieben zwei in dieselbe Datei.
   const editable = !isCanvas && editing
   const paged = preview?.kind === 'text' && preview.markdownMode
   return {

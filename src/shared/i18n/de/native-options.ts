@@ -11,6 +11,7 @@ export const nativeOptions = {
   context: 'Kontext',
   model: 'Modell',
   effort: 'Aufwand',
+  efforts: { default: 'Standard', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' },
   access: 'Berechtigungen',
   fileApproval: 'Mit Dateifreigabe',
   askFirst: 'Erst fragen',

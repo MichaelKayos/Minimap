@@ -14,7 +14,6 @@ function setup(options: { markdown?: boolean; canSave?: boolean } = {}) {
       savePreview: vi.fn(async () => ({ ok: true, hash: 'neu' })),
       askOverwrite: vi.fn(async () => false),
       autoSave: false,
-      take: vi.fn(() => undefined),
       register: vi.fn(),
       unregister: vi.fn()
     },

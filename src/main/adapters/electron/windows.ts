@@ -7,16 +7,18 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, net, protocol, type BaseWindow } from 'electron'
+import { EXTENSION_SCHEME } from '../../../shared/extension-api/hosting'
 import { LANGUAGE_ARGUMENT } from '../../../shared/i18n'
 import { readEnv } from '../../../shared/env-catalog'
 import type { AppWindow, WindowHost } from '../../ports/app-windows'
 import type { PlatformId } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import { pathPlatform } from '../platform'
 import { appPageMatcher } from './app-page'
 import { APP_CONTENT_SECURITY_POLICY, APP_PAGE_URL, APP_SCHEME, appFileOf } from './app-protocol'
 import { dotImage } from './attention-dot'
+import { pageOf } from './window-connection'
 import { changeZoom, fitTitleBarOverlay, frameOptions } from './title-bar'
 
 /**
@@ -40,23 +42,24 @@ async function serveAppFile(request: Request): Promise<Response> {
   return new Response(found.body, { status: found.status, headers })
 }
 
-/** Das offene Fenster der Seite, gefunden über ihre `id`. */
-export function browserWindowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {
-  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.id)
+/** Das offene Fenster der Seite, gefunden über ihre Nummer. */
+export function browserWindowOf(page: Pick<WindowConnection, 'pageId'>): BrowserWindow | undefined {
+  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.pageId)
 }
 
 /**
  * Das Fenster der Seite, als Eltern eines Dialogs (`dialog.ts`). `null`: Seite
  * oder Fenster sind weg.
  */
-export function windowOfPage(page: Page): BaseWindow | null {
-  return page.isDestroyed() ? null : (browserWindowOf(page) ?? null)
+export function windowOfPage(page: WindowConnection): BaseWindow | null {
+  return page.isClosed() ? null : (browserWindowOf(page) ?? null)
 }
 
 /** Die Seite eines Fensters, etwa aus dem Klick in ein Menü. `null`: kein Fenster der App. */
-export function pageOfWindow(window: BaseWindow | null | undefined): Page | null {
+export function pageOfWindow(window: BaseWindow | null | undefined): WindowConnection | null {
   if (!window) return null
-  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.id === window.id)?.webContents ?? null
+  const found = BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.id === window.id)
+  return found ? pageOf(found.webContents) : null
 }
 
 /** Nur im E2E-Bau: Fenster im Hintergrund öffnen, ohne unter macOS den Fokus des Nutzers zu nehmen. */
@@ -77,7 +80,7 @@ function appWindowOf(window: BrowserWindow): AppWindow {
 
 function wrap(window: BrowserWindow): AppWindow {
   return {
-    page: window.webContents,
+    page: pageOf(window.webContents),
     isDestroyed: () => window.isDestroyed(),
     isFocused: () => window.isFocused(),
     getTitle: () => window.getTitle(),
@@ -131,12 +134,15 @@ interface WindowHostOptions {
 export function electronWindowHost({ host, packaged, log }: WindowHostOptions): WindowHost {
   /** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
   const devServerUrl = packaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
-  // Vor „bereit“: Erst als sicher und standard gemeldet, gilt `'self'` der CSP für
-  // `app://minimap` und `fetch` geht dorthin. Ausgeliefert wird ab dem ersten Fenster.
-  if (!devServerUrl)
-    protocol.registerSchemesAsPrivileged([
-      { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
-    ])
+  // Vor „bereit“ und nur einmal: Erst als sicher und standard gemeldet, gilt `'self'` der CSP für
+  // `app://minimap` und `fetch` geht dorthin. Ausgeliefert wird ab dem ersten Fenster. Die Bündel der
+  // Nutzer-Erweiterungen laden als Module aus `minimap-extension:` (erweiterungen/10), mit CORS.
+  protocol.registerSchemesAsPrivileged([
+    ...(devServerUrl
+      ? []
+      : [{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]),
+    { scheme: EXTENSION_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+  ])
   let serving = Boolean(devServerUrl)
 
   return {

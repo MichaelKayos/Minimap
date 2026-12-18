@@ -31,9 +31,7 @@ export const menu: MenuMessages = {
     sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
     workspace: 'Workspace',
-    inbox: 'Inbox',
     workflows: 'Workflows',
-    worktrees: 'Worktrees',
     studio: 'Studio',
     settings: 'Settings',
     splitRight: 'Split Right',
@@ -77,8 +75,7 @@ export const menu: MenuMessages = {
     stop: 'Save Recording',
     openFolder: 'Open Diagnostics Folder',
     openCrashFolder: 'Open Crash Reports Folder',
-    devTools: 'Open Developer Tools',
-    systemMonitor: 'System Monitor'
+    devTools: 'Open Developer Tools'
   },
   window: {
     label: 'Window',

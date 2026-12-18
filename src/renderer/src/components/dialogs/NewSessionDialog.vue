@@ -196,6 +196,7 @@ function openProviderSettings() {
           v-if="chat"
           :key="JSON.stringify([chat.instanceId, chatFolder])"
           ref="agent"
+          :allow-roles="!preset"
           :requirement="requirement"
           :instance-id="chat.instanceId"
           :initial-folder="chatFolder"

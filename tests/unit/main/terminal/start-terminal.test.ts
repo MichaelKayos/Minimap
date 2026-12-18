@@ -1,16 +1,17 @@
 import { EventEmitter } from 'node:events'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { describe, expect, it, vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { COLLECTED_LIMIT, runInStartTerminal } from '@src/main/terminal/start-terminal'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import { SHOW_ALL_AFTER_MS } from '@src/shared/terminal/terminal-lifecycle'
 import type { TerminalSize } from '@src/shared/terminal'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -21,8 +22,8 @@ let nextId = 1
 function window() {
   const sent: { channel: string; value: unknown }[] = []
   const owner = Object.assign(new EventEmitter(), {
-    id: nextId++,
-    isDestroyed: () => false,
+    ...fakePage(nextId++),
+    isClosed: () => false,
     send: (channel: string, value: unknown) => void sent.push({ channel, value })
   })
   return { owner: owner as unknown as Page & EventEmitter, sent }
@@ -151,7 +152,7 @@ describe('claude --bg im Terminal des Fensters', () => {
 
   it('zwei Objekte mit derselben id sind ein Fenster (architecture/40)', async () => {
     const { owner } = window()
-    const same = { id: owner.id, isDestroyed: () => false } as Page
+    const same = { ...fakePage(owner.pageId), isClosed: () => false } as Page
     const ptys = fakePorts()
     const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 3, ptys.port, log, terminals)
     writeStartTerminal(same, 3, '\r')

@@ -1,0 +1,9 @@
+{
+  "id": "nur-englisch",
+  "name": "English only",
+  "version": "0.3.1-beta.2",
+  "minAppVersion": "0.1.0",
+  "renderer": "renderer.mjs",
+  "contributes": { "commands": { "greet": { "title": "greet" } } },
+  "messages": { "en": { "greet": "Greet" } }
+}

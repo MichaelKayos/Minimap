@@ -2,14 +2,14 @@
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { basename } from 'node:path'
 import { vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { claudeData } from '@src/main/adapters/claude-data'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { type NewSessionDependencies } from '@src/main/sessions/new-session'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
@@ -21,7 +21,7 @@ let lastPageId = 0
 export const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
 export const terminals = createTerminals({

@@ -27,7 +27,7 @@ import { markerColors as colorsOfEdges } from '../../canvas/sources'
 import { useCanvasText } from '../../composables/use-canvas-text'
 import { cancelableTimer } from '../../util/timer'
 import { useMessages } from '../../composables/use-i18n'
-import { useEditingStore } from '../../stores/editing'
+import { useCanvasWrites } from '../../stores/canvas-writes'
 import FileSearch from '../search/FileSearch.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import CanvasEdge from './CanvasEdge.vue'
@@ -47,12 +47,12 @@ const props = defineProps<{
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
-const editing = useEditingStore()
+const writes = useCanvasWrites()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
 const theme: CanvasTheme = 'dark'
 
 const canvas = createCanvasDocument({
-  save: (text, baseHash, create) => editing.saveCanvas({ path: props.path, baseHash, text, create }),
+  save: (text, baseHash, create) => writes.save({ path: props.path, baseHash, text, create }),
   setTimer: cancelableTimer
 })
 watch(canvas.mode, (mode) => emit('mode', mode), { immediate: true })
@@ -145,8 +145,8 @@ onBeforeUnmount(sync.stop)
 </script>
 
 <template>
-  <div ref="root" class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
-    <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
+  <div ref="root" class="canvas-view" role="group" :aria-label="t.canvas.label" :data-active="active">
+    <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
       <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>

@@ -8,11 +8,11 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { routeHarness } from '@tests/support/route-harness'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import { WindowScope } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { ConnectionScope } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { ideation } from '@src/shared/contract/ideation'
 import { routeIdeation } from '@src/main/ipc/routes/ideation'
 import { deferred } from './terminal-route-harness'
@@ -28,8 +28,8 @@ const request = { idea: 'Bei einem Buch die gelesene Seite markieren', research:
 function setup(waitForReply?: (signal: AbortSignal) => Promise<void>) {
   const page = fakePage(7)
   const other = fakePage(8)
-  const scope = new WindowScope(vi.fn())
-  const foreign = new WindowScope(vi.fn())
+  const scope = new ConnectionScope(vi.fn())
+  const foreign = new ConnectionScope(vi.fn())
   const dialog = vi.fn(async () => 1)
   const env = { path: root, name: 'Test' }
   const { call } = routeHarness<Page>((router) =>

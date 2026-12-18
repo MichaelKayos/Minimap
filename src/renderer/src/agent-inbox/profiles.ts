@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { agentSymbols, type InboxMark } from '../../../shared/agent-inbox/view-memory'
-import { profileIdSchema, type AgentProfile, type InboxDiagnostic } from '../../../shared/agent-inbox/model'
+import { type InboxDiagnostic } from '../../../shared/agent-inbox/model'
+import { profileIdSchema, type AgentProfile } from '../../../shared/agent-profiles/model'
 import type { InboxGrant } from '../../../shared/agent-inbox/access'
 import { presetRights, profilePresets, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
 import {

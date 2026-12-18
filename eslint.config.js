@@ -31,6 +31,10 @@ const mirror = (glob) =>
 export const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
 /** Die Auswahl der Plattform: die einzige Datei, die `process.platform` liest. */
 export const platformChoice = 'src/main/adapters/platform/index.ts'
+/** Der Einstieg des Erweiterungs-Host-Prozesses: neben dem PTY-Helfer die einzige Datei mit `process.parentPort`. */
+const extensionHostEntry = 'src/extension-host/index.ts'
+/** Wo `process.parentPort` stehen darf (`allowedCalls.parentPort`): die Einstiege der Hilfsprozesse. */
+export const parentPortOwners = [extensionHostEntry, 'src/main/adapters/node-pty/win32/process.ts']
 /**
  * Der Katalog der Umgebungsvariablen (architecture/119, `src/shared/env-catalog.ts`) wird nur hier gelesen: im Einstieg und
  * bei der Wahl der Bausteine. `process.env` steht sonst nur in den Adaptern, die die Umgebung an Kindprozesse geben.
@@ -468,6 +472,14 @@ const allowedCalls = {
     allowed: [platformChoice, 'src/preload/index.ts'],
     message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
   },
+  // Der Elternport eines Hilfsprozesses (Electron, im utilityProcess) nur in dessen Einstieg (architecture/115, ADR 0024):
+  // Der Code dahinter bekommt den Port als Parameter und bleibt so ohne Electron prüfbar.
+  parentPort: {
+    properties: [{ object: 'process', property: 'parentPort' }],
+    allowed: parentPortOwners,
+    message:
+      'process.parentPort steht nur im Einstieg eines Hilfsprozesses (src/extension-host/index.ts, PTY-Helfer unter Windows). Sonst bekommt der Code den Port als Parameter.'
+  },
   // Umgebungsvariablen (architecture/119, Q32): einmal am Rand gelesen, über den Katalog. `process.env` bleibt den Adaptern,
   // die `PATH`, die Umgebung von Kindprozessen oder die Ordner des Systems brauchen; shared und die Oberfläche kennen
   // `process` ohnehin nicht (`nodeGlobals`).
@@ -647,8 +659,10 @@ const componentLogic = {
 
 export default tseslint.config(
   {
+    // `packages/extension-api/types` erzeugt scripts/lib/extension-api-types.mjs aus `src/shared/` (geprüft in
+    // tests/lint/typenpaket.test.ts); dort bleibt von einer Konstante, die nur ein Typ nennt, `declare const` übrig.
     ignores:
-      'out out-e2e out-e2e-real dist release artifacts coverage .scratch .claude/worktrees tests/lint/typbasiert-proben'
+      'out out-e2e out-e2e-real dist release artifacts coverage .scratch .claude/worktrees tests/lint/typbasiert-proben packages/extension-api/types'
         .split(' ')
         .map((folder) => `${folder}/**`)
   },

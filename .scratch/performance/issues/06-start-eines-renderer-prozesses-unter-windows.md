@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
 })
 ```
 
-Ersparnis für die E2E-Suite: Halbiert sich die Zeit, spart das heute etwa 1,5 s je Fall (zwei neue Fenster je Fall). Nach Ticket testing/101 bleibt dort wenig, für Nutzer aber jedes Öffnen eines Fensters.
+Ersparnis für die E2E-Suite: Halbiert sich die Zeit, spart das heute etwa 1,5 s je Fall (zwei neue Fenster je Fall). Nach Ticket testarchitektur/51 bleibt dort wenig, für Nutzer aber jedes Öffnen eines Fensters.
 
 - 2026-12-12, Messung unter Windows x64, fünf wechselnde Runden mit versteckten BrowserWindows, Sandbox und Kontextisolierung aktiv. Der erneute Aufruf der App-Datei behielt die Renderer-PID und brauchte bis `dom-ready` im Median 144 ms. Das neue Fenster brauchte 45.142 ms. Bei der leeren data-URL wechselte die PID auch beim erneuten Aufruf (Median neu 49.140 ms, erneut 6.364 ms). Extrem belasteter Rechner mit mehreren laufenden Testreihen, daher nur als Lastfall verwertbar. Ein vorzeitig abgebrochener Versuch ist separat im lokalen Protokoll erkennbar, ausgewertet sind nur die fünf vollständigen Runden. Prüfungen ohne Nebenlast, in CI und unter macOS fehlen. Keine System- oder Sicherheitsoptionen geändert. Die Ergebnisse begründen das Wiederverwenden vorhandener Testfenster. Messhülle und Rohdaten lokal unter `artifacts/next/renderer.cjs` und `renderer.jsonl`.
 

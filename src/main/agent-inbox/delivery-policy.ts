@@ -8,7 +8,8 @@ import type {
   DeliverySettings,
   DeliveryStatus
 } from '../../shared/agent-inbox/delivery'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import { deliveryView, type DeliveryJournal, type DeliveryRecord } from './delivery-journal'
 
 type Chat = InboxSnapshot['threads'][number]

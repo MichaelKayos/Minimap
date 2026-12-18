@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { menuEntries, worktreeMenuCommands } from '@src/shared/commands'
+import { menuEntries } from '@src/shared/commands'
+import { worktreeMenuCommands } from '@src/shared/worktree-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 import {
   heldLabels,

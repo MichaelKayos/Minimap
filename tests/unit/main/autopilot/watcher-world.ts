@@ -7,19 +7,19 @@ import { createAutopilotStore } from '@src/main/autopilot/autopilot-store'
 import { createRunsStore } from '@src/main/autopilot/runs-store'
 import { createAutopilot, type AutopilotDependencies } from '@src/main/autopilot/watcher'
 import type { AppData } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import { DEFAULT_AUTOPILOT, type AutopilotConfig } from '@src/shared/autopilot/config'
 import type { TicketStartSettings } from '@src/main/autopilot/start-ticket'
 import type { UnattendedStartOutcome } from '@src/shared/autopilot/unattended-start'
 import type { AutopilotView } from '@src/shared/autopilot/runs'
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, type ConnectionId } from '@src/shared/brands'
 import type { WorktreeView } from '@src/shared/git/worktrees'
 import type { PathPlatform } from '@src/shared/path-containment'
 import type { Session } from '@src/shared/session'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { Ticket } from '@src/shared/workflow/model'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import { feature, session, ticket as buildTicket } from '../../builders'
 
@@ -74,7 +74,7 @@ export function world(appData: AppData = memoryAppData().appData, platform: Path
   const markAutomatic = vi.fn()
   const sessions: Session[] = []
   const pending: PendingStart[] = []
-  const closers = new Map<number, () => void>()
+  const closers = new Map<ConnectionId, () => void>()
   const published: AutopilotView[] = []
   const wakes: Wake[] = []
   let clock = 1_000
@@ -148,7 +148,7 @@ export function world(appData: AppData = memoryAppData().appData, platform: Path
       autopilot.attach(ENV, page)
       return page
     },
-    close: (id = 1) => closers.get(id)?.(),
+    close: (id = 1) => closers.get(windowConnectionId(id))?.(),
     reads: () => reads,
     /** Das Fenster öffnet oder schließt den Dialog „Autopilot“ (Q47). */
     dialog: (open: boolean, id = 1) => autopilot.dialog(ENV, fakePage(id), open),

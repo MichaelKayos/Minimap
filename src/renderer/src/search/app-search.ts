@@ -4,6 +4,7 @@
  * neue ist eine Datei unter `sources/` und eine Zeile in `use-search-sources.ts`.
  * Ihr Platz unter „Alle“ und ihr Reiter stehen schon hier.
  */
+import type { SearchIcon } from '../../../shared/search-icon'
 import type { TextSearchFailure } from '../../../shared/text-search'
 import type { TextPart } from './match'
 
@@ -39,31 +40,6 @@ export const GROUP_LIMIT = 5
 
 /** Hier, oder daneben in einem neuen Feld (Mod+Enter, Q19). */
 export type OpenMode = 'here' | 'beside'
-
-/** Die Symbole der Treffer, Namen aus `AppIcon.vue`. */
-export type SearchIcon =
-  | 'plus'
-  | 'terminalPlus'
-  | 'terminal'
-  | 'folder'
-  | 'file'
-  | 'settings'
-  | 'save'
-  | 'history'
-  | 'panel'
-  | 'cards'
-  | 'board'
-  | 'layers'
-  | 'app'
-  | 'arrow'
-  | 'close'
-  | 'play'
-  | 'stop'
-  | 'code'
-  | 'branch'
-  | 'chat'
-  | 'ticket'
-  | 'list'
 
 /** Eine Zeile der Treffer: Daten, kein HTML (Q7). */
 export interface SearchHit {

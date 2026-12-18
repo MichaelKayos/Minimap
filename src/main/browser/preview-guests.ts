@@ -1,9 +1,9 @@
-import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { AbsolutePath, ConnectionId, SessionId } from '../../shared/brands'
 import type { PreviewRequest } from '../../shared/sessions/native-preview'
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import type { BrowserHost } from '../ports/browser-host'
 import type { CaptureStore } from '../ports/capture-store'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { Disposable } from '../ports/disposable'
 import { createBrowserStudio, type BrowserStudio } from './studio'
 import { createSourceResolver } from './sources'
@@ -16,7 +16,7 @@ export type GuestParts = Pick<Dependencies, 'watcher' | 'scopeOf' | 'log' | 'app
 type Owner = Parameters<BrowserStudio['openTab']>[0]
 type Permit = {
   root: AbsolutePath
-  page: Page
+  page: WindowConnection
   sessionId: SessionId
   origin: string
   approved: () => boolean
@@ -97,7 +97,7 @@ function guarded(studio: BrowserStudio, verify: Verify): BrowserStudio {
 }
 
 export function previewGuests(parts: GuestParts) {
-  const pages = new Map<number, Permit>()
+  const pages = new Map<ConnectionId, Permit>()
   const guests = new Map<string, Guest>()
   const captures = previewImages()
   let agentLog: ((id: string, line: string) => void) | undefined
@@ -158,11 +158,17 @@ export function previewGuests(parts: GuestParts) {
         void studio.closeTab(grant.page, id).catch((error) => parts.log.error('Vorschautab schließen', error))
     }
   }
-  function release(page: Page, sessionId: SessionId) {
+  function release(page: WindowConnection, sessionId: SessionId) {
     const grant = pages.get(page.id)
     if (grant?.sessionId === sessionId) revoke(grant)
   }
-  function allow(page: Page, sessionId: SessionId, root: AbsolutePath, origin: string, approved: () => boolean) {
+  function allow(
+    page: WindowConnection,
+    sessionId: SessionId,
+    root: AbsolutePath,
+    origin: string,
+    approved: () => boolean
+  ) {
     const last = pages.get(page.id)
     if (last?.sessionId === sessionId && last.root === root && last.origin === origin && valid(last)) return
     if (last) revoke(last)
@@ -229,7 +235,7 @@ export function previewGuests(parts: GuestParts) {
     if (tab.source?.kind !== 'url' || tab.source.origin !== grant.origin) return
     return captures.take(action.captureId, guest, action.epoch)
   }
-  function current(page: Page, sessionId: SessionId) {
+  function current(page: WindowConnection, sessionId: SessionId) {
     const permit = pages.get(page.id)
     if (permit?.sessionId !== sessionId) return
     if (valid(permit)) return permit

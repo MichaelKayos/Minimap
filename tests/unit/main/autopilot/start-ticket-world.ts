@@ -14,7 +14,7 @@ import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import type { PrepareResult } from '@src/shared/git/worktree-preparation'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { TemplateLists } from '@src/shared/workflow/templates'
-import { fakePage, type FakePage } from '@tests/fakes/page'
+import { fakePage, type FakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, noWorktrees, pageId, releaseNewSessionsOf } from '../sessions/new-session-fakes'
 

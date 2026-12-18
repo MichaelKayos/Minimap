@@ -1,4 +1,4 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
 import { type Terminals } from '@src/main/terminal/terminals'

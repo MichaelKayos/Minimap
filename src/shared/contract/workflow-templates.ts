@@ -41,7 +41,8 @@ export const templateContent = schemaOf<TemplateContent>()(
   })
 )
 
-const sessionTemplate = schemaOf<SessionTemplate>()(
+/** Eine Session-Vorlage, wie die Listen sie tragen; auch für den Start über die API v1 (erweiterungen/09). */
+export const sessionTemplate = schemaOf<SessionTemplate>()(
   v.object({
     id: v.string(),
     origin: v.picklist(templateOrigins),

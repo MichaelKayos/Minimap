@@ -20,7 +20,7 @@ Dazu:
 
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
-- `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 21, 22, 23
+- `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 23 (21 und 22 sind jetzt testarchitektur/57 und 58)
 
 ## Hinweise aus der Produktrecherche (nicht entschieden)
 

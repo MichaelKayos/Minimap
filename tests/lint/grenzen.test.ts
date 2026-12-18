@@ -2,8 +2,9 @@
 // eslint.config.js). ESLint prüft den Text so, als stünde er in einer ausgedachten Datei (`probe` aus
 // ./proben): Ein Umzug unter src/ bricht keinen Fall. Die Suchen über den Quelltext vergleichen Muster,
 // keine Dateinamen. Die Richtungen zwischen den Zonen prüft fallow (richtungen.test.ts).
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, matchesGlob, sep } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { matchesGlob } from 'node:path'
+import { sources } from './quellen'
 import { describe, expect, it } from 'vitest'
 import { eslintWithoutTypes } from './ohne-typen'
 import { appShellAdapter, platformChoice } from '../../eslint.config.js'
@@ -14,8 +15,10 @@ const electronImport = expect.stringMatching(
   /^no-restricted-imports: .*electron steht im Hauptprozess nur in src\/main\/app/
 )
 
-// Der erste Aufruf lädt Konfiguration und Plugins; unter Last dauert das länger
-// als die üblichen 5 Sekunden.
+const scripts = sources
+  .filter(({ file }) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+  .map(({ file, text }) => ({ file: file.slice('src/'.length), text }))
+const main = scripts.filter(({ file }) => file.startsWith('main/'))
 describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   it('lässt node-pty nur im PTY-Adapter zu, Tests ausgenommen (architecture/35)', async () => {
     const code = "import { spawn } from 'node-pty'\nexport const x = spawn\n"
@@ -79,29 +82,23 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.app, code)).toEqual([])
   })
 
-  it('utilityProcess steht nur im Windows-Adapter für PTYs (architecture/35)', () => {
-    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
-      .filter((file) =>
-        /\butilityProcess\b[^\n]*from 'electron'|import \{[^}]*\butilityProcess\b/.test(
-          readFileSync(join('src', file), 'utf8')
-        )
-      )
+  it('utilityProcess steht nur im Windows-Adapter für PTYs (architecture/35) und bei den Electron-Adaptern, für den Erweiterungs-Host (architecture/115)', () => {
+    const files = scripts.filter(({ text }) =>
+      /\butilityProcess\b[^\n]*from 'electron'|import \{[^}]*\butilityProcess\b/.test(text)
+    )
 
     expect(
-      files.map((file) => file.split(sep).join('/')).filter((file) => !matchesGlob(file, 'main/adapters/node-pty/**'))
+      files.map(({ file }) => file).filter((file) => !matchesGlob(file, 'main/adapters/{node-pty,electron}/**'))
     ).toEqual([])
   })
 
   it('app.quit() ruft nur der Ablauf zum Beenden (reliability/08); die Hülle der App setzt es um (architecture/64)', () => {
     const code = (text: string): string[] => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
-    const calls = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
-      .flatMap((file) =>
-        code(readFileSync(join('src/main', file), 'utf8'))
-          .filter((line) => /\.quit\(\)/.test(line))
-          .map(() => `main/${file.split(sep).join('/')}`)
-      )
+    const calls = main.flatMap(({ file, text }) =>
+      code(text)
+        .filter((line) => /\.quit\(\)/.test(line))
+        .map(() => file)
+    )
 
     expect(calls.filter((file) => !matchesGlob(file, 'main/{app,adapters/electron}/**'))).toEqual([])
   })
@@ -112,14 +109,11 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         .split('\n')
         .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
         .join('\n')
-    const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
-      .map((file) => `main/${file.split(sep).join('/')}`)
+    const files = main
       // Fenster und Menüs sind Ports (`app-windows.ts`, `menu-host.ts`); nur ihr Adapter kennt die Objekte von Electron.
-      .filter((file) => !file.startsWith('main/app/') && !file.startsWith('main/adapters/electron/'))
-      .filter((file) =>
-        /\b(WebContents|BrowserWindow|BaseWindow|WindowRef)\b/.test(code(readFileSync(join('src', file), 'utf8')))
-      )
+      .filter(({ file }) => !file.startsWith('main/app/') && !file.startsWith('main/adapters/electron/'))
+      .filter(({ text }) => /\b(WebContents|BrowserWindow|BaseWindow|WindowRef)\b/.test(code(text)))
+      .map(({ file }) => file)
 
     expect(files).toEqual([])
   })

@@ -5,12 +5,27 @@
  * Hauptbereich gehört, ob der gewählte ihr folgt, was ein Klick auf einen Bereich tut
  * und wohin die Pfeiltasten den Fokus bewegen.
  */
-import { ribbonAreas, type RibbonArea } from '../../../shared/ribbon-areas'
+import type { Messages } from '../../../shared/i18n'
+import {
+  isCoreRibbonArea,
+  pluginRibbonArea,
+  pluginRibbonAreas,
+  ribbonAreas,
+  type RibbonArea
+} from '../../../shared/ribbon-areas'
+import { m } from '../composables/use-i18n'
 import { isSimplePage, type PageKind } from './pages'
 
 /** Hat der Bereich eine Übersichtsseite im Hauptbereich (Entscheidung 12)? */
 export const hasOverview = (area: RibbonArea): boolean =>
   ribbonAreas.some(({ id, overview }) => id === area && overview)
+
+/**
+ * Der Name eines Bereichs (oder des Abschnitts Sessions) im Ribbon, in der Kopfzeile und in den Einstellungen: aus
+ * dem Katalog des Kerns, bei einem Bereich einer Erweiterung aus ihrem (erweiterungen/18).
+ */
+export const areaName = (areas: Messages['sidebar']['ribbon']['areas'], area: RibbonArea | 'sessions'): string =>
+  area === 'sessions' || isCoreRibbonArea(area) ? areas[area] : (pluginRibbonArea(area)?.title(m()) ?? area)
 
 /** Was der Hauptbereich zeigt, so weit es für den Bereich zählt (Store `view.ts`). */
 export interface ShownPage {
@@ -23,18 +38,21 @@ export interface ShownPage {
   fullscreen: boolean
 }
 
-/** Die Seiten, die zu einem Bereich mit gleichem Namen gehören. */
-const PAGE_AREAS: Partial<Record<PageKind, RibbonArea>> = {
-  inbox: 'inbox',
+/**
+ * Die Seiten, die zu einem Bereich gehören: im Kern die mit gleichem Namen und die Prüfansicht beim Feature Backlog,
+ * dazu die Übersichtsseite jedes Bereichs einer Erweiterung (`page` in ihren Daten, erweiterungen/18).
+ */
+const PAGE_AREAS: Partial<Record<string, RibbonArea>> = {
   workflows: 'workflows',
   studio: 'studio',
-  review: 'features'
+  review: 'features',
+  ...Object.fromEntries(pluginRibbonAreas.flatMap(({ id, page }) => (page ? [[page, id as RibbonArea]] : [])))
 }
 
 /**
  * Der Bereich, dessen Übersicht der Hauptbereich zeigt: das Raster gehört zum Workspace,
  * dessen Seitenleiste den Session-Baum trägt,
- * Feature Backlog und Board zum Feature Backlog, Inbox, Workflows (auch ein Lauf) und
+ * Feature Backlog und Board zum Feature Backlog, Workflows (auch ein Lauf) und
  * Studio zu sich. Eine Session oder Datei in Feldern, ein Worktree, Archiv, Beendete und
  * Einstellungen gehören zu keinem: Dann bleibt der gewählte Bereich, wie er ist. Den
  * Workspace wählt nur das Ribbon oder „Gehe zu“, denn auch eine Session aus dem Baum kann

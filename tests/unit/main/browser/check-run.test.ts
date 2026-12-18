@@ -5,13 +5,13 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createBrowserStudio, createSourceResolver } from '@src/main/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { AppData } from '@src/main/ports/app-data'
 import type { AbsolutePath } from '@src/shared/brands'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakeCaptureStore } from '@tests/fakes/capture-store'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 
 const root = 'C:/Projekte/kunden' as AbsolutePath
 const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/kunden' } as const
@@ -28,7 +28,7 @@ async function checkTab() {
     host,
     captureStore: fakeCaptureStore(),
     appData: noAppData,
-    scopeOf: createWindowScopes(vi.fn()).scopeOf,
+    scopeOf: createConnectionScopes(vi.fn()).scopeOf,
     log: { error: vi.fn() },
     watcher: fakeFileWatcher(),
     resolve: createSourceResolver({
@@ -51,7 +51,7 @@ describe('Prüftab im Browser-Studio (design-studio/20)', () => {
     expect(host.calls).toContain('open c1 isolated c1')
     for (let n = 0; n < 7; n++) await studio.openTab(owner, { tabId: `t${n}`, source: dev })
     expect(await studio.openTab(owner, { tabId: 't7', source: dev })).toEqual({ reason: 'limit' })
-    expect(studio.checkTab('c1')?.owner.id).toBe(1)
+    expect(studio.checkTab('c1')?.owner.pageId).toBe(1)
     expect(studio.checkTab('t0')).toBeUndefined()
   })
 

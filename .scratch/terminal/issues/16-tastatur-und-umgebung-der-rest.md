@@ -39,4 +39,4 @@
 - macOS: kein eigener Tasten-Handler (bestehender Unit-Test „hängt unter macOS keinen Handler ein“). Die neuen Maus-Abfangungen hängen am selben Handler und gibt es dort nicht. `readPaste` läuft nur über diesen Handler. Nicht auf macOS geprüft; keine Datei unter `adapters/platform/darwin*` geändert.
 - Danach: Test-Sessions mit `claude stop` beendet.
 - **Wer muss was tun:** Luis: einmal mit Win+Umschalt+S ein Bild ausschneiden, in einer Session Strg+V und Alt+V drücken und `[Image #n]` sehen.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testing/issues/04-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testarchitektur/issues/09-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

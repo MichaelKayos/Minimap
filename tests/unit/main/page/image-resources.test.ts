@@ -6,20 +6,20 @@ import { PREVIEW_IMAGE_BYTES } from '@src/shared/explorer'
 import { tryFileSymlink } from '@tests/file-symlink'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import { createImageResources } from '@src/main/page/image-resources'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
-import { createFakeWebContents } from '@tests/unit/fake-window'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 
 let temp: string
 let root: AbsolutePath
 let environment: AbsolutePath
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const page = createFakeWebContents()
 const registry = { environmentOf: () => ({ path: environment, name: 'Ordner' }) }
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])
 let worktrees: string[]
 const images = createImageResources({ files, scopeOf: scopes.scopeOf, registry, rootsOf: () => worktrees })
-const issue = (name: string) => images.forPage(page).issue({ root, entry: entryPath(name) })!
+const issue = (name: string) => images.forPage(asContents(page)).issue({ root, entry: entryPath(name) })!
 
 beforeEach(async () => {
   temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-bilder-')))
@@ -129,13 +129,13 @@ describe('minimap-image', () => {
   it('widerruft je Fenster, auch während eines Abrufs, beim Neuladen und beim Umgebungswechsel', async () => {
     await writeFile(join(root, 'bild.svg'), '<svg/>')
     const url = issue('bild.svg')
-    images.forPage(createFakeWebContents()).revoke(url)
+    images.forPage(asContents(createFakeWebContents())).revoke(url)
     expect((await images.respond(url)).status).toBe(200)
     const pending = images.respond(url)
-    images.forPage(page).revoke(url)
+    images.forPage(asContents(page)).revoke(url)
     expect(await pending).toEqual({ status: 404 })
     const second = issue('bild.svg')
-    scopes.endScopeOf(page, 'reload')
+    scopes.endScopeOf(asContents(page), 'reload')
     expect(await images.respond(second)).toEqual({ status: 404 })
     const third = issue('bild.svg')
     environment = absolutePath(temp)
@@ -151,7 +151,8 @@ describe('minimap-image', () => {
       await mkdir(folder)
       await writeFile(join(folder, 'bild.png'), png)
     }
-    const show = (folder: AbsolutePath) => images.forPage(page).issue({ root: folder, entry: entryPath('bild.png') })!
+    const show = (folder: AbsolutePath) =>
+      images.forPage(asContents(page)).issue({ root: folder, entry: entryPath('bild.png') })!
     worktrees = [old, other]
     const first = show(old)
     const second = show(other)
@@ -170,7 +171,7 @@ describe('minimap-image', () => {
     await mkdir(copy)
     await writeFile(path, png)
     worktrees = [copy]
-    const show = () => images.forPage(page).issue({ root: copy, entry: entryPath('bild.png') })!
+    const show = () => images.forPage(asContents(page)).issue({ root: copy, entry: entryPath('bild.png') })!
     const url = show()
     expect((await images.respond(url)).status).toBe(200)
     await rename(copy, join(temp, 'vorher'))
@@ -185,7 +186,7 @@ describe('minimap-image', () => {
     await mkdir(copy)
     await writeFile(join(copy, 'bild.svg'), '<svg/>')
     const target = { root: copy, entry: entryPath('bild.svg') }
-    const owner = images.forPage(page)
+    const owner = images.forPage(asContents(page))
     expect(owner.issue(target)).toBeUndefined()
     worktrees.push(copy)
     const url = owner.issue(target)!

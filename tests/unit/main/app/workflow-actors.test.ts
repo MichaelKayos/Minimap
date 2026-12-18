@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { InboxThreadWriter } from '@src/main/agent-inbox'
+import { inboxAgentDelivery } from '@src/main/ipc/plugins/inbox'
 import { withWorkflowActors } from '@src/main/app/workflow-actors'
+import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
 import type { RouteDependencies } from '@src/main/ipc/routes/all'
 import type { WorkflowExecution } from '@src/main/workflows'
 import { taskEffect } from '@src/shared/workflows/effects'
@@ -8,7 +11,7 @@ import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeAppData } from '@tests/fakes/app-data'
 import { createNativeFolders } from '@src/main/git'
 import { pathPlatformFor } from '@src/shared/path-containment'
@@ -50,12 +53,15 @@ function message(target = 'human:local'): WorkflowExecution {
   }
 }
 
-function setup() {
+function setup({ delivery = true } = {}) {
   const page = fakePage(1)
   const active = { name: 'Projekt', path: environment }
   const pages = [{ environment: active, page }]
   const ready = vi.fn(() => true)
-  const create = vi.fn<RouteDependencies['inboxWriter']['create']>().mockResolvedValue({ ok: true, id: 'thread' })
+  const create = vi.fn<InboxThreadWriter['create']>().mockResolvedValue({ ok: true, id: 'thread' })
+  // Die Inbox meldet ihre Zustellung im Behälter an (erweiterungen/18); ohne sie bleibt er leer.
+  const contributions = createPluginContributions({ error: vi.fn() })
+  if (delivery) contributions.add('inbox', { agentDelivery: inboxAgentDelivery({ create }) })
   const dispose = vi.fn()
   const reserve = vi.fn(async (): Promise<{ dispose: () => void } | undefined> => ({ dispose }))
   // Nur die tatsächlich benutzten Ports des Zusammenbaus sind hier besetzt.
@@ -77,7 +83,7 @@ function setup() {
     scopes: {},
     appData: fakeAppData(),
     files: memoryFiles({}),
-    inboxWriter: { create },
+    contributions,
     claudeReady: { ready },
     worktrees: { reserveWorktreeShell: reserve }
   } as unknown as RouteDependencies
@@ -139,7 +145,7 @@ describe('Ausführer im Hauptprozess', () => {
         system: { dialog: { message: async () => 1 } },
         list: {
           holdBackground: hold,
-          isInboxSession: async () => false,
+          isHiddenSession: async () => false,
           environmentSessions: async () => [
             { id, cwd: folder, location: 'nowhere', status: 'ended', lastActivity: 1, archived: false }
           ]
@@ -255,6 +261,12 @@ describe('Ausführer im Hauptprozess', () => {
     expect(await execute({ ...message(), cwd: environment })).toEqual({ value: { kind: 'unknown' } })
     expect(await execute(message('agent:reviewer'))).toEqual({ value: { kind: 'reject' } })
     expect(create).toHaveBeenCalledTimes(2)
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('ohne Beitrag zur Zustellung (ohne Inbox) lehnt der Dienst die Nachricht ab, wie ohne Inbox (erweiterungen/18)', async () => {
+    const { execute, create, reserve } = setup({ delivery: false })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(create).not.toHaveBeenCalled()
     expect(reserve).not.toHaveBeenCalled()
   })
   it('hält die Reservierung bis zur Rückkehr des Dienstes und gibt sie genau einmal frei', async () => {

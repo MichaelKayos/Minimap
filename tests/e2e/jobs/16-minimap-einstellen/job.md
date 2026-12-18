@@ -8,7 +8,7 @@
 
 Aus Nordlicht (`seedFixtures`): Umgebung Nordlicht mit ihren Sessions, Dateien in der Seitenleiste.
 
-`ausgangslage.mjs` stellt nach jeder Journey zurück, was sie einstellt: Automatisch speichern aus, Dateien als gemerkten Bereich (über die App und in `settings.json`), Reihenfolge und Auswahl der Bereiche im Ribbon und Claude Code im Terminal als Vorgabe des Anbieters.
+`ausgangslage.mjs` stellt nach jeder Journey zurück, was sie einstellt: Automatisch speichern aus, Dateien als gemerkten Bereich (über die App und in `settings.json`), Reihenfolge und Auswahl der Bereiche im Ribbon, keine abgeschaltete Erweiterung und Claude Code im Terminal als Vorgabe des Anbieters.
 
 Ersatzteile: keine über Nordlicht hinaus. Echt sind Fenster, Fokus, IPC, das Menü des Hauptprozesses und die gespeicherten Einstellungen.
 
@@ -86,3 +86,66 @@ Die Journey startet die App mit dem Ersatz des Trays neu, stellt danach „in de
 3. „Zeigen“ im Tray → das Fenster ist wieder sichtbar.
 4. „Knopf Schließen“ auf „beenden“ → gespeichert, ohne Neustart.
 5. Alle Fenster schließen → die App endet.
+
+## 5. Eine Erweiterung abschalten
+
+Datei: `erweiterung-abschalten.e2e.mjs` (erweiterungen/07)
+
+- **Auslöser:** Der Schalter einer Kern-Erweiterung in der Gruppe „Erweiterungen“ am Ende der Seite Einstellungen.
+- **Ergebnis:** Abschalten wirkt sofort und ohne Neustart: Status „aus“, ihr Eintrag im Menü ist aus. Der Zustand bleibt über einen Neustart; Einschalten bringt die Erweiterung samt Menü und Seite zurück. Hat sie laufende Arbeit (Inbox: Turns), fragt das Fenster vorher wie beim Beenden; „Abbrechen“ lässt sie an (erweiterungen/08).
+- **Grenzen:** Menü des Hauptprozesses, die Routen der Erweiterung im Hauptprozess (`switchMainPlugins`), `settings.json` über einen Neustart; für die laufende Arbeit die Zustellung der Inbox mit der Ersatz-CLI (`INBOX_WAIT`; Profil, Chats, `.gitignore` und `agents.json` stellt `useInboxTurnState` in `ausgangslage.mjs` zurück).
+
+Was darunter liegt: Liste, Status als Wort de/en, Tastatur und Summenzeile (`tests/unit/renderer/src/components/settings/SettingsExtensionsGroup.test.ts`, `tests/unit/renderer/src/components/extensions/SettingsExtensions.test.ts`), Einstellungen aus dem Schema (`tests/unit/renderer/src/extensions/core-entries.node.test.ts`, `tests/unit/renderer/src/composables/use-extension-list.node.test.ts`), Bereiche im Hauptprozess (`tests/unit/main/ipc/plugins/switch.test.ts`), Menü und Suche (`tests/unit/main/menu/menu.test.ts`, `tests/unit/renderer/src/search/sources/actions.node.test.ts`), offene Seite und Effekt-Bereiche im Fenster (`tests/unit/renderer/src/plugins/switch.node.test.ts`).
+
+### Journey: Abschalten wirkt ohne Neustart, bleibt über einen Neustart, und Einschalten bringt den Systemmonitor zurück
+
+1. Umgebung Nordlicht öffnen, „Einstellungen“ im Ribbon, „Erweiterungen“ in der Gliederung → die Überschrift „Erweiterungen“ hat den Fokus, der Systemmonitor steht als „an“.
+2. Den Systemmonitor abhaken → „aus“, „Diagnose › Systemmonitor“ ist im Menü aus.
+3. Minimap neu starten, Nordlicht öffnen → der Eintrag im Menü ist weiter aus; in den Einstellungen steht der Systemmonitor als „aus“.
+4. Den Systemmonitor anhaken → „an“, der Eintrag im Menü ist wieder wählbar.
+5. „Diagnose › Systemmonitor“ → die Seite Systemmonitor.
+
+### Journey: Laufen Turns der Inbox, fragt das Abschalten wie das Beenden; „Abbrechen“ lässt sie an
+
+1. Umgebung Nordlicht öffnen, Inbox, Rolle „E2E Abschalten“ freigeben, „Neue Unterhaltung“ mit „INBOX_WAIT“ → die Zustellung ist in Arbeit.
+2. „Einstellungen“, „Erweiterungen“, die Inbox abhaken → die Rückfrage „1 Inbox-Turn wird beendet. Inbox abschalten?“.
+3. „Abbrechen“ → die Inbox bleibt „an“.
+4. Die Inbox abhaken, „Inbox abschalten“ → „aus“.
+
+Rückfragen in allen Fenstern und die Felder der Canvas prüfen `tests/unit/main/ipc/plugins/switch-off.test.ts` und `tests/unit/renderer/src/plugins/leaving.node.test.ts`.
+
+## 6. Erweiterungen eines Ordners vertrauen
+
+Datei: `erweiterungen-vertrauen.e2e.mjs` (erweiterungen/11)
+
+- **Auslöser:** Einen Ordner öffnen, der unter `.minimap/extensions/` Erweiterungen mitbringt, denen nicht vertraut wird; nach einer Änderung an ihren Dateien erneut.
+- **Ergebnis:** Die Vertrauensfrage nennt Ordner und Erweiterungen, der Fokus steht auf „Nicht starten“. „Vertrauen und starten“ speichert den Hash je Erweiterung für den Ordner, die Erweiterung ist „an“. Ändert sich ihr Inhalt, fragt Minimap beim nächsten Öffnen erneut, mit „geändert“; nach Esc steht sie als „nicht vertraut“.
+- **Grenzen:** Dateien im Ordner der Umgebung, der Hash im Hauptprozess, `extension-trust.json` in den Nutzerdaten über einen Neustart.
+
+Die Journey legt die Erweiterung vor jedem Fall an und löscht danach `.minimap/extensions/` in Nordlicht und `extension-trust.json`. Was darunter liegt: Dialog, Marken, Zeile zum Risiko, Fokus und Esc (`tests/unit/renderer/src/components/extensions/ExtensionTrustDialog.test.ts`), wann das Fenster fragt und Zurücknehmen (`tests/unit/renderer/src/stores/extension-trust.node.test.ts`, `tests/unit/renderer/src/components/settings/SettingsExtensionsGroup.test.ts`), Hash, Speicher, Adressen je Umgebung und Protokoll (`tests/unit/main/ipc/plugins/extension-trust.test.ts`, `tests/unit/shared/extension-api/trust.test.ts`).
+
+### Journey: Die Frage kommt beim ersten Öffnen und nach einer Änderung erneut; erst nach dem Vertrauen ist sie an
+
+1. Nordlicht mit einer Erweiterung unter .minimap/extensions/ öffnen → die Vertrauensfrage nennt den Ordner und die Erweiterung, der Fokus steht auf „Nicht starten“.
+2. „Vertrauen und starten“ → die Frage ist zu; die Nutzerdaten halten den Hash der Erweiterung für Nordlicht.
+3. „Einstellungen“, „Erweiterungen“ → Team-Notizen steht unter „Aus diesem Ordner“ als „an“.
+4. Das Bündel der Erweiterung ändern, Minimap neu starten, Nordlicht öffnen → die Frage kommt erneut, mit „geändert“.
+5. Esc → die Frage ist zu; in den Einstellungen steht Team-Notizen als „nicht vertraut“.
+
+## 7. Eine Erweiterung stürzt ab
+
+Datei: `erweiterung-abgestuerzt.e2e.mjs` (erweiterungen/12)
+
+- **Auslöser:** Der Haupt-Teil einer Erweiterung aus den Nutzerdaten bringt den Erweiterungs-Host zum Absturz, auch nach dessen Neustart; danach ein Start mit `--safe-mode`.
+- **Ergebnis:** Das Fenster bleibt bedienbar. Der Host startet einmal neu; nach dem zweiten Absturz ist die Erweiterung als „fehlgeschlagen · abgestürzt“ abgeschaltet, ein leiser Hinweis ohne Aktion sagt es. Im abgesicherten Start steht „ohne Erweiterungen“ in der Statusleiste, der Hinweis darauf kommt einmal, die Gruppe „Erweiterungen“ zeigt die Zeile „Abgesicherter Start“ mit „Normal neu starten“, die Erweiterung steht als „aus“.
+- **Grenzen:** Der Host als eigener Prozess, der Absturz und sein Neustart, die Dateien in `userData/extensions/`, der Schalter beim Start und das Menü des Hauptprozesses.
+
+Die Journey legt die Probe (`fixtures/erweiterungen/absturz-probe`) nach dem Öffnen in die Nutzerdaten und löscht danach `extensions/` im Profil. „Normal neu starten“ und „Hilfe › Ohne Erweiterungen neu starten“ klickt sie nicht: `app.relaunch` startet eine App, die Playwright nicht verfolgt. Was darunter liegt: Aufsicht, Neustart, Endlosschleife, Schuld und Aufrufe (`tests/unit/main/ipc/plugins/extension-host.test.ts`), der Host selbst (`tests/unit/extension-host/run.test.ts`), Neustart mit Schalter (`tests/unit/main/app/extension-host-parts.test.ts`, `tests/unit/main/adapters/electron/relaunch.test.ts`), Hinweis, Wort und Zeile (`tests/unit/renderer/src/stores/user-extensions.node.test.ts`, `tests/unit/renderer/src/components/frame/EnvironmentStatusBar.test.ts`, `tests/unit/renderer/src/components/settings/SettingsExtensionsGroup.test.ts`).
+
+### Journey: Nach dem zweiten Absturz ist die Probe mit Grund abgeschaltet, das Fenster bleibt bedienbar, der abgesicherte Start lässt sie aus
+
+1. Nordlicht öffnen, die Probe in die Nutzerdaten legen, „Einstellungen“, „Erweiterungen“ → der Host startet ihren Haupt-Teil, sie stürzt ab, der Host startet einmal neu, sie stürzt wieder ab.
+2. → ein leiser Hinweis „„Absturz-Probe“ ist abgestürzt und wurde abgeschaltet“ ohne Aktion; die Probe steht als „fehlgeschlagen · abgestürzt“.
+3. „Dokumente“ in der Gliederung → das Fenster ist bedienbar, die Überschrift „Dokumente“ hat den Fokus.
+4. Minimap mit --safe-mode neu starten, Nordlicht öffnen → in der Statusleiste „ohne Erweiterungen“, einmal der Hinweis „Gestartet ohne Erweiterungen von Nutzern“; „Hilfe › Ohne Erweiterungen neu starten“ steht im Menü.
+5. „Einstellungen“, „Erweiterungen“ → die Zeile „Abgesicherter Start“ mit „Normal neu starten“, die Probe steht als „aus“.

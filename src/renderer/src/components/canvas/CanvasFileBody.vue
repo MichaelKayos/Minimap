@@ -32,7 +32,11 @@ function openFile(): void {
 
 /** Warum es keinen Inhalt gibt, sonst `undefined`; dann steht eine Karte da. */
 const cardReason = computed(() =>
-  fileCardReason(preview.value, { markdown: isMarkdownFile.value, imageBroken: imageBroken.value }, t.value.files)
+  fileCardReason(
+    preview.value,
+    { markdown: isMarkdownFile.value, imageBroken: imageBroken.value },
+    { preview: t.value.files.preview, canvas: t.value.canvas }
+  )
 )
 
 const scroller = ref<HTMLElement>()
@@ -52,15 +56,15 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
 <template>
   <div class="body file">
     <header class="file-head">
-      <button type="button" class="file-name truncate" :title="t.files.canvas.openFile(fileName)" @click="openFile">
+      <button type="button" class="file-name truncate" :title="t.canvas.openFile(fileName)" @click="openFile">
         {{ fileName }}
       </button>
     </header>
-    <button v-if="cardReason" type="button" class="card" :title="t.files.canvas.openFile(fileName)" @click="openFile">
+    <button v-if="cardReason" type="button" class="card" :title="t.canvas.openFile(fileName)" @click="openFile">
       <strong>{{ fileName }}</strong>
       <span>{{ cardReason }}</span>
     </button>
-    <p v-else-if="!preview" class="plain muted">{{ t.files.canvas.fileLoading }}</p>
+    <p v-else-if="!preview" class="plain muted">{{ t.canvas.fileLoading }}</p>
     <div v-else ref="scroller" class="file-body nowheel">
       <img
         v-if="preview.kind === 'image'"

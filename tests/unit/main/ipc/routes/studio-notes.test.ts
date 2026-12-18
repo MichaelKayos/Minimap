@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { routeStudioNotes } from '@src/main/ipc/routes/studio-notes'
 import { countsForNotes, NOTES_COLLECT_MS } from '@src/main/studio/notes-watch'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { studioNotes } from '@src/shared/contract/studio-notes'
 import type { NotesSnapshot } from '@src/shared/studio/note'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 const id = 'an-01m9k00000000000aa'
@@ -32,7 +32,7 @@ describe('Route der Rückmeldungen', () => {
   const captures = { linkCapture: vi.fn(async () => undefined), removeNoteCaptures: vi.fn(async () => undefined) }
 
   function setUp() {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     return routeHarness<Page>((router) =>
       routeStudioNotes(router, {
         files: environmentFiles,
@@ -85,7 +85,7 @@ describe('Route der Rückmeldungen', () => {
   })
 
   it('ohne Umgebung schreibt es nichts', async () => {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const route = routeHarness<Page>((router) =>
       routeStudioNotes(router, {
         files: environmentFiles,

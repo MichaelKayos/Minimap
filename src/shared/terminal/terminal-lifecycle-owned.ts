@@ -3,6 +3,7 @@
  * Start-Terminal (`claude --bg` im Fenster) und die Shell (terminal/42). Beide
  * gehören ihrem Fenster und enden auf dieselbe Art.
  */
+import type { ConnectionId } from '../brands'
 import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 import { beginEnding, stepEnding, type KillMode, type EndingEffect, type EndingEvent } from './terminal-ending'
 import {
@@ -30,7 +31,7 @@ const ASK: Readonly<Record<OwnedKind, Exclude<KillMode, 'force'>>> = { starts: '
 function liveOwned<K extends OwnedKind>(
   state: Lifecycle,
   kind: K,
-  owner: number,
+  owner: ConnectionId,
   match: (entry: Lifecycle[K][string]) => boolean
 ): number | undefined {
   const entries = state[kind] as Readonly<Record<string, Lifecycle[K][string]>>
@@ -88,7 +89,7 @@ export function stepOwned(
 // --- Das Start-Terminal ---
 
 /** Der laufende Start des Fensters mit dieser Nummer; ein endender zählt nicht mehr. */
-export const liveStart = (state: Lifecycle, owner: number, requestId: number): number | undefined =>
+export const liveStart = (state: Lifecycle, owner: ConnectionId, requestId: number): number | undefined =>
   liveOwned(state, 'starts', owner, (start) => start.requestId === requestId)
 
 /** Bittet den Start zu enden (`terminate`). Endet er schon, geschieht nichts. */
@@ -97,7 +98,7 @@ export const endStart = (state: Lifecycle, pty: number | undefined): LifecycleSt
 /** Der Kill eines vorigen Starts steht zuletzt (siehe `beginEnding`). */
 export function openStart(
   state: Lifecycle,
-  { owner, requestId, size }: { owner: number; requestId: number; size: TerminalSize }
+  { owner, requestId, size }: { owner: ConnectionId; requestId: number; size: TerminalSize }
 ): LifecycleStep {
   const pty = state.nextId
   const start: Start = { owner, requestId, started: false }
@@ -116,7 +117,7 @@ export function openStart(
 /** Nur das Fenster, das gestartet hat, tippt und ändert die Größe; ein endender Start nimmt nichts mehr an. */
 export function startWrite(
   state: Lifecycle,
-  { owner, requestId, data }: { owner: number; requestId: number; data: string }
+  { owner, requestId, data }: { owner: ConnectionId; requestId: number; data: string }
 ): LifecycleStep {
   const pty = liveStart(state, owner, requestId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
@@ -125,7 +126,7 @@ export function startWrite(
 /** Nur das Fenster des Starts bestätigt seine Ausgabe (terminal/78). */
 export function startAck(
   state: Lifecycle,
-  { owner, requestId, chars }: { owner: number; requestId: number; chars: number }
+  { owner, requestId, chars }: { owner: ConnectionId; requestId: number; chars: number }
 ): LifecycleStep {
   const pty = liveStart(state, owner, requestId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'acked', pty, chars }] }
@@ -133,7 +134,7 @@ export function startAck(
 
 export function startResize(
   state: Lifecycle,
-  { owner, requestId, size }: { owner: number; requestId: number; size: TerminalSize }
+  { owner, requestId, size }: { owner: ConnectionId; requestId: number; size: TerminalSize }
 ): LifecycleStep {
   const pty = liveStart(state, owner, requestId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
@@ -168,11 +169,11 @@ function finishStart(state: Lifecycle, pty: number, ending: readonly EndingEffec
 // --- Die Shell (terminal/42) ---
 
 /** Die Shell des Fensters mit dieser Nummer, die nicht endet: offen, ohne Fenster oder beendet. */
-const liveShell = (state: Lifecycle, owner: number, shellId: string): number | undefined =>
+const liveShell = (state: Lifecycle, owner: ConnectionId, shellId: string): number | undefined =>
   liveOwned(state, 'shells', owner, (shell) => shell.shellId === shellId)
 
 /** Die offene Shell mit dieser Nummer, deren Fenster sie zeigt: Nur sie nimmt Eingabe, Größe und Bestätigung an. */
-const shownShell = (state: Lifecycle, owner: number, shellId: string): number | undefined =>
+const shownShell = (state: Lifecycle, owner: ConnectionId, shellId: string): number | undefined =>
   liveOwned(state, 'shells', owner, (shell) => shell.shellId === shellId && !shell.away && !shell.exited)
 
 /** Die Shell, wieder mit Fenster. */
@@ -260,7 +261,7 @@ export function shellOutput(state: Lifecycle, pty: number, data: string): Lifecy
  * Ausgabe wird gehalten, und die neue Seite hat `RECONNECT_WITHIN_MS`, sie
  * wieder zu öffnen. Beendete bleiben, wie sie sind.
  */
-export function holdShells(done: LifecycleStep, owner: number): LifecycleStep {
+export function holdShells(done: LifecycleStep, owner: ConnectionId): LifecycleStep {
   return Object.keys(done.state.shells)
     .map(Number)
     .filter((pty) => {
@@ -307,7 +308,10 @@ export function shellUnclaimed(state: Lifecycle, pty: number): LifecycleStep {
  * dass ihr Ende noch jemandem gemeldet wird; eine ohne Fenster verliert ihre
  * Frist; eine beendete fällt heraus, auch wenn sie gerade erst endete.
  */
-export function shellClose(state: Lifecycle, { owner, shellId }: { owner: number; shellId: string }): LifecycleStep {
+export function shellClose(
+  state: Lifecycle,
+  { owner, shellId }: { owner: ConnectionId; shellId: string }
+): LifecycleStep {
   const pty = liveShell(state, owner, shellId)
   if (pty === undefined) return same(state)
   const shell = state.shells[pty]

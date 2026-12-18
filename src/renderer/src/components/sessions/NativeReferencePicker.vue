@@ -41,6 +41,7 @@ watch(
       >
         {{ t.skills }}
       </button>
+      <slot />
       <button class="button quiet close" type="button" :aria-label="t.close" :title="t.close" @click="$emit('dismiss')">
         ×
       </button>

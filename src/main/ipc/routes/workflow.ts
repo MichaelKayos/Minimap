@@ -61,12 +61,12 @@ import { adoptsConfigPrompts, builtinTemplates } from '../../../shared/workflow/
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ImageResources } from '../../page/image-resources'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import { environmentPathIn } from './window'
 import type { IndependentState, IndependentSwitch } from '../../../shared/workflow/independent-review'
 import { quickRoutes } from './quick-accept'
 import { reviewAssetRoutes } from './review-assets'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface WorkflowParts extends ReviewParts {
@@ -150,7 +150,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
   const environmentPathOf = environmentPathIn(registry)
   const notes = createReviewNotes(appData)
   const serial = createSerially()
-  async function notesRoot(sender: Page) {
+  async function notesRoot(sender: Connection) {
     if (!parts.inboxCoordinator) return environmentPathOf(sender)
     return (await reviewBinding(sender, registry, parts.inboxCoordinator))?.root
   }

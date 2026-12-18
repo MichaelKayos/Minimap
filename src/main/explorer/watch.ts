@@ -7,7 +7,7 @@ import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/bran
 import { basename, dirname, join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { collect } from '../../shared/util/collect'
 import { follow, type Follower } from '../../shared/util/follow'
 import { explorer } from '../../shared/contract/explorer'
@@ -18,7 +18,7 @@ import { timeOperation } from '../../shared/util/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -52,7 +52,7 @@ class FolderView {
     files: EnvironmentFiles,
     environmentPath: AbsolutePath,
     folder: EntryPath,
-    contents: Page,
+    contents: Connection,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     entryTouched: (folder: EntryPath, name: string) => void,
     /** Der nächste Zähler eines Stands, den das Fenster bekommt (architecture/82). */
@@ -208,7 +208,11 @@ export function createExplorerWatch({ files, watcher, scopeOf, log }: ExplorerWa
    * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
    * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
    */
-  function showExplorerFolders(environmentPath: AbsolutePath, folders: readonly EntryPath[], contents: Page): void {
+  function showExplorerFolders(
+    environmentPath: AbsolutePath,
+    folders: readonly EntryPath[],
+    contents: Connection
+  ): void {
     const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
     // Auch die Ordner darunter können damit andere sein.
     const entryTouched = (folder: EntryPath, name: string): void => {

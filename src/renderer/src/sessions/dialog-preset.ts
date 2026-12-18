@@ -1,5 +1,6 @@
 import type { AgentProviderId } from '../../../shared/agent-provider'
 import type { SessionId } from '../../../shared/brands'
+import type { ExtensionTarget } from '../../../shared/extension-tools/tools'
 import { models, type NewSessionChoices, type NewSessionRequest, type SessionModel } from '../../../shared/new-session'
 import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
 import type { TemplateAgent } from '../../../shared/workflow/template-agent'
@@ -64,6 +65,11 @@ export interface DialogPreset {
   /** Die Zuordnung beim Öffnen, auch wenn ein anderes Fenster sie während des Starts ändert. */
   expectedSession?: SessionId | null
   createPrototype?: true
+  /**
+   * Die Vorlage „Neue Erweiterung“ (erweiterungen/13, Q25): Die Session baut diese Erweiterung und bekommt dafür den
+   * Werkzeugsatz „extensions“. Nie zusammen mit `prototype`.
+   */
+  extension?: ExtensionTarget | undefined
 }
 type PresetTicket = NonNullable<DialogPreset['ticket']>
 
@@ -162,6 +168,7 @@ export interface StudioLaunch {
 export type LaunchRequest = NewSessionRequest & { studioLaunch?: StudioLaunch }
 
 export function dialogRequest(request: NewSessionRequest, preset?: DialogPreset): LaunchRequest {
+  if (preset?.extension && !preset.prototype) return { ...request, extension: preset.extension }
   if (!preset?.prototype) return request
   const studioLaunch = {
     id: crypto.randomUUID(),

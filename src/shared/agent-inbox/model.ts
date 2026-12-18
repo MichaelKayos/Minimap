@@ -1,20 +1,22 @@
 import * as v from 'valibot'
-import { capabilityProfileSchema, type AgentProviderId } from '../agent-provider'
+import type { AgentProviderId } from '../agent-provider'
+import {
+  agentProfileSchema,
+  participantSchema as participant,
+  participantsSchema as participants,
+  type ProfileProvider
+} from '../agent-profiles/model'
 import { sessionIdSchema } from '../brands'
 import { FILE_REASONS } from '../file-problem'
 
 const text = (length: number) => v.pipe(v.string(), v.maxLength(length))
 const name = v.pipe(text(1_000), v.trim(), v.nonEmpty())
-const unique = <T>(items: T[]): boolean => items.length === new Set(items).size
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export const inboxIdSchema = v.pipe(
   v.string(),
   v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
 )
-export const profileIdSchema = v.pipe(text(100), v.regex(slug))
-const participant = v.pipe(text(106), v.regex(/^(?:human|agent):[a-z0-9]+(?:-[a-z0-9]+)*$/))
-const participants = v.pipe(v.array(participant), v.maxLength(100), v.check(unique))
 const timestamp = v.pipe(
   v.string(),
   v.isoTimestamp(),
@@ -95,32 +97,12 @@ export const messageSchema = v.object({
   )
 })
 
-export const inboxProviders = ['claude-code', 'gemini', 'mailbox'] as const
-export type InboxProvider = (typeof inboxProviders)[number]
-
 /** Übersetzt den Profil-Anbieter der Agent-Inbox auf die Provider-ID der Registry. */
-export function inboxProviderId(provider: InboxProvider): AgentProviderId | undefined {
+export function inboxProviderId(provider: ProfileProvider): AgentProviderId | undefined {
   if (provider === 'claude-code') return 'claude'
   if (provider === 'gemini') return 'gemini'
   return undefined
 }
-
-export const agentProfileSchema = v.object({
-  id: profileIdSchema,
-  name,
-  description: v.optional(v.fallback(text(1_000), ''), ''),
-  schemaVersion,
-  capabilities: v.optional(v.pipe(v.array(profileIdSchema), v.maxLength(100), v.check(unique))),
-  provider: v.optional(v.picklist(inboxProviders), 'claude-code'),
-  model: v.optional(v.fallback(name, 'default'), 'default'),
-  effort: v.optional(v.fallback(name, 'default'), 'default'),
-  template: v.optional(profileIdSchema),
-  activation: v.optional(v.fallback(v.picklist(['addressed', 'manual', 'disabled']), 'disabled'), 'manual'),
-  allowedTargets: v.optional(v.fallback(participants, []), []),
-  capabilityProfile: v.optional(v.fallback(capabilityProfileSchema, 'read-only'), 'read-only'),
-  maxConcurrentRuns: v.optional(v.fallback(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1), 1),
-  body: text(65_536)
-})
 
 const reason = v.picklist([
   ...FILE_REASONS,
@@ -158,6 +140,5 @@ export const inboxSnapshotSchema = v.object({
 
 export type Thread = v.InferOutput<typeof threadSchema>
 export type InboxMessage = v.InferOutput<typeof inboxMessage>
-export type AgentProfile = v.InferOutput<typeof agentProfileSchema>
 export type InboxSnapshot = v.InferOutput<typeof inboxSnapshotSchema>
 export type InboxDiagnostic = v.InferOutput<typeof diagnostic>

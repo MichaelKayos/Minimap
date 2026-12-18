@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest'
 import { shell } from '@src/shared/contract/shell'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeShell } from '@src/main/ipc/routes/shell'
 import { createTerminals } from '@src/main/terminal'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeHarness } from '@tests/support/route-harness'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { createProviderRegistry, createSessionOwnership } from '@src/main/providers'
 import { sessionIdFrom } from '@src/shared/brands'
@@ -21,7 +21,7 @@ it.each([
   async ({ folder, cwd }) => {
     const owner = fakePage(7)
     const ptys = fakePtyPort()
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const terminals = createTerminals({
       attachSession: vi.fn(),
       pty: ptys.port,

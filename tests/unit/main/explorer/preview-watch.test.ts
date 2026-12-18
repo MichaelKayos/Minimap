@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import type { FilePreview } from '@src/shared/explorer'
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import type { PreviewRead } from '@src/main/explorer/preview'
 import { createImageResources } from '@src/main/page/image-resources'
-import { createFakeWebContents } from '@tests/unit/fake-window'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createPreviewWatch, framedUpdates, watchPreview } from '@src/main/explorer/preview-watch'
 import { createPreviewTickets } from '@src/main/explorer/preview-tickets'
 import { frameAddressOf, frameUrl } from '@src/shared/preview-frame'
@@ -32,7 +32,7 @@ afterEach(async () => {
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 const tickets = createPreviewTickets()
 const { targetOf } = tickets
@@ -207,21 +207,21 @@ describe('showPreview', () => {
     const page = createFakeWebContents()
     const name = entryPath('bild.svg')
     await writeFile(join(environment, name), '<svg/>')
-    showPreview(environment, 'p1', name, page)
-    close = () => scopes.endScopeOf(page)
+    showPreview(environment, 'p1', name, asContents(page))
+    close = () => scopes.endScopeOf(asContents(page))
     await vi.waitFor(() => expect(page.send).toHaveBeenCalledOnce())
     const { preview } = page.send.mock.calls[0]![1] as { preview: FilePreview }
     expect(preview).toEqual({ kind: 'image', url: expect.stringMatching(/^minimap-image:/) })
     if (preview.kind !== 'image') return
     expect((await images.respond(preview.url)).status).toBe(200)
-    showPreview(environment, 'p1', undefined, page)
+    showPreview(environment, 'p1', undefined, asContents(page))
     expect(await images.respond(preview.url)).toEqual({ status: 404 })
   })
 
   it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
-    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    const contents = { isClosed: () => false, send } as unknown as WindowConnection
     showPreview(environment, 'p1', entryPath('a.txt'), contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
@@ -237,7 +237,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     await writeFile(join(environment, 'b.txt'), 'B')
     const send = vi.fn()
-    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    const contents = { isClosed: () => false, send } as unknown as WindowConnection
     const slotsOf = (path: string): unknown[] =>
       send.mock.calls
         .filter(([, update]) => (update as { path: string }).path === path)
@@ -264,7 +264,7 @@ describe('showPreview', () => {
       await writeFile(join(environment, 'a.md'), 'Hauptordner')
       await writeFile(join(worktree, 'a.md'), 'Worktree')
       const send = vi.fn()
-      const contents = { isDestroyed: () => false, send } as unknown as WebContents
+      const contents = { isClosed: () => false, send } as unknown as WindowConnection
       showPreview(worktree, 'p2', entryPath('a.md'), contents)
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
       expect(send.mock.calls[0]![1]).toMatchObject({ slot: 'p2', path: 'a.md', preview: { text: 'Worktree' } })
@@ -276,7 +276,7 @@ describe('showPreview', () => {
   })
 
   it('`begin`: Eine spätere Meldung desselben Feldes macht eine noch wartende Anfrage ungültig', () => {
-    const contents = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+    const contents = { isClosed: () => false, send: vi.fn() } as unknown as WindowConnection
     const first = begin(contents, 'p3')
     expect(first()).toBe(true)
     // Das Feld schließt, während der Hauptprozess noch die Kopie sucht.
@@ -303,7 +303,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.html'), '<p>a</p>')
     await writeFile(join(environment, 'b.html'), '<p>b</p>')
     const send = vi.fn()
-    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    const contents = { isClosed: () => false, send } as unknown as WindowConnection
     const show = (name?: string): void =>
       showPreview(environment, 'p1', name === undefined ? undefined : entryPath(name), contents)
 

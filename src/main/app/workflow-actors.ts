@@ -23,15 +23,11 @@ async function localMessage(parts: RouteDependencies, input: WorkflowExecution):
   const action = serviceAction(input.node)
   // Keine Zustellung an Agenten ohne bestätigte logische Inbox und aktuelle Verbindung.
   if (action?.kind !== 'message' || action.target !== 'human:local' || input.signal?.aborted) return { kind: 'reject' }
-  const chat = await parts.inboxWriter.create(input.environment, {
-    kind: 'message',
-    body: action.text,
-    to: [action.target],
-    mode: 'addressed',
-    expectsResponse: false,
-    references: []
-  })
-  return 'reason' in chat ? { kind: 'unknown' } : { kind: 'complete', outputs: { threadId: chat.id } }
+  // Die Zustellung bietet eine Erweiterung über ihren Beitrag (erweiterungen/18); ohne sie wie ohne Inbox.
+  const delivery = parts.contributions?.agentDelivery(input.environment, { text: action.text, target: action.target })
+  if (!delivery) return { kind: 'reject' }
+  const sent = await delivery
+  return sent.ok ? { kind: 'complete', outputs: { threadId: sent.threadId } } : { kind: 'unknown' }
 }
 
 function localAuthority(parts: RouteDependencies): WorkflowAuthority {

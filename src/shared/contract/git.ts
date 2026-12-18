@@ -6,25 +6,21 @@ import type { DiffView } from '../git/diff-lines'
 import { markdownPath } from '../markdown-draft'
 import { markdownHead } from '../git/markdown-object'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
-import { CLEAN_UP_REASONS, DELETE_BRANCH_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
 import { DISCARD_INCOMPLETE_REASONS } from '../git/incomplete-worktree'
-import { REMOVE_WORKTREE_REASONS } from '../git/worktree-remove'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
 import {
   FILE_CHANGES,
   STAGINGS,
   UNCOMMITTED_CHANGES,
-  WORKTREE_COMMIT_REASONS,
   WORKTREE_DETAILS_REASONS,
-  type WorktreeCommit,
   type WorktreeDetails
 } from '../git/worktree-details'
 import { LOOK_SOURCES, WORKTREE_DIFF_REASONS, type WorktreeDiff, type WorktreeDiffTarget } from '../git/worktree-diff'
 import { PREPARE_AGAIN_REASONS, type PrepareAgainAnswer } from '../git/worktree-preparation'
-import { filledEntry, filledPath, fullHash, paneId, requestId, sessionId } from './values'
+import { filledEntry, filledPath, fullHash, paneId, requestId } from './values'
 import { event, message, none, nothing, request, schemaOf } from './define'
 
-const count = v.pipe(v.number(), v.integer(), v.minValue(0))
+export const count = v.pipe(v.number(), v.integer(), v.minValue(0))
 
 const checkout = schemaOf<CheckoutStatus>()(
   v.object({
@@ -73,7 +69,7 @@ const lines = v.nullable(count)
 /** Pfad und, bei Umbenennung und Kopie, der alte Pfad einer Datei in der Ansicht eines Worktrees. */
 const filePaths = { path: v.string(), from: v.nullable(v.string()) }
 
-const committedFiles = v.array(
+export const committedFiles = v.array(
   v.object({
     ...filePaths,
     change: v.picklist(FILE_CHANGES),
@@ -82,7 +78,10 @@ const committedFiles = v.array(
   })
 )
 
-/** Was die Ansicht eines Worktrees zeigt (worktree-management/16). */
+/**
+ * Was die Ansicht eines Worktrees zeigt (worktree-management/16). Die Anfrage gehört der Erweiterung Worktrees
+ * (`contract/worktrees.ts`); die Prüfung im Workflow liest dieselbe Form, darum steht sie hier im Kern.
+ */
 export const details = schemaOf<WorktreeDetails>()(
   v.object({
     head: v.optional(v.nullable(v.string())),
@@ -105,9 +104,6 @@ export const details = schemaOf<WorktreeDetails>()(
     )
   })
 )
-
-/** Was ein aufgeklappter Commit der Liste zeigt (worktree-management/34). */
-const commit = schemaOf<WorktreeCommit>()(v.object({ body: v.string(), files: committedFiles, fileCount: count }))
 
 /** Welcher Diff: eine Datei aus einer Liste der Ansicht (worktree-management/30). */
 const diffTarget = schemaOf<WorktreeDiffTarget>()(
@@ -134,24 +130,15 @@ const diff = schemaOf<WorktreeDiff>()(
 )
 
 /** Ob das System einen Ordner oder eine Datei öffnete: `unknown` nicht erlaubt, `failed` Das System öffnete nicht. */
-const opened = v.variant('ok', [
+export const opened = v.variant('ok', [
   v.object({ ok: v.literal(true) }),
   v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
 ])
 
 /** Ein Worktree der Umgebung, wie `worktrees` ihn nennt. */
-const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
-const branchName = v.nullable(v.string())
+export const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
 /** Git's erste Zeile, wenn es `worktree remove` verweigerte (worktree-management/17); nur zum Zeigen. */
-const gitMessage = v.exactOptional(v.string())
-/**
- * Der Worktree und die freien Sessions, die die Rückfrage unter „Wird beendet“
- * nannte (worktree-management/18, Q38): Nur sie beendet der Hauptprozess.
- */
-const worktreeWithEnding = v.object({
-  path: worktreePath.entries.path,
-  end: v.exactOptional(v.pipe(v.array(sessionId), v.maxLength(200)))
-})
+export const gitMessage = v.exactOptional(v.string())
 
 /** Wie „Vorbereiten“ endet (worktree-management/20): `PrepareAgainAnswer`. */
 const prepareAgainAnswer = schemaOf<PrepareAgainAnswer>()(
@@ -220,6 +207,22 @@ export const git = {
     out: v.union([reviewView, v.object({ reason: v.picklist(REVIEW_REASONS) })]),
     reads: true
   }),
+  /**
+   * Was die Ansicht eines Worktrees zeigt (worktree-management/16): Commits des
+   * Branches seit der Abzweigung, ihre Zahl, committete und offene Dateien.
+   * `path: null` ist der Hauptordner, dort nur die offenen Dateien. `unknown`:
+   * kein Worktree der Umgebung dieses Fensters; `git`: Git sagte nichts Lesbares.
+   * Ein einzelner Teil, den Git nicht lesbar nennt, ist `null`. Im Kern, nicht in der Erweiterung Worktrees: Auch
+   * die Prüfung eines Tickets liest sie (Ticket-Änderungen, Prüfansicht).
+   */
+  worktreeDetails: request('git.worktree-details', {
+    in: v.object({ path: v.nullable(worktreePath.entries.path) }),
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), ...details.entries }),
+      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DETAILS_REASONS) })
+    ]),
+    reads: true
+  }),
   markdownHead: request('git.markdown-head', { in: markdownPath, out: markdownHead, reads: true }),
   /**
    * Ab jetzt meldet `branch` den Git-Branch der Umgebung dieses Fensters, sofort
@@ -253,44 +256,6 @@ export const git = {
    * Liste von `worktrees`: `none` heißt „Kein Git“ statt einer leeren Liste.
    */
   worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT)),
-  /**
-   * „Im Explorer öffnen“ (worktree-management/09): öffnet den Hauptordner oder
-   * einen Worktree der Umgebung dieses Fensters im Dateimanager des Systems.
-   * `unknown`: weder der Hauptordner noch ein Worktree, den das Fenster gerade
-   * beobachtet; `failed`: Das System öffnete ihn nicht.
-   */
-  openFolder: request('git.open-folder', {
-    in: v.object({ path: v.pipe(v.string(), v.minLength(1)) }),
-    out: opened
-  }),
-  /**
-   * Was die Ansicht eines Worktrees zeigt (worktree-management/16): Commits des
-   * Branches seit der Abzweigung, ihre Zahl, committete und offene Dateien.
-   * `path: null` ist der Hauptordner, dort nur die offenen Dateien. `unknown`:
-   * kein Worktree der Umgebung dieses Fensters; `git`: Git sagte nichts Lesbares.
-   * Ein einzelner Teil, den Git nicht lesbar nennt, ist `null`.
-   */
-  worktreeDetails: request('git.worktree-details', {
-    in: v.object({ path: v.nullable(worktreePath.entries.path) }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true), ...details.entries }),
-      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DETAILS_REASONS) })
-    ]),
-    reads: true
-  }),
-  /**
-   * Nachricht und Dateien eines Commits aus der Liste der Ansicht
-   * (worktree-management/34), nur lesend, je Hash einmal gelesen. Der
-   * Hauptprozess nimmt nur Hashes, die er selbst für diesen Worktree nannte.
-   */
-  worktreeCommit: request('git.worktree-commit', {
-    in: v.object({ worktree: filledPath, hash: fullHash }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true), ...commit.entries }),
-      v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_COMMIT_REASONS) })
-    ]),
-    reads: true
-  }),
   /**
    * Der Diff einer Datei aus „Geänderte Dateien“, „Offene Änderungen“
    * (worktree-management/30) oder einem Commit (34), nur lesend. Der Hauptprozess
@@ -328,63 +293,6 @@ export const git = {
     in: v.object({ slot: paneId, path: worktreePath.entries.path, file: filledEntry }),
     out: v.object({ kind: v.picklist(['shown', 'unknown', 'stale']) }),
     reads: true
-  }),
-  /**
-   * Was die Rückfrage beim Aufräumen nennt (worktree-management/11, Q25):
-   * Ordner, Branch und die ignorierten und nicht verfolgten Dateien im Worktree.
-   * `unknown`: kein Worktree der Umgebung dieses Fensters; `git`: Git sagte nichts Lesbares.
-   */
-  cleanUpPreview: request('git.clean-up-preview', {
-    in: worktreePath,
-    out: v.variant('ok', [
-      v.object({
-        ok: v.literal(true),
-        path: v.string(),
-        branch: branchName,
-        ignored: v.array(v.string()),
-        untracked: v.array(v.string())
-      }),
-      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'git']) })
-    ]),
-    reads: true
-  }),
-  /**
-   * „Aufräumen“ nach der Rückfrage (Q17, Q25): Sperre lösen, `worktree remove`
-   * ohne `--force`, `branch -d`, nach einem Squash-Merge `branch -D` (Q37).
-   * Vorher beendet er die freien Sessions aus `end` (Q38). Die Gründe:
-   * `CLEAN_UP_REASONS`; bei `branch-kept` mit Git's erster Zeile zu `branch -d`.
-   */
-  cleanUp: request('git.clean-up', {
-    in: worktreeWithEnding,
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(CLEAN_UP_REASONS), gitMessage })
-    ])
-  }),
-  /**
-   * „Worktree entfernen …“ nach der Rückfrage (worktree-management/17, Q36):
-   * Sperre lösen, `worktree remove` ohne `--force`; der Branch bleibt. Die
-   * Rückfrage liest `cleanUpPreview`; vorher endet, was `end` nennt (Q38). Die
-   * Gründe: `REMOVE_WORKTREE_REASONS`.
-   */
-  removeWorktree: request('git.remove-worktree', {
-    in: worktreeWithEnding,
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_WORKTREE_REASONS), gitMessage })
-    ])
-  }),
-  /**
-   * „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur ein
-   * Branch, den Aufräumen in diesem Lauf stehen ließ, und nur mit `branch -d`.
-   * Die Gründe: `DELETE_BRANCH_REASONS`; bei `refused` mit Git's erster Zeile.
-   */
-  deleteKeptBranch: request('git.delete-kept-branch', {
-    in: v.object({ branch: v.pipe(v.string(), v.minLength(1), v.maxLength(1024)) }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(DELETE_BRANCH_REASONS), gitMessage })
-    ])
   }),
   /**
    * Verwirft den halb angelegten Worktree (worktree-management/17, Q42): mit
@@ -434,27 +342,5 @@ export const git = {
   /** Der Schritt von „Vorbereiten“, der gerade beginnt: `copying` die Dateien, `setup` die Befehle. */
   preparation: event('git.preparation', v.object({ requestId: v.number(), phase: v.picklist(['copying', 'setup']) })),
   /** „Zustimmung entziehen“ (worktree-management/19): Danach fragt Minimap vor der Vorbereitung wieder. */
-  revokeSetupApproval: request('git.revoke-setup-approval', { in: none, out: v.object({ ok: v.boolean() }) }),
-  /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */
-  removeEntriesPreview: request('git.remove-entries-preview', {
-    in: none,
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true), entries: v.array(v.object({ path: v.string(), branch: branchName })) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_ENTRIES_REASONS) })
-    ]),
-    reads: true
-  }),
-  /**
-   * „Eintrag entfernen …“ nach der Rückfrage (Q30): die eigenen Sperren lösen,
-   * `worktree prune`, nur wenn es genau die bestätigten Einträge sind. Branches bleiben.
-   */
-  removeEntries: request('git.remove-entries', {
-    in: v.object({
-      paths: v.pipe(v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))), v.minLength(1), v.maxLength(1000))
-    }),
-    out: v.variant('ok', [
-      v.object({ ok: v.literal(true) }),
-      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_ENTRIES_REASONS) })
-    ])
-  })
+  revokeSetupApproval: request('git.revoke-setup-approval', { in: none, out: v.object({ ok: v.boolean() }) })
 }

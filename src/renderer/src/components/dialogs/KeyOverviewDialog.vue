@@ -8,9 +8,12 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { buildKeyOverview } from '../../../../shared/key-overview'
 import { filterOverview } from '../../../../shared/key-overview-filter'
 import type { WindowKind } from '../../../../shared/key-catalog'
+import { corePlugins } from '../../../../shared/plugins'
+import { stoppedCommands } from '../../../../shared/plugins/registry'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { keyOverviewKey, rangeParts, SCROLL_STEP } from '../../menus/key-overview-keys'
+import { useSettingsStore } from '../../stores/settings'
 import MarkedText from '../search/MarkedText.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -22,7 +25,16 @@ const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 
 const query = ref('')
-const areas = computed(() => buildKeyOverview({ host: api.host.id, window: props.windowKind, m: t.value }))
+// Ohne die Befehle abgeschalteter Erweiterungen (erweiterungen/07).
+const settings = useSettingsStore()
+const areas = computed(() =>
+  buildKeyOverview({
+    host: api.host.id,
+    window: props.windowKind,
+    m: t.value,
+    stopped: stoppedCommands(corePlugins, settings.values.disabledPlugins)
+  })
+)
 const found = computed(() => filterOverview(areas.value, query.value))
 
 const field = useTemplateRef('field')

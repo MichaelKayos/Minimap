@@ -1,15 +1,11 @@
 import * as v from 'valibot'
 import { capabilityProfileSchema } from '../agent-provider'
-import { childEntry, ROOT_ENTRY } from '../brands'
 import { schemaOf } from '../contract/define'
-import { FILE_REASONS, type Refused } from '../file-problem'
+import { profileRefusalSchema as refusal, type ProfileOpenResult, type ProfileRefusal } from '../agent-profiles/files'
+import { agentProfileSchema, profileIdSchema, profileProviders } from '../agent-profiles/model'
 import { efforts, models } from '../new-session'
 import { folderSlug } from '../workflow/new-markdown'
-import { agentProfileSchema, inboxProviders, profileIdSchema, type AgentProfile } from './model'
 
-export const inboxMetadataDir = childEntry(ROOT_ENTRY, '.minimap')
-export const inboxProfileDir = childEntry(inboxMetadataDir, 'agents')
-export const inboxProfileFile = (id: string) => childEntry(inboxProfileDir, `${id}.md`)
 export const inboxProfileModels = ['default', ...models] as const
 export const inboxProfileEfforts = ['default', ...efforts] as const
 export const inboxActivations = ['addressed', 'manual', 'disabled'] as const
@@ -27,7 +23,7 @@ const profileModelSchema = v.union([
 
 const profileFields = v.strictObject({
   name: agentProfileSchema.entries.name,
-  provider: v.optional(v.picklist(inboxProviders)),
+  provider: v.optional(v.picklist(profileProviders)),
   capabilities: agentProfileSchema.entries.capabilities,
   description: v.pipe(v.string(), v.maxLength(1_000)),
   body: agentProfileSchema.entries.body,
@@ -51,14 +47,9 @@ export const profileWriteSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('edit'), approval, id: profileIdSchema, version, fields: profileFields })
 ])
 
-const profileWriteReason = v.picklist([...FILE_REASONS, 'invalid-fields'])
-const refusal = v.object({ reason: profileWriteReason })
-type ProfileRefusal = Refused<v.InferOutput<typeof profileWriteReason>>
-export type InboxProfileOpenResult = { ok: true; version: string; profile?: AgentProfile | undefined } | ProfileRefusal
+/** Das Öffnen eines Profils über den Kanal der Inbox; Form und Lesen gehören zum Kern (erweiterungen/08). */
+export type InboxProfileOpenResult = ProfileOpenResult
 export type InboxProfileWriteResult = { ok: true; id: string } | ProfileRefusal
-export const profileOpenResultSchema = schemaOf<InboxProfileOpenResult>()(
-  v.union([v.object({ ok: v.literal(true), version, profile: v.optional(agentProfileSchema) }), refusal])
-)
 export const profileWriteResultSchema = schemaOf<InboxProfileWriteResult>()(
   v.union([v.object({ ok: v.literal(true), id: profileIdSchema }), refusal])
 )

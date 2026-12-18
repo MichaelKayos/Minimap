@@ -5,6 +5,7 @@
  * Was ein Knopf tut, setzt `SidebarHeading.vue` ein (Ereignisse und Aktionen der Seitenleiste).
  */
 import { m } from '../composables/use-i18n'
+import type { PluginRibbonArea } from '../../../shared/ribbon-areas'
 import type { HeadingArea } from './sidebar-heading'
 
 /** Eine Aktion rechts in der Kopfzeile, als `icon-button square`. */
@@ -62,7 +63,8 @@ const plus = (label: string, run: HeadingAction['run'], more: Partial<HeadingAct
  * zuklappen. Das Plus im Workspace speichert die aktuelle Anordnung unter neuem Namen als
  * Workspace; die Liste trägt den Dialog.
  */
-const AREA_ACTIONS: Record<HeadingArea | 'settings', (services: HeadingActionServices) => HeadingSlot[]> = {
+type ActionsOf = (services: HeadingActionServices) => HeadingSlot[]
+const AREA_ACTIONS: Record<Exclude<HeadingArea, PluginRibbonArea> | 'settings', ActionsOf> = {
   workspace: (s) => [
     plus(m().workspace.add, () => s.addWorkspace(), {
       title: m().workspace.addTitle,
@@ -76,16 +78,14 @@ const AREA_ACTIONS: Record<HeadingArea | 'settings', (services: HeadingActionSer
     collapse(() => s.collapse())
   ],
   features: (s) => (s.reviewing ? [] : [plus(m().sidebar.nav.newFeature, () => s.newFeature())]),
-  inbox: () => [],
   workflows: (s) => [plus(m().workflows.newWorkflow, () => s.newWorkflow())],
   explorer: (s) => [collapse(() => s.collapse())],
-  // Kein Plus, bis „Neuer Worktree“ als eigene Aktion entschieden ist (Spec, Offen).
-  worktrees: () => [],
   studio: (s) => [plus(m().studio.add, (opener) => s.addPrototype(opener), { popup: 'menu' })],
   settings: () => []
 }
 
 /** Die Knöpfe rechts in der Kopfzeile eines Bereichs; über den Einstellungen keine. */
 export function headingActions(area: HeadingArea | 'settings', services: HeadingActionServices): HeadingSlot[] {
-  return AREA_ACTIONS[area](services)
+  // Ein Bereich einer Erweiterung hat (noch) keine Aktionen (erweiterungen/18).
+  return (AREA_ACTIONS as Partial<Record<string, ActionsOf>>)[area]?.(services) ?? []
 }

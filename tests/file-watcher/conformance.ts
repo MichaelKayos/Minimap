@@ -215,6 +215,20 @@ export function fileWatcherConformance(name: string, create: () => FileWatcher):
       expect(touched()).not.toContain(join(root, 'p', 'behalten', 'a.txt'))
     })
 
+    it('meldet nach der skip-Regel nichts unter den genannten Namen, in jeder Tiefe', async () => {
+      const root = join(base, 'root')
+      await mkdir(join(root, 'a', 'node_modules', 'p'), { recursive: true })
+      await mkdir(join(root, '.git'), { recursive: true })
+      await watch(root, { depth: 4, skip: ['node_modules', '.git'] })
+
+      await writeFile(join(root, 'a', 'node_modules', 'p', 'x.js'), '1')
+      await writeFile(join(root, '.git', 'index'), '1')
+      await writeFile(join(root, 'a', 'b.txt'), '1')
+      await vi.waitFor(() => expect(touched()).toContain(join(root, 'a', 'b.txt')), WAIT)
+      await pause(200)
+      expect(touched().filter((path) => path.includes('node_modules') || path.includes('.git'))).toEqual([])
+    })
+
     it('meldet Pfade unter der Wurzel, wie sie genannt wurde, auch durch einen Verweis', async () => {
       const real = join(base, 'echt')
       await mkdir(real)

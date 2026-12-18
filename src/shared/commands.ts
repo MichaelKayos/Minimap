@@ -16,20 +16,14 @@ import type { HostInfo } from './host'
 import type { Messages } from './i18n'
 import type { Command, Group } from './command-types'
 import { paneMenuCommands } from './pane-menu-commands'
-import type { WorktreeMenuCommandId } from './worktree-menu-commands'
 import type { GitCommitMenuCommandId } from './git-commit-commands'
 import type { RibbonMenuCommandId } from './ribbon-menu-commands'
 import type { StudioAddCommandId, StudioMenuCommandId } from './studio-menu-commands'
+import { corePlugins, type CorePlugins } from './plugins'
+import { uiCommandsOf, withPlugins } from './plugins/registry'
 
 export type { Command, Group } from './command-types'
 export { paneMenuCommands } from './pane-menu-commands'
-// Das Menü ⋯ eines Worktrees steht in einer eigenen Datei (worktree-management/20, sonst zu viele Zeilen).
-export {
-  mainFolderCommands,
-  worktreeMenuCommands,
-  type WorktreeMenuCommandId,
-  type WorktreeMenuState
-} from './worktree-menu-commands'
 
 type PlatformId = HostInfo['id']
 
@@ -291,7 +285,7 @@ type WorkspaceMenuCommandId = keyof typeof workspaceMenuCommands
  * die übrigen in einer Ansicht oder an einem Element. Ein engerer Bereich darf
  * eine Taste des Fensters für sich nehmen (Strg+F auf Board, Feature Backlog und Inbox).
  */
-export const uiCommands = {
+const coreUiCommands = {
   'provider-first': { title: (m) => m.providerSettings.quickSlots.first, keys: 'Mod+F6', scope: 'window' },
   'provider-second': { title: (m) => m.providerSettings.quickSlots.second, keys: 'Mod+F7', scope: 'window' },
   'provider-third': { title: (m) => m.providerSettings.quickSlots.third, keys: 'Mod+F8', scope: 'window' },
@@ -318,7 +312,6 @@ export const uiCommands = {
   'native-find': { title: (m) => m.nativeChat.find, keys: 'Mod+F', scope: 'native-chat' },
   'features-search': { title: (m) => m.workflow.features.search, keys: 'Mod+F', scope: 'features' },
   'board-search': { title: (m) => m.workflow.board.search, keys: 'Mod+F', scope: 'board' },
-  'inbox-search': { title: (m) => m.inbox.search, keys: 'Mod+F', scope: 'inbox' },
   'history-back': {
     title: (m) => m.environment.titleBar.back,
     keys: { darwin: 'Command+[', other: 'Alt+Left' },
@@ -338,6 +331,12 @@ export const uiCommands = {
   'studio-escape': { title: (m) => m.browser.leaveMode, keys: 'Esc', scope: 'studio' }
 } as const satisfies Group<string, void>
 
+/** Der Kern und die Befehle der Kern-Erweiterungen (erweiterungen/05); eine ID beider scheitert beim Übersetzen. */
+export const uiCommands = withPlugins(coreUiCommands, uiCommandsOf<CorePlugins, Messages>(corePlugins)) satisfies Group<
+  string,
+  void
+>
+
 export type UiCommandId = keyof typeof uiCommands
 
 export type CommandId =
@@ -346,7 +345,6 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
-  | WorktreeMenuCommandId
   | RibbonMenuCommandId
   | StudioMenuCommandId
   | StudioAddCommandId

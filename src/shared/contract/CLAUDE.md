@@ -14,9 +14,12 @@ Die Regel steht im Kopf von `src/shared/contract/define.ts`; nicht abweichen, ni
 - Kanalname `bereich.eintrag`, beide in kebab-case und einmalig; `tests/unit/shared/contract/channels.test.ts` prüft das.
 - Nichts je Eintrag außerhalb des Vertrags: `createApi` (`client.ts`), `MinimapApi` (`index.ts`), die Fake-API und das Manifest entstehen in einer Schleife über `contract` (architecture/95). Keine Liste von Einträgen an zweiter Stelle; wer alle braucht, nimmt `contractEntries` aus `index.ts`.
 - Route je Bereich mit `router.area(bereich, { name: handler })`: Ein Eintrag ohne Handler scheitert beim Übersetzen (Probe in architecture/95).
+- Wer einen Eintrag rufen darf, steht an ihm: `clients` (Vorgabe nur `window`, architecture/113, ADR 0024). Eine Freigabe für `extension-host` oder `local` braucht einen Grund aus API v1 (erweiterungen/09); `terminal.*` und `shell.*` nie (Q5, eine Ausnahme bräuchte einen eigenen ADR).
 - Ändert ein Eintrag nichts im Backend (liest, oder bedient nur das Fenster und seine Fläche), bekommt er `reads: true`. Nur diese darf eine Komponente rufen; `eslint.config.js` (`componentApi`) und `tests/lint/komponenten-ohne-schreiben.test.ts` lesen die Marke. Ohne Marke gilt er als ändernd.
+- Ereignisse des Katalogs (erweiterungen/14, ADR 0027) stehen in `events/` und entstehen mit `coreEvent`, nicht mit `event`; Regeln und Stelle im Kern prüft `tests/lint/ereignisse-des-kerns.test.ts`. Rezept: Abschnitt „Ereignis des Katalogs“ in `docs/howto/anfrage-oder-ereignis.md`.
 - Ereignis je Wert: `event(kanal, schema, { key: 'terminalId' })` (Terminals, terminal/77), `{ key: 'connection' }` (`terminal.opened`) oder `{ key: 'sessionId' }`; der Client ordnet nach dem Feld zu (`by-key.ts`), je Wert gilt die letzte Anmeldung.
 - Was der Transport zusagt (sofortiges Anmelden, geordnete Leitung, Fehlerform): Kommentar an `Transport`, Quelle `.scratch/architecture/issues/59-transport-zusagen-fehlerform-konformitaet.md`.
+- Rahmen für Verbindungen ohne Fenster (`hello`/`welcome`/`req`/`res`/`err`/`msg`/`evt`) stehen in `frames.ts`, die Clientseite in `frame-transport.ts` (architecture/114, ADR 0024). Eine Änderung an einem Rahmen erhöht `PROTOCOL`; ein neuer Grund zum Schließen kommt in `CLOSE_REASONS`. Über einen MessagePort gehen Rahmen in der Hülle `{ frame }` und der Grund als letzte Nachricht `{ close }` (`message-port.ts`, architecture/115); beide Seiten nutzen `portStream`, keine eigene Hülle daneben.
 
 ## Bekannte Fallen
 

@@ -6,11 +6,11 @@ import { useMessages } from './use-i18n'
 /** Der Hinweis über einer Canvas und was jeder seiner Knöpfe tut; `close` schließt das Feld. */
 export function useCanvasNotice(canvas: ReturnType<typeof createCanvasDocument>, close: () => void) {
   const t = useMessages()
-  const notice = computed(() => noticeView(canvas.notice.value, t.value.files.canvas.edit))
+  const notice = computed(() => noticeView(canvas.notice.value, t.value.canvas.edit))
 
   /** Was jeder Knopf im Hinweis tut; welche es gibt, bestimmt `noticeActions`. */
   const noticeButtons = computed(() => {
-    const texts = t.value.files.canvas.edit
+    const texts = t.value.canvas.edit
     const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
       undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
       dismiss: {

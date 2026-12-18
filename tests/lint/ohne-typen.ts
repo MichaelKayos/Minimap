@@ -1,11 +1,13 @@
-// ESLint für Tests, die Grenzen an ausgedachten Dateien prüfen (`…/probe.ts`). Seit infrastructure/24 hat ESLint keine
-// Typinformation mehr (die typbasierten Regeln prüft oxlint, tests/lint/typbasiert.test.ts); der Helfer schaltet sie
-// für alle Fälle trotzdem ausdrücklich ab, damit eine ausgedachte Datei nie ein tsconfig braucht.
+// ESLint für ausgedachte Dateien. Die echte Konfiguration schon beim Laden der
+// Suite übernehmen, damit der erste Test nicht selbst Vite und den IPC-Vertrag lädt.
 import { ESLint } from 'eslint'
+import config from '../../eslint.config.js'
 
 export function eslintWithoutTypes(options: ESLint.Options = {}): ESLint {
   return new ESLint({
     cwd: process.cwd(),
+    overrideConfigFile: true,
+    baseConfig: config,
     ...options,
     overrideConfig: {
       files: ['src/**/*.{ts,vue}', 'tests/**/*.ts'],

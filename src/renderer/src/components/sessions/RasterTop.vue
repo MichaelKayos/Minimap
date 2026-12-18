@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (EnvironmentView.vue): im ganzen Raster
- * OverviewTop.vue, in der Ansicht eines Worktrees oder des Hauptordners
- * WorktreeTop.vue (worktree-management/09, Q28, Q29).
+ * OverviewTop.vue, in der Ansicht eines Worktrees oder des Hauptordners der Kopf
+ * aus der Kern-Erweiterung Worktrees (`worktreeView.top`, worktree-management/09, Q28, Q29;
+ * erweiterungen/08).
  */
 import { useTemplateRef } from 'vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import type { SessionStatus } from '../../../../shared/session'
 import type { StatusChoice } from '../../sessions/session-identity'
 import OverviewTop from './OverviewTop.vue'
-import WorktreeTop from './WorktreeTop.vue'
 import './overview-top.css'
 
 defineProps<{
@@ -28,15 +29,17 @@ const emit = defineEmits<{
   showAll: []
 }>()
 
+const slots = usePluginSlotsStore()
 const overviewTop = useTemplateRef('overviewTop')
-const worktreeTop = useTemplateRef('worktreeTop')
+const worktreeTop = useTemplateRef<{ focusHeading(): void }>('worktreeTop')
 
 defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.focusHeading() })
 </script>
 
 <template>
-  <WorktreeTop
-    v-if="worktree"
+  <component
+    :is="slots.worktreeView.top"
+    v-if="worktree && slots.worktreeView"
     :key="worktree.path ?? ''"
     ref="worktreeTop"
     :path="worktree.path"

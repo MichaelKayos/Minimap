@@ -7,7 +7,8 @@
  * Worktrees: Vorlage zum Zusammenführen, die Rückfrage vor einem Start in einem
  * belegten Worktree und die Rückfragen beim Aufräumen (worktree-management/05,
  * 10, 11). Dazu die des Studios (Dev-URL, Session zuordnen): Sie kommen auch aus
- * der rechten Seitenleiste, während die linke eingeklappt ist (design-studio/16).
+ * der rechten Seitenleiste, während die linke eingeklappt ist (design-studio/16). Dazu die Vertrauensfrage für
+ * Erweiterungen aus dem Ordner (erweiterungen/11).
  * Jeder ist ein `<dialog>` in der obersten Ebene; darum stehen sie ohne Hülle
  * nebeneinander.
  */
@@ -30,6 +31,7 @@ import RenameDialog from './RenameDialog.vue'
 import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
 import StudioAssignDialog from '../studio/StudioAssignDialog.vue'
 import StudioDevUrlDialog from '../studio/StudioDevUrlDialog.vue'
+import ExtensionTrustQuestion from '../extensions/ExtensionTrustQuestion.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 import type { NewSessionRequest } from '../../../../shared/new-session'
 import { dialogRequest, presetSubject, templatePreset, type SessionLink } from '../../sessions/dialog-preset'
@@ -147,4 +149,5 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="studio.dialog = undefined"
   />
   <EnvironmentQuestions />
+  <ExtensionTrustQuestion />
 </template>

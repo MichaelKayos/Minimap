@@ -117,8 +117,8 @@ test.describe('Elementauswahl über CDP (design-studio/13)', () => {
   })
 
   test('weist nach Neuladen und Herkunftswechsel die alte Generation ab; neu eingefroren trifft es wieder', async () => {
-    // testing/65: Unter Linux (xvfb) lehnt das Einfrieren nach dem Neuladen ab; nachts prüfen macOS und Windows.
-    test.skip(process.platform === 'linux', 'testing/65: Einfrieren nach Neuladen unter xvfb')
+    // testarchitektur/22: Unter Linux (xvfb) lehnt das Einfrieren nach dem Neuladen ab; nachts prüfen macOS und Windows.
+    test.skip(process.platform === 'linux', 'testarchitektur/22: Einfrieren nach Neuladen unter xvfb')
     const tabId = await openShown(`${a}/`)
     const first = await api('freeze', { tabId })
     expect(await api('pick', { tabId, documentEpoch: first.documentEpoch, point: { x: 20, y: 20 } })).toHaveProperty(

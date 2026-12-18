@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { routeMonitor } from '@src/main/ipc/routes/monitor'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { monitor } from '@src/shared/contract/monitor'
 import { routeHarness } from '@tests/support/route-harness'
 import { tid } from '@tests/fakes/terminal-id'
+import { fakePage } from '@tests/fakes/connection'
 
-const window = { id: 1 } as Page
+const window = fakePage(1)
 
 function harness() {
   const systemMonitor = { watch: vi.fn(), unwatch: vi.fn(), show: vi.fn(() => true) }

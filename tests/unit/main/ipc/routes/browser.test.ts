@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { browser } from '@src/shared/contract/browser'
 import { createBrowserStudio, createSourceResolver } from '@src/main/browser'
 import { routeBrowser } from '@src/main/ipc/routes/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { AppData } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import type { AbsolutePath } from '@src/shared/brands'
 import type { StoredBrowserTabs } from '@src/shared/browser'
 import { fakeCaptureStore } from '@tests/fakes/capture-store'
 import { FAKE_PAGE, fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
-import { fakePage, type FakePage } from '@tests/fakes/page'
+import { fakePage, type FakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 const root = 'C:/Projekte/kunden' as AbsolutePath
@@ -44,7 +44,7 @@ const roots = new Map([['pr-wt', worktree]])
 
 function setup(options: Parameters<typeof fakeBrowserHost>[0] = {}) {
   const host = fakeBrowserHost(options)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const watcher = fakeFileWatcher()
   const captureStore = fakeCaptureStore()
   const appData = memoryAppData()
@@ -57,13 +57,15 @@ function setup(options: Parameters<typeof fakeBrowserHost>[0] = {}) {
     watcher,
     resolve: createSourceResolver({
       // Fenster 3 zeigt keine Umgebung.
-      environmentOf: (page) => (page.id === 3 ? undefined : root),
+      environmentOf: (page) => (page.id === windowConnectionId(3) ? undefined : root),
       registeredOrigin: async (_environment, origin) => (registered.has(origin) ? {} : undefined),
       fileRoot: async (_environment, prototypeId) => roots.get(prototypeId ?? '') ?? root
     })
   })
   const route = routeHarness<Page>((router) =>
-    routeBrowser(router, studio, { environmentOf: (page) => (page.id === 1 ? ({ path: root } as never) : null) })
+    routeBrowser(router, studio, {
+      environmentOf: (page) => (page.id === windowConnectionId(1) ? ({ path: root } as never) : null)
+    })
   )
   const snapshots = (page: FakePage) =>
     page.send.mock.calls.filter(([channel]) => channel === browser.snapshotChanged.channel).map(([, value]) => value)
@@ -79,7 +81,7 @@ describe('Browser-Tabs im Hauptprozess', () => {
     scopes.endScopeOf(owner)
     expect(await opening).toEqual({ reason: 'gone' })
     expect(open).not.toHaveBeenCalled()
-    owner.isDestroyed = () => true
+    owner.isClosed = () => true
     expect(await studio.openTab(owner, { tabId: 'new', source: dev })).toEqual({ reason: 'gone' })
     expect(open).not.toHaveBeenCalled()
     studio.dispose()

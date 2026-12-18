@@ -16,12 +16,12 @@ beforeEach(() => {
 it('eine Antwort von vor dem Wechsel des Worktrees zählt nicht mehr', async () => {
   const store = useWorktreeCommitsStore()
   let finish = (_value: ReturnType<typeof answer>): void => undefined
-  api.git.worktreeCommit.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  api.worktrees.worktreeCommit.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
   const first = store.toggle('/w/a', HASH)
   expect(store.reads.get(HASH)).toEqual({ kind: 'reading' })
   store.reset()
   expect([store.opened.size, store.reads.size]).toEqual([0, 0])
-  api.git.worktreeCommit.mockResolvedValueOnce(answer('neu'))
+  api.worktrees.worktreeCommit.mockResolvedValueOnce(answer('neu'))
   await store.toggle('/w/b', HASH)
   finish(answer('alt'))
   await first
@@ -30,11 +30,11 @@ it('eine Antwort von vor dem Wechsel des Worktrees zählt nicht mehr', async () 
 
 it('zu- und wieder aufgeklappt, während es liest, fragt nur einmal', async () => {
   const store = useWorktreeCommitsStore()
-  api.git.worktreeCommit.mockReturnValue(new Promise(() => {}))
+  api.worktrees.worktreeCommit.mockReturnValue(new Promise(() => {}))
   void store.toggle('/w/a', HASH)
   void store.toggle('/w/a', HASH)
   expect(store.opened.has(HASH)).toBe(false)
   void store.toggle('/w/a', HASH)
   expect(store.opened.has(HASH)).toBe(true)
-  expect(api.git.worktreeCommit).toHaveBeenCalledTimes(1)
+  expect(api.worktrees.worktreeCommit).toHaveBeenCalledTimes(1)
 })

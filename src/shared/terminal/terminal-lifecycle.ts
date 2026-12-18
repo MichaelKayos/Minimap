@@ -18,7 +18,7 @@
  * die Schritte der Terminals ohne Session (Start und Shell) in
  * `terminal-lifecycle-owned.ts`; hier die Terminals der Sessions und `next`.
  */
-import type { SessionId } from '../brands'
+import type { ConnectionId, SessionId } from '../brands'
 import type { AttachId } from '../claude/claude-cli'
 import type { PtyExit, TerminalSize } from '../terminal'
 import { beginEnding, stepEnding, type EndingEvent } from './terminal-ending'
@@ -176,7 +176,7 @@ function attach(state: Lifecycle, event: Of<'attach'>): LifecycleStep {
 }
 
 /** Nur das Fenster, das das Terminal zeigt, tippt und ändert die Größe; ein gehaltenes nimmt nichts an. */
-const shown = (open: Attached, owner: number): boolean => open.owner === owner && !open.away
+const shown = (open: Attached, owner: ConnectionId): boolean => open.owner === owner && !open.away
 
 function resize(state: Lifecycle, { sessionId, owner, size }: Of<'resize'>): LifecycleStep {
   const open = state.attached[sessionId]
@@ -328,7 +328,7 @@ function close(state: Lifecycle, { sessionId }: { sessionId: SessionId }): Lifec
 /** Nur das Fenster, das das Terminal zeigt, baut es ab; ohne `owner` der Hauptprozess (`cleared`). */
 function detachPane(
   state: Lifecycle,
-  { sessionId, owner, movedTo }: { sessionId: SessionId; owner?: number; movedTo?: SessionId }
+  { sessionId, owner, movedTo }: { sessionId: SessionId; owner?: ConnectionId; movedTo?: SessionId }
 ): LifecycleStep {
   const open = state.attached[sessionId]
   if (!open || open.owner !== (owner ?? open.owner)) return same(state)
@@ -357,7 +357,7 @@ function cleared(state: Lifecycle, event: Of<'cleared'>): LifecycleStep {
  * anzuhängen. Ein schon gehaltenes behält seine Frist. Was das alte Fenster
  * nicht bestätigt hat, zählt nicht mehr (`away`, terminal/78).
  */
-function holdDirect(done: LifecycleStep, owner: number): LifecycleStep {
+function holdDirect(done: LifecycleStep, owner: ConnectionId): LifecycleStep {
   return Object.values(done.state.attached)
     .filter((open) => open.owner === owner && open.direct && !open.away)
     .reduce<LifecycleStep>(
@@ -379,7 +379,7 @@ function holdDirect(done: LifecycleStep, owner: number): LifecycleStep {
  * Terminals (terminal/73): Ein `claude attach` endet, Claude Code hält die
  * Session, und ein neues Anhängen zeichnet sie neu.
  */
-function detachWindow(state: Lifecycle, { owner, reload }: { owner: number; reload?: true }): LifecycleStep {
+function detachWindow(state: Lifecycle, { owner, reload }: { owner: ConnectionId; reload?: true }): LifecycleStep {
   const own = Object.values(state.attached).flatMap((open) =>
     open.owner === owner && !(reload && open.direct) ? [open.sessionId] : []
   )

@@ -5,7 +5,8 @@
  * Beim Hauptordner nur die Werkzeuge (worktree-management/31). Die Einträge
  * baut `sessions/worktree-offers`; hier nur die Stores und was die Einträge auslösen.
  */
-import type { Handlers, WorktreeMenuCommandId } from '../../../shared/commands'
+import type { Handlers } from '../../../shared/commands'
+import type { WorktreeMenuCommandId } from '../../../shared/worktree-menu-commands'
 import type { WorktreeView } from '../../../shared/git/worktrees'
 import { api } from '../app/api'
 import {
@@ -17,6 +18,7 @@ import {
 import { useSessionsStore } from '../stores/sessions'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreePreparationStore } from '../stores/worktree-preparation'
+import { useWorktreeManagementStore } from '../stores/worktree-management'
 import { useWorktreesStore } from '../stores/worktrees'
 import { useMessages } from './use-i18n'
 
@@ -32,6 +34,7 @@ export function useWorktreeActions(): {
 } {
   const t = useMessages()
   const store = useWorktreesStore()
+  const management = useWorktreeManagementStore()
   const sessions = useSessionsStore()
   const preparation = useWorktreePreparationStore()
   const workflow = useWorkflowStateStore()
@@ -39,7 +42,7 @@ export function useWorktreeActions(): {
 
   /** Die Werkzeuge an `folder`; das Terminal startet in `shellIn` (`null`: im Hauptordner). */
   const toolRuns = (folder: string, shellIn: string | null): { readonly [id in ToolId]: () => void } => ({
-    'worktree-open-folder': () => void store.openFolder(folder),
+    'worktree-open-folder': () => void management.openFolder(folder),
     'worktree-open-terminal': () => store.openShell(shellIn),
     'worktree-copy-path': () => store.copyPath(folder)
   })
@@ -58,9 +61,9 @@ export function useWorktreeActions(): {
     runsOf: (path) => ({
       ...toolRuns(path, path),
       'worktree-merge': () => store.merge(path),
-      'worktree-clean-up': () => store.cleanUp(path),
-      'worktree-remove-entry': () => store.removeEntry(path),
-      'worktree-remove': () => store.removeWorktree(path),
+      'worktree-clean-up': () => management.cleanUp(path),
+      'worktree-remove-entry': () => management.removeEntry(path),
+      'worktree-remove': () => management.removeWorktree(path),
       'worktree-prepare': () => void preparation.open(path)
     }),
     mainFolderTools: () => mainFolderTools(sources()),

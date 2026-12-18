@@ -3,7 +3,7 @@ import type { AttachId } from '../claude/claude-cli'
 import type { PathPlatform } from '../path-containment'
 import type { TerminalSize } from '../terminal'
 import type { Lifecycle, LifecycleEffect, LifecycleEvent } from '../terminal/terminal-lifecycle'
-import type { SessionId } from '../brands'
+import type { ConnectionId, SessionId } from '../brands'
 import { noTerminals } from '../terminal/terminal-lifecycle'
 
 export const noAccess: SessionAccess = {
@@ -19,7 +19,7 @@ export const noAccess: SessionAccess = {
 
 /** Ein Start einer neuen Session (`claude --bg`), bis sein Ergebnis da ist. */
 interface Start {
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly environment: string
   /** Die Worktrees der Umgebung, wo sie auch liegen (worktree-management/08): Auch dort kann die Session arbeiten. */
   readonly folders?: readonly string[]
@@ -44,7 +44,7 @@ export interface StartedJob {
 /** Eine neue Session, die nur ihr Fenster anhängen darf, mit der kurzen ID aus dem Start oder direktem PTY. */
 interface Reservation {
   readonly launch?: LaunchContext
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly attachId?: AttachId | undefined
   readonly direct?: true | undefined
 }
@@ -58,7 +58,7 @@ export interface Resume {
   readonly id: number
   /** Dieselbe ID wie der Schlüssel, als Marke: `Object.entries` kennt nur `string`. */
   readonly sessionId: SessionId
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly stage: 'waiting' | 'running' | 'done'
   /** Die PTYs, deren Ende es abwartet. */
   readonly ending: readonly number[]
@@ -76,7 +76,7 @@ export type AttemptPhase = 'starts' | 'resumes' | 'stop' | 'lookup' | 'check' | 
 /** Ein Anhängen, von der Anfrage bis zum Ergebnis. */
 export interface Attempt {
   readonly sessionId: SessionId
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly connection?: string
   /** Die Nummer im Lebenszyklus der Terminals: Größen bis zum Start gelten dort. */
   readonly token: number
@@ -122,7 +122,7 @@ export type AccessEvent =
   | {
       readonly type: 'start-begin'
       readonly start: number
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly environment: string
       /** Die Ordner der Worktrees der Umgebung; fehlt ohne Git. */
       readonly folders?: readonly string[]
@@ -134,7 +134,12 @@ export type AccessEvent =
       readonly start: number
       readonly session?: StartedJob
     }
-  | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: SessionId; readonly owner: number }
+  | {
+      readonly type: 'resume-begin'
+      readonly resume: number
+      readonly sessionId: SessionId
+      readonly owner: ConnectionId
+    }
   /** `keep`: Die Session bleibt dem Fenster reserviert (gelungen, Seite noch da). */
   | {
       readonly type: 'resume-done'
@@ -155,7 +160,7 @@ export type AccessEvent =
       readonly type: 'attach-begin'
       readonly attempt: number
       readonly sessionId: SessionId
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly connection?: string
       readonly environment?: string
       readonly folders?: readonly string[]
@@ -184,11 +189,11 @@ export type AccessEvent =
   | {
       readonly type: 'attach-cancel'
       readonly sessionId: SessionId
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly connection: string
     }
   /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen); `reload`: Es lädt neu, seine Shells bleiben (terminal/48). */
-  | { readonly type: 'window-gone'; readonly owner: number; readonly reload?: true }
+  | { readonly type: 'window-gone'; readonly owner: ConnectionId; readonly reload?: true }
 
 export type AccessOwnEffect =
   /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */

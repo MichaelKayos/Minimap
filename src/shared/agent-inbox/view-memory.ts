@@ -1,5 +1,6 @@
 import * as v from 'valibot'
-import { inboxIdSchema, profileIdSchema } from './model'
+import { inboxIdSchema } from './model'
+import { profileIdSchema } from '../agent-profiles/model'
 
 export const inboxTabs = ['messages', 'jobs', 'agents', 'settings'] as const
 export const inboxFilters = ['needs', 'unread', 'all', 'running', 'failed', 'later', 'halted', 'archive'] as const

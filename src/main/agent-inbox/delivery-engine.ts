@@ -7,7 +7,8 @@ import {
   type DeliveryReason,
   type DeliverySnapshot
 } from '../../shared/agent-inbox/delivery'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { AgentTurns } from '../ports/agent-provider'
 import { previousSession, type DeliveryJournal, type DeliveryRecord } from './delivery-journal'
 import { createMigration } from './migration'

@@ -52,7 +52,7 @@ export function gitWriterAuthorization(
 ): NonNullable<GitActionsRouteParts['authorize']> {
   return async (_folder, root, action, caller, page) => {
     if (!needsSessionGuard(action.kind)) return { dispose() {} }
-    const current = () => caller.current?.() !== false && !page.isDestroyed() && !page.isLoading() && !page.isCrashed()
+    const current = () => caller.current?.() !== false && !page.isClosed() && !page.isLoading() && !page.isCrashed()
     if (!current()) return 'cancelled'
     const path = gitFolder(root)
     let declined = false

@@ -6,8 +6,8 @@ import { scheduledChecks } from '@src/main/ipc/routes/native-automation'
 import { createWorkflowReader } from '@src/main/workflow/read'
 import { routeHarness } from '@tests/support/route-harness'
 import { native } from '@src/shared/contract/native'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import { routeNative } from '@src/main/ipc/routes/native'
 import { page, setup } from './native-harness'
 
@@ -35,9 +35,12 @@ it('verwehrt fremden Fenstern und anderen Projektordnern den Zugriff', async ({ 
     sessions.dispose()
   })
   const registry = {
-    environmentOf: ({ id }: Pick<Page, 'id'>) => ({ name: 'Test', path: id === 3 ? absolutePath('/other') : root })
+    environmentOf: ({ id }: Pick<Page, 'id'>) => ({
+      name: 'Test',
+      path: id === windowConnectionId(3) ? absolutePath('/other') : root
+    })
   }
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const { call } = routeHarness<Page>((router) =>
     routeNative(router, sessions, registry, scopes.scopeOf, undefined, jobs)
   )

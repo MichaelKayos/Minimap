@@ -7,7 +7,7 @@
 import type { TerminalId } from '../../shared/brands'
 import type { TerminalKind } from '../../shared/terminal'
 import type { Lifecycle } from '../../shared/terminal/terminal-lifecycle'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { PtyProcess } from '../ports/pty'
 import { targetOf, type TerminalTarget } from './terminal-control'
 import type { Runtime } from './terminal-runtime'
@@ -19,7 +19,7 @@ export interface TerminalTree {
   terminalId: TerminalId
   kind: TerminalKind
   /** Das Fenster, das das Terminal zeigt. */
-  owner: Page
+  owner: WindowConnection
   /** Nur bei einer Shell: ihr Name, sonst der Agent oder das Programm der Shell (`zsh`). */
   label?: string
   /**
@@ -31,7 +31,7 @@ export interface TerminalTree {
 
 /** Ein Terminal, das „Zeigen“ erreicht: sein Fenster und was es dort ist. */
 export interface TerminalToShow {
-  owner: Page
+  owner: WindowConnection
   target: TerminalTarget
 }
 

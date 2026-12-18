@@ -1,0 +1,8 @@
+{
+  "id": "absturz-probe",
+  "name": "Absturz-Probe",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "main": "dist/main.js",
+  "messages": { "en": {} }
+}

@@ -13,12 +13,12 @@ import { emptyStudio, type StudioSnapshot } from '../../shared/studio/model'
 import { CLICKDUMMY_FILE, CLICKDUMMY_FOLDER, CLICKDUMMY_ROOT } from '../../shared/studio/clickdummy'
 import { follow } from '../../shared/util/follow'
 import { publish } from '../page/publish'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher, WatchEvent, WatchRule } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { createAdoption } from './adopt'
 import type { StudioAssignments } from './assignments'
 import { readStudio, STUDIO_FOLDER } from './read'
@@ -64,17 +64,17 @@ class StudioOfWindow implements Disposable {
     read: () => this.read(),
     same: sameStudio,
     publish: (shown, revision) => {
-      if (!this.contents.isDestroyed()) publish(this.contents, studio.snapshot, { ...shown, revision })
+      if (!this.contents.isClosed()) publish(this.contents, studio.snapshot, { ...shown, revision })
     },
     collectMs: COLLECT_MS,
     holdMs: HOLD_MS,
     failed: (error) => this.parts.log.error('Studio melden', error)
   })
 
-  private readonly contents: Page
+  private readonly contents: Connection
   private readonly parts: StudioWatchParts
   private readonly adoption
-  constructor(contents: Page, parts: StudioWatchParts) {
+  constructor(contents: Connection, parts: StudioWatchParts) {
     this.contents = contents
     this.parts = parts
     this.adoption = createAdoption(parts)
@@ -146,11 +146,11 @@ export function createStudioWatch(parts: StudioWatchParts) {
   const windows = new WindowPart<StudioOfWindow>()
   return {
     /** Das Fenster zeigt das Studio dieser Umgebung; der Stand kommt über `studio.snapshot`. */
-    show(environment: AbsolutePath, contents: Page): void {
+    show(environment: AbsolutePath, contents: Connection): void {
       windows.of(parts.scopeOf(contents), () => new StudioOfWindow(contents, parts)).show(environment)
     },
     /** Liest für das Fenster gleich neu und wartet, bis der Stand gemeldet ist. */
-    refresh(contents: Page): Promise<void> {
+    refresh(contents: Connection): Promise<void> {
       return windows.find(parts.scopeOf(contents))?.refresh() ?? Promise.resolve()
     }
   }

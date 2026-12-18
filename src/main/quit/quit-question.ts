@@ -7,16 +7,11 @@
 import { app as appContract, type QuitChoice, type QuitQuestion } from '../../shared/contract/app'
 import { messages } from '../../shared/i18n/current'
 import { publish } from '../page/publish'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { DialogHost } from '../ports/host-dialog'
 import type { WindowRegistry } from '../ports/window-registry'
-import { windowQuestions } from '../page/window-question'
-import type { ScopeOf } from '../page/window-scope'
-
-/** Eine Oberfläche, die eine Frage zeigen und beantworten kann. */
-function ready(page: Page): boolean {
-  return !page.isDestroyed() && !page.isCrashed() && !page.isLoading()
-}
+import { readyToAsk, windowQuestions } from '../page/window-question'
+import type { ScopeOf } from '../page/connection-scope'
 
 /**
  * Wo gefragt wird: im Fenster mit dem Fokus, sonst in einem Umgebungs-Fenster
@@ -24,26 +19,32 @@ function ready(page: Page): boolean {
  * `undefined`: Kein Fenster hat eine bereite Oberfläche.
  */
 export function questionPage(
-  focused: Page | null,
-  all: Page[],
-  isEnvironment: (page: Page) => boolean
-): Page | undefined {
+  focused: WindowConnection | null,
+  all: WindowConnection[],
+  isEnvironment: (page: WindowConnection) => boolean
+): WindowConnection | undefined {
   const order = [focused, ...all.filter(isEnvironment), ...all]
-  return order.find((page): page is Page => !!page && ready(page))
+  return order.find((page): page is WindowConnection => !!page && readyToAsk(page))
 }
 
 /**
  * Die Texte der Rückfrage beim Beenden. Ohne Shells genau wie vor terminal/44.
  * Mit laufender Session hängt der Titel die Shells an; ohne Session nennt er
  * nur sie, und es gibt nur „Minimap beenden“ und „Abbrechen“ (Entscheidung 20: kein Erklärsatz).
+ * `work`: je Erweiterung mit laufender Arbeit ihr Satz, was endet (erweiterungen/08, Inbox: ihre Turns).
  */
-export function questionText(count: number, shells = 0, turns = 0, native = 0): Omit<QuitQuestion, 'requestId'> {
+export function questionText(
+  count: number,
+  shells = 0,
+  work: readonly string[] = [],
+  native = 0
+): Omit<QuitQuestion, 'requestId'> {
   const text = messages().dialogs.quit
   const shellText = messages().dialogs.shells
   if (native) {
     const base =
-      count || shells || turns
-        ? questionText(count, shells, turns)
+      count || shells || work.length
+        ? questionText(count, shells, work)
         : { message: shellText.quitButton + '?', keep: shellText.quitButton, cancel: text.cancel }
     return {
       ...base,
@@ -53,8 +54,8 @@ export function questionText(count: number, shells = 0, turns = 0, native = 0): 
     }
   }
   if (!count) {
-    const message = turns
-      ? [shells ? shellText.closing(shells) : '', text.inboxQuit(turns)].filter(Boolean).join(' ')
+    const message = work.length
+      ? [shells ? shellText.closing(shells) : '', ...work, shellText.quitButton + '?'].filter(Boolean).join(' ')
       : shellText.quit(shells)
     return { message, keep: shellText.quitButton, cancel: text.cancel, focusCancel: true }
   }
@@ -65,7 +66,7 @@ export function questionText(count: number, shells = 0, turns = 0, native = 0): 
     stop: text.stopAll(count),
     cancel: text.cancel
   }
-  const closing = [shells ? shellText.closing(shells) : '', turns ? text.inboxClosing(turns) : ''].filter(Boolean)
+  const closing = [shells ? shellText.closing(shells) : '', ...work].filter(Boolean)
   return closing.length
     ? { ...question, message: [question.message, ...closing].join(' '), focusCancel: true }
     : question
@@ -88,13 +89,27 @@ export function closeWindowText(shells: number, native = 0): Omit<QuitQuestion, 
 }
 
 /**
+ * Die Texte der Rückfrage vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08): wie beim
+ * Beenden ohne Session, nur endet die Erweiterung statt der App.
+ */
+function switchOffText(name: string, work: readonly string[]): Omit<QuitQuestion, 'requestId'> {
+  const button = messages().dialogs.switchOff(name)
+  return {
+    message: [...work, button + '?'].join(' '),
+    keep: button,
+    cancel: messages().dialogs.quit.cancel,
+    focusCancel: true
+  }
+}
+
+/**
  * Die Meldung des Systems, wenn kein Fenster fragen kann. Die Knöpfe gelten nach
  * ihrer Wahl, nicht nach ihrer Stelle: Ohne `stop` ist der zweite „Abbrechen“.
  */
 async function askNatively(
   question: Omit<QuitQuestion, 'requestId'>,
   dialog: Pick<DialogHost, 'message'>,
-  parent: Page | null = null
+  parent: WindowConnection | null = null
 ): Promise<QuitChoice> {
   const choices: QuitChoice[] = question.stop === undefined ? ['keep', 'cancel'] : ['keep', 'stop', 'cancel']
   const labels: Record<QuitChoice, string> = { keep: question.keep, stop: question.stop ?? '', cancel: question.cancel }
@@ -126,13 +141,13 @@ export function createQuitQuestion() {
     count: number,
     { dialog, windows, scopeOf }: QuitQuestionHost,
     shells = 0,
-    turns = 0,
+    work: readonly string[] = [],
     native = 0
   ): Promise<QuitChoice> {
-    const question = questionText(count, shells, turns, native)
+    const question = questionText(count, shells, work, native)
     const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
     if (!page) return askNatively(question, dialog)
-    windows.focusPage(page.id)
+    windows.focusPage(page.pageId)
     return questions.ask(
       page,
       scopeOf,
@@ -142,27 +157,20 @@ export function createQuitQuestion() {
     )
   }
 
+  /** Wer in einem Fenster fragt: die Hülle des Systems, die Bereiche und das Holen nach vorn. */
+  type WindowHost = Pick<QuitQuestionHost, 'dialog' | 'scopeOf'> & { windows: Pick<WindowRegistry, 'focusPage'> }
+
   /**
-   * Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft
-   * (terminal/44), in seiner eigenen Oberfläche; es kommt dafür nach vorn. Ist
-   * sie nicht bereit oder antwortet nicht, fragt das System. Schließt das Fenster
-   * oder lädt es neu, solange die Frage offen ist, bleibt es: `true` nur nach „Schließen“.
+   * Fragt in der Oberfläche von `page`; es kommt dafür nach vorn. Ist sie nicht bereit oder antwortet nicht, fragt
+   * das System. Schließt das Fenster oder lädt es neu, solange die Frage offen ist: `false`. `true` nur nach `keep`.
    */
-  async function askCloseWindow(
-    page: Page,
-    shells: number,
-    {
-      dialog,
-      windows,
-      scopeOf
-    }: Pick<QuitQuestionHost, 'dialog' | 'scopeOf'> & {
-      windows: Pick<WindowRegistry, 'focusPage'>
-    },
-    native = 0
+  async function askInWindow(
+    page: WindowConnection,
+    question: Omit<QuitQuestion, 'requestId'>,
+    { dialog, windows, scopeOf }: WindowHost
   ): Promise<boolean> {
-    const question = closeWindowText(shells, native)
-    if (!ready(page)) return (await askNatively(question, dialog, page.isDestroyed() ? null : page)) === 'keep'
-    windows.focusPage(page.id)
+    if (!readyToAsk(page)) return (await askNatively(question, dialog, page.isClosed() ? null : page)) === 'keep'
+    windows.focusPage(page.pageId)
     const choice = await questions.ask(
       page,
       scopeOf,
@@ -172,9 +180,24 @@ export function createQuitQuestion() {
     return choice === 'keep'
   }
 
+  /**
+   * Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft
+   * (terminal/44), in seiner eigenen Oberfläche. Bleibt offen, außer nach „Schließen“.
+   */
+  const askCloseWindow = (page: WindowConnection, shells: number, host: WindowHost, native = 0): Promise<boolean> =>
+    askInWindow(page, closeWindowText(shells, native), host)
+
+  /**
+   * Vor dem Abschalten der Erweiterung `name` mit laufender Arbeit (`work`, je Satz aus ihrem Katalog), im
+   * schaltenden Fenster (erweiterungen/08). `true`: Sie darf aus, ihre Arbeit endet.
+   */
+  const askSwitchOff = (page: WindowConnection, name: string, work: readonly string[], host: WindowHost) =>
+    askInWindow(page, switchOffText(name, work), host)
+
   return {
     askQuit,
     askCloseWindow,
+    askSwitchOff,
     /** Nur das Fenster, das gefragt wurde, darf antworten. */
     quitAnswerReceived: questions.answer
   }

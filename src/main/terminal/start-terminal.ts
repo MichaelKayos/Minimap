@@ -13,7 +13,7 @@ import { messages } from '../../shared/i18n/current'
 import type { Failure } from '../../shared/failure'
 import { exitCodeOfPty, type StartScreen } from '../../shared/terminal'
 import { startFilter, steadyCursor } from '../../shared/terminal/terminal-output'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { ShellResult } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -38,7 +38,7 @@ export function runInStartTerminal(
   args: readonly string[],
   cwd: string,
   { size, connection }: StartScreen,
-  owner: Page,
+  owner: WindowConnection,
   requestId: number,
   ptyPort: PtyPort,
   log: Pick<Logger, 'info'>,
@@ -46,7 +46,7 @@ export function runInStartTerminal(
   stop?: AbortSignal,
   env?: Readonly<Record<string, string>>
 ): Promise<ShellResult & { failure?: Failure }> {
-  if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
+  if (owner.isClosed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
   return new Promise((resolve) => {
     let done = false
     let collected = ''

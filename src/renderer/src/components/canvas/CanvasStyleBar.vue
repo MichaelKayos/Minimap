@@ -22,7 +22,7 @@ const emit = defineEmits<{
 }>()
 
 const t = useMessages()
-const texts = computed(() => t.value.files.canvas.edit)
+const texts = computed(() => t.value.canvas.edit)
 
 const nodeColor = computed(() => nodeBarState(props.nodes).color)
 const edgeColor = computed(() => edgeBarState(props.edges).color)

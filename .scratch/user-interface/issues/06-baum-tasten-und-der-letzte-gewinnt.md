@@ -18,7 +18,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 - `SessionTree.vue:238-306` nach dem Muster von `explorer-keys.ts` in ein reines Modul; `TYPE_AHEAD_MS` steht doppelt (`SessionTree.vue:237`, `explorer-navigation.ts:8`). Dazu die Platzierung des Tipps (`:381-450`).
 - `latest()` als Helfer: gibt je Aufruf eine Prüfung „bin ich noch der Letzte?“. Ersetzt `ReadingView.vue:161`, `SetupDialog.vue:65`, `WorkflowConfigDialog.vue:128`, `StartPage.vue:60`, `stores/terminals.ts:808`.
 - `TerminalPane.vue:325-397` (`attach`, fallow kritisch): die Abfolge in ein reines Modul neben `attach-queue.ts`.
-- Überschneidung mit `testing/76`, `testing/77` und `testing/80` (CRAP-Tests): dort abhaken, was hier entsteht.
+- Überschneidung mit `testarchitektur/32`, `testarchitektur/33` und `testarchitektur/36` (CRAP-Tests): dort abhaken, was hier entsteht.
 
 ## Abnahmekriterien
 

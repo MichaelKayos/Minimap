@@ -12,12 +12,13 @@ import type { MessageEntry, OutputOf, RequestEntry } from '../../src/shared/cont
 import { Failed, remoteFailure } from '../../src/shared/failure'
 import { createRouter, type Router } from '../../src/main/ipc/router'
 import type { RouterIpc } from '../../src/main/ports/app-shell'
+import type { Connection, WindowConnection } from '../../src/main/ports/connection'
 
 type AnyRequest = RequestEntry<v.GenericSchema, unknown>
 type AnyMessage = MessageEntry<v.GenericSchema>
 type Listener<Sender> = (event: { sender: Sender }, ...args: unknown[]) => unknown
 
-export interface RouteHarness<Sender> {
+export interface RouteHarness<Sender extends Connection> {
   /** Eine Anfrage aus dem Fenster `sender`. Ohne Handler wirft es. */
   call<E extends AnyRequest>(entry: E, input: v.InferInput<E['input']>, sender: Sender): Promise<OutputOf<E>>
   /** Eine Nachricht aus dem Fenster `sender`. Ein Handler, der wirft, landet in `log` und `messageFailed`. */
@@ -30,8 +31,11 @@ export interface RouteHarness<Sender> {
   readonly messageFailed: ReturnType<typeof vi.fn<(sender: Sender, error: unknown) => void>>
 }
 
-/** Meldet mit `register` Routen am echten Router an. Jeder Absender gilt als Fenster der App. */
-export function routeHarness<Sender = unknown>(
+/**
+ * Meldet mit `register` Routen am echten Router an. Jeder Absender gilt als
+ * Fenster der App; ohne Angabe ist er die Verbindung eines Fensters (architecture/112).
+ */
+export function routeHarness<Sender extends Connection = WindowConnection>(
   register: (router: Router<{ sender: Sender }>) => void
 ): RouteHarness<Sender> {
   const handlers = new Map<string, Listener<Sender>>()

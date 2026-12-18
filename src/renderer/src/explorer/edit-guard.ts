@@ -22,12 +22,12 @@ export interface EditGuard {
   discardDraft?: () => void
   /** Nur die zur Rückfrage gehörende Sicherung darf beim Fensterschluss weg. */
   draftRevision?: () => Promise<string | undefined>
-  /** Die Änderungen, falls es welche gibt, so wie eine neue Ansicht der Datei sie übernimmt. */
+  /** Die Änderungen, falls es welche gibt: Entwurf und der Stand, auf dem er beruht. */
   snapshot(): HeldDraft | undefined
 }
 
-/** Die Änderungen einer Ansicht, die ohne Rückfrage weichen musste, bis die Datei wieder aufgeht. */
-export interface HeldDraft {
+/** Die ungespeicherten Änderungen einer Ansicht. */
+interface HeldDraft {
   draft: string
   base: { text: string | undefined; hash: string | null }
 }

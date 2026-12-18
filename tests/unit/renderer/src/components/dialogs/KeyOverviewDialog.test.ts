@@ -4,6 +4,7 @@ import type { Language } from '@src/shared/i18n'
 import type { WindowKind } from '@src/shared/key-catalog'
 import { mountWithApp } from '@tests/unit/mount'
 import KeyOverviewDialog from '@src/renderer/src/components/dialogs/KeyOverviewDialog.vue'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 
 interface Options {
   windowKind?: WindowKind
@@ -46,6 +47,18 @@ async function type(mounted: Mounted, text: string): Promise<void> {
 }
 
 describe('KeyOverviewDialog (hotkeys-anzeigen/03)', () => {
+  it('ohne die Befehle abgeschalteter Erweiterungen; eingeschaltet erscheinen sie wieder (erweiterungen/07)', async () => {
+    const mounted = mountOverview()
+    const monitor = (): string | undefined => mounted.rows().find((row) => row.startsWith('Systemmonitor'))
+    expect(monitor()).toBeDefined()
+    useSettingsStore(mounted.pinia).set('disabledPlugins', ['system-monitor'])
+    await mounted.wrapper.vm.$nextTick()
+    expect(monitor()).toBeUndefined()
+    useSettingsStore(mounted.pinia).set('disabledPlugins', [])
+    await mounted.wrapper.vm.$nextTick()
+    expect(monitor()).toBeDefined()
+  })
+
   it('öffnet modal mit Titel, Filter mit Fokus und Schließen; benannt über den Titel', () => {
     const mounted = mountOverview()
     const dialog = mounted.wrapper.get('dialog')

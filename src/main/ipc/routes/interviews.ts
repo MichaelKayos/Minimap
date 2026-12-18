@@ -1,11 +1,11 @@
 import type { AbsolutePath } from '../../../shared/brands'
 import { interviews } from '../../../shared/contract/interviews'
 import { messages } from '../../../shared/i18n/current'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { AgentProvider } from '../../ports/agent-provider'
 import type { AppData } from '../../ports/app-data'
 import type { DialogHost } from '../../ports/host-dialog'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { interviewStore, interviewTurn } from '../../studio'
 import type { Terminals } from '../../terminal'
@@ -32,7 +32,7 @@ function jobs() {
 }
 interface Turn {
   path: AbsolutePath
-  page: Page
+  page: WindowConnection
   id: string
   revision: number
   critique: boolean
@@ -75,7 +75,7 @@ async function ask(parts: Parts, data: AppData, turn: Turn) {
 
 export function routeInterviews(router: AppRouter, parts: Parts, data: AppData) {
   const windows = new WindowPart<ReturnType<typeof jobs>>()
-  function match(page: Page, environment: string) {
+  function match(page: WindowConnection, environment: string) {
     const path = parts.registry.environmentOf(page)?.path
     return path === environment ? path : undefined
   }

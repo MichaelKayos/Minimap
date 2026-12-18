@@ -36,7 +36,7 @@ async function page(values: Partial<SettingValues> = {}, language: 'de' | 'en' =
 const controls = (wrapper: Awaited<ReturnType<typeof page>>['wrapper']) => wrapper.findAll('select, input, button')
 
 describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
-  it('zeigt Allgemein, Dokumente, Anbieter und Dieser Ordner in dieser Reihenfolge, je Abschnitt mit h2 und fester ID', async () => {
+  it('zeigt Allgemein, Dokumente, Anbieter, Dieser Ordner und Erweiterungen in dieser Reihenfolge, je Abschnitt mit h2 und fester ID', async () => {
     const { wrapper } = await page()
     expect(wrapper.get('h1').text()).toBe('Einstellungen')
     const sections = wrapper.findAll('section.settings-group')
@@ -44,13 +44,16 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
       'settings-general',
       'settings-documents',
       'settings-providers',
-      'settings-folder'
+      'settings-folder',
+      // Am Ende (erweiterungen/07, Abnahme 06).
+      'settings-extensions'
     ])
     expect(sections.map((section) => section.get('h2').text())).toEqual([
       'Allgemein',
       'Dokumente',
       'Anbieter',
-      'Dieser Ordner'
+      'Dieser Ordner',
+      'Erweiterungen'
     ])
     expect(sections[1]!.findAll('h3').map((heading) => heading.text())).toEqual([
       'Lesedarstellung',
@@ -80,7 +83,14 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
         'theme',
         'width',
         // Die Bereiche in der Leiste (app-rahmen/77).
-        ...RIBBON_AREAS.map((area) => `ribbon-${area}`)
+        ...RIBBON_AREAS.map((area) => `ribbon-${area}`),
+        // Die Schalter der Kern-Erweiterungen (erweiterungen/07, Inbox, Canvas und Worktrees seit 08).
+        'extension-system-monitor',
+        'extension-inbox',
+        'extension-canvas',
+        'extension-worktrees',
+        // Der Schalter des Entwicklermodus (erweiterungen/13).
+        'extensions-developer'
       ].sort()
     )
     const text = wrapper.text()
@@ -94,7 +104,8 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
       'General',
       'Documents',
       'Providers',
-      'This folder'
+      'This folder',
+      'Extensions'
     ])
   })
 
@@ -105,7 +116,13 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
     for (const control of controls(wrapper).filter((control) => !control.element.closest('#settings-providers')))
       expect(control.attributes('disabled')).toBeUndefined()
     for (const button of wrapper.findAll('button')) expect(['button', 'submit']).toContain(button.attributes('type'))
-    expect(wrapper.findAll('h2').map((heading) => heading.attributes('tabindex'))).toEqual(['-1', '-1', '-1', '-1'])
+    expect(wrapper.findAll('h2').map((heading) => heading.attributes('tabindex'))).toEqual([
+      '-1',
+      '-1',
+      '-1',
+      '-1',
+      '-1'
+    ])
   })
 })
 

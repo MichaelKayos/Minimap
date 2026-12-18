@@ -3,7 +3,7 @@
  * `.scratch/app-rahmen/specs/seitenleiste.md`, Entscheidungen 3, 5, 10 und 13;
  * Clickdummy Variante D, `placeCount` und `ribbonBadge`). Eine Zählregel für beide,
  * damit die Summe immer stimmt: „braucht dich“ in Amber zählt nur, was du
- * beantwortest, Sessions und Inbox. Die Titelzeile zeigt die Summe genau dieser
+ * beantwortest, Sessions und Bereiche der Erweiterungen (die Inbox). Die Titelzeile zeigt die Summe genau dieser
  * Zähler als Wort. Die Filter der Seitenleiste wirken nicht darauf; die Quellen
  * kommen ungefiltert.
  */
@@ -13,13 +13,20 @@ import { m } from '../composables/use-i18n'
 
 type CountedSession = Pick<Session, 'id' | 'archived' | 'status'>
 
+/**
+ * Der Zähler eines Ribbon-Bereichs einer Erweiterung (`ribbonCount` im Renderer-Teil, erweiterungen/18): was dich
+ * braucht (Amber, Zahl auf dem Symbol und in der Summe der Titelzeile), sonst ein Wort aus ihrem Katalog, sonst eine
+ * bloße Zahl (`count`, nicht vorgelesen; die Worktrees, erweiterungen/08).
+ */
+export interface PluginAreaCount {
+  needs?: number
+  word?: string
+  count?: number
+}
+
 /** Was die Zähler lesen, ungefiltert; `undefined`, solange die Sessions nicht geladen sind. */
 export interface CountSources {
   sessions: readonly CountedSession[] | undefined
-  /** Einträge der Inbox, die dich brauchen. */
-  inboxNeeds: number
-  /** Gespräche der Inbox mit Ungelesenem. */
-  inboxUnread: number
   /** Features im Feature Backlog. */
   features: number
   featureNeeds?: number
@@ -28,10 +35,11 @@ export interface CountSources {
   runs: number
   /** Felder der Anordnung. */
   panes: number
-  worktrees: number
   prototypes: number
   /** Offene Rückmeldungen über alle Prototypen. */
   openNotes: number
+  /** Je Ribbon-Bereich einer Erweiterung sein Zähler (erweiterungen/18). */
+  plugins?: Readonly<Record<string, PluginAreaCount>>
 }
 
 /** Der Zähler eines Bereichs: Text unter dem Namen, Statusfarbe nur mit Wort. */
@@ -53,9 +61,13 @@ function sessionsWith(sessions: readonly CountedSession[] | undefined, status: S
 export const sessionsNeedingYou = (sessions: readonly CountedSession[] | undefined): number =>
   sessionsWith(sessions, 'needs-you')
 
-/** Die Summe in der Titelzeile: Sessions und Inbox, die dich brauchen. */
-export const attentionTotal = (sources: Pick<CountSources, 'sessions' | 'inboxNeeds'>): number =>
-  sessionsNeedingYou(sources.sessions) + sources.inboxNeeds
+/** Was die Bereiche der Erweiterungen brauchen, je Bereich. */
+const pluginNeeds = (sources: Pick<CountSources, 'plugins'>): [string, number][] =>
+  Object.entries(sources.plugins ?? {}).flatMap(([area, { needs }]) => (needs ? [[area, needs]] : []))
+
+/** Die Summe in der Titelzeile: Sessions und Bereiche der Erweiterungen (die Inbox), die dich brauchen. */
+export const attentionTotal = (sources: Pick<CountSources, 'sessions' | 'plugins'>): number =>
+  pluginNeeds(sources).reduce((sum, [, needs]) => sum + needs, sessionsNeedingYou(sources.sessions))
 
 const needsYou = (n: number): AreaCount => ({ text: m().workflow.needsYou.count(n), tone: 'needs-you', spoken: true })
 const running = (n: number): AreaCount => ({ text: m().workflow.needsYou.running(n), tone: 'running', spoken: true })
@@ -73,9 +85,10 @@ function workspaceCount(sources: CountSources): AreaCount | undefined {
   return active ? running(active) : plain(sources.panes)
 }
 
-function inboxCount({ inboxNeeds, inboxUnread }: CountSources): AreaCount | undefined {
-  if (inboxNeeds) return needsYou(inboxNeeds)
-  return inboxUnread ? word(m().inbox.unread(inboxUnread)) : undefined
+/** Der Zähler eines Bereichs einer Erweiterung: was dich braucht vor ihrem Wort. */
+function pluginCount({ needs, word: text, count }: PluginAreaCount): AreaCount | undefined {
+  if (needs) return needsYou(needs)
+  return text ? word(text) : plain(count)
 }
 
 /** Die betroffenen Sessions zählen bereits in der Titelsumme. Kein zweites Badge. */
@@ -88,26 +101,23 @@ function featureCount({ featureNeeds, pendingReviews, features }: CountSources):
 /** Der Zähler je Bereich; ohne Eintrag steht nichts unter dem Namen. Dateien haben keinen. */
 export function areaCounts(sources: CountSources): AreaCounts {
   return {
+    ...Object.fromEntries(Object.entries(sources.plugins ?? {}).map(([area, count]) => [area, pluginCount(count)])),
     workspace: workspaceCount(sources),
     features: featureCount(sources),
-    inbox: inboxCount(sources),
     workflows: sources.runs ? running(sources.runs) : undefined,
-    worktrees: plain(sources.worktrees),
     studio: sources.openNotes ? word(m().studio.openNotes(sources.openNotes)) : plain(sources.prototypes)
   }
 }
 
 /**
- * Die Zahl auf dem Symbol: nur Sessions (auf Workspace) und Inbox, nur was dich braucht, 0 zeigt nichts.
- * Zusammen genau die Summe der Titelzeile (`attentionTotal`).
+ * Die Zahl auf dem Symbol: nur Sessions (auf Workspace) und Bereiche der Erweiterungen, nur was dich
+ * braucht, 0 zeigt nichts. Zusammen genau die Summe der Titelzeile (`attentionTotal`).
  */
-export function ribbonBadges(
-  sources: Pick<CountSources, 'sessions' | 'inboxNeeds'>
-): Partial<Record<RibbonArea, number>> {
+export function ribbonBadges(sources: Pick<CountSources, 'sessions' | 'plugins'>): Partial<Record<RibbonArea, number>> {
   const sessions = sessionsNeedingYou(sources.sessions)
   return {
-    ...(sessions ? { workspace: sessions } : {}),
-    ...(sources.inboxNeeds ? { inbox: sources.inboxNeeds } : {})
+    ...Object.fromEntries(pluginNeeds(sources)),
+    ...(sessions ? { workspace: sessions } : {})
   }
 }
 

@@ -46,7 +46,7 @@ export function useRibbonAreas(context: AreaContext) {
    */
   async function show(area: RibbonArea, { overview, focus, section, reveal = focus }: AreaStep): Promise<boolean> {
     const shown =
-      overview && area !== 'explorer' && area !== 'worktrees'
+      overview && area !== 'explorer'
         ? await actions.overview(area)
         : // Ohne Übersicht, die sie ablöst, verlässt der Bereich die Seite Einstellungen (Entscheidung 28).
           await actions.leaveSettings()

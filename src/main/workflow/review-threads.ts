@@ -7,7 +7,7 @@ import {
 import type { NewChatInput, SendChatMessage, ChatWriteResult } from '../../shared/agent-inbox/chat-writes'
 import { reviewLinks, type InboxCoordinator } from '../agent-inbox'
 import type { AppData } from '../ports/app-data'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { WindowRegistry } from '../ports/window-registry'
 import { createSerially } from './board'
 import { createReviewNotes } from './review-notes'
@@ -16,12 +16,12 @@ type Registry = Pick<WindowRegistry, 'environmentOf'>
 type Coordinator = Pick<InboxCoordinator, 'reviewRoot'>
 const unavailable = { reason: 'unavailable' } as const
 
-export async function reviewBinding(sender: Page, registry: Registry, coordinator: Coordinator) {
+export async function reviewBinding(sender: Connection, registry: Registry, coordinator: Coordinator) {
   const context = registry.environmentOf(sender)?.path
   if (!context) return
   try {
     const resolved = await coordinator.reviewRoot(context)
-    if (sender.isDestroyed() || registry.environmentOf(sender)?.path !== context) return
+    if (sender.isClosed() || registry.environmentOf(sender)?.path !== context) return
     if ('value' in resolved) return resolved.value
   } catch {
     // Ein nicht auflösbarer Verweis darf nie zu einer anderen Umgebung führen.
@@ -44,13 +44,13 @@ export function createReviewThreads(
   registry: Registry,
   data?: AppData,
   coordinator?: Coordinator,
-  post?: (input: NewChatInput | SendChatMessage, sender: Page) => Promise<ChatWriteResult>
+  post?: (input: NewChatInput | SendChatMessage, sender: Connection) => Promise<ChatWriteResult>
 ) {
   const notes = data && createReviewNotes(data)
   /** Eine Warteschlange je Zusammenbau: Senden und Verwerfen desselben Tickets laufen nacheinander. */
   const serially = createSerially()
   return {
-    async askReview(question: ReviewQuestion, sender: Page) {
+    async askReview(question: ReviewQuestion, sender: Connection) {
       const binding = coordinator && (await reviewBinding(sender, registry, coordinator))
       if (!binding || !notes || !data || !post) return unavailable
       const state = notes.read(binding.root, question.path)
@@ -59,12 +59,12 @@ export function createReviewThreads(
         post(input, sender)
       )
     },
-    async discardReview({ path, requestId }: { path: string; requestId: string }, sender: Page) {
+    async discardReview({ path, requestId }: { path: string; requestId: string }, sender: Connection) {
       const binding = coordinator && (await reviewBinding(sender, registry, coordinator))
       if (!binding || !data) return unavailable
       return reviewLinks(data, binding.id, serially).discard(path, requestId)
     },
-    async reviewThreads(_input: unknown, sender: Page) {
+    async reviewThreads(_input: unknown, sender: Connection) {
       const binding = coordinator && (await reviewBinding(sender, registry, coordinator))
       if (!binding || !notes) return unavailable
       const result = notes.journals(binding.root)
@@ -79,7 +79,7 @@ export function createReviewThreads(
       )
       return { threads }
     },
-    async reviewThread({ path, reference }: ReviewThreadQuery, sender: Page) {
+    async reviewThread({ path, reference }: ReviewThreadQuery, sender: Connection) {
       const binding = coordinator && (await reviewBinding(sender, registry, coordinator))
       if (!binding || !notes) return unavailable
       if (reference && (reference.environment !== binding.id || reference.ticket !== path)) return unavailable

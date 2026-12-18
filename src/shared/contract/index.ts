@@ -4,7 +4,6 @@ import type { Language } from '../i18n'
 import { app } from './app'
 import { browser } from './browser'
 import { autopilot } from './autopilot'
-import { canvas } from './canvas'
 import { workflowAssistant } from './workflow-assistant'
 import { interviews } from './interviews'
 import { ideation } from './ideation'
@@ -12,17 +11,19 @@ import { personas } from './personas'
 import { researchPool } from './research-pool'
 import { clipboard } from './clipboard'
 import { entriesOf, type ApiOf } from './define'
+import { corePlugins } from '../plugins'
+import { contractOf, withPlugins } from '../plugins/registry'
 import { environments } from './environments'
+import { coreEvents } from './events'
+import { events, type EventsApi } from './events/subscribe'
 import { explorer } from './explorer'
+import { extensionApi } from './extension-api'
+import { extensionDevelopment } from './extension-development'
+import { extensionEvents } from './extension-events'
+import { extensionHost } from './extension-host'
 import { git } from './git'
 import { gitActions } from './git-actions'
 import { gitBar } from './git-bar'
-import { inbox } from './inbox'
-import { inboxExchange } from './inbox-exchange'
-import { inboxArtifacts } from './inbox-artifacts'
-import { inboxJobs } from './inbox-jobs'
-import { inboxAccess } from './inbox-access'
-import { monitor } from './monitor'
 import { newSession } from './new-session'
 import { native } from './native'
 import { extensions } from './extensions'
@@ -39,13 +40,20 @@ import { studioNotes } from './studio-notes'
 import { studioHandoffs } from './studio-handoffs'
 import { studioCheck } from './studio-check'
 import { terminal } from './terminal'
+import { userExtensions } from './user-extensions'
 import { workflow } from './workflow'
 import { workflowRuns } from './workflow-runs'
 import { workflows } from './workflows'
 
-export const contract = {
+const coreContract = {
   browser,
+  events,
   extensions,
+  extensionApi,
+  extensionEvents,
+  extensionHost,
+  userExtensions,
+  extensionDevelopment,
   app,
   environments,
   sessions,
@@ -56,7 +64,6 @@ export const contract = {
   shell,
   explorer,
   preview,
-  canvas,
   search,
   workflowAssistant,
   interviews,
@@ -70,11 +77,6 @@ export const contract = {
   workflow,
   workflows,
   workflowRuns,
-  inbox,
-  inboxAccess,
-  inboxArtifacts,
-  inboxExchange,
-  inboxJobs,
   setup,
   settings,
   studio,
@@ -82,15 +84,22 @@ export const contract = {
   studioHandoffs,
   studioCheck,
   autopilot,
-  recent,
-  monitor
+  recent
 }
 
-/** Jeder Eintrag des Vertrags, flach. */
-export const contractEntries = entriesOf(contract)
+/** Der Vertrag: der Kern und die Bereiche der Kern-Erweiterungen (erweiterungen/03); ein Name beider scheitert beim Übersetzen. */
+export const contract = withPlugins(coreContract, contractOf(corePlugins))
 
-/** Je Bereich des Vertrags seine API. */
-export type ContractApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> }
+/** Jeder Eintrag des Vertrags, flach, mit den Ereignissen des Katalogs (`./events`, erweiterungen/14). */
+export const contractEntries = [...entriesOf(contract), ...coreEvents]
+
+/**
+ * Je Bereich des Vertrags seine API. `events` ist keine Liste von `on…`: Die
+ * Ereignisse des Katalogs abonniert ein Client mit `events.on(name, handler)`.
+ */
+export type ContractApi = { readonly [K in Exclude<keyof typeof contract, 'events'>]: ApiOf<(typeof contract)[K]> } & {
+  readonly events: EventsApi
+}
 
 /**
  * Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet: je

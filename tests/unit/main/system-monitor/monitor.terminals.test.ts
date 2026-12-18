@@ -4,8 +4,8 @@
  * Tray, und schickt ihm, welches Feld es öffnen soll. Nichts beendet einen Prozess.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { SystemProcess } from '@src/main/ports/system-processes'
 import { createSystemMonitor } from '@src/main/system-monitor'
 import type { TerminalToShow, TerminalTree } from '@src/main/terminal'
@@ -14,12 +14,12 @@ import { monitor } from '@src/shared/contract/monitor'
 import { shell } from '@src/shared/contract/shell'
 import { terminal } from '@src/shared/contract/terminal'
 import { PROCESS_COMMAND_MAX } from '@src/shared/system-monitor/snapshot'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeProcessMetrics } from '@tests/fakes/process-metrics'
 import { sid } from '@tests/fakes/session-id'
 import { tid } from '@tests/fakes/terminal-id'
 
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 beforeEach(() => vi.useFakeTimers())
@@ -95,7 +95,7 @@ describe('Systemmonitor: Terminals (systemmonitor/02)', () => {
       target: { kind: 'session', sessionId: sid('s1') }
     })
     expect(systemMonitor.show(tid(4))).toBe(true)
-    expect(registry.focusPage).toHaveBeenCalledWith(repo.id)
+    expect(registry.focusPage).toHaveBeenCalledWith(repo.pageId)
     expect(repo.send).toHaveBeenCalledWith(terminal.show.channel, sid('s1'))
   })
 
@@ -105,7 +105,7 @@ describe('Systemmonitor: Terminals (systemmonitor/02)', () => {
     expect(repo.send).toHaveBeenCalledWith(shell.show.channel, 'a')
     const startCase = setUp([], { owner: start, target: { kind: 'start', requestId: 3 } })
     expect(startCase.systemMonitor.show(tid(6))).toBe(true)
-    expect(startCase.registry.focusPage).toHaveBeenCalledWith(start.id)
+    expect(startCase.registry.focusPage).toHaveBeenCalledWith(start.pageId)
     expect(start.send).not.toHaveBeenCalled()
   })
 

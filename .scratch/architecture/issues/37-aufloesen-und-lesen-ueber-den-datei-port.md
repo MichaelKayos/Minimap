@@ -31,7 +31,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D5. Plan: [T
 
 ## Risiken
 
-- Überschneidung mit `testing/87` und `testing/89` (Tests für Explorer und Workflow).
+- Überschneidung mit `testarchitektur/41` und `testing/89` (Tests für Explorer und Workflow).
 - Nur das letzte Pfadglied wird mit `O_NOFOLLOW` geöffnet; ein nach der Prüfung ausgetauschter Elternordner bleibt eine bekannte Grenze und wird hier nicht behoben.
 
 ## Abnahmekriterien

@@ -1,4 +1,5 @@
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { DeliveryRecord } from './delivery-journal'
 
 type Chat = InboxSnapshot['threads'][number]

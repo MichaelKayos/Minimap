@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RECONNECT_WITHIN_MS } from '@src/shared/terminal/terminal-lifecycle'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { sid } from '@tests/fakes/session-id'
 import { ENVIRONMENT, world } from './terminal-route-harness'
+import { fakePage as windowPage } from '@tests/fakes/connection'
 
 function fakePage(id: number): Page & { send: ReturnType<typeof vi.fn> } {
-  return { id, isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
+  return { ...windowPage(id), isClosed: () => false, send: vi.fn() } as unknown as Page & {
+    send: ReturnType<typeof vi.fn>
+  }
 }
 
 describe('Route terminal.attach für direkte PTY-Sessions (gemini-integration/04)', () => {

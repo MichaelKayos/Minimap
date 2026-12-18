@@ -1,8 +1,9 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
 import { type Terminals } from '@src/main/terminal/terminals'
 import { type Current, type Scopes, disposeTerminals, log, platform, terminalsFor, window } from './terminals.testutil'
+import { fakePage } from '@tests/fakes/connection'
 
 let current: Current
 let terminals: Terminals
@@ -17,7 +18,7 @@ afterEach(() => disposeTerminals(scopes))
 
 describe('Was einen Worktree beim Aufräumen hält (worktree-management/18, 22)', () => {
   it('hold: der Ordner des neuen Worktrees zählt, sobald Git ihn nennt, bis der Start endet (worktree-management/18)', () => {
-    const starter = { id: window().id, isDestroyed: () => false } as unknown as Page
+    const starter = { ...fakePage(window().pageId), isClosed: () => false } as unknown as Page
     const done = terminals.beginStart(starter, '/repo', 'posix', ['/ssd/worktrees'])
     expect(terminals.isStartingIn('/repo.worktrees/neu')).toBe(false)
     done.hold('/repo.worktrees/neu')

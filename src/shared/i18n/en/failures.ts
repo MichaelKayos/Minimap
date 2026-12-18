@@ -172,6 +172,9 @@ export const failures: FailuresMessages = {
     tooManyArguments: 'more than one argument',
     expected: (path, expected) => `${path ?? 'input'}: expected ${expected}`,
     unknownSender: (channel) => `Unknown sender for ${channel}.`,
+    refusedClient: (channel, kind) => `${channel} is not available to a ${kind} connection.`,
+    unknownChannel: (channel) => `No handler for ${channel}.`,
+    connectionClosed: 'The connection to the core is closed.',
     messageFailed: 'That did not work. The log has details.'
   }
 }

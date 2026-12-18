@@ -45,8 +45,13 @@ const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.te
 // Tests mit vielen echten Dateizugriffen und Prozessstarts: eigenes Projekt `node-io` mit längeren Fristen, überall
 // (infrastructure/24; vorher nur in der CI, lokal liefen sie unter Last in die 5 s). Auf Windows-Runnern konkurrierten sie um
 // Dateizugriffe und Prozessstarts; dort (`MINIMAP_SERIAL_IO=1`) laufen sie nach den anderen mit einem Worker.
-// `setup/setup` legt in einem Fall alle Startvorlagen mit `fsync` an und lief parallel in die Frist (testing/61).
+// `setup/setup` und `workflow/templates` legen den ganzen Vorlagensatz mit `fsync` an.
 const ioSuites = [
+  'adapters/event-journal/journal',
+  'adapters/extension-tools/build',
+  'adapters/extension-tools/server',
+  'app/mcp-server-mode',
+  'app/extension-tools-gateway',
   'adapters/sqlite/conformance',
   'agent-inbox/claims',
   'agent-inbox/delivery-crash',
@@ -55,7 +60,9 @@ const ioSuites = [
   'app/session-migration',
   'explorer/watch',
   'ipc/routes/studio',
-  'setup/setup'
+  'setup/setup',
+  'studio/handoff-results',
+  'workflow/templates'
 ].map((suite) => `tests/unit/main/${suite}.test.ts`)
 
 // Ohne MINIMAP_TEST_WORKERS lokal höchstens die Hälfte der Kerne (infrastructure/24): Mit der Vorgabe von Vitest (alle Kerne
@@ -122,6 +129,12 @@ export default defineConfig({
           test: {
             name: 'lint',
             environment: 'node',
+            // Ein gemeinsamer Prozess lädt ESLint, Plugins und den IPC-Vertrag einmal.
+            // Die Proben verwenden getrennte Dateinamen und ändern die Konfiguration nicht.
+            isolate: false,
+            maxWorkers: 1,
+            // Vitest verlangt je Gruppe dieselbe Workerzahl. Gruppe 1 ist für node-io reserviert.
+            sequence: { groupOrder: 2 },
             include: ['tests/lint/**/*.test.ts'],
             exclude
           }

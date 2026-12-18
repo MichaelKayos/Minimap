@@ -36,7 +36,7 @@ export function useNativeOptions(props: Source, options: Ref<Options>) {
     () => permissions.value.find((item) => item.key === access.value)?.label ?? t.value.unknown
   )
   function level(key: string) {
-    return Object.entries(messages.value.inboxProfile.efforts).find(([id]) => id === key)?.[1] ?? key
+    return Object.entries(t.value.efforts).find(([id]) => id === key)?.[1] ?? key
   }
   const effortLabel = computed(() =>
     model.value?.efforts.length ? level(options.value.effort ?? 'default') : undefined

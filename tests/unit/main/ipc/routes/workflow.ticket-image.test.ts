@@ -7,11 +7,11 @@ import { createWorkflowReader } from '@src/main/workflow/read'
 import { workflow } from '@src/shared/contract/workflow'
 import { MAX_TICKET_IMAGE_BYTES } from '@src/shared/workflow/model'
 import { createImageResources } from '@src/main/page/image-resources'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
-import { createFakeWebContents } from '@tests/unit/fake-window'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 import { createSerially, type BoardState } from '@src/main/workflow/board'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { BoardWorktree } from '@src/shared/workflow/worktree-tickets'
@@ -53,16 +53,16 @@ describe('Ticketbilder der geltenden Fassung (architecture/48)', () => {
   function details(state: BoardState) {
     const page = createFakeWebContents()
     const registry = { environmentOf: () => ({ path: environment, name: 'Projekt' }) }
-    const { scopeOf } = createWindowScopes(() => undefined)
+    const { scopeOf } = createConnectionScopes(() => undefined)
     const images = createImageResources({ files: environmentFiles, scopeOf, registry, rootsOf: () => [worktree.path] })
     const parts = { files: environmentFiles, board: { state }, registry, images, scopeOf } as unknown as WorkflowParts
     const route = routeHarness<Page>((router) => routeWorkflow(router, parts))
     const load = async (ticket: string) => {
-      const file = await route.call(workflow.ticketImage, { ticket, src: 'assets/12-karte-1.png' }, page)
+      const file = await route.call(workflow.ticketImage, { ticket, src: 'assets/12-karte-1.png' }, asContents(page))
       expect(file).toEqual({ kind: 'image', url: expect.stringMatching(/^minimap-image:/) })
       return file.kind === 'image' ? file.url : ''
     }
-    const release = (url: string) => route.send(workflow.releaseTicketImage, url, page)
+    const release = (url: string) => route.send(workflow.releaseTicketImage, url, asContents(page))
     return { load, release, respond: images.respond }
   }
 

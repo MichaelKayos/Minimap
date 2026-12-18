@@ -7,7 +7,7 @@ import { fromSession, sessionReadSupport } from '../turn-stream'
 import type { AgentProvider, AgentSessions } from '../../ports/agent-provider'
 import type { ClaudeCli, ClaudeProcess } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
-import { createInboxBackground } from './inbox-background'
+import { createBackgroundTurns } from './background-turns'
 import { claudePrintAuth, claudeTurns } from './turns'
 import type { ClaudeTurnSettings } from './turn-settings'
 export { claudeTurnSettings } from './turn-settings'
@@ -64,7 +64,7 @@ export function claudeProvider(
     authStatus: () => (print ? printAuthStatus(print, turnSettings) : authStatus(platform)),
     ...(print && turnSettings ? { turns: claudeTurns(print, turnSettings) } : {}),
     sessions: {
-      ...(print && turnSettings ? { inboxBackground: createInboxBackground(print, turnSettings) } : {}),
+      ...(print && turnSettings ? { backgroundTurns: createBackgroundTurns(print, turnSettings) } : {}),
       listAgents: (options) => fromSession(() => cli.listAgents(options)),
       startInBackground: (...args) => cli.startInBackground(...args),
       resumeInBackground: (...args) => cli.resumeInBackground(...args),

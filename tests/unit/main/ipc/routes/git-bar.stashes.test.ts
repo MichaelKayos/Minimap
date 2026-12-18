@@ -3,11 +3,12 @@ import table from '@fixtures/git/stashes.json'
 import { routeGitBar } from '@src/main/ipc/routes/git-bar'
 import type { GitRun } from '@src/main/ports/git-cli'
 import type { GitFiles } from '@src/main/ports/git-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath } from '@src/shared/brands'
 import { gitBar } from '@src/shared/contract/git-bar'
 import { fakeGitCli } from '@tests/fakes/git-cli'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const [listCase] = table.lists as unknown as [{ run: GitRun; expected: object[] }]
 const [trackedCase] = table.files as unknown as [{ run: GitRun }]
@@ -16,7 +17,7 @@ const files: GitFiles = {
   kind: async (entry) => (entry === '/repo/.git' ? 'directory' : undefined),
   readText: async () => undefined
 }
-const page = { id: 1 } as Page
+const page = fakePage(1)
 
 function harness(environment: string | null) {
   const cli = fakeGitCli({ stashList: listCase.run, stashFiles: trackedCase.run })

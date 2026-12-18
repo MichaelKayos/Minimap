@@ -102,7 +102,8 @@ const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
 /** Wie die Datei es nennt; kann leer sein. */
 const criterionLabel = v.pipe(v.string(), v.maxLength(5_000))
 
-const change = schemaOf<TicketChange>()(
+/** Eine Änderung an einem Ticket; auch für `writeTicket` der API v1 (erweiterungen/09). */
+export const ticketChange = schemaOf<TicketChange>()(
   v.variant('kind', [
     v.object({ kind: v.literal('stage'), stage: columnId }),
     v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
@@ -274,7 +275,7 @@ export const workflow = {
   checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
-    in: v.object({ path: filledEntry, hash: text(128), change }),
+    in: v.object({ path: filledEntry, hash: text(128), change: ticketChange }),
     out: ticketWriteResult
   }),
   createTicket: request('workflow.create-ticket', {

@@ -11,10 +11,10 @@ import {
 } from '@src/main/workflows'
 import { absolutePath } from '@src/shared/brands'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import type { SetupShell } from '@src/main/ports/setup-shell'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 
 let directory = ''

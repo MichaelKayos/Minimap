@@ -4,7 +4,7 @@ import { startWorkflow, advanceWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import type { WorkflowRun } from '@src/shared/workflows/journal'
 import { createInteractiveExecutor, type PromptRequest } from '@src/main/workflows/interactive'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 const box = { x: 0, y: 0, width: 72, height: 56 }
 const prompt = (id: string): WorkflowNode => ({

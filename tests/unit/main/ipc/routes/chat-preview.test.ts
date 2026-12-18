@@ -4,7 +4,7 @@ import { routeNative } from '@src/main/ipc/routes/native'
 import { routeBrowser } from '@src/main/ipc/routes/browser'
 import { setup as nativeSetup } from './native-harness'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { it, expect, vi } from 'vitest'
 import { join } from 'node:path'
 import { parse } from 'valibot'
@@ -12,9 +12,9 @@ import { absolutePath, entryPath } from '@src/shared/brands'
 import { nativeSessionId } from '@src/shared/sessions/native-values'
 import { type PreviewRequest, previewState } from '@src/shared/sessions/native-preview'
 import { createChatPreview } from '@src/main/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { memoryFiles } from '@tests/fakes/memory-files'
@@ -33,7 +33,7 @@ const project = JSON.stringify({ scripts: { dev: 'vite', predev: 'prepare', post
 function setup(pending = false) {
   const page = fakePage(1)
   const second = fakePage(2)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const host = fakeBrowserHost()
   const files = memoryFiles({ 'package.json': project })
   const path = absolutePath(join(root, 'package.json'))

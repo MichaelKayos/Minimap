@@ -8,6 +8,7 @@ import {
   isRelativeInside,
   pathPlatformFor,
   sameFolder,
+  samePath,
   type PathPlatform
 } from '../../../src/shared/path-containment'
 import { entryNamesAllowed } from '../../../src/shared/workflow/paths'
@@ -48,6 +49,17 @@ describe('sameFolder', () => {
     expect(sameFolder('/Repo', '/repo', 'posix')).toBe(false)
     expect(sameFolder('/Repo', '/repo', 'darwin')).toBe(true)
     expect(sameFolder('C:\\Repo', 'c:\\repo', 'win32')).toBe(true)
+  })
+})
+
+describe('samePath', () => {
+  it('derselbe Pfad nach den strengen Regeln von containsPath, ein Ordner darüber oder darunter nicht', () => {
+    expect(samePath('/repo/a', '/repo/a/', 'posix')).toBe(true)
+    expect(samePath('C:\\Repo\\a', 'c:/repo/a', 'win32')).toBe(true)
+    expect(samePath('/repo', '/repo/a', 'posix')).toBe(false)
+    expect(samePath('/repo/a', '/repo', 'posix')).toBe(false)
+    expect(samePath('/Repo', '/repo', 'darwin')).toBe(false)
+    expect(samePath('relativ', 'relativ', 'posix')).toBe(false)
   })
 })
 

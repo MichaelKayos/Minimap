@@ -380,6 +380,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   }
   return {
     snapshot,
+    draftConflict: feed.persisted.conflict,
     observing: feed.observing,
     draft,
     capabilities,

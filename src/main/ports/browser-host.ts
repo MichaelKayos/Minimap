@@ -11,12 +11,12 @@ import type { ElementAnchor, ElementCandidate, PageRect } from '../../shared/bro
 import type { Refused } from '../../shared/file-problem'
 import type { PageFacts, PageWanted } from '../../shared/studio/reanchor'
 import type { Disposable } from './disposable'
-import type { Page } from './page'
+import type { WindowConnection } from './connection'
 
 export type { DocumentRef } from '../../shared/browser'
 
 /** Das Fenster, dem ein Tab gehört: die Seite, deren Bereich ihn hält. */
-export type BrowserOwner = Pick<Page, 'id'>
+export type BrowserOwner = Pick<WindowConnection, 'pageId'>
 
 /**
  * Was ein Tab lädt, schon aufgelöst (design-studio/11): eine Datei mit ihrer
@@ -143,5 +143,5 @@ export interface BrowserHost {
    * (`guardEveryPage`, `guardPreviewFrames`) bekommt ein Gast nicht, seine
    * Quellpolicy setzt der Adapter (S9, Ticket 11).
    */
-  isGuest(page: Pick<Page, 'id'>): boolean
+  isGuest(page: Pick<WindowConnection, 'pageId'>): boolean
 }

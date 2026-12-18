@@ -4,13 +4,17 @@ import type { Assignment } from '../../shared/workflow/assignment'
 import { columnOf, isReviewColumn, isOpenWork } from '../../shared/workflow/board'
 import { planLine } from '../../shared/workflow/check-plan'
 import { planIndexes, repeatInput, type BackgroundStatus, type RepeatInput } from '../../shared/workflow/repeat-check'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { RunReason } from '../../shared/contract/workflow-runs'
 
 interface Parts {
   original(root: AbsolutePath, path: string): Pick<Assignment, 'criteria' | 'plans'> | null | undefined
   head(root: AbsolutePath, item: Ticket): Promise<string | undefined>
-  start(root: AbsolutePath, page: Page, input: RepeatInput): Promise<{ runId: string } | { reason: RunReason }>
+  start(
+    root: AbsolutePath,
+    page: WindowConnection,
+    input: RepeatInput
+  ): Promise<{ runId: string } | { reason: RunReason }>
   changed(root: AbsolutePath): void
 }
 function agreed(original: ReturnType<Parts['original']>, item: Ticket, index: number) {
@@ -35,7 +39,7 @@ export function createBackgroundChecks(parts: Parts) {
   function busy(root: AbsolutePath, path: string) {
     return status(root).some((row) => row.path === path && row.state === 'pending')
   }
-  async function launch(root: AbsolutePath, page: Page, item: Ticket, group: BackgroundStatus[]) {
+  async function launch(root: AbsolutePath, page: WindowConnection, item: Ticket, group: BackgroundStatus[]) {
     const first = group[0]!
     const live = () => status(root).includes(first)
     try {
@@ -65,7 +69,7 @@ export function createBackgroundChecks(parts: Parts) {
     }
   }
 
-  function prepare(root: AbsolutePath, page: Page, item: Ticket) {
+  function prepare(root: AbsolutePath, page: WindowConnection, item: Ticket) {
     const original = parts.original(root, item.path)
     const tasks = []
     for (const [index, criterion] of item.criteria.entries()) {
@@ -86,7 +90,7 @@ export function createBackgroundChecks(parts: Parts) {
 
   /** Nur die beim Spaltenwechsel vorgemerkten Prüfungen erneut aufgreifen.
    * Eine Ablehnung oder einen abgebrochenen Lauf nie automatisch wiederholen. */
-  async function retry(root: AbsolutePath, page: Page) {
+  async function retry(root: AbsolutePath, page: WindowConnection) {
     updates.set(root, (updates.get(root) ?? 0) + 1)
     const tasks = []
     for (const row of status(root)) {
@@ -99,7 +103,7 @@ export function createBackgroundChecks(parts: Parts) {
     if (tasks.length) parts.changed(root)
     await Promise.all(tasks)
   }
-  async function observe(root: AbsolutePath, page: Page, tickets: Ticket[], config: WorkflowConfig) {
+  async function observe(root: AbsolutePath, page: WindowConnection, tickets: Ticket[], config: WorkflowConfig) {
     const before = previous.get(root)
     const active = tickets.filter((t) => isOpenWork(t) && isReviewColumn(columnOf(t, config), config))
     previous.set(root, new Set(active.map((t) => t.path)))

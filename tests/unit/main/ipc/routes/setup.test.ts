@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { setup } from '@src/shared/contract/setup'
 import type { SetupStatus } from '@src/shared/setup/model'
@@ -15,7 +15,7 @@ import type { SetupParts } from '@src/main/ipc/routes/setup'
 
 type FakeWindow = {
   environment: { path: string }
-  contents: { isDestroyed: () => boolean; send: (channel: string, value: unknown) => void }
+  contents: { isClosed: () => boolean; send: (channel: string, value: unknown) => void }
 }
 
 const state = vi.hoisted(() => ({
@@ -67,12 +67,13 @@ function routes(setupAllowed?: SetupParts['setupAllowed']) {
     },
     log
   } as unknown as SetupParts
-  return routeHarness<WebContents>((router) => routeSetup(router, parts))
+  return routeHarness<WindowConnection>((router) => routeSetup(router, parts))
 }
 type Route = ReturnType<typeof routes>
 
 /** Das Fenster eines Ordners. */
-const from = (folder: string): WebContents => ({ environment: folder }) as unknown as WebContents
+const from = (folder: string): WindowConnection =>
+  ({ kind: 'window', environment: folder }) as unknown as WindowConnection
 
 const status = (route: Route, folder: string): Promise<SetupStatus> => route.call(setup.status, undefined, from(folder))
 
@@ -96,7 +97,7 @@ it('prüft vor dem Einrichten die Regel des Fensters und schreibt bei Ablehnung 
 
 it('meldet die erfolgreiche Einrichtung der Umgebung und reicht die gewählte Sprache weiter', async () => {
   const send = vi.fn()
-  state.windows = [{ environment: { path: '/a' }, contents: { isDestroyed: () => false, send } }]
+  state.windows = [{ environment: { path: '/a' }, contents: { isClosed: () => false, send } }]
   vi.mocked(runSetup).mockImplementationOnce(async () => {
     state.configured = true
     return { kind: 'done', created: ['AGENTS.md'], initPrompt: 'Start' }
@@ -149,7 +150,7 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
   const sent: Array<[string, string, unknown]> = []
   const window = (path: string, name: string, destroyed = false): FakeWindow => ({
     environment: { path },
-    contents: { isDestroyed: () => destroyed, send: (channel, value) => void sent.push([name, channel, value]) }
+    contents: { isClosed: () => destroyed, send: (channel, value) => void sent.push([name, channel, value]) }
   })
   state.windows = [
     window('C:/Westwind', 'eins'),

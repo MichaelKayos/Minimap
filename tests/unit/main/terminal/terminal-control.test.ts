@@ -6,14 +6,14 @@ import { terminalControl, type TerminalTarget } from '@src/main/terminal/termina
 import { terminalIdOf } from '@src/main/terminal/terminal-ids'
 import type { AccessEvent } from '@src/shared/sessions/session-access'
 import { noTerminals, type Lifecycle, type LifecycleEvent } from '@src/shared/terminal/terminal-lifecycle'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage, wid } from '@tests/fakes/connection'
 
 /** Ein Lebenszyklus mit einer Session auf PTY 1, einem Start auf PTY 2, einer Shell auf 3 und einem Agenten auf 4. */
 const known: Lifecycle = {
   ...noTerminals,
-  attached: { s: { sessionId: sid('s'), pty: 1, owner: 4, started: true } },
-  starts: { 2: { requestId: 7, owner: 4, started: true } },
-  shells: { 3: { shellId: 'a', owner: 4, started: true }, 4: { shellId: 'agent-1', owner: 4, started: true } }
+  attached: { s: { sessionId: sid('s'), pty: 1, owner: wid(4), started: true } },
+  starts: { 2: { requestId: 7, owner: wid(4), started: true } },
+  shells: { 3: { shellId: 'a', owner: wid(4), started: true }, 4: { shellId: 'agent-1', owner: wid(4), started: true } }
 }
 
 function control(attached?: string) {

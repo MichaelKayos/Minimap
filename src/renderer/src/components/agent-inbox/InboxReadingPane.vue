@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { InboxMessage, AgentProfile } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { useInboxViewStore } from '../../stores/inbox-view'
 import InboxLiveDelivery from './InboxLiveDelivery.vue'
 import InboxMessageDeliveries from './InboxMessageDeliveries.vue'

@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
-import { DEFAULT_RIBBON_AREA, ribbonAreaOf, type RibbonArea } from '../../../shared/ribbon-areas'
+import { areaRuns, DEFAULT_RIBBON_AREA, ribbonAreaOf, type RibbonArea } from '../../../shared/ribbon-areas'
 import { DEFAULT_WIDTH, drawerWidth, MAX_ABS_WIDTH, MIN_WIDTH, maxWidthFor, shownWidth } from '../frame/sidebar-width'
 import { useDomEvent } from '../composables/use-dom-event'
 import { followOnce } from '../composables/use-followers'
+import { usePluginStates } from '../composables/use-plugin-states'
 import { leftCollapsed, STUDIO_RIGHT_WIDTH, studioFoldsLeft } from '../frame/studio-layout'
 import { useDrawerStore } from './drawer'
 import { useSettingsStore } from './settings'
@@ -18,6 +19,7 @@ const SAVE_DELAY_MS = 400
  */
 export const useSidebarStore = defineStore('sidebar', () => {
   const settings = useSettingsStore()
+  const plugins = usePluginStates()
   const drawer = useDrawerStore()
   const view = useViewStore()
   const windowWidth = ref(window.innerWidth)
@@ -92,9 +94,11 @@ export const useSidebarStore = defineStore('sidebar', () => {
   })
 
   /** Der Ribbon-Bereich eines Ordners; ohne gemerkten Workspace (app-rahmen/65), ein gemerktes `sessions` auch. */
+  /** Der gemerkte Bereich; gehört er zu einer Erweiterung, die nicht läuft, Workspace (erweiterungen/08). */
   function areaOf(folder: string): RibbonArea {
     const stored = areas.value[folder]
-    return stored ? ribbonAreaOf(stored) : DEFAULT_RIBBON_AREA
+    const area = stored ? ribbonAreaOf(stored) : DEFAULT_RIBBON_AREA
+    return areaRuns(area, plugins.running.value) ? area : DEFAULT_RIBBON_AREA
   }
 
   /** Merkt den Bereich eines Ordners sofort, auch über einen Neustart. */

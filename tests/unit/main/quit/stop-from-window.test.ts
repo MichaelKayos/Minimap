@@ -1,6 +1,6 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import type { Failure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
@@ -12,13 +12,14 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { showNotice } from '@src/main/page/window-notice'
 import type { SessionId } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 /** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
@@ -31,7 +32,7 @@ const closeTerminal = vi.fn<(sessionId: SessionId) => Promise<Failure | undefine
 const hasTerminalWork = vi.fn<(sessionId: SessionId) => boolean>()
 
 const id = sid('window-session')
-const owner = { id: pageId(), isDestroyed: () => false } as Page
+const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 /** Der Dialog des Systems; Meldungen gehen hier an das Fenster (`showNotice` ist ersetzt). */

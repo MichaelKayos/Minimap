@@ -115,7 +115,7 @@ export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurn
       }
       const input = read.output
       const { cwd, deadline } = input
-      const command = input.managedMcp ? await policy.inboxCommand?.().catch(() => undefined) : undefined
+      const command = input.managedMcp ? await policy.managedMcpCommand?.().catch(() => undefined) : undefined
       if (
         input.managedMcp &&
         (!command ||

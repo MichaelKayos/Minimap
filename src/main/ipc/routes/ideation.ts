@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import type { AbsolutePath } from '../../../shared/brands'
 import { ideation, type IdeaFailure, type IdeaRequest } from '../../../shared/contract/ideation'
 import { messages } from '../../../shared/i18n/current'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { AgentProvider } from '../../ports/agent-provider'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { DialogHost } from '../../ports/host-dialog'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { generateIdea, ideaHistory, previousIdea, researchIdea, saveIdea } from '../../studio'
 import type { Terminals } from '../../terminal'
@@ -87,7 +87,7 @@ export function routeIdeation(router: AppRouter, parts: Parts) {
   const { files, scopeOf, registry } = parts
   const path = environmentPathIn(registry)
   const windows = new WindowPart<ReturnType<typeof createGrants>>()
-  function context(page: Page) {
+  function context(page: Connection) {
     const scope = scopeOf(page)
     const current = (root: AbsolutePath) => scope.alive && registry.environmentOf(page)?.path === root
     return { grants: windows.of(scope, createGrants), current }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { workflow } from '@src/shared/contract/workflow'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
 
@@ -17,7 +17,7 @@ vi.mock('@src/main/workflow/worktree-board', () => ({ copyOfTicket: mocks.copyOf
 
 const TICKET = '.scratch/board/issues/12-karte.md'
 const slot = 'p3'
-const sender = { environment: '/ost' } as unknown as Page
+const sender = { kind: 'window', environment: '/ost' } as unknown as Page
 const board = { state: {}, watch: {} }
 let route: RouteHarness<Page>
 

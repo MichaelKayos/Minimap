@@ -1,12 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuitQuestion } from '@src/shared/contract/app'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { QuitQuestionHost } from '@src/main/quit/quit-question'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 const electron = vi.hoisted(() => ({
   focused: null as unknown,
@@ -36,7 +37,7 @@ const host = {
 const { createQuitQuestion, questionPage, questionText, closeWindowText } = await import('@src/main/quit/quit-question')
 const { useLanguage } = await import('@src/shared/i18n/current')
 /** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (architecture/94). */
-const { askQuit, askCloseWindow, quitAnswerReceived } = createQuitQuestion()
+const { askQuit, askCloseWindow, askSwitchOff, quitAnswerReceived } = createQuitQuestion()
 const { QUESTION_TIMEOUT_MS } = await import('@src/main/page/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }
@@ -47,9 +48,9 @@ let lastPageId = 0
 function window(state: { destroyed?: boolean; loading?: boolean; crashed?: boolean } = {}): FakePage {
   const sent: QuitQuestion[] = []
   return Object.assign(new EventEmitter(), {
-    id: ++lastPageId,
+    ...fakePage(++lastPageId),
     sent,
-    isDestroyed: () => state.destroyed ?? false,
+    isClosed: () => state.destroyed ?? false,
     isLoading: () => state.loading ?? false,
     isCrashed: () => state.crashed ?? false,
     send: (_channel: string, question: QuitQuestion) => void sent.push(question)
@@ -109,7 +110,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
       stop: '2 laufende beenden',
       cancel: 'Abbrechen'
     })
-    expect(electron.focusedContents).toEqual([project.id])
+    expect(electron.focusedContents).toEqual([project.pageId])
 
     quitAnswerReceived(sent!.requestId, 'stop', other)
     quitAnswerReceived(sent!.requestId, 'keep', project)
@@ -219,13 +220,13 @@ describe('Texte der Rückfragen mit Terminals (terminal/44)', () => {
 
   it('nennt Inbox-Turns allein oder zusätzlich zu Sessions und Terminals', () => {
     useLanguage('de')
-    expect(questionText(0, 0, 1)).toEqual({
+    expect(questionText(0, 0, ['1 Inbox-Turn wird beendet.'])).toEqual({
       message: '1 Inbox-Turn wird beendet. Minimap beenden?',
       keep: 'Minimap beenden',
       cancel: 'Abbrechen',
       focusCancel: true
     })
-    expect(questionText(2, 1, 3)).toMatchObject({
+    expect(questionText(2, 1, ['3 Inbox-Turns werden beendet.'])).toMatchObject({
       message: 'Minimap beenden? 2 Sessions arbeiten noch. 1 Terminal wird geschlossen. 3 Inbox-Turns werden beendet.',
       stop: '2 laufende beenden',
       focusCancel: true
@@ -319,9 +320,31 @@ describe('Rückfrage beim Beenden mit Terminals (terminal/44)', () => {
   })
 })
 
-describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)', () => {
-  const closeHost = () => ({ dialog: host.dialog, scopeOf: host.scopeOf, windows: host.windows })
+const closeHost = () => ({ dialog: host.dialog, scopeOf: host.scopeOf, windows: host.windows })
 
+describe('Rückfrage vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08)', () => {
+  it('fragt im schaltenden Fenster wie beim Beenden: ihre Arbeit, „Abbrechen“ vorgewählt; aus nur nach „abschalten“', async () => {
+    const project = window()
+    const answer = askSwitchOff(project, 'Inbox', ['2 Inbox-Turns werden beendet.'], closeHost())
+    const [sent] = project.sent
+    expect(sent).toMatchObject({
+      message: '2 Inbox-Turns werden beendet. Inbox abschalten?',
+      keep: 'Inbox abschalten',
+      cancel: 'Abbrechen',
+      focusCancel: true
+    })
+    expect(sent).not.toHaveProperty('stop')
+    quitAnswerReceived(sent!.requestId, 'keep', project)
+    await expect(answer).resolves.toBe(true)
+
+    const again = askSwitchOff(project, 'Inbox', ['1 Inbox-Turn wird beendet.'], closeHost())
+    quitAnswerReceived(project.sent[1]!.requestId, 'cancel', project)
+    await expect(again).resolves.toBe(false)
+    scopes.endScopeOf(project)
+  })
+})
+
+describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)', () => {
   beforeEach(() => {
     electron.focusedContents = []
     electron.nativeCalls = []
@@ -337,7 +360,7 @@ describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)'
       keep: 'Fenster schließen'
     })
     expect(sent).not.toHaveProperty('stop')
-    expect(electron.focusedContents).toEqual([project.id])
+    expect(electron.focusedContents).toEqual([project.pageId])
     quitAnswerReceived(sent!.requestId, 'keep', project)
     await expect(answer).resolves.toBe(true)
     scopes.endScopeOf(project)
@@ -376,12 +399,12 @@ describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)'
   })
 })
 it('unterscheidet weiterlaufende Terminal-Sessions von endenden Agenten-Aufträgen', () => {
-  const question = questionText(2, 1, 1, 3)
+  const question = questionText(2, 1, ['1 Inbox-Turn wird beendet.'], 3)
   expect(question.message).toContain('3 Agenten-Aufträge')
   expect(question.message).toContain('1 Terminal')
   expect(question.message).toContain('1 Inbox-Turn')
   expect(question.focusCancel).toBe(true)
-  expect(questionText(0, 0, 0, 1).message).toContain('1 Agenten-Auftrag')
+  expect(questionText(0, 0, [], 1).message).toContain('1 Agenten-Auftrag')
   expect(closeWindowText(0, 1).message).toContain('1 Agenten-Auftrag')
   expect(closeWindowText(2, 1).message).toContain('2 Terminals')
 })

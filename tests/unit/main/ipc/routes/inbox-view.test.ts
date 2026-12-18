@@ -3,7 +3,8 @@ import { absolutePath } from '@src/shared/brands'
 import { changeMemory, initialMemory } from '@src/shared/agent-inbox/view-memory'
 import { inboxViewRoutes } from '@src/main/ipc/routes/inbox-view'
 import { fakeAppData } from '@tests/fakes/app-data'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 
 const id = 'c7214167-1c9a-4203-8f5c-f945d169af2d'
 const other = 'f5163bae-6909-43bd-bcd1-b8d667981722'
@@ -21,7 +22,7 @@ describe('Lokaler Lesestand', () => {
     const [first, second, third] = pages
     if (!first || !second || !third) throw new Error('Drei Fenster erforderlich')
     const path = absolutePath('/test')
-    const pathOf = (page: { id: number }) => (page.id === 3 ? absolutePath('/anderes') : path)
+    const pathOf = (page: Pick<Page, 'id'>) => (page.id === windowConnectionId(3) ? absolutePath('/anderes') : path)
     const registry = {
       environmentPages: () => pages.map((page) => ({ page, environment: { name: 'Beispiel', path: pathOf(page) } }))
     }

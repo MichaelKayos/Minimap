@@ -6,11 +6,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sessions } from '@src/shared/contract/sessions'
 import { routeSessions, type SessionsDependencies } from '@src/main/ipc/routes/sessions'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
 import { aid, sid } from '@tests/fakes/session-id'
 import { world } from './terminal-route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const resumeSession = vi.hoisted(() => vi.fn())
 vi.mock('@src/main/sessions', async (importOriginal) => ({
@@ -18,13 +19,13 @@ vi.mock('@src/main/sessions', async (importOriginal) => ({
   resumeSession
 }))
 
-const asking = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+const asking = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page
 const inboxSession = sid('inbox-turn')
 
 describe('Sessions der Inbox', () => {
   it('setzt ein Fenster nicht fort', async () => {
     const list = {
-      isInboxSession: vi.fn(async (id: string) => id === inboxSession),
+      isHiddenSession: vi.fn(async (id: string) => id === inboxSession),
       sessionInEnvironment: vi.fn().mockResolvedValue(true),
       schedulePush: vi.fn()
     }
@@ -32,7 +33,7 @@ describe('Sessions der Inbox', () => {
       resume: {},
       list,
       registry: { environmentOf: () => ({ path: '/a', name: 'a' }), focusPage: vi.fn() },
-      scopes: createWindowScopes(vi.fn()),
+      scopes: createConnectionScopes(vi.fn()),
       terminals: { terminalOwner: vi.fn(() => undefined), resumingWindow: () => undefined }
     } as unknown as SessionsDependencies
     const route = routeHarness<Page>((router) => routeSessions(router, dependencies))
@@ -42,7 +43,7 @@ describe('Sessions der Inbox', () => {
 
   it('hängt kein Fenster an, auch wenn sie im Hintergrund gelistet ist', async () => {
     const app = world()
-    Object.assign(app.sessions, { isInboxSession: vi.fn(async (id: string) => id === inboxSession) })
+    Object.assign(app.sessions, { isHiddenSession: vi.fn(async (id: string) => id === inboxSession) })
     app.sessions.listedNow.mockResolvedValue({ attachId: aid('inbox') })
     expect(await app.attach(inboxSession, asking)).toMatchObject({ ok: false })
     expect(app.ptys.spawned).toHaveLength(0)

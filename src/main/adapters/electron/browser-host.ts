@@ -132,7 +132,7 @@ export function electronBrowserHost({
     },
     async open(owner, { tabId, address }) {
       if (tabs.has(tabId)) return refused('failed')
-      if ([...tabs.values()].filter((tab) => tab.owner.id === owner.id).length >= MAX_BROWSER_TABS)
+      if ([...tabs.values()].filter((tab) => tab.owner.pageId === owner.pageId).length >= MAX_BROWSER_TABS)
         return refused('limit')
       const url = policy.urlOf(owner, address)
       if (typeof url !== 'string') return url
@@ -179,13 +179,13 @@ export function electronBrowserHost({
     focusHost: (tabId) => tabOf(tabId)?.guest.focusHost(),
     close,
     async closeScope(owner) {
-      const own = [...tabs].filter(([, tab]) => tab.owner.id === owner.id).map(([tabId]) => tabId)
+      const own = [...tabs].filter(([, tab]) => tab.owner.pageId === owner.pageId).map(([tabId]) => tabId)
       await Promise.all(own.map(close))
     },
     on(listener) {
       listeners.add(listener)
       return { dispose: () => void listeners.delete(listener) }
     },
-    isGuest: (page) => [...tabs.values()].some((tab) => tab.guest.id === page.id)
+    isGuest: (page) => [...tabs.values()].some((tab) => tab.guest.id === page.pageId)
   }
 }

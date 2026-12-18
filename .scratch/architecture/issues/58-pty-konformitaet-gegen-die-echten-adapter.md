@@ -29,7 +29,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 - [x] Die Suite läuft in `npm test` gegen beide Adapter über die Schleifen-Treiber und gegen das Fake-PTY; `npm run test:pty` weiter gegen echtes node-pty unter Unix.
 - [x] Die neuen Fälle stehen in `conformance-cases.json` und sind grün.
 - [x] Ein absichtlich abgeschnittenes letztes Stück lässt die Suite scheitern (geprüft, danach entfernt).
-- [x] Unter Windows nicht ausgeführt: steht unter `## Comments`; `testing/17` bleibt die Abnahme.
+- [x] Unter Windows nicht ausgeführt: steht unter `## Comments`; `testarchitektur/16` bleibt die Abnahme.
 - [x] `npm run check` grün.
 
 ## Comments

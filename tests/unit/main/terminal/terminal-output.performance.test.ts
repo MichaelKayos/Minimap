@@ -18,13 +18,13 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { terminal } from '@src/shared/contract/terminal'
 import type { TerminalId } from '@src/shared/brands'
 import { OUTPUT_FLOW } from '@src/shared/terminal/output-flow'
 import { aid, sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -69,7 +69,7 @@ async function counting({ acks = true }: { acks?: boolean } = {}) {
   vi.useFakeTimers()
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const node = fakeNodePty()
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
     // Ein System ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.

@@ -7,15 +7,16 @@ import { absolutePath, type AbsolutePath, type EntryPath } from '@src/shared/bra
 import { createAppData } from '@src/main/adapters/app-data'
 import type { AppData } from '@src/main/ports/app-data'
 import type { EntryKind } from '@src/main/ports/environment-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeRecent } from '@src/main/ipc/routes/recent'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 let folder: string
 let data: AppData
 const root = absolutePath('/projekte/minimap')
-const inFolder = { id: 1 } as Page
-const onStartPage = { id: 2 } as Page
+const inFolder = fakePage(1)
+const onStartPage = fakePage(2)
 const existing = new Set(['da.md'])
 const log = { error: vi.fn() }
 

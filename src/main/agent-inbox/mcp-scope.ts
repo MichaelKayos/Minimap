@@ -1,5 +1,5 @@
 import type { InboxPeer } from '../ports/inbox-host'
-import type { AgentProfile } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { InboxGrant, InboxRight } from '../../shared/agent-inbox/access'
 import type { InboxChannel, InboxAccess, InboxRules } from './access'
 import type { InboxRoot } from './inbox-root'

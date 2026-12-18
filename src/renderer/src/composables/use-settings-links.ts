@@ -2,19 +2,15 @@ import { effectScope, watch } from 'vue'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useDrawerStore } from '../stores/drawer'
-import { useInboxViewStore } from '../stores/inbox-view'
 import { useViewStore } from '../stores/view'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowStateStore } from '../stores/workflow-state'
-import { useSidebarActions } from './use-sidebar-actions'
 
 /**
  * Die Verweise der Gruppe „Dieser Ordner“ auf der Seite Einstellungen (app-rahmen/75,
  * Entscheidung 24): Die Felder bleiben, wo sie sind; die Verweise öffnen sie.
  */
 export function useSettingsLinks() {
-  const actions = useSidebarActions()
-  const memory = useInboxViewStore()
   const dialogs = useDialogsStore()
   const mainView = useViewStore()
   const drawer = useDrawerStore()
@@ -26,11 +22,6 @@ export function useSettingsLinks() {
   const showConfig = (): boolean => !!state.config && workflowDialogs.show({ kind: 'config' })
 
   return {
-    /** Die Seite Inbox mit dem Reiter Einstellungen. */
-    async inbox(): Promise<void> {
-      memory.configure({ tab: 'settings' })
-      await actions.inbox()
-    },
     /** Der Dialog „Autopilot“ auf dem Reiter Einstellungen. */
     autopilot(): void {
       dialogs.show({ kind: 'autopilot', tab: 'settings' })

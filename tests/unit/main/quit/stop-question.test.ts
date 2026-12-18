@@ -1,15 +1,16 @@
 import { EventEmitter } from 'node:events'
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { describe, expect, it, vi } from 'vitest'
 import type { StopQuestion } from '@src/shared/session'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createStopQuestion } from '@src/main/quit/stop-question'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (architecture/94). */
 const { askStop, stopAnswerReceived } = createStopQuestion()
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 let lastId = 0
 
@@ -17,11 +18,11 @@ let lastId = 0
 function window() {
   const sent: StopQuestion[] = []
   const owner = Object.assign(new EventEmitter(), {
-    id: ++lastId,
-    isDestroyed: () => false,
+    ...fakePage(++lastId),
+    isClosed: () => false,
     send: (_channel: string, question: StopQuestion) => void sent.push(question)
   })
-  return { owner: owner as unknown as WebContents & EventEmitter, sent }
+  return { owner: owner as unknown as WindowConnection & EventEmitter, sent }
 }
 
 const question = { message: '„Entwurf“ beenden?', detail: 'Die Unterhaltung bleibt erhalten.' }
@@ -53,7 +54,7 @@ describe('Rückfrage vor dem Beenden in der Oberfläche', () => {
 
   it('fragt ein geschlossenes Fenster nicht', async () => {
     const { owner, sent } = window()
-    owner.isDestroyed = () => true
+    owner.isClosed = () => true
     await expect(askStop(owner, scopes.scopeOf, question)).resolves.toBe(false)
     expect(sent).toEqual([])
   })

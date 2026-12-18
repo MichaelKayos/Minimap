@@ -28,6 +28,11 @@ const FAILURE_KINDS = [
   'unclear-start',
   /** Die Eingabe passt nicht, etwa ein leerer Name. */
   'invalid-input',
+  /**
+   * Diese Art von Verbindung darf den Eintrag nicht rufen (architecture/113,
+   * ADR 0024): Er nennt sie nicht in `clients`. Der Router weist ab, kein Handler läuft.
+   */
+  'refused',
   /** Gerade nicht: Die Session wird geändert oder ist beschäftigt. */
   'busy',
   /** Die Session läuft woanders, etwa in einem Terminal oder unter neuer ID. */

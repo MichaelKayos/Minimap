@@ -13,19 +13,19 @@ import {
 } from '../../git'
 import { windowQuestions } from '../../page/window-question'
 import { publish } from '../../page/publish'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { Disposable } from '../../ports/disposable'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { AppRouter } from '../sender'
 
 export interface GitActionsRouteParts {
-  authorize?: (...args: [...Parameters<GitAuthorization>, Page]) => ReturnType<GitAuthorization>
+  authorize?: (...args: [...Parameters<GitAuthorization>, WindowConnection]) => ReturnType<GitAuthorization>
   gitCli: GitCli
   gitFiles: GitFiles
   pty: Pick<PtyPort, 'spawn'>
@@ -72,11 +72,11 @@ export function routeGitActions(
   })
   const pageCleanups = new WindowPart<Disposable>()
   /** Bricht laufende Aktionen und Vorschläge dieses Fensters ab, sobald es schließt oder neu lädt. */
-  const trackPage = (sender: Page): void => {
+  const trackPage = (sender: WindowConnection): void => {
     pageCleanups.of(scopeOf(sender), () => ({
       dispose() {
-        actions.cancelPage(sender.id)
-        suggest.cancelPage(sender.id)
+        actions.cancelPage(sender.pageId)
+        suggest.cancelPage(sender.pageId)
       }
     }))
   }
@@ -103,10 +103,10 @@ export function routeGitActions(
       trackPage(sender)
       const scope = scopeOf(sender)
       return actions.run(environment.path, action, {
-        page: sender.id,
+        page: sender.pageId,
         publishing: (force) => publish(sender, gitActions.publishing, { requestId, force }),
         confirm: (question) => {
-          const key = sender.id + ':' + requestId
+          const key = sender.pageId + ':' + requestId
           return questions
             .ask(sender, scopeOf, (id) => {
               pending.set(key, () => questions.answer(id, false, sender))
@@ -121,11 +121,11 @@ export function routeGitActions(
         prompt: () => publish(sender, gitActions.prompt, { requestId })
       })
     },
-    input: ({ requestId, data }, sender) => actions.input(sender.id, requestId, data),
-    resize: ({ requestId, cols, rows }, sender) => actions.resize(sender.id, requestId, cols, rows),
+    input: ({ requestId, data }, sender) => actions.input(sender.pageId, requestId, data),
+    resize: ({ requestId, cols, rows }, sender) => actions.resize(sender.pageId, requestId, cols, rows),
     cancel: async ({ requestId }, sender) => {
-      actions.cancel(sender.id, requestId)
-      pending.get(sender.id + ':' + requestId)?.()
+      actions.cancel(sender.pageId, requestId)
+      pending.get(sender.pageId + ':' + requestId)?.()
     },
     sessionsInFolder: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -141,9 +141,9 @@ export function routeGitActions(
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'no-repo' }
       trackPage(sender)
-      return suggest.suggest(environment.path, sender.id, requestId)
+      return suggest.suggest(environment.path, sender.pageId, requestId)
     },
-    cancelSuggest: async ({ requestId }, sender) => suggest.cancel(sender.id, requestId)
+    cancelSuggest: async ({ requestId }, sender) => suggest.cancel(sender.pageId, requestId)
   })
   return {
     dispose() {

@@ -101,7 +101,8 @@ export function defaultConfig(
   }
 }
 
-const COLUMN_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/
+/** Die Form einer Spalten-ID (und Epic-ID): Kleinbuchstaben, Ziffern, `-` und `_`, höchstens 40 Zeichen. */
+export const COLUMN_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/
 
 /** Eine Epic-ID wie eine Spalten-ID: Kleinbuchstaben, Ziffern, `-` und `_`, höchstens 40 Zeichen (Entscheidung 17). */
 export const isEpicId = (id: unknown): id is string => typeof id === 'string' && COLUMN_ID.test(id)

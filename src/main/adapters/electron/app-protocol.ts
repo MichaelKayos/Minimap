@@ -30,6 +30,9 @@ export const APP_PAGE_URL = `${APP_ORIGIN}/index.html`
  */
 export const APP_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
+  // Die Renderer-Bündel der Nutzer-Erweiterungen laden über ihr eigenes Schema (erweiterungen/10,
+  // `src/shared/extension-api/hosting.ts`), ohne `'unsafe-inline'` und `'unsafe-eval'`.
+  "script-src 'self' minimap-extension:",
   // `'unsafe-inline'` bleibt (security/09, gemessen ohne die Erlaubnis): xterm.js legt je Terminal `<style>`-Elemente
   // an (Farben der Bildlaufleiste; ohne WebGL auch Zellmaße und Farben des Texts), Shiki färbt Code über
   // `style`-Attribute im HTML aus `v-html`, Pele schreibt `style`-Attribute ins SVG der Diagramme, und Vite lädt

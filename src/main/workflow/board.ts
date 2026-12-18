@@ -10,7 +10,7 @@ import { boardWorktrees, type BoardWorktree, type ViewWithChanges } from '../../
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
-import type { ScopeOf } from '../page/window-scope'
+import type { ScopeOf } from '../page/connection-scope'
 import { createWorkflowReader, type ReadWorkflow } from './read'
 import { createReviewHistory } from './review-history'
 import { reviewClock } from './review-times'

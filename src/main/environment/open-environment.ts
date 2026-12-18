@@ -5,7 +5,7 @@
 import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import type { RecentEnvironment } from '../../shared/environment'
-import { absolutePath, type AbsolutePath } from '../../shared/brands'
+import { absolutePath, type AbsolutePath, type ConnectionId } from '../../shared/brands'
 import type { AppData } from '../ports/app-data'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
@@ -21,7 +21,7 @@ import {
   type RecentEntry,
   type StoredEntry
 } from './recent-environments'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { ClosePermission, OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 
 /**
@@ -31,7 +31,7 @@ import type { ClosePermission, OpenEnvironment, WindowRegistry } from '../ports/
  */
 interface EnvironmentWindows {
   /** Öffnet das Fenster der Umgebung oder holt es nach vorn; `opened`: neu angelegt. */
-  show(environment: OpenEnvironment): { page: Page; opened: boolean }
+  show(environment: OpenEnvironment): { page: WindowConnection; opened: boolean }
   /** Die Startseite zeigt die neue Liste, falls sie offen ist. */
   showRecent(environments: RecentEnvironment[]): void
 }
@@ -56,7 +56,7 @@ interface EnvironmentOpenerParts {
   registry: Pick<WindowRegistry, 'closePage' | 'environmentOf'>
   windows: EnvironmentWindows
   /** Fragt vor dem Wechsel nach laufenden Shells und Aufträgen, ohne sie schon zu beenden. */
-  mayCloseShells(page: Page): Promise<ClosePermission | false>
+  mayCloseShells(page: WindowConnection): Promise<ClosePermission | false>
 }
 
 /**
@@ -121,7 +121,7 @@ export function createEnvironmentOpener({
    * die Oberfläche nicht: Neue Ordner kommen nur über den Dialog. Fehlt sein Ordner
    * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
    */
-  async function openRecentEnvironment(path: string, origin: Page | null): Promise<void> {
+  async function openRecentEnvironment(path: string, origin: WindowConnection | null): Promise<void> {
     if (!isRecentEnvironment(appData, path)) return
     if (!(await isFolderNow(path))) {
       missing.add(path)
@@ -136,18 +136,18 @@ export function createEnvironmentOpener({
    * Fenster bleibt offen. Fehlt der Ordner, sagt das ein Hinweis in ihm; die
    * Startseite ist ja nicht zu sehen.
    */
-  async function openRecentEnvironmentBeside(path: string, origin: Page | null): Promise<void> {
+  async function openRecentEnvironmentBeside(path: string, origin: WindowConnection | null): Promise<void> {
     if (!isRecentEnvironment(appData, path)) return
     await openEnvironment(path, origin, { keepOrigin: true })
   }
 
   /** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
-  function showError(parent: Page | null, message: string, error: unknown): void {
+  function showError(parent: WindowConnection | null, message: string, error: unknown): void {
     showNotice(dialog, parent, { message, detail: detailOf(error) })
   }
 
-  /** Fenster, deren Rückfrage zu den Shells vor einem Wechsel noch aussteht, nach der `id` ihrer Seite. */
-  const leaving = new Set<number>()
+  /** Fenster, deren Rückfrage zu den Shells vor einem Wechsel noch aussteht, nach der Kennung ihrer Verbindung. */
+  const leaving = new Set<ConnectionId>()
 
   /**
    * Schließt der Wechsel `origin`, fragt er vor dem Öffnen nach den Shells, in
@@ -155,7 +155,7 @@ export function createEnvironmentOpener({
    * 2026-12-10): Ablehnen lässt alles, wie es war, ohne zweites Fenster. Ein
    * zweiter Klick, solange die Frage aussteht, tut nichts.
    */
-  async function mayLeave(origin: Page, target: AbsolutePath): Promise<ClosePermission | false> {
+  async function mayLeave(origin: WindowConnection, target: AbsolutePath): Promise<ClosePermission | false> {
     // Der Ordner des eigenen Fensters: Es bleibt, also fragt nichts.
     if (registry.environmentOf(origin)?.path === target) return true
     if (leaving.has(origin.id)) return false
@@ -177,7 +177,7 @@ export function createEnvironmentOpener({
    */
   async function openEnvironment(
     path: string,
-    origin: Page | null,
+    origin: WindowConnection | null,
     { keepOrigin = false }: { keepOrigin?: boolean } = {}
   ): Promise<void> {
     let resolved: AbsolutePath
@@ -209,18 +209,18 @@ export function createEnvironmentOpener({
       }
     }
     // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-    if (closesOrigin) registry.closePage(origin.id, permission)
+    if (closesOrigin) registry.closePage(origin.pageId, permission)
     // An dem Fenster, das bleibt.
     if (notSaved) {
       showError(page, messages().dialogs.environment.notSaved, notSaved.error)
     }
   }
 
-  /** Fenster, deren Ordnerauswahl noch läuft, nach der `id` ihrer Seite; `null` ohne Fenster. */
-  const choosing = new Set<number | null>()
+  /** Fenster, deren Ordnerauswahl noch läuft, nach der Kennung ihrer Verbindung; `null` ohne Fenster. */
+  const choosing = new Set<ConnectionId | null>()
 
   /** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
-  async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
+  async function chooseEnvironment(origin: WindowConnection | null, keepOrigin = false): Promise<void> {
     const key = origin?.id ?? null
     if (choosing.has(key)) return
     choosing.add(key)
@@ -233,7 +233,7 @@ export function createEnvironmentOpener({
   }
 
   /** Wie `chooseEnvironment`; das fragende Fenster bleibt offen (app-rahmen/29). */
-  const chooseEnvironmentBeside = (origin: Page | null): Promise<void> => chooseEnvironment(origin, true)
+  const chooseEnvironmentBeside = (origin: WindowConnection | null): Promise<void> => chooseEnvironment(origin, true)
 
   return {
     recentEnvironments,

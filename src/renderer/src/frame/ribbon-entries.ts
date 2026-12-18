@@ -2,20 +2,23 @@ import { appMenuKeys } from '../../../shared/app-menu-commands'
 import { ariaKeys } from '../../../shared/command-keys'
 import type { HostInfo } from '../../../shared/host'
 import type { Messages } from '../../../shared/i18n'
-import type { RibbonArea } from '../../../shared/ribbon-areas'
+import { isCoreRibbonArea, pluginRibbonArea, type CoreRibbonArea, type RibbonArea } from '../../../shared/ribbon-areas'
+import type { RibbonIcon } from '../../../shared/search-icon'
 import { shortcutsFor } from '../menus/shortcuts'
+import { areaName } from './ribbon'
 import { badgeText, type AreaCount, type AreaCounts } from './ribbon-counts'
 
-/** Je Bereich sein Symbol (Clickdummy `PLACE_ICON`). */
+/** Je Bereich des Kerns sein Symbol (Clickdummy `PLACE_ICON`); das eines Bereichs einer Erweiterung steht in ihren Daten. */
 const ICONS = {
   workspace: 'split',
   features: 'board',
-  inbox: 'inbox',
   workflows: 'workflow',
   explorer: 'folder',
-  worktrees: 'branch',
   studio: 'studio'
-} as const satisfies Record<RibbonArea, string>
+} as const satisfies Record<CoreRibbonArea, RibbonIcon>
+
+const iconOf = (area: RibbonArea): RibbonIcon =>
+  isCoreRibbonArea(area) ? ICONS[area] : (pluginRibbonArea(area)?.icon ?? 'panel')
 
 /** Ein Knopf des Ribbons, wie ihn RibbonButton.vue zeigt. */
 interface RibbonEntry {
@@ -23,7 +26,7 @@ interface RibbonEntry {
   id: string
   /** Nur an einem Bereich: Er lässt sich ziehen und hat Aktionen im Kontextmenü. */
   area?: RibbonArea | undefined
-  icon: (typeof ICONS)[RibbonArea] | 'settings' | 'left' | 'right'
+  icon: RibbonIcon | 'left' | 'right'
   name: string
   /** Der Name für Vorleser, mit dem Wort des Zählers. */
   label: string
@@ -73,14 +76,14 @@ function areaEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActi
   const shortcut = shortcutsFor(state.host)
   return state.visible.map((id) => {
     const command = `go-${id}` as const
-    const name = texts.areas[id]
+    const name = areaName(texts.areas, id)
     const keys = appMenuKeys(state.host.id, command)
     const count = state.counts[id]
     const badge = state.badges[id]
     return {
       id: `ribbon-${id}`,
       area: id,
-      icon: ICONS[id],
+      icon: iconOf(id),
       name,
       label: count?.spoken ? texts.areaLabel(name, count.text) : name,
       title: keys ? shortcut.titled(name, command) : name,

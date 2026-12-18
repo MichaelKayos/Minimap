@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { compose } from '@src/main/app/compose'
 import type { Leave } from '@src/main/windows/leave'
-import type { Page } from '@src/main/ports/page'
-import { WindowPart } from '@src/main/page/window-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { WindowPart } from '@src/main/page/connection-scope'
 import { app } from '@src/shared/contract/app'
 import { canvas } from '@src/shared/contract/canvas'
 import { explorer } from '@src/shared/contract/explorer'
@@ -27,11 +27,11 @@ describe('compose: Protokoll und Rechte', () => {
     const browser = given.browserHost()
     given.browserHost = () => browser
     const registered = new Set<number>()
-    vi.spyOn(browser, 'isGuest').mockImplementation((page) => registered.has(page.id))
+    vi.spyOn(browser, 'isGuest').mockImplementation((page) => registered.has(page.pageId))
     const composed = compose(given, shell)
     await settle()
     const page = createFakeWebContents({ url: 'http://localhost:5173/' })
-    emit('web-contents-created', {}, page)
+    emit('web-contents-created', {}, asContents(page))
     const attempt = () => {
       const event = { url: 'http://localhost:5173/test', isMainFrame: false, preventDefault: vi.fn() }
       page.emit('will-navigate', event)
@@ -112,7 +112,7 @@ describe('compose: Protokoll und Rechte', () => {
     started.order.length = 0
     emit('activate')
     expect(started.order).toEqual(['fenster.start'])
-    started.pages = [{ id: 1 } satisfies Pick<Page, 'id'>]
+    started.pages = [{ pageId: 1 } satisfies Pick<Page, 'pageId'>]
     emit('activate')
     expect(started.order).toEqual(['fenster.start'])
     // Nur verborgene Fenster: Das Dock zeigt das zuletzt benutzte wieder (ADR 0025, app-rahmen/79).
@@ -143,7 +143,7 @@ describe('zwei Aufrufe von compose (architecture/94)', () => {
     expect(leaveOne).not.toBe(leaveTwo)
 
     const page = createFakeWebContents()
-    first.emit('web-contents-created', {}, page)
+    first.emit('web-contents-created', {}, asContents(page))
     let settled: boolean | undefined
     const asked = leaveOne
       .askToLeave(asContents(page), { message: vi.fn(async () => 1) }, windowsOne!.scopeOf)

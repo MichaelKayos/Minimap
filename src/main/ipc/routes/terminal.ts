@@ -4,14 +4,14 @@ import type { Failure } from '../../../shared/failure'
 import type { AttachSessionResult, TerminalSize } from '../../../shared/terminal'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { PtyPort } from '../../ports/pty'
 import { messages } from '../../../shared/i18n/current'
 import { timeOperation } from '../../../shared/util/timing'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { WindowScopes } from '../../page/window-scope'
+import type { ConnectionScopes } from '../../page/connection-scope'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
@@ -30,12 +30,12 @@ const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages()
  */
 function attach(
   { sessionId, size, connection }: { sessionId: SessionId; size: TerminalSize; connection?: string },
-  asking: Page,
+  asking: WindowConnection,
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals } = dependencies
-  if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
-  const environmentOfAsking = () => (asking.isDestroyed() ? undefined : registry.environmentOf(asking))
+  if (asking.isClosed()) return Promise.resolve({ ok: false, failure: notInBackground() })
+  const environmentOfAsking = () => (asking.isClosed() ? undefined : registry.environmentOf(asking))
   let live: ListedNow | undefined
   return terminals.attachSession(sessionId, size, asking, {
     ...(connection !== undefined && { connection }),
@@ -49,7 +49,7 @@ function attach(
       return live?.attachId ?? data.liveJobAttachId(sessionId)
     },
     async check({ attachId, direct, own, launch }) {
-      if (await sessions.isInboxSession?.(sessionId)) return notInBackground()
+      if (await sessions.isHiddenSession?.(sessionId)) return notInBackground()
       // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
       const environment = environmentOfAsking()
       // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
@@ -70,7 +70,7 @@ function attach(
 
 function checkDirectAttach(
   sessionId: SessionId,
-  asking: Page,
+  asking: WindowConnection,
   environment: ReturnType<WindowRegistry['environmentOf']> | undefined,
   environmentOfAsking: () => ReturnType<WindowRegistry['environmentOf']> | undefined,
   launch: { root: string; cwd?: string | undefined; model?: string | undefined } | undefined,
@@ -154,9 +154,9 @@ export interface TerminalDependencies {
   pty: Pick<PtyPort, 'reconnect'>
   data: Pick<ClaudeData, 'liveJobAttachId'>
   sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment' | 'attachCwd'> &
-    Partial<Pick<Sessions, 'isInboxSession'>>
+    Partial<Pick<Sessions, 'isHiddenSession'>>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pages'>
-  scopes: Pick<WindowScopes, 'scopeOf'>
+  scopes: Pick<ConnectionScopes, 'scopeOf'>
   /** Die Terminals und der Zugang zu den Sessions, einmal im Zusammenbau gebaut. */
   terminals: Pick<
     Terminals,

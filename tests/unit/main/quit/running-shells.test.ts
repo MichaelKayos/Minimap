@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runningShells, SHELL_PROGRAMS_LIMIT_MS } from '@src/main/quit/running-shells'
-import type { Page } from '@src/main/ports/page'
+import { fakePage } from '@tests/fakes/connection'
 
-const owner = { id: 3 } as Page
+const owner = fakePage(3)
 
 describe('Shells mit laufendem Programm zählen (terminal/44)', () => {
   it('zählt nur, wo ein Programm läuft, auch ohne Namen; mit Zeitgrenze, ohne Fenster für alle', async () => {

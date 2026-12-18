@@ -9,6 +9,7 @@ Je Rezept die Dateien in der Reihenfolge, in der man sie ändert, mit einem Beis
 | [Agentenanbieter ergänzen](agent-provider.md) | Zielrezept nach ADR 0020, abhängig von den Fähigkeiten |
 | [Ansicht im Hauptbereich](ansicht-im-hauptbereich.md) | 3 bis 6, mit „Gehe zu“ 7 bis 8 |
 | [Kürzel in der Übersicht](kuerzel-in-der-uebersicht.md) | Befehl 1 (mit Ort 3) zusätzlich, ortsgebunden 3 |
+| [Neue Kern-Erweiterung](neue-kern-erweiterung.md) | 3 Listen (shared, Haupt, Renderer), dazu die eigenen Dateien des Bereichs |
 | [Gespeicherte Einstellung](gespeicherte-einstellung.md) | 2 bis 3 (vor app-rahmen/50: 8 bis 9) |
 | [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md) | 4, dazu 1 Test mit fester Liste (vor app-rahmen/49: 8 bis 9) |
 | [Dialog](dialog.md) | 4 bis 6, mit Menü und Kürzel 8 (vor app-rahmen/49: 12) |

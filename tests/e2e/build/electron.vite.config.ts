@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
-import appConfig from '../../../electron.vite.config'
+import appConfig, { mainInputs } from '../../../electron.vite.config'
 
 /** Für beide E2E-Builds: Der Hauptprozess prüft, was er schickt. */
 export const e2eMainDefine = {
@@ -19,7 +19,12 @@ export default defineConfig({
     // (src/main/page/outgoing.ts); tests/e2e/run.mjs lässt die Stufe dann scheitern (testing/29).
     define: e2eMainDefine,
     build: {
-      rollupOptions: { input: { index: resolve(import.meta.dirname, 'main.ts') } }
+      rollupOptions: {
+        input: {
+          index: resolve(import.meta.dirname, 'main.ts'),
+          ...mainInputs(resolve(import.meta.dirname, '../../..'))
+        }
+      }
     }
   }
 })

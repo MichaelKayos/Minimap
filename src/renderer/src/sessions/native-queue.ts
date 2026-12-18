@@ -30,6 +30,7 @@ interface Message {
 }
 
 export interface Draft extends Omit<Message, 'options'> {
+  mail?: import('../../../shared/sessions/native-draft').SavedDraft['mail']
   review?: PendingReview
   options?: NativeDraft['options']
   planning?: boolean
@@ -80,6 +81,7 @@ export function queueReady(item: Message, current: Draft['options'], automatic =
 }
 export function canSteer(draft: Draft) {
   return (
+    !draft.mail &&
     !draft.review &&
     !!draft.text.trim() &&
     !draft.references.length &&
@@ -89,6 +91,7 @@ export function canSteer(draft: Draft) {
   )
 }
 export function canPrepare(draft: Draft, capabilities?: NativeCapabilities) {
+  if (draft.mail) return false
   if (!draft.text.trim() || draft.collisions.length || !draft.options || !capabilities) return false
   if (missingAttachments(draft)) return false
   return (

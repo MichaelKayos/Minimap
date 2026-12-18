@@ -1,7 +1,7 @@
 import { terminal } from '../../shared/contract/terminal'
 import { MAX_PROMPT } from '../../shared/contract/values'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import { publish } from '../page/publish'
 import { lendWriter, type StartInput } from '../sessions'
 import type { StartSessionResult, ResumeSessionResult } from '../../shared/session'
@@ -15,8 +15,8 @@ interface Parts extends ConsentParts {
   permitted: (root: string, cwd: string, model: string | undefined) => boolean
   start: (request: PromptRequest, input: StartInput) => Promise<StartSessionResult>
   resume: (request: PromptRequest, id: SessionId) => Promise<ResumeSessionResult>
-  scopeOf: (page: Page) => { alive: boolean }
-  project: (page: Page) => AbsolutePath | undefined
+  scopeOf: (page: WindowConnection) => { alive: boolean }
+  project: (page: WindowConnection) => AbsolutePath | undefined
 }
 const failed = { reason: 'fail' } as const
 const uncertain = { reason: 'unknown' } as const
@@ -104,7 +104,7 @@ export function createPromptPort(parts: Parts) {
       const alive = () =>
         scope.alive &&
         !signal?.aborted &&
-        !page.isDestroyed() &&
+        !page.isClosed() &&
         !page.isLoading() &&
         parts.project(page) === environment &&
         parts.permitted(environment, request.cwd ?? environment, target === 'new' ? model : undefined)

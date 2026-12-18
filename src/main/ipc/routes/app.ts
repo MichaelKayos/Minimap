@@ -15,13 +15,15 @@ import {
 } from '../../windows'
 import { uiErrorReporter, type FolderLog, type StartReporter } from '../../diagnostics'
 import type { Quit } from '../../quit'
-import type { Page } from '../../ports/page'
+import type { SwitchOff } from '../plugins/switch-off'
+import type { FailureReason } from '../../../shared/plugins/failure'
+import type { WindowConnection } from '../../ports/connection'
 import type { ShellHost } from '../../ports/host-shell'
 import type { AppCommands } from '../../ports/menu-host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { WindowPart, type WindowScopes } from '../../page/window-scope'
+import { WindowPart, type ConnectionScopes } from '../../page/connection-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 
 /**
@@ -31,7 +33,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
  */
 export interface AppWindowShell {
   showStartPage(): void
-  showMenu(page: Page, point: { x: number; y: number }): void
+  showMenu(page: WindowConnection, point: { x: number; y: number }): void
 }
 
 /** Was die Routen der App brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -42,12 +44,16 @@ export interface AppRouteDependencies {
   /** Befehle des App-Menüs aus der Suche (suche/02). */
   commands: AppCommands
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
-  /** Die Grenzen je Fenster (`page/window-scope.ts`). */
-  scopes: Pick<WindowScopes, 'rateLimitPerPage' | 'scopeOf'>
+  /** Die Grenzen je Fenster (`page/connection-scope.ts`). */
+  scopes: Pick<ConnectionScopes, 'rateLimitPerConnection' | 'scopeOf'>
   shell: Pick<ShellHost, 'openUrl'>
   /** Die Rückfragen mit ihrem Zustand aus dem Zusammenbau (architecture/94). */
   leave: Pick<Leave, 'answerLeave' | 'checkingLeave'>
   quit: Pick<Quit, 'quitAnswerReceived'>
+  /** Die Rückfragen vor dem Abschalten einer Kern-Erweiterung (erweiterungen/08). */
+  switchOff: Pick<SwitchOff, 'mayDisable' | 'panesAnswered'>
+  /** Die Kern-Erweiterungen, deren Start fehlschlug (`switchMainPlugins`, erweiterungen/07). */
+  plugins: { failures(): ReadonlyMap<string, FailureReason> }
   language: Pick<AppLanguage, 'chosenLanguage' | 'setLanguageSetting'>
   /** Die Anordnung je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
@@ -65,8 +71,8 @@ export interface AppRouteDependencies {
 export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
   const { claude, windows, registry, shell, language } = dependencies
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
-  const linksOf = dependencies.scopes.rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
-  const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
+  const linksOf = dependencies.scopes.rateLimitPerConnection(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+  const errorsOf = dependencies.scopes.rateLimitPerConnection(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
   const reportUiError = uiErrorReporter(dependencies.log)
   // Je Fenster ein Schreiber; schließt das Fenster, schreibt er, was noch wartet.
   const layoutWriters = new WindowPart<LayoutWriter>()
@@ -113,7 +119,7 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
         : writer.set(environment.path, input)
     },
     reportError: (report, sender) => reportUiError(errorsOf(sender), report),
-    reportStart: (report, sender) => dependencies.startReport.rendered(sender.id, report),
+    reportStart: (report, sender) => dependencies.startReport.rendered(sender.pageId, report),
     checkingLeave: ({ requestId }, sender) => dependencies.leave.checkingLeave(requestId, sender),
     answerLeave: ({ requestId, allowed, drafts }, sender) =>
       dependencies.leave.answerLeave(requestId, allowed, sender, drafts),
@@ -123,7 +129,11 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
         (address) => void shell.openUrl(address),
         () => linksOf(sender).take(Date.now()).allowed
       ),
-    focusWindow: (_input, sender) => registry.focusPage(sender.id),
+    mayDisablePlugin: ({ id }, sender) => dependencies.switchOff.mayDisable(id, sender),
+    pluginFailures: () => [...dependencies.plugins.failures()].map(([id, reason]) => ({ id, reason })),
+    answerPluginLeaving: ({ requestId, allowed }, sender) =>
+      dependencies.switchOff.panesAnswered(requestId, allowed, sender),
+    focusWindow: (_input, sender) => registry.focusPage(sender.pageId),
     showMenu: (point, sender) => windows.showMenu(sender, point),
     runCommand: (id, sender) => dependencies.commands.run(sender, id),
     recording: () => dependencies.commands.recording(),

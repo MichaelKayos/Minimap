@@ -10,13 +10,39 @@
  * Reiter „Work“) ist im Workspace aufgegangen: Sein Session-Baum steht dort unter den
  * Workspaces. Ein gemerktes `sessions` liest sich weiter und gilt als Workspace
  * (`STORED_RIBBON_AREAS`, `ribbonAreaOf`).
+ *
+ * Kern-Erweiterungen bringen eigene Bereiche in ihren Daten mit (`ribbonAreas`, erweiterungen/18); sie stehen in
+ * derselben Folge und werden gleich gemerkt. Fehlt die Erweiterung, fällt ein gemerkter Wert beim Lesen still weg.
  */
 
 import type { GoCommandId } from './app-menu-commands'
+import { corePlugins, type CorePlugins } from './plugins'
+import { ribbonAreasOf, type PluginAreaInfo, type RibbonAreasOf } from './plugins/registry'
 
-/** Die Ribbon-Bereiche in der Reihenfolge des Ribbons. */
-export const RIBBON_AREAS = ['workspace', 'features', 'inbox', 'workflows', 'explorer', 'worktrees', 'studio'] as const
-export type RibbonArea = (typeof RIBBON_AREAS)[number]
+/** Die Ribbon-Bereiche des Kerns in der Reihenfolge des Ribbons. */
+const CORE_RIBBON_AREAS = ['workspace', 'features', 'workflows', 'explorer', 'studio'] as const
+export type CoreRibbonArea = (typeof CORE_RIBBON_AREAS)[number]
+/** Die Ribbon-Bereiche der Kern-Erweiterungen (erweiterungen/18). */
+export type PluginRibbonArea = RibbonAreasOf<CorePlugins>
+export type RibbonArea = CoreRibbonArea | PluginRibbonArea
+
+/**
+ * Die Bereiche des Kerns und der Erweiterungen in der Folge des Ribbons: ein Bereich einer Erweiterung mit
+ * `before` vor seinem Bereich des Kerns, die übrigen am Ende. Ein unbekannter Platz lässt den Start scheitern.
+ */
+export function inRibbonOrder(core: readonly string[], added: readonly Pick<PluginAreaInfo, 'id' | 'before'>[]) {
+  for (const { id, before } of added)
+    if (before !== undefined && !core.includes(before)) throw new Error(`plugin-unknown-before:${id}:${before}`)
+  const before = (area: string) => added.filter((one) => one.before === area).map(({ id }) => id)
+  const rest = added.filter((one) => one.before === undefined).map(({ id }) => id)
+  return [...core.flatMap((area) => [...before(area), area]), ...rest]
+}
+
+/** Die Ribbon-Bereiche der Kern-Erweiterungen mit Name, Symbol, Seite und Platz. */
+export const pluginRibbonAreas: readonly PluginAreaInfo[] = ribbonAreasOf(corePlugins)
+
+/** Die Ribbon-Bereiche in der Reihenfolge des Ribbons, mit denen der Kern-Erweiterungen. */
+export const RIBBON_AREAS = inRibbonOrder(CORE_RIBBON_AREAS, pluginRibbonAreas) as readonly RibbonArea[]
 
 /** Was `sidebarTabs` annimmt: die Bereiche und der frühere Bereich Sessions. */
 export const STORED_RIBBON_AREAS = [...RIBBON_AREAS, 'sessions'] as const
@@ -37,14 +63,31 @@ interface RibbonAreaInfo {
   command: GoCommandId
 }
 
-/** Bereiche mit Übersichtsseite: Workspace, Sessions, Feature Backlog, Inbox, Workflows, Studio. */
-const WITH_OVERVIEW: ReadonlySet<RibbonArea> = new Set(['workspace', 'features', 'inbox', 'workflows', 'studio'])
+/** Bereiche des Kerns mit Übersichtsseite: Workspace, Sessions, Feature Backlog, Workflows, Studio. */
+const WITH_OVERVIEW: ReadonlySet<string> = new Set(['workspace', 'features', 'workflows', 'studio'])
+
+/** Ein Bereich des Kerns; die übrigen bringt eine Erweiterung mit (`pluginRibbonArea`). */
+export const isCoreRibbonArea = (id: string): id is CoreRibbonArea =>
+  (CORE_RIBBON_AREAS as readonly string[]).includes(id)
+
+/** Der Ribbon-Bereich einer Kern-Erweiterung, oder `undefined` für einen des Kerns. */
+export const pluginRibbonArea = (id: string): PluginAreaInfo | undefined =>
+  pluginRibbonAreas.find((area) => area.id === id)
+
+/**
+ * Läuft, wozu der Bereich gehört? Ein Bereich des Kerns immer, einer einer Erweiterung nur, solange sie läuft
+ * (`running`, Schalter der Liste, erweiterungen/08); sonst zeigt ihn das Ribbon nicht.
+ */
+export const areaRuns = (id: string, running: ReadonlySet<string>): boolean => {
+  const plugin = pluginRibbonArea(id)?.plugin
+  return plugin === undefined || running.has(plugin)
+}
 
 /** Die Ribbon-Bereiche mit Übersichtsseite und Befehl, in der Reihenfolge des Ribbons. */
 export const ribbonAreas: readonly RibbonAreaInfo[] = RIBBON_AREAS.map((id) => ({
   id,
-  overview: WITH_OVERVIEW.has(id),
-  // Fehlt ein Bereich unter `menu.go`, scheitert diese Zeile beim Übersetzen.
+  overview: WITH_OVERVIEW.has(id) || pluginRibbonArea(id)?.overview === true,
+  // Fehlt ein Bereich des Kerns unter `menu.go`, scheitert diese Zeile beim Übersetzen.
   command: `go-${id}` as const
 }))
 

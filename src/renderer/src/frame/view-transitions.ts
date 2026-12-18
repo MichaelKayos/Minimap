@@ -45,6 +45,26 @@ function sameFrame(a: Frame, b: Frame): boolean {
   return a.view === b.view && a.parked === b.parked && a.maximized === b.maximized && a.paneCount === b.paneCount
 }
 
+/**
+ * Fragt für Felder, die gehen, wie beim Schließen einer geänderten Datei (Speichern, Verwerfen, Abbrechen) und führt
+ * die Antworten aus, sobald alle feststehen; `false`: abgebrochen, ein Speichern scheiterte oder `current` gilt nicht
+ * mehr. Auch vor dem Abschalten einer Erweiterung, deren Felder dann schließen (erweiterungen/08).
+ */
+export async function finishPanes(
+  guards: Pick<NavigationHost['guards'], 'prepare'>,
+  leaving: readonly PaneId[],
+  current: () => boolean
+): Promise<boolean> {
+  const decisions = await guards.prepare(leaving, current)
+  if (!decisions) return false
+  for (const decision of decisions) {
+    if (!current() || (decision.save && !(await decision.save()))) return false
+  }
+  if (!current()) return false
+  for (const decision of decisions) decision.finish?.()
+  return true
+}
+
 /** Plant zusammengehörige Schritte und bestätigt Abgänge, bevor der Store den neuen Stand übernimmt. */
 export function createViewTransitions({ frameNow, commit, guards, restored, moved }: NavigationHost) {
   /**
@@ -124,17 +144,6 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     )
   }
 
-  async function finishPanes(leaving: readonly PaneId[], current: () => boolean) {
-    const decisions = await guards.prepare(leaving, current)
-    if (!decisions) return false
-    for (const decision of decisions) {
-      if (!current() || (decision.save && !(await decision.save()))) return false
-    }
-    if (!current()) return false
-    for (const decision of decisions) decision.finish?.()
-    return true
-  }
-
   async function confirmWorkspace(
     before: Frame,
     after: Frame,
@@ -146,7 +155,7 @@ export function createViewTransitions({ frameNow, commit, guards, restored, move
     if (!current()) return false
     const answer = guards.confirmPage?.(after.view)
     if (answer && (!(await answer) || !current())) return false
-    if (guards.hasUnsaved(leaving) && !(await finishPanes(leaving, current))) return false
+    if (guards.hasUnsaved(leaving) && !(await finishPanes(guards, leaving, current))) return false
     accept()
     return true
   }

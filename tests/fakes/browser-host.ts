@@ -199,12 +199,12 @@ export function fakeBrowserHost({ hangsAfterCrash = false }: FakeOptions = {}): 
     async open(owner: BrowserOwner, { tabId, slot, address }) {
       calls.push(`open ${tabId}${address.isolation === undefined ? '' : ` isolated ${address.isolation}`}`)
       if (tabs.has(tabId)) return refused('failed')
-      const own = [...tabs.values()].filter((tab) => tab.owner === owner.id)
+      const own = [...tabs.values()].filter((tab) => tab.owner === owner.pageId)
       if (own.length >= MAX_BROWSER_TABS) return refused('limit')
       const reason = rejection(address)
       if (reason) return refused(reason)
       const tab: FakeTab = {
-        owner: owner.id,
+        owner: owner.pageId,
         slot,
         epoch: 0,
         history: [address],
@@ -334,8 +334,8 @@ export function fakeBrowserHost({ hangsAfterCrash = false }: FakeOptions = {}): 
       close(tabId)
     },
     async closeScope(owner) {
-      calls.push(`close-scope ${owner.id}`)
-      for (const [tabId, tab] of [...tabs]) if (tab.owner === owner.id) close(tabId)
+      calls.push(`close-scope ${owner.pageId}`)
+      for (const [tabId, tab] of [...tabs]) if (tab.owner === owner.pageId) close(tabId)
     },
     on(listener) {
       listeners.add(listener)

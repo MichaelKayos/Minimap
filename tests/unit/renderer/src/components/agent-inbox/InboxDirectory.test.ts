@@ -65,10 +65,21 @@ describe('Agentenverzeichnis', () => {
     expect(displayState({ ...agent, activation: 'manual' }, false, false, false)).toBe('manual')
     expect(displayState({ ...agent, activation: 'disabled' }, false, false, false)).toBe('disabled')
     expect(agentMark('builder', true)).toEqual({ symbol: '◆', accent: 'neutral' })
-    expect(Object.keys(profilePresets)).toHaveLength(7)
+    expect(profilePresets.chiefOfStaff).toEqual(['chief-of-staff', 'coordination'])
+    expect(profilePresets.orchestrator).toEqual(['orchestrator', 'coordination'])
     expect(
       (
-        ['architecture', 'review', 'test', 'implementation', 'research', 'documentation', 'coordination'] as const
+        [
+          'architecture',
+          'review',
+          'test',
+          'implementation',
+          'research',
+          'documentation',
+          'coordination',
+          'chiefOfStaff',
+          'orchestrator'
+        ] as const
       ).filter((key) => presetRights(key) === 'edit')
     ).toEqual(['implementation', 'documentation'])
   })

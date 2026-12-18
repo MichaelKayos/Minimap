@@ -3,14 +3,15 @@
  * laufenden Schritt genau einen abbricht (worktree-management/19). Je Route
  * einmal angelegt; ein Start meldet sich mit `end` ab.
  */
-import type { Page } from '../../ports/page'
+import type { ConnectionId } from '../../../shared/brands'
+import type { Connection } from '../../ports/connection'
 
 export function startCancels() {
   /** Nach der `id` der Seite: Dasselbe Fenster kann als anderes Objekt fragen. */
-  const running = new Map<number, Map<number, AbortController>>()
+  const running = new Map<ConnectionId, Map<number, AbortController>>()
   return {
     /** Ein Start beginnt: sein Signal, und `end`, wenn er vorbei ist. */
-    begin(page: Page, requestId: number): { signal: AbortSignal; end(): void } {
+    begin(page: Connection, requestId: number): { signal: AbortSignal; end(): void } {
       const controller = new AbortController()
       const ofPage = running.get(page.id) ?? new Map<number, AbortController>()
       running.set(page.id, ofPage.set(requestId, controller))
@@ -23,7 +24,7 @@ export function startCancels() {
       }
     },
     /** „Abbrechen“: der Start mit `requestId` in diesem Fenster, wenn er noch läuft. */
-    cancel(page: Page, requestId: number): void {
+    cancel(page: Connection, requestId: number): void {
       running.get(page.id)?.get(requestId)?.abort()
     }
   }

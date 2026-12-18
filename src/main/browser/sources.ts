@@ -10,11 +10,11 @@ import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
 import type { BrowserReason, TabSource } from '../../shared/browser'
 import { devOriginOf, guestUrlOf, type GuestSource } from '../../shared/browser-policy'
 import type { Refused } from '../../shared/file-problem'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 
 interface SourceLookups {
   /** Die Umgebung des Fensters; ohne Umgebung lädt kein Tab. */
-  environmentOf(page: Pick<Page, 'id'>): AbsolutePath | undefined
+  environmentOf(page: Pick<Connection, 'id'>): AbsolutePath | undefined
   /** Die registrierte Dev-Herkunft mit HMR-Port, oder `undefined`. */
   registeredOrigin(environment: AbsolutePath, origin: string): Promise<{ hmrPort?: number } | undefined>
   /** Die Wurzel einer Dateiquelle (S12). */
@@ -22,7 +22,7 @@ interface SourceLookups {
 }
 
 export type ResolveSource = (
-  owner: Pick<Page, 'id'>,
+  owner: Pick<Connection, 'id'>,
   source: TabSource,
   prototypeId: string | undefined
 ) => Promise<GuestSource | Refused<BrowserReason>>

@@ -7,6 +7,7 @@ import { absolutePath } from '@src/shared/brands'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asContents, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { watchPageHealth } from '@src/main/page/page-health'
+import { recordingEvents } from '@tests/fakes/event-sink'
 import {
   type Windows,
   appData,
@@ -41,7 +42,8 @@ let quitting = false
 const load = loaderFor(electron, () => quitting)
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (architecture/61). */
-const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+const windowOf = (page: { pageId: number }): FakeWindow =>
+  created().find((window) => window.webContents.id === page.pageId)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
@@ -78,9 +80,23 @@ describe('Umgebungs-Fenster', () => {
     expect(state.rememberWindowState).toHaveBeenCalledWith(
       appData,
       environment.path,
-      expect.objectContaining({ page: window.webContents }),
+      expect.objectContaining({ page: asContents(window.webContents) }),
       log
     )
+  })
+
+  it('meldet environment.opened beim neuen Fenster und environment.closed beim Schließen, nicht beim Hervorholen (erweiterungen/14)', async () => {
+    const events = recordingEvents()
+    windows = await load('win32', undefined, events)
+
+    const window = openWindow(environment)
+    windows.showEnvironmentWindow(environment)
+    window.emit('closed')
+
+    expect(events.events.map(({ name, payload }) => [name, payload])).toEqual([
+      ['environment.opened', { environment: environment.path }],
+      ['environment.closed', { environment: environment.path }]
+    ])
   })
 
   // Früher E2E (alter Fall 09-diagnose-und-menue, „schaltet ohne Neustart auf Englisch“), nach unten gezogen mit testing/54.
@@ -141,7 +157,7 @@ describe('Umgebungs-Fenster', () => {
 
   it('nimmt die Umgebung nach dem Schließen heraus; ein neues Öffnen baut ein neues Fenster', () => {
     const window = openWindow(environment)
-    expect(registry().environmentOf(window.webContents)).toEqual(environment)
+    expect(registry().environmentOf(asContents(window.webContents))).toEqual(environment)
     window.emit('closed')
     expect(registry().environmentPages()).toEqual([])
     expect(windows.showEnvironmentWindow(environment).opened).toBe(true)
@@ -156,7 +172,7 @@ describe('Umgebungs-Fenster', () => {
       registry()
         .environmentPages()
         .map((entry) => entry.page)
-    ).toEqual([one.webContents, two.webContents])
+    ).toEqual([asContents(one.webContents), asContents(two.webContents)])
   })
 
   it('lässt den Titel der Seite den Namen nicht ersetzen', () => {
@@ -173,7 +189,7 @@ describe('Umgebungs-Fenster', () => {
     const window = openWindow(environment)
     window.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'app://minimap/index.html', true)
     await vi.waitFor(() => expect(window.webContents.reload).toHaveBeenCalledOnce())
-    expect(dialog.message).toHaveBeenCalledWith(window.webContents, {
+    expect(dialog.message).toHaveBeenCalledWith(asContents(window.webContents), {
       kind: 'error',
       message: 'Die Ansicht ließ sich nicht laden',
       detail: expect.stringContaining('C:/Users/x/AppData/Roaming/Minimap/logs'),
@@ -190,7 +206,7 @@ describe('Umgebungs-Fenster', () => {
     dialog.message.mockResolvedValue(1)
     await expect(ask('unresponsive')).resolves.toBe('wait')
     expect(dialog.message).toHaveBeenLastCalledWith(
-      window.webContents,
+      asContents(window.webContents),
       expect.objectContaining({ message: 'Die Ansicht reagiert nicht', buttons: ['Neu laden', 'Warten'] })
     )
     await expect(ask('crashed')).resolves.toBe('close')
@@ -200,9 +216,9 @@ describe('Umgebungs-Fenster', () => {
 
   it('öffnet die Entwicklerwerkzeuge der Seite aus dem Menü „Diagnose“ (security/07)', () => {
     const window = openWindow(environment)
-    windows.openDevTools(window.webContents)
+    windows.openDevTools(asContents(window.webContents))
     expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
-    windows.openDevTools({ id: -1 })
+    windows.openDevTools({ pageId: -1 })
     expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
   })
 })

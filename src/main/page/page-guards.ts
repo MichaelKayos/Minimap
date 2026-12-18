@@ -21,8 +21,8 @@ export function denyWindowOpen(): { action: 'deny' } {
   return { action: 'deny' }
 }
 
-/** Was der Schutz von einer Seite braucht, aus dem Port abgeleitet. `WebContents` passt. */
-export type GuardedPage = Pick<CreatedPage, 'id' | 'getURL' | 'setWindowOpenHandler' | 'on'>
+/** Was der Schutz von einer Seite braucht, aus dem Port abgeleitet. Die Seite von Electron passt (`adapters/electron/window-connection.ts`). */
+export type GuardedPage = Pick<CreatedPage, 'id' | 'pageId' | 'getURL' | 'setWindowOpenHandler' | 'on'>
 
 /** Die Hülle der App, soweit der Schutz sie braucht: `on` gibt den Abbau des Zuhörers zurück. */
 interface GuardedApp {

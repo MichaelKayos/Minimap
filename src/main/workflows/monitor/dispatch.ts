@@ -3,16 +3,19 @@ import type { AbsolutePath } from '../../../shared/brands'
 import type { EngineCommand } from '../../../shared/workflows/engine'
 import type { WorkflowRun, HoldReason } from '../../../shared/workflows/journal'
 import { taskEffect, type TaskEffect } from '../../../shared/workflows/effects'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { PrepareWorkspace, WorkflowExecutor, WorkflowOutcome, WorkflowExecution } from '../executor'
 import type { createWorkflowPolicy } from '../policy'
 import type { createWorkflowRuns } from '../runs'
 import type { Change } from '../runs/storage'
 
+/** Das Fenster, aus dem ein Auftrag kommt (architecture/112). */
+type Owner = WindowConnection
+
 interface Delivery {
   callChild: (input: WorkflowExecution) => Promise<WorkflowOutcome>
   environment: AbsolutePath
-  owns?: (page: Page | undefined) => boolean
+  owns?: (page: Owner | undefined) => boolean
   prepareWorkspace?: PrepareWorkspace | undefined
   executors: WorkflowExecutor[]
   runs: ReturnType<typeof createWorkflowRuns>
@@ -35,7 +38,7 @@ export function createDispatch(parts: Delivery) {
   const paused = new Map<string, EngineCommand[]>()
   const controllers = new Map<string, Set<AbortController>>()
 
-  function accept(result: Change, page?: Page) {
+  function accept(result: Change, page?: Owner) {
     if ('reason' in result) return result
     const { run, commands } = result
     // Der Abbruch steht für alle beteiligten Läufe bereits im Journal.
@@ -57,7 +60,7 @@ export function createDispatch(parts: Delivery) {
     return 'reason' in list || !!inheritedEnd(run, list.runs)
   }
 
-  async function perform(run: WorkflowRun, command: EngineCommand, signal: AbortSignal, page?: Page): Promise<Reply> {
+  async function perform(run: WorkflowRun, command: EngineCommand, signal: AbortSignal, page?: Owner): Promise<Reply> {
     if (terminated(run, signal) || (parts.owns && !parts.owns(page))) return { reason: 'denied' }
     const node = run.definition.nodes.find((n) => n.id === command.nodeId)
     const checkpoint = run.checkpoints.at(-1)
@@ -102,7 +105,7 @@ export function createDispatch(parts: Delivery) {
     return result
   }
 
-  function finish(command: EngineCommand, reply: Reply, page?: Page) {
+  function finish(command: EngineCommand, reply: Reply, page?: Owner) {
     const { runId, invocationId, revision } = command
     const read = runs.get(runId)
     if ('reason' in read) return
@@ -127,7 +130,7 @@ export function createDispatch(parts: Delivery) {
 
   // Nur ein vor dem Start abgewiesener Prüfpunkt darf nach einem parallelen
   // Fortschritt neu gelesen werden. Eine unklare Wirkung bleibt zum Abgleich stehen.
-  async function launch(command: EngineCommand, page?: Page) {
+  async function launch(command: EngineCommand, page?: Owner) {
     const { runId } = command
     const controller = new AbortController()
     const active = controllers.get(runId) ?? new Set<AbortController>()
@@ -153,7 +156,7 @@ export function createDispatch(parts: Delivery) {
     }
   }
 
-  function resume(runId: string, page?: Page) {
+  function resume(runId: string, page?: Owner) {
     const waiting = paused.get(runId) ?? []
     paused.delete(runId)
     for (const command of waiting) void launch(command, page)

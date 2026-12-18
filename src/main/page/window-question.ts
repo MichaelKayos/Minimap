@@ -4,11 +4,17 @@
  * gilt sie als abgebrochen. Antwortet die Oberfläche nicht innerhalb von
  * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (reliability/05).
  */
-import type { Page } from '../ports/page'
-import type { ScopeOf } from './window-scope'
+import type { ConnectionId } from '../../shared/brands'
+import type { WindowConnection } from '../ports/connection'
+import type { ScopeOf } from './connection-scope'
 
 /** Wie lange die Oberfläche Zeit hat, bevor die App anders fragt. */
 export const QUESTION_TIMEOUT_MS = 10_000
+
+/** Eine Oberfläche, die eine Frage zeigen und beantworten kann. */
+export function readyToAsk(page: WindowConnection): boolean {
+  return !page.isClosed() && !page.isCrashed() && !page.isLoading()
+}
 
 interface WindowQuestions<T> {
   /**
@@ -16,16 +22,21 @@ interface WindowQuestions<T> {
    * Antwort aus, gilt die der `unanswered`-Frage, etwa einer Meldung des Systems;
    * ohne sie wartet die Frage ohne Grenze.
    */
-  ask(owner: Page, scopeOf: ScopeOf, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
+  ask(
+    owner: WindowConnection,
+    scopeOf: ScopeOf,
+    send: (requestId: number) => void,
+    unanswered?: () => Promise<T>
+  ): Promise<T>
   /** Die Oberfläche zeigt die Rückfrage bereits an. Kein zweiter Systemdialog. */
-  acknowledged(requestId: number, from: Pick<Page, 'id'>): void
+  acknowledged(requestId: number, from: Pick<WindowConnection, 'id'>): void
   /** Nur das Fenster, das gefragt wurde, darf antworten; es gilt nach `page.id`. */
-  answer(requestId: number, value: T, from: Pick<Page, 'id'>): void
+  answer(requestId: number, value: T, from: Pick<WindowConnection, 'id'>): void
 }
 
 /** Eine Art Rückfrage mit eigenen Nummern. `cancelled` gilt, wenn keine Antwort mehr kommt. */
 export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
-  const open = new Map<number, { ownerId: number; answer(value: T): void; acknowledged(): void }>()
+  const open = new Map<number, { ownerId: ConnectionId; answer(value: T): void; acknowledged(): void }>()
   let last = 0
   return {
     acknowledged(requestId, from) {
@@ -37,7 +48,7 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
       if (question?.ownerId === from.id) question.answer(value)
     },
     ask(owner, scopeOf, send, unanswered) {
-      if (owner.isDestroyed()) return Promise.resolve(cancelled)
+      if (owner.isClosed()) return Promise.resolve(cancelled)
       const requestId = ++last
       return new Promise((resolve) => {
         // Endet mit dem Bereich des Fensters: Schließen, Absturz, Neuladen. Nach dem

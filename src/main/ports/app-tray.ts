@@ -3,7 +3,8 @@
  * (Windows, Linux) bzw. in der Menüleiste (macOS), solange die App läuft. Das
  * Symbol bleibt fest, ohne Farbe und Zähler; der Zustand steht nur als Wort in
  * Tooltip und Menü. Linksklick zeigt das zuletzt benutzte Fenster, Rechtsklick
- * das Menü. Die Inbox liefert ihre Einträge zu (agent-inbox/48). Die Umsetzung
+ * das Menü. Erweiterungen liefern je einen Abschnitt zu (erweiterungen/05; die Inbox:
+ * agent-inbox/48), mit fertigen Texten aus ihrem Katalog. Die Umsetzung
  * steht in `adapters/electron/app-tray.ts`.
  */
 import type { Disposable } from './disposable'
@@ -17,18 +18,27 @@ interface AppTrayFolder {
 /** Der Autopilot als Wort, über alle offenen Ordner: angehalten vor an vor aus. */
 export type AppTrayAutopilot = 'off' | 'on' | 'paused'
 
-/** Die Einträge der Inbox im Hintergrund: Zähler für die Zeile mit dem Status, dazu der Notstopp. */
-export interface AppTrayInbox {
-  roots: number
-  running: number
-  paused: number
+/**
+ * Ein Abschnitt einer Erweiterung im Menü (erweiterungen/05): ihr Zustand als Wort, dazu höchstens ein Eintrag,
+ * der nach einer Rückfrage etwas tut (Inbox: Notstopp). Abbrechen ist vorgewählt.
+ */
+export interface AppTraySection {
+  status: string
+  action?: {
+    label: string
+    confirm: { message: string; cancel: string; confirm: string }
+    /** Titel und Satz, wenn `run` nicht gelang. */
+    failure: { title: string; message: string }
+    /** `false`, wenn es nicht gelang. */
+    run(): Promise<boolean>
+  }
 }
 
 export interface AppTrayState {
   folders: readonly AppTrayFolder[]
   autopilot: AppTrayAutopilot
-  /** Fehlt, solange keine Inbox im Hintergrund zustellt. */
-  inbox?: AppTrayInbox | undefined
+  /** Die Abschnitte der Erweiterungen, in der Folge ihrer Liste; leer ohne. */
+  sections: readonly AppTraySection[]
 }
 
 export interface AppTrayActions {
@@ -36,8 +46,6 @@ export interface AppTrayActions {
   showLast(): void
   /** „Zeigen“ eines Ordners. */
   show(page: number): void
-  /** Notstopp der Inbox nach der Rückfrage; `false`, wenn nicht alle anhielten. */
-  emergency(): Promise<boolean>
   quit(): void
 }
 

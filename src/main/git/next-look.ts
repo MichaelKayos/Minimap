@@ -8,7 +8,7 @@
 import { git } from '../../shared/contract/git'
 import type { LookSource } from '../../shared/git/worktree-diff'
 import { publish } from '../page/publish'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 
 export function createNextLook(source: LookSource) {
   let wanted = false
@@ -17,7 +17,7 @@ export function createNextLook(source: LookSource) {
       wanted = true
     },
     /** Der Beobachter sah nach, und nichts war anders. */
-    unchanged(page: Page): void {
+    unchanged(page: Connection): void {
       if (!wanted) return
       wanted = false
       publish(page, git.looked, source)

@@ -1,6 +1,6 @@
 import type { AbsolutePath } from '../../../shared/brands'
 import type { QuickRequest } from '../../../shared/contract/workflow-review'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import {
   quickAcceptance,
   verifiedQuick,
@@ -15,13 +15,13 @@ export function quickRoutes(
   parts: WorkflowParts,
   notes: ReturnType<typeof createReviewNotes>,
   serial: ReturnType<typeof createSerially>,
-  rootOf: (page: Page) => Promise<AbsolutePath | undefined>,
+  rootOf: (page: Connection) => Promise<AbsolutePath | undefined>,
   build: (parts: WorkflowParts, base: AbsolutePath) => Promise<BoardWrite>
 ) {
-  const records = new WeakMap<Page, ReturnType<typeof quickAcceptance>>()
+  const records = new WeakMap<Connection, ReturnType<typeof quickAcceptance>>()
   const confirm = { reason: 'confirm' } as const
   return {
-    async quickAccept(input: QuickRequest, sender: Page) {
+    async quickAccept(input: QuickRequest, sender: Connection) {
       const environment = parts.registry.environmentOf(sender)?.path
       const root = await rootOf(sender)
       if (!environment || !root) return confirm
@@ -36,7 +36,7 @@ export function quickRoutes(
       if ('ticket' in reply) parts.board.watch.refreshWorkflow(sender)
       return reply
     },
-    async undoQuick(token: string, sender: Page) {
+    async undoQuick(token: string, sender: Connection) {
       const service = records.get(sender)
       const root = parts.registry.environmentOf(sender)?.path
       if (!service || !root) return { reason: 'expired' } as const

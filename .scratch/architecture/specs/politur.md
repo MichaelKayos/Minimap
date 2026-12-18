@@ -96,12 +96,12 @@ Zuerst und allein 0.0a, dann 0.0b. Danach nebeneinander: 0.1, 0.3, 0.5, 0.6, 0.7
 
 ### 0.0a Windows-E2E wieder grün
 
-Bezug: keiner im Review; der Review hielt CI noch für blockiert. **Was:** Auf PR 20 scheitert „Electron E2E“ unter Windows seit dem Lauf vom 9. Dezember, 10:36 Uhr (um 10:09 Uhr grün) mit 4 von 109 Fällen: `05-raster-und-terminal:554` (Raster mit zwanzig Sessions), `07-terminal-anhaengen:201` (Fortschritt beim Beenden), `09-diagnose-und-menue:22` (Startzeile der Diagnose), `19-umbenennen:59` (`/rename` aus dem Terminal). Den auslösenden Commit zwischen den beiden Läufen eingrenzen, die Ursache beheben. Unter Linux lässt sich Windows nicht nachstellen: Belegt wird über CI. Dazu `infrastructure/03` gegen den heutigen Stand prüfen (Läufe bei Push und Pull Request sind in GitHub belegt) und die Kriterien abhaken, die erfüllt sind.
+Bezug: keiner im Review; der Review hielt CI noch für blockiert. **Was:** Auf PR 20 scheitert „Electron E2E“ unter Windows seit dem Lauf vom 9. Dezember, 10:36 Uhr (um 10:09 Uhr grün) mit 4 von 109 Fällen: `05-raster-und-terminal:554` (Raster mit zwanzig Sessions), `07-terminal-anhaengen:201` (Fortschritt beim Beenden), `09-diagnose-und-menue:22` (Startzeile der Diagnose), `19-umbenennen:59` (`/rename` aus dem Terminal). Den auslösenden Commit zwischen den beiden Läufen eingrenzen, die Ursache beheben. Unter Linux lässt sich Windows nicht nachstellen: Belegt wird über CI. Dazu `testarchitektur/52` gegen den heutigen Stand prüfen (Läufe bei Push und Pull Request sind in GitHub belegt) und die Kriterien abhaken, die erfüllt sind.
 
 **Abnahme:**
 - [ ] Im Ticket stehen der auslösende Commit und die Ursache je Fall.
 - [ ] „Electron E2E“ auf PR 20 ist unter Windows und macOS grün (Link zum Lauf im Ticket).
-- [ ] `infrastructure/03` ist mit Belegen aus GitHub aktualisiert und, wenn erfüllt, in der Prüfspalte.
+- [ ] `testarchitektur/52` ist mit Belegen aus GitHub aktualisiert und, wenn erfüllt, in der Prüfspalte.
 
 ### 0.0b Ein Formatierer
 
@@ -609,7 +609,7 @@ Der frühere Ausblick „Welle 3“. Die Ordnerregel und der Alias kommen aus We
 | 4.1 | `app-rahmen/49` | Befehle ausführen und Tasten aus dem Register | `app-rahmen` | task | L | – | `opus` |
 | 4.2 | `app-rahmen/50` | Ein Schema für Einstellungen | `app-rahmen` | task | M | – | `opus` |
 | 4.3 | `user-interface/10` | Navigation an einer Stelle; Ansichten aus einem Register | `technik` | task | L | – | `opus` |
-| 4.4 | `workflow-board/55` | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | – | `opus` |
+| 4.4 | `oberflaechen-architektur/11` | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | – | `opus` |
 | 4.5 | `app-rahmen/51` | `EnvironmentView.vue` entlasten | `app-rahmen` | task | M | 4.1, 4.3, 4.8 | `opus` |
 | 4.6 | `terminal/50` | `useXterm`: ein Aufbau für Kachel und Start-Terminal | `terminal` | task | M | – | `opus` |
 | 4.7 | `app-rahmen/52` | Overlays: ein Zustand für den offenen Dialog; eine Rückfrage | `app-rahmen` | task | M | 4.1 | `opus` |
@@ -714,7 +714,7 @@ Bezug: Ausblick 3.12; Review 6. **Was:** `StartPage` und `EnvironmentView` laden
 
 ### 4.12 Komplexität und CRAP blockieren
 
-Bezug: `quality/25`, `quality/13`; Entscheidung vom 10. Dezember 2026. **Was:** Nach den Teilungen der Welle 4 blockiert `npm run quality` auch bei Komplexität und CRAP, gegen eine Baseline mit dem Deckel als Zahl (Review: 44; nachzählen). Die Zahl darf nur fallen. `quality/25` wird in diesem Paket umgesetzt, statt ein neues Ticket anzulegen.
+Bezug: `quality/25`, `testarchitektur/56`; Entscheidung vom 10. Dezember 2026. **Was:** Nach den Teilungen der Welle 4 blockiert `npm run quality` auch bei Komplexität und CRAP, gegen eine Baseline mit dem Deckel als Zahl (Review: 44; nachzählen). Die Zahl darf nur fallen. `quality/25` wird in diesem Paket umgesetzt, statt ein neues Ticket anzulegen.
 
 **Abnahme:**
 - [ ] Der Deckel steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe).
@@ -992,7 +992,7 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 
 | Ticket | Frage | Entscheidung |
 |---|---|---|
-| `infrastructure/03` | CI läuft seit dem 29. November 2026 nicht. | Überholt: CI läuft wieder. Die roten Fälle unter Windows behebt 0.0a; `infrastructure/03` wird dort nachgeprüft. `infrastructure/08` und `infrastructure/12` bleiben offen. |
+| `testarchitektur/52` | CI läuft seit dem 29. November 2026 nicht. | Überholt: CI läuft wieder. Die roten Fälle unter Windows behebt 0.0a; `testarchitektur/52` wird dort nachgeprüft. `testarchitektur/53` und `infrastructure/12` bleiben offen. |
 | neu | `feature/fundament` liegt 650 Commits vor `main`. Vor dieser Runde zusammenführen? | Nein. `main` bleibt außen vor; der PR-20-Branch ist der Integrationsbranch. Gearbeitet wird auf `feature/fundament`, gepusht je Welle, PR 20 wird am Ende von Politur zusammengeführt. |
 | `76` | Umzug nach `features/` im Hauptprozess und in der Oberfläche? | Kein Umzug. Die vorhandenen Ordner werden Funktionen mit Einstiegsdatei (2.8); die Oberfläche bekommt eine geschriebene Regel (3.8). |
 | neu | Ein Formatierer für das ganze Repo? | Ja, als Paket 0.0b vor den übrigen Paketen der Welle 0. |
@@ -1021,14 +1021,14 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 | `terminal/21`, `terminal/20` | Bremse für die PTY; Speicher bei vielen Sessions. | Erst 5.5 messen. |
 | `security/05` | Signieren und Notarisieren. | Vor einer öffentlichen Version; Aktualisierungen erst danach. |
 | neu | WebGL unter macOS bei über 16 Terminals (1.12). | Braucht einen Mac. |
-| `testing/17`, `infrastructure/11`, `49`, `50` | wie bisher | |
+| `testarchitektur/16`, `infrastructure/11`, `49`, `prozesse-und-zusammenbau/07` | wie bisher | |
 
 ## Vorhandene Tickets, die dazugehören
 
 - `79` (schreibende Aufrufe hinter Stores): schließt mit 4.9.
 - `48` (Bilder über ein eigenes Schema): baut auf 5.1 auf, das Schema ist dann da.
-- `testing/99` (E2E auf den Smoke-Satz): triagieren. Dazu gehört: ein Profil je Datei, damit CI teilen kann, und `waitUntil` statt der 39 festen Pausen.
-- `quality/13` und `18` bis `31` (Tests gegen CRAP-Befunde): Die Pakete 2.4 bis 2.6, 3.4 und 4.3 bis 4.6 ziehen Logik heraus und erledigen einen Teil; dort abhaken, was entsteht.
+- `testarchitektur/50` (E2E auf den Smoke-Satz): triagieren. Dazu gehört: ein Profil je Datei, damit CI teilen kann, und `waitUntil` statt der 39 festen Pausen.
+- `testarchitektur/56` und `testarchitektur/26` bis `38` (ohne `testing/75`; Tests gegen CRAP-Befunde): Die Pakete 2.4 bis 2.6, 3.4 und 4.3 bis 4.6 ziehen Logik heraus und erledigen einen Teil; dort abhaken, was entsteht.
 - `terminal/23`, `terminal/26`: umgesetzt, stehen aber noch auf `ready-for-agent`; prüfen und in die Prüfspalte.
 
 ## Bewusst nicht Teil
@@ -1048,7 +1048,7 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 **Was sich geändert hat:** ein Formatierer (oxfmt) für das ganze Repo; `npm test` läuft unter 4 GB (Pool `threads`); `check:fast` und `test:watch`, Lint-Tests als eigenes Projekt `lint`; Lint-Tests ohne feste Pfade, Budget des Einstiegs am gebauten Paket (`npm run budget`); Richtungen nur in fallow, Modul-Listen in ESLint aus einer Tabelle (`eslint.config.js` 444 Zeilen); Typprüfung in vier Projekten mit `tsconfig.base.json`; `docs/architecture.md` und acht Rezepte, per Probe ohne Vorwissen geprüft; `CLAUDE.md` je Teilsystem; E2E unter Linux nur auf virtueller Anzeige. Echter Fehler gefunden und behoben: Die Leseansicht zeigte unter macOS einen veralteten Verlauf (testing/27).
 
 **Offen geblieben, mit Grund:**
-- `infrastructure/03` Kriterium 1 (Push auf `main`) erst nach dem Merge von PR 20 belegbar.
+- `testarchitektur/52` Kriterium 1 (Push auf `main`) erst nach dem Merge von PR 20 belegbar.
 - `quality:change` gegen den PR-20-Stand vor der Formatierung meldet die Formatierung als neue Befunde; gemessen wurde gegen ff364354. Nach dem Push stimmt die Basis wieder.
 - E2E und Skripte laufen `strict`, aber mit `noImplicitAny: false` (cq/76: 806 bzw. 178 Stellen); bei Bedarf eigenes Ticket.
 - Fenster der E2E unter macOS und Windows nehmen weiter den Fokus; die Fälle brauchen echten Fokus (testing/28).
@@ -1076,7 +1076,7 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 
 **Fertig, in der Prüfspalte:** 90, 92, 93, 94, testing/29, 95, 96, workflow-board/54, sessions/48, 108. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“). CI auf PR 20 (Stand `14c36de4`, mit den Commits, die parallel direkt auf PR 20 kamen) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48457965805), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48457965879) unter Windows und macOS.
 
-**In ihrer Spalte, mit Notiz:** 91 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von 92 (5 Dateien ohne Fake) und 95 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/47 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
+**In ihrer Spalte, mit Notiz:** 91 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von 92 (5 Dateien ohne Fake) und 95 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: prozesse-und-zusammenbau/12 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
 
 **Was sich am Verhalten geändert hat:**
 - Überschreiben im Editor scheitert, wenn die Datei inzwischen über 1 MB groß oder kein UTF-8 ist; ein Pfad außerhalb der Umgebung wird mit `outside` abgelehnt (90).
@@ -1096,7 +1096,7 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 - Die Vorschau mit bis zu 2 s nach Ruhe ist annehmbar; erst bei Beschwerden eine Zahl in der Konfiguration.
 - Die Schleife der Sessionliste auf `follow`/`poll` wird ein Paket in Welle 3 (schließt 91).
 - Anhängen aus einem zweiten Fenster während eines Fortsetzens bleibt aus (nie zwei Prozesse in einer Session).
-- Prüfung von Hand: app-rahmen/47, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
+- Prüfung von Hand: prozesse-und-zusammenbau/12, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
 - `eslint.config.js`: Ziel unter 450 Zeilen bleibt; Welle 3 erzeugt die Blöcke aus einer Tabelle.
 - Smells aus dem Review gehen in den Zuschnitt: `AttachId` ins Paket „Marken für IDs und Pfade“; `Failed('busy')` als Ergebnis nach dem Muster aus 2.12; Teilung von `terminals.ts`, `followWorkflow` nach `workflow/` und Umbenennen von `write-queue.ts` zusammen in ein Paket.
 - Effect: keine Bibliothek; die drei Ideen (Sperrliste für alte Ergebnisformen samt `remoteFailure` über Valibot, `createScope`, 3.8 auf `effectScope`) sind Kandidaten für Welle 3.
@@ -1148,7 +1148,7 @@ Bezug: performance/04, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf 
 **Fertig, in der Prüfspalte:** app-rahmen/49 (4.1), app-rahmen/50 (4.2), user-interface/10 (4.3), app-rahmen/51 (4.5), terminal/50 (4.6), app-rahmen/52 (4.7), testing/102 (4.10), quality/25 (4.12), dazu quality/36 (3.7; `eslint.config.js` von der Zeilengrenze ausgenommen, Entscheidung vom 10. Dezember) und testing/103 (Stryker). `npm run check` grün (534 Testdateien, 6010 Tests), `npm run test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund (nach `restoredCriterion` als reinem Helfer mit Test), Standards- und Spec-Review durch, harte Befunde behoben. CI auf PR 20 (Stand `49afee36`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48502330596), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48502330592) unter Windows und macOS.
 
 **In der Spalte geblieben, mit Notiz:**
-- workflow-board/55 (4.4): Die Workflow-Stores liegen bei höchstens 398 Zeilen; `stores/terminals.ts` hat 686, darum ist „keine Store-Datei über 500“ wörtlich verfehlt.
+- oberflaechen-architektur/11 (4.4): Die Workflow-Stores liegen bei höchstens 398 Zeilen; `stores/terminals.ts` hat 686, darum ist „keine Store-Datei über 500“ wörtlich verfehlt.
 - 100 (4.8): `App.vue` (`onNotice`, `onQuitQuestion`) und `use-i18n.ts` (`onLanguageChanged`) melden sich ohne Scope an.
 - 79 (4.9): Die Schreibregel gilt nur unter `components/**`; ein Composable kann selbst schreiben (`use-view-history.ts`, `showElsewhere`).
 - performance/04 (4.11): Startzeit nicht eindeutig gemessen (belastete Maschine); die zweite Sprache lädt nicht nach.

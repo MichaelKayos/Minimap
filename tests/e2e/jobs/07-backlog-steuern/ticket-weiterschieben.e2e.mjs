@@ -129,7 +129,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    // Das Board hält neue Stände an (`minimapHoldWorkflow`, workflow-board/22): Sonst meldete der Dateiwächter
+    // Das Board hält neue Stände an (`minimapHoldWorkflow`, testarchitektur/63): Sonst meldete der Dateiwächter
     // die Änderung von außen womöglich vor dem Klick, und es gäbe keinen Konflikt.
     test('Hat sich die Datei von außen geändert, schreibt Minimap nichts und wendet die Änderung auf dem neuen Stand an', async () => {
       const outside = ticketTwo.replace('## Comments\n', '## Comments\n\nVon außen.\n')

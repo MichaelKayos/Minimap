@@ -5,7 +5,7 @@ stage: verify
 
 **Früher:** `codebase-quality/62`
 
-**What to build:** Die Spezifikation legt fest, dass fallow erst blockiert, wenn alle Befunde abgearbeitet sind, ohne Baseline. Heute sind 70 Funktionen über einer Schwelle, und bis die Tickets testing/69–82 erledigt sind, kann jede Änderung neue hinzufügen. Zu entscheiden ist, ob Komplexität und CRAP schon jetzt gegen den heutigen Stand blockieren.
+**What to build:** Die Spezifikation legt fest, dass fallow erst blockiert, wenn alle Befunde abgearbeitet sind, ohne Baseline. Heute sind 70 Funktionen über einer Schwelle, und bis die Tickets testarchitektur/26–38 und testing/75 erledigt sind, kann jede Änderung neue hinzufügen. Zu entscheiden ist, ob Komplexität und CRAP schon jetzt gegen den heutigen Stand blockieren.
 
 **Type:** grilling
 
@@ -22,7 +22,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 ## Abnahmekriterien
 
 - [x] Die Entscheidung steht in `.scratch/quality/spec.md` unter „Einführung“.
-- [x] Ticket `13` ist an die Entscheidung angepasst.
+- [x] Ticket testarchitektur/56 ist an die Entscheidung angepasst.
 - [x] Der Deckel für Komplexität und CRAP steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe; Plan Politur 4.12).
 - [x] `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.
 

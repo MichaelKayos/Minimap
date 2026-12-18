@@ -1,5 +1,5 @@
 /**
- * Konformitätssuite für `PtyPort`-Adapter (testing/13, architecture/58). Die Fälle stehen
+ * Konformitätssuite für `PtyPort`-Adapter (testarchitektur/15, architecture/58). Die Fälle stehen
  * als Daten in `fixtures/pty/conformance-cases.json`; hier steht, wie man sie
  * gegen einen Adapter ausführt. Ein Adapter bringt nur einen
  * `ConformanceDriver` mit, der die abstrakten Programme (`programs.ts`) auf

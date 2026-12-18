@@ -3,6 +3,7 @@ import { menuEntries } from '../../../shared/commands'
 import type { RibbonArea } from '../../../shared/ribbon-areas'
 import { ribbonAreaCommands, ribbonResetCommands, ribbonShowCommands } from '../../../shared/ribbon-menu-commands'
 import { api } from '../app/api'
+import { areaName } from '../frame/ribbon'
 import { toMenuItems, type MenuItem } from '../menus/menu-items'
 import { useMessages } from './use-i18n'
 import type { RibbonLayout } from './use-ribbon-layout'
@@ -31,7 +32,7 @@ export function useRibbonMenu(layout: RibbonLayout) {
 
   const showItems = (): MenuItem[] =>
     layout.hidden.value.flatMap((area) =>
-      toMenuItems(menuEntries(ribbonShowCommands, t.value, t.value.sidebar.ribbon.areas[area], api.host.id), {
+      toMenuItems(menuEntries(ribbonShowCommands, t.value, areaName(t.value.sidebar.ribbon.areas, area), api.host.id), {
         'ribbon-show': () => layout.setHidden(area, false)
       })
     )

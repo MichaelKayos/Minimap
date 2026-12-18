@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { INBOX_OWNER, nameOf, profileOf } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import InboxMessageBody from './InboxMessageBody.vue'

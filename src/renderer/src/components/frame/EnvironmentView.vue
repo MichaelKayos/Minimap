@@ -7,7 +7,7 @@ import { useEnvironmentFollowers } from '../../composables/use-environment-follo
 import { useEnvironmentLifecycle } from '../../composables/use-environment-lifecycle'
 import { useGoCommands } from '../../composables/use-go-commands'
 import { useRibbonAreas } from '../../composables/use-ribbon-areas'
-import { useSidebarActions } from '../../composables/use-sidebar-actions'
+import { pluginWindowCommands, providePluginSlots } from '../../plugins'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useTerminalSlots } from '../../composables/use-terminal-slots'
 import { useWorkspaceSidebarDrop } from '../../composables/use-workspace-sidebar-drop'
@@ -102,10 +102,12 @@ const {
 } = useWorkspaceSidebarDrop()
 
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
+// Stores, Suche und Einstellungen bekommen die Beiträge der Erweiterungen (erweiterungen/05).
+providePluginSlots()
 useEnvironmentFollowers({
   'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
   'git-bar-toggle': () => useGitBarStore().toggle(),
-  'system-monitor': useSidebarActions().systemMonitor,
+  ...pluginWindowCommands(),
   ...useGoCommands({
     backToGrid,
     showArea: areas.show,

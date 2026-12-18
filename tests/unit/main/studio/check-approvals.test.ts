@@ -10,7 +10,7 @@ import type { AbsolutePath } from '@src/shared/brands'
 import type { BrowserHostEvent } from '@src/shared/browser'
 import { studioCheck } from '@src/shared/contract/studio-check'
 import { pathPlatformFor } from '@src/shared/path-containment'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '../../../fakes/session-id'
 
 const env = 'C:\\projekt' as AbsolutePath
@@ -47,7 +47,7 @@ async function setup() {
       approvals: gateway,
       recordCheck
     },
-    checkTab: (tabId) => (tabId === 'c1' ? { owner: { id: 1 } } : undefined),
+    checkTab: (tabId) => (tabId === 'c1' ? { owner: { pageId: 1 } } : undefined),
     run,
     onHostEvent: (listener) => {
       hostListeners.add(listener)

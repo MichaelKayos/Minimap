@@ -8,7 +8,6 @@ import type { Content } from '../frame/layout'
 import type { FileTarget } from '../sessions/worktree-details'
 import { useNoticesStore } from './notices'
 import { useViewStore } from './view'
-import { useWorktreeCommitsStore } from './worktree-commits'
 
 type FileContent = Extract<Content, { kind: 'file' | 'worktreeFile' }>
 
@@ -28,20 +27,21 @@ const noFilter = () => ({ files: '', uncommitted: '' })
 export const useWorktreeFilesStore = defineStore('worktree-files', () => {
   const notices = useNoticesStore()
   const view = useViewStore()
-  const commits = useWorktreeCommitsStore()
 
   /** Der Filter je Liste; er gilt bis zum Wechsel des Worktrees (Q54). */
   const filters = ref(noFilter())
   let place: string | undefined
 
-  /** Die Ansicht zeigt `worktree` in der Umgebung; ist es ein anderer als zuletzt, sind die Filter leer und die Commits zu. */
-  function showPlace(environmentPath: string, worktree: string | null): void {
+  /**
+   * Die Ansicht zeigt `worktree` in der Umgebung; ist es ein anderer als zuletzt, sind die Filter leer und `true`:
+   * Dann schließt die Ansicht auch ihre Commits (`worktree-commits.ts`, Teil der Erweiterung Worktrees).
+   */
+  function showPlace(environmentPath: string, worktree: string | null): boolean {
     const next = JSON.stringify([environmentPath, worktree])
-    if (next !== place) {
-      filters.value = noFilter()
-      commits.reset()
-    }
+    const changed = next !== place
+    if (changed) filters.value = noFilter()
     place = next
+    return changed
   }
 
   /** Aus diesem Diff geht es zur Ansicht zurück: Den Fokus bekommt seine Datei in der Liste. */

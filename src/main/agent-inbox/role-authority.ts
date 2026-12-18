@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { createHash } from 'node:crypto'
-import { agentProfileSchema, type AgentProfile } from '../../shared/agent-inbox/model'
+import { agentProfileSchema, type AgentProfile } from '../../shared/agent-profiles/model'
 import {
   roleBaseline,
   roleDecision,

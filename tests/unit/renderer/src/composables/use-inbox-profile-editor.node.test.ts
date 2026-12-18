@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { m } from '@src/renderer/src/composables/use-i18n'
 import { useInboxProfileEditor, type ProfileServices } from '@src/renderer/src/composables/use-inbox-profile-editor'
 import type { InboxGrant } from '@src/shared/agent-inbox/access'
-import type { AgentProfile } from '@src/shared/agent-inbox/model'
+import type { AgentProfile } from '@src/shared/agent-profiles/model'
 import type { InboxProfileOpenResult, InboxProfilePreview } from '@src/shared/agent-inbox/profile-edit'
 
 function deferred<T>() {

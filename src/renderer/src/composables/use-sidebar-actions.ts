@@ -1,10 +1,9 @@
-import type { RibbonArea } from '../../../shared/ribbon-areas'
+import { pluginRibbonArea, type CoreRibbonArea, type PluginRibbonArea } from '../../../shared/ribbon-areas'
 import type { Session } from '../../../shared/session'
+import type { SimplePage } from '../frame/pages'
 import { isFullscreen } from '../frame/workspace-view'
 import { useDragStore } from '../stores/drag'
 import { useDrawerStore } from '../stores/drawer'
-import { useInboxAttentionStore } from '../stores/inbox-attention'
-import { useInboxChatOpenStore } from '../stores/inbox-chat-open'
 import { useNewSessionStore } from '../stores/new-session'
 import { useRecentItemsStore } from '../stores/recent-items'
 import { useSettingsPageStore } from '../stores/settings-page'
@@ -21,7 +20,6 @@ import { useItemDetail } from './use-item-detail'
 import { useQuickStartHere } from './use-quick-start-here'
 import type { SessionId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
-import type { InboxAttentionItem } from '../../../shared/agent-inbox/questions'
 
 /**
  * Öffnet eine Session aus jeder Ansicht: im Vollbild wechselt die gemeinsame Leiste die
@@ -46,8 +44,10 @@ export function useOpenSession(): (session: Session) => void {
   }
 }
 
-/** Ein Bereich mit Übersicht, dazu der Abschnitt Sessions im Workspace mit dem Raster „Alle Sessions“. */
-export type OverviewArea = Exclude<RibbonArea, 'explorer' | 'worktrees'> | 'sessions'
+/** Ein Bereich des Kerns mit Übersicht, dazu der Abschnitt Sessions im Workspace mit dem Raster „Alle Sessions“. */
+type CoreOverviewArea = Exclude<CoreRibbonArea, 'explorer'> | 'sessions'
+/** Dazu die Bereiche der Erweiterungen; ihre Übersicht ist ihre Seite (`page` in den Daten, erweiterungen/18). */
+export type OverviewArea = CoreOverviewArea | PluginRibbonArea
 
 /** Nach einer Session oder Datei aus der Schublade geht der Fokus in den Arbeitsbereich. */
 const intoWorkspace = { focusWorkspace: true }
@@ -71,8 +71,6 @@ export function useSidebarActions() {
   const workflowDialogs = useWorkflowDialogsStore()
   const recent = useRecentItemsStore()
   const quickStartHere = useQuickStartHere()
-  const attention = useInboxAttentionStore()
-  const chatOpen = useInboxChatOpenStore()
   const settingsPage = useSettingsPageStore()
   const { openSession: open, focus: focusItem } = useItemDetail()
 
@@ -98,11 +96,6 @@ export function useSidebarActions() {
       drag.closePicker()
       return mainView.navigate([{ type: 'park' }, create ? { type: 'workflows', create: true } : { type: 'workflows' }])
     },
-    async inbox(): Promise<boolean> {
-      drawer.close()
-      drag.closePicker()
-      return mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
-    },
     /** Die Seite des Studios, etwa über „Gehe zu → Studio“ (app-rahmen/64). */
     async studio(): Promise<boolean> {
       drawer.close()
@@ -122,11 +115,14 @@ export function useSidebarActions() {
         (await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'settings' }]))
       if (shown && group) settingsPage.jumpTo(group)
     },
-    /** Die Seite „Systemmonitor“ aus dem Menü „Diagnose“ (systemmonitor/01); die Anordnung bleibt dahinter behalten. */
-    systemMonitor(): void {
+    /**
+     * Eine Seite ohne Angaben aus einem Befehl, etwa „Systemmonitor“ aus dem Menü „Diagnose“ (systemmonitor/01); die
+     * Anordnung bleibt dahinter behalten. Für die Befehle der Kern-Erweiterungen (erweiterungen/04).
+     */
+    openPage(kind: SimplePage): Promise<boolean> {
       drawer.close()
       drag.closePicker()
-      void mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'monitor' }])
+      return mainView.navigate([{ type: 'park' }, { type: 'page', kind }])
     },
     /**
      * Ein Bereich ohne Übersicht (Dateien, Worktrees) aus dem Ribbon verlässt die Seite
@@ -213,18 +209,6 @@ export function useSidebarActions() {
       drag.closePicker()
       navigation.showBoard(id)
     },
-    /** Ein Eintrag aus „Braucht dich“ in der Seitenleiste (app-rahmen/71): die Inbox an seiner Nachricht. */
-    async openInboxAction(item: InboxAttentionItem): Promise<void> {
-      drawer.close()
-      drag.closePicker()
-      if (await mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])) attention.target = item
-    },
-    /** Eine übrige Unterhaltung aus der Seitenleiste (app-rahmen/71): die Inbox mit ihr. */
-    async openInboxChat(threadId: string): Promise<void> {
-      drawer.close()
-      drag.closePicker()
-      await chatOpen.openChat(threadId)
-    },
     /** Ein Workflow oder ein laufender Lauf aus der Seitenleiste (app-rahmen/71) auf der Seite Workflows. */
     async openWorkflowItem(target: { definition: string } | { run: string }): Promise<void> {
       drawer.close()
@@ -243,7 +227,7 @@ export function useSidebarActions() {
    * Kopfzeile. `false`: Die Navigation wurde verweigert (etwa eine Canvas mit Änderungen), der
    * Hauptbereich blieb. Der Workspace ohne gemerkte Anordnung zeigt trotzdem seine Liste.
    */
-  const overviews: Record<OverviewArea, () => Promise<boolean> | boolean> = {
+  const overviews: Record<CoreOverviewArea, () => Promise<boolean> | boolean> = {
     workspace: async () => {
       await actions.workspace()
       return true
@@ -254,10 +238,22 @@ export function useSidebarActions() {
       actions.features()
       return true
     },
-    inbox: () => actions.inbox(),
     workflows: () => actions.workflows(),
     studio: () => actions.studio()
   }
 
-  return { ...actions, overview: (area: OverviewArea) => overviews[area]() }
+  /** Die Übersicht eines Bereichs einer Erweiterung: ihre Seite, wie Studio (etwa die Inbox). */
+  async function pluginOverview(area: string): Promise<boolean> {
+    const page = pluginRibbonArea(area)?.page
+    if (!page) return true
+    drawer.close()
+    drag.closePicker()
+    return mainView.navigate([{ type: 'park' }, { type: 'page', kind: page as SimplePage }])
+  }
+
+  return {
+    ...actions,
+    overview: (area: OverviewArea) =>
+      Object.hasOwn(overviews, area) ? overviews[area as CoreOverviewArea]() : pluginOverview(area)
+  }
 }

@@ -5,19 +5,19 @@ import { computed } from 'vue'
 import type { WorkflowDefinition, WorkflowNode } from '../../../../../shared/workflows/model'
 import { setting, completions, completionRules } from '../../../workflows/forms'
 import { useMessages } from '../../../composables/use-i18n'
-import { useInboxStore } from '../../../stores/inbox'
+import { usePluginSlotsStore } from '../../../stores/plugin-slots'
 import WorkflowRoutes from './WorkflowRoutes.vue'
 import WorkflowSession from './WorkflowSession.vue'
 const props = defineProps<{ doc: WorkflowDefinition; node?: WorkflowNode }>()
 const emit = defineEmits<{ patch: [settings: Record<string, unknown>] }>()
-const inbox = useInboxStore()
+const agents = usePluginSlotsStore()
 const modelVisible = computed(() => !props.node || ['agent', 'prompt'].includes(props.node.kind))
 const t = useMessages()
 const labels = computed(() => t.value.workflows.canvas.fields)
 const profile = computed(() => {
   const n = props.node
   if (n?.kind !== 'agent') return undefined
-  return inbox.profiles.find((p) => 'agent:' + p.id === n.agentId)
+  return agents.agentProfiles.find((p) => 'agent:' + p.id === n.agentId)
 })
 const config = computed(() => (props.node ? props.node.settings : props.doc.settings))
 const options = {

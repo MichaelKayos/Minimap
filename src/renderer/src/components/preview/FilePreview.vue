@@ -34,8 +34,6 @@ import { followCommands } from '../../menus/window-commands'
  * Editor; alles andere ist nur zum Lesen. Für jede Datei entsteht die Ansicht
  * neu. Der Inhalt ist nicht vertrauenswürdig.
  */
-// Erst beim Öffnen einer Canvas: vue-flow gehört nicht in den Start.
-const CanvasView = defineAsyncComponent(() => import('../canvas/CanvasView.vue'))
 // Erst bei einer HTML-Datei: Rahmen und Leiste gehören nicht in den Start.
 const HtmlView = defineAsyncComponent(() => import('./HtmlView.vue'))
 
@@ -95,9 +93,9 @@ const views = useFileViews({
   notice: () => model.notice.value,
   reader: () => settings.values.markdownReader
 })
-const { isMarkdown, isCanvas, showSource, mode, canvasMode, editable, paged, text, asMarkdown, markdownSource } = views
+const { isMarkdown, showSource, mode, canvasMode, editable, paged, text, asMarkdown, markdownSource } = views
 const { frameUrl, htmlTooLarge, showCanvas, canvasBanner, modeSwitch, truncated, noticeText } = views
-const { readerPresentation, renderedHtml, pending, blocks, renderedSource, taskSource } = views
+const { readerPresentation, renderedHtml, pending, blocks, renderedSource, taskSource, ownView } = views
 const external = useExternalChanges(model)
 const dirty = model.dirty
 
@@ -214,8 +212,9 @@ onBeforeUnmount(feed.stop)
         :aria-label="t.files.preview.content"
       >
         <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
-        <CanvasView
-          v-if="isCanvas"
+        <component
+          :is="ownView.component"
+          v-if="ownView"
           v-show="showCanvas"
           :path="path"
           :pane="pane"

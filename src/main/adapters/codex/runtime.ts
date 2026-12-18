@@ -9,6 +9,7 @@ import type { CodexAccess } from './access'
 import type { Pipe } from './process'
 import { createRpc, type Observer, type Rpc } from './rpc'
 import { capabilities } from './catalogue'
+import { mailTools } from './mail-tools'
 
 type Server = {
   verified?: boolean
@@ -74,12 +75,13 @@ const initialized = v.object({
 type State = { server: Server; token: string; account: string; models: string[] }
 type Refusal = { reason: NativeReason }
 type Instance = { key: string; rpc: Rpc; token: string; capabilities: NativeCapabilities }
-async function launch(state: State, backend: Backend, observe: Observer): Promise<Instance | Refusal> {
+async function launch(state: State, backend: Backend, observe: Observer, mail = false): Promise<Instance | Refusal> {
   const { server, account, token, models } = state
   const pipe = await server.connect(account, token).catch(() => undefined)
   if (!pipe) return { reason: 'failed' } as const
   const rpc = createRpc(pipe, observe)
   const init = await rpc.call('initialize', {
+    ...(mail && server.version === qualified && { capabilities: { experimentalApi: true } }),
     clientInfo: { name: 'Minimap', title: 'Minimap', version: backend.version }
   })
   if ('reason' in init) {
@@ -132,12 +134,17 @@ const idle = v.object({
     turns: v.array(v.object({ status: v.picklist(['completed', 'failed', 'interrupted']) }))
   })
 })
-export async function bind(rpc: Rpc, cwd: string, id?: string): Promise<NativeReply<v.InferOutput<typeof threadId>>> {
+export async function bind(
+  rpc: Rpc,
+  cwd: string,
+  id?: string,
+  mail = false
+): Promise<NativeReply<v.InferOutput<typeof threadId>>> {
   if (id && !(await rpc.claim(id))) return { reason: 'busy' }
   const params = { sandbox: 'read-only', approvalPolicy: 'never', cwd, modelProvider: 'openai_chatgpt_plan' }
   const result = id
     ? await rpc.call('thread/resume', { ...params, threadId: id })
-    : await rpc.call('thread/start', params)
+    : await rpc.call('thread/start', { ...params, ...(mail && { dynamicTools: mailTools }) })
   if ('reason' in result) return result
   const parsed = v.safeParse(thread, result.value)
   if (!parsed.success) return { reason: 'invalid-result' } as const
@@ -163,7 +170,7 @@ async function exited(pending: Promise<void>) {
   }
 }
 
-export function runtime(backend: Backend, account: string, observe: Observer) {
+export function runtime(backend: Backend, account: string, observe: Observer, mail = false) {
   let current: Instance | undefined
   let closed = false
   let retiring = Promise.resolve()
@@ -191,13 +198,18 @@ export function runtime(backend: Backend, account: string, observe: Observer) {
       return { ...current, capabilities: { ...current.capabilities, models }, reused: true }
     }
     if (!(await exited(retire())) || closed) return { reason: 'connection-lost' }
-    const next = await launch(state, backend, (message) => {
-      if (current && message && JSON.stringify(message).includes(state.token)) {
-        current.rpc.close()
-        return
-      }
-      return current && observe(message)
-    })
+    const next = await launch(
+      state,
+      backend,
+      (message) => {
+        if (current && message && JSON.stringify(message).includes(state.token)) {
+          current.rpc.close()
+          return
+        }
+        return current && observe(message)
+      },
+      mail
+    )
     if ('reason' in next) return next
     if (closed) {
       next.rpc.close()

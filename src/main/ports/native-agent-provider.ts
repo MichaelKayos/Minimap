@@ -14,11 +14,28 @@ import type {
 } from '../../shared/sessions/native-provider'
 import type { NativeEvent, NativeSnapshot } from '../../shared/sessions/native-session'
 import type { NativeReason } from '../../shared/sessions/native-values'
+import type { Disposable } from './disposable'
 
 export type NativeReply<T> = { value: T } | Refused<NativeReason>
 export type SkillCatalog = NativeReply<string[]> & { versions?: { id: string; version: string }[] }
 type Emit = (event: NativeEvent) => void
 type Acknowledgement = Promise<NativeReply<true>>
+
+export type MailToolAction =
+  | { kind: 'list' }
+  | { kind: 'status'; id: string }
+  | {
+      kind: 'send'
+      text: string
+      targets: ({ kind: 'session'; sessionId: SessionId } | { kind: 'new'; name: string; role?: string | undefined })[]
+    }
+
+export type MailToolHandler = (input: {
+  sessionId: SessionId
+  runId: NativeStart['runId']
+  callId: string
+  action: MailToolAction
+}) => Promise<NativeReply<string>>
 
 /** Pro Gespräch genau eine Quelle. Erst das bestätigte Ereignis beendet einen Lauf. */
 export interface NativeAgentProvider {
@@ -31,6 +48,8 @@ export interface NativeAgentProvider {
     signal: AbortSignal
   }): Promise<NativeReply<string>>
   quota?(): import('../../shared/provider-quota').QuotaWindow[]
+  bindMail?(handler: MailToolHandler): Disposable
+  supportsMail?(sessionId: SessionId): boolean
   /** Ausschließlich über eine vorhandene Verbindung im isolierten Profil. */
   discover?(sessionId: SessionId, query: HistoryQuery, known: ReadonlySet<string>): Promise<NativeReply<HistoryPage>>
   readonly id: NativeSnapshot['providerId']

@@ -20,7 +20,7 @@
 5. **Tickets:** Jedes Ticket dieses Plans ist `resolved` oder hat unter „Comments“, was fehlt und warum.
 6. **Bericht `abschluss.md`:** Stand in drei Sätzen. Was fertig ist. Was nicht, mit Grund. Was ein Mensch prüfen muss (macOS, deutsche Tastatur, echte 125 % und 150 %, zwei Bildschirme, Rechner ohne Cascadia Mono). Messwerte vorher und nachher. Neue Tickets für alles, was aufgefallen ist und nicht mehr in diesen Plan gehört.
 
-**Blocked by:** 04, terminal/13, app-rahmen/15, sessions/29, sessions/30, sessions/31, terminal/14, terminal/15, terminal/16, sessions/32, app-rahmen/16, sessions/33, app-rahmen/17, sessions/34, app-rahmen/18, sessions/35, app-rahmen/19, security/01, reliability/02, architecture/14, testing/03, infrastructure/05, 05, terminal/17
+**Blocked by:** 04, terminal/13, app-rahmen/15, sessions/29, sessions/30, sessions/31, terminal/14, terminal/15, terminal/16, sessions/32, app-rahmen/16, sessions/33, app-rahmen/17, sessions/34, app-rahmen/18, sessions/35, app-rahmen/19, security/01, prozesse-und-zusammenbau/11, architecture/14, testing/03, prozesse-und-zusammenbau/08, 05, terminal/17
 
 **Status:** resolved
 

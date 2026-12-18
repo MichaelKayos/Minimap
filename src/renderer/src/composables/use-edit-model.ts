@@ -191,7 +191,7 @@ export function createEditModel(options: EditModelOptions) {
     return result
   }
 
-  /** Der Editor nimmt einen Stand wieder auf, den eine frühere Ansicht derselben Datei hielt. */
+  /** Der Editor nimmt einen gesicherten Stand wieder auf, etwa den Entwurf nach dem Neustart (`use-markdown-draft`). */
   function restore(held: { draft: string; base: Base }): void {
     base.value = held.base
     draft.value = held.draft

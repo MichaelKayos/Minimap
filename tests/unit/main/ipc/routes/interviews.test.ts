@@ -14,10 +14,10 @@ import {
 import { createAppData } from '@src/main/adapters/app-data'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { absolutePath } from '@src/shared/brands'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
-import { WindowScope } from '@src/main/page/window-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { ConnectionScope } from '@src/main/page/connection-scope'
 import { routeInterviews } from '@src/main/ipc/routes/interviews'
 import { deferred } from './terminal-route-harness'
 
@@ -57,7 +57,7 @@ function setup(providerId = 'first', pause?: (signal: AbortSignal) => Promise<vo
   const data = createAppData((name) => join(home, name))
   const environment = absolutePath(join(home, 'projekt'))
   const env = { path: environment, name: 'Test' }
-  const scope = new WindowScope(vi.fn())
+  const scope = new ConnectionScope(vi.fn())
   const message = vi.fn(async () => 1)
   const calls: string[] = []
   const { call } = routeHarness<Page>((router) =>

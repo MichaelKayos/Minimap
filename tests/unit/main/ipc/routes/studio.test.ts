@@ -4,15 +4,15 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { routeStudio } from '@src/main/ipc/routes/studio'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { APP_FILES, type AppData, type AppFile } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { studio } from '@src/shared/contract/studio'
 import type { Session } from '@src/shared/session'
 import type { StudioSnapshot } from '@src/shared/studio/model'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import { routeHarness } from '@tests/support/route-harness'
 
@@ -48,7 +48,7 @@ describe('Route des Studios', () => {
   const page = fakePage(1)
 
   function setUp() {
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     return routeHarness<Page>((router) =>
       routeStudio(router, {
         files: environmentFiles,

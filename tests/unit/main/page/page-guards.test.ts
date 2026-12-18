@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
-import { createFakeWebContents } from '@tests/unit/fake-window'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 
 describe('Fenster bleiben bei der App', () => {
   it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
@@ -38,7 +38,7 @@ describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
     guardEveryPage(app)
     // Etwa eine Seite, die ein Fehler oder ein Angriff an `createWindows` vorbei öffnet.
     const page = createFakeWebContents({ url: 'app://minimap/index.html' })
-    app.emitter.emit('web-contents-created', {}, page)
+    app.emitter.emit('web-contents-created', {}, asContents(page))
 
     const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
     page.emit('will-navigate', away)
@@ -59,10 +59,10 @@ describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
   it('lässt einen Gast des Studios navigieren, sobald der Host ihn kennt; Pop-ups und webview bleiben verboten (S9)', () => {
     const app = fakeApp()
     const guests = new Set<number>()
-    guardEveryPage(app, (page) => guests.has(page.id))
+    guardEveryPage(app, (page) => guests.has(page.pageId))
     const page = createFakeWebContents({ url: 'http://localhost:5173/' })
     // `web-contents-created` kommt im Konstruktor der View, bevor der Host den Gast kennt.
-    app.emitter.emit('web-contents-created', {}, page)
+    app.emitter.emit('web-contents-created', {}, asContents(page))
     guests.add(page.id)
 
     const link = { url: 'http://localhost:5173/kunden', preventDefault: vi.fn() }
@@ -79,7 +79,7 @@ describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
     const app = fakeApp()
     guardEveryPage(app).dispose()
     const page = createFakeWebContents()
-    app.emitter.emit('web-contents-created', {}, page)
+    app.emitter.emit('web-contents-created', {}, asContents(page))
     expect(page.setWindowOpenHandler).not.toHaveBeenCalled()
   })
 })

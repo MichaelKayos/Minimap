@@ -5,7 +5,7 @@ import { terminal } from '@src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
 import { type Terminals } from '@src/main/terminal/terminals'
 import { sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import {
   type Current,
   type Scopes,

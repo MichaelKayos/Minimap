@@ -50,7 +50,7 @@
     {
       "id": "cross-cutting-concerns",
       "title": "Cross Cutting Concerns",
-      "description": "Querschnittsthemen, die jedes Feature tragen: Architektur, Qualität, Tests, Infrastruktur, Sicherheit, Compliance, Performance und Robustheit."
+      "description": "Querschnitt jedes Features: Sicherheit, Compliance, Performance, Robustheit. Architektur, Qualität, Tests und Infrastruktur stehen in Software Design."
     },
     {
       "id": "agentic-development",
@@ -81,6 +81,11 @@
       "id": "releasing-and-publishing",
       "title": "Releasing and publishing",
       "description": "Release Workflow and distributing updated"
+    },
+    {
+      "id": "software-design",
+      "title": "Software Design",
+      "description": "Architektur von Minimap: je Baustein eine Karte mit Grenzen, Schulden und Tickets für gezielte Sessions, dazu Architektur, Qualität, Tests und Infrastruktur."
     },
     {
       "id": "user-interface",

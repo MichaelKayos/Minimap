@@ -1,12 +1,14 @@
 ---
 title: "Quality"
 description: "Codequalität messbar halten: Lint, Typprüfung, Formatierer, fallow mit totem Code, Duplikaten, Komplexität und CRAP."
-epic: "cross-cutting-concerns"
+epic: "software-design"
 ---
 
 # Quality
 
-Teil des Epics „Cross Cutting Concerns“. Die Tickets kamen am 17. Dezember 2026 aus den aufgelösten Bereichen `technik` und `codebase-quality`; jedes nennt unter **Früher:** seine alte Nummer, die ganze Tabelle steht in [cross-cutting.tsv](../../docs/agents/scratch-migration/cross-cutting.tsv).
+Teil des Epics „Software Design“ (bis 18. Dezember 2026 „Cross Cutting Concerns“). Die Tickets kamen am 17. Dezember 2026 aus den aufgelösten Bereichen `technik` und `codebase-quality`; jedes nennt unter **Früher:** seine alte Nummer, die ganze Tabelle steht in [cross-cutting.tsv](../../docs/agents/scratch-migration/cross-cutting.tsv).
+
+Am 18. Dezember 2026 zogen die offenen Tickets, die klar zu einem Baustein gehören, in die Bausteine des Epics „Software Design“; die Zuordnung steht in [software-design.tsv](../../docs/agents/scratch-migration/software-design.tsv), die Karten der Bausteine nennen, was hier bleibt.
 
 ## Spezifikationen
 
@@ -49,7 +51,7 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 
 ## Offene Fragen
 
-- Keine; die CRAP-Befunde sind in Ticket 23 eingeordnet und auf die Tickets testing/69–82 verteilt, E2E-Code und Mess-Skripte sind ausgenommen (siehe „Ausnahmen“).
+- Keine; die CRAP-Befunde sind in Ticket 23 eingeordnet und auf die Tickets testarchitektur/26, testarchitektur/27, testarchitektur/28, testarchitektur/29, testarchitektur/30, testarchitektur/31, testing/75, testarchitektur/32, testarchitektur/33, testarchitektur/34, testarchitektur/35, testarchitektur/36, testarchitektur/37, testarchitektur/38 verteilt, E2E-Code und Mess-Skripte sind ausgenommen (siehe „Ausnahmen“).
 
 ## Tickets
 

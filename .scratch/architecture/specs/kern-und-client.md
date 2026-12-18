@@ -4,25 +4,25 @@ Plan zu [ADR 0024](../../../docs/adr/0024-ein-vertrag-ueber-jede-verbindung-kein
 
 **Ziel.** Der Vertrag geht über jede Verbindung, nicht nur über ein Fenster: zuerst für den Erweiterungs-Host aus PR #49 (Bereich `erweiterungen`, Ticket 12), später vielleicht für einen lokalen Client wie die CLI. Der Kern bleibt im Hauptprozess von Electron; kein eigener Kern-Prozess, kein Daemon.
 
-**Wie weit:** Schritt 1 (Verbindung statt Fenster) und Schritt 2 nur mit MessagePort sind geplant. Der Socket für lokale Clients wartet auf das Grilling 241. Schritt 3 (Kern als eigener Prozess) und Schritt 4 (Daemon) sind verworfen, mit Wiedervorlage (ADR 0024, „Verworfen“).
+**Wie weit:** Schritt 1 (Verbindung statt Fenster) und Schritt 2 nur mit MessagePort sind geplant. Der Socket für lokale Clients wartet auf das Grilling 116. Schritt 3 (Kern als eigener Prozess) und Schritt 4 (Daemon) sind verworfen, mit Wiedervorlage (ADR 0024, „Verworfen“).
 
 ## Tickets
 
 | Nr. | Ticket | Blockiert von | Für PR #49 nötig |
 |---|---|---|---|
-| 237 | [Verbindung statt Seite](../issues/237-verbindung-statt-seite.md) | terminal/77 | ja |
-| 238 | [Arten von Clients im Vertrag, geprüft im Router](../issues/238-clients-im-vertrag.md) | 237 | ja |
-| 239 | [Router über Rahmen, mit Konformitätssuite der Serverseite](../issues/239-router-ueber-rahmen.md) | 238 | ja |
-| 240 | [MessagePort-Transport für den Erweiterungs-Host](../issues/240-messageport-transport.md) | 239 | ja (vor erweiterungen/12) |
-| 241 | [Grilling: Live-Zugriff von außen auf die laufende App](../issues/241-grilling-live-zugriff.md) | – | nein |
-| 242 | [Spike: `dev:web` gegen das echte Backend](../issues/242-spike-dev-web-echtes-backend.md) | 239 | nein |
-| 243 | [Lokaler Socket mit Token](../issues/243-lokaler-socket-mit-token.md) | 239, 241 | nein |
+| 112 | [Verbindung statt Seite](../issues/112-verbindung-statt-seite.md) | terminal/77 | ja |
+| 113 | [Arten von Clients im Vertrag, geprüft im Router](../issues/113-clients-im-vertrag.md) | 112 | ja |
+| 114 | [Router über Rahmen, mit Konformitätssuite der Serverseite](../issues/114-router-ueber-rahmen.md) | 113 | ja |
+| 115 | [MessagePort-Transport für den Erweiterungs-Host](../issues/115-messageport-transport.md) | 114 | ja (vor erweiterungen/12) |
+| 116 | [Grilling: Live-Zugriff von außen auf die laufende App](../issues/116-grilling-live-zugriff.md) | – | nein |
+| 117 | [Spike: `dev:web` gegen das echte Backend](../issues/117-spike-dev-web-echtes-backend.md) | 114 | nein |
+| 118 | [Lokaler Socket mit Token](../issues/118-lokaler-socket-mit-token.md) | 114, 116 | nein |
 
-**Reihenfolge (Q22, ergänzt durch Q44):** erweiterungen/02 (Spike aus PR #49) und das Terminal-Modell bis terminal/77 ([ADR 0026](../../../docs/adr/0026-ein-terminal-modell.md)) → 237 → 238 → erweiterungen/03–05 → 239 → 240 → erweiterungen/12. Der Tray (app-rahmen/78–81) läuft daneben. 241 hat keine Eile; 242 ruht, 243 wartet auf 241 (Q16).
+**Reihenfolge (Q22, ergänzt durch Q44):** erweiterungen/02 (Spike aus PR #49) und das Terminal-Modell bis terminal/77 ([ADR 0026](../../../docs/adr/0026-ein-terminal-modell.md)) → 112 → 113 → erweiterungen/03–05 → 114 → 115 → erweiterungen/12. Der Tray (app-rahmen/78–81) läuft daneben. 116 hat keine Eile; 117 ruht, 118 wartet auf 116 (Q16).
 
 **Für PR #49 (Bereich `erweiterungen`, noch nicht in `main`):** Q20 dort sagt „per MessagePort zum Erweiterungs-Host“; entschieden ist der Weg über den Hauptprozess (ADR 0024, Q14). Jeder Aufruf der API v1 nennt seinen Ordner statt „aktiver Ordner“ (Q15). erweiterungen/12 bekommt `**Blocked by:** architecture/115`, erweiterungen/03 `architecture/113`, sobald der PR gemergt ist.
 
-237 bis 240 lassen sich einzeln mergen und ändern kein Verhalten der App, bis erweiterungen/12 den Host startet.
+112 bis 115 lassen sich einzeln mergen und ändern kein Verhalten der App, bis erweiterungen/12 den Host startet.
 
 ## Bewusst nicht jetzt
 

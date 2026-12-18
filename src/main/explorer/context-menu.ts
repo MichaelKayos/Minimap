@@ -7,7 +7,7 @@ import { showNotice } from '../page/window-notice'
 import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
 import type { MenuHost } from '../ports/menu-host'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { EntryMenuCommandId, EntryMenuOffer, EntryPaneAction } from '../../shared/entry-menu-commands'
 import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
@@ -38,13 +38,13 @@ export async function showEntryMenu(
     newSession,
     newSessionFiles
   }: Omit<EntryMenuOffer, 'canOpenDefault'>,
-  contents: Page
+  contents: WindowConnection
 ): Promise<void> {
   const { files, host, system } = parts
   const found = await resolveEntry(files, environmentPath, entry)
   // Ob es ein Ordner ist, entscheidet der Hauptprozess, nicht die Oberfläche (terminal/46).
   const folder = !!found && (await files.kind(environmentPath, entry)) === 'folder'
-  if (!found || contents.isDestroyed()) return
+  if (!found || contents.isClosed()) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
   const showError = (message: string): void => showNotice(system.dialog, contents, { message, detail: entry })

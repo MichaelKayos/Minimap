@@ -3,7 +3,7 @@ import type { CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
 import { messagesFor } from '@src/shared/i18n'
 import { edgeChoices, edgeLabelField, groupNameField, nodeChoices } from '@src/renderer/src/canvas/style-choices'
 
-const texts = messagesFor('de').files.canvas.edit
+const texts = messagesFor('de').canvas.edit
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,
   type: 'text',

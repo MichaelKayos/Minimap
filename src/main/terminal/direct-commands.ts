@@ -1,9 +1,9 @@
 /**
  * Hält vorbereitete direkte PTY-Befehle (für Anbieter ohne Hintergrund-Attach)
  * zwischen Start/Fortsetzen und dem anschließenden `terminal.attach` des
- * reservierenden Fensters.
+ * reservierenden Fensters, nach der Kennung seiner Verbindung (architecture/112).
  */
-import type { SessionId } from '../../shared/brands'
+import type { ConnectionId, SessionId } from '../../shared/brands'
 import type { TerminalCommand } from '../ports/agent-provider'
 
 export interface DirectCommand {
@@ -14,12 +14,12 @@ export interface DirectCommand {
 }
 
 export function createDirectCommands() {
-  const entries = new Map<SessionId, DirectCommand & { owner: number }>()
+  const entries = new Map<SessionId, DirectCommand & { owner: ConnectionId }>()
   return {
-    set(sessionId: SessionId, owner: number, entry: DirectCommand): void {
+    set(sessionId: SessionId, owner: ConnectionId, entry: DirectCommand): void {
       entries.set(sessionId, { ...entry, owner })
     },
-    take(sessionId: SessionId, owner: number): DirectCommand | undefined {
+    take(sessionId: SessionId, owner: ConnectionId): DirectCommand | undefined {
       const entry = entries.get(sessionId)
       if (!entry || entry.owner !== owner) return undefined
       entries.delete(sessionId)
@@ -30,7 +30,7 @@ export function createDirectCommands() {
         ...(entry.discoverSessionId && { discoverSessionId: entry.discoverSessionId })
       }
     },
-    clearForOwner(owner: number): void {
+    clearForOwner(owner: ConnectionId): void {
       for (const [sessionId, entry] of entries) {
         if (entry.owner === owner) entries.delete(sessionId)
       }

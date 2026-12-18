@@ -10,7 +10,7 @@ name: Prüfungen
 # - „CI grün“ fasst die Linux-Jobs zusammen und ist die Pflichtprüfung im Ruleset von main.
 # - macOS und Windows je ein Job „Plattform“ (Unit- und Komponententests ohne Coverage, PTY gegen echtes node-pty, Paket
 #   und sein Start): bei bereiten Pull Requests, nachts und von Hand, nicht beim Push auf main. Sie beraten, das Tor
-#   wartet nicht auf sie. Den Rauchtest im Browser unter macOS (testing/66) fährt electron-e2e.yml nachts und mit dem
+#   wartet nicht auf sie. Den Rauchtest im Browser unter macOS (testarchitektur/23) fährt electron-e2e.yml nachts und mit dem
 #   Label `alle-systeme`. Fünf macOS-Runner teilen sich alle Branches; jeder macOS-Job je Push kostet Wartezeit.
 # Node kommt aus .nvmrc (24). Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt.
 # Entwürfe: nur die Linux-Prüfungen ohne E2E. `ready_for_review` löst den Workflow neu aus.
@@ -130,7 +130,7 @@ jobs:
       # Blockierend (scripts/quality/quality.mjs --health): jede Funktion über einer Schwelle für Komplexität oder
       # CRAP, gemessen mit der Coverage aus npm test. Den Rest von fallow prüft die Schnellprüfung.
       - run: npm run quality:health
-      # Echtes node-pty (infrastructure/14), hier der Unix-Adapter.
+      # Echtes node-pty (testarchitektur/54), hier der Unix-Adapter.
       - run: npm run test:pty
 
   node26:
@@ -232,7 +232,7 @@ jobs:
         timeout-minutes: 15
         env:
           MINIMAP_SERIAL_IO: ${{ runner.os == 'Windows' && '1' || '0' }}
-      # Echtes node-pty (infrastructure/14); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
+      # Echtes node-pty (testarchitektur/54); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
       - run: npm run test:pty
         timeout-minutes: 10
       # Bau und Prüfung des Inhalts samt Start des mitgelieferten ripgrep (check-*-package.mjs, Teil von build:*),

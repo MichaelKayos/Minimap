@@ -82,7 +82,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       useSnapshot(next)
     })
     // Nur im E2E-Build: Der Test hält neue Stände an, damit das Board beim
-    // Schreiben sicher den alten Hash kennt (workflow-board/22). Loslassen liefert
+    // Schreiben sicher den alten Hash kennt (testarchitektur/63). Loslassen liefert
     // den letzten angehaltenen Stand nach.
     if (__MINIMAP_E2E__) {
       Object.assign(window, {

@@ -2,7 +2,7 @@ import { absolutePath } from '@src/shared/brands'
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { app as appContract } from '@src/shared/contract/app'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createLeave } from '@src/main/windows/leave'
 import { QUESTION_TIMEOUT_MS } from '@src/main/page/window-question'
 import { fakeSystemHost } from '../../fake-system-host'
@@ -10,12 +10,12 @@ import { asContents, createFakeWebContents as createContents } from '../../fake-
 
 // Wie im Zusammenbau: Der Bereich jeder Seite endet, wenn sie weg ist oder neu lädt.
 const app = new EventEmitter()
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 scopes.track({ on: (event, listener) => (app.on(event, listener), { dispose: () => void app.off(event, listener) }) })
 
 function createFakeWebContents(): ReturnType<typeof createContents> {
   const contents = createContents()
-  app.emit('web-contents-created', {}, contents)
+  app.emit('web-contents-created', {}, asContents(contents))
   return contents
 }
 

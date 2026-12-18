@@ -10,7 +10,7 @@ import {
   type ClaudeLaunch
 } from '@src/main/adapters/platform/win32-launch'
 
-/** Die Regeln als Daten, auch für eine zweite Implementierung (testing/19). Pfade sind Windows-Text. */
+/** Die Regeln als Daten, auch für eine zweite Implementierung (testarchitektur/17). Pfade sind Windows-Text. */
 interface Rules {
   shimTargetOf: { name: string; text: string; expected: string | null }[]
   searchFoldersOf: { name: string; pathValue: string; home: string; expected: string[] }[]

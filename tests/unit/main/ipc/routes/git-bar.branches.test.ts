@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { routeGitBar } from '@src/main/ipc/routes/git-bar'
 import type { GitFiles } from '@src/main/ports/git-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath } from '@src/shared/brands'
 import { gitBar } from '@src/shared/contract/git-bar'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const files: GitFiles = {
   kind: async (entry) => (entry === '/repo/.git' ? 'directory' : undefined),
   readText: async () => undefined
 }
-const page = { id: 1 } as Page
+const page = fakePage(1)
 
 function harness(environment: string | null) {
   const cli = fakeGitCli({

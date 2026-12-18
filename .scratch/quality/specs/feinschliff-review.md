@@ -135,7 +135,7 @@ Jeder Befund hat eine Nummer. Die Tickets verweisen darauf. „bestätigt“ hei
 |---|---|---|
 | Q1 | **Installiert ist `node-pty` 1.1.0, festgelegt 1.2.0-beta.19.** Kein lokaler Lauf seit `f9077fe` hat den ausgelieferten Stand geprüft. Die Notiz „E2E nach Beta 59/59“ in `architecture/05` beschreibt sehr wahrscheinlich 1.1.0 | `npm ls node-pty`, `node_modules/node-pty/package.json` |
 | Q2 | Für den ausgelieferten Stand (Beta, DOM-Zeichner, ein Helfer, paketiert) gibt es keine Messung. `terminal/specs/windows-terminal.md` Abschnitt 6 hat keine Spalte „Nachher“ | `terminal/specs/windows-terminal.md` |
-| Q3 | GitHub Actions startet keine Läufe, PR 7 hat null Prüfungen. Kein Skript `check` als Ersatz | `infrastructure/03`, `package.json` |
+| Q3 | GitHub Actions startet keine Läufe, PR 7 hat null Prüfungen. Kein Skript `check` als Ersatz | `testarchitektur/52`, `package.json` |
 | Q4 | macOS: stark geändert (Beta, ADR 0007, Start-Ansicht, Sprachen), nie gelaufen. Ticket `terminal/12` nennt Dateien, die es nicht mehr gibt | `terminal/issues/12` |
 | Q5 | `terminal/specs/windows-terminal.md` widerspricht dem Stand: E-2 „1.1.0 behalten“, Abschnitt 9 „WebGL nicht abschalten“, Abschnitt 4 nennt `platform/windows.ts` | `terminal/specs/windows-terminal.md` |
 | Q6 | Umgesetzte Tickets stehen auf `ready-for-agent`: `windows-terminal` 02 bis 09, `architektur` 01, 02, 04, 10 | `.scratch/*/issues` |

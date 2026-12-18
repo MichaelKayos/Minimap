@@ -1,16 +1,17 @@
 import { expect, it } from 'vitest'
 import { routeHarness } from '@tests/support/route-harness'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { absolutePath } from '@src/shared/brands'
 import { workflows } from '@src/shared/contract/workflows'
 import { routeWorkflows } from '@src/main/ipc/routes/workflows'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 
 it('bindet die Projektdateien an das anfragende Fenster und prüft das Ergebnis', async () => {
   const files = memoryFiles({ '.minimap/workflows/README.md': 'Dokumentation' })
   const registry = {
-    environmentOf: ({ id }: { id: number }) => (id === 1 ? { name: 'Projekt', path: absolutePath('/projekt') } : null)
+    environmentOf: ({ id }: Pick<Page, 'id'>) =>
+      id === windowConnectionId(1) ? { name: 'Projekt', path: absolutePath('/projekt') } : null
   }
   const { call } = routeHarness<Page>((router) => routeWorkflows(router, files, registry))
   const file = 'Test.bpmn'

@@ -17,14 +17,13 @@ import {
   type WorktreeStepId
 } from '../../../shared/git/worktree-step'
 import type { WorktreeView } from '../../../shared/git/worktrees'
+import { menuEntries, type MenuEntry } from '../../../shared/commands'
 import {
   mainFolderCommands,
-  menuEntries,
   worktreeMenuCommands,
-  type MenuEntry,
   type WorktreeMenuCommandId,
   type WorktreeMenuState
-} from '../../../shared/commands'
+} from '../../../shared/worktree-menu-commands'
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import { m } from '../composables/use-i18n'

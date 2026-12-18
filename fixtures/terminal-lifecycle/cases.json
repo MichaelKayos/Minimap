@@ -9,7 +9,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -130,7 +130,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -173,7 +173,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -210,7 +210,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -353,7 +353,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -453,7 +453,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -572,7 +572,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -693,7 +693,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -724,7 +724,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -756,7 +756,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -807,7 +807,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -839,7 +839,7 @@
           "event": {
             "type": "attach",
             "sessionId": "t",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -870,7 +870,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -895,7 +895,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         }
@@ -908,7 +908,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -940,7 +940,7 @@
           "event": {
             "type": "attach",
             "sessionId": "t",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1025,7 +1025,7 @@
           "event": {
             "type": "attach-starting",
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1033,7 +1033,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 120,
               "rows": 40
@@ -1045,7 +1045,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 10,
               "rows": 5
@@ -1057,7 +1057,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1096,7 +1096,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -1141,7 +1141,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 99,
               "rows": 33
@@ -1153,7 +1153,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1190,7 +1190,7 @@
           "event": {
             "type": "attach-starting",
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1198,7 +1198,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 120,
               "rows": 40
@@ -1210,7 +1210,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1247,7 +1247,7 @@
           "event": {
             "type": "attach-starting",
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1255,7 +1255,7 @@
           "event": {
             "type": "attach-starting",
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1263,7 +1263,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 120,
               "rows": 40
@@ -1283,7 +1283,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1320,7 +1320,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1352,7 +1352,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1365,7 +1365,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1388,7 +1388,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1420,7 +1420,7 @@
           "event": {
             "type": "write",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "data": "fremd"
           },
           "effects": []
@@ -1429,7 +1429,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 10,
               "rows": 5
@@ -1441,7 +1441,7 @@
           "event": {
             "type": "write",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "data": "eigen"
           },
           "effects": [
@@ -1456,7 +1456,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 100,
               "rows": 30
@@ -1477,7 +1477,7 @@
           "event": {
             "type": "write",
             "sessionId": "gibt-es-nicht",
-            "owner": 1,
+            "owner": "window-1",
             "data": "x"
           },
           "effects": []
@@ -1491,7 +1491,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1580,7 +1580,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1617,7 +1617,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1690,7 +1690,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1791,7 +1791,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1841,7 +1841,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -1949,7 +1949,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2055,7 +2055,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2092,7 +2092,7 @@
           "event": {
             "type": "attach",
             "sessionId": "alt",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2131,7 +2131,7 @@
           "event": {
             "type": "detach",
             "sessionId": "alt",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": []
         },
@@ -2139,7 +2139,7 @@
           "event": {
             "type": "detach",
             "sessionId": "alt",
-            "owner": 1,
+            "owner": "window-1",
             "movedTo": "neu"
           },
           "effects": [
@@ -2172,7 +2172,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2214,7 +2214,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2246,7 +2246,7 @@
           "event": {
             "type": "detach",
             "sessionId": "alt",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         }
@@ -2265,7 +2265,7 @@
           "event": {
             "type": "attach",
             "sessionId": "alt",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2304,7 +2304,7 @@
           "event": {
             "type": "detach",
             "sessionId": "alt",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2344,7 +2344,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2386,7 +2386,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2429,7 +2429,7 @@
           "event": {
             "type": "attach",
             "sessionId": "alt",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2468,7 +2468,7 @@
           "event": {
             "type": "attach-starting",
             "sessionId": "neu",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -2508,7 +2508,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2526,7 +2526,7 @@
           "event": {
             "type": "detach",
             "sessionId": "alt",
-            "owner": 1,
+            "owner": "window-1",
             "movedTo": "neu"
           },
           "effects": []
@@ -2567,7 +2567,7 @@
           "event": {
             "type": "attach",
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -2609,7 +2609,7 @@
         {
           "event": {
             "type": "start",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "size": {
               "cols": 80,
@@ -2643,7 +2643,7 @@
         {
           "event": {
             "type": "start-close",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7
           },
           "effects": [
@@ -2760,7 +2760,7 @@
         {
           "event": {
             "type": "start",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "size": {
               "cols": 80,
@@ -2787,7 +2787,7 @@
         {
           "event": {
             "type": "start-write",
-            "owner": 2,
+            "owner": "window-2",
             "requestId": 7,
             "data": "x"
           },
@@ -2796,7 +2796,7 @@
         {
           "event": {
             "type": "start-write",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "data": "\r"
           },
@@ -2811,7 +2811,7 @@
         {
           "event": {
             "type": "start",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "size": {
               "cols": 80,
@@ -2843,7 +2843,7 @@
         {
           "event": {
             "type": "start-resize",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "size": {
               "cols": 100,
@@ -2970,7 +2970,7 @@
         {
           "event": {
             "type": "start",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 3,
             "size": {
               "cols": 80,
@@ -2997,7 +2997,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -3010,7 +3010,7 @@
         {
           "event": {
             "type": "start-close",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 3
           },
           "effects": []
@@ -3089,7 +3089,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3131,7 +3131,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "ls\r"
           },
@@ -3146,7 +3146,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a",
             "data": "x"
           },
@@ -3155,7 +3155,7 @@
         {
           "event": {
             "type": "shell-ack",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "chars": 5000
           },
@@ -3170,7 +3170,7 @@
         {
           "event": {
             "type": "shell-ack",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a",
             "chars": 5000
           },
@@ -3179,7 +3179,7 @@
         {
           "event": {
             "type": "shell-resize",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 100,
@@ -3200,7 +3200,7 @@
         {
           "event": {
             "type": "shell-resize",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a",
             "size": {
               "cols": 100,
@@ -3260,7 +3260,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3281,7 +3281,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3298,7 +3298,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3319,7 +3319,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a",
             "data": "x"
           },
@@ -3339,7 +3339,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3360,7 +3360,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "b",
             "size": {
               "cols": 80,
@@ -3388,7 +3388,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -3415,7 +3415,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -3449,7 +3449,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "b",
             "data": "y"
           },
@@ -3469,7 +3469,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3497,7 +3497,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -3516,7 +3516,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3537,7 +3537,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -3571,7 +3571,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3699,7 +3699,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3741,7 +3741,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -3774,7 +3774,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -3783,7 +3783,7 @@
         {
           "event": {
             "type": "shell-ack",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "chars": 5
           },
@@ -3792,7 +3792,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 100,
@@ -3823,7 +3823,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 100,
@@ -3840,7 +3840,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -3881,7 +3881,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -3909,7 +3909,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -3991,7 +3991,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4019,7 +4019,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4038,7 +4038,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -4067,7 +4067,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4095,7 +4095,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4114,7 +4114,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": []
@@ -4127,7 +4127,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4155,7 +4155,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4202,7 +4202,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4230,7 +4230,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4273,7 +4273,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4300,7 +4300,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -4309,7 +4309,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a"
           },
           "effects": []
@@ -4317,7 +4317,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": []
@@ -4335,7 +4335,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4363,7 +4363,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4406,7 +4406,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4439,7 +4439,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4496,7 +4496,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": []
@@ -4504,7 +4504,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4531,7 +4531,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         }
@@ -4549,7 +4549,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -4580,7 +4580,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4608,7 +4608,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -4658,7 +4658,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4686,7 +4686,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 2,
+            "owner": "window-2",
             "shellId": "a"
           },
           "effects": []
@@ -4694,7 +4694,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": [
@@ -4722,7 +4722,7 @@
         {
           "event": {
             "type": "shell-write",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "data": "x"
           },
@@ -4731,7 +4731,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": []
@@ -4774,7 +4774,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4802,7 +4802,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": [
@@ -4888,7 +4888,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4945,7 +4945,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": []
@@ -4953,7 +4953,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -4986,7 +4986,7 @@
         {
           "event": {
             "type": "shell-open",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a",
             "size": {
               "cols": 80,
@@ -5014,7 +5014,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5033,7 +5033,7 @@
         {
           "event": {
             "type": "shell-close",
-            "owner": 1,
+            "owner": "window-1",
             "shellId": "a"
           },
           "effects": [
@@ -5064,7 +5064,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5117,7 +5117,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5151,7 +5151,7 @@
           "event": {
             "type": "write",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "data": "x"
           },
           "effects": []
@@ -5160,7 +5160,7 @@
           "event": {
             "type": "resize",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 100,
               "rows": 30
@@ -5172,7 +5172,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5189,7 +5189,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 100,
               "rows": 30
@@ -5223,7 +5223,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 100,
               "rows": 30
@@ -5251,7 +5251,7 @@
           "event": {
             "type": "write",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "data": "y"
           },
           "effects": [
@@ -5277,7 +5277,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5316,7 +5316,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5387,7 +5387,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5426,7 +5426,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5445,7 +5445,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -5493,7 +5493,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5532,7 +5532,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5609,7 +5609,7 @@
           "event": {
             "type": "attach",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5641,7 +5641,7 @@
           "event": {
             "type": "ack",
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "chars": 5000,
             "connection": "a"
           },
@@ -5658,7 +5658,7 @@
           "event": {
             "type": "ack",
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "chars": 5000
           },
           "effects": []
@@ -5667,7 +5667,7 @@
           "event": {
             "type": "attach",
             "sessionId": "d",
-            "owner": 1,
+            "owner": "window-1",
             "size": {
               "cols": 80,
               "rows": 24
@@ -5707,7 +5707,7 @@
           "event": {
             "type": "ack",
             "sessionId": "d",
-            "owner": 1,
+            "owner": "window-1",
             "chars": 5000
           },
           "effects": [
@@ -5721,7 +5721,7 @@
         {
           "event": {
             "type": "detach-window",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -5758,7 +5758,7 @@
           "event": {
             "type": "ack",
             "sessionId": "d",
-            "owner": 1,
+            "owner": "window-1",
             "chars": 5000
           },
           "effects": []
@@ -5779,7 +5779,7 @@
         {
           "event": {
             "type": "start",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "size": {
               "cols": 80,
@@ -5806,7 +5806,7 @@
         {
           "event": {
             "type": "start-ack",
-            "owner": 1,
+            "owner": "window-1",
             "requestId": 7,
             "chars": 5000
           },
@@ -5821,7 +5821,7 @@
         {
           "event": {
             "type": "start-ack",
-            "owner": 2,
+            "owner": "window-2",
             "requestId": 7,
             "chars": 5000
           },

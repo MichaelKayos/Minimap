@@ -38,43 +38,31 @@ function confirmLink(): void {
 </script>
 
 <template>
-  <div class="toolbar" role="toolbar" :aria-label="t.files.canvas.edit.toolbar">
-    <button
-      type="button"
-      class="button"
-      :disabled="disabled"
-      :title="t.files.canvas.edit.addTextTitle"
-      @click="emit('text')"
-    >
-      {{ t.files.canvas.edit.addText }}
+  <div class="toolbar" role="toolbar" :aria-label="t.canvas.edit.toolbar">
+    <button type="button" class="button" :disabled="disabled" :title="t.canvas.edit.addTextTitle" @click="emit('text')">
+      {{ t.canvas.edit.addText }}
     </button>
-    <button
-      type="button"
-      class="button"
-      :disabled="disabled"
-      :title="t.files.canvas.edit.addFileTitle"
-      @click="emit('file')"
-    >
-      {{ t.files.canvas.edit.addFile }}
+    <button type="button" class="button" :disabled="disabled" :title="t.canvas.edit.addFileTitle" @click="emit('file')">
+      {{ t.canvas.edit.addFile }}
     </button>
     <button
       type="button"
       class="button"
       :disabled="disabled"
       :aria-expanded="linkOpen"
-      :title="t.files.canvas.edit.addLinkTitle"
+      :title="t.canvas.edit.addLinkTitle"
       @click="linkOpen ? closeLink() : openLink()"
     >
-      {{ t.files.canvas.edit.addLink }}
+      {{ t.canvas.edit.addLink }}
     </button>
     <button
       type="button"
       class="button"
       :disabled="disabled"
-      :title="t.files.canvas.edit.addGroupTitle"
+      :title="t.canvas.edit.addGroupTitle"
       @click="emit('group')"
     >
-      {{ t.files.canvas.edit.addGroup }}
+      {{ t.canvas.edit.addGroup }}
     </button>
     <form v-if="linkOpen && !disabled" class="link" @submit.prevent="confirmLink">
       <input
@@ -84,15 +72,15 @@ function confirmLink(): void {
         inputmode="url"
         autocomplete="off"
         spellcheck="false"
-        :aria-label="t.files.canvas.edit.linkField"
+        :aria-label="t.canvas.edit.linkField"
         :aria-invalid="invalid"
-        :placeholder="t.files.canvas.edit.linkPlaceholder"
+        :placeholder="t.canvas.edit.linkPlaceholder"
         @input="invalid = false"
         @keydown.esc.prevent="closeLink"
       />
-      <button type="submit" class="button">{{ t.files.canvas.edit.linkConfirm }}</button>
-      <button type="button" class="button" @click="closeLink">{{ t.files.canvas.edit.linkCancel }}</button>
-      <p v-if="invalid" class="invalid" role="alert">{{ t.files.canvas.edit.linkInvalid }}</p>
+      <button type="submit" class="button">{{ t.canvas.edit.linkConfirm }}</button>
+      <button type="button" class="button" @click="closeLink">{{ t.canvas.edit.linkCancel }}</button>
+      <p v-if="invalid" class="invalid" role="alert">{{ t.canvas.edit.linkInvalid }}</p>
     </form>
   </div>
 </template>

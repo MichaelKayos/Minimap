@@ -11,7 +11,7 @@
  * solange sie sich nicht ändert, seltener (`poll`, architecture/91).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
 import { isMarkdownName, isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
@@ -25,7 +25,7 @@ import type { PreviewTickets, TicketTarget } from './preview-tickets'
 import { poll } from '../../shared/util/follow'
 import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei, solange sich etwas ändert. */
@@ -158,7 +158,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
     environmentPath: AbsolutePath,
     slot: PaneId,
     entry: EntryPath | undefined,
-    contents: Page
+    contents: Connection
   ): void {
     const { slots } = nextTurn(contents, slot).window
     slots.get(slot)?.()
@@ -185,7 +185,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
   }
 
   /** Zählt eine Meldung des Feldes; gibt den Bereich des Fensters und die neue Zahl. */
-  function nextTurn(contents: Page, slot: PaneId): { window: PreviewsOfWindow; turn: number } {
+  function nextTurn(contents: Connection, slot: PaneId): { window: PreviewsOfWindow; turn: number } {
     const window = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
     const turn = (window.turns.get(slot) ?? 0) + 1
     window.turns.set(slot, turn)
@@ -198,7 +198,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
    * die Anfrage noch gilt: Hat das Feld inzwischen anderes gemeldet (geschlossen,
    * andere Datei, eine neuere Anfrage), startet sie keinen Wächter mehr.
    */
-  function begin(contents: Page, slot: PaneId): () => boolean {
+  function begin(contents: Connection, slot: PaneId): () => boolean {
     const { window, turn } = nextTurn(contents, slot)
     return () => window.turns.get(slot) === turn
   }

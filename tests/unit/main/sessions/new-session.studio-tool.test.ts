@@ -1,9 +1,10 @@
 /** Start aus dem Studio mit dem Werkzeug `report_result` (design-studio/24, S4): Test am Aufrufbau. */
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, folder, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 const session = sid('aaaaaaaa-1111-4111-8111-111111111111')
 
@@ -24,7 +25,7 @@ function started(exitCode = 0) {
 describe('Start aus dem Studio (design-studio/24)', () => {
   it('erster Start mit --mcp-config, --strict-mcp-config und nur den Werkzeugen von „studio“ (24, 20); danach gebunden', async () => {
     const { calls, tool, studioTool, deps } = started()
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const result = await startNewSession(deps, folder, { folder: '', studio: true, prompt: 'Baue den Prototyp' }, owner)
     releaseNewSessionsOf(owner)
     expect(result).toEqual({ ok: true, sessionId: session })
@@ -50,7 +51,7 @@ describe('Start aus dem Studio (design-studio/24)', () => {
 
   it('ein gescheiterter Start widerruft das Token und lässt nichts gebunden', async () => {
     const { tool, deps } = started(2)
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const result = await startNewSession(deps, folder, { folder: '', studio: true }, owner)
     releaseNewSessionsOf(owner)
     expect(result).toMatchObject({ ok: false })
@@ -60,7 +61,7 @@ describe('Start aus dem Studio (design-studio/24)', () => {
 
   it('andere Starts bleiben ohne Werkzeug und ohne Schalter (Dateiweg, Q15)', async () => {
     const { calls, studioTool, deps } = started()
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     await startNewSession(deps, folder, { folder: '', prompt: 'Hallo du' }, owner)
     releaseNewSessionsOf(owner)
     expect(studioTool.start).not.toHaveBeenCalled()

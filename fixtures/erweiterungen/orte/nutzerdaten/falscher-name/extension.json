@@ -1,0 +1,7 @@
+{
+  "id": "anderer-name",
+  "name": "Falscher Name",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "messages": { "en": {} }
+}

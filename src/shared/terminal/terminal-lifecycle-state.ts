@@ -1,9 +1,11 @@
 /**
  * Zustand, Ereignisse und Wirkungen des Lebenszyklus der Terminals
  * (`terminal-lifecycle.ts`), dazu die kleinen Helfer, die alle Schritte teilen.
+ * `owner` ist überall die Kennung der Verbindung des Fensters (`ConnectionId`,
+ * architecture/112), nicht die Nummer seiner Seite; sie bleibt beim Neuladen.
  */
 import type { PtyExit, TerminalSize } from '../terminal'
-import type { SessionId } from '../brands'
+import type { ConnectionId, SessionId } from '../brands'
 import type { AttachId } from '../claude/claude-cli'
 import type { KillMode, Ending, EndingTimer, EndingEffect } from './terminal-ending'
 
@@ -22,7 +24,7 @@ export type LifecycleTimer = EndingTimer | 'show-all' | 'reconnect'
 export interface Waiting {
   /** Unterscheidet zwei Anhängen derselben Session nacheinander. */
   readonly token: number
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly size?: TerminalSize
 }
 
@@ -31,8 +33,8 @@ export interface Attached {
   readonly sessionId: SessionId
   readonly attachId?: AttachId | undefined
   readonly pty: number
-  /** Die `id` des Fensters, das das Terminal zeigt. */
-  readonly owner: number
+  /** Die Kennung der Verbindung des Fensters, das das Terminal zeigt. */
+  readonly owner: ConnectionId
   readonly started: boolean
   /** Ein direktes Terminal (Codex, Gemini): Die PTY ist der Agent selbst, kein `claude attach` (terminal/73). */
   readonly direct?: true
@@ -58,7 +60,7 @@ export interface Detached {
 
 /** Ein Terminal ohne Session, das seinem Fenster gehört: Start-Terminal oder Shell. */
 export interface Owned {
-  readonly owner: number
+  readonly owner: ConnectionId
   readonly started: boolean
   /** Ab der Bitte zu enden. */
   readonly ending?: Ending
@@ -108,24 +110,29 @@ export const noTerminals: Lifecycle = { nextId: 1, attaching: {}, attached: {}, 
 
 export type LifecycleEvent =
   /** Das Fenster beginnt, die Session anzuhängen; die kurze ID fehlt noch. */
-  | { readonly type: 'attach-starting'; readonly sessionId: SessionId; readonly owner: number }
+  | { readonly type: 'attach-starting'; readonly sessionId: SessionId; readonly owner: ConnectionId }
   | { readonly type: 'attach-done'; readonly sessionId: SessionId; readonly token: number }
   | {
       readonly type: 'attach'
       readonly sessionId: SessionId
       readonly attachId?: AttachId | undefined
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly size: TerminalSize
       /** Ein direktes Terminal: Es übersteht das Neuladen seines Fensters (terminal/73). */
       readonly direct?: true
       /** Die Verbindung im Fenster; zählt nur, wenn die neue Seite ein gehaltenes Terminal wieder anhängt. */
       readonly connection?: string
     }
-  | { readonly type: 'resize'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
+  | {
+      readonly type: 'resize'
+      readonly sessionId: SessionId
+      readonly owner: ConnectionId
+      readonly size: TerminalSize
+    }
   | {
       readonly type: 'write'
       readonly sessionId: SessionId
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly data: string
       /** Automatische Eingabe (`terminalForInput`): Sie hält die Sperre `prompt` selbst und kommt durch sie. */
       readonly automated?: true
@@ -134,7 +141,7 @@ export type LifecycleEvent =
   | {
       readonly type: 'ack'
       readonly sessionId: SessionId
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly chars: number
       readonly connection?: string
     }
@@ -145,7 +152,12 @@ export type LifecycleEvent =
    * Das Fenster baut das Terminal ab. `movedTo`: Es zog zu dieser neuen ID der
    * Session, etwa nach `/clear` (terminal/28).
    */
-  | { readonly type: 'detach'; readonly sessionId: SessionId; readonly owner: number; readonly movedTo?: SessionId }
+  | {
+      readonly type: 'detach'
+      readonly sessionId: SessionId
+      readonly owner: ConnectionId
+      readonly movedTo?: SessionId
+    }
   /**
    * Der Hauptprozess sah die Session nach `/clear` unter der neuen ID `movedTo`
    * (`clearedFrom`): Ihr `attach` endet, gleich in welchem Fenster, bevor eines
@@ -155,38 +167,43 @@ export type LifecycleEvent =
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
   | { readonly type: 'close'; readonly sessionId: SessionId }
   /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells und direkten Terminals (terminal/48, terminal/73). */
-  | { readonly type: 'detach-window'; readonly owner: number; readonly reload?: true }
+  | { readonly type: 'detach-window'; readonly owner: ConnectionId; readonly reload?: true }
   /** Die App endet. */
   | { readonly type: 'detach-all' }
   | { readonly type: 'timeout'; readonly pty: number; readonly timer: LifecycleTimer }
   /** Das Fenster startet `claude --bg` in seinem Terminal; ein laufender Start mit derselben Nummer endet. */
-  | { readonly type: 'start'; readonly owner: number; readonly requestId: number; readonly size: TerminalSize }
-  | { readonly type: 'start-write'; readonly owner: number; readonly requestId: number; readonly data: string }
-  | { readonly type: 'start-resize'; readonly owner: number; readonly requestId: number; readonly size: TerminalSize }
-  | { readonly type: 'start-ack'; readonly owner: number; readonly requestId: number; readonly chars: number }
+  | { readonly type: 'start'; readonly owner: ConnectionId; readonly requestId: number; readonly size: TerminalSize }
+  | { readonly type: 'start-write'; readonly owner: ConnectionId; readonly requestId: number; readonly data: string }
+  | {
+      readonly type: 'start-resize'
+      readonly owner: ConnectionId
+      readonly requestId: number
+      readonly size: TerminalSize
+    }
+  | { readonly type: 'start-ack'; readonly owner: ConnectionId; readonly requestId: number; readonly chars: number }
   /** Das Fenster verlässt die Bestätigung. */
-  | { readonly type: 'start-close'; readonly owner: number; readonly requestId: number }
+  | { readonly type: 'start-close'; readonly owner: ConnectionId; readonly requestId: number }
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
   | { readonly type: 'start-stop'; readonly pty: number }
   /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, startet nichts, die Flusskontrolle beginnt neu. */
   | {
       readonly type: 'shell-open'
       readonly awaitView?: true
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly shellId: string
       readonly size: TerminalSize
       readonly connection?: string
     }
   | {
       readonly type: 'shell-write'
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly shellId: string
       readonly data: string
       readonly connection?: string
     }
   | {
       readonly type: 'shell-resize'
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly shellId: string
       readonly size: TerminalSize
       readonly connection?: string
@@ -194,13 +211,13 @@ export type LifecycleEvent =
   /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle, `output-flow.ts`). */
   | {
       readonly type: 'shell-ack'
-      readonly owner: number
+      readonly owner: ConnectionId
       readonly shellId: string
       readonly chars: number
       readonly connection?: string
     }
   /** Das Fenster schließt die Shell (terminal/43): Eine offene endet wie beim Schließen des Fensters, eine beendete fällt heraus. */
-  | { readonly type: 'shell-close'; readonly owner: number; readonly shellId: string }
+  | { readonly type: 'shell-close'; readonly owner: ConnectionId; readonly shellId: string }
 
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */

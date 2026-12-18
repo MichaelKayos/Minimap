@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakePage } from '@tests/fakes/connection'
 
 const electron = vi.hoisted(() => {
   const window = { id: 7 }
@@ -25,12 +26,12 @@ type ParentWindow = ReturnType<Parameters<typeof dialogOver>[0]>
 
 /** Die Suche des Fenster-Registers (`windows.ts`): nur Seite 3 hat ein Fenster, solange sie lebt. */
 const electronDialog = dialogOver((found) =>
-  found.id === electron.contents.id && !found.isDestroyed() ? (electron.window as unknown as ParentWindow) : null
+  found.pageId === electron.contents.id && !found.isClosed() ? (electron.window as unknown as ParentWindow) : null
 )
 
 const page = (id: number, destroyed = false): Page => ({
-  id,
-  isDestroyed: () => destroyed,
+  ...fakePage(id),
+  isClosed: () => destroyed,
   isCrashed: () => false,
   isLoading: () => false,
   send: () => {}

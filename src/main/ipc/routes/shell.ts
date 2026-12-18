@@ -6,9 +6,9 @@ import type { ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { Terminals } from '../../terminal'
 import type { Worktrees } from '../../git'
 import type { AppRouter } from '../sender'
@@ -116,8 +116,8 @@ async function startFolder(
  * Alte Kennungen bleiben auch nach dem Ende der Seite verbraucht. Tippen ohne
  * die aktuelle Verbindung weist der Weg hinein ab (`refusesWithout`, terminal/77). */
 function directConnections() {
-  const used = new WeakMap<Page, Set<string>>()
-  function bind(page: Page, connection?: string) {
+  const used = new WeakMap<WindowConnection, Set<string>>()
+  function bind(page: WindowConnection, connection?: string) {
     if (!connection) return false
     const seen = used.get(page) ?? new Set<string>()
     if (seen.has(connection)) return false
@@ -152,7 +152,7 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
      * Ordner eines ihrer Worktrees (`worktree`, absolut); ohne Umgebung keine Shell.
      */
     open: async ({ shellId, size, folder, worktree, connection, retained }, sender): Promise<ShellOpened> => {
-      const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
+      const environment = sender.isClosed() ? null : registry.environmentOf(sender)
       if (!environment) return NO_ENVIRONMENT
       const scope = scopeOf(sender)
       if (!scope.alive) return NO_ENVIRONMENT
@@ -177,7 +177,7 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
       if (retained) return CANCELLED
 
       return pending.of(scope, shellOpenings).open(shellId, connection, async (isCurrent, attempt) => {
-        const current = (): boolean => isCurrent() && scope.alive && !sender.isDestroyed()
+        const current = (): boolean => isCurrent() && scope.alive && !sender.isClosed()
         if (worktree !== undefined) {
           // Im Worktree (worktree-management/22): in der Schreibweise von Git, reserviert am kanonischen Ordner.
           const cwd = worktreeFolder(parts, environment.path, worktree)
@@ -202,7 +202,7 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
         return kind === 'folder' ? spawn(cwd, attempt.takeFolderUse) : NO_FOLDER
       })
     },
-    kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
+    kept: (_input, sender) => (sender.isClosed() ? [] : terminals.shellsOf(sender)),
     numbered: ({ shellId, number }, sender) => terminals.numberShell(sender, shellId, number),
     rename: ({ shellId, name }, sender) => terminals.renameShell(sender, shellId, name),
     // Auch vor der Kennung: Ein ausstehendes Öffnen bricht ab, eine offene endet, eine beendete fällt heraus.

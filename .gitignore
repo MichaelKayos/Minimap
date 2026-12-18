@@ -3,6 +3,8 @@ out/
 out-e2e/
 out-e2e-real/
 dist/
+# Bündel der Fixtures gehören ins Repository (erweiterungen/10, 11)
+!fixtures/**/dist/
 artifacts/
 # Von npm test erzeugt (Vitest-Coverage für fallow)
 coverage/

@@ -9,6 +9,7 @@ import { Failed, remoteFailure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '@src/main/ports/app-shell'
 import { createRouter } from '@src/main/ipc/router'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */
 function fakeIpc() {
@@ -23,8 +24,8 @@ function fakeIpc() {
   return { ipc, handlers, listeners }
 }
 
-const fromApp: IpcEventLike = { sender: { id: 1 } }
-const fromElsewhere: IpcEventLike = { sender: { id: 2 } }
+const fromApp: IpcEventLike = { sender: fakePage(1) }
+const fromElsewhere: IpcEventLike = { sender: fakePage(2) }
 const isAppFrame = (event: IpcEventLike) => event === fromApp
 
 const open = request('test.open', { in: v.string(), out: v.string() })

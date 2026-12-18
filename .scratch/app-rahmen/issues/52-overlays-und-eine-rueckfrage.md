@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** [app-rahmen/49](49-befehle-und-tasten-aus-dem-register.md)
+**Blocked by:** [49](49-befehle-und-tasten-aus-dem-register.md)
 
 **Status:** ready-for-agent
 

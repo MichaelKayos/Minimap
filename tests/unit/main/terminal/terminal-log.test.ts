@@ -3,7 +3,7 @@ import { checkedAttachId } from '@src/main/adapters/claude-cli'
 import { folderLog } from '@src/main/diagnostics'
 import { type Terminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import {
   type Current,

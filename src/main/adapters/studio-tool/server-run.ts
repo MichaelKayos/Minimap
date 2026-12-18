@@ -9,6 +9,7 @@ import { connect, type Socket } from 'node:net'
 import type { Readable } from 'node:stream'
 import * as v from 'valibot'
 import { answerMcp, type StudioCall } from '../../../shared/studio/studio-mcp'
+import { serveMcpLines } from '../mcp-lines'
 import {
   pipeReplySchema,
   STUDIO_PIPE_VARIABLE,
@@ -94,24 +95,7 @@ export async function runStudioServer(io: ServerIo): Promise<void> {
     if ('reason' in bound) return bound
     return send!({ op: 'call', tool, input })
   }
-  let buffer = ''
-  const pending: Promise<void>[] = []
-  io.stdin.setEncoding('utf8')
-  io.stdin.on('data', (chunk: string) => {
-    buffer += chunk
-    for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
-      const line = buffer.slice(0, at).trim()
-      buffer = buffer.slice(at + 1)
-      if (!line) continue
-      pending.push(
-        answerMcp(line, call).then((answer) => {
-          if (answer) io.write(`${JSON.stringify(answer)}\n`)
-        })
-      )
-    }
-  })
-  await new Promise<void>((done) => io.stdin.once('end', done).once('close', done))
-  await Promise.all(pending)
+  await serveMcpLines(io, (line) => answerMcp(line, call))
   // Endet der Prozess, endet die Verbindung und mit ihr eine Prüftab-Freigabe (design-studio/20).
   send?.close()
 }

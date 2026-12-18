@@ -216,3 +216,21 @@ Datei: `agenten-anlegen.e2e.mjs`
 7. „E2E Prüfer“ bearbeiten → ID `e2e-pruefer`.
 8. „E2E Redaktion“, manuell, schreibt an „E2E Autor“, „Speichern“, „Freigeben und speichern“ → Zeile „E2E Redaktion“, manuell.
 9. `e2e-pruefer.md` → `id: e2e-pruefer`, `name: E2E Redaktion`, `activation: manual`, `agent:e2e-autor`.
+
+## 10. Sessions aus dem Composer befragen
+
+Datei: `sessionen-befragen.e2e.mjs`
+
+In einer eigenen App-Instanz mit Ersatzanbieter und getrennten Verlaufs- und Layoutdateien öffnet der Nutzer den Chief of Staff. Die Migration läuft mit eigenem Entwurf. Die Schritte prüfen Dialoge, IPC, Zustellung, Werkzeugaufrufe und das lokale Journal.
+
+### Journey: Das Council aus laufender Migration und neuer QA liefert zwei Stimmen im Ausgangschat
+
+1. Im Ausgangschat Migration und eine neue QA für dieselbe Frage auswählen.
+2. Die erste Stimme als Zwischenstand sichern und QA direkt anschreiben.
+3. Die verspätete Antwort einbeziehen und beide Auswertungen im Journal prüfen.
+
+### Journey: Der Widerruf nach dem Limit lässt die laufende Migration und beide Entwürfe unangetastet
+
+1. Nur die Migration freigeben und mit fünf offenen Rückfragen das Budget ausschöpfen.
+2. Den abgelehnten sechsten Werkzeugaufruf im Chat prüfen.
+3. Freigabe widerrufen und die wartenden Zustellungen, die laufende Arbeit und beide Entwürfe prüfen.

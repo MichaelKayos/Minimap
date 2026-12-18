@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { ticket } from '@tests/unit/builders'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { config } from '../autopilot/start-ticket-world'
 import { readCheckPlan } from '@src/shared/workflow/check-plan'
 import { createBackgroundChecks } from '@src/main/workflow/background-checks'

@@ -48,6 +48,7 @@ function hasDraft({ draft }: NativeEntry) {
   return (
     !!draft &&
     !!(
+      draft.mail ||
       draft.review ||
       draft.plan ||
       draft.planning ||

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import type { DefaultAgent } from '../../../../shared/agent-inbox/profile-presets'
+import DefaultAgentChoice from '../sessions/DefaultAgentChoice.vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeStart } from '../../composables/use-native-start'
 import NativeStartPermissions from './NativeStartPermissions.vue'
 import type { TemplateAgent } from '../../../../shared/workflow/template-agent'
 const props = defineProps<{
+  allowRoles?: boolean
   allowCreate?: boolean
   initialFolder?: string | undefined
   instanceId: string
@@ -31,9 +34,16 @@ const {
   error,
   check,
   disconnect,
-  start,
+  start: startChat,
   canStart
 } = useNativeStart(props.initialFolder, props.instanceId, props.requirement)
+const role = ref<DefaultAgent | ''>('')
+const agent = computed(() => (props.allowRoles && role.value ? t.value.inboxProfile.presets[role.value] : undefined))
+function start(name: string, prompt: string) {
+  if (!agent.value) return startChat(name, prompt)
+  const [title, instructions] = agent.value
+  return startChat(name.trim() || title || '', [instructions, prompt.trim()].filter(Boolean).join('\n\n'))
+}
 const locationChoices = computed(() =>
   folders.value.map(({ key, path, busy }) => ({ key, label: busy ? path + ' · ' + words.value.busy : path }))
 )
@@ -51,6 +61,8 @@ const accessAction = computed(() => {
     return { method: 'connection' as const, label: words.value.retry }
   return undefined
 })
+const showRoles = computed(() => props.allowRoles && connection.value === 'ready')
+const missingFolder = computed(() => connection.value === 'ready' && !folder.value)
 const checkLocked = computed(() => accessAction.value?.method === 'connection' && locked.value)
 const canDisconnect = computed(
   () => !claude && authenticated.value && (connection.value === 'ready' || connection.value === 'unavailable')
@@ -87,7 +99,13 @@ defineExpose({ start, canStart, locked, accepted, profile })
       </label>
       <label class="field">
         <span class="caption">{{ words.folder }}</span>
-        <select v-model="folder" :disabled="locked" :aria-invalid="!folder" :aria-describedby="folderHint">
+        <select
+          name="agent-folder"
+          v-model="folder"
+          :disabled="locked"
+          :aria-invalid="!folder"
+          :aria-describedby="folderHint"
+        >
           <option v-if="!folder" disabled value="">{{ words.chooseFolder }}</option>
           <option v-for="item in locationChoices" :key="item.key" :value="item.key">{{ item.label }}</option>
         </select>
@@ -102,8 +120,9 @@ defineExpose({ start, canStart, locked, accepted, profile })
         {{ t.sessionDialogs.newSession.worktree.new }}
       </button>
       <NativeStartPermissions v-model="profile" :available="fileApproval" :coding="coding" :locked="locked" />
-      <p v-if="!folder" id="missing-location" role="alert">{{ words.missingFolder }}</p>
     </template>
+    <DefaultAgentChoice v-if="showRoles" v-model="role" :disabled="locked" />
+    <p v-if="missingFolder" id="missing-location" role="alert">{{ words.missingFolder }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
   </div>
 </template>

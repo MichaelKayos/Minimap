@@ -10,12 +10,13 @@ import { parse } from 'yaml'
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
+import { messages } from '@src/shared/i18n/current'
 import { inboxHost } from '@src/main/adapters/app-data/inbox-host'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { fakeAppTray } from '@tests/fakes/app-tray'
 import { compose } from '@src/main/app/compose'
-import { createFakeWebContents } from '@tests/unit/fake-window'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 import { fakeShell, host, parts, processListeners, run, settle, started, useComposeFolder } from './compose-fakes'
 import type { PtyPort } from '@src/main/ports/pty'
 
@@ -71,6 +72,8 @@ describe('compose', () => {
       'hülle.rechte',
       'hülle.schema:minimap-preview',
       'hülle.schema:minimap-image',
+      // Die Bündel der Nutzer-Erweiterungen (erweiterungen/10).
+      'hülle.schema:minimap-extension',
       'sprache',
       'menü',
       'fenster.start',
@@ -90,7 +93,7 @@ describe('compose', () => {
     expect(registered().ipc).toBeGreaterThan(0)
     expect(registered().events).toHaveLength(8)
     expect(registered().permissions).toBe(1)
-    expect(registered().schemes).toEqual(['minimap-preview', 'minimap-image'])
+    expect(registered().schemes).toEqual(['minimap-preview', 'minimap-image', 'minimap-extension'])
     expect(registered().menus).toBe(1)
     expect(processListeners()).toBe(before + 2)
 
@@ -111,8 +114,8 @@ describe('compose', () => {
 
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
     const page = createFakeWebContents()
-    emit('web-contents-created', {}, page)
-    host.scopeOf!(page).own({
+    emit('web-contents-created', {}, asContents(page))
+    host.scopeOf!(asContents(page)).own({
       dispose: () => {
         throw new Error('Bereich kaputt')
       }
@@ -129,7 +132,7 @@ describe('compose', () => {
 
     const later = createFakeWebContents()
     const held = { dispose: vi.fn() }
-    host.scopeOf!(later).own(held)
+    host.scopeOf!(asContents(later)).own(held)
     composed.dispose()
     expect(registered().events).not.toContain('web-contents-created')
     expect(held.dispose).toHaveBeenCalledOnce()
@@ -159,8 +162,8 @@ describe('compose', () => {
     await settle()
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
     const page = createFakeWebContents()
-    emit('web-contents-created', {}, page)
-    host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
+    emit('web-contents-created', {}, asContents(page))
+    host.scopeOf!(asContents(page)).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0
 
     // Wie Electron: `before-quit`, dann `will-quit`. Keine Umgebung offen: keine Rückfrage (app-rahmen/37).
@@ -204,7 +207,7 @@ describe('compose', () => {
     const composed = compose(parts(), shell)
     await settle()
     const page = createFakeWebContents()
-    emit('web-contents-created', {}, page)
+    emit('web-contents-created', {}, asContents(page))
     const away = {
       url: 'https://fremd.example/',
       isMainFrame: false,
@@ -319,7 +322,7 @@ describe('compose', () => {
     expect(spy.quit).not.toHaveBeenCalled()
     // Der Tray der App steht (app-rahmen/78), aber ohne Einträge der Inbox.
     expect(tray.created).toBe(1)
-    expect(tray.states.some((state) => state.inbox)).toBe(false)
+    expect(tray.states.some((state) => state.sections.length > 0)).toBe(false)
     composed.dispose()
   })
 
@@ -355,13 +358,16 @@ describe('compose', () => {
         ...given,
         appTray: tray.port,
         gitFiles: nodeGitFiles,
-        inboxHost: (file) => ({
-          ...inboxHost(file),
-          bind: async () => ({ value: 'genehmigt' }),
-          elect: async () => ({
-            value: { owner: true, connect: async () => ({ reason: 'unavailable' }), dispose: async () => {} }
+        pluginPorts: {
+          ...given.pluginPorts,
+          inboxHost: (file) => ({
+            ...inboxHost(file),
+            bind: async () => ({ value: 'genehmigt' }),
+            elect: async () => ({
+              value: { owner: true, connect: async () => ({ reason: 'unavailable' }), dispose: async () => {} }
+            })
           })
-        }),
+        },
         appData: (...args) => {
           const data = given.appData(...args)
           data.setKey(APP_FILES.inboxBackground, 'genehmigt', true)
@@ -372,7 +378,7 @@ describe('compose', () => {
     )
     await settle()
     const window = host.windowParts.at(-1)?.onEnvironmentOpen?.(absolutePath(run.folder))
-    await vi.waitFor(() => expect(tray.last()?.inbox).toMatchObject({ roots: 1 }))
+    await vi.waitFor(() => expect(tray.last()?.sections[0]?.status).toBe(messages().inboxBackground.status(1, 0, 0)))
     window?.dispose()
     emit('window-all-closed')
     await settle()
@@ -394,7 +400,7 @@ describe('compose', () => {
     expect(tray.created).toBe(0)
     await settle()
     expect(tray.created).toBe(1)
-    expect(tray.last()).toEqual({ folders: [], autopilot: 'off' })
+    expect(tray.last()).toEqual({ folders: [], autopilot: 'off', sections: [] })
     composed.dispose()
     expect(tray.disposed).toBe(1)
   })

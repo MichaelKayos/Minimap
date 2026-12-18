@@ -2,7 +2,8 @@
 /**
  * Die Gäste des Studios (design-studio/10): Der E2E-Einstieg legt den Browser-Host
  * unter `globalThis.__minimapBrowserHost` ab (`tests/e2e/build/main-real.ts`). Ein
- * Gast wird über den Anfang seiner Adresse gefunden.
+ * Gast wird über den Anfang seiner Adresse gefunden. `isGuest` fragt nach der Seite
+ * einer Verbindung (`pageId`): die ID der WebContents.
  *
  * @param {(fn: (electron: typeof import('electron'), arg: any) => unknown, arg?: unknown) => Promise<any>} main
  *   führt `fn` im Hauptprozess aus (`driver.mjs`)
@@ -17,7 +18,7 @@ export function browserDriver(main, windowIdOf) {
         const browserHost = globalThis.__minimapBrowserHost
         return electron.webContents
           .getAllWebContents()
-          .filter((contents) => !contents.isDestroyed() && browserHost.isGuest(contents))
+          .filter((contents) => !contents.isDestroyed() && browserHost.isGuest({ pageId: contents.id }))
           .map((contents) => ({
             id: contents.id,
             url: contents.getURL(),
@@ -46,7 +47,10 @@ export function browserDriver(main, windowIdOf) {
           const browserHost = globalThis.__minimapBrowserHost
           const contents = electron.webContents
             .getAllWebContents()
-            .find((found) => !found.isDestroyed() && browserHost.isGuest(found) && found.getURL().startsWith(url))
+            .find(
+              (found) =>
+                !found.isDestroyed() && browserHost.isGuest({ pageId: found.id }) && found.getURL().startsWith(url)
+            )
           if (!contents) return []
           const send = (method, params) => contents.debugger.sendCommand(method, params)
           const list = await send('Runtime.evaluate', { expression: `Array.from(${expression})` })
@@ -75,7 +79,7 @@ export function browserDriver(main, windowIdOf) {
             .find(
               (found) =>
                 !found.isDestroyed() &&
-                browserHost.isGuest(found) &&
+                browserHost.isGuest({ pageId: found.id }) &&
                 (typeof url === 'number' ? found.id === url : found.getURL().startsWith(url))
             )
           return contents ? contents.executeJavaScript(script, true) : undefined
@@ -97,7 +101,7 @@ export function browserDriver(main, windowIdOf) {
             .find(
               (found) =>
                 !found.isDestroyed() &&
-                browserHost.isGuest(found) &&
+                browserHost.isGuest({ pageId: found.id }) &&
                 (typeof url === 'number' ? found.id === url : found.getURL().startsWith(url))
             )
           if (!contents) return 'kein Gast'
@@ -147,7 +151,10 @@ export function browserDriver(main, windowIdOf) {
           const browserHost = globalThis.__minimapBrowserHost
           const contents = electron.webContents
             .getAllWebContents()
-            .find((found) => !found.isDestroyed() && browserHost.isGuest(found) && found.getURL().startsWith(url))
+            .find(
+              (found) =>
+                !found.isDestroyed() && browserHost.isGuest({ pageId: found.id }) && found.getURL().startsWith(url)
+            )
           if (!contents) return false
           await contents.session.setProxy({ mode: 'fixed_servers', proxyRules, proxyBypassRules })
           await contents.session.closeAllConnections()
@@ -196,7 +203,10 @@ export function browserDriver(main, windowIdOf) {
           const browserHost = globalThis.__minimapBrowserHost
           const contents = electron.webContents
             .getAllWebContents()
-            .find((found) => !found.isDestroyed() && browserHost.isGuest(found) && found.getURL().startsWith(url))
+            .find(
+              (found) =>
+                !found.isDestroyed() && browserHost.isGuest({ pageId: found.id }) && found.getURL().startsWith(url)
+            )
           if (!contents) return false
           let opened = false
           const listener = (_event, method) => {

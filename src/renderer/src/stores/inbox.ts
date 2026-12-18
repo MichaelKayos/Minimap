@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import type { AgentProfile, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import type {
   InboxProfilePreview,
   InboxProfileOpenResult,

@@ -57,7 +57,7 @@ describe('Kontextmenüs', () => {
   })
 
   it('zeigt das Menü im Fenster der Seite und gibt die Kennung der Wahl', async () => {
-    const chosen = electronMenuHost('win32').popup({ id: 7 }, [
+    const chosen = electronMenuHost('win32').popup({ pageId: 7 }, [
       { id: 'a', label: 'Eins', enabled: true },
       { id: 'b', label: 'Zwei', enabled: true }
     ])
@@ -67,20 +67,20 @@ describe('Kontextmenüs', () => {
   })
 
   it('ohne Wahl geschlossen: keine Wahl statt eines offenen Versprechens', async () => {
-    const chosen = electronMenuHost('win32').popup({ id: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
+    const chosen = electronMenuHost('win32').popup({ pageId: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
     ;(electron.popups[0] as { callback: () => void }).callback()
     expect(await chosen).toBe(undefined)
   })
 
   it('meldet Electron das Schließen vor dem Klick, gewinnt der Klick', async () => {
-    const chosen = electronMenuHost('win32').popup({ id: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
+    const chosen = electronMenuHost('win32').popup({ pageId: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
     ;(electron.popups[0] as { callback: () => void }).callback()
     electron.built[0]![0]!.click!()
     expect(await chosen).toBe('a')
   })
 
   it('ohne Fenster der Seite: nichts gezeigt, keine Wahl', async () => {
-    expect(await electronMenuHost('win32').popup({ id: 99 }, [{ id: 'a', label: 'Eins', enabled: true }])).toBe(
+    expect(await electronMenuHost('win32').popup({ pageId: 99 }, [{ id: 'a', label: 'Eins', enabled: true }])).toBe(
       undefined
     )
     expect(electron.popups).toEqual([])
@@ -115,11 +115,11 @@ describe('Menü der App', () => {
   })
 
   it('öffnet das App-Menü am ☰ in Pixeln des Fensters, unter macOS nicht', () => {
-    electronMenuHost('win32').popupAppMenu({ id: 7 }, { x: 10, y: 20 })
+    electronMenuHost('win32').popupAppMenu({ pageId: 7 }, { x: 10, y: 20 })
     expect(electron.popups).toEqual([])
     electron.application = {}
-    electronMenuHost('win32').popupAppMenu({ id: 7 }, { x: 10, y: 20 })
-    electronMenuHost('darwin').popupAppMenu({ id: 7 }, { x: 10, y: 20 })
+    electronMenuHost('win32').popupAppMenu({ pageId: 7 }, { x: 10, y: 20 })
+    electronMenuHost('darwin').popupAppMenu({ pageId: 7 }, { x: 10, y: 20 })
     expect(electron.popups).toEqual([{ window, x: 15, y: 30 }])
   })
 })

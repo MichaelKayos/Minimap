@@ -28,5 +28,5 @@
 - `logInfo('attention.alert')` bleibt: eine Zeile je Auslösung, hilft bei „hat nicht geblinkt“.
 
 - Eine System-Benachrichtigung (Toast) kommt erst mit einer Einstellung dafür und ist nicht Teil dieses Tickets.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testing/issues/04-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testing/issues/05-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testarchitektur/issues/09-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testarchitektur/issues/10-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

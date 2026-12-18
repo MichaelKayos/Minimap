@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { routeGitActions, type GitActionsRouteParts } from '@src/main/ipc/routes/git-actions'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { GitFiles } from '@src/main/ports/git-files'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath } from '@src/shared/brands'
 import { gitActions } from '@src/shared/contract/git-actions'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { sid } from '@tests/fakes/session-id'
 import { routeHarness } from '@tests/support/route-harness'
@@ -25,7 +25,7 @@ function setup(overrides: Partial<GitActionsRouteParts> = {}) {
   const elsewhere = fakePage(5)
   const ptys = fakePtyPort({ onKill: (pty) => pty.exit({ code: 143 }) })
   const checkouts = { refreshGitCheckout: vi.fn() }
-  const scopes = createWindowScopes(() => undefined)
+  const scopes = createConnectionScopes(() => undefined)
   const parts: GitActionsRouteParts = {
     gitCli: fakeGitCli({ status, stage: gitOutput('') }),
     gitFiles: files,
@@ -33,7 +33,8 @@ function setup(overrides: Partial<GitActionsRouteParts> = {}) {
     platform: { gitTerminal: async () => ({ file: '/usr/bin/git', args: [], env: {}, name: 'git' }) },
     pathPlatform: 'posix',
     registry: {
-      environmentOf: (sender) => (sender.id === 3 || sender.id === 4 ? environment : null),
+      environmentOf: (sender) =>
+        sender.id === windowConnectionId(3) || sender.id === windowConnectionId(4) ? environment : null,
       environmentPages: () => [
         { environment, page },
         { environment, page: other },

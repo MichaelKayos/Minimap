@@ -3,8 +3,8 @@ import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import { inbox } from '@src/shared/contract/inbox'
 import { initialMemory } from '@src/shared/agent-inbox/view-memory'
 import { APP_FILES, type AppData } from '@src/main/ports/app-data'
-import { type Page } from '@src/main/ports/page'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeInbox } from '@src/main/ipc/routes/inbox'
 import {
   createInboxCoordinator,
@@ -17,7 +17,7 @@ import {
 } from '@src/main/agent-inbox'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakeAppData } from '@tests/fakes/app-data'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { message, snapshot, uid } from '@tests/fakes/inbox-snapshot'
@@ -59,7 +59,7 @@ function setup() {
   const sender = fakePage(9)
   let path: AbsolutePath | null = context
   const registry = { environmentOf: () => (path ? { path, name: 'Projekt' } : null) }
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const header = [
     '---',
     'schema_version: 1',
@@ -263,7 +263,7 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
 
   it('verweigert neue Nachrichten und Antworten aus einem zerstörten Fenster', async () => {
     const { sender, routes, publish, current } = fx
-    vi.spyOn(sender, 'isDestroyed').mockReturnValue(true)
+    vi.spyOn(sender, 'isClosed').mockReturnValue(true)
     expect(await routes.call(inbox.createChat, chat, sender)).toEqual(unavailable)
     expect(await routes.call(inbox.answerQuestion, answer, sender)).toEqual(unavailable)
     expect(await routes.call(inbox.search, { query: 'Rückfrage' }, sender)).toEqual([])
@@ -304,7 +304,7 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     }
     resolve.mockImplementationOnce(change)
     expect(await routes.call(inbox.diagnose, 'check', sender)).toEqual(unavailable)
-    vi.spyOn(sender, 'isDestroyed').mockReturnValue(true)
+    vi.spyOn(sender, 'isClosed').mockReturnValue(true)
     expect(await routes.call(inbox.reviewRoles, {}, sender)).toEqual(unavailable)
     expect(await routes.call(inbox.background, { enabled: true }, sender)).toBe('unavailable')
     expect(tray.inbox).not.toHaveBeenCalled()

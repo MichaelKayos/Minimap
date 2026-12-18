@@ -4,7 +4,7 @@ import type { WorkflowExecutor } from '../executor'
 import type { TriggerSources } from './sources'
 import type { createWorkflowRuns } from '../runs'
 import type { createDispatch } from '../monitor/dispatch'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
 
 const marker = v.pipe(
@@ -49,7 +49,7 @@ export async function resumeWaits(
   run: WorkflowRun,
   runs: ReturnType<typeof createWorkflowRuns>,
   accept: ReturnType<typeof createDispatch>['accept'],
-  page?: Page
+  page?: WindowConnection
 ) {
   const last = run.checkpoints.at(-1)
   if (!last || ['paused', 'stopped', 'cancelled', 'completed'].includes(last.state.status)) return

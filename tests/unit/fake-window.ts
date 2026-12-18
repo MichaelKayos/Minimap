@@ -4,12 +4,14 @@
  * Ereignisse wie `focus`, `close`, `closed` oder `destroyed` löst der Test mit
  * `emit` aus. `destroy()` ahmt nach, wie Electron ein Fenster beendet.
  *
- * Wo `BrowserWindow` oder `WebContents` erwartet wird, gibt `asWindow` und
- * `asContents` das Fake mit dem richtigen Typ weiter.
+ * Wo `BrowserWindow` erwartet wird, gibt `asWindow` das Fake mit dem richtigen
+ * Typ weiter. Wo die Seite eines Fensters als Verbindung erwartet wird, gibt
+ * `asContents` die Hülle des Adapters um das Fake (architecture/112).
  */
 import { EventEmitter } from 'node:events'
-import type { BrowserWindow, Rectangle, WebContents } from 'electron'
+import type { BrowserWindow, Rectangle } from 'electron'
 import { vi } from 'vitest'
+import { pageOf, type ElectronPage, type PageContents } from '@src/main/adapters/electron/window-connection'
 
 export interface FakeWebContents extends EventEmitter {
   id: number
@@ -161,5 +163,5 @@ export function createFakeWindow(
 /** Das Fake dort, wo ein `BrowserWindow` erwartet wird. */
 export const asWindow = (window: FakeWindow): BrowserWindow => window as unknown as BrowserWindow
 
-/** Das Fake dort, wo ein `WebContents` erwartet wird. */
-export const asContents = (contents: FakeWebContents): WebContents => contents as unknown as WebContents
+/** Das Fake als Verbindung des Fensters, wie der Adapter sie aus `WebContents` macht (architecture/112). */
+export const asContents = (contents: FakeWebContents): ElectronPage => pageOf(contents as unknown as PageContents)

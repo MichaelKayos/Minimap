@@ -10,9 +10,9 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { routePreview } from '@src/main/ipc/routes/preview'
 import { createSettings } from '@src/main/settings'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import { fakePage } from '@tests/fakes/page'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 let home: string
@@ -34,7 +34,7 @@ async function project(name: string) {
     appData,
     log,
     settings: createSettings({ appData, broadcast: vi.fn(), log }),
-    scopeOf: createWindowScopes(log.error).scopeOf,
+    scopeOf: createConnectionScopes(log.error).scopeOf,
     host: 'win32',
     imageNetwork: async () => ({ reason: 'blocked' as const }),
     previews: { showPreview: vi.fn(), begin: vi.fn() },

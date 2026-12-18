@@ -10,7 +10,7 @@ import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-
 import { readTicketImage, ticketImageToOpen } from '@src/main/workflow/images'
 import { resolveRoot } from '@src/main/workflow/read'
 import { checkReference } from '@src/main/workflow/entries'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeAppData, memoryAppData } from '@tests/fakes/app-data'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
@@ -104,7 +104,7 @@ const call = <E extends Parameters<RouteHarness<Page>['call']>[0]>(
   entry: E,
   input: v.InferInput<E['input']>,
   folder = '/ost'
-): Promise<OutputOf<E>> => route.call(entry, input, { environment: folder } as unknown as Page)
+): Promise<OutputOf<E>> => route.call(entry, input, { kind: 'window', environment: folder } as unknown as Page)
 
 let following: { dispose(): void }
 

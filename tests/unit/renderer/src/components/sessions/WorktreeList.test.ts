@@ -231,9 +231,9 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
 
   it('„Im Explorer öffnen“ öffnet den Worktree im Dateimanager', async () => {
     const { api, item } = await menuOf(old.path)
-    api.git.openFolder.mockResolvedValue({ ok: true })
+    api.worktrees.openFolder.mockResolvedValue({ ok: true })
     await item('Im Explorer öffnen').trigger('click')
-    expect(api.git.openFolder).toHaveBeenCalledWith({ path: old.path })
+    expect(api.worktrees.openFolder).toHaveBeenCalledWith({ path: old.path })
   })
 
   it('„Pfad kopieren“ legt den Pfad in die Zwischenablage', async () => {

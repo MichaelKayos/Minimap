@@ -74,4 +74,8 @@ describe('Schema app:// der Oberfläche (security/06)', () => {
     expect(APP_CONTENT_SECURITY_POLICY).toContain('frame-src minimap-preview: http: https:')
     expect(APP_CONTENT_SECURITY_POLICY).toContain("default-src 'self'")
   })
+
+  it('Skripte nur von der App und aus den Bündeln der Nutzer-Erweiterungen, ohne inline und eval (erweiterungen/10)', () => {
+    expect(directives(APP_CONTENT_SECURITY_POLICY)['script-src']).toBe("'self' minimap-extension:")
+  })
 })

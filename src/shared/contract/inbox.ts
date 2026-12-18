@@ -24,9 +24,9 @@ import { deferralSnapshot, deferCommand, searchInput, searchResult } from '../ag
 import { migrationCommand, migrationResult } from '../agent-inbox/migration'
 import { questionActionSchema } from '../agent-inbox/questions'
 import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
+import { profileOpenResultSchema } from '../agent-profiles/files'
 import {
   profilePreviewResultSchema,
-  profileOpenResultSchema,
   profileOpenSchema,
   profileWriteResultSchema,
   profileWriteSchema
@@ -34,7 +34,7 @@ import {
 import type { Refused } from '../file-problem'
 import type { HistoryEntry } from '../session'
 import { event, none, request, schemaOf } from './define'
-import { sessionHistorySchema } from './sessions'
+import { sessionHistorySchema } from './session-history'
 import { sessionId } from './values'
 
 const transcriptReason = v.picklist(['missing', 'unavailable'])

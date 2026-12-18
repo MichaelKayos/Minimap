@@ -23,5 +23,5 @@
 - `run.mjs` setzt `MINIMAP_LANGUAGE=de` fest, auch für die Screenshots.
 - Beim e2e-Lauf nach dem Nachziehen erschien eine Assertion von node-pty (`conpty.cc` Zeile 106, `remove_pty_baton`) im PTY-Helfer aus Windows-Terminal 08; die Tests liefen trotzdem durch. Nicht von diesem Ticket verursacht, aber nicht eigens geprüft.
 - **Offen:** Abnahme von Hand unter Windows und macOS (Systemsprache Englisch ohne Wahl, Wahl nach Neustart, zwei Fenster).
-- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testing/issues/04-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
-- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testing/issues/05-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../testarchitektur/issues/09-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../testarchitektur/issues/10-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

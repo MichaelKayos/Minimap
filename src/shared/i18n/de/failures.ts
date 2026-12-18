@@ -193,6 +193,9 @@ export const failures = {
     tooManyArguments: 'mehr als ein Argument',
     expected: (path: string | undefined, expected: string) => `${path ?? 'Eingabe'}: erwartet ${expected}`,
     unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`,
+    refusedClient: (channel: string, kind: string) => `${channel} ist für die Verbindung ${kind} nicht freigegeben.`,
+    unknownChannel: (channel: string) => `Kein Handler für ${channel}.`,
+    connectionClosed: 'Die Verbindung zum Kern ist geschlossen.',
     messageFailed: 'Das hat nicht geklappt. Genaueres steht im Protokoll.'
   }
 }

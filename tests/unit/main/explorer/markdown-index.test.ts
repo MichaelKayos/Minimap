@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { createFileSearch } from '@src/main/explorer/file-search'
-import { WindowScope } from '@src/main/page/window-scope'
+import { ConnectionScope } from '@src/main/page/connection-scope'
 import { memoryFiles } from '../../../fakes/memory-files'
 
 const root = absolutePath('/projekt')
@@ -27,7 +27,7 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
     const read = vi.spyOn(files, 'readText')
     const { markdownOf } = createFileSearch()
     expect(read).not.toHaveBeenCalled()
-    const { documents } = await markdownOf(files, root, new WindowScope(vi.fn()))
+    const { documents } = await markdownOf(files, root, new ConnectionScope(vi.fn()))
     expect(documents.map((doc) => doc.path).sort()).toEqual([
       '.scratch/a/issues/01.md',
       '.scratch/a/spec.markdown',
@@ -49,7 +49,7 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
   })
   it('liest nach Änderungen und Umbenennen nur betroffene Dokumente und entfernt gelöschte', async () => {
     const files = memoryFiles({ 'a.md': '# A', 'b.md': '# B', 'c.md': '# C', 'd.md': '# D' })
-    const scope = new WindowScope(vi.fn())
+    const scope = new ConnectionScope(vi.fn())
     const { markdownOf } = createFileSearch()
     const first = await markdownOf(files, root, scope)
     const changed = memoryFiles({ 'a.md': '# A', 'b.md': '# B', 'umbenannt.md': '# C' })
@@ -66,8 +66,8 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
     const a = memoryFiles({ 'x.md': '# A' })
     const b = memoryFiles({ 'x.md': '# B' })
     const other = absolutePath('/anderes')
-    const scopeA = new WindowScope(vi.fn())
-    const scopeB = new WindowScope(vi.fn())
+    const scopeA = new ConnectionScope(vi.fn())
+    const scopeB = new ConnectionScope(vi.fn())
     const { markdownOf } = createFileSearch()
     const read = vi.spyOn(a, 'readText')
     const [one, two] = await Promise.all([markdownOf(a, root, scopeA), markdownOf(a, root, scopeA)])
@@ -91,7 +91,7 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
     ])
     const read = vi.spyOn(files, 'readText')
     const { markdownOf } = createFileSearch()
-    expect(await markdownOf(files, root, new WindowScope(vi.fn()))).toEqual({
+    expect(await markdownOf(files, root, new ConnectionScope(vi.fn()))).toEqual({
       documents: [],
       files: [],
       truncated: true

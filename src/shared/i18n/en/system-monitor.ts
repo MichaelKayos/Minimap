@@ -1,6 +1,7 @@
 import type { SystemMonitorMessages } from '../de/system-monitor'
 
 export const systemMonitor: SystemMonitorMessages = {
+  menu: 'System Monitor',
   title: 'System monitor',
   intro: 'The processes of Minimap and its terminals, refreshed every 2 s while this page is visible. View only.',
   caption: 'Processes of Minimap',

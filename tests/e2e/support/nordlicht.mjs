@@ -40,7 +40,7 @@ export function nordlicht(define) {
      * Das Umgebungsfenster, das der Fall davor offen ließ. Der `afterEach` lädt es neu,
      * statt es zu schließen und eine neue Startseite zu öffnen: Ein neues Fenster
      * startet einen Renderer-Prozess und kostet 1,5 bis 2 s, das Neuladen etwa 0,1 s
-     * (testing/100 und testing/101).
+     * (testing/100 und testarchitektur/51).
      */
     let keptWindow
 

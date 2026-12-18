@@ -29,20 +29,20 @@ import type { Refused } from '../../shared/file-problem'
 import { isRecord } from '../../shared/util/as-object'
 import { collect } from '../../shared/util/collect'
 import { publish } from '../page/publish'
-import type { WindowScope } from '../page/window-scope'
+import type { ConnectionScope } from '../page/connection-scope'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { BrowserHost, CssPoint, DocumentRef, FrozenId, Geometry, GuestAddress } from '../ports/browser-host'
 import type { CaptureStore } from '../ports/capture-store'
 import type { Disposable } from '../ports/disposable'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import { createCaptures } from './captures'
 import { createCheckRun, type CheckRun, type CheckTabView } from './check-run'
 import { createMarking, type HoverHit } from './marking'
 import type { ResolveSource } from './sources'
 
-type Owner = Pick<Page, 'id' | 'isDestroyed' | 'send'>
+type Owner = Pick<WindowConnection, 'id' | 'pageId' | 'isClosed' | 'send'>
 
 interface OwnedTab {
   owner: Owner
@@ -127,7 +127,7 @@ export interface BrowserStudio extends Disposable {
   restore(root: AbsolutePath): StoredBrowserTabs
   save(root: AbsolutePath, stored: StoredBrowserTabs): boolean
   /** Ob die Seite ein Gast ist: Die Wächter der App-Seiten lassen ihn aus (S9). */
-  isGuest(page: Pick<Page, 'id'>): boolean
+  isGuest(page: Pick<WindowConnection, 'pageId'>): boolean
   /** Ein Schritt des Studio-Werkzeugs im Prüftab (design-studio/20). */
   runCheck: CheckRun['run']
   /** Die Ereignisse der Gäste (Schließen, Absturz) für die Prüftab-Freigabe. */
@@ -137,7 +137,7 @@ export interface BrowserStudio extends Disposable {
 interface Dependencies {
   host: BrowserHost
   appData: AppData
-  scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope
+  scopeOf(page: Pick<WindowConnection, 'id' | 'isClosed'>): ConnectionScope
   log: Pick<Logger, 'error'>
   /** Löst eine Quelle auf oder weist sie ab (design-studio/11). */
   resolve: ResolveSource
@@ -162,7 +162,7 @@ export function createBrowserStudio({
 }: Dependencies): BrowserStudio {
   const tabs = new Map<TabId, OwnedTab>()
   /** Fenster, deren Bereich schon das Schließen ihrer Tabs trägt. */
-  const tracked = new WeakSet<WindowScope>()
+  const tracked = new WeakSet<ConnectionScope>()
   let seq = 0
   const marking = createMarking(host)
   const temporary = chat ? createCaptures({ host, store: chat.captureStore }) : undefined
@@ -239,7 +239,7 @@ export function createBrowserStudio({
     const resolved = await (tab.chat && chat ? chat.resolve : resolve)(tab.owner, source, tab.prototypeId)
     // Beim Auflösen kann der Fensterbereich enden oder die Kennung neu
     // vergeben werden. Ein später Abschluss darf keinen Gast mehr anlegen.
-    if (tabs.get(tabId) !== tab || tab.owner.isDestroyed()) return gone
+    if (tabs.get(tabId) !== tab || tab.owner.isClosed()) return gone
     if ('reason' in resolved) return resolved
     // Der Prüftab behält seine eigene Partition, auch beim Laden einer anderen Route (S9).
     const address: GuestAddress = tab.check ? { ...resolved, isolation: tabId } : resolved
@@ -299,7 +299,7 @@ export function createBrowserStudio({
       if (tab) return tab.chat ? 'chat' : 'studio'
     },
     async openTab(owner, { tabId, source, prototypeId, check = false, chat: ephemeral = false }) {
-      if (owner.isDestroyed()) return gone
+      if (owner.isClosed()) return gone
       if (tabs.has(tabId)) return { reason: 'failed' }
       const slot = freeSlot(owner)
       if (slot === undefined) return { reason: 'limit' }

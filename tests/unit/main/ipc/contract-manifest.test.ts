@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import type { JsonSchema } from '@valibot/to-json-schema'
 import { describe, expect, it } from 'vitest'
 import { contractEntries } from '@src/shared/contract'
-import { contractManifest } from '../../../support/contract-manifest'
+import { contractManifest } from '@src/shared/contract/manifest'
 
 describe('Manifest des Vertrags in JSON Schema (architecture/66)', () => {
   // Ohne feste Zahl (architecture/95): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.

@@ -6,19 +6,19 @@
  * Stand, und die Kacheln samt Terminals behalten Platz und Größe. In der Ansicht eines
  * Worktrees oder des Hauptordners zeigt dasselbe Raster nur deren Sessions
  * (worktree-management/09, Q28, Q29), gleich unter dem Kopf, „braucht dich“ zuerst,
- * darunter seine Abschnitte zum Zuklappen (29).
+ * darunter seine Abschnitte zum Zuklappen (29); Kopf und Abschnitte bringt die Kern-Erweiterung Worktrees
+ * (`worktreeView`, erweiterungen/08).
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
 import { useOverviewFocus } from '../../composables/use-overview-focus'
 import { useOverviewRaster } from '../../composables/use-overview-raster'
-import { useStepAnnouncer } from '../../composables/use-step-announcer'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
-import InboxAttentionLinks from '../agent-inbox/InboxAttentionLinks.vue'
 import { hasId, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { pathPlatformFor } from '../../../../shared/path-containment'
 import { api } from '../../app/api'
 import { useNewSessionStore } from '../../stores/new-session'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
 import { useShellsStore } from '../../stores/shells'
@@ -31,12 +31,11 @@ import SessionTile from './SessionTile.vue'
 import SessionOverviewTable from './SessionOverviewTable.vue'
 import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
-import WorktreeDetails from './WorktreeDetails.vue'
-import WorktreeEnded from './WorktreeEnded.vue'
 import OverviewFilterRow from './OverviewFilterRow.vue'
 import { useSessionFilters } from '../../stores/session-filters'
 import type { SessionId } from '../../../../shared/brands'
 
+const slots = usePluginSlotsStore()
 const props = defineProps<{ hidden: boolean; environmentPath: string }>()
 const emit = defineEmits<{
   /** „Workspace öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
@@ -109,11 +108,6 @@ const { focusLayout, moveInRaster, rememberOverviewFocus, restoreFocus, showAll,
     clearStatus: () => filters.clearStatus()
   })
 
-useStepAnnouncer(
-  () => worktreeShown.value,
-  () => props.hidden
-)
-
 /** Wo „Neue Session“ startet: im gezeigten Worktree, `NO_WORKTREE` im Hauptordner (Q29), leer im ganzen Raster. */
 const newSessionWorktree = computed(() => newSessionWorktreeOf(worktreeShown.value))
 // Wird der gezeigte Worktree aufgeräumt oder taugt Git nicht mehr, bleibt das ganze Raster.
@@ -129,6 +123,8 @@ function openTile(tile: RasterTile): void {
   else void openSession(tile.session, tileAction(tile) === 'show')
 }
 
+/** Hinweise der Erweiterungen über dem Raster, solange es sie zeigt (die Inbox: was dich braucht, erweiterungen/08). */
+const attentionItems = computed(() => (showAttention.value ? slots.sessionOverviewItems : []))
 defineExpose({
   restoreFocus,
   /** Die Sessions der Kacheln in der Reihenfolge des Rasters, für „Gehe zu“. */
@@ -158,7 +154,7 @@ defineExpose({
       @show-all="showAll"
     />
     <OverviewFilterRow v-if="showFilterRow" :without-grouping="!!worktreeShown" @cleared="rasterTop?.focusHeading()" />
-    <InboxAttentionLinks v-if="showAttention" />
+    <component :is="item" v-for="(item, index) in attentionItems" :key="index" />
     <div class="raster" :class="{ empty: onlyCard, 'table-mode': tableMode }" @keydown="moveInRaster">
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
       <template v-for="{ key, tile } in places" :key="key">
@@ -195,13 +191,16 @@ defineExpose({
       :terminals="visibleShells"
       @focus-layout="focusLayout"
     />
-    <WorktreeDetails
-      v-if="worktreeShown"
+    <!-- Darunter in der Ansicht eines Worktrees, was die Erweiterung Worktrees zeigt (erweiterungen/08). -->
+    <component
+      :is="slots.worktreeView.below"
+      v-if="worktreeShown && slots.worktreeView"
       :path="worktreeShown.path"
       :environment-path="environmentPath"
       :hidden="hidden"
+      :ended="endedInWorktree"
+      @open="openSession"
     />
-    <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>
 </template>
 

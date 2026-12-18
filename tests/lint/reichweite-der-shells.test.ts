@@ -5,24 +5,13 @@
 // und die Liste der Felder im Bereich Workspace der Seitenleiste (app-rahmen/70) lesen ihren Store. Kein Status-Zähler, Filter, keine
 // Benachrichtigung, keine Kosten und kein Canvas kennt sie.
 // Ein neuer Leser fällt hier auf und muss bewusst dazukommen.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { expect, it } from 'vitest'
-
-const root = join(import.meta.dirname, '../../src/renderer/src')
-
-function sources(folder: string): string[] {
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(folder, entry.name)
-    if (entry.isDirectory()) return sources(path)
-    return /\.(ts|vue)$/.test(entry.name) ? [path] : []
-  })
-}
+import { rendererSources } from './quellen'
 
 it('nur die benannten Ansichten und Aktionen für Shells lesen ihren Store', () => {
-  const readers = sources(root)
-    .filter((path) => /from '(\.\.?\/)+(stores\/)?shells'/.test(readFileSync(path, 'utf8')))
-    .map((path) => relative(root, path).replaceAll('\\', '/'))
+  const readers = rendererSources
+    .filter(({ file, text }) => !file.endsWith('.css') && /from '(\.\.?\/)+(stores\/)?shells'/.test(text))
+    .map(({ file }) => file.slice('src/renderer/src/'.length))
     .sort()
   expect(readers).toEqual([
     // Name eines Terminals ändern (9c18bc14).

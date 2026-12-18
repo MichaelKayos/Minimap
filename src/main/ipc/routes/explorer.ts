@@ -10,7 +10,7 @@ import type { PlatformId } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import { pathPlatformFor } from '../../../shared/path-containment'
 import { environmentPathIn } from './window'
 

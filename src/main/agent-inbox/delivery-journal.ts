@@ -9,7 +9,8 @@ import {
   defaultDeliverySettings,
   type Delivery
 } from '../../shared/agent-inbox/delivery'
-import { inboxIdSchema, profileIdSchema } from '../../shared/agent-inbox/model'
+import { inboxIdSchema } from '../../shared/agent-inbox/model'
+import { profileIdSchema } from '../../shared/agent-profiles/model'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { parsedJson } from '../../shared/workflow/repo-config'
 import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../ports/inbox-journal'

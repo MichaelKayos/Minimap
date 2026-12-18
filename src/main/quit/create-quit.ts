@@ -18,6 +18,8 @@ export function createQuit(leave: Pick<Leave, 'askToLeave' | 'stillAllowed'>) {
       mayQuit({ ...deps, leave, quitQuestion }),
     /** Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft (terminal/44). */
     askCloseWindow: quitQuestion.askCloseWindow,
+    /** Vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08). */
+    askSwitchOff: quitQuestion.askSwitchOff,
     stopFromWindow: createStopFromWindow(stopQuestion),
     quitAnswerReceived: quitQuestion.quitAnswerReceived,
     stopAnswerReceived: stopQuestion.stopAnswerReceived

@@ -51,13 +51,30 @@ beforeEach(() => {
   vi.clearAllMocks()
   fake.listeners.clear()
 })
-const actions = () => ({ showLast: vi.fn(), show: vi.fn(), quit: vi.fn(), emergency: vi.fn(async () => false) })
+const actions = () => ({ showLast: vi.fn(), show: vi.fn(), quit: vi.fn() })
 const state: AppTrayState = {
   folders: [
     { page: 4, name: 'minimap' },
     { page: 7, name: 'website' }
   ],
-  autopilot: 'on'
+  autopilot: 'on',
+  sections: []
+}
+/** Der Abschnitt der Inbox im Hintergrund, wie ihn ihr Beitrag baut (erweiterungen/05, `ipc/plugins/inbox/`). */
+const emergency = vi.fn(async () => false)
+function inbox(roots: number, running: number, paused: number): AppTrayState['sections'] {
+  const t = messages().inboxBackground
+  return [
+    {
+      status: t.status(roots, running, paused),
+      action: {
+        label: t.stop,
+        confirm: { message: t.confirm, cancel: t.cancel, confirm: t.emergency },
+        failure: { title: t.emergency, message: t.failure },
+        run: emergency
+      }
+    }
+  ]
 }
 const labels = (call = 0) => fake.menu.mock.calls[call]![0].map((item) => item.label ?? item.type)
 const itemOf = (label: string, call = 0) => fake.menu.mock.calls[call]![0].find((item) => item.label === label)
@@ -76,7 +93,7 @@ describe('Tray der App', () => {
         expect(blue === green && green === red).toBe(true)
       }
       expect(colors.has(0)).toBe(true)
-      tray?.update({ ...state, autopilot: 'paused', inbox: { roots: 2, running: 1, paused: 1 } })
+      tray?.update({ ...state, autopilot: 'paused', sections: inbox(2, 1, 1) })
       expect(fake.bitmap).toHaveBeenCalledOnce()
       tray?.dispose()
     }
@@ -107,7 +124,7 @@ describe('Tray der App', () => {
     expect(task.quit).toHaveBeenCalledOnce()
     tray.update({ ...state, folders: [...state.folders] })
     expect(fake.menu).toHaveBeenCalledOnce()
-    tray.update({ folders: [], autopilot: 'off' })
+    tray.update({ folders: [], autopilot: 'off', sections: [] })
     expect(labels(1)).toEqual([t.open, 'separator', t.autopilot(words.off), 'separator', t.quit])
     expect(fake.setToolTip).toHaveBeenLastCalledWith(t.tooltip(words.off))
     // Ohne „Zeigen“ eines Ordners bleibt ein verborgenes Fenster erreichbar, auch ohne Linksklick (app-rahmen/79).
@@ -119,7 +136,7 @@ describe('Tray der App', () => {
 
   it('nimmt die Einträge der Inbox wie bisher auf: Status und Notstopp', () => {
     const tray = appTray('win32')(actions())!
-    tray.update({ ...state, inbox: { roots: 1, running: 2, paused: 0 } })
+    tray.update({ ...state, sections: inbox(1, 2, 0) })
     const t = messages()
     const status = t.inboxBackground.status(1, 2, 0)
     expect(labels()).toEqual([
@@ -134,22 +151,22 @@ describe('Tray der App', () => {
       t.menu.tray.quit
     ])
     expect(itemOf(status)?.enabled).toBe(false)
-    tray.update({ ...state, inbox: { roots: 1, running: 2, paused: 1 } })
+    tray.update({ ...state, sections: inbox(1, 2, 1) })
     expect(fake.menu).toHaveBeenCalledTimes(2)
   })
 
   it('stoppt nur nach Bestätigung und zeigt einen fehlgeschlagenen Stopp an', async () => {
     const task = actions()
     const tray = appTray('win32')(task)
-    tray?.update({ ...state, inbox: { roots: 1, running: 2, paused: 0 } })
+    tray?.update({ ...state, sections: inbox(1, 2, 0) })
     const stop = itemOf(messages().inboxBackground.stop)?.click
     fake.confirm.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
     stop?.()
     await Promise.resolve()
-    expect(task.emergency).not.toHaveBeenCalled()
+    expect(emergency).not.toHaveBeenCalled()
     stop?.()
     await vi.waitFor(() => expect(fake.failure).toHaveBeenCalledOnce())
-    expect(task.emergency).toHaveBeenCalledOnce()
+    expect(emergency).toHaveBeenCalledOnce()
     tray?.dispose()
   })
 

@@ -11,9 +11,9 @@ import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import type { AppRouter } from '../sender'
 
 interface StudioNotesParts {
@@ -43,7 +43,7 @@ export function routeStudioNotes(router: AppRouter, parts: StudioNotesParts): Di
 
   /** Schreibt in der Umgebung des Fensters und liest danach gleich neu. */
   async function write(
-    sender: Page,
+    sender: Connection,
     action: (environment: AbsolutePath) => Promise<NoteWriteResult>
   ): Promise<NoteWriteResult> {
     const environment = registry.environmentOf(sender)?.path

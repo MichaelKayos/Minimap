@@ -1,6 +1,6 @@
 import ignore, { type Ignore } from 'ignore'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
-import { WindowPart, type WindowScope } from '../page/window-scope'
+import { WindowPart, type ConnectionScope } from '../page/connection-scope'
 import type { EnvironmentFiles, FolderEntry } from '../ports/environment-files'
 import type { referencesOf } from './markdown-references'
 
@@ -144,7 +144,7 @@ class MarkdownIndex {
 /** Erst beim Nachschlagen starten, ohne eigene Wächter oder Zeitgeber. */
 export function createMarkdownSearch() {
   const indexes = new WindowPart<MarkdownIndex>()
-  return async (files: EnvironmentFiles, root: AbsolutePath, scope: WindowScope): Promise<Snapshot> => {
+  return async (files: EnvironmentFiles, root: AbsolutePath, scope: ConnectionScope): Promise<Snapshot> => {
     if (!scope.alive) return { documents: [], files: [], truncated: true }
     return indexes.of(scope, () => new MarkdownIndex()).read(files, root)
   }

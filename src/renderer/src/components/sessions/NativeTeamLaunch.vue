@@ -6,6 +6,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'
 import { useNativeTeam } from '../../composables/use-native-team'
 import NativeTeamFields from './NativeTeamFields.vue'
+import DefaultAgentChoice from './DefaultAgentChoice.vue'
 import NativeTeamEvidence from './NativeTeamEvidence.vue'
 const props = defineProps<{
   snapshot: NativeSnapshot
@@ -28,6 +29,7 @@ const {
   evidence,
   selected,
   goal,
+  role,
   preview,
   busy,
   checking,
@@ -81,6 +83,7 @@ const hint = computed(() => {
         v-model:goal="goal"
         v-model:access="access"
       />
+      <DefaultAgentChoice v-if="!review" v-model="role" :disabled="disabled || busy" />
       <NativeTeamEvidence v-if="evidence" :evidence="evidence" v-model="selected" />
     </template>
     <p v-if="access === 'shell'" class="warning">{{ labels.shellWarning }}</p>

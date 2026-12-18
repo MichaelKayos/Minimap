@@ -103,7 +103,7 @@ export const electronModule = {
   BrowserWindow: { getAllWindows: () => [] }
 }
 
-export const owner = { id: 1 }
+export const owner = { pageId: 1 }
 export const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/' } as const
 
 /** Ein Host über dem nachgebauten Electron, mit einem Fenster und einer Policy zum Mitlesen. */

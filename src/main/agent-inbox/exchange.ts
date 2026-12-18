@@ -9,11 +9,12 @@ import {
   type ExchangeCommand,
   type ExchangeResult
 } from '../../shared/agent-inbox/exchange'
-import { inboxProfileFile } from '../../shared/agent-inbox/profile-edit'
+import { agentProfileFile } from '../../shared/agent-profiles/files'
 import { APP_FILES, type AppData, type AppFile } from '../ports/app-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { InboxCoordinator } from './coordinator'
-import { saveInboxProfile, readEditableInboxProfile } from './profile-writer'
+import { saveInboxProfile } from './profile-writer'
+import { readAgentProfile } from '../agent-profiles'
 import {
   folderSafe,
   historyFolder,
@@ -147,7 +148,7 @@ async function share(
   items: GlobalTemplate[]
 ): Promise<ExchangeResult> {
   if (items.some((t) => t.id === command.id)) return exists
-  const source = await readEditableInboxProfile(work.files, work.root, command.id)
+  const source = await readAgentProfile(work.files, work.root, command.id)
   if ('reason' in source || !source.profile) return invalid
   const { id, name, capabilities, description, body, provider } = source.profile
   const template = { id, name, capabilities, description, body, provider }
@@ -168,7 +169,7 @@ async function activate(
   items: GlobalTemplate[]
 ): Promise<ExchangeResult> {
   const template = items.find((t) => t.id === command.id)
-  const entry = inboxProfileFile(command.id)
+  const entry = agentProfileFile(command.id)
   if (!template || !entry) return invalid
   if (!(await absent(work, entry))) return exists
   const preview = approval(work, command, template, template.name, 0, false, template.body)

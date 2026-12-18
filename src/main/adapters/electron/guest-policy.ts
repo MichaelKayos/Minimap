@@ -50,7 +50,7 @@ export interface GuestPolicy {
 
 /** Die Partition je Fenster und Quelle, flüchtig. */
 export function partitionOf(owner: BrowserOwner, address: GuestAddress): string {
-  return `studio:${owner.id}:${sourceKeyOf(address)}`
+  return `studio:${owner.pageId}:${sourceKeyOf(address)}`
 }
 
 const FILE_HEADERS = {

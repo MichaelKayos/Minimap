@@ -62,7 +62,7 @@ describe('Zugehörigkeit einer einzelnen Session', () => {
   })
 
   it('prüft neue Hintergrundsessions ohne Transkript und blendet die Inbox aus beiden Quellen aus', () => {
-    const hidden = { ...environment, inboxSessionIds: new Set([id]) }
+    const hidden = { ...environment, hiddenSessionIds: new Set([id]) }
     const activity: Pick<ActivityWatch, 'inBackground'> = {
       inBackground: () => [[id, { cwd: environment.path, runningSince: 1 }]]
     }

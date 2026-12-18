@@ -1,4 +1,5 @@
 /** Was der Dialog „Neue Session“ zur Wahl stellt und was er zurückgibt. */
+import type { ExtensionTarget } from './extension-tools/tools'
 import * as v from 'valibot'
 import { efforts, type AgentProviderId, type GeminiMode } from './agent-provider'
 import type { WorktreeUnavailable } from './git/new-worktree'
@@ -90,6 +91,11 @@ export interface NewSessionRequest extends NewSessionChoices {
   worktree?: WorktreeRequest | undefined
   /** Das Studio startet die Session für einen Prototyp: Sie bekommt das Werkzeug `report_result` (design-studio/24). */
   studio?: true | undefined
+  /**
+   * Die Session baut diese Erweiterung: Sie bekommt den Werkzeugsatz „extensions“ (erweiterungen/17, Q35). Nur aus der
+   * Vorlage „Neue Erweiterung“ oder nach Freigabe des Nutzers für diese Session (erweiterungen/13); sonst fehlt es.
+   */
+  extension?: ExtensionTarget | undefined
 }
 
 /**

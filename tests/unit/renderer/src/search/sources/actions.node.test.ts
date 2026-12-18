@@ -73,6 +73,13 @@ describe('Quelle „Aktionen“ aus dem Befehlsregister (suche/02, Q3)', () => {
     expect(start).not.toContain('save')
   })
 
+  it('Befehle einer Erweiterung, die nicht läuft, stehen nicht da (erweiterungen/07)', () => {
+    expect(ids(source().actions.search('', signal))).toContain('system-monitor')
+    expect(ids(source({ stopped: new Set(['system-monitor']) }).actions.search('', signal))).not.toContain(
+      'system-monitor'
+    )
+  })
+
   it('Befehle der Oberfläche nur mit Handler, mit ihrem Kürzel', () => {
     const { actions } = source({ ui: { 'workspace-switcher': vi.fn() } })
     const hits = actions.search('workspace', signal)
@@ -170,5 +177,17 @@ describe('Quelle „Aktionen“ aus dem Befehlsregister (suche/02, Q3)', () => {
     const found = ids(actions.search('', signal))
     expect(found).toContain('diagnostics-stop')
     expect(found).not.toContain('diagnostics-start')
+  })
+})
+
+describe('Befehle und Seiten der Nutzer-Erweiterungen (erweiterungen/10)', () => {
+  it('stehen unter „Aktionen“ mit dem Titel aus ihrem Katalog und laufen über ihren eigenen Weg', () => {
+    const run = vi.fn()
+    const { actions, input } = source({ extensions: [{ id: 'zaehler.zaehlen', title: 'Tickets zählen', run }] })
+    const hit = actions.search('zählen', signal).find(({ id }) => id === 'zaehler.zaehlen')
+    expect(hit).toMatchObject({ source: 'actions', icon: 'arrow', keys: undefined })
+    actions.open(hit!, 'here')
+    expect(run).toHaveBeenCalledOnce()
+    expect(input.run).not.toHaveBeenCalled()
   })
 })

@@ -16,12 +16,12 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import TicketTools from './TicketTools.vue'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
-import BoardWorktreeHint from './BoardWorktreeHint.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
 import { detailsKey, ticketAccess } from '../../workflow/ticket-view'
 import BugLinks from './BugLinks.vue'
@@ -39,6 +39,7 @@ const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const writes = useWorkflowWritesStore()
 const t = useMessages()
+const slots = usePluginSlotsStore()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
@@ -146,8 +147,14 @@ function keydown(event: KeyboardEvent): void {
             <AppIcon v-if="isBug" name="bug" /> {{ board.typeName(ticket.type) }}
           </span>
           <span class="saving" aria-live="polite">{{ savingText }}</span>
-          <!-- Abhaken, Verschieben und Verknüpfen schreiben dorthin (worktree-management/23, Q10). -->
-          <BoardWorktreeHint v-if="ticket.worktree" :worktree="ticket.worktree" />
+          <!-- Abhaken, Verschieben und Verknüpfen schreiben dorthin (worktree-management/23, Q10); der Hinweis
+               darauf kommt aus den Erweiterungen (`ticketHints`, erweiterungen/08). -->
+          <component
+            :is="hint"
+            v-for="(hint, index) in slots.ticketHints"
+            :key="`plugin-hint-${index}`"
+            :ticket="ticket"
+          />
         </p>
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>
       </div>

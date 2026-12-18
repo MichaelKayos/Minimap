@@ -2,11 +2,12 @@ import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { allowClose, confirmHistory, nativeHistoryGuard, nativeFoldersFor } from '@src/main/app/native-lifecycle'
 import { session } from '../../builders'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakePage } from '@tests/fakes/connection'
 
 const page = (id: number): Page => ({
-  id,
-  isDestroyed: () => false,
+  ...fakePage(id),
+  isClosed: () => false,
   isCrashed: () => false,
   isLoading: () => false,
   send: vi.fn()

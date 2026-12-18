@@ -19,6 +19,9 @@ import { paneMenuCommands, type Command, type Group } from './commands'
 import { acceleratorOf, type KeySpec } from './command-keys'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
+import { corePlugins, type CorePlugins } from './plugins'
+import { inMenuOrder, menuCommandsOf } from './plugins/registry'
+import { pluginRibbonAreas, RIBBON_AREAS, type PluginRibbonArea } from './ribbon-areas'
 
 type PlatformId = HostInfo['id']
 
@@ -47,12 +50,17 @@ export interface AppMenuCommand extends Command<AppMenuState> {
 const inEnvironment = (state: AppMenuState): boolean => state.inEnvironment
 const startsSession = (state: AppMenuState): boolean => state.inEnvironment && state.claudeReady
 
-/** Die Befehle unter „Gehe zu“; ihre Titel stehen unter `menu.go`. */
-export type GoCommand = Exclude<keyof Messages['menu']['go'], 'label'>
+/**
+ * Die Befehle unter „Gehe zu“; ihre Titel stehen unter `menu.go`, die der Ribbon-Bereiche einer Erweiterung in
+ * ihren Daten (erweiterungen/18).
+ */
+export type GoCommand = CoreGoCommand | PluginRibbonArea
+/** Die Befehle unter „Gehe zu“ mit Titel unter `menu.go`. */
+type CoreGoCommand = Exclude<keyof Messages['menu']['go'], 'label'>
 
 /** Ein Eintrag unter „Gehe zu“: geht an das Fenster einer Umgebung. Sein Titel liest keinen Zustand. */
 const go = (
-  command: GoCommand,
+  command: CoreGoCommand,
   section: string,
   keys: KeySpec
 ): Omit<AppMenuCommand, 'title'> & {
@@ -61,22 +69,29 @@ const go = (
   readonly keys: KeySpec
 } => ({ ...goArea(command, section), keys, scope: 'app' })
 
-/**
- * Ein Eintrag unter „Gehe zu“ ohne Kürzel: die Ribbon-Bereiche außer Sessions, Feature Backlog
- * und Dateien (app-rahmen/64, Entscheidung 16).
- */
-const goArea = (
-  command: GoCommand,
-  section: string
+/** Ein Eintrag unter „Gehe zu“ mit eigenem Titel, etwa aus dem Katalog einer Kern-Erweiterung. */
+const goWith = (
+  section: string,
+  title: (m: Messages) => string
 ): Omit<AppMenuCommand, 'title'> & { title(m: Messages): string; readonly window: true } => ({
-  title: (m) => m.menu.go[command],
+  title,
   enabled: inEnvironment,
   menu: 'go',
   section,
   window: true
 })
 
-export const appMenuCommands = {
+/**
+ * Ein Eintrag unter „Gehe zu“ ohne Kürzel: die Ribbon-Bereiche außer Sessions, Feature Backlog
+ * und Dateien (app-rahmen/64, Entscheidung 16).
+ */
+const goArea = (
+  command: CoreGoCommand,
+  section: string
+): Omit<AppMenuCommand, 'title'> & { title(m: Messages): string; readonly window: true } =>
+  goWith(section, (m) => m.menu.go[command])
+
+const coreAppMenuCommands = {
   'new-session': {
     title: (m) => m.menu.file.newSession,
     keys: 'Mod+N',
@@ -171,9 +186,7 @@ export const appMenuCommands = {
   'go-nextNeedsYou': go('nextNeedsYou', 'view', 'Mod+Shift+A'),
   // Die übrigen Ribbon-Bereiche in seiner Reihenfolge (`ribbon-areas.ts`); kein Kürzel, auch später nicht.
   'go-workspace': goArea('workspace', 'areas'),
-  'go-inbox': goArea('inbox', 'areas'),
   'go-workflows': goArea('workflows', 'areas'),
-  'go-worktrees': goArea('worktrees', 'areas'),
   'go-studio': goArea('studio', 'areas'),
   // Die Seite Einstellungen (app-rahmen/75, Entscheidung 27): ohne Kürzel, wie die Bereiche ohne.
   'go-settings': goArea('settings', 'areas'),
@@ -202,18 +215,8 @@ export const appMenuCommands = {
   // Unter macOS steht „Über Minimap“ als Rolle im App-Menü.
   about: { title: (m) => m.menu.help.about, visible: ({ host }) => host !== 'darwin', menu: 'help', section: 'about' },
   'log-folder': { title: (m) => m.menu.help.logFolder, menu: 'help', section: 'log' },
-  // Die Seite mit den Prozessen der App (systemmonitor/01, Q26), oben unter „Diagnose“: im Hauptbereich eines
-  // Ordners, darum nur dort.
-  // Strg+Umschalt+J: Die Buchstaben eines Merkworts (M, P, S, T, U) sind vergeben; Strg+J bleibt für `claude`.
-  'system-monitor': {
-    title: (m) => m.menu.diagnostics.systemMonitor,
-    keys: 'Mod+Shift+J',
-    scope: 'app',
-    enabled: inEnvironment,
-    menu: 'diagnostics',
-    section: 'monitor',
-    window: true
-  },
+  // Abgesicherter Start (erweiterungen/12, Q23): neu starten ohne Erweiterungen von Nutzern; auch `--safe-mode`.
+  'restart-without-extensions': { title: (m) => m.extensions.safeMode.menu, menu: 'help', section: 'extensions' },
   'diagnostics-start': {
     title: (m) => m.menu.diagnostics.start,
     enabled: ({ recording }) => !recording,
@@ -235,6 +238,33 @@ export const appMenuCommands = {
   // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (security/07).
   'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'diagnostics', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
+
+/**
+ * Wo „Gehe zu“ eines Ribbon-Bereichs einer Erweiterung steht: vor dem nächsten Bereich im Ribbon, der unter
+ * „Bereiche“ steht, sonst vor „Einstellungen“ (erweiterungen/18).
+ */
+function goPlace(area: string): string {
+  const next = RIBBON_AREAS.slice(RIBBON_AREAS.indexOf(area as never) + 1).find(
+    (id) => (coreAppMenuCommands as Readonly<Record<string, { section?: string }>>)[`go-${id}`]?.section === 'areas'
+  )
+  return `go-${next ?? 'settings'}`
+}
+
+/** „Gehe zu“ je Ribbon-Bereich der Kern-Erweiterungen: ohne Kürzel, Titel aus ihrem Katalog. */
+const pluginGoCommands = Object.fromEntries(
+  pluginRibbonAreas.map(({ id, title }) => [`go-${id}`, { ...goWith('areas', (m) => title(m)), before: goPlace(id) }])
+) as {
+  readonly [K in PluginRibbonArea as `go-${K}`]: ReturnType<typeof goWith> & { before: string }
+}
+
+/**
+ * Das Register des App-Menüs: der Kern und die Befehle der Kern-Erweiterungen (erweiterungen/03), in der Folge
+ * des Menüs (`before`). Eine ID beider scheitert beim Übersetzen.
+ */
+export const appMenuCommands = inMenuOrder(coreAppMenuCommands, {
+  ...menuCommandsOf<CorePlugins, Messages>(corePlugins),
+  ...pluginGoCommands
+}) satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands
 
