@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { nextTick, watch } from 'vue'
 import { api } from '../app/api'
 import { useManualStore } from '../stores/manual'
 import { useViewHistoryStore } from '../stores/view-history'
@@ -22,10 +22,13 @@ export function useHistoryControls() {
   )
   watch(
     visible,
-    (open) => {
+    async (open) => {
       if (open) return
-      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true })
+      const target = origin
       origin = null
+      // Auch v-show (MainPages und Startseite) setzt display erst in einem nachgelagerten Hook zurück.
+      await nextTick()
+      if (!manual.visible && target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true })
     },
     { flush: 'post' }
   )
