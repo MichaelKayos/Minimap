@@ -23,7 +23,7 @@ interface RibbonEntry {
   id: string
   /** Nur an einem Bereich: Er lässt sich ziehen und hat Aktionen im Kontextmenü. */
   area?: RibbonArea | undefined
-  icon: (typeof ICONS)[RibbonArea] | 'settings' | 'left' | 'right'
+  icon: (typeof ICONS)[RibbonArea] | 'file' | 'settings' | 'left' | 'right'
   name: string
   /** Der Name für Vorleser, mit dem Wort des Zählers. */
   label: string
@@ -45,6 +45,7 @@ export interface RibbonState {
   visible: readonly RibbonArea[]
   /** Die Einstellungen stehen im Hauptbereich. */
   onSettings: boolean
+  onManual: boolean
   expanded: boolean
   /** Im schmalen Fenster fehlt Ein-/Ausklappen. */
   narrow: boolean
@@ -57,6 +58,7 @@ export interface RibbonState {
 /** Was ein Klick auf einen Knopf auslöst. */
 interface RibbonActions {
   pick: (area: RibbonArea) => unknown
+  manual: () => unknown
   settings: () => unknown
   setExpanded: (expanded: boolean) => unknown
 }
@@ -85,7 +87,7 @@ function areaEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActi
       label: count?.spoken ? texts.areaLabel(name, count.text) : name,
       title: keys ? shortcut.titled(name, command) : name,
       keys: keys ? ariaKeys(keys) : undefined,
-      current: state.current === id ? 'true' : undefined,
+      current: !state.onManual && state.current === id ? 'true' : undefined,
       word: count,
       badge: badge ? badgeText(badge) : undefined,
       run: () => actions.pick(id)
@@ -93,18 +95,27 @@ function areaEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActi
   })
 }
 
-/** Unten: Einstellungen und, außer im schmalen Fenster, Ein-/Ausklappen. */
+/** Unten: Handbuch, Einstellungen und, außer im schmalen Fenster, Ein-/Ausklappen. */
 function endEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActions): RibbonEntry[] {
+  const manual: RibbonEntry = {
+    id: 'ribbon-manual',
+    icon: 'file',
+    name: texts.manual,
+    label: texts.manual,
+    title: texts.manual,
+    current: state.onManual ? 'page' : undefined,
+    run: actions.manual
+  }
   const settings: RibbonEntry = {
     id: 'ribbon-settings',
     icon: 'settings',
     name: texts.settings,
     label: texts.settings,
     title: texts.settings,
-    current: state.onSettings ? 'page' : undefined,
+    current: !state.onManual && state.onSettings ? 'page' : undefined,
     run: () => actions.settings()
   }
-  if (state.narrow) return [settings]
+  if (state.narrow) return [manual, settings]
   const toggleLabel = state.expanded ? texts.collapse : texts.expand
   const toggle: RibbonEntry = {
     id: 'ribbon-toggle',
@@ -115,7 +126,7 @@ function endEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActio
     controls: 'environment-ribbon',
     run: () => actions.setExpanded(!state.expanded)
   }
-  return [settings, toggle]
+  return [manual, settings, toggle]
 }
 
 /**
@@ -129,7 +140,10 @@ export function ribbonGroups(texts: RibbonTexts, state: RibbonState, actions: Ri
     { key: 'ribbon-end', entries: endEntries(texts, state, actions) }
   ]
   const ids = groups.flatMap(({ entries }) => entries.map(({ id }) => id))
-  const tabStop = [state.focused, `ribbon-${state.current}`].find((id) => id && ids.includes(id)) ?? ids[0]
+  const tabStop =
+    [state.focused, state.onManual ? 'ribbon-manual' : undefined, `ribbon-${state.current}`].find(
+      (id) => id && ids.includes(id)
+    ) ?? (state.visible.length ? ids[0] : 'ribbon-settings')
   return groups.map(({ key, entries }) => ({
     key,
     entries: entries.map((entry) => ({ ...entry, tabindex: entry.id === tabStop ? 0 : -1 }))

@@ -35,6 +35,19 @@ describe('EnvironmentView: Ribbon als Hauptnavigation (app-rahmen/65)', () => {
     expect(children.slice(0, 2)).toEqual(['NAV', 'ASIDE'])
   })
 
+  it('behält beim Öffnen des Handbuchs den Arbeitsbereich und sperrt seine Eingaben', async () => {
+    const { wrapper } = await view()
+    const previous = useViewStore().view
+    await click(wrapper, '#ribbon-manual')
+    expect(useViewStore().view).toBe(previous)
+    for (const selector of ['.workspace', '#environment-explorer', '#environment-right-sidebar']) {
+      expect(wrapper.get(selector).attributes('inert')).toBeDefined()
+    }
+    await click(wrapper, '#ribbon-settings')
+    expect(wrapper.get('.workspace').attributes('inert')).toBeUndefined()
+    expect(useViewStore().page).toBe('settings')
+  })
+
   it('ein anderer Bereich zeigt seine Übersicht und klappt die eingeklappte Seitenleiste aus', async () => {
     const { wrapper } = await view()
     useSidebarStore().setCollapsed(true)

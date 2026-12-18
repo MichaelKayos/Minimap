@@ -53,6 +53,7 @@ export const sidebar = {
       worktrees: 'Worktrees',
       studio: 'Studio'
     },
+    manual: 'Handbuch',
     settings: 'Einstellungen',
     expand: 'Leiste ausklappen',
     collapse: 'Leiste einklappen',

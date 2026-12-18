@@ -50,6 +50,7 @@ export const sidebar: SidebarMessages = {
       worktrees: 'Worktrees',
       studio: 'Studio'
     },
+    manual: 'User manual',
     settings: 'Settings',
     expand: 'Expand bar',
     collapse: 'Collapse bar',

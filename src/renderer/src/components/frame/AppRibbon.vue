@@ -3,7 +3,7 @@
  * Das Ribbon (app-rahmen/65, Plan `.scratch/app-rahmen/specs/seitenleiste.md`,
  * Entscheidungen 1, 2, 4, 5, 15 und 16; Clickdummy Variante D, `ribbon()`): die
  * Hauptnavigation links der Seitenleiste. Oben die acht Ribbon-Bereiche, unten
- * „Einstellungen“ und Ein-/Ausklappen. Eingeklappt 44 px mit mittigem Symbol,
+ * „Handbuch“, „Einstellungen“ und Ein-/Ausklappen. Eingeklappt 44 px mit mittigem Symbol,
  * ausgeklappt Symbol und Beschriftung (`ribbonExpanded`, für alle Ordner). Ein
  * Tabstopp; Pfeil hoch und runter, Pos1 und Ende bewegen den Fokus über alle Knöpfe.
  * Was ein Klick auf einen Bereich tut, führt die Umgebung aus (`use-ribbon-areas.ts`);
@@ -11,7 +11,7 @@
  * Im schmalen Fenster (app-rahmen/68) steht es immer eingeklappt und ohne Knopf zum
  * Ausklappen neben der Schublade; die gemerkte Einstellung bleibt unberührt.
  * Die Bereiche lassen sich ziehen und über das Kontextmenü (auch Umschalt+F10)
- * verschieben, aus- und einblenden (app-rahmen/77); Einstellungen und Ausklappen nicht.
+ * verschieben, aus- und einblenden (app-rahmen/77); Handbuch, Einstellungen und Ausklappen nicht.
  */
 import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 import type { RibbonArea } from '../../../../shared/ribbon-areas'
@@ -27,6 +27,7 @@ import { ribbonKeys } from '../../frame/ribbon-keys'
 import { dropClass, ribbonGroups } from '../../frame/ribbon-entries'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useDocumentFocusStore } from '../../stores/document-focus'
+import { useManualStore } from '../../stores/manual'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewStore } from '../../stores/view'
@@ -43,6 +44,7 @@ const t = useMessages()
 const sidebar = useSidebarStore()
 const mainView = useViewStore()
 const documentFocus = useDocumentFocusStore()
+const manual = useManualStore()
 const drawer = useDrawerStore()
 const actions = useSidebarActions()
 const { counts, badges } = useRibbonCounts()
@@ -72,6 +74,7 @@ const groups = computed(() =>
       host: api.host,
       current: current.value,
       visible: visible.value,
+      onManual: manual.visible,
       onSettings: mainView.page === 'settings',
       expanded: expanded.value,
       narrow: drawer.narrow,
@@ -79,7 +82,15 @@ const groups = computed(() =>
       badges: badges.value,
       focused: focused.value
     },
-    { pick, settings: () => actions.settings(), setExpanded: (open) => sidebar.setRibbonExpanded(open) }
+    {
+      pick,
+      manual: () => manual.open(),
+      settings: () => {
+        manual.close()
+        return actions.settings()
+      },
+      setExpanded: (open) => sidebar.setRibbonExpanded(open)
+    }
   )
 )
 
@@ -95,6 +106,7 @@ function onFocusOut(event: FocusEvent): void {
 /** Ein Bereich: Der Fokus bleibt im Ribbon, auch wenn die Seite ihre Überschrift fokussieren will (Clickdummy). */
 async function pick(area: RibbonArea): Promise<void> {
   const inRibbon = !!nav.value?.contains(document.activeElement)
+  manual.close()
   await props.choose(area)
   await nextTick()
   if (inRibbon) buttonOf(area)?.focus()
