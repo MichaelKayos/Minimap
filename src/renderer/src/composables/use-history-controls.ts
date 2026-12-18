@@ -1,4 +1,4 @@
-import { nextTick, watch } from 'vue'
+import { watch } from 'vue'
 import { api } from '../app/api'
 import { useManualStore } from '../stores/manual'
 import { useViewHistoryStore } from '../stores/view-history'
@@ -11,20 +11,23 @@ export function useHistoryControls() {
   const history = useViewHistoryStore()
   const manual = useManualStore()
   let origin: Element | null = null
+  // Beim Öffnen vor dem Sperren der Arbeitsansicht merken, beim Schließen erst nach dem Entsperren fokussieren.
+  const visible = () => manual.visible
   watch(
-    () => manual.visible,
-    (visible) => {
-      if (visible) origin = document.activeElement
-      else {
-        const target = origin
-        origin = null
-        void nextTick(() => {
-          if (!manual.visible && target instanceof HTMLElement && target.isConnected)
-            target.focus({ preventScroll: true })
-        })
-      }
+    visible,
+    (open) => {
+      if (open) origin = document.activeElement
     },
     { flush: 'sync' }
+  )
+  watch(
+    visible,
+    (open) => {
+      if (open) return
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true })
+      origin = null
+    },
+    { flush: 'post' }
   )
   // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
   const go =

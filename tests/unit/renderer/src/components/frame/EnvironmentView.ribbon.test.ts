@@ -162,9 +162,11 @@ it('gibt den Fokus nach einem Mausklick auf Handbuch an die Arbeitsansicht zurü
   const { wrapper } = await view()
   const origin = wrapper.get<HTMLElement>('.workspace h1').element
   origin.focus()
+  expect(document.activeElement).toBe(origin)
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
   wrapper.get('#ribbon-manual').element.dispatchEvent(down)
   expect(down.defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(origin)
   await click(wrapper, '#ribbon-manual')
   origin.blur()
   await useViewHistoryStore().back()
