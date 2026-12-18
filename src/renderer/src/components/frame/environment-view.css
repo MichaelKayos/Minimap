@@ -151,3 +151,12 @@
     display: flex;
   }
 }
+
+/* Die Arbeitsansicht behält ihre Größe und Scrollposition hinter dem Handbuch. */
+.environment.manual-open > :is(.explorer, .workspace, .right-sidebar) {
+  visibility: hidden;
+}
+.environment > .manual {
+  grid-column: 2 / -1;
+  grid-row: 1;
+}

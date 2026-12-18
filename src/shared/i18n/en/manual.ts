@@ -1,0 +1,21 @@
+import type { ManualMessages } from '../de/manual'
+
+export const manual: ManualMessages = {
+  home: 'Overview',
+  catalog: 'Article list',
+  close: 'Close article list',
+  english: 'EN',
+  fallback: 'This article is only available in English.',
+  groups: {
+    tutorial: 'Tutorials',
+    'how-to': 'How-to guides',
+    reference: 'Reference',
+    explanation: 'Explanation'
+  },
+  questions: {
+    tutorial: 'How do I get started?',
+    'how-to': 'How do I complete a task?',
+    reference: 'What can I look up?',
+    explanation: 'How does the board work?'
+  }
+}
