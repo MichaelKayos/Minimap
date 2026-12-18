@@ -54,3 +54,5 @@ Full dossier: [research/projekt-dashboard/dossier.md](research/projekt-dashboard
 ## Comments
 
 - Clickdummy Runde 1: [prototype/dashboard/clickdummy.html](prototype/dashboard/clickdummy.html), Anleitung und Hash-Links im [README](prototype/dashboard/README.md).
+
+- Runde 2 (18.12.2026) untersucht den direkten Sessionstart im ausgewählten Projekt. Der zentrierte Composer steht vor Projektstand und Sprüngen. Die Projektwahl zeigt zusätzlich den Überblick je Ordner. [Clickdummy und Bedienwege](prototype/startseite/README.md) · [Recherche und Testplan](research/projekt-dashboard/iterations/ITER-02/research.md). Die Kombination beider Ebenen ist ein Entwurf für den Vergleich mit Runde 1.
