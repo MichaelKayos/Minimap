@@ -15,15 +15,7 @@ export function useIncomingDraft(path: () => string) {
       return false
     return active && project === path() && !drafts.pending.has(project) && drafts.accept(project, text)
   }
-  async function receive() {
-    const project = path()
-    const draft = await api.environments.takeDraft().catch(() => null)
-    if (!draft) return
-    const accepted = await accept(project, draft.text)
-    const confirmed = await api.environments.answerDraft({ requestId: draft.requestId, accepted }).catch(() => false)
-    // Bei einem verspäteten Empfang bleibt das Original in der Startseite. Neue Eingaben bleiben unangetastet.
-    if (accepted && !confirmed) drafts.clear(project, draft.text)
-  }
+  const receive = () => drafts.receive(path(), accept)
   onMounted(() => {
     unsubscribe = api.environments.onDraftAvailable(() => void receive())
     void receive()

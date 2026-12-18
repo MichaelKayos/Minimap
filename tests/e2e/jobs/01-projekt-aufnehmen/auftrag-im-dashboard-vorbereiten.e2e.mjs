@@ -16,12 +16,12 @@ nordlicht(({ startPage, switchToProjectWindow }) => {
       const draft = 'Prüfe die Änderungen an der README.'
       await test.step('Auf der Startseite Nordlicht wählen und den Auftrag schreiben', async () => {
         await startPage()
-        await find('.draft select').selectOption({ value: project })
-        await find('.draft textarea').fill(draft)
-        await expect(find('.draft textarea')).toHaveValue(draft)
+        await byRole('combobox', 'Projekt für den Auftrag').selectOption({ value: project })
+        await byRole('textbox', 'Auftrag für eine neue Session').fill(draft)
+        await expect(byRole('textbox', 'Auftrag für eine neue Session')).toHaveValue(draft)
       })
       const projectWindow = await test.step('Den Auftrag an Nordlicht übergeben', async () => {
-        await clickClosingWindow(find('.draft button.send'))
+        await clickClosingWindow(byRole('button', /^Auftrag übergeben/))
         const handle = await switchToProjectWindow()
         await expect(byRole('heading', /Dashboard$/, dashboard())).toBeVisible()
         await expect(composer()).toHaveValue(draft)

@@ -20,11 +20,17 @@ Offen ist die Informationsarchitektur: welche Inhalte auf welche Ebene gehören,
 4. Git-Angaben (Commits, geänderte Dateien) sind gewollt; ADR 0016/0017 werden durch ein neues ADR nachgezogen.
 5. „Seit deinem Besuch“ vergleicht mit dem Zeitpunkt, an dem der Ordner zuletzt verlassen wurde (Fenster geschlossen oder länger im Hintergrund); der Vergleichspunkt steht sichtbar da, „Alles gesehen“ rückt ihn nach.
 6. Der erste Clickdummy zeigt nur das Dashboard im Ordnerfenster, mit echten Bereichen dieses Repos; die Startseite folgt in einer späteren Runde.
-
 7. Runde 2 gilt für beide Fenster. Das Startfenster bietet Projektwahl, Composer und die zuletzt geöffneten Projekte mit ihrem verfügbaren Status. Der detaillierte Stand gehört ins geöffnete Projekt.
 8. Der Composer startet eine neue Session mit Strg oder Cmd + Enter. Enter erzeugt einen Zeilenumbruch. Anbieterzugriff, Freigaben und Startlogik bleiben erhalten. Fehlende Angaben ergänzt der bestehende Dialog.
 9. Entwürfe bleiben während der Nutzung je Projekt getrennt. Beim Fensterwechsel darf ein vorhandener Auftrag weder überschrieben noch doppelt gestartet werden.
 10. Die Startseite nutzt vorhandene Ansichten. Der Ausblick aus dem Clickdummy gehört nicht zum Produktumfang. Ein explizites Navigationsziel hat Vorrang vor dem Dashboard.
+
+## Verhalten der Umsetzung
+
+- Die Startseite übergibt den Entwurf an das ausgewählte Projekt. Erst dort startet der Nutzer die Session. Der Direktstart verwendet das bestehende Leseprofil. „Mit Optionen“ öffnet den Dialog mit dem Auftrag. Ungesendete Texte liegen nur im Speicher des jeweiligen Fensters.
+- Bei einer Hintergrundpause ab fünf Minuten zählt der Moment, an dem das Fenster den Fokus verlor. Beim Schließen gilt der letzte aktive Zeitpunkt. Der Vergleich je Projekt liegt in den lokalen Einstellungen.
+- Der Rückblick zeigt bis zu fünf Aktivitäten aus den aktiven Sessions, neu erkannten Worktrees und den zehn jüngsten Commits der Hauptlinie. Tickets und geänderte Dateien haben keinen verlässlichen Änderungszeitpunkt in den vorhandenen Daten. Sie erscheinen deshalb im aktuellen Stand. Siehe [ADR 0027](../../docs/adr/0027-projekt-dashboard-liest-git.md).
+- Im Startfenster stammen die Zahlen aus der vorhandenen Sessionübersicht. Die App öffnet die Boards und Git-Repositories der anderen Ordner dafür nicht.
 
 ## Pläne
 

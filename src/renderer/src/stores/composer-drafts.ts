@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { reactive } from 'vue'
+import { api } from '../app/api'
 
 /** Je Fenster und Projekt. Der leere Schlüssel gehört dem Entwurf vor der ersten Projektwahl. */
 export const useComposerDraftsStore = defineStore('composer-drafts', () => {
@@ -19,5 +20,20 @@ export const useComposerDraftsStore = defineStore('composer-drafts', () => {
     if (read(path) === prompt) drafts.delete(path)
   }
   const hasOther = (path?: string) => [...drafts.keys()].some((key) => key !== path)
-  return { read, write, accept, clear, pending, hasOther }
+  async function send(path: string, text: string) {
+    const result = await api.environments
+      .transferDraft({ path: path || null, text, ...(hasOther(path) && { keepOpen: true as const }) })
+      .catch(() => 'unavailable' as const)
+    if (result === 'accepted') clear(path, text)
+    return result
+  }
+  async function receive(project: string, apply: (project: string, text: string) => Promise<boolean>) {
+    const draft = await api.environments.takeDraft().catch(() => null)
+    if (!draft) return
+    const accepted = await apply(project, draft.text)
+    const confirmed = await api.environments.answerDraft({ requestId: draft.requestId, accepted }).catch(() => false)
+    // Bei verspätetem Empfang bleibt das Original in der Startseite. Neue Eingaben bleiben unangetastet.
+    if (accepted && !confirmed) clear(project, draft.text)
+  }
+  return { read, write, accept, clear, pending, hasOther, send, receive }
 })

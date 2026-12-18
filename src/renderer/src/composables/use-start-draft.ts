@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
-import { api } from '../app/api'
 import { useComposerDraftsStore } from '../stores/composer-drafts'
 import { createBusy } from './use-busy'
 
@@ -30,12 +29,9 @@ export function useStartDraft(recent: () => RecentEnvironment[] | undefined, blo
         problem.value = 'draftFailed'
         return
       }
-      const path = selected.value
-      const result = await api.environments
-        .transferDraft({ path: path || null, text, ...(drafts.hasOther(path) && { keepOpen: true as const }) })
-        .catch(() => 'unavailable' as const)
-      if (result === 'accepted') drafts.clear(path, text)
-      else if (result !== 'cancelled') problem.value = result === 'busy' ? 'draftBusy' : 'draftFailed'
+      const result = await drafts.send(selected.value, text)
+      if (result === 'busy') problem.value = 'draftBusy'
+      if (result === 'unavailable') problem.value = 'draftFailed'
     })
   }
   return { destination, project, target, problem, busy, transfer }

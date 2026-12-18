@@ -39,7 +39,8 @@ Minimap is an open-source desktop app (MIT license). Version 1 began as a privat
 
 ### What Minimap is meant to do
 
-- **Keep the overview.** One window shows an environment with its sessions as a grid of tiles. What needs you comes first.
+- **Start a task.** Write your task on the home page and send it to a project. In the dashboard, choose a provider and working folder. Ctrl + Enter (⌘ + Enter on macOS) starts the session or opens the dialog for missing details. Enter adds a line.
+- **Catch up.** The dashboard puts waiting sessions first and shows tickets ready for review, Git changes and recent activity since your last visit. Choose “All sessions” to open the grid. Use “Dashboard” in the workspace sidebar to return to your draft.
 - **Understand the state at once.** Every session has a **status** (*needs you*, *idle*, *running*, *ended*), a **location** and an **origin** (which interface it was started from). Status is recognizable by color and word. The helpers of a session, its **subagents**, are visible too.
 - **Watch live.** Sessions in the background run visibly inside their tile. One click opens the full screen.
 - **Work as usual.** The embedded terminal runs the normal `claude` program. Minimap does not rebuild Claude Code.

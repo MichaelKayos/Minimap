@@ -23,7 +23,8 @@ Minimap ist eine Open-Source-Desktop-App (MIT-Lizenz). Version 1 entstand als pr
 
 ### Was Minimap leisten soll
 
-- **Überblick behalten.** Ein Fenster zeigt eine Umgebung mit ihren Sessions als Raster aus Kacheln. Was dich braucht, steht vorn.
+- **Direkt loslegen.** Auf der Startseite kannst du einen Auftrag schreiben und an ein Projekt übergeben. Im Dashboard wählst du Anbieter und Arbeitsordner. Strg + Enter (macOS ⌘ + Enter) startet die neue Session oder öffnet den Dialog für fehlende Angaben. Enter fügt eine Zeile ein.
+- **Überblick behalten.** Im Dashboard stehen wartende Sessions zuerst. Daneben findest du Tickets zur Prüfung, den Git-Stand und nach deiner Rückkehr die jüngsten Aktivitäten. „Alle Sessions“ öffnet das Raster. Im Workspace bringt dich „Dashboard“ zum Entwurf zurück.
 - **Den Stand sofort verstehen.** Jede Session hat einen **Status** (*braucht dich*, *frei*, *läuft*, *beendet*) und einen **Ort**. Der Status ist an Farbe und Wort erkennbar. Auch die Helfer einer Session, ihre **Subagents**, sollen sichtbar sein.
 - **Live zusehen.** Sessions im Hintergrund laufen sichtbar in ihrer Kachel mit. Ein Klick öffnet das Vollbild.
 - **Arbeiten wie gewohnt.** Im eingebetteten Terminal läuft das normale `claude`-Programm. Minimap baut Claude Code nicht nach.
