@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 07: Alle Handbuchartikel offline durchsuchen
 
 **What to build:** Das Suchfeld über der Artikelliste findet Text in allen Kategorien und öffnet die erste passende Stelle.
@@ -23,3 +27,5 @@ Die Trefferliste folgt dem abgenommenen Beispiel `#suche`. Suchtext und Fundstel
 - [ ] Tests decken einen reinen Fließtexttreffer in einer geschlossenen Gruppe, englischen Ersatz, Sonderzeichen als Suchtext, leere Eingabe und null Treffer ab.
 
 ## Comments
+
+- fc7e3c1b5, gebaut in Welle 5, Prüfung am Ende.

@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 06: Rechts im Artikel navigieren
 
 **What to build:** Ein automatisch erzeugtes Inhaltsverzeichnis führt durch den geöffneten Artikel und folgt der Leseposition.
@@ -22,3 +26,5 @@ Die vorhandenen Bausteine `preview/document-outline.ts` und `components/preview/
 - [ ] Wie im Entwurf steht die Gliederung bei 1280 px rechts. Bei weniger als 786 px im Lesebereich ist sie über das Listensymbol erreichbar und schließt nach Auswahl. Tests prüfen Sprünge, Größenwechsel und aktive Markierung.
 
 ## Comments
+
+- 81f0fca53, gebaut in Welle 5, Prüfung am Ende.
