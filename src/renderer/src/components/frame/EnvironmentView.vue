@@ -110,8 +110,12 @@ const {
 
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
 useEnvironmentFollowers({
-  'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
-  'git-bar-toggle': () => useGitBarStore().toggle(),
+  'sidebar-toggle': () => {
+    if (!manual.visible) void sidebarDrawer.toggleSidebar()
+  },
+  'git-bar-toggle': () => {
+    if (!manual.visible) useGitBarStore().toggle()
+  },
   'system-monitor': useSidebarActions().systemMonitor,
   ...useGoCommands({
     backToGrid,

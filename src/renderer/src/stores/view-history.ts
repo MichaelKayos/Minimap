@@ -10,6 +10,7 @@ import {
   canBack,
   canForward,
   empty,
+  entryKey,
   exactHistoryView,
   go,
   historyView,
@@ -93,9 +94,10 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   function record(view: View): void {
     if (restoring) return
     const before = snapshot()
-    const after = push(before, view)
-    if (after.index !== before.index || after.entries.length !== before.entries.length) endVisit()
-    history.value = after
+    // Bei vollem Verlauf ändern sich weder Index noch Länge, wenn ein neuer Eintrag den ältesten verdrängt.
+    const current = before.entries[before.index]
+    if (visit.value && (!current || entryKey(current) !== entryKey(view))) endVisit()
+    history.value = push(before, view)
   }
 
   /** Anwenden bleibt im Verlauf, der Wechsel zu einer anderen Ansicht beginnt einen eigenen. */

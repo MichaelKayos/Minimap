@@ -99,6 +99,11 @@ const { dropSlot, ...drag } = useRibbonDrag(layout, () => buttons().slice(0, vis
 // Schließt die über das Ribbon geöffnete Schublade, kehrt der Fokus zum gewählten Bereich zurück.
 onScopeDispose(drawer.handleRibbonFocus(() => (buttonOf(current.value) ?? buttons()[0])?.focus()))
 
+// Der Mausklick aufs Handbuch lässt den Fokus bis zum Öffnen am bisherigen Ort, damit Zurück ihn kennt.
+function keepOrigin(id: string, event: MouseEvent) {
+  if (id === 'ribbon-manual') event.preventDefault()
+}
+
 function onFocusOut(event: FocusEvent): void {
   if (!nav.value?.contains(event.relatedTarget as Node | null)) focused.value = undefined
 }
@@ -166,6 +171,7 @@ watch(shownArea, (shown) => {
           @focus="focused = entry.id"
           @dragstart="entry.area && drag.start(entry.area, $event)"
           @dragend="drag.end"
+          @mousedown.left="keepOrigin(entry.id, $event)"
           @click="entry.run()"
         />
       </li>
