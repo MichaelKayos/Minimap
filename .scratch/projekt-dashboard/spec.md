@@ -21,9 +21,14 @@ Offen ist die Informationsarchitektur: welche Inhalte auf welche Ebene gehören,
 5. „Seit deinem Besuch“ vergleicht mit dem Zeitpunkt, an dem der Ordner zuletzt verlassen wurde (Fenster geschlossen oder länger im Hintergrund); der Vergleichspunkt steht sichtbar da, „Alles gesehen“ rückt ihn nach.
 6. Der erste Clickdummy zeigt nur das Dashboard im Ordnerfenster, mit echten Bereichen dieses Repos; die Startseite folgt in einer späteren Runde.
 
+7. Runde 2 gilt für beide Fenster. Das Startfenster bietet Projektwahl, Composer und die zuletzt geöffneten Projekte mit ihrem verfügbaren Status. Der detaillierte Stand gehört ins geöffnete Projekt.
+8. Der Composer startet eine neue Session mit Strg oder Cmd + Enter. Enter erzeugt einen Zeilenumbruch. Anbieterzugriff, Freigaben und Startlogik bleiben erhalten. Fehlende Angaben ergänzt der bestehende Dialog.
+9. Entwürfe bleiben während der Nutzung je Projekt getrennt. Beim Fensterwechsel darf ein vorhandener Auftrag weder überschrieben noch doppelt gestartet werden.
+10. Die Startseite nutzt vorhandene Ansichten. Der Ausblick aus dem Clickdummy gehört nicht zum Produktumfang. Ein explizites Navigationsziel hat Vorrang vor dem Dashboard.
+
 ## Pläne
 
-- Noch keiner; folgt aus Clickdummy und den Experimenten im Research.
+- Umsetzung in zwei Wellen. Zuerst [Projektstand](issues/01-projektstand.md) und [Composer](issues/02-composer.md), dann [Dashboard](issues/03-dashboard.md) und [Startfenster](issues/04-startfenster.md).
 
 <!-- feature-discovery-research:start ITER-01 -->
 ## Discovery research (ITER-01, 2026-12-14)
