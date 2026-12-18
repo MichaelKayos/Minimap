@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef } from 'v
 import type { Environment } from '../../../../shared/environment'
 import { useMessages } from '../../composables/use-i18n'
 import StartupChecklist from './StartupChecklist.vue'
+import { useIncomingDraft } from '../../composables/use-incoming-draft'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
 import { useEnvironmentLifecycle } from '../../composables/use-environment-lifecycle'
 import { useGoCommands } from '../../composables/use-go-commands'
@@ -107,6 +108,7 @@ function showPanel(area: 'workspace' | 'explorer' | 'worktrees') {
   void areas.show(area, { overview: false, focus: true })
 }
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
+useIncomingDraft(() => props.environment.path)
 useEnvironmentFollowers({
   'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
   'git-bar-toggle': () => useGitBarStore().toggle(),

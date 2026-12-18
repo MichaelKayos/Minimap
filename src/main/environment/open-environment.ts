@@ -175,11 +175,15 @@ export function createEnvironmentOpener({
    * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
    * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
    */
-  async function openEnvironment(
+  async function openEnvironment(path: string, origin: Page | null, options?: { keepOrigin?: boolean }): Promise<void> {
+    await showEnvironment(path, origin, options)
+  }
+
+  async function showEnvironment(
     path: string,
     origin: Page | null,
     { keepOrigin = false }: { keepOrigin?: boolean } = {}
-  ): Promise<void> {
+  ) {
     let resolved: AbsolutePath
     try {
       // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
@@ -214,24 +218,36 @@ export function createEnvironmentOpener({
     if (notSaved) {
       showError(page, messages().dialogs.environment.notSaved, notSaved.error)
     }
+    return { page, path: resolved }
   }
 
   /** Fenster, deren Ordnerauswahl noch läuft, nach der `id` ihrer Seite; `null` ohne Fenster. */
   const choosing = new Set<number | null>()
 
   /** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
-  async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
+  async function withFolder<T>(origin: Page | null, open: (path: string) => Promise<T>) {
     const key = origin?.id ?? null
     if (choosing.has(key)) return
     choosing.add(key)
     try {
       const path = await dialog.chooseFolder(origin)
-      if (path) await openEnvironment(path, origin, { keepOrigin })
+      return path ? await open(path) : null
     } finally {
       choosing.delete(key)
     }
   }
 
+  async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
+    await withFolder(origin, (path) => openEnvironment(path, origin, { keepOrigin }))
+  }
+
+  /** Nur die Liste oder der Systemdialog bestimmt das Ziel. Bis zur Bestätigung bleibt die Startseite offen. */
+  async function openForDraft(path: string | null, origin: Page) {
+    const show = (chosen: string) => showEnvironment(chosen, origin, { keepOrigin: true })
+    if (path === null) return withFolder(origin, show)
+    if (isRecentEnvironment(appData, path)) return show(path)
+    return undefined
+  }
   /** Wie `chooseEnvironment`; das fragende Fenster bleibt offen (app-rahmen/29). */
   const chooseEnvironmentBeside = (origin: Page | null): Promise<void> => chooseEnvironment(origin, true)
 
@@ -243,6 +259,7 @@ export function createEnvironmentOpener({
     openRecentEnvironment,
     openRecentEnvironmentBeside,
     openEnvironment,
+    openForDraft,
     chooseEnvironment,
     chooseEnvironmentBeside
   }
