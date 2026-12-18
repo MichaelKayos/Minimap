@@ -37,7 +37,7 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
           await pick(choose, project)
           await openFolderButton().click()
           await switchToProjectWindow()
-          await expect(byRole('heading', 'Dashboard')).toBeVisible()
+          await expect(byRole('heading', `${projectName} · Dashboard`)).toBeVisible()
         })
 
         let first

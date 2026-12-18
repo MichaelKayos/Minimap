@@ -23,7 +23,7 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     } finally {
       await choose.restore()
     }
-    await expect(find('h1=Dashboard')).toBeVisible()
+    await expect(find('h1=Westwind · Dashboard')).toBeVisible()
     await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), {
       timeoutMsg: 'Set Up Project … fehlt im Menü'
     })
