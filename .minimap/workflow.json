@@ -76,6 +76,11 @@
       "id": "releasing-and-publishing",
       "title": "Releasing and publishing",
       "description": "Release Workflow and distributing updated"
+    },
+    {
+      "id": "whiteboards",
+      "title": "Whiteboards",
+      "description": "Whiteboards im Ribbon öffnen, auf einer Canvas arbeiten, Boards gruppieren, anheften und sortieren sowie eigene Vorlagen verwalten."
     }
   ],
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",
