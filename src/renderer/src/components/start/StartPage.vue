@@ -26,6 +26,9 @@ import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import StartupChecklist from '../frame/StartupChecklist.vue'
 import { loadPlan, type LoadRow } from '../../composables/use-load-plan'
+import { useStartDraft } from '../../composables/use-start-draft'
+import { sessionStatusWord } from '../../sessions/status'
+import SessionComposer from './SessionComposer.vue'
 import RecentCard from './RecentCard.vue'
 import StartNotices from './StartNotices.vue'
 
@@ -98,6 +101,17 @@ const {
   listHasFocus: () => list.value?.contains(document.activeElement) ?? false
 })
 
+const {
+  destination,
+  project,
+  target,
+  problem,
+  busy: transferring,
+  transfer
+} = useStartDraft(
+  () => environments.value,
+  () => busy.value
+)
 onMounted(() => {
   unsubscribe.push(
     api.sessions.onOverviewsChanged(receiveOverviews),
@@ -141,10 +155,10 @@ function moveFocus(event: KeyboardEvent): void {
       <h1 class="page-title">{{ t.start.title }}</h1>
       <button
         type="button"
-        class="button primary open"
+        class="button open"
         :title="shortcut.titled(t.start.openFolder, 'open-folder')"
         :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
-        :disabled="choosing"
+        :disabled="choosing || transferring"
         :aria-busy="choosing || undefined"
         @click="chooseEnvironment()"
       >
@@ -155,6 +169,31 @@ function moveFocus(event: KeyboardEvent): void {
       <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
       <p class="intro">{{ t.start.intro }}</p>
     </header>
+
+    <SessionComposer class="draft" :project="target" choose-on-submit :busy="busy || transferring" @start="transfer">
+      <select class="button" v-model="destination" :aria-label="t.start.draftProject" :disabled="busy || transferring">
+        <option value="">{{ t.start.chooseProject }}</option>
+        <option v-if="destination && !project" :value="destination" disabled>
+          {{ destination }} · {{ t.start.missing }}
+        </option>
+        <option
+          v-for="{ environment, overview } in cards"
+          :key="environment.path"
+          :value="environment.path"
+          :disabled="environment.missing"
+        >
+          {{ environment.name }} · {{ environment.path
+          }}{{
+            environment.missing
+              ? ' · ' + t.start.missing
+              : overview?.status
+                ? ' · ' + sessionStatusWord(overview.status)
+                : ''
+          }}
+        </option>
+      </select>
+    </SessionComposer>
+    <p class="draft-note" role="status">{{ problem ? t.start[problem] : t.start.draftHint }}</p>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
     <StartNotices
@@ -201,7 +240,7 @@ function moveFocus(event: KeyboardEvent): void {
         :key="environment.path"
         :environment="environment"
         :overview="overview"
-        :opening="opening"
+        :opening="transferring ? '' : opening"
         @open="openRecent(environment.path)"
         @forget="forget(environment, index)"
       />
@@ -276,6 +315,21 @@ h1 {
   }
 }
 
+.draft {
+  margin-top: 24px;
+}
+.draft select {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draft-note {
+  margin: 8px 0 0;
+  font-size: var(--text-s);
+  color: var(--muted);
+  line-height: 1.5;
+}
 .section-head {
   display: flex;
   flex-wrap: wrap;

@@ -2,7 +2,7 @@
 import * as v from 'valibot'
 import type { RecentEnvironment } from '../environment'
 import { event, none, nothing, request, schemaOf } from './define'
-import { filledPath } from './values'
+import { filledPath, requestId } from './values'
 
 const recentEnvironments = schemaOf<RecentEnvironment[]>()(
   v.array(
@@ -16,6 +16,28 @@ const recentEnvironments = schemaOf<RecentEnvironment[]>()(
 )
 
 export const environments = {
+  /** Die Startseite darf ein Projekt aus der Liste oder über den Ordnerdialog wählen. */
+  transferDraft: request('environments.transfer-draft', {
+    in: v.strictObject({
+      path: v.nullable(filledPath),
+      text: v.pipe(
+        v.string(),
+        v.maxLength(100000),
+        v.check((value) => value.trim().length > 0)
+      )
+    }),
+    out: v.picklist(['accepted', 'busy', 'unavailable', 'cancelled'])
+  }),
+  /** Signal ohne Auftrag. Auch ein gerade erst geladenes Ziel fragt einmal von sich aus nach. */
+  draftAvailable: event('environments.draft-available', nothing),
+  takeDraft: request('environments.take-draft', {
+    in: none,
+    out: v.nullable(v.object({ requestId, text: v.string() }))
+  }),
+  answerDraft: request('environments.answer-draft', {
+    in: v.strictObject({ requestId, accepted: v.boolean() }),
+    out: v.boolean()
+  }),
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */
   recent: request('environments.recent', { in: none, out: recentEnvironments, reads: true }),
   /** Lässt einen Ordner wählen und öffnet ihn wie `open`. */
