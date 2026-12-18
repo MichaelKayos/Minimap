@@ -40,6 +40,7 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       recentSessionTemplates: [],
       sessionsLayout: 'cards',
       backlogCollapsed: {},
+      projectVisits: {},
       gitBar: {},
       sessionTreeCollapsed: {},
       sessionTreeGrouping: {},
