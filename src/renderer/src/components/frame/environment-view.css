@@ -153,7 +153,9 @@
 }
 
 /* Die Arbeitsansicht behält ihre Größe und Scrollposition hinter dem Handbuch. */
-.environment.manual-open > :is(.explorer, .workspace, .right-sidebar) {
+.manual-open > .explorer,
+.manual-open > .workspace,
+.manual-open > .right-sidebar {
   visibility: hidden;
 }
 .environment > .manual {

@@ -9,7 +9,7 @@
   overflow: hidden;
   font-size: var(--text-m);
 }
-.manual :deep(button) {
+:where(.manual) :deep(button) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -22,19 +22,19 @@
   cursor: pointer;
   line-height: 1.45;
 }
-.manual :deep(button:hover:not(:disabled)) {
+:where(.manual) :deep(button:hover:not(:disabled)) {
   background: var(--hover);
   color: var(--text);
 }
-.manual :deep(button:disabled) {
+:where(.manual) :deep(button:disabled) {
   opacity: 0.45;
   cursor: default;
 }
-.manual :deep(button[aria-current]) {
+:where(.manual) :deep(button[aria-current]) {
   background: var(--selected);
   color: var(--text);
 }
-.manual :deep(.ui-icon) {
+:where(.manual) :deep(.ui-icon) {
   width: 17px;
   height: 17px;
   flex: none;
@@ -79,12 +79,12 @@ header {
   container-type: inline-size;
   outline: none;
 }
-.manual .dismiss {
+.dismiss {
   display: none;
 }
 @media (max-width: 760px) {
-  .manual .dismiss,
-  .manual .dismiss:hover:not(:disabled) {
+  .dismiss,
+  .dismiss:hover:not(:disabled) {
     display: block;
     position: absolute;
     inset: 0;

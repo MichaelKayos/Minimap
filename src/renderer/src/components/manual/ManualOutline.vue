@@ -107,24 +107,7 @@ defineExpose({ open, compact, toggle, measure, update })
 .outline button {
   display: block;
   width: 100%;
-  text-align: start;
-  font: inherit;
-  line-height: 1.45;
   overflow-wrap: anywhere;
-  cursor: pointer;
-  background: none;
-  color: inherit;
-  border: 0;
-  border-radius: var(--radius-m);
-  padding: 6px 8px;
-}
-.outline button:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-.outline button[aria-current] {
-  background: var(--selected);
-  color: var(--text);
 }
 .outline.revealed {
   position: absolute;

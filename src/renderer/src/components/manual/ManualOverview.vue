@@ -11,7 +11,7 @@ const icons = { tutorial: 'play', 'how-to': 'check', reference: 'list', explanat
   <div class="start">
     <h1>{{ t.sidebar.ribbon.manual }}</h1>
     <section v-for="{ type, items } in groups" :key="type">
-      <AppIcon :name="icons[type]" />
+      <AppIcon class="group-icon" :name="icons[type]" />
       <div>
         <h2>{{ t.manual.groups[type] }}</h2>
         <p>{{ t.manual.questions[type] }}</p>
@@ -19,7 +19,7 @@ const icons = { tutorial: 'play', 'how-to': 'check', reference: 'list', explanat
       <div class="links">
         <button type="button" v-for="p in items" :key="p.id" @click="emit('select', p.id)">
           <span :lang="p.language">{{ p.title }}</span><small v-if="p.fallback">{{ t.manual.english }}</small
-          ><AppIcon name="right" />
+          ><AppIcon class="arrow" name="right" />
         </button>
       </div>
     </section>
@@ -36,7 +36,7 @@ small {
   padding: clamp(22px, 6cqw, 56px) clamp(20px, 5cqw, 46px);
 }
 .start h1 {
-  font-size: var(--text-display);
+  font-size: 30px;
   letter-spacing: -0.03em;
   margin: 0 0 30px;
 }
@@ -48,14 +48,14 @@ small {
   padding: 25px 0;
   border-top: 1px solid var(--line);
 }
-.start section > .ui-icon {
+.group-icon {
   width: 22px;
   height: 22px;
   margin-top: 3px;
   color: var(--muted);
 }
 .start h2 {
-  font-size: var(--text-l);
+  font-size: 18px;
   margin: 0;
   font-weight: 600;
 }
@@ -66,10 +66,11 @@ small {
 }
 .links button {
   width: 100%;
+  overflow-wrap: anywhere;
   color: var(--accent);
   font-size: var(--text-base);
 }
-.links .ui-icon {
+.arrow {
   margin-left: auto;
 }
 @container (max-width:580px) {
