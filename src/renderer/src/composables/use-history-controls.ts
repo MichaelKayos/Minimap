@@ -18,7 +18,7 @@ export function useHistoryControls() {
       else {
         const target = origin
         origin = null
-        nextTick(() => {
+        void nextTick(() => {
           if (!manual.visible && target instanceof HTMLElement && target.isConnected)
             target.focus({ preventScroll: true })
         })
