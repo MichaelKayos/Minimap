@@ -5,15 +5,15 @@ import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { loadManual, type ManualArticle as Source } from '../../manual/bundle'
 import { selectCatalog } from '../../manual/catalog'
 import { useManualStore } from '../../stores/manual'
+import ManualOverview from './ManualOverview.vue'
 import ManualOutline from './ManualOutline.vue'
 import ManualSidebar from './ManualSidebar.vue'
-import { manualHits, revealHit } from '../../manual/search'
+import ManualMatches from './ManualMatches.vue'
 import ManualArticle from './ManualArticle.vue'
 
 const t = useMessages()
 const manual = useManualStore()
 const types = ['tutorial', 'how-to', 'reference', 'explanation'] as const
-const icons = { tutorial: 'play', 'how-to': 'check', reference: 'list', explanation: 'layers' } as const
 const sources = shallowRef<Source[]>([])
 const catalog = computed(() => selectCatalog(sources.value, currentLanguage()))
 const page = computed(() => (manual.current ? catalog.value.byId.get(manual.current) : undefined))
@@ -30,12 +30,10 @@ const outline = useTemplateRef('outline')
 watch(page, () => {
   article.value = undefined
 })
-function firstHit() {
-  if (!article.value || !scroll.value || !term.value) return
-  const hit = manualHits(article.value, term.value)[0]
-  if (hit) revealHit(hit, scroll.value)
+const matches = useTemplateRef('matches')
+function submit(delta: number, firstId: string | undefined) {
+  if (!matches.value?.step(delta) && firstId) void select(firstId)
 }
-watch([article, term], firstHit, { flush: 'post' })
 const catalogPanel = useTemplateRef('catalogPanel')
 const toggle = useTemplateRef('toggle')
 let screen: MediaQueryList | undefined
@@ -62,7 +60,7 @@ async function select(id?: string) {
   await nextTick()
   if (scroll.value) {
     scroll.value.scrollTop = 0
-    firstHit()
+    matches.value?.first()
     scroll.value.focus({ preventScroll: true })
   }
 }
@@ -94,6 +92,7 @@ async function toggleSidebar() {
       :current="manual.current"
       :groups="groups"
       :pages="catalog.pages"
+      @submit="submit"
       @select="select"
     />
     <section class="reading" :inert="narrow && sidebar">
@@ -114,6 +113,14 @@ async function toggleSidebar() {
         </template>
         <template v-else>{{ t.manual.home }}</template>
         <span class="spacer" />
+        <ManualMatches
+          ref="matches"
+          v-if="term && article && scroll"
+          :paper="scroll"
+          :article="article"
+          :term="term"
+          @reveal="outline?.update()"
+        />
         <button
           v-if="outline?.compact"
           class="outline-toggle"
@@ -128,22 +135,7 @@ async function toggleSidebar() {
       </header>
       <main ref="scroll" tabindex="-1" class="paper" :aria-label="page?.title ?? t.sidebar.ribbon.manual">
         <ManualArticle v-if="page" :page="page" @select="select" @ready="article = $event" />
-        <div v-else class="start">
-          <h1>{{ t.sidebar.ribbon.manual }}</h1>
-          <section v-for="{ type, items } in groups" :key="type">
-            <AppIcon :name="icons[type]" />
-            <div>
-              <h2>{{ t.manual.groups[type] }}</h2>
-              <p>{{ t.manual.questions[type] }}</p>
-            </div>
-            <div class="links">
-              <button type="button" v-for="p in items" :key="p.id" @click="select(p.id)">
-                <span :lang="p.language">{{ p.title }}</span><small v-if="p.fallback">{{ t.manual.english }}</small
-                ><AppIcon name="right" />
-              </button>
-            </div>
-          </section>
-        </div>
+        <ManualOverview v-else :groups="groups" @select="select" />
       </main>
       <ManualOutline v-if="article && scroll" ref="outline" :paper="scroll" :article="article" />
     </section>

@@ -8,6 +8,11 @@ export interface ManualPage extends ManualFile {
   fallback: boolean
 }
 
+export interface ManualGroup {
+  type: ManualPage['type']
+  items: ManualPage[]
+}
+
 /** Liste und Linkziele verwenden dieselbe Fassung. Die Auswahl der Ansicht bleibt die sprachunabhängige ID. */
 export function selectCatalog(
   articles: readonly ManualArticle[],
