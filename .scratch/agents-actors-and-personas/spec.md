@@ -115,7 +115,7 @@ Die folgenden Fragen stehen in Clarify. Eine Freigabe zur Umsetzung erfordert ei
 - [54 · Agents und Inbox als gemeinsamen Bereich prüfen](issues/54-agents-leitstelle.md)
 - [55 · Eine Konsultation genau einmal erlauben](issues/55-konsultation-freigeben.md)
 - [56 · Wiederanlauf und Ausführungsgrenzen vergleichen](issues/56-runtime-vergleich.md)
-- [57 · Profil-Composer und Standardaufgaben gegen die native Session prüfen](issues/57-profil-composer.md)
+- [composer/03 · Profil-Composer und Standardaufgaben gegen die native Session prüfen](../composer/issues/03-profil-composer.md) (früher 57)
 - [58 · Agent-Editor und Entscheidungsweg prüfen](issues/58-agent-editor.md)
 - [59 · Auftragsboard und Klärung im Direktchat](issues/59-auftragsboard.md)
 - [60 · Always-on und wiederkehrende Aufgaben](issues/60-wiederkehrende-aufgaben.md)

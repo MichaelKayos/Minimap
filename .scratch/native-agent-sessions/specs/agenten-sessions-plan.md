@@ -44,14 +44,16 @@ Die Tracker-Abhängigkeiten in den einzelnen Tickets sind maßgeblich. Nach 06 u
 | [03](../issues/03-vertrag-und-zustandsmodell.md) | Vertrag, Ports und Zustandsmodell festlegen | 02 |
 | [04](../issues/04-codex-abo-adapter.md) | Codex-Abo-Adapter umsetzen | 01, 03 |
 | [05](../issues/05-sessionregister-und-laufeigentum.md) | Session-Register, Verlauf und Laufbesitz | 03, 04 |
-| [06](../issues/06-nativen-chat-im-session-feld-anzeigen.md) | Nativer Chat im bestehenden Session-Feld | 03, 05 |
-| [07](../issues/07-session-art-in-start-und-workspace-integrieren.md) | Session-Arten im gemeinsamen Start und Workspace | 05, 06 |
-| [08](../issues/08-sessionkontext-modell-und-freigaben-bedienen.md) | Kontext, Modell, Aufwand und Freigabeoberfläche | 06, 09 |
+| [composer/01](../../composer/issues/01-nativen-chat-im-session-feld-anzeigen.md) | Nativer Chat im bestehenden Session-Feld | 03, 05 |
+| [07](../issues/07-session-art-in-start-und-workspace-integrieren.md) | Session-Arten im gemeinsamen Start und Workspace | 05, composer/01 |
+| [08](../issues/08-sessionkontext-modell-und-freigaben-bedienen.md) | Kontext, Modell, Aufwand und Freigabeoberfläche | composer/01, 09 |
 | [09](../issues/09-arbeitsordner-und-aktionsfreigaben.md) | Arbeitsordner, Worktree und wirksame Aktionsfreigaben | 04, 05 |
-| [10](../issues/10-code-nachweise-diff-und-zeilenreview-anzeigen.md) | Testnachweise, Quelltext, Diff und Zeilenreview | 06, 09 |
-| [11](../issues/11-dateien-zeilen-und-skills-als-auftragskontext-uebergeben.md) | Dateien, Zeilen, Anhänge und Skills im Auftrag | 06, 10 |
-| [12](../issues/12-wiederanbindung-und-lebenszyklus.md) | Wiederanbindung, Lebenszyklus und Konkurrenzfälle | 05, 06, 09 |
-| [13](../issues/13-codex-paketabnahme.md) | Gepacktes Minimap mit echtem Codex-Abo abnehmen | 07, 08, 09, 10, 11, 12 |
+| [10](../issues/10-code-nachweise-diff-und-zeilenreview-anzeigen.md) | Testnachweise, Quelltext, Diff und Zeilenreview | composer/01, 09 |
+| [composer/02](../../composer/issues/02-dateien-zeilen-und-skills-als-auftragskontext-uebergeben.md) | Dateien, Zeilen, Anhänge und Skills im Auftrag | composer/01, 10 |
+| [12](../issues/12-wiederanbindung-und-lebenszyklus.md) | Wiederanbindung, Lebenszyklus und Konkurrenzfälle | 05, composer/01, 09 |
+| [13](../issues/13-codex-paketabnahme.md) | Gepacktes Minimap mit echtem Codex-Abo abnehmen | 07, 08, 09, 10, composer/02, 12 |
+
+Die Tickets 06 und 11 stehen seit dem 18. Dezember 2026 als [composer/01](../../composer/issues/01-nativen-chat-im-session-feld-anzeigen.md) und [composer/02](../../composer/issues/02-dateien-zeilen-und-skills-als-auftragskontext-uebergeben.md) im Bereich [Composer](../../composer/spec.md); die Nummern im Text oben meinen diese.
 | [14](../issues/14-antigravity-acp-qualifizieren.md) | Antigravity-ACP-Adapter qualifizieren | 13 |
 | [15](../issues/15-claude-code-abo-qualifizieren.md) | Native Claude-Integration mit Abo qualifizieren | 13 |
 | [16](../issues/16-workflow-und-uebergabe.md) | Workflow-Verknüpfungen und Übergabe der Arbeitskopie | 09, 13 |

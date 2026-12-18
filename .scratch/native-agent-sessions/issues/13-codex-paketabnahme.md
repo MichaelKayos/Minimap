@@ -4,7 +4,7 @@
 
 **Type:** review
 
-**Blocked by:** 07, 08, 09, 10, 11, 12
+**Blocked by:** 07, 08, 09, 10, composer/02, 12
 
 **Status:** needs-triage
 

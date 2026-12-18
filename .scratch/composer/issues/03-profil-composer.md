@@ -1,12 +1,14 @@
-# 57: Profil-Composer und Standardaufgaben gegen die native Session prüfen
+# 03: Profil-Composer und Standardaufgaben gegen die native Session prüfen
 
 **What to build:** Welche Zustände muss der Profilchat vom nativen Composer übernehmen, und wie bleiben projektgebundene Aufgaben bei einem Profilwechsel sicher verfügbar?
+
+**Früher:** `agents-actors-and-personas/57`
 
 **Type:** prototype
 
 **Status:** needs-info
 
-[G8–G10](../spec.md) · [Software-Design](../specs/agent-runtime.md#gemeinsamer-composer) · [NativeComposer](../../../src/renderer/src/components/sessions/NativeComposer.vue)
+[G8–G10](../../agents-actors-and-personas/spec.md) · [Software-Design](../../agents-actors-and-personas/specs/agent-runtime.md#gemeinsamer-composer) · [NativeComposer](../../../src/renderer/src/components/sessions/NativeComposer.vue)
 
 ## Abnahmekriterien
 

@@ -6,6 +6,8 @@ Erzeugt von `scripts/scratch-migration/mapping.mjs` vor dem Verschieben (`move.m
 
 **Nachtrag 2026-12-17:** Die Bereiche `technik` und `codebase-quality` sind aufgelöst. Ihre Tickets, Pläne und Recherchen stehen jetzt in den Features des Epics „Cross Cutting Concerns“: `architecture`, `quality`, `testing`, `infrastructure`, `security`, `compliance`, `performance`, `user-interface` und `reliability`. Jedes Ticket bekam eine neue Nummer; die alte steht vorn in seiner Zeile **Früher:**, die ganze Zuordnung in [cross-cutting.tsv](cross-cutting.tsv). Die Tabellen unten zeigen weiter den Stand von damals: `technik/NN` und `codebase-quality/NN` schlägt man dort nach.
 
+**Nachtrag 2026-12-18:** Neuer Bereich `composer` im neuen Epic „User Interface“, in das auch der Bereich `user-interface` wechselt. Drei Tickets zogen um und tragen ihre alte Nummer unter **Früher:**: `native-agent-sessions/06` ist `composer/01`, `native-agent-sessions/11` ist `composer/02`, `agents-actors-and-personas/57` ist `composer/03` (Tabelle: [composer.tsv](composer.tsv)).
+
 | Bereich | Tickets | offen | davon Blocker in anderem Bereich |
 |---|---|---|---|
 | `sessions` | 39 | 4 | 7 |

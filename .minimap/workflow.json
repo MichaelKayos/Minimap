@@ -50,7 +50,7 @@
     {
       "id": "cross-cutting-concerns",
       "title": "Cross Cutting Concerns",
-      "description": "Querschnittsthemen, die jedes Feature tragen: Architektur, Qualität, Tests, Infrastruktur, Sicherheit, Compliance, Performance, Oberfläche und Robustheit."
+      "description": "Querschnittsthemen, die jedes Feature tragen: Architektur, Qualität, Tests, Infrastruktur, Sicherheit, Compliance, Performance und Robustheit."
     },
     {
       "id": "agentic-development",
@@ -81,6 +81,11 @@
       "id": "releasing-and-publishing",
       "title": "Releasing and publishing",
       "description": "Release Workflow and distributing updated"
+    },
+    {
+      "id": "user-interface",
+      "title": "User Interface",
+      "description": "Die Oberfläche als Ganzes: gemeinsame Bausteine, Overlays, Navigation und der Composer, mit dem man Agenten Aufträge gibt und ihre Antworten liest."
     }
   ],
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",
