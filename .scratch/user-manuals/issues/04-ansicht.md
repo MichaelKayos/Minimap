@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 04: Handbuch im Ribbon öffnen und Artikel auswählen
 
 **What to build:** Der feste Eintrag über Einstellungen öffnet die abgenommene Handbuchansicht mit Startseite und aufklappbarer Artikelliste.
@@ -23,3 +27,5 @@ Vorbild sind `Reader.vue` im Clickdummy und die feste Position der Einstellungen
 - [ ] Komponententests prüfen Auswahl und Sprachwechsel. Neue Bedientexte stehen in beiden App-Katalogen. Die App importiert keine Dateien aus dem Clickdummy.
 
 ## Comments
+
+- c48343282, gebaut in Welle 3, Prüfung am Ende.
