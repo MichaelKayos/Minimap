@@ -32,12 +32,13 @@ import { commandKeys } from '../../../../shared/commands'
 import { useDocumentFocusStore } from '../../stores/document-focus'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
+import { useManualStore } from '../../stores/manual'
 import { useViewHistoryStore } from '../../stores/view-history'
 import AppIcon from '../ui/AppIcon.vue'
 import FolderSwitcher from '../start/FolderSwitcher.vue'
 import ProjectSetup from '../setup/ProjectSetup.vue'
 
-defineProps<{ environment?: Environment | undefined }>()
+const props = defineProps<{ environment?: Environment | undefined }>()
 
 const interviews = useInterviewsStore()
 const t = useMessages()
@@ -46,6 +47,7 @@ const TitleAttention = defineAsyncComponent(() => import('./TitleAttention.vue')
 const drawer = useDrawerStore()
 const focus = useDocumentFocusStore()
 const sidebar = useSidebarStore()
+const manual = useManualStore()
 const viewHistory = useViewHistoryStore()
 const dialogs = useDialogsStore()
 /** Die Lupe: nur der Name und das Kürzel, keine Erklärung (suche/02). */
@@ -58,6 +60,8 @@ const sidebarExpanded = computed(() => !focus.active && (drawer.narrow ? drawer.
 const drawerOpen = computed(() => drawer.visible || drawer.rightDrawerVisible)
 /** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
 const sidebarClosed = computed(() => focus.active || (!drawer.narrow && sidebar.collapsed))
+const historyVisible = computed(() => !!props.environment || viewHistory.hasBack || viewHistory.hasForward)
+const historyInert = computed(() => drawerOpen.value && !manual.visible)
 const menuButton = useTemplateRef('menuButton')
 /** Ein Fenster ohne Fokus nimmt seine Titelzeile zurück. */
 const active = ref(true)
@@ -138,6 +142,7 @@ if (!mac) {
         ref="toggleButton"
         type="button"
         class="bar-button sidebar-toggle"
+        :disabled="manual.visible"
         :aria-label="t.sidebar.label"
         aria-controls="environment-explorer"
         :aria-expanded="sidebarExpanded"
@@ -148,25 +153,25 @@ if (!mac) {
       </button>
       <!-- Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). -->
       <button
-        v-if="environment"
+        v-if="historyVisible"
         type="button"
         class="bar-button history-back"
         :aria-label="t.environment.titleBar.back"
         :title="t.environment.titleBar.backTitle(historyShortcut(api.host, 'back'))"
         :disabled="!viewHistory.hasBack"
-        :inert="drawerOpen"
+        :inert="historyInert"
         @click="viewHistory.back()"
       >
         <AppIcon name="back" />
       </button>
       <button
-        v-if="environment"
+        v-if="historyVisible"
         type="button"
         class="bar-button history-forward"
         :aria-label="t.environment.titleBar.forward"
         :title="t.environment.titleBar.forwardTitle(historyShortcut(api.host, 'forward'))"
         :disabled="!viewHistory.hasForward"
-        :inert="drawerOpen"
+        :inert="historyInert"
         @click="viewHistory.forward()"
       >
         <AppIcon name="arrow" />
@@ -209,6 +214,7 @@ if (!mac) {
       ref="rightToggleButton"
       type="button"
       class="bar-button right-sidebar-toggle"
+      :disabled="manual.visible"
       :aria-label="t.sidebar.rightLabel"
       :title="t.sidebar.rightLabel"
       aria-controls="environment-right-sidebar"

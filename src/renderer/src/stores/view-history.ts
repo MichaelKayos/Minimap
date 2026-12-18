@@ -1,6 +1,7 @@
 import { useReadingPositionsStore } from './reading-positions'
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { useManualStore } from './manual'
+import { computed, shallowRef, watch } from 'vue'
 import {
   remember,
   restoredReading,
@@ -9,6 +10,7 @@ import {
   canBack,
   canForward,
   empty,
+  entryKey,
   exactHistoryView,
   go,
   historyView,
@@ -47,8 +49,33 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   let restoring: { before: History } | undefined
 
   const resolves: Resolves = (view) => host.value?.resolves(view) ?? false
-  const hasBack = computed(() => !!host.value && canBack(history.value, resolves))
-  const hasForward = computed(() => !!host.value && canForward(history.value, resolves))
+
+  // Ein Handbuchbesuch hängt als letzter Schritt an der Arbeitsansicht. Die Ansicht
+  // bleibt montiert, auch wenn sie ungespeicherte Eingaben oder laufende Sessions hat.
+  const manual = useManualStore()
+  const visit = shallowRef(false)
+  const nextIsManual = computed(() => visit.value && history.value.index === history.value.entries.length - 1)
+  const hasBack = computed(() => manual.visible || (!!host.value && canBack(history.value, resolves)))
+  const hasForward = computed(
+    () => !manual.visible && (nextIsManual.value || (!!host.value && canForward(history.value, resolves)))
+  )
+
+  watch(
+    () => manual.visible,
+    (visible) => {
+      if (!visible) return
+      const { entries, index } = history.value
+      if (index < entries.length - 1) history.value = { entries: entries.slice(0, index + 1), index }
+      visit.value = true
+    },
+    { flush: 'sync' }
+  )
+
+  function endVisit() {
+    if (!visit.value) return
+    visit.value = false
+    manual.close()
+  }
 
   function snapshot(): History {
     const now = history.value
@@ -58,16 +85,24 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   }
 
   function jump(): void {
-    if (!restoring) history.value = addJump(snapshot())
+    if (restoring) return
+    endVisit()
+    history.value = addJump(snapshot())
   }
 
   /** Die Umgebung zeigt eine neue Ansicht. */
   function record(view: View): void {
-    if (!restoring) history.value = push(snapshot(), view)
+    if (restoring) return
+    const before = snapshot()
+    // Bei vollem Verlauf ändern sich weder Index noch Länge, wenn ein neuer Eintrag den ältesten verdrängt.
+    const current = before.entries[before.index]
+    if (visit.value && (!current || entryKey(current) !== entryKey(view))) endVisit()
+    history.value = push(before, view)
   }
 
   /** Anwenden bleibt im Verlauf, der Wechsel zu einer anderen Ansicht beginnt einen eigenen. */
   function recordWorkspace(mode: 'record' | 'reset', before: View, after: View): void {
+    endVisit()
     const base = restoring?.before ?? history.value
     restoring = undefined
     history.value = mode === 'reset' ? push(empty, exactHistoryView(after)) : pushWorkspace(base, before, after)
@@ -116,17 +151,26 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   }
 
   /** Ein Schritt zurück. */
-  const back = (): Promise<void> => step(-1)
+  async function back(): Promise<void> {
+    if (manual.visible) manual.close()
+    else await step(-1)
+  }
   /** Ein Schritt vor. */
-  const forward = (): Promise<void> => step(1)
+  async function forward(): Promise<void> {
+    if (manual.visible) return
+    if (nextIsManual.value) manual.open(manual.current)
+    else await step(1)
+  }
 
   /** Die Umgebung meldet sich an; sie meldet sich beim Schließen ab, und der Verlauf beginnt neu. */
   function attach(next: ViewHistoryHost): () => void {
+    endVisit()
     host.value = next
     restoring = undefined
     history.value = empty
     return () => {
       if (host.value !== next) return
+      endVisit()
       host.value = undefined
       restoring = undefined
       history.value = empty

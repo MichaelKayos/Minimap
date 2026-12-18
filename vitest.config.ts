@@ -1,3 +1,4 @@
+import { manualPlugin } from './scripts/manual/plugin'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
@@ -128,7 +129,7 @@ export default defineConfig({
         },
         {
           // Oberfläche: Komponenten und alles, was ein DOM braucht, in happy-dom (ADR 0010).
-          plugins: [vue(), fakeApiModule()],
+          plugins: [vue(), manualPlugin(), fakeApiModule()],
           resolve: resolveAlias,
           define: { __MINIMAP_E2E__: 'false' },
           test: {
@@ -153,7 +154,7 @@ export default defineConfig({
           // brauchten unter Last etwa 45 s in `dom` und 11 s in `node`. Ohne `setup-dom.ts`: Fake-API und Sprache je
           // Test hätten die Laufzeit verdoppelt (241 Dateien unter Last 114 s statt 66 s). Eine Datei hat damit eine
           // Fake-API für alle ihre Tests; braucht sie je Test eine frische, setzt sie sie in ihrem `beforeEach`.
-          plugins: [vue(), fakeApiModule()],
+          plugins: [vue(), manualPlugin(), fakeApiModule()],
           resolve: resolveAlias,
           define: { __MINIMAP_E2E__: 'false' },
           test: {
@@ -171,7 +172,7 @@ export default defineConfig({
         {
           // Komponenten ohne DOM auf dem Server gerendert (`vue/server-renderer`), siehe
           // tests/unit/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
-          plugins: [vue(), fakeApiModule()],
+          plugins: [vue(), manualPlugin(), fakeApiModule()],
           resolve: resolveAlias,
           define: { __MINIMAP_E2E__: 'false' },
           test: {
@@ -184,7 +185,7 @@ export default defineConfig({
         {
           // Das Kit der Clickdummy-Werkbank (user-interface/14) in happy-dom, ohne die Fake-API von `dom`: Die Komponenten
           // lesen wie im Browser `window.minimap`, das `mountClickdummy` aus dem falschen Transport setzt.
-          plugins: [vue()],
+          plugins: [vue(), manualPlugin()],
           resolve: resolveAlias,
           define: { __MINIMAP_E2E__: 'false' },
           test: {

@@ -1,3 +1,4 @@
+import { useManualStore } from '@src/renderer/src/stores/manual'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
@@ -247,4 +248,27 @@ describe('TitleBar (app-rahmen/28)', () => {
     await nextTick()
     expect(wrapper.get('header').classes()).not.toContain('inactive')
   })
+})
+
+it('zeigt Zurück und Vor auf der Startseite ab dem ersten Handbuchbesuch', async () => {
+  const { wrapper, pinia } = mountBar()
+  const manual = useManualStore(pinia)
+  manual.open()
+  await nextTick()
+  await wrapper.get('.history-back').trigger('click')
+  expect(manual.visible).toBe(false)
+  await wrapper.get('.history-forward').trigger('click')
+  expect(manual.visible).toBe(true)
+})
+
+it('sperrt beide Schubladen während des Handbuchbesuchs', async () => {
+  const { wrapper, pinia } = mountBar({ environment })
+  useDrawerStore(pinia).narrow = true
+  const manual = useManualStore(pinia)
+  manual.open()
+  await nextTick()
+  const toggles = ['.sidebar-toggle', '.right-sidebar-toggle']
+  for (const selector of toggles) expect(wrapper.get(selector).attributes('disabled')).toBeDefined()
+  await wrapper.get('.history-back').trigger('click')
+  for (const selector of toggles) expect(wrapper.get(selector).attributes('disabled')).toBeUndefined()
 })

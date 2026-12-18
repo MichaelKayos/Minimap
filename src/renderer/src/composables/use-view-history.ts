@@ -5,8 +5,8 @@
  * selbst tragen die Titelzeile, die Kürzel und die Maustasten des Fensters.
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useHistoryControls } from './use-history-controls'
 import { api } from '../app/api'
-import { directionOfButton, keyBelongsToTerminal } from '../frame/history-keys'
 import { terminalOf } from '../frame/main-view'
 import { pageResolves, type PageFacts } from '../frame/pages'
 import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
@@ -19,8 +19,6 @@ import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
 import { contentsOf, historyView, viewKey, type ViewHistoryEntry, type View } from '../frame/view-history'
-import { useDomEvent } from './use-dom-event'
-import { useKeys, type KeyContext } from './use-keys'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()
@@ -148,22 +146,7 @@ export function useViewHistory(): void {
     if (view) history.record(view)
   }
 
-  // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
-  const go =
-    (direction: 'back' | 'forward') =>
-    ({ target }: KeyContext): boolean => {
-      if (keyBelongsToTerminal(target, api.host)) return false
-      void history[direction]()
-      return true
-    }
-  useKeys({ 'history-back': go('back'), 'history-forward': go('forward') })
-  // Die Maustasten „Zurück“ und „Vor“; ohne `preventDefault` ginge Chromium selbst „zurück“.
-  const onMouseup = (event: MouseEvent): void => {
-    const direction = directionOfButton(event.button)
-    if (!direction) return
-    event.preventDefault()
-    void history[direction]()
-  }
+  useHistoryControls()
 
   let detach: (() => void) | undefined
   let stopRecording: (() => void) | undefined
@@ -172,7 +155,6 @@ export function useViewHistory(): void {
     stopRecording = shown.onNavigated(settle)
     settle()
   })
-  useDomEvent('window', 'mouseup', onMouseup)
   onBeforeUnmount(() => {
     stopRecording?.()
     detach?.()

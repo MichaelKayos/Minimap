@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import DocumentFind from '@src/renderer/src/components/preview/DocumentFind.vue'
+import { useManualStore } from '@src/renderer/src/stores/manual'
 import { highlightMatches } from '@src/renderer/src/preview/search-highlights'
 
 function search(target: HTMLElement) {
@@ -44,6 +45,14 @@ it('übernimmt Strg+F nur in der aktiven Leseansicht und gibt bei Escape Fokus u
     expect(document.activeElement).toBe(body)
     expect(search(document.body)).toBe(true)
     await flushPromises()
+    expect(wrapper.find('[role=search]').exists()).toBe(true)
+    const manual = useManualStore()
+    manual.open()
+    await wrapper.setProps({ active: false })
+    expect(search(document.body)).toBe(false)
+    expect(wrapper.find('[role=search]').exists()).toBe(true)
+    manual.close()
+    await wrapper.setProps({ active: true })
     expect(wrapper.find('[role=search]').exists()).toBe(true)
     await wrapper.setProps({ active: false })
     expect(wrapper.find('[role=search]').exists()).toBe(false)

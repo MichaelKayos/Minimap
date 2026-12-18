@@ -16,6 +16,7 @@ import { useMainArea } from '../../composables/use-main-area'
 import { activePaneElement } from '../../frame/pane-element'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
+import { useManualStore } from '../../stores/manual'
 import { useDrawerStore } from '../../stores/drawer'
 import { usePickerOpener } from '../../composables/use-picker-opener'
 import { useGitBarStore } from '../../stores/git-bar'
@@ -39,7 +40,8 @@ import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
 import StartingSessionPane from './StartingSessionPane.vue'
 
-/** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, performance/02). */
+/** Handbuch und Raster-Popup laden erst beim Öffnen (Budget für den Einstieg, performance/02). */
+const ManualReader = defineAsyncComponent(() => import('../manual/ManualReader.vue'))
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
 const WorkspaceSwitcher = defineAsyncComponent(() => import('./WorkspaceSwitcher.vue'))
 
@@ -49,6 +51,7 @@ const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
+const manual = useManualStore()
 const drawer = useDrawerStore()
 const mainView = useViewStore()
 const workspaceSwitcher = useWorkspaceSwitcherStore()
@@ -87,6 +90,10 @@ const { focusWorkspace, focusActiveWorkspace, openArrangement, backToGrid } = wo
 const sidebarDrawer = useSidebarDrawer(() => sidePanel.value ?? undefined, focusWorkspace)
 const { drawerVisible, sidebarClosed, sidebarStyle, dismissDrawer, drawerBlocksWorkspace, statusBarInert } =
   sidebarDrawer
+const showScrim = computed(() => drawerBlocksWorkspace.value && !manual.visible)
+const sidebarInert = computed(() => manual.visible || drag.pickerBlocks)
+const workspaceInert = computed(() => manual.visible || drawerBlocksWorkspace.value)
+const pagesHidden = computed(() => fullscreen.value || manual.visible)
 // Bereiche über Ribbon und „Gehe zu“ (app-rahmen/65); schmal öffnet das Ribbon die Schublade (app-rahmen/68).
 const areas = useRibbonAreas({
   folder: () => props.environment.path,
@@ -103,8 +110,12 @@ const {
 
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
 useEnvironmentFollowers({
-  'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
-  'git-bar-toggle': () => useGitBarStore().toggle(),
+  'sidebar-toggle': () => {
+    if (!manual.visible) void sidebarDrawer.toggleSidebar()
+  },
+  'git-bar-toggle': () => {
+    if (!manual.visible) useGitBarStore().toggle()
+  },
   'system-monitor': useSidebarActions().systemMonitor,
   ...useGoCommands({
     backToGrid,
@@ -119,11 +130,11 @@ useEnvironmentFollowers({
 <template>
   <div
     class="environment"
-    :class="{ 'side-closed': sidebarClosed, 'right-open': drawer.rightExpanded }"
+    :class="{ 'manual-open': manual.visible, 'side-closed': sidebarClosed, 'right-open': drawer.rightExpanded }"
     :style="sidebarStyle"
   >
     <button
-      v-if="drawerBlocksWorkspace"
+      v-if="showScrim"
       class="sidebar-scrim"
       tabindex="-1"
       aria-hidden="true"
@@ -137,7 +148,7 @@ useEnvironmentFollowers({
       class="explorer"
       :class="{ 'drawer-open': drawerVisible }"
       :aria-label="t.sidebar.label"
-      :inert="drag.pickerBlocks"
+      :inert="sidebarInert"
       tabindex="-1"
     >
       <SidePanel
@@ -150,7 +161,7 @@ useEnvironmentFollowers({
     <main
       class="workspace"
       :aria-label="t.environment.view.mainArea"
-      :inert="drawerBlocksWorkspace"
+      :inert="workspaceInert"
       @dragover="overWorkspace"
       @dragleave="leaveWorkspace"
       @drop="dropInWorkspace"
@@ -165,7 +176,7 @@ useEnvironmentFollowers({
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
         />
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
-        <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
+        <MainPages :environment-path="environment.path" :hidden="pagesHidden" @back="backToGrid" />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
         <StartingSessionPane :sessions="sessions" />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
@@ -193,10 +204,11 @@ useEnvironmentFollowers({
       id="environment-right-sidebar"
       class="right-sidebar"
       :aria-label="t.sidebar.rightLabel"
-      :inert="drag.pickerBlocks"
+      :inert="sidebarInert"
     >
       <EnvironmentRightSidebar><RightSidebarContent ref="rightSidebar" :sessions="sessions" /></EnvironmentRightSidebar>
     </aside>
+    <ManualReader v-if="manual.visible" />
     <RightSidebarDrop />
     <EnvironmentStatusBar :path="environment.path" :inert="statusBarInert" />
     <OperationStack />

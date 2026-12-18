@@ -8,7 +8,7 @@ export type Offset = [number, number]
 export type Matches = { matches: Offset[]; limited: boolean } | { reason: 'invalid' | 'timeout' }
 
 /** Freie Ausdrücke nur im kündbaren Arbeits-Thread ausführen. */
-export function findOffsets(text: string, options: SearchOptions): Matches {
+export function findOffsets(text: string, options: SearchOptions, limit = 2000): Matches {
   const { query, caseSensitive, word, regex } = options
   const needle = regex ? query : query.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&')
   const pattern = word ? '(?<![\\p{L}\\p{M}\\p{N}_])(?:' + needle + ')(?![\\p{L}\\p{M}\\p{N}_])' : needle
@@ -19,7 +19,7 @@ export function findOffsets(text: string, options: SearchOptions): Matches {
     const matches: Offset[] = []
     for (const hit of text.matchAll(expression)) {
       if (!hit[0].length) continue
-      if (matches.length >= 2000) return { matches, limited: true }
+      if (matches.length >= limit) return { matches, limited: true }
       matches.push([hit.index, hit.index + hit[0].length])
     }
     return { matches, limited: false }

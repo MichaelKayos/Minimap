@@ -230,3 +230,20 @@ Andere Grenze: der gespeicherte Schalter in den App-Daten, gelesen beim Öffnen 
 2. → die Kopie im Worktree mit `stage: build` und der Session.
 3. → `02-zwei.md` im Hauptordner unverändert.
 4. `autopilot-runs.json` → ein Lauf für #02 mit der Session, „läuft“.
+
+## 10. Im Handbuch nachschlagen
+
+Datei: `handbuch.e2e.mjs`
+
+- **Auslöser:** Fragezeichen im Kopf des gefilterten Boards.
+- **Ergebnis:** Die passende Anleitung und die englische Checkliste sind offline lesbar. Einmal Zurück bringt die bisherige Suche und den Fokus am Board wieder.
+- **Grenzen:** Lokale Artikel im gebauten Renderer ohne Netz, Fensterverlauf und Tastaturfokus.
+
+### Nach der Hilfe sind die Ticketsuche und der Fokus auf dem Board erhalten
+
+1. Board Alpha nach „Zwei“ filtern → „Drei“ verschwindet.
+2. Hilfe mit der Eingabetaste öffnen → „Ein Ticket verschieben“.
+3. Im Handbuch „Spalte“ suchen und weiterspringen → der zweite Treffer ist aktiv.
+4. „Checkliste für die Übergabe“ öffnen → englische Fassung mit Sprachhinweis.
+5. Zurück → der Fokus steht am Fragezeichen und „Zwei“ bleibt im Suchfeld.
+6. Erneut öffnen → dieselbe Anleitung ohne Suchfilter. Zurück → der Fokus kehrt zum Fragezeichen zurück.

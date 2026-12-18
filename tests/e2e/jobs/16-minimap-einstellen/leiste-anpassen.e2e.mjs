@@ -6,14 +6,14 @@ import { ribbonArea } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { group, settingsButton, useStartState } from './ausgangslage.mjs'
 
-/** Die Knöpfe im Ribbon in ihrer Reihenfolge, Einstellungen und Ausklappen am Ende. */
+/** Die Knöpfe im Ribbon in ihrer Reihenfolge, Handbuch, Einstellungen und Ausklappen am Ende. */
 const buttons = () => byRole('navigation', 'Bereiche').getByRole('button')
 
 nordlicht(({ openProject }) => {
   test.describe('Minimap einstellen › Die Leiste anpassen', () => {
     useStartState()
 
-    // 1. Umgebung Nordlicht öffnen → das Ribbon beginnt mit Workspace.
+    // 1. Umgebung Nordlicht öffnen → das Ribbon beginnt mit Workspace, Handbuch steht vor Einstellungen.
     // 2. „Studio“ vor „Workspace“ ziehen → Studio steht zuoberst, Workspace darunter.
     // 3. Rechtsklick auf „Inbox“, „Ausblenden“ → Inbox fehlt im Ribbon.
     // 4. Minimap neu starten, Nordlicht öffnen → Studio steht zuoberst, Inbox fehlt.
@@ -22,7 +22,9 @@ nordlicht(({ openProject }) => {
       await test.step('Umgebung Nordlicht öffnen', async () => {
         await openProject()
         await expect(buttons().first()).toHaveAccessibleName(/^Workspace/)
-        await expect(buttons()).toHaveCount(9)
+        await expect(buttons()).toHaveCount(10)
+        await expect(buttons().nth(7)).toHaveAccessibleName('Handbuch')
+        await expect(buttons().nth(8)).toHaveAccessibleName('Einstellungen')
       })
 
       await test.step('„Studio“ vor „Workspace“ ziehen', async () => {

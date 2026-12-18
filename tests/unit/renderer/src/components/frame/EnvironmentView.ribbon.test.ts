@@ -1,3 +1,5 @@
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useGitBarStore } from '@src/renderer/src/stores/git-bar'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
@@ -33,6 +35,19 @@ describe('EnvironmentView: Ribbon als Hauptnavigation (app-rahmen/65)', () => {
     const { wrapper } = await view()
     const children = [...wrapper.get('.environment').element.children].map((child) => child.tagName)
     expect(children.slice(0, 2)).toEqual(['NAV', 'ASIDE'])
+  })
+
+  it('behält beim Öffnen des Handbuchs den Arbeitsbereich und sperrt seine Eingaben', async () => {
+    const { wrapper } = await view()
+    const previous = useViewStore().view
+    await click(wrapper, '#ribbon-manual')
+    expect(useViewStore().view).toBe(previous)
+    for (const selector of ['.workspace', '#environment-explorer', '#environment-right-sidebar']) {
+      expect(wrapper.get(selector).attributes('inert')).toBeDefined()
+    }
+    await click(wrapper, '#ribbon-settings')
+    expect(wrapper.get('.workspace').attributes('inert')).toBeUndefined()
+    expect(useViewStore().page).toBe('settings')
   })
 
   it('ein anderer Bereich zeigt seine Übersicht und klappt die eingeklappte Seitenleiste aus', async () => {
@@ -141,4 +156,33 @@ describe('EnvironmentView: Ribbon auf der Seite Einstellungen (app-rahmen/75, En
     await flushPromises()
     expect(useViewStore().page).toBeUndefined()
   })
+})
+
+it('gibt den Fokus nach einem Mausklick auf Handbuch an die Arbeitsansicht zurück', async () => {
+  const { wrapper } = await view()
+  const origin = wrapper.get<HTMLElement>('.workspace h1').element
+  origin.focus()
+  expect(document.activeElement).toBe(origin)
+  const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+  wrapper.get('#ribbon-manual').element.dispatchEvent(down)
+  expect(down.defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(origin)
+  await click(wrapper, '#ribbon-manual')
+  origin.blur()
+  await useViewHistoryStore().back()
+  await flushPromises()
+  expect(document.activeElement).toBe(origin)
+})
+
+it('lässt die verborgenen Seitenleisten im Handbuch auch per Kürzel geschlossen', async () => {
+  const { wrapper, api } = await view()
+  const drawer = useDrawerStore()
+  drawer.narrow = true
+  const git = vi.spyOn(useGitBarStore(), 'toggle')
+  await click(wrapper, '#ribbon-manual')
+  api.emit('app.commandRequested', 'sidebar-toggle')
+  api.emit('app.commandRequested', 'git-bar-toggle')
+  await flushPromises()
+  expect(drawer.open).toBe(false)
+  expect(git).not.toHaveBeenCalled()
 })

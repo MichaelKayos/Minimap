@@ -82,7 +82,7 @@ export function viewKey(view: View): string {
  * Der Schlüssel eines Eintrags (app-rahmen/44): wie `viewKey`, nur ohne das
  * aktive Feld. Ändert sich nur das aktive Feld, bleibt es derselbe Eintrag.
  */
-function entryKey(view: View): string {
+export function entryKey(view: View): string {
   return JSON.stringify(
     view.kind === 'open' || view.kind === 'detail'
       ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) }

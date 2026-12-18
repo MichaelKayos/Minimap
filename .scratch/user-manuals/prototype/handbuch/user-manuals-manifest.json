@@ -1,0 +1,51 @@
+{
+  "articles": [
+    {
+      "id": "first",
+      "type": "tutorial",
+      "files": {
+        "de": "articles/first.de.md",
+        "en": "articles/first.en.md"
+      }
+    },
+    {
+      "id": "move",
+      "type": "how-to",
+      "files": {
+        "de": "articles/move.de.md",
+        "en": "articles/move.en.md"
+      }
+    },
+    {
+      "id": "fields",
+      "type": "reference",
+      "files": {
+        "de": "articles/fields.de.md",
+        "en": "articles/fields.en.md"
+      }
+    },
+    {
+      "id": "board",
+      "type": "explanation",
+      "files": {
+        "de": "articles/board.de.md",
+        "en": "articles/board.en.md"
+      }
+    },
+    {
+      "id": "sessions",
+      "type": "reference",
+      "files": {
+        "de": "articles/sessions.de.md",
+        "en": "articles/sessions.en.md"
+      }
+    },
+    {
+      "id": "review",
+      "type": "how-to",
+      "files": {
+        "en": "articles/review.en.md"
+      }
+    }
+  ]
+}

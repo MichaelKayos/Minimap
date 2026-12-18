@@ -37,7 +37,7 @@ const buttons = (wrapper: Wrapper) => wrapper.findAll('button')
 const names = (wrapper: Wrapper) => buttons(wrapper).map((button) => button.attributes('aria-label'))
 
 describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)', () => {
-  it('nav „Bereiche“ mit den sieben Bereichen in der Reihenfolge der Spec, darunter Einstellungen und Ausklappen', async () => {
+  it('nav „Bereiche“ mit den sieben Bereichen in der Reihenfolge der Spec, darunter Handbuch, Einstellungen und Ausklappen', async () => {
     const { wrapper } = await ribbon()
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Bereiche')
     expect(names(wrapper)).toEqual([
@@ -48,11 +48,12 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
       'Dateien',
       'Worktrees',
       'Studio',
+      'Handbuch',
       'Einstellungen',
       'Leiste ausklappen'
     ])
-    // Einstellungen und Ausklappen stehen abgesetzt in einer eigenen Liste unten.
-    expect(wrapper.findAll('ul')[1]!.findAll('button')).toHaveLength(2)
+    // Handbuch, Einstellungen und Ausklappen stehen abgesetzt in einer eigenen Liste unten.
+    expect(wrapper.findAll('ul')[1]!.findAll('button')).toHaveLength(3)
   })
 
   it('der gewählte Bereich trägt aria-current="true"; nur Dateien und Feature Backlog haben ein Kürzel', async () => {
@@ -61,7 +62,7 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
     // Das gemerkte „sessions“ wählt den Workspace.
     expect(all.map((button) => button.attributes('aria-current'))).toEqual([
       'true',
-      ...Array<undefined>(8).fill(undefined)
+      ...Array<undefined>(9).fill(undefined)
     ])
     // Strg+Umschalt+S bleibt unter „Gehe zu“, gehört aber zu keinem Knopf mehr.
     expect(wrapper.find('#ribbon-sessions').exists()).toBe(false)
@@ -70,6 +71,15 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
     expect(wrapper.get('#ribbon-explorer').attributes('aria-keyshortcuts')).toBe('Control+Shift+E')
     expect(wrapper.get('#ribbon-explorer').attributes('title')).toMatch(/^Dateien \(.+\+E\)$/)
     expect(wrapper.get('#ribbon-inbox').attributes('title')).toBe('Inbox')
+  })
+
+  it('markiert das geöffnete Handbuch bis zum Wechsel in einen Bereich', async () => {
+    const { wrapper } = await ribbon()
+    await wrapper.get('#ribbon-manual').trigger('click')
+    expect(wrapper.get('#ribbon-manual').attributes('aria-current')).toBe('page')
+    expect(wrapper.get('#ribbon-workspace').attributes('aria-current')).toBeUndefined()
+    await wrapper.get('#ribbon-inbox').trigger('click')
+    expect(wrapper.get('#ribbon-manual').attributes('aria-current')).toBeUndefined()
   })
 
   it('ohne gemerkten Bereich ist Workspace gewählt', async () => {
@@ -96,7 +106,7 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
     // Neustart mit dem gemerkten Wert.
     const restarted = await ribbon({ ribbonExpanded: true })
     expect(restarted.wrapper.get('nav').classes()).toContain('open')
-    expect(restarted.wrapper.findAll('.label')).toHaveLength(9)
+    expect(restarted.wrapper.findAll('.label')).toHaveLength(10)
   })
 
   it('ein Klick auf einen Bereich geht an die Umgebung; der Fokus bleibt am Knopf', async () => {
@@ -125,6 +135,9 @@ describe('AppRibbon: Tastatur', () => {
     expect(focused()).toBe('ribbon-toggle')
     await wrapper.get('#ribbon-toggle').trigger('keydown', { key: 'ArrowUp' })
     expect(focused()).toBe('ribbon-settings')
+    await wrapper.get('#ribbon-settings').trigger('keydown', { key: 'ArrowUp' })
+    expect(focused()).toBe('ribbon-manual')
+    await wrapper.get('#ribbon-manual').trigger('keydown', { key: 'ArrowDown' })
     await wrapper.get('#ribbon-settings').trigger('keydown', { key: 'ArrowDown' })
     await wrapper.get('#ribbon-toggle').trigger('keydown', { key: 'ArrowDown' })
     expect(focused()).toBe('ribbon-workspace')
