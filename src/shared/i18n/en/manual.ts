@@ -6,6 +6,7 @@ export const manual: ManualMessages = {
   close: 'Close article list',
   english: 'EN',
   fallback: 'This article is only available in English.',
+  toc: 'On this page',
   groups: {
     tutorial: 'Tutorials',
     'how-to': 'How-to guides',

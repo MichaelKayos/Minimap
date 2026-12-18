@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { watch, computed, ref, shallowRef, useTemplateRef, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { loadManual, type ManualArticle as Source } from '../../manual/bundle'
 import { selectCatalog } from '../../manual/catalog'
 import { useManualStore } from '../../stores/manual'
+import ManualOutline from './ManualOutline.vue'
 import ManualArticle from './ManualArticle.vue'
 
 const t = useMessages()
@@ -21,6 +22,12 @@ const collapsed = ref(new Set<Source['type']>())
 const sidebar = ref(true)
 const narrow = ref(false)
 const scroll = useTemplateRef('scroll')
+const article = shallowRef<HTMLElement>()
+const outline = useTemplateRef('outline')
+watch(page, () => {
+  article.value = undefined
+})
+
 const home = useTemplateRef('home')
 const toggle = useTemplateRef('toggle')
 let screen: MediaQueryList | undefined
@@ -115,9 +122,20 @@ async function toggleSidebar() {
         </template>
         <template v-else>{{ t.manual.home }}</template>
         <span class="spacer" />
+        <button
+          v-if="outline?.compact"
+          class="outline-toggle"
+          type="button"
+          :aria-label="t.manual.toc"
+          :title="t.manual.toc"
+          :aria-expanded="outline.open"
+          @click="outline.toggle()"
+        >
+          <AppIcon name="list" />
+        </button>
       </header>
       <main ref="scroll" tabindex="-1" class="paper" :aria-label="page?.title ?? t.sidebar.ribbon.manual">
-        <ManualArticle v-if="page" :page="page" @select="select" />
+        <ManualArticle v-if="page" :page="page" @select="select" @ready="article = $event" />
         <div v-else class="start">
           <h1>{{ t.sidebar.ribbon.manual }}</h1>
           <section v-for="{ type, items } in groups" :key="type">
@@ -135,6 +153,7 @@ async function toggleSidebar() {
           </section>
         </div>
       </main>
+      <ManualOutline v-if="article && scroll" ref="outline" :paper="scroll" :article="article" />
     </section>
   </div>
 </template>

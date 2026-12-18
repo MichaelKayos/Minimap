@@ -4,6 +4,7 @@ export const manual = {
   close: 'Artikelliste schließen',
   english: 'EN',
   fallback: 'Dieser Artikel ist derzeit nur auf Englisch verfügbar.',
+  toc: 'Auf dieser Seite',
   groups: {
     tutorial: 'Tutorials',
     'how-to': 'Anleitungen',
