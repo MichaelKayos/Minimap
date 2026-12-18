@@ -65,6 +65,10 @@ watch([environments, failure], ([list, error]) => {
 })
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() => startCards(environments.value, overviews.value))
+function optionLabel({ environment, overview }: NonNullable<typeof cards.value>[number]) {
+  const status = environment.missing ? t.value.start.missing : overview?.status && sessionStatusWord(overview.status)
+  return [environment.name, environment.path, status].filter(Boolean).join(' · ')
+}
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
 const needYou = computed(() => needYouCount(cards.value))
 /** Die Liste ist geladen und leer. */
@@ -179,19 +183,12 @@ function moveFocus(event: KeyboardEvent): void {
           {{ destination }} · {{ t.start.missing }}
         </option>
         <option
-          v-for="{ environment, overview } in cards"
-          :key="environment.path"
-          :value="environment.path"
-          :disabled="environment.missing"
+          v-for="card in cards"
+          :key="card.environment.path"
+          :value="card.environment.path"
+          :disabled="card.environment.missing"
         >
-          {{ environment.name }} · {{ environment.path
-          }}{{
-            environment.missing
-              ? ' · ' + t.start.missing
-              : overview?.status
-                ? ' · ' + sessionStatusWord(overview.status)
-                : ''
-          }}
+          {{ optionLabel(card) }}
         </option>
       </select>
     </SessionComposer>

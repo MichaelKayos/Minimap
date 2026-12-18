@@ -241,6 +241,6 @@ export function nordlicht(define) {
         startWindow = handle
       }
     }
-    define({ openDashboard, openProject, restartAndOpenProject, startPage, start, switchToProjectWindow })
+    define({ openProject, restartAndOpenProject, startPage, start, switchToProjectWindow })
   })
 }

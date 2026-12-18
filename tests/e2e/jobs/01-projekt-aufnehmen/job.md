@@ -96,13 +96,13 @@ Datei: `offene-umgebung-nach-vorn.e2e.mjs` (übernommen von testing/44 aus `02-u
 
 Datei: `auftrag-im-dashboard-vorbereiten.e2e.mjs`
 
-- **Auslöser:** Nordlicht von der Startseite öffnen und einen Auftrag entwerfen.
+- **Auslöser:** Auf der Startseite einen Auftrag für Nordlicht entwerfen und übergeben.
 - **Ergebnis:** Nach dem Blick auf alle Sessions steht der ungesendete Auftrag wieder im Dashboard.
 - **Grenzen:** Wechsel vom Startfenster ins Projektfenster und Sessionliste aus dem Hauptprozess.
 
 ### Journey: Nach dem Blick ins Raster steht der Auftrag unverändert im Dashboard
 
-1. Nordlicht öffnen → das Projektfenster zeigt das Dashboard.
-2. Auftrag schreiben → der Entwurf steht in der Eingabe.
+1. Nordlicht wählen und einen Auftrag schreiben → Ziel und Text sind sichtbar.
+2. Übergeben → der Entwurf steht im Dashboard des Projekts.
 3. „Alle Sessions“ wählen → das Raster zeigt die geladenen Sessions.
 4. „Zurück“ wählen → der Entwurf steht wieder im Dashboard desselben Fensters.

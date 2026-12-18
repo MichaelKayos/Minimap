@@ -134,7 +134,7 @@ b {
   border-top: 1px solid var(--line);
   padding-top: 18px;
 }
-.timeline .row small:first-child {
+.event-time {
   min-width: 90px;
 }
 @container (max-width:850px) {

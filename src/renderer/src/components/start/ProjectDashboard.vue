@@ -34,6 +34,25 @@ const git = useGitBarStore()
 const actions = useSidebarActions()
 const project = useProjectSummary()
 const expanded = ref(false)
+const sessionNote = computed(() =>
+  project.sessions?.length ? '' : project.sessions ? words.value.empty : words.value.unknown
+)
+const reviewNote = computed(() =>
+  project.reviews?.length ? '' : project.reviews ? words.value.clear : words.value.unavailable
+)
+const fileStatus = computed(() => {
+  if (!project.changes) return ''
+  return project.changes.length ? words.value.changed(project.changes.length) : words.value.clean
+})
+const reviewToggle = computed(() => (expanded.value ? words.value.less : words.value.more))
+const canExpand = computed(() => (project.reviews?.length ?? 0) > 3)
+const visibleSessions = computed(() =>
+  project.sessions?.slice(0, 3).map((session) => ({
+    session,
+    title: titleOf(session),
+    status: sessionStatusWord(session.status) || words.value.unknown
+  }))
+)
 const reviews = computed(() => (expanded.value ? project.reviews : project.reviews?.slice(0, 3)))
 const recent = computed(() =>
   [
@@ -68,8 +87,8 @@ function openGit() {
 </script>
 <template>
   <div class="project-dashboard">
-    <div v-if="environment.environment" class="home">
-      <ProjectComposer :project="environment.environment" />
+    <div class="home">
+      <ProjectComposer v-if="environment.environment" :project="environment.environment" />
       <nav :aria-label="t.sidebar.ribbon.label">
         <button type="button" @click="showPanel('workspace')"><PanelsTopLeft />{{ areas.workspace }}</button>
         <button type="button" @click="actions.allSessions()"><MessagesSquare />{{ areas.sessions }}</button>
@@ -80,12 +99,10 @@ function openGit() {
         <button type="button" @click="actions.studio()"><Lightbulb />{{ areas.studio }}</button>
       </nav>
       <div class="summary">
-        <h1 :title="environment.environment.path">{{ environment.environment.name }} · {{ words.name }}</h1>
+        <h1 :title="environment.environment?.path">{{ environment.environment?.name }} · {{ words.name }}</h1>
         <button v-if="project.branch || project.changes" type="button" @click="openGit">
           <GitBranch /><b>{{ project.branch }}</b>
-          <span v-if="project.changes">{{
-            project.changes.length ? words.changed(project.changes.length) : words.clean
-          }}</span>
+          <span>{{ fileStatus }}</span>
         </button>
         <button v-if="view.parked" type="button" class="push" @click="actions.workspace()">
           {{ words.resume }}<ChevronRight />
@@ -99,37 +116,27 @@ function openGit() {
               {{ t.sidebar.nav.allSessions }}<ChevronRight />
             </button>
           </h2>
-          <p v-if="!project.sessions">{{ words.unknown }}</p>
-          <p v-else-if="!project.sessions.length">{{ words.empty }}</p>
+          <p v-if="sessionNote">{{ sessionNote }}</p>
           <button
-            v-for="s in project.sessions?.slice(0, 3)"
+            v-for="{ session: s, title, status } in visibleSessions"
             :key="s.id"
             class="row"
             type="button"
             @click="actions.open(s)"
           >
-            <span class="session" :class="statusClass(s.status)"
-              ><i class="status-dot" />{{ sessionStatusWord(s.status) || words.unknown }}</span
-            >
-            <b :title="titleOf(s)">{{ titleOf(s) }}</b
+            <span class="session" :class="statusClass(s.status)"><i class="status-dot" />{{ status }}</span>
+            <b :title="title">{{ title }}</b
             ><small :title="formatTime(s.lastActivity)">{{ formatWhen(s.lastActivity) }}</small>
           </button>
         </section>
         <section>
           <h2>
             <CheckCheck />{{ words.review }}<small v-if="project.reviews">{{ project.reviews.length }}</small>
-            <button
-              v-if="project.reviews && project.reviews.length > 3"
-              type="button"
-              class="push"
-              :aria-expanded="expanded"
-              @click="expanded = !expanded"
-            >
-              {{ expanded ? words.less : words.more }}<ChevronRight />
+            <button v-if="canExpand" type="button" class="push" :aria-expanded="expanded" @click="expanded = !expanded">
+              {{ reviewToggle }}<ChevronRight />
             </button>
           </h2>
-          <p v-if="!reviews">{{ words.unavailable }}</p>
-          <p v-else-if="!reviews.length">{{ words.clear }}</p>
+          <p v-if="reviewNote">{{ reviewNote }}</p>
           <button
             v-for="ticket in reviews"
             :key="ticket.path"
@@ -149,7 +156,7 @@ function openGit() {
           </button>
         </h2>
         <button v-for="entry in recent" :key="entry.key" type="button" class="row" @click="entry.open()">
-          <small :title="formatTime(entry.time)">{{ formatWhen(entry.time) }}</small
+          <small class="event-time" :title="formatTime(entry.time)">{{ formatWhen(entry.time) }}</small
           ><b :title="entry.title">{{ entry.title }}</b><small>{{ entry.area }}</small>
         </button>
       </section>

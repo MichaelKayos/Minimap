@@ -1,28 +1,31 @@
 // Job 01 „Projekt aufnehmen“. Das Projektfenster und seine Sessions kommen aus dem Hauptprozess.
-import { byRole, expect, expectOnlyWindows, find, test } from '../../support/harness.mjs'
+import { byRole, clickClosingWindow, expect, expectOnlyWindows, find, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { environmentReady } from '../../support/shared.mjs'
+import { environmentReady, project } from '../../support/shared.mjs'
 
 const dashboard = () => find(environmentReady)
 const composer = () => dashboard().getByRole('textbox')
 
-nordlicht(({ openDashboard }) => {
+nordlicht(({ startPage, switchToProjectWindow }) => {
   test.describe('Projekt aufnehmen › Auftrag im Dashboard vorbereiten', () => {
-    // 1. Nordlicht öffnen → das Projektfenster zeigt das Dashboard.
-    // 2. Auftrag schreiben → der Entwurf steht in der Eingabe.
+    // 1. Auftrag auf der Startseite schreiben → Ziel und Text sind sichtbar.
+    // 2. Übergeben → Nordlicht zeigt den Auftrag im Dashboard.
     // 3. „Alle Sessions“ wählen → das Raster zeigt die geladenen Sessions.
     // 4. Zurückgehen → der Entwurf steht wieder im Dashboard desselben Fensters.
     test('Nach dem Blick ins Raster steht der Auftrag unverändert im Dashboard', async () => {
       const draft = 'Prüfe die Änderungen an der README.'
-      const projectWindow = await test.step('Nordlicht von der Startseite öffnen', async () => {
-        const handle = await openDashboard()
-        await expect(byRole('heading', /Dashboard$/, dashboard())).toBeVisible()
-        return handle
+      await test.step('Auf der Startseite Nordlicht wählen und den Auftrag schreiben', async () => {
+        await startPage()
+        await find('.draft select').selectOption({ value: project })
+        await find('.draft textarea').fill(draft)
+        await expect(find('.draft textarea')).toHaveValue(draft)
       })
-
-      await test.step('Den Auftrag schreiben, ohne ihn zu senden', async () => {
-        await composer().fill(draft)
+      const projectWindow = await test.step('Den Auftrag an Nordlicht übergeben', async () => {
+        await clickClosingWindow(find('.draft button.send'))
+        const handle = await switchToProjectWindow()
+        await expect(byRole('heading', /Dashboard$/, dashboard())).toBeVisible()
         await expect(composer()).toHaveValue(draft)
+        return handle
       })
 
       await test.step('Im Dashboard „Alle Sessions“ öffnen', async () => {
