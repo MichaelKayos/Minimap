@@ -48,6 +48,9 @@ nordlicht(({ openProject }) => {
 
       await test.step('loeschen-1.txt ist nicht mehr im Ordner', async () => {
         await expect.poll(() => onDisk('loeschen-1.txt')).toBe(false)
+        // Erst nach dem Neulesen setzt der Baum die Auswahl des vorigen Löschvorgangs zurück.
+        await expect(fileRow('loeschen-1.txt')).not.toBeAttached()
+        await expect(byRole('tree', 'Nordlicht')).toHaveAttribute('aria-busy', 'false')
       })
 
       await test.step('loeschen-2.txt öffnen', async () => {
@@ -58,6 +61,7 @@ nordlicht(({ openProject }) => {
       await test.step('Mit der Kürzeltaste auf loeschen-3.txt klicken', async () => {
         await fileRow('loeschen-3.txt').click({ modifiers: [primaryKey] })
         await expect(fileRow('loeschen-3.txt')).toHaveAttribute('aria-selected', 'true')
+        await expect(byRole('tree', 'Nordlicht')).toBeFocused()
       })
 
       await test.step('Taste zum Löschen', async () => {

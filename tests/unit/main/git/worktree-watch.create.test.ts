@@ -35,6 +35,43 @@ describe('createWorktrees', () => {
     return { listings, worktrees, rootsChanged, scopes }
   }
 
+  it('gibt nur die aufgelistete Datei bis zum letzten Fenster der Umgebung frei', async () => {
+    const path = '/repo.worktrees/a'
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path, branch: 'topic' }]),
+      status: gitOutput('# branch.oid abc\0? neu.txt\0')
+    })
+    const readReviewFile = vi.fn(async () => ({ text: 'neu' }))
+    const scopes = createWindowScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: { ...folders('/repo', path), readReviewFile },
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: fakeAppData(),
+      rootsChanged: vi.fn()
+    })
+    const sender = page(20)
+    const input = { path, file: 'neu.txt', source: 'open' as const }
+    const unknown = { reason: 'unknown-worktree' }
+    worktrees.show('/repo', sender, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.rootsOf('/repo')).toEqual([path]))
+    expect(await worktrees.reviewDiff('/repo', input)).toEqual(unknown)
+    await worktrees.details('/repo', path)
+    expect(await worktrees.reviewDiff('/other', input)).toEqual(unknown)
+    expect(readReviewFile).not.toHaveBeenCalled()
+    expect(await worktrees.reviewDiff('/repo', input)).toHaveProperty('hunks.0.lines.0.text', 'neu')
+    expect(await worktrees.reviewText('/repo', { ...input, file: 'other' })).toEqual({ reason: 'unreadable' })
+    readReviewFile.mockClear()
+    expect(await worktrees.reviewText('/repo', input)).toEqual({ text: 'neu' })
+    scopes.endScopeOf(sender)
+    expect(await worktrees.reviewDiff('/repo', input)).toEqual(unknown)
+    expect(await worktrees.reviewText('/repo', input)).toEqual(unknown)
+    expect(readReviewFile).toHaveBeenCalledTimes(1)
+  })
+
   it('die Ordner einer Umgebung sind die aller ihrer Fenster; jede Änderung meldet rootsChanged', async () => {
     const { listings, worktrees, rootsChanged, scopes } = world()
     const first = page(1)

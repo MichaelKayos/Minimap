@@ -31,7 +31,7 @@ const sessionKind = computed(() =>
         <span v-if="status" class="status-dot" aria-hidden="true"></span>
         <span class="status-word">{{ statusWord }}</span>
       </span>
-      <TicketLink :session-id="sessionId" />
+      <TicketLink :session-id="sessionId" :status="status" />
       <span class="kind truncate">{{ sessionKind }}</span>
     </div>
   </div>

@@ -94,6 +94,16 @@ onScopeDispose(
     if (focused instanceof HTMLElement && root.value?.contains(focused)) focused.blur()
   })
 )
+function inspectFiles() {
+  const { worktree, path, comparison } = props.target
+  if (worktree && comparison.kind !== 'commit')
+    void mainView.open({
+      kind: 'worktreeFile',
+      path,
+      worktree,
+      review: comparison.kind === 'branch' ? 'committed' : 'open'
+    })
+}
 </script>
 
 <template>
@@ -117,6 +127,14 @@ onScopeDispose(
         </p>
       </div>
       <div class="diff-actions">
+        <button
+          v-if="target.worktree && target.comparison.kind !== 'commit'"
+          type="button"
+          class="button quiet inspect-files"
+          @click="inspectFiles"
+        >
+          {{ t.gitBar.review.inspect }}
+        </button>
         <button v-if="file" type="button" class="button quiet open-file" @click="files.openFile(file, target)">
           {{ words.openFile }}
         </button>

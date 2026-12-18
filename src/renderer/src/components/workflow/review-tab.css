@@ -1,0 +1,19 @@
+.review-tab {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0 0 32px;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.review-tab :is(select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  padding: 6px;
+  font: inherit;
+}

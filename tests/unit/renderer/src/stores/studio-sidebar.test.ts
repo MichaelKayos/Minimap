@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { emptyStudio, type StudioEntry } from '@src/shared/studio/model'
 import { single } from '@src/renderer/src/frame/layout'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
+import { useReviewChatStore } from '@src/renderer/src/stores/review-chat'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
@@ -89,6 +90,16 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     await useViewStore().navigate({ type: 'grid' })
     expect(studioSidebar.card).toBeUndefined()
     expect(useRightSidebarStore().sessionId).toBeUndefined()
+  })
+
+  it('gibt die rechte Leiste beim Andocken eines Terminals aus dem Prüfchat frei', () => {
+    const sidebar = useRightSidebarStore()
+    const chat = useReviewChatStore()
+    chat.selected = { path: '.scratch/demo/issues/01-test.md' }
+    const shell = useShellsStore().create()
+    sidebar.showShell(shell)
+    expect(chat.selected).toBeUndefined()
+    expect(sidebar.shellId).toBe(shell)
   })
 
   it('behält eine von Hand belegte Seitenleiste bis zum nächsten Tabwechsel', async () => {

@@ -467,6 +467,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
 
   return {
     isBusy,
+    replaceTicket,
     update,
     reapply,
     discardConflict,

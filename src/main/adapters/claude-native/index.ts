@@ -16,6 +16,7 @@ import type { HostPlatform } from '../../ports/host-platform'
 import type { Disposable } from '../../ports/disposable'
 import type { CheckoutOwners } from '../../ports/checkout-owners'
 import { claudeTurnSettings } from '../claude-provider/turn-settings'
+import { sealedReview } from './sealed-review'
 import { inspectClaude, probeClaude, type ClaudeRuntime } from './protocol'
 import { checkAccess, type Print } from './access'
 import { readOutput } from './output'
@@ -283,6 +284,7 @@ export function nativeClaudeProvider(
     id,
     quota: reports.read,
     inspectRuntime,
+    review: sealedReview(print, available, signal),
     connection,
     open,
     resume: open,

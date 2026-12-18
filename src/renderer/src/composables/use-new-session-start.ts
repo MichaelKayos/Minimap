@@ -102,17 +102,19 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
     return inputs.agent()?.accepted ? labels.native.openSession : labels.start
   })
   const targetStatus = computed(() =>
-    targetStatusOf(
-      {
-        studioBlocked: studioBlocked.value,
-        startHint: toValue(inputs.startHint),
-        status: toValue(inputs.target.status)
-      },
-      {
-        unsupported: t.value.studio.reasons['unsupported-session'],
-        alternative: t.value.sessionDialogs.newSession.native.alternative
-      }
-    )
+    assignmentFailed.value
+      ? t.value.workflow.board.assignmentFailed
+      : targetStatusOf(
+          {
+            studioBlocked: studioBlocked.value,
+            startHint: toValue(inputs.startHint),
+            status: toValue(inputs.target.status)
+          },
+          {
+            unsupported: t.value.studio.reasons['unsupported-session'],
+            alternative: t.value.sessionDialogs.newSession.native.alternative
+          }
+        )
   )
 
   const terminalBlocked = () =>
@@ -129,7 +131,7 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
       terminalBlocked: terminalBlocked()
     })
   )
-  const { directPending, directFailed, submit } = useNewSessionSubmit(
+  const { directPending, directFailed, submit, securing, assignmentFailed } = useNewSessionSubmit(
     {
       preset,
       input,
@@ -166,6 +168,7 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
     targetStatus,
     startBlocked,
     directPending,
+    securing,
     directFailed,
     submit,
     keydown

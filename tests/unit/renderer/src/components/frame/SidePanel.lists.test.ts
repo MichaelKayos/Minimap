@@ -1,3 +1,5 @@
+import { config } from '../workflow/workflow-fixture'
+import { useGuideStore } from '@src/renderer/src/stores/guide'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -256,6 +258,72 @@ describe('Seitenleiste Feature Backlog: die sichtbaren Features (app-rahmen/70)'
     await flushPromises()
     expect(useWorkflowNavigationStore().showSunset).toBe(false)
     expect(useViewStore().view).toMatchObject({ kind: 'board', feature: 'beta' })
+  })
+
+  it('klappt Prüftickets aus, folgt dem ältesten Ticket und behält die Auswahl beim Wechsel', async () => {
+    const wrapper = await panel('features')
+    const board = useWorkflowStateStore()
+    const navigation = useWorkflowNavigationStore()
+    const first = ticket({
+      path: '.scratch/alpha/issues/01-a.md',
+      feature: 'alpha',
+      stage: 'verify',
+      title: 'Dialog',
+      number: '01'
+    })
+    const next = ticket({
+      path: '.scratch/beta/issues/01-b.md',
+      feature: 'beta',
+      stage: 'verify',
+      title: 'Vorschau',
+      number: '01'
+    })
+    board.config = config
+    board.snapshot = {
+      ...snapshot({ features: [feature(), feature({ id: 'beta', title: 'Beta' })], tickets: [first, next] }),
+      reviewSince: { [first.path]: 2000, [next.path]: 1000 }
+    }
+    navigation.showFeatures()
+    await flushPromises()
+    const group = wrapper.get('#sidebar-panel-features [data-key="alpha"]')
+    key('ArrowRight', group.element)
+    await flushPromises()
+    expect(group.get('button').attributes('aria-expanded')).toBe('true')
+    key('ArrowLeft', group.element)
+    await flushPromises()
+    expect(group.get('button').attributes('aria-expanded')).toBe('false')
+    await group.get('button').trigger('click')
+    expect(group.get('button').attributes('aria-expanded')).toBe('true')
+    await rowsOf(wrapper, 'features')
+      .find((row) => row.attributes('data-key') === first.path)!
+      .trigger('click')
+    await flushPromises()
+    const items = () => wrapper.findAll<HTMLButtonElement>('.review-queue button')
+    expect(items().map((row) => row.get('strong').text())).toEqual(['Vorschau', 'Dialog'])
+    expect(items()[1]!.attributes('aria-current')).toBe('page')
+    expect(wrapper.find('#sidebar-panel-features [data-action="plus"]').exists()).toBe(false)
+    const guide = useGuideStore().of(first.path)
+    useGuideStore().progress = { path: first.path, verified: 2, total: 3 }
+    await flushPromises()
+    expect(items()[1]!.text()).toContain('2 von 3 nachgewiesen')
+    guide.paused = true
+    await flushPromises()
+    expect(items()[1]!.text()).toContain('Prüfung pausiert')
+    items()[1]!.element.focus()
+    key('ArrowUp', items()[1]!.element)
+    expect(document.activeElement).toBe(items()[0]!.element)
+    await items()[0]!.trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toMatchObject({ kind: 'review', path: next.path })
+    expect(items()[0]!.attributes('aria-current')).toBe('page')
+    board.snapshot = { ...board.snapshot!, tickets: [first, { ...next, status: 'resolved', stage: 'closed' }] }
+    await flushPromises()
+    expect(wrapper.get('.queue-label').text()).toContain('1')
+    expect(wrapper.get('.queue-item[aria-current]').text()).toContain('Abgenommen')
+    navigation.showFeatures()
+    await flushPromises()
+    expect(wrapper.find('.review-queue').exists()).toBe(false)
+    expect(wrapper.get('.expand-reviews').attributes('aria-expanded')).toBe('true')
   })
 
   it('ohne Features ein Wort, kein Hinweissatz; auf Englisch aus dem Katalog', async () => {

@@ -60,6 +60,8 @@ export interface UncommittedFile {
 
 /** Was die Ansicht eines Worktrees zeigt. Jeder Teil ist `null`, wenn Git dazu nichts Lesbares sagte oder er nicht gilt. */
 export interface WorktreeDetails {
+  /** Stand des gelesenen Vergleichs. Fehlt bei älteren Antworten und im Hauptordner. */
+  head?: string | null | undefined
   /** Commits des Branches, die der Basis fehlen; den Abstand zurück nennt `WorktreeView.behind`. */
   ahead: number | null
   /** Die neuesten Commits des Branches seit der Abzweigung, höchstens `MAX_DETAIL_COMMITS`. */

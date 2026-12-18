@@ -33,6 +33,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Page } from '../../ports/page'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { inboxViewRoutes } from './inbox-view'
+import { createReviewThreads } from '../../workflow'
 import type { AppRouter } from '../sender'
 
 function draftKey(root: AbsolutePath, threadId: string): string {
@@ -134,6 +135,7 @@ export function routeInbox(
   const views = inboxViewRoutes(rootOf, registry, appData)
   return router.area(inbox, {
     ...views,
+    ...createReviewThreads(registry, appData, coordinator, post),
     async reviewRoles({ decision }, sender) {
       const context = registry.environmentOf(sender)?.path
       const failed = { reason: 'unavailable' } as const

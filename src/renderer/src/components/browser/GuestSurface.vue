@@ -42,7 +42,9 @@ const { image, concealed, seen, renew } = useGuestFreeze({
   ownerDialog: () => !!props.inDialog,
   holding: () => store.mode !== 'browse'
 })
-watch(seen, (page) => marking.setSeen(page ? { tabId: props.tabId, ...page } : undefined), { immediate: true })
+watch(seen, (page) => marking.setSeen(page ? { tabId: props.tabId, ...page, image: image.value } : undefined), {
+  immediate: true
+})
 // Das Bild gehört zu einem älteren Dokument: neu einfrieren, neu treffen.
 watch(() => marking.stale, renew)
 watch(

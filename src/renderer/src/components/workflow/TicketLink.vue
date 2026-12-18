@@ -14,9 +14,10 @@ import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'
 import { featureTitle as titleOf, sessionTicket } from '../../workflow/ticket-view'
+import type { SessionStatus } from '../../../../shared/session'
 import type { SessionId } from '../../../../shared/brands'
 
-const props = defineProps<{ sessionId: SessionId | undefined }>()
+const props = defineProps<{ sessionId: SessionId | undefined; status?: SessionStatus | undefined }>()
 
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
@@ -58,6 +59,9 @@ const canLink = computed(() => state.value?.kind === 'offer')
     <AppIcon name="board" />
     <span class="feature truncate">{{ feature.title }}</span>
   </button>
+  <span v-if="ticket && status !== 'ended' && board.reviewTickets.includes(ticket)" class="review-chip">{{
+    t.workflow.reviewList.chip
+  }}</span>
   <!-- Vertan? Die Verknüpfung lässt sich ändern oder lösen (sessions/55). -->
   <button
     v-if="(ticket || feature) && sessionId"
@@ -131,6 +135,17 @@ const canLink = computed(() => state.value?.kind === 'offer')
   flex: none;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.review-chip {
+  flex: none;
+  padding-inline: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .link-action:focus-visible {

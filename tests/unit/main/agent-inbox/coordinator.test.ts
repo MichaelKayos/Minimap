@@ -83,6 +83,17 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
     await rm(base, { recursive: true, force: true })
   })
 
+  it('ordnet beide Prüfverläufe nur dem registrierten Hauptordner zu', async () => {
+    const desktop = start(true)
+    expect(await desktop.reviewRoot(worktrees[0]!)).toHaveProperty('reason')
+    const registered = await desktop.reviewRoot(root)
+    if ('reason' in registered) throw new Error(registered.reason)
+    for (const context of worktrees) {
+      expect(await desktop.reviewRoot(context)).toMatchObject({ value: { root, context, id: registered.value.id } })
+    }
+    expect(await readdir(root)).toEqual(['.git'])
+  })
+
   it('repariert ausschließlich die noch ausstehende Bestätigung nach einem Schreibfehler', async () => {
     let fail = true
     const desktop = start(true, () => fail)

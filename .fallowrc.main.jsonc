@@ -50,6 +50,11 @@
       { "name": "git", "patterns": ["src/main/git/**"], "publicFiles": ["src/main/git/index.ts"] },
       { "name": "host", "patterns": ["src/main/host/**"], "publicFiles": ["src/main/host/index.ts"] },
       { "name": "i18n", "patterns": ["src/main/i18n/**"], "publicFiles": ["src/main/i18n/index.ts"] },
+      {
+        "name": "independent-review",
+        "patterns": ["src/main/independent-review/**"],
+        "publicFiles": ["src/main/independent-review/index.ts"]
+      },
       { "name": "lifecycle", "patterns": ["src/main/lifecycle/**"], "publicFiles": ["src/main/lifecycle/index.ts"] },
       { "name": "menu", "patterns": ["src/main/menu/**"], "publicFiles": ["src/main/menu/index.ts"] },
       { "name": "providers", "patterns": ["src/main/providers/**"], "publicFiles": ["src/main/providers/index.ts"] },
@@ -89,8 +94,9 @@
       { "from": "git", "allow": ["page", "terminal"] },
       { "from": "settings", "allow": ["page"] },
       { "from": "i18n", "allow": ["settings"] },
-      { "from": "workflow", "allow": ["lifecycle", "page"] },
       { "from": "workflows", "allow": ["providers"] },
+      // Rückgabe, schnelle Abnahme und Hintergrundprüfungen lesen Worktrees, Laufjournal und Chat der Prüfung.
+      { "from": "workflow", "allow": ["agent-inbox", "git", "lifecycle", "page", "workflows"] },
       { "from": "studio", "allow": ["page", "providers"] },
       // Der Systemmonitor schickt seinen Stand über `publish` und endet mit dem Fensterbereich (systemmonitor/01);
       // die Terminals nennen ihm ihre Prozessbäume und wohin „Zeigen“ führt (systemmonitor/02). Sein Messen
@@ -105,6 +111,8 @@
       { "from": "explorer", "allow": ["diagnostics", "environment", "host", "page", "windows"] },
       { "from": "quit", "allow": ["page", "terminal", "windows"] },
       { "from": "sessions", "allow": ["environment", "page", "providers", "quit", "rename", "terminal"] },
+      // Die automatische unabhängige Review (verified-delivery/09): Material aus dem Worktree, Lauf über die Sessions.
+      { "from": "independent-review", "allow": ["git", "sessions"] },
       // Der Start ohne Klick (always-on-agents/03): der Start der Sessions und das Schreiben ins Ticket.
       { "from": "autopilot", "allow": ["sessions", "workflow"] },
       {
@@ -124,6 +132,7 @@
           "git",
           "host",
           "i18n",
+          "independent-review",
           "lifecycle",
           "menu",
           "providers",

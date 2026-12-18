@@ -1,8 +1,10 @@
+import { memoryAppData } from '@tests/fakes/app-data'
+import { fakePage as pageWith } from '@tests/fakes/page'
 import { absolutePath, type AbsolutePath, type EntryPath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
 import { holdsIn, type WorktreeActivity } from '@src/main/git/worktree-holds'
-import { stop } from './git-stop'
+import { stop, sessions } from './git-stop'
 import { blocked } from '@src/shared/git/worktree-holds'
 import { routeGit } from '@src/main/ipc/routes/git'
 import { createWindowScopes } from '@src/main/page/window-scope'
@@ -23,17 +25,19 @@ const files: GitFiles = {
 }
 const registry = { environmentOf: () => ({ name: 'repo', path: absolutePath('/repo') }) }
 let page: Page
+const knownFile = async (_environment: string, path: string, file: string) =>
+  path === '/repo.worktrees/a' && !file.includes('..') ? path + '/' + file : undefined
 const worktrees = {
   show: vi.fn(),
   rootsOf: () => ['/repo.worktrees/a'],
+  reviewText: async () => ({ text: 'x' }),
+  reviewDiff: vi.fn(async () => ({ binary: false, hunks: [] })),
   details: vi.fn(async () => ({ ok: false as const, reason: 'git' as const })),
   announceNextLook: vi.fn(),
   commitContent: async () => ({ ok: false as const, reason: 'git' as const }),
   diff: async () => ({ ok: false as const, reason: 'git' as const }),
-  fileIn: async (_environment: string, path: string, file: string) =>
-    path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
-  fileForPreview: async (_environment: string, path: string, file: string) =>
-    path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
+  fileIn: knownFile,
+  fileForPreview: knownFile,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
   cleanUp: vi.fn(
     async (environment: string, path: string, activity: WorktreeActivity, _confirmed?: readonly string[]) =>
@@ -80,28 +84,6 @@ const terminals = {
   isResuming: vi.fn((_sessionId: string) => false),
   shellFolders: vi.fn((): readonly string[] => [])
 }
-/** Die Sessions der Umgebung: eine beendete im Worktree `a`, eine laufende im Worktree `b`. */
-const sessions = {
-  environmentSessions: vi.fn(async () => [
-    {
-      id: sid('1'),
-      cwd: '/repo.worktrees/a',
-      worktree: '/repo.worktrees/a',
-      lastActivity: 0,
-      archived: false,
-      location: 'nowhere' as const
-    },
-    {
-      id: sid('2'),
-      cwd: '/repo.worktrees/b/src',
-      worktree: '/repo.worktrees/b',
-      lastActivity: 0,
-      archived: true,
-      location: 'background' as const
-    }
-  ])
-}
-
 /** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (architecture/99). */
 function routeWith(
   router: Parameters<typeof routeGit>[0],
@@ -111,6 +93,7 @@ function routeWith(
 ) {
   const checkouts = createCheckoutWatch()
   return routeGit(router, files, cli, routeRegistry, scopes.scopeOf, createBranchWatch(checkouts), checkouts, {
+    appData: memoryAppData().appData,
     worktrees,
     ...(setupAllowed ? { setupAllowed } : {}),
     platform: 'posix',
@@ -133,18 +116,6 @@ const previews = {
 
 afterEach(() => scopes.endScopeOf(page))
 
-function pageWith(id: number): Page & { sent: unknown[][] } {
-  const sent: unknown[][] = []
-  return {
-    id,
-    sent,
-    send: (...args) => sent.push(args),
-    isDestroyed: () => false,
-    isCrashed: () => false,
-    isLoading: () => false
-  }
-}
-
 it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)', async () => {
   const cli = fakeGitCli({
     version: gitOutput('git version 2.48.1\n'),
@@ -154,7 +125,7 @@ it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)',
   page = sender
   routeHarness<Page>((router) => routeWith(router, cli)).send(git.watchCheckout, undefined, sender)
   await vi.waitFor(() =>
-    expect(sender.sent).toContainEqual([
+    expect(sender.send.mock.calls).toContainEqual([
       'git.checkout',
       { changes: 1, conflicts: 0, ahead: 1, behind: 0, operation: null }
     ])
@@ -167,7 +138,7 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
   const sender = pageWith(2)
   page = sender
   routeHarness<Page>((router) => routeWith(router, cli)).send(git.watchCheckout, undefined, sender)
-  await vi.waitFor(() => expect(sender.sent).toEqual([['git.checkout', null]]))
+  await vi.waitFor(() => expect(sender.send.mock.calls).toEqual([['git.checkout', null]]))
   expect(cli.statusCalls).toEqual([])
 })
 
@@ -178,9 +149,9 @@ it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
   expect(worktrees.show).toHaveBeenCalledWith('/repo', sender, scopes.scopeOf)
 })
 
-describe('openFolder (worktree-management/09)', () => {
-  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
+const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
 
+describe('openFolder (worktree-management/09)', () => {
   it('öffnet einen Worktree und den Hauptordner der Umgebung im Dateimanager', async () => {
     page = pageWith(10)
     shell.openPath.mockClear()
@@ -204,7 +175,15 @@ describe('openFolder (worktree-management/09)', () => {
 })
 
 describe('Ansicht eines Worktrees (worktree-management/16)', () => {
-  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
+  it('liefert den Prüfdiff nur in der Umgebung des Fensters', async () => {
+    page = pageWith(19)
+    const input = { path: '/repo.worktrees/a', file: 'f', source: 'open' as const }
+    expect(await route().call(git.reviewDiff, input, page)).toEqual({ binary: false, hunks: [] })
+    expect(await route().call(git.worktreeText, input, page)).toEqual({ text: 'x' })
+    expect(worktrees.reviewDiff).toHaveBeenCalledWith('/repo', input)
+    const none = routeHarness<Page>((router) => routeWith(router, fakeGitCli(), { environmentOf: () => null }))
+    expect(await none.call(git.reviewDiff, input, page)).toEqual({ reason: 'unknown-worktree' })
+  })
 
   it('worktreeDetails fragt für die Umgebung des Fensters, auch den Hauptordner', async () => {
     page = pageWith(13)
@@ -396,8 +375,6 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
 })
 
 describe('„Vorbereiten“ (worktree-management/20)', () => {
-  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
-
   it('prüft beim erneuten Vorbereiten Anbieter, Ordner und Branch', async () => {
     page = pageWith(33)
     const allowed = vi.fn(() => false)
@@ -420,7 +397,9 @@ describe('„Vorbereiten“ (worktree-management/20)', () => {
     page = sender
     const harness = route()
     const running = harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 9 }, sender)
-    await vi.waitFor(() => expect(sender.sent).toContainEqual(['git.preparation', { requestId: 9, phase: 'copying' }]))
+    await vi.waitFor(() =>
+      expect(sender.send.mock.calls).toContainEqual(['git.preparation', { requestId: 9, phase: 'copying' }])
+    )
     expect(await harness.call(git.cleanUp, { path: '/repo.worktrees/a' }, sender)).toEqual({
       ok: false,
       reason: 'running'
@@ -439,7 +418,9 @@ describe('„Vorbereiten“ (worktree-management/20)', () => {
     page = sender
     const harness = route()
     const running = harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 7 }, sender)
-    await vi.waitFor(() => expect(sender.sent).toContainEqual(['git.preparation', { requestId: 7, phase: 'copying' }]))
+    await vi.waitFor(() =>
+      expect(sender.send.mock.calls).toContainEqual(['git.preparation', { requestId: 7, phase: 'copying' }])
+    )
     await harness.call(git.cancelPreparation, { requestId: 8 }, sender)
     await harness.call(git.cancelPreparation, { requestId: 7 }, sender)
     expect(await running).toEqual({ ok: false, reason: 'cancelled' })

@@ -514,11 +514,11 @@
       "name": "stat: Eintrag mit Art und Rechten; identity bleibt, stamp ändert sich mit dem Inhalt",
       "tree": "basic",
       "steps": [
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "modifiedAt": "$mtime", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "modifiedAt": "$mtime", "executable": false, "writable": true } },
         { "call": "writeText", "args": ["a.md", "eins und mehr", "any"], "result": { "version": "$v" } },
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$j", "stamp": "!$s", "executable": false, "writable": true } },
-        { "call": "stat", "args": ["ordner"], "result": { "kind": "folder", "identity": "!$i", "stamp": "$o", "executable": "$e", "writable": "$w" } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$j", "stamp": "!$s", "modifiedAt": "$written", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["ordner"], "result": { "kind": "folder", "identity": "!$i", "stamp": "$o", "modifiedAt": "$directory", "executable": "$e", "writable": "$w" } },
         { "call": "stat", "args": ["fehlt"], "result": { "reason": "missing" } },
         { "call": "stat", "args": ["../out"], "result": { "reason": "outside" } }
       ],
@@ -539,8 +539,8 @@
       "tree": "rights",
       "skipOn": ["win32"],
       "steps": [
-        { "call": "stat", "args": ["run.sh"], "result": { "kind": "file", "identity": "$a", "stamp": "$b", "executable": true, "writable": true } },
-        { "call": "stat", "args": ["lesen.md"], "result": { "kind": "file", "identity": "$c", "stamp": "$d", "executable": false, "writable": false } }
+        { "call": "stat", "args": ["run.sh"], "result": { "kind": "file", "identity": "$a", "stamp": "$b", "modifiedAt": "$run", "executable": true, "writable": true } },
+        { "call": "stat", "args": ["lesen.md"], "result": { "kind": "file", "identity": "$c", "stamp": "$d", "modifiedAt": "$read", "executable": false, "writable": false } }
       ]
     },
     {

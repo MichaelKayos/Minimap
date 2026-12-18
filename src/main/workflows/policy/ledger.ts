@@ -4,7 +4,12 @@ import { usageSchema, type WorkflowUsage, type TaskEffect } from '../../../share
 import { APP_FILES, type AppData } from '../../ports/app-data'
 
 const text = v.pipe(v.string(), v.nonEmpty())
-const grant = v.strictObject({ file: text, keys: v.array(text), testRun: v.optional(text) })
+const grant = v.strictObject({
+  file: text,
+  keys: v.array(text),
+  testRun: v.optional(text),
+  expiresAt: v.optional(v.pipe(v.number(), v.safeInteger()))
+})
 const entry = v.strictObject({
   runId: text,
   nodeId: text,
@@ -138,6 +143,7 @@ export function createLedger(data: AppData, environment: AbsolutePath) {
 
 export function permitted(ledger: Ledger, file: string, keys: string[], testRun?: string) {
   const granted = ledger.grants.find((item) => item.file === file && item.testRun === testRun)
+  if (granted?.expiresAt !== undefined && granted.expiresAt <= Date.now()) return false
   return !!granted && keys.length > 0 && keys.every((key) => granted.keys.includes(key))
 }
 export function ciphertext(ledger: Ledger, name: string) {

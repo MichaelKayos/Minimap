@@ -298,6 +298,144 @@
         "binary": true,
         "hunks": []
       }
+    },
+    {
+      "name": "Umbenennung mit Änderung",
+      "patch": "diff --git a/a b/z\nsimilarity index 66%\nrename from a\nrename to z\nindex 01e79c3..e8a01cd 100644\n--- a/a\n+++ b/z\n@@ -1,3 +1,3 @@\n 1\n 2\n-3\n+4\n",
+      "expected": {
+        "binary": false,
+        "hunks": [
+          {
+            "header": "@@ -1,3 +1,3 @@",
+            "lines": [
+              {
+                "kind": "context",
+                "old": 1,
+                "new": 1,
+                "text": "1"
+              },
+              {
+                "kind": "context",
+                "old": 2,
+                "new": 2,
+                "text": "2"
+              },
+              {
+                "kind": "removed",
+                "old": 3,
+                "new": null,
+                "text": "3"
+              },
+              {
+                "kind": "added",
+                "old": null,
+                "new": 3,
+                "text": "4"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "gelöscht",
+      "patch": "diff --git a/b b/b\ndeleted file mode 100644\nindex f0d0f63..0000000\n--- a/b\n+++ /dev/null\n@@ -1 +0,0 @@\n-alt\n",
+      "expected": {
+        "binary": false,
+        "hunks": [
+          {
+            "header": "@@ -1 +0,0 @@",
+            "lines": [
+              {
+                "kind": "removed",
+                "old": 1,
+                "new": null,
+                "text": "alt"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CRLF",
+      "patch": "diff --git a/c b/c\nindex cd2b86f..401d578 100644\n--- a/c\n+++ b/c\n@@ -1 +1 @@\n-alt\r\n+neu\r\n",
+      "expected": {
+        "binary": false,
+        "hunks": [
+          {
+            "header": "@@ -1 +1 @@",
+            "lines": [
+              {
+                "kind": "removed",
+                "old": 1,
+                "new": null,
+                "text": "alt"
+              },
+              {
+                "kind": "added",
+                "old": null,
+                "new": 1,
+                "text": "neu"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "beide ohne Zeilenende",
+      "patch": "diff --git a/d b/d\nindex f04eaba..3d6ef48 100644\n--- a/d\n+++ b/d\n@@ -1 +1 @@\n-alt\n\\ No newline at end of file\n+neu\n\\ No newline at end of file\n",
+      "expected": {
+        "binary": false,
+        "hunks": [
+          {
+            "header": "@@ -1 +1 @@",
+            "lines": [
+              {
+                "kind": "removed",
+                "old": 1,
+                "new": null,
+                "text": "alt"
+              },
+              {
+                "kind": "added",
+                "old": null,
+                "new": 1,
+                "text": "neu"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "binär geändert",
+      "patch": "diff --git a/e b/e\nindex 718882c..a548eec 100644\nBinary files a/e and b/e differ\n",
+      "expected": {
+        "binary": true,
+        "hunks": []
+      }
+    },
+    {
+      "name": "neu vorgemerkt",
+      "patch": "diff --git a/f b/f\nnew file mode 100644\nindex 0000000..4879932\n--- /dev/null\n+++ b/f\n@@ -0,0 +1 @@\n+neu\n",
+      "expected": {
+        "binary": false,
+        "hunks": [
+          {
+            "header": "@@ -0,0 +1 @@",
+            "lines": [
+              {
+                "kind": "added",
+                "old": null,
+                "new": 1,
+                "text": "neu"
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "added": [

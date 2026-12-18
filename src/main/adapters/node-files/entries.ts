@@ -357,6 +357,7 @@ export async function stat(environment: string, entry: string): Promise<EntrySta
       // `stat` folgt dem Verweis: Ein Verweis ist es hier nie.
       kind: kindOf(info) as EntryStat['kind'],
       identity: `${dev}:${ino}`,
+      modifiedAt: Number(mtimeNs / 1_000_000n),
       stamp: [dev, ino, mode, size, mtimeNs, ctimeNs].join(':'),
       executable: (mode & 0o111n) !== 0n,
       writable

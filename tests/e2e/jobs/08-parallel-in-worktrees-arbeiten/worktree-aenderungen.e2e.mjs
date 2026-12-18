@@ -106,6 +106,19 @@ nordlicht(({ openProject }) => {
       await expect(byRole('heading', name, main())).toBeVisible()
     }
 
+    test('öffnet aus dem Diff die Dateiprüfung mit derselben Datei', async () => {
+      await openWorktree()
+      await diffOf('src/karte.ts').click()
+      await byRole('button', 'Dateien prüfen', main()).click()
+      await expect(
+        main()
+          .getByText(/Datei 1 von/)
+          .first()
+      ).toBeVisible()
+      await expect(main().getByRole('row').filter({ hasText: 'hinzugefügt' }).first()).toBeVisible()
+      await expect(main().getByRole('row').filter({ hasText: 'entfernt' }).first()).toBeVisible()
+    })
+
     test('± zeigt den Diff einer Datei, und zurück steht der Fokus auf ihr', async () => {
       await test.step('Umgebung Nordlicht öffnen, Eintrag karte-12 anklicken', async () => {
         await openWorktree()

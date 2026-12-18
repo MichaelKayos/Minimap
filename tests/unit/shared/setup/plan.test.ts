@@ -11,6 +11,14 @@ import {
   type ResolvedTemplate
 } from '@src/shared/setup/plan'
 
+it.each(['de', 'en'] as const)('erklärt in %s das Urteil der schreibgeschützten Review', (language) => {
+  const tracker = builtinTemplates['issue-tracker'].text[language]
+  expect(tracker).toContain('  - Prüfung: <Art> · <Erwartung> · <Referenz>')
+  expect(tracker).toContain('Review: abnehmen —')
+  expect(tracker).toContain('Review: zurückgeben —')
+  expect(tracker).toContain(language === 'de' ? 'schreibgeschützt' : 'read-only')
+})
+
 const templates = Object.fromEntries(
   setupTemplateIds.map((id) => [
     id,
@@ -185,7 +193,7 @@ describe('setup.json', () => {
       files: {
         'CLAUDE.md': {
           template: 'agents-section',
-          templateVersion: 1,
+          templateVersion: 2,
           source: 'builtin',
           mode: 'section',
           hash: hashText(templates['agents-section'].text)
@@ -193,14 +201,14 @@ describe('setup.json', () => {
         'GLOSSARY.md': { template: 'glossary', templateVersion: 1, source: 'builtin', mode: 'skipped' },
         'docs/agents/issue-tracker.md': {
           template: 'issue-tracker',
-          templateVersion: 1,
+          templateVersion: 3,
           source: 'builtin',
           mode: 'file',
           hash: hashText(templates['issue-tracker'].text)
         },
         'docs/agents/triage-labels.md': {
           template: 'triage-labels',
-          templateVersion: 1,
+          templateVersion: 2,
           source: 'builtin',
           mode: 'file',
           hash: hashText(templates['triage-labels'].text)

@@ -29,7 +29,7 @@ const sameFeature = (a: string, b: string): boolean => slugOf(a) === slugOf(b)
 const sameNumber = (a: string, b: string): boolean => Number.parseInt(a, 10) === Number.parseInt(b, 10)
 
 /** Gehört der Worktree mit diesem Besitzer dem Ticket? Auch für den Autopiloten (`ticketWorktreeAmong`). */
-function ownsTicket(owner: WorktreeOwner, ticket: { feature: string; number: string }): boolean {
+export function ownsTicket(owner: WorktreeOwner, ticket: { feature: string; number: string }): boolean {
   return (
     owner.kind === 'ticket' && sameFeature(owner.feature, ticket.feature) && sameNumber(owner.number, ticket.number)
   )

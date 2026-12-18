@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type { StopDependencies } from '@src/main/quit'
-import { aid } from '@tests/fakes/session-id'
+import { aid, sid } from '@tests/fakes/session-id'
 /** Das Beenden einer Session: Die Liste nennt sie frei im Hintergrund, `claude stop` gelingt. */
 export const stop = {
   platform: { id: 'linux' },
@@ -22,3 +22,25 @@ export const stop = {
     hasTerminalWork: vi.fn(() => false)
   }
 } as unknown as StopDependencies
+
+/** Die Sessions der Umgebung: eine beendete im Worktree `a`, eine laufende im Worktree `b`. */
+export const sessions = {
+  environmentSessions: vi.fn(async () => [
+    {
+      id: sid('1'),
+      cwd: '/repo.worktrees/a',
+      worktree: '/repo.worktrees/a',
+      lastActivity: 0,
+      archived: false,
+      location: 'nowhere' as const
+    },
+    {
+      id: sid('2'),
+      cwd: '/repo.worktrees/b/src',
+      worktree: '/repo.worktrees/b',
+      lastActivity: 0,
+      archived: true,
+      location: 'background' as const
+    }
+  ])
+}

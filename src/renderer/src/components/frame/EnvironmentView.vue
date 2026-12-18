@@ -33,9 +33,9 @@ import EnvironmentTerminals from './EnvironmentTerminals.vue'
 import LayoutArea from './LayoutArea.vue'
 import MainPages from './MainPages.vue'
 import OperationStack from './OperationStack.vue'
+import EnvironmentRightSidebar from './EnvironmentRightSidebar.vue'
 import RightSidebarContent from './RightSidebarContent.vue'
 import RightSidebarDrop from './RightSidebarDrop.vue'
-import SidebarResizer from './SidebarResizer.vue'
 import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
 import StartingSessionPane from './StartingSessionPane.vue'
@@ -205,14 +205,7 @@ useEnvironmentFollowers({
       :aria-label="t.sidebar.rightLabel"
       :inert="drag.pickerBlocks"
     >
-      <RightSidebarContent ref="rightSidebar" :sessions="sessions" />
-      <SidebarResizer
-        v-if="drawer.rightExpanded"
-        right
-        :label="t.sidebar.resizer.rightLabel"
-        :title="t.sidebar.resizer.title"
-        :value-text="t.sidebar.resizer.value"
-      />
+      <EnvironmentRightSidebar><RightSidebarContent ref="rightSidebar" :sessions="sessions" /></EnvironmentRightSidebar>
     </aside>
     <RightSidebarDrop />
     <EnvironmentStatusBar :path="environment.path" :inert="statusBarInert" />

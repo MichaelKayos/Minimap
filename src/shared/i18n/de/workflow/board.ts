@@ -142,11 +142,31 @@ export const board = {
     label: 'Tickets je Zustand'
   },
   board: {
+    assignmentFailed: 'Ursprünglicher Auftrag nicht gesichert',
     newTicket: 'Neues Ticket',
     newBug: 'Neuer Bug',
+    reviewDecision: {
+      current: 'aktuell',
+      stale: 'veraltet',
+      missing: 'ohne Beleg',
+      unknown: 'unbekannt',
+      verified: 'Nachgewiesen',
+      reported: 'Gemeldet',
+      attention: 'Klärungsbedarf',
+      empty: 'Keine Abnahmekriterien'
+    },
     search: 'Tickets suchen',
     openOnly: 'Nur offene',
     layout: 'Ansicht',
+    reviewNoteStatus: {
+      draft: 'Entwurf',
+      open: 'Offen',
+      handedOff: 'Übergeben',
+      inProgress: 'In Bearbeitung',
+      ready: 'Bereit zur Prüfung',
+      done: 'Erledigt',
+      stale: 'veraltet'
+    },
     layoutBoard: 'Board',
     layoutList: 'Liste',
     listLabel: 'Tickets als Liste',

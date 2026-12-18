@@ -27,6 +27,7 @@ import {
 import { createBranchWatch, createCheckoutWatch } from '../git'
 import { createSystemMonitor } from '../system-monitor'
 import { worktreeParts } from './worktree-parts'
+import { createReviewBoard, wireReviews } from './wire-reviews'
 import { createLanguage } from '../i18n'
 import type { AppCommands } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
@@ -60,7 +61,7 @@ import { createAppStudio } from './studio-parts'
 import { createWindowScopes } from '../page/window-scope'
 import { createImageResources, IMAGE_SCHEME } from '../page/image-resources'
 import { guardEveryPage } from '../page/page-guards'
-import { createBoard, followWorkflow } from '../workflow'
+import { followWorkflow } from '../workflow'
 import type { AppParts } from './app-parts'
 export type { AppParts } from './app-parts'
 
@@ -160,14 +161,8 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
     writeMarkdownDraft(appData, root, { path, expected: revision, draft: null })
   })
   const quit = createQuit(leave)
-  const board = createBoard({
-    files,
-    watcher,
-    scopeOf,
-    log,
-    // Das Board liest auch die aktiven Worktrees (worktree-management/12); sie entstehen weiter unten.
-    worktreesOf: (environmentPath) => worktrees.viewsOf(environmentPath)
-  })
+  // Die aktiven Worktrees entstehen weiter unten. Das Board fragt sie erst beim Lesen ab.
+  const board = createReviewBoard(parts, { appData, scopeOf, log }, (path) => worktrees.viewsOf(path))
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (architecture/65).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -304,6 +299,7 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   function handleRequests(): void {
     const checkouts = createCheckoutWatch()
     const dependencies: RouteDependencies = {
+      automaticReview: own(wireReviews({ board, appData, worktrees, nativeSessions, files, registry, log })),
       imageNetwork: parts.imageNetwork,
       platform,
       cli,

@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { repeatSchema } from '../workflow/repeat-check'
 import { effectPlanSchema } from './effects'
 import { engineStateSchema, readEngineState } from './engine'
 import { readWorkflow, workflowDefinitionSchema } from './model'
@@ -57,6 +58,7 @@ const checkpoint = v.object({
 export type WorkflowCheckpoint = v.InferOutput<typeof checkpoint>
 
 const snapshot = v.object({
+  review: v.optional(repeatSchema),
   runId: id,
   testNodeId: v.optional(id),
   approved: v.optional(effectPlanSchema),

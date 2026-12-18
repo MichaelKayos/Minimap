@@ -89,7 +89,8 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
     if (!read.success) return invalidate()
     const { type, subtype, session_id } = read.output
     if (session_id !== undefined && session_id !== id) return invalidate()
-    if (type === 'control_request' || type === 'control_cancel_request') return extra?.control(data)
+    if (type === 'control_request' || type === 'control_cancel_request')
+      return extra ? extra.control(data) : invalidate()
     if (type === 'system') return system(data, subtype, session_id)
     if (type === 'rate_limit_event' && bound) return extra?.quota?.(data)
     if (!['stream_event', 'assistant', 'user', 'result'].includes(type)) return

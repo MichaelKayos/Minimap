@@ -1,0 +1,23 @@
+export const ticketNotes = {
+  add: 'Add review note',
+  save: 'Save',
+  cancel: 'Close',
+  edit: 'Edit',
+  remove: 'Delete',
+  note: 'Review note',
+  ticket: 'Entire ticket',
+  old: 'old',
+  new: 'new',
+  lines: 'Lines',
+  criterion: 'Criterion',
+  test: 'Test result',
+  element: 'UI element',
+  region: 'Region',
+  runbook: 'Runbook step',
+  objection: 'Objection',
+  error: 'Review notes unavailable',
+  conflict: 'Note changed elsewhere',
+  retry: 'Reload',
+  empty: 'No review notes',
+  discard: 'Discard draft'
+}

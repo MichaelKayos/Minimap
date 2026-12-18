@@ -1,0 +1,123 @@
+import { it, expect, vi } from 'vitest'
+import { absolutePath, entryPath } from '@src/shared/brands'
+import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
+import { fakeNativeFolders } from '@tests/fakes/native-folders'
+import { nativeAppData } from '@tests/fakes/native-app-data'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import { createNativeSessions } from '@src/main/sessions/native-sessions'
+import * as v from 'valibot'
+import { nativeMessage } from '@src/shared/sessions/native-provider'
+import { useLanguage } from '@src/shared/i18n/current'
+import { independentMaterialBudget, independentReviewTasks } from '@src/shared/workflow/independent-review'
+
+const root = absolutePath('/app')
+const entry = entryPath('feature.ts')
+const original = 'export const ready=true'
+const fixture = { [entry]: original, 'ticket.md': '- [ ] Offen', '.minimap/workflow.json': '{}' }
+function setup() {
+  const files = memoryFiles(fixture)
+  const provider = fakeNativeProvider()
+  const permit = vi.fn(() => true)
+  const sessions = createNativeSessions(nativeAppData(), provider, fakeNativeFolders(), files, permit)
+  const input = {
+    providerId: provider.id,
+    model: 'm',
+    brief: 'Prüfe ready',
+    revision: 'head',
+    reads: [{ entry, version: files.hash.sha256OfText(original) }],
+    allowed: vi.fn(() => true),
+    signal: new AbortController().signal
+  }
+  const run = () => sessions.review(root, input)
+  const reply = JSON.stringify({
+    revision: 'head',
+    recommendation: '- 2026-12-15, Review: abnehmen — Geprüft',
+    observations: ['ready'],
+    unchecked: []
+  })
+  return { run, input, files, permit, provider, reply }
+}
+it('lehnt ein bloßes Leseprofil ohne technisch getrennte Review ab', async () => {
+  const { run, provider } = setup()
+  const start = vi.spyOn(provider, 'start')
+  expect(await run()).toEqual({ reason: 'unsupported' })
+  expect(start).not.toHaveBeenCalled()
+})
+it('übergibt nur die erlaubte Fassung und validiert die Empfehlung getrennt', async () => {
+  const { run, files, provider, reply } = setup()
+  const send = vi.fn(async () => ({ value: reply }))
+  provider.review = send
+  expect(await run()).toMatchObject({ value: { revision: 'head', verdict: { verdict: 'accept' }, unchecked: [] } })
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ prompt: expect.stringContaining(original) }))
+  expect(JSON.stringify(send.mock.calls)).not.toContain('Offen')
+  for (const [path, text] of Object.entries(fixture))
+    expect(await files.readText(root, entryPath(path))).toMatchObject({ text })
+})
+it.each(['Edit', 'Write', 'Bash', 'MCP'])('verweigert den Schreibversuch %s im Ergebnisweg', async (tool) => {
+  const { run, provider, reply, files } = setup()
+  provider.review = async () => ({ value: JSON.stringify({ ...JSON.parse(reply), tool }) })
+  expect(await run()).toEqual({ reason: 'invalid-result' })
+  for (const [path, text] of Object.entries(fixture))
+    expect(await files.readText(root, entryPath(path))).toMatchObject({ text })
+})
+it('verweigert fehlende Freigaben vor dem ersten Lesen und sendet keine abweichende Fassung', async () => {
+  const { run, input, files, provider, reply } = setup()
+  const send = vi.fn(async () => ({ value: reply }))
+  provider.review = send
+  const read = vi.spyOn(files, 'readText')
+  input.allowed.mockReturnValue(false)
+  expect(await run()).toEqual({ reason: 'permission-required' })
+  expect(read).not.toHaveBeenCalled()
+  input.allowed.mockReturnValue(true)
+  input.reads = [{ entry, version: 'alte-fassung' }]
+  expect(await run()).toEqual({ reason: 'invalid-input' })
+  expect(send).not.toHaveBeenCalled()
+})
+it('sendet nach Widerruf während des Lesens nichts', async () => {
+  const { run, files, permit, provider, reply } = setup()
+  const send = vi.fn(async () => ({ value: reply }))
+  provider.review = send
+  const read = files.readText
+  vi.spyOn(files, 'readText').mockImplementation(async (...args) => {
+    permit.mockReturnValue(false)
+    return read(...args)
+  })
+  expect(await run()).toEqual({ reason: 'permission-required' })
+  expect(send).not.toHaveBeenCalled()
+})
+it('verwirft Antworten nach Widerruf oder mit fremder Fassung', async () => {
+  const { run, input, provider, reply } = setup()
+  provider.review = async () => ({ value: reply.replace('head', 'other') })
+  expect(await run()).toEqual({ reason: 'invalid-result' })
+  provider.review = async () => {
+    input.allowed.mockReturnValue(false)
+    return { value: reply }
+  }
+  expect(await run()).toEqual({ reason: 'permission-required' })
+})
+it('nimmt Material bis zum Budget an, ohne es doppelt zu kodieren', async () => {
+  const { run, input, provider, reply } = setup()
+  const send = vi.fn(async () => ({ value: reply }))
+  provider.review = send
+  input.reads = []
+  const empty = JSON.stringify({ changes: [''] }).length
+  input.brief = JSON.stringify({ changes: ['"'.repeat((independentMaterialBudget - empty) / 2)] })
+  expect(input.brief.length).toBeLessThanOrEqual(independentMaterialBudget)
+  expect(await run()).toHaveProperty('value')
+  const prompt = (send.mock.calls[0] as unknown as [{ prompt: string }])[0].prompt
+  expect(v.is(nativeMessage.prompt, prompt)).toBe(true)
+})
+it('nimmt den Auftrag je Sprache aus dem gemeinsamen Text', async () => {
+  const { run, provider, reply } = setup()
+  const send = vi.fn(async () => ({ value: reply }))
+  provider.review = send
+  try {
+    useLanguage('en')
+    await run()
+    const prompt = (send.mock.calls[0] as unknown as [{ prompt: string }])[0].prompt
+    expect(prompt.startsWith(independentReviewTasks.en + '\n')).toBe(true)
+    expect(prompt).toContain('abnehmen')
+  } finally {
+    useLanguage('de')
+  }
+})

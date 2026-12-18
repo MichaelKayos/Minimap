@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import type { AbsolutePath } from '../../../shared/brands'
 import { parseWorktreeList } from '../../../shared/git/worktree-output'
+import { uncommittedOf } from '../../../shared/git/worktree-details'
 import { taskEffect } from '../../../shared/workflows/effects'
 import { gitAction, workflowIsolation } from '../../../shared/workflows/git'
 import { APP_FILES, type AppData } from '../../ports/app-data'
@@ -50,8 +51,12 @@ function save(data: Sources['data'], key: string, value: Checkout | null) {
   return written
 }
 
+function output(run: GitRun) {
+  return !('reason' in run) && run.exitCode === 0 ? run.stdout : undefined
+}
+
 export function text(run: GitRun) {
-  return !('reason' in run) && run.exitCode === 0 ? run.stdout.trim() : undefined
+  return output(run)?.trim()
 }
 export async function safe(cli: GitCli, repo: string) {
   const result = await cli.workflowSafe(repo)
@@ -96,7 +101,7 @@ export function workspaces(parts: Sources) {
 
   async function allocate(input: Context, key: string) {
     const root = input.environment
-    const base = text(await cli.head(root))
+    const base = input.run.review?.head ?? text(await cli.head(root))
     if (!base || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(base)) return unavailable
     if (input.signal?.aborted || (input.stillAllowed && !(await input.stillAllowed()))) return changed
     if (!save(data, key, null)) return changed
@@ -122,6 +127,13 @@ export function workspaces(parts: Sources) {
     return await allocate(input, key)
   }
 
+  async function cleanRevision(environment: AbsolutePath, head: string) {
+    const status = output(await cli.status(environment))
+    if (status === undefined) return false
+    const current = uncommittedOf(status)
+    return current?.head === head && !current.files.length
+  }
+
   const prepareWorkspace: PrepareWorkspace = async (input) => {
     const { environment, run, node } = input
     if (!needsFolder(input)) return { cwd: environment }
@@ -129,6 +141,7 @@ export function workspaces(parts: Sources) {
     if (!branch) return changed
     const action = gitAction(node)
     if (!branch.length && workflowIsolation(run.definition, node) === 'workspace') {
+      if (run.review && !(await cleanRevision(environment, run.review.head))) return changed
       return action?.operation === 'cleanup' ? changed : { cwd: environment }
     }
     try {

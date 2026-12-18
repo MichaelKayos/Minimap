@@ -10,6 +10,7 @@ import type { Content } from '../frame/layout'
 import { followSessionList } from '../frame/sidebar-follow'
 import { openable } from '../sessions/session-facts'
 import { latest } from '../util/latest'
+import { useReviewChatStore } from './review-chat'
 import { useDrawerStore } from './drawer'
 import { useNewSessionStore } from './new-session'
 import { useSessionsStore } from './sessions'
@@ -83,6 +84,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
 
   /** Von Hand belegt: Die Leiste folgt dem Tab erst beim nächsten Wechsel wieder, mit dem, was sie gerade zeigt. */
   function takeOver(): void {
+    useReviewChatStore().selected = undefined
     if (studioSidebar.state.kind === 'off') return
     selection.value = current.value
     studioSidebar.stop()

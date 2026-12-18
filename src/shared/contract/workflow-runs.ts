@@ -1,4 +1,7 @@
 import * as v from 'valibot'
+import { basisPair } from '../workflow/evidence-basis'
+import { isFullHash } from '../git/history'
+import { repeatSchema, backgroundStatus } from '../workflow/repeat-check'
 import { event, none, request } from './define'
 import { name } from './values'
 import { effectPlanSchema, secretName, usageSchema } from '../workflows/effects'
@@ -70,9 +73,15 @@ export type RunControl = v.InferOutput<typeof control>
 export type RunStart = v.InferOutput<typeof start>
 export type MonitoredRun = v.InferOutput<typeof item>
 export const workflowRuns = {
+  basis: request('workflow-runs.basis', {
+    in: v.object({ runId: key, head: v.pipe(v.string(), v.check(isFullHash)) }),
+    out: v.nullable(basisPair),
+    reads: true
+  }),
+  repeat: request('workflow-runs.repeat', { in: repeatSchema, out: status }),
   list: request('workflow-runs.list', {
     in: none,
-    out: v.union([v.object({ items: v.array(item) }), issue]),
+    out: v.union([v.object({ items: v.array(item), background: v.optional(v.array(backgroundStatus)) }), issue]),
     reads: true
   }),
   preview: request('workflow-runs.preview', {

@@ -81,7 +81,8 @@ const moveTicket = ref(defaults.moveTicket)
 const link = ref(defaults.link)
 const linkField = computed(() => showsLinkField(ticket, useWorkflowStateStore().features))
 const directLink = computed(() => blocksDirect(ticket, worktreeChoice.value, link.value))
-const preparing = ref(false)
+const pending = ref(false)
+const preparing = computed(() => pending.value || securing.value)
 const requirement = props.preset?.agent
 const rows = props.preset ? 9 : 4
 const locked = computed(() => !!agent.value?.locked || directPending.value || preparing.value)
@@ -94,6 +95,7 @@ const {
   provisionTarget,
   chat,
   targetStatus,
+  securing,
   startBlocked,
   directPending,
   directFailed,
@@ -119,6 +121,7 @@ const {
     settleLink: () => linkSearch.value?.settle()
   },
   {
+    beginAssignment: (path) => useWorkflowStateStore().beginAssignment(path),
     launchDirect,
     remember: (target) => void providers.remember(target),
     showAgent: (session, ticket) => useNewSessionStore().showAgent(session, ticket),
@@ -206,7 +209,7 @@ function openProviderSettings() {
         :info="worktreeInfo"
         :request="requestedWorktree()"
         v-model:base="worktreeBase"
-        v-model:pending="preparing"
+        v-model:pending="pending"
         @use="chooseWorktree"
         @back="worktreeChoice = NO_WORKTREE"
       />

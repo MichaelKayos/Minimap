@@ -48,6 +48,13 @@ describe.each([
     read['/repo'] = { on: false }
     expect(appData.read(APP_FILES.autopilot)).toEqual({ '/repo': { on: true } })
   })
+
+  it('behält nach einem abgewiesenen Update die letzte Fassung', () => {
+    const data = make()
+    data.setKey(APP_FILES.reviewNotes, 'demo', 1)
+    data.update(APP_FILES.reviewNotes, () => undefined)
+    expect(data.read(APP_FILES.reviewNotes)).toEqual({ demo: 1 })
+  })
 })
 
 describe('App-Daten, die scheitern (Fake)', () => {

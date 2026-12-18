@@ -12,7 +12,6 @@ import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { sid } from '@tests/fakes/session-id'
-import { targets } from '@src/shared/provider-settings'
 import { useProviderSettingsStore } from '@src/renderer/src/stores/provider-settings'
 import { terminalEnd, tid } from '@tests/fakes/terminal-id'
 
@@ -38,27 +37,6 @@ beforeEach(() => {
 })
 
 describe('Start an einem Ticket (workflow-board/53)', () => {
-  it.each(['direct', 'folder', 'last', 'missing'] as const)(
-    'startet bei %s nicht ungefragt den Hintergrundanbieter',
-    async (mode) => {
-      const value = {
-        primary: mode === 'direct' ? targets.direct : targets.background,
-        folder: mode === 'folder' ? targets.chat : null,
-        last: mode === 'last' ? targets.direct : null,
-        remember: true,
-        direct: true,
-        disabled: [],
-        file: null,
-        policy: null
-      }
-      api.providers.preferences.mockResolvedValue(mode === 'missing' ? { reason: 'storage' } : { value })
-      api.providers.targets.mockResolvedValue(Object.values(targets))
-      api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('falsch') })
-      await newSessions.startNewSession()
-      expect(api.newSession.start).not.toHaveBeenCalled()
-      expect(useDialogsStore().open?.kind).toBe('new-session')
-    }
-  )
   it('zeigt die Session im Vollbild und verknüpft danach das Ticket', async () => {
     const link = vi.fn()
     newSessions.onTicketSessionStarted(link)

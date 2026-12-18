@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { WorktreeForm, WorktreeRequest } from '../../../../shared/new-session'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useNativeStartStore } from '../../stores/native-start'
 import { useMessages } from '../../composables/use-i18n'
 import { setupOriginLine } from '../../sessions/setup-origins'
@@ -56,14 +57,28 @@ async function create(requestId: number) {
   const names = props.info?.names
   const request = props.request
   if (!names || request?.kind !== 'new') return
-  const { branch, path: folder } = names
+  const expected = { branch: names.branch, path: names.path }
   const { short, base, ticket, feature } = request
   const providerId = props.provider
+  if (ticket && !(await useWorkflowStateStore().beginAssignment(ticket))) {
+    error.value = messages.value.workflow.board.assignmentFailed
+    return
+  }
+  if (!alive || stopped.value) return
   const result = await store.provision({
     providerId,
     requestId,
-    worktree: { kind: 'new', short, base, ticket, feature, expected: { branch, path: folder } }
+    worktree: { kind: 'new', short, base, ticket, feature, expected }
   })
+  acceptProvision(result, providerId, expected)
+}
+
+/** Nur der angeforderte Ordner darf bei der Vorbereitung oder beim Start weitergelten. */
+function acceptProvision(
+  result: Awaited<ReturnType<typeof store.provision>>,
+  providerId: string,
+  { branch, path: folder }: { branch: string; path: string }
+) {
   const returned = result.ok ? result.path : result.worktree
   if (returned !== undefined && returned !== folder) {
     incomplete.value = folder

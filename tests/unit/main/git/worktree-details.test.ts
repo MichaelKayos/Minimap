@@ -59,6 +59,7 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     const result = await worktreeDetails('/repo', WORKTREE, sourcesOf(cli), memoryOf())
     expect(result).toEqual({
       ok: true,
+      head: HEAD,
       ahead: 2,
       commits: log!.expected,
       files: diff!.expected,
@@ -103,6 +104,7 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     const result = await worktreeDetails('/repo', WORKTREE, sourcesOf(cli), memoryOf())
     expect(result).toEqual({
       ok: true,
+      head: HEAD,
       ahead: null,
       commits: null,
       files: null,

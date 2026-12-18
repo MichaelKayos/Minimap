@@ -29,6 +29,7 @@ const COLLECT_MS = 120
 const HOLD_MS = 1_000
 
 type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
+type SnapshotListener = (environmentPath: AbsolutePath, contents: Page, snapshot: WorkflowSnapshot) => void
 
 /**
  * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (architecture/94).
@@ -40,7 +41,7 @@ type ChangeListener = (environmentPath: AbsolutePath, contents: Page) => void
  */
 interface SharedWatch {
   /** Wer jeden neuen Stand eines Fensters erfährt (always-on-agents/04: der Wächter des Autopiloten). */
-  readonly snapshotListeners: Set<ChangeListener>
+  readonly snapshotListeners: Set<SnapshotListener>
   repoConfigListener: ChangeListener | undefined
   templateWatch: { localFolder: string; listener: ChangeListener } | undefined
   readonly localTemplateWatches: Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>
@@ -114,7 +115,7 @@ class WorkflowOfWindow implements Disposable {
       publish(this.contents, workflow.snapshot, { ...snapshot, revision })
       const environmentPath = this.shown?.environmentPath
       if (environmentPath)
-        for (const listener of this.shared.snapshotListeners) listener(environmentPath, this.contents)
+        for (const listener of this.shared.snapshotListeners) listener(environmentPath, this.contents, snapshot)
     },
     collectMs: COLLECT_MS,
     holdMs: HOLD_MS,
@@ -128,10 +129,11 @@ class WorkflowOfWindow implements Disposable {
   private readonly shared: SharedWatch
   private readonly readWorkflow: ReadWorkflow
   private readonly worktreesOf: BoardWorktreesOf
+  private readonly reviewSince: BoardWatchParts['reviewSince']
   private readonly disposed: () => void
   constructor(
     contents: Page,
-    { files, watcher, log, readWorkflow, worktreesOf }: BoardWatchParts,
+    { files, watcher, log, readWorkflow, worktreesOf, reviewSince }: BoardWatchParts,
     shared: SharedWatch,
     disposed: () => void
   ) {
@@ -140,6 +142,7 @@ class WorkflowOfWindow implements Disposable {
     this.fileWatcher = watcher
     this.log = log
     this.shared = shared
+    this.reviewSince = reviewSince
     this.readWorkflow = readWorkflow
     this.worktreesOf = worktreesOf ?? (() => [])
     this.disposed = disposed
@@ -291,7 +294,7 @@ class WorkflowOfWindow implements Disposable {
     if (!this.shown) return { root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] }
     const { environmentPath, root } = this.shown
     try {
-      return await readBoard(
+      const snapshot = await readBoard(
         this.readWorkflow,
         this.files,
         environmentPath,
@@ -299,6 +302,12 @@ class WorkflowOfWindow implements Disposable {
         this.worktreesOf(environmentPath),
         this.log
       )
+      if (!this.reviewSince) return snapshot
+      const reviewSince = await this.reviewSince(environmentPath, snapshot).catch((error) => {
+        this.log.error('Wartezeiten der Prüfliste lesen', error)
+        return undefined
+      })
+      return reviewSince ? { ...snapshot, reviewSince } : snapshot
     } catch (error) {
       this.log.error(`Workflow lesen in ${environmentPath}`, error)
       return { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
@@ -319,6 +328,9 @@ class WorkflowOfWindow implements Disposable {
 
 /** Was die Wächter brauchen und woher sie lesen (`createBoardWatch`). */
 interface BoardWatchParts {
+  reviewSince?:
+    | ((root: AbsolutePath, snapshot: WorkflowSnapshot) => Promise<Record<string, number> | undefined>)
+    | undefined
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`). */
   watcher: FileWatcher
@@ -364,7 +376,7 @@ export function createBoardWatch(parts: BoardWatchParts) {
       watchers.find(scopeOf(contents))?.schedule()
     },
     /** Meldet jeden neuen Stand, den ein Fenster bekommt, mit Umgebung und Fenster; mehrere Zuhörer zugleich. */
-    onSnapshot(listener: ChangeListener): Disposable {
+    onSnapshot(listener: SnapshotListener): Disposable {
       shared.snapshotListeners.add(listener)
       return { dispose: () => void shared.snapshotListeners.delete(listener) }
     },

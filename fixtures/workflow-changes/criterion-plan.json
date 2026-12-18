@@ -1,0 +1,25 @@
+{
+  "kind": "criterionPlan",
+  "cases": [
+    {
+      "note": "ändert die Prüftiefe ohne Beleg",
+      "path": ".scratch/a/issues/01-a.md",
+      "text": "# 01: A\n- [ ] Test\n  - Prüfung: standard · OK · manual\n",
+      "change": {
+        "kind": "criterionPlan",
+        "label": "Test",
+        "index": 0,
+        "plan": {
+          "kind": "review",
+          "expectation": "OK",
+          "reference": {
+            "kind": "studio"
+          }
+        }
+      },
+      "expected": {
+        "text": "# 01: A\n- [ ] Test\n  - Prüfung: review · OK · studio\n"
+      }
+    }
+  ]
+}

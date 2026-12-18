@@ -83,6 +83,7 @@ export const settings = {
       },
       grilling: { name: 'Grilling', description: 'Plan oder Idee mit /grilling hart hinterfragen.' },
       umsetzen: { name: 'Umsetzen', description: 'Ticket test-first mit /tdd umsetzen, danach in Nachprüfen.' },
+      nacharbeit: { name: 'Nacharbeit', description: 'Letzte Rückgabe umsetzen und Belege erneuern.' },
       review: { name: 'Review', description: 'Umgesetztes Ticket mit /code-review prüfen.' },
       'bug-diagnose': { name: 'Bug-Diagnose', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.' },
       recherche: { name: 'Recherche', description: 'Frage mit /research an Primärquellen klären.' },

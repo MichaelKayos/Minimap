@@ -41,9 +41,10 @@ function setup(
   owners?: CheckoutOwners
 ) {
   let account: unknown = auth
-  const cli = { version: '2.1.346', help }
+  const cli = { version: '2.1.346', help, sealed: false }
   const print = vi.fn<Print>(async (args, options, stdout) => {
-    if (probe(args, stdout, cli.version, cli.help)) return { exitCode: 0, stderr: '' }
+    if (probe(args, stdout, cli.version, cli.help + (cli.sealed ? ' --no-session-persistence' : '')))
+      return { exitCode: 0, stderr: '' }
     if (!args.includes('auth')) return turn(args, options, stdout)
     stdout(JSON.stringify(account))
     return exit
@@ -85,6 +86,82 @@ function setup(
     }
   }
 }
+function reviewSetup(turn: Print) {
+  const { provider, cli } = setup(turn)
+  const signal = new AbortController().signal
+  const allowed = vi.fn(() => true)
+  cli.sealed = true
+  const run = () =>
+    provider.review!({ sessionId: request.sessionId, model: 'sonnet', prompt: 'Prüfen', allowed, signal })
+  return { run, allowed, cli }
+}
+it('schließt beim Prüfstart Werkzeuge, Hooks, Wiederaufnahme und das Projektverzeichnis aus', async () => {
+  const { run } = reviewSetup(async (args, options, stdout) => {
+    expect(options.cwd).toContain('minimap-review-')
+    expect(args[args.indexOf('--tools') + 1]).toBe('')
+    expect(args).toContain('--no-session-persistence')
+    expect(args).not.toContain('--resume')
+    expect(args[args.indexOf('--mcp-config') + 1]).toBe('{"mcpServers":{}}')
+    expect(args[args.indexOf('--settings') + 1]).toContain('"disableAllHooks":true')
+    expect(await options.beforeInput?.(1, Promise.resolve())).toBe(true)
+    stdout(line(init) + line(result))
+    return exit
+  })
+  expect(await run()).toEqual({ value: 'Antwort' })
+})
+it.each(['Read', 'Write', 'Edit', 'Bash', 'Agent', 'mcp__test'])(
+  'verwirft unerwartete tatsächliche Rechte für %s',
+  async (name) => {
+    const { run } = reviewSetup(async (_args, options, stdout) => {
+      await options.beforeInput?.(1, Promise.resolve())
+      stdout(line({ ...init, tools: [name] }) + line(result))
+      expect(options.signal.aborted).toBe(true)
+      return exit
+    })
+    expect(await run()).toEqual({ reason: 'invalid-result' })
+  }
+)
+it('verweigert die Review ohne nachgewiesene Abschaltung der Speicherung oder ohne Werkzeugoption', async () => {
+  const turn = vi.fn<Print>()
+  const { run, cli } = reviewSetup(turn)
+  cli.sealed = false
+  expect(await run()).toEqual({ reason: 'incompatible' })
+  cli.sealed = true
+  cli.help = help.replace('--tools ', '')
+  expect(await run()).toEqual({ reason: 'incompatible' })
+  cli.version = '2.0.999'
+  cli.help = help
+  expect(await run()).toEqual({ reason: 'incompatible' })
+  expect(turn).not.toHaveBeenCalled()
+})
+it.each(['2.1.346', '2.1.400', '2.2.0'])(
+  'erlaubt die Review mit Version %s und passenden Optionen',
+  async (version) => {
+    const { run, cli } = reviewSetup(async (_args, options, stdout) => {
+      await options.beforeInput?.(1, Promise.resolve())
+      stdout(line(init) + line(result))
+      return exit
+    })
+    cli.version = version
+    expect(await run()).toEqual({ value: 'Antwort' })
+  }
+)
+it('verweigert die Eingabe, wenn die Freigabe nach dem Prozessstart erlischt', async () => {
+  const { run, allowed } = reviewSetup(async (_args, options) => {
+    allowed.mockReturnValue(false)
+    expect(await options.beforeInput?.(1, Promise.resolve())).toBe(false)
+    return exit
+  })
+  expect(await run()).toEqual({ reason: 'permission-required' })
+})
+it('verwirft nachträgliche Werkzeugfreigaben auch nach leerer Werkzeugliste', async () => {
+  const { run } = reviewSetup(async (_args, options, stdout) => {
+    await options.beforeInput?.(1, Promise.resolve())
+    stdout(line(init) + line({ type: 'control_request', request: { tool_name: 'Write' } }) + line(result))
+    return exit
+  })
+  expect(await run()).toEqual({ reason: 'invalid-result' })
+})
 it.each(['approval', 'read-only'] as const)(
   'bindet nur einen schreibenden Prozess an die Arbeitskopie (%s)',
   async (profile) => {
@@ -359,4 +436,11 @@ it('nutzt die Endantwort ohne Teiltexte und unterscheidet Fehler von ungewissem 
   expect(finish({ is_error: true })).toMatchObject({ kind: 'failed', reusable: true })
   expect(finish({ permission_denials: [{}] })).toMatchObject({ kind: 'failed', reusable: false })
   expect(finish({ subtype: 'unexpected' })).toEqual({ kind: 'connection-lost' })
+})
+
+it('liefert bei abgebrochener CLI einen geschlossenen Fehlergrund', async () => {
+  const { run } = reviewSetup(async () => {
+    throw new Error('IO')
+  })
+  await expect(run()).resolves.toEqual({ reason: 'unavailable' })
 })

@@ -76,6 +76,7 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       },
       grilling: { name: 'Grilling', description: 'Challenge a plan or idea hard with /grilling.' },
       umsetzen: { name: 'Implement', description: 'Implement a ticket test-first with /tdd, then move it to review.' },
+      nacharbeit: { name: 'Rework', description: 'Address the latest return and update the evidence.' },
       review: { name: 'Review', description: 'Check an implemented ticket with /code-review.' },
       'bug-diagnose': {
         name: 'Bug diagnosis',

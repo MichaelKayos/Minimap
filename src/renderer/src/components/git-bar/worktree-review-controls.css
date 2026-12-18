@@ -1,0 +1,27 @@
+.review :where(.navigation, .modes, .files) > button,
+.review button:where(.note-line) {
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-s);
+  font: inherit;
+  cursor: pointer;
+  padding: 5px 8px;
+}
+.review :where(.navigation, .modes, .files) > button:disabled,
+.review button:where(.note-line):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.review :where(.navigation, .modes, .files) > button:hover:enabled,
+.review button:where(.note-line):hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+.review :where(.navigation, .modes, .files) > button[aria-pressed='true'],
+.review button:where(.note-line)[aria-pressed='true'],
+.review :where(.navigation, .modes, .files) > button[aria-current='true'],
+.review button:where(.note-line)[aria-current='true'] {
+  background: var(--accent-bg);
+  color: var(--text);
+}

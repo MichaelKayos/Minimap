@@ -56,7 +56,7 @@ import { routeClipboard } from './clipboard'
 import { disposeAll } from '../../lifecycle'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
-import { routeGit } from './git'
+import { routeGit, type WorktreeRouteParts } from './git'
 import { routeGitBarAreas } from './git-bar-routes'
 import { routeInbox } from './inbox'
 import { routeInboxExchange } from './inbox-exchange'
@@ -89,7 +89,7 @@ import { routeStudioNotes } from './studio-notes'
 import { routeStudioHandoffs } from './studio-handoffs'
 import { routeStudioCheck } from './studio-check'
 import { routeTerminal } from './terminal'
-import { routeWorkflow } from './workflow'
+import { routeWorkflow, type WorkflowParts } from './workflow'
 import { routeWorkflowRuns, type RunActors } from './workflow-runs'
 import { routeWorkflows } from './workflows'
 
@@ -118,34 +118,19 @@ export interface RouteDependencies {
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
   /** Die Worktrees der Umgebungen (worktree-management/08). */
-  worktrees: Pick<
-    Worktrees,
-    | 'show'
-    | 'rootsOf'
-    | 'reserveShellFolder'
-    | 'reserveWorktreeShell'
-    | 'create'
-    | 'form'
-    | 'agentWorktreeOf'
-    | 'locationFolderOf'
-    | 'details'
-    | 'announceNextLook'
-    | 'commitContent'
-    | 'diff'
-    | 'fileIn'
-    | 'fileForPreview'
-    | 'cleanUpPreview'
-    | 'cleanUp'
-    | 'removeWorktree'
-    | 'deleteKeptBranch'
-    | 'discardIncomplete'
-    | 'noteUsed'
-    | 'removeEntriesPreview'
-    | 'removeEntries'
-    | 'markPrepared'
-    | 'isPrepared'
-  > &
-    Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
+  worktrees: WorktreeRouteParts['worktrees'] &
+    Pick<
+      Worktrees,
+      | 'reserveShellFolder'
+      | 'reserveWorktreeShell'
+      | 'create'
+      | 'form'
+      | 'locationFolderOf'
+      | 'noteUsed'
+      | 'ticketWorktree'
+      | 'viewsOf'
+    > &
+    Pick<WorktreePreparation, 'expectsSetup'>
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
   setupApprovals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
   files: EnvironmentFiles
@@ -153,6 +138,7 @@ export interface RouteDependencies {
   watcher: FileWatcher
   /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (architecture/94). */
   board: Board
+  automaticReview?: WorkflowParts['automaticReview']
   inbox: InboxReadModel
   inboxBackground?: InboxBackground
   inboxCoordinator?: InboxCoordinator | undefined
@@ -250,6 +236,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
   const jobs = scheduledChecks(parts)
   const lease: Terminals['withBackgroundLease'] = (id, work) => terminals.withBackgroundLease(id, work)
   const assistants = { provider: parts.assistantProvider, registry, files, dialog: system.dialog, scopeOf, lease }
+  const runRoutes = routeWorkflowRuns(router, parts)
   return disposeAll(
     [
       routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
@@ -294,6 +281,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         log
       }),
       routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts, {
+        appData,
         worktrees: parts.worktrees,
         platform: pathPlatformFor(platform.id),
         shell: system.shell,
@@ -350,9 +338,18 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         parts.inboxAccess,
         parts.inboxBackground
       ),
-      routeWorkflowRuns(router, parts),
+      runRoutes,
       routeWorkflows(router, files, registry),
       routeWorkflow(router, {
+        returnSources: {
+          git: gitCli,
+          trees: parts.worktrees,
+          sessions: (root) => list.environmentSessions(root),
+          inbox: parts.inbox
+        },
+        reviewBusy: runRoutes.reviewBusy,
+        automaticReview: parts.automaticReview,
+        inboxCoordinator: parts.inboxCoordinator,
         files,
         board: parts.board,
         images: parts.images,

@@ -7,7 +7,7 @@
  * (Zählregel, Entscheidung 3). Klick oder Enter öffnet das Board; das offene Feature
  * trägt `aria-current`.
  */
-import { computed, useTemplateRef } from 'vue'
+import { computed, reactive, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { featureRows } from '../../frame/sidebar-lists'
@@ -16,6 +16,9 @@ import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { visibleFeatures } from '../../workflow/feature-list'
+import { useDrawerStore } from '../../stores/drawer'
+import AppIcon from '../ui/AppIcon.vue'
+import SidebarReviewList from './SidebarReviewList.vue'
 import SidebarPlaceList from './SidebarPlaceList.vue'
 
 const t = useMessages()
@@ -25,6 +28,40 @@ const boardSessions = useWorkflowSessionsStore()
 const view = useViewStore()
 const actions = useSidebarActions()
 const list = useTemplateRef('list')
+const queue = useTemplateRef('queue')
+const drawer = useDrawerStore()
+const expanded = reactive(new Set<string>())
+const reviewing = computed(() => (view.view.kind === 'review' ? view.view.path : undefined))
+const waiting = computed(() => {
+  const groups = new Map<string, typeof board.reviewTickets>()
+  for (const ticket of board.reviewTickets) {
+    const group = groups.get(ticket.feature)
+    if (group) group.push(ticket)
+    else groups.set(ticket.feature, [ticket])
+  }
+  return groups
+})
+function toggle(feature: string) {
+  if (expanded.has(feature)) expanded.delete(feature)
+  else expanded.add(feature)
+}
+function visit(path: string) {
+  drawer.close()
+  if (reviewing.value !== path) navigation.openReview(path)
+}
+function open(key: string) {
+  if (board.reviewTickets.some((ticket) => ticket.path === key)) visit(key)
+  else actions.openFeature(key)
+}
+function expandKey(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const key = (event.target as HTMLElement).dataset['key']
+  if (!key || !waiting.value.has(key)) return
+  if (event.key === 'ArrowRight') expanded.add(key)
+  else if (event.key === 'ArrowLeft') expanded.delete(key)
+  else return
+  event.preventDefault()
+}
 
 /** Tickets je Feature, einmal gezählt. */
 const ticketCounts = computed(() => {
@@ -45,15 +82,61 @@ const rows = computed(() =>
   )
 )
 
-defineExpose({ focusList: () => list.value?.focusList() })
+const entries = computed(() =>
+  rows.value.flatMap((row) => {
+    const tickets = expanded.has(row.key) ? waiting.value.get(row.key) : undefined
+    if (!tickets) return [row]
+    return [
+      row,
+      ...tickets.map((ticket) => ({ key: ticket.path, title: '#' + ticket.number + ' ' + ticket.title, depth: 1 }))
+    ]
+  })
+)
+defineExpose({ focusList: () => (queue.value ?? list.value)?.focusList() })
 </script>
 
 <template>
+  <SidebarReviewList v-if="reviewing" ref="queue" :path="reviewing" @open="visit" />
   <SidebarPlaceList
+    v-else
     ref="list"
-    :rows="rows"
+    :rows="entries"
+    @keydown="expandKey"
     :label="t.sidebar.lists.features"
     :empty="t.sidebar.lists.noFeatures"
-    @open="actions.openFeature"
-  />
+    @open="open"
+  >
+    <template #prefix="{ row }">
+      <button
+        v-if="waiting.has(row.key)"
+        type="button"
+        class="expand-reviews"
+        tabindex="-1"
+        :aria-expanded="expanded.has(row.key)"
+        :aria-label="t.workflow.reviewList.expand(row.title, waiting.get(row.key)?.length ?? 0)"
+        :title="t.workflow.reviewList.expand(row.title, waiting.get(row.key)?.length ?? 0)"
+        @click.stop="toggle(row.key)"
+      >
+        <AppIcon :name="expanded.has(row.key) ? 'down' : 'right'" />
+      </button>
+    </template>
+  </SidebarPlaceList>
 </template>
+<style scoped>
+.expand-reviews {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.expand-reviews:hover {
+  background: var(--selected);
+}
+</style>

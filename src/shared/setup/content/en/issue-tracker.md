@@ -82,6 +82,25 @@ The board adds these to a ticket's frontmatter. Leave them as they are, and keep
 
 Because of that precedence, the board does not move a ticket that is `needs-triage` or `needs-info` to another column: a triage (or setting the status by hand) moves it by changing the status. New tickets start as `needs-triage` without `stage`.
 
+### Check plan per criterion
+
+When grilling or drafting tickets, propose a check and expected outcome for each criterion. Agree on depth with me based on risk. Use standard for the planned check, review to add independent review and critical to require human confirmation as well. Add one line directly below the criterion in the form `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. The reference is manual, studio or workflow:ID@Version. Never include a command. A plan grants no permission and counts as no evidence. Keep the two leading spaces. Compare the content for documentation, test interactions for interfaces and verify recovery for migrations. Adjust the depth at the user’s request.
+
+```md
+- [ ] Dialog opens
+  - Prüfung: standard · Focus is in the first field · studio
+```
+
+### Evidence for acceptance criteria
+
+Under each ticked criterion, add one or more lines in the form `  - Beleg: <art> · <text> · <commit>`. Keep the two leading spaces and the keywords exactly as shown in every language. Use `test`, `befehl` (command), `screenshot`, `commit` or `manuell` (manual). Give the command and its result briefly. Keep long logs out of the ticket. Include the full or abbreviated hash of the commit you checked. Only `manuell` may omit the last separator and hash. Screenshots follow the image rules below. Each line records a report from the implementing session and carries no independent confirmation.
+
+```md
+- [x] Dialog opens
+  - Beleg: test · npm test passed · 123abcd
+  - Beleg: screenshot · ![Dialog](assets/03-dialog-1.png) · 123abcd
+```
+
 ### Images: `issues/assets/`
 
 Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5). Never reuse a number that already has images in `assets/`.
@@ -111,7 +130,7 @@ Minimap writes this file at the end of "Set Up Project …". While it exists, th
 
 ## Closing implementation tickets
 
-Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.
+Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session gives a verdict. Only the user closes the ticket. Update the ticket file in the same commit as the work, or in a follow-up commit.
 
 When implementing:
 
@@ -120,13 +139,12 @@ When implementing:
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified under `## Comments`. Ticking a criterion does not hide them.
 
-When reviewing (a ticket in the review column):
+When reviewing a ticket, verify the commit and each ticked criterion against its evidence yourself. Leave the ticket in review. Do not edit the code, ticket, checkboxes, status or `stage`. Return one line for `## Comments` with today's date (YYYY-MM-DD) and a reason. Keep the verdict words as shown.
 
-- Check the commit for the ticket and verify every ticked criterion yourself instead of trusting the tick.
-- Everything holds: set `**Status:** resolved`.
-- Otherwise untick the criteria that do not hold, note under `## Comments` what is missing, and send the ticket back to build by setting `stage` to the build column's ID.
+- `- <Datum>, Review: abnehmen — <Begründung>`
+- `- <Datum>, Review: zurückgeben — <Begründung>`
 
-Without a review column in the board's configuration, the implementing session closes the ticket itself: all criteria ticked, set `**Status:** resolved`.
+An independent review is read-only. The user can copy the line into `## Comments` without granting write access. The last valid line wins. Only the user decides whether to accept or send back the work. On boards without a review column, leave the ticket open for that decision.
 
 `resolved` is the only "finished" status; do not use `done`. Wayfinding tickets (`research`, `prototype`, `grilling`) still resolve themselves, see "Wayfinding operations".
 

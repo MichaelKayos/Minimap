@@ -35,6 +35,12 @@ export interface GitFiles extends GitFacts {
  * Hauptordner, den Git nennt, vergleichbar sind.
  */
 export interface WorktreeFiles extends Pick<GitFacts, 'kind'> {
+  /** Liest die vollständige neue Datei im Worktree, ohne Verweisen nach außen zu folgen. */
+  readReviewFile?(
+    root: string,
+    relative: string,
+    maxBytes: number
+  ): Promise<{ text: string } | { reason: 'unreadable' | 'binary' | 'too-large' }>
   /** Der Pfad ohne Verknüpfungen; nichts, wenn es ihn nicht gibt. */
   realPath(path: string): Promise<string | undefined>
   /** Die Identität desselben Ordners bleibt über Umbenennungen seiner Dateien erhalten. */

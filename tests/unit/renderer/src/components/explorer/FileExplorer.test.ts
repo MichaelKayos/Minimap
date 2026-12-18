@@ -1,3 +1,4 @@
+import { useDeletingStore } from '@src/renderer/src/stores/deleting'
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -82,6 +83,17 @@ describe('FileExplorer: Baum', () => {
     await flushPromises()
     expect(mounted.wrapper.text()).not.toContain('Ordner werden gelesen')
     expect(tree(mounted.wrapper).attributes('aria-busy')).toBe('false')
+  })
+
+  it('meldet den Baum bis zum Abschluss der Papierkorboperation als beschäftigt', async () => {
+    const { wrapper } = await mountTree()
+    const deleting = useDeletingStore()
+    deleting.inProgress = ['f00.md']
+    await nextTick()
+    expect(tree(wrapper).attributes('aria-busy')).toBe('true')
+    deleting.inProgress = []
+    await nextTick()
+    expect(tree(wrapper).attributes('aria-busy')).toBe('false')
   })
 
   it('klappt einen Ordner mit Klick auf und liest ihn, nach dem Zuklappen liest es ihn nicht mehr', async () => {

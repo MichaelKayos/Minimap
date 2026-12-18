@@ -20,6 +20,7 @@ import { startsProgram } from '../../shared/explorer/explorer-open'
 import { containsPath, isRelativeInside } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import { findWorktree, type CleanUpSources } from './worktree-cleanup'
+import type { ReviewSnapshot } from './review-diff'
 import type { WorktreeMemory } from './worktree-memory'
 
 type WorktreeDetailsResult = ({ ok: true } & WorktreeDetails) | { ok: false; reason: WorktreeDetailsReason }
@@ -94,20 +95,31 @@ export async function worktreeDetails(
   environmentPath: string,
   path: string | null,
   sources: CleanUpSources,
-  memory: Pick<WorktreeMemory, 'recall'>
+  memory: Pick<WorktreeMemory, 'recall'>,
+  remember?: (path: string, snapshot: ReviewSnapshot) => void
 ): Promise<WorktreeDetailsResult> {
   const { cli } = sources
   if (path === null) return mainFolderDetails(environmentPath, cli)
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { entry } = found
-  const [uncommitted, range] = await Promise.all([
+  const comparison = rangeOf(environmentPath, found, memory)
+  const [uncommitted, range, id] = await Promise.all([
     uncommittedIn(entry.path, sources),
-    readRange(environmentPath, rangeOf(environmentPath, found, memory), cli)
+    readRange(environmentPath, comparison, cli),
+    remember ? sources.files.directoryId(entry.path) : undefined
   ])
+  remember?.(entry.path, {
+    base: comparison?.base ?? null,
+    branch: entry.branch ?? entry.head,
+    files: range.files,
+    uncommitted,
+    id
+  })
   return {
     ok: true,
     ...range,
+    head: entry.head,
     uncommitted
   }
 }

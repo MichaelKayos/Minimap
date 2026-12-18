@@ -11,6 +11,7 @@ const services = (more: Partial<HeadingActionServices> = {}): HeadingActionServi
   addPrototype: vi.fn(),
   canAddWorkspace: true,
   newSessionTitle: 'Neue Session … (Strg+Umschalt+N)',
+  reviewing: false,
   ...more
 })
 
@@ -30,6 +31,10 @@ describe('Kopfzeile der Seitenleiste: Aktionen je Bereich (app-rahmen/66)', () =
     ['settings', []]
   ] as const)('„%s“ zeigt %j in dieser Reihenfolge', (area, expected) => {
     expect(keys(area)).toEqual(expected)
+  })
+
+  it('Features: in der Prüfansicht kein Plus', () => {
+    expect(headingActions('features', services({ reviewing: true }))).toEqual([])
   })
 
   it('Workspace: das Plus öffnet den Dialog, gesperrt, solange kein Workspace angelegt werden kann', () => {

@@ -42,7 +42,7 @@ const drag = computed(() => sidebarDrag.bind(props.row.menu && { sessionId: prop
       }}</span>
       <span v-if="row.inWorkspace">{{ t.environment.view.inLayout }}</span>
       <SubagentList :subagents="row.session.subagents" compact />
-      <TicketLink v-if="row.menu" :session-id="row.menu.id" />
+      <TicketLink v-if="row.menu" :session-id="row.menu.id" :status="row.menu.status" />
     </div>
     <div class="compact-facts secondary">
       <span v-if="row.context" class="narrow-context truncate">

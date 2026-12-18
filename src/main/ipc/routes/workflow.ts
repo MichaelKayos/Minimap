@@ -15,6 +15,10 @@ import type { RootProblem } from '../../../shared/workflow/model'
 import { mergeTemplates, type TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
   saveWorkflowConfig,
+  extraDecisions,
+  createReviewNotes,
+  decideTicket,
+  createSerially,
   storedWorkflowEntry,
   workflowDefaults,
   readTicketImage,
@@ -45,7 +49,12 @@ import {
   publishTemplates,
   workflowConfigOf,
   workflowState,
-  copyOfTicket
+  copyOfTicket,
+  changedSinceReturn,
+  readReturns,
+  returnSources,
+  reviewBinding,
+  type ReviewParts
 } from '../../workflow'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
 import { adoptsConfigPrompts, builtinTemplates } from '../../../shared/workflow/builtin-templates'
@@ -54,9 +63,19 @@ import type { Disposable } from '../../ports/disposable'
 import type { ImageResources } from '../../page/image-resources'
 import type { ScopeOf } from '../../page/window-scope'
 import { environmentPathIn } from './window'
+import type { IndependentState, IndependentSwitch } from '../../../shared/workflow/independent-review'
+import { quickRoutes } from './quick-accept'
+import { reviewAssetRoutes } from './review-assets'
+import type { Page } from '../../ports/page'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
-export interface WorkflowParts {
+export interface WorkflowParts extends ReviewParts {
+  automaticReview?:
+    | {
+        set(root: AbsolutePath, on: boolean): IndependentSwitch
+        read(root: AbsolutePath, path: string): Promise<IndependentState>
+      }
+    | undefined
   files: EnvironmentFiles
   images: ImageResources
   /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (architecture/94). */
@@ -129,7 +148,93 @@ async function rootProblem(
 export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
   const { files, appData, registry } = parts
   const environmentPathOf = environmentPathIn(registry)
+  const notes = createReviewNotes(appData)
+  const serial = createSerially()
+  async function notesRoot(sender: Page) {
+    if (!parts.inboxCoordinator) return environmentPathOf(sender)
+    return (await reviewBinding(sender, registry, parts.inboxCoordinator))?.root
+  }
+  const extras = extraDecisions(appData)
+  const history = parts.board?.state?.reviewHistory
   return router.area(workflow, {
+    reviewHistory: (_, sender) => history?.read(environmentPathOf(sender)) ?? null,
+    setReviewHistory: (enabled, sender) => history?.set(environmentPathOf(sender), enabled) ?? null,
+    ...quickRoutes(parts, notes, serial, notesRoot, boardWriteOf),
+    ...reviewAssetRoutes(parts, environmentPathOf, boardWriteOf),
+    extraChoices: (scope, sender) => extras.read(environmentPathOf(sender), scope),
+    chooseExtra: (input, sender) => {
+      const root = environmentPathOf(sender)
+      const saved = extras.choose(root, input, input.choice)
+      if (saved && input.choice.decision === 'object') history?.record(root, input.ticket, 'objection')
+      return saved
+    },
+    recheckFiles: async ({ path, id, head }, sender) => {
+      const root = await notesRoot(sender)
+      if (!root) return null
+      const environment = environmentPathOf(sender)
+      const history = await serial(JSON.stringify([root, path]), () => readReturns(parts, root, environment, path))
+      const last = 'entries' in history ? history.entries.at(-1) : undefined
+      return last?.id === id ? changedSinceReturn(parts.returnSources, environment, last, head) : null
+    },
+    returnHistory: async (path, sender) => {
+      const root = await notesRoot(sender)
+      if (!root) return { reason: 'unavailable' as const }
+      const environment = environmentPathOf(sender)
+      return serial(JSON.stringify([root, path]), () => readReturns(parts, root, environment, path))
+    },
+    decide: async (input, sender) => {
+      const board = await boardWriteOf(parts, environmentPathOf(sender))
+      const root = await notesRoot(sender)
+      if (input.action.kind === 'accept' && (await parts.reviewBusy?.(board.environmentPath, input.path)))
+        return { write: { kind: 'refused', reason: 'gone' }, handedOff: false } as const
+      const result = await serial(JSON.stringify([root, input.path]), () =>
+        decideTicket(board, root, notes, input, returnSources(parts, sender, root, board.environmentPath))
+      )
+      if (result.write.kind === 'saved' && input.action.kind === 'return')
+        history?.record(board.environmentPath, input.path, 'objection')
+      parts.board.watch.refreshWorkflow(sender)
+      return result
+    },
+    independentReview: (path, sender) =>
+      parts.automaticReview?.read(environmentPathOf(sender), path) ?? {
+        enabled: false,
+        state: 'unavailable' as const,
+        head: null,
+        report: null
+      },
+    setIndependentReview: (on, sender) =>
+      parts.automaticReview?.set(environmentPathOf(sender), on) ?? { reason: 'unsaved' as const },
+    reviewNotes: async (path, sender) => {
+      const root = await notesRoot(sender)
+      return root ? notes.read(root, path) : { reason: 'unavailable' as const }
+    },
+    changeReviewNotes: async ({ path, change }, sender) => {
+      const root = await notesRoot(sender)
+      if (!root) return { reason: 'unavailable' as const }
+      const environment = environmentPathOf(sender)
+      const result = await serial(JSON.stringify([root, path]), async () => notes.change(root, path, change, 'human'))
+      const objection =
+        (change.kind === 'create' && change.note.kind === 'objection') ||
+        (change.kind === 'publish' && change.as === 'objection')
+      if (objection && !('reason' in result)) history?.record(environment, path, 'objection')
+      return result
+    },
+    reviewDesign: (path, sender) => parts.board.state.assignments?.design(environmentPathOf(sender), path) ?? null,
+    assignment: async (path, sender) => {
+      const root = environmentPathOf(sender)
+      const state = parts.board.state
+      return (
+        state.assignments?.view(state, root, await workflowConfigOf(parts, root), path) ?? {
+          original: null,
+          current: null
+        }
+      )
+    },
+    beginAssignment: async ({ path, hash }, sender) => {
+      const root = environmentPathOf(sender)
+      const state = parts.board.state
+      return state.assignments?.begin(state, root, await workflowConfigOf(parts, root), path, hash) ?? false
+    },
     show: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       if (environment)
@@ -237,6 +342,8 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     update: async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await updateTicket(await boardWriteOf(parts, environmentPath), path, hash, change)
+      if (change.kind === 'reopen' && result.kind === 'saved' && result.ticket.hash !== hash)
+        history?.record(environmentPath, path, 'reopened')
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
