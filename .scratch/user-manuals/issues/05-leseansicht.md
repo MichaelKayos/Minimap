@@ -28,3 +28,4 @@ Die bestehende Markdown-Vorschau unter `src/renderer/src/preview/` maskiert HTML
 ## Comments
 
 - 41821e6c2, gebaut in Welle 4, Prüfung am Ende.
+- 18.12.2026 · Lokale Medien, interne Links und die Schutzregeln der Vorschau sind geprüft. 44d0a2e38 hält den Artikelanfang beim Folgen eines Links trotz aktiver Suche sichtbar. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

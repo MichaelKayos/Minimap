@@ -28,3 +28,4 @@ Vorbild sind die Fragezeichen im Clickdummy. Die Zuordnung erfolgt in den jeweil
 ## Comments
 
 - d657e2892, gebaut in Welle 7, Prüfung am Ende.
+- 18.12.2026 · Die Offline-Journey prüft die Rückkehr zum gefilterten Board mit Tastaturfokus. Sie bestand nach fdea83558 im zweiten Linux-Teillauf. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

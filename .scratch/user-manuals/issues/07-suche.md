@@ -29,3 +29,4 @@ Die Trefferliste folgt dem abgenommenen Beispiel `#suche`. Suchtext und Fundstel
 ## Comments
 
 - fc7e3c1b5, gebaut in Welle 5, Prüfung am Ende.
+- 18.12.2026 · Die gezielten Tests decken unter anderem eingeklappte Gruppen, Formatgrenzen, Ersatzsprache und das Leeren der Suche ab. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

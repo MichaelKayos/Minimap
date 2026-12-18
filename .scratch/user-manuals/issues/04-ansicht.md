@@ -29,3 +29,4 @@ Vorbild sind `Reader.vue` im Clickdummy und die feste Position der Einstellungen
 ## Comments
 
 - c48343282, gebaut in Welle 3, Prüfung am Ende.
+- 18.12.2026 · Die angepassten Tests in 03a1e2a73 prüfen Hilfe-Symbol und feste Position des Handbuchs im Ribbon. Die Übersicht wurde in Electron bei 1280, 1030 und 700 Pixeln geprüft. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

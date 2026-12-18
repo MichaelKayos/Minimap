@@ -29,3 +29,4 @@ Ausgangspunkt sind die Markdown-Dateien in `prototype/handbuch/articles/`. Die p
 ## Comments
 
 - d462bce55, gebaut in Welle 2, Prüfung am Ende.
+- 18.12.2026 · Sechs Artikel in elf Sprachfassungen. Der Übergabeartikel ist bewusst nur auf Englisch verfügbar. Die Abbildungen zeigen das deutsche Beispielprojekt. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

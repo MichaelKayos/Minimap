@@ -29,3 +29,4 @@ Anknüpfungspunkte sind `frame/view-history.ts`, `stores/view-history.ts`, `comp
 ## Comments
 
 - f2cf34c47, gebaut in Welle 4, Prüfung am Ende.
+- 18.12.2026 · aa3a52250 und bb82510be schützen Verlauf und verdeckte Felder. fdea83558 gibt den Fokus erst zurück, wenn Vue das Board wieder zeigt. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

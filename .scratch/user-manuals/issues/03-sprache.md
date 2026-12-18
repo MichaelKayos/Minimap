@@ -28,3 +28,4 @@ Navigation, Suche, interne Links und Hilfe greifen über dieselbe ID auf den Kat
 ## Comments
 
 - 5a0ab4eee, gebaut in Welle 2, Prüfung am Ende.
+- 18.12.2026 · Der Katalog wurde für beide Sprachen, die Ersatzfassung und die Reihenfolge geprüft. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).

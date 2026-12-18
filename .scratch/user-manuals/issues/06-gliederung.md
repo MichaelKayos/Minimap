@@ -28,3 +28,4 @@ Die vorhandenen Bausteine `preview/document-outline.ts` und `components/preview/
 ## Comments
 
 - 81f0fca53, gebaut in Welle 5, Prüfung am Ende.
+- 18.12.2026 · Im echten Fenster wurden die Sprünge über die Gliederung und ihre kompakte Darstellung geprüft. [PR-Prüfungen auf 03a1e2a73](https://github.com/MichaelKayos/Minimap/actions/runs/50227744405) bestanden. Für die Prüfspalte fehlt ein erfolgreicher lokaler Lauf von `npm run check`. [Fehlerausgabe des lokalen Laufs](01-manifest.md#gemeinsames-prüfprotokoll-für-01-bis-10).
