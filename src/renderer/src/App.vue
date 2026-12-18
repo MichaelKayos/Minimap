@@ -54,6 +54,8 @@ const environments = useEnvironmentStore()
 const environment = computed(() => environments.environment)
 const t = useMessages()
 const view = computed(() => appView(environment.value))
+const activeEnvironment = computed(() => (view.value === 'environment' ? (environment.value ?? undefined) : undefined))
+const windowKind = computed(() => (view.value === 'environment' ? 'environment' : 'start'))
 const startManual = computed(() => view.value === 'start' && manual.visible)
 // Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
 const startup = useStartupStore()
@@ -98,12 +100,12 @@ const { rows, retry } = useWindowStart()
   <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
   <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
   <div class="app-frame" :data-claude="startup.claude?.state">
-    <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
+    <TitleBar :environment="activeEnvironment" />
     <GitRequirement v-if="view !== 'loading'" :key="environment?.path ?? 'start'" :project="!!environment" />
     <!-- `lined`: die eine Linie unter der Titelzeile, in jeder Ansicht über die ganze Breite (app-rahmen/67). -->
     <div v-show="!startManual" class="app-view lined" :class="{ fixed: view === 'environment' }">
       <StartupChecklist v-if="view === 'loading'" :label="t.environment.app.opening" :rows="rows" :retry="retry" />
-      <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
+      <EnvironmentView v-else-if="activeEnvironment" :environment="activeEnvironment" />
       <StartPage v-else :initial-steps="rows" />
     </div>
     <div v-if="startManual" class="app-view lined fixed">
@@ -122,7 +124,7 @@ const { rows, retry } = useWindowStart()
   <!-- Die Übersicht in jedem Fenster; auf der Startseite nur mit den Kürzeln, die dort gelten (hotkeys-anzeigen/03). -->
   <KeyOverviewDialog
     v-if="dialogs.open?.kind === 'key-overview'"
-    :window-kind="view === 'environment' ? 'environment' : 'start'"
+    :window-kind="windowKind"
     @close="dialogs.close('key-overview')"
   />
   <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />

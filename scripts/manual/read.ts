@@ -61,6 +61,11 @@ function titleOf(tokens: Token[], source: string) {
   return title || fail(source, 'Erste H1 fehlt oder ist leer')
 }
 
+function localLink(token: Token) {
+  const href = token.attrGet('href')
+  return token.type === 'link_open' && href && !/^(?:https?:|mailto:|#)/i.test(href) ? href : undefined
+}
+
 function readPage(root: string, source: string, ids: Map<string, string>): ManualFile {
   const markdown = readFileSync(source, 'utf8')
   const tokens = parser.parse(markdown, {})
@@ -72,8 +77,8 @@ function readPage(root: string, source: string, ids: Map<string, string>): Manua
       if (!/\.(gif|jpe?g|png|webp)$/i.test(address)) fail(source + ' → ' + address, 'Unbekanntes Bildformat')
       images.set(address, referencedPath(root, source, address))
     }
-    const href = String(token.attrGet('href') ?? '')
-    if (token.type === 'link_open' && href && !/^(?:https?:|mailto:|#)/i.test(href)) {
+    const href = localLink(token)
+    if (href) {
       const path = referencedPath(root, source, href)
       links.set(href, ids.get(path) ?? fail(source + ' → ' + href, 'Ziel fehlt im Manifest'))
     }
