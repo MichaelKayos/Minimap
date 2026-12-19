@@ -6,9 +6,9 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
 
-[Plan](../spec.md) K13 · [MCP-Vertrag](../../agent-inbox/specs/inbox-v2-vertrag.md#mcp--vorgeschlagener-vertrag)
+[Plan](../spec.md) V11 · [MCP-Vertrag](../../agent-inbox/specs/inbox-v2-vertrag.md#mcp--vorgeschlagener-vertrag)
 
 ## Abnahmekriterien
 

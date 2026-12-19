@@ -6,9 +6,9 @@
 
 **Blocked by:** 02, 03, 04
 
-**Status:** ready-for-agent
+**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
 
-[Plan](../spec.md) K7, K10, K11
+[Plan](../spec.md) V5, E4, V8, V9
 
 ## Abnahmekriterien
 

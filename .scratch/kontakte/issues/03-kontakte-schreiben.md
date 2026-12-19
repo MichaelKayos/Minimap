@@ -6,9 +6,9 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
 
-[Plan](../spec.md) K3, K10, K14 · Vorbild: `src/main/agent-inbox/profile-writer.ts`
+[Plan](../spec.md) V2, E4, V8, V12 · Vorbild: `src/main/agent-inbox/profile-writer.ts`
 
 ## Abnahmekriterien
 

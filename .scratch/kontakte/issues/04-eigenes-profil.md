@@ -4,9 +4,9 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
 
-[Plan](../spec.md) K9 · `src/shared/settings.ts`
+[Plan](../spec.md) V7 · `src/shared/settings.ts`
 
 ## Abnahmekriterien
 
