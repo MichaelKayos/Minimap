@@ -1,0 +1,14 @@
+{
+  "name": "read_scratch_file",
+  "description": "Reads one Markdown file under .scratch/ of the environment and returns its text.",
+  "rights": ["read:.scratch"],
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": { "type": "string", "description": "Path relative to the environment, e.g. .scratch/area/issues/01-x.md" }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  },
+  "action": { "kind": "read-text", "path": "{path}" }
+}

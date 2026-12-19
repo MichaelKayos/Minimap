@@ -1,0 +1,6 @@
+alle drei (--safe-mode, --setting-sources "", --restricted)    → mcp_servers [], mcp tools -
+ohne --safe-mode                                               → mcp_servers [{"name":"spike","status":"connected","source":"dynamic"}], mcp tools mcp__spike__read_scratch_file
+ohne --restricted                                              → mcp_servers [], mcp tools -
+nur --setting-sources ""                                       → mcp_servers [{"name":"spike","status":"connected","source":"dynamic"}], mcp tools mcp__spike__read_scratch_file
+nur --restricted                                               → mcp_servers [{"name":"spike","status":"connected","source":"dynamic"}], mcp tools mcp__spike__read_scratch_file
+nur --safe-mode                                                → mcp_servers [], mcp tools -

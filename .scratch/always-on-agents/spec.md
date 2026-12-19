@@ -1,7 +1,7 @@
 ---
 title: "Always on Agents"
 description: "Let an agent loop automatically implement your ready tickets."
-epic: "agentic-development"
+epic: "agent-harness"
 sessions: ["16324a46-af2a-4c46-b983-c3e915c37a7f"]
 ---
 
@@ -55,7 +55,7 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 - **Bugs** (Q25): zwei neue Einstiege für Vorlagen: `auto-ticket` (Typ `task`) mit der eingebauten Vorlage „Automatisch umsetzen“ und `auto-bug-ticket` (Typ `bug`) mit „Bug automatisch beheben“, die den Bug zuerst nachstellt und einen roten Test schreibt.
 - **Vorlage im Dialog** (Q26): je Einstieg eine Auswahl, vorgewählt die Standardvorlage nach den heutigen Regeln. Bearbeitet werden Vorlagen weiter unter „Workflow konfigurieren › Vorlagen“.
 - **Ein Wächter je Ordner** (Q27): auch wenn der Ordner in mehreren Fenstern offen ist; er lebt, solange eines davon offen ist.
-- **Keine Zeitgrenze** (Q28): weder je Lauf noch je Tag; die Gleichzeitigkeit ist die einzige Bremse. Keine Kostengrenzen.
+- **Keine Zeitgrenze** (Q28): weder je Lauf noch je Tag; die Gleichzeitigkeit ist die einzige Bremse. Keine Kostengrenzen. **Wieder offen** seit 2026-12-18 für unbeaufsichtigte Läufe (Entscheidung des Product Owners): Welche Grenzen gelten und was beim Erreichen passiert, klärt [`laufgrenzen/01`](../laufgrenzen/issues/01-grenzen-je-ebene.md).
 - **Begriffe** (Q29): im Glossar **Autopilot**, **Wächter**, **Orchestrator**, **Auslöserspalte**, **Hängengeblieben**; die Einstiege `auto-ticket` und `auto-bug-ticket` in `docs/agents/issue-tracker.md`.
 - **Schnitt** (Q30): zuerst ein Clickdummy für Knopf und Dialog, dann die Umsetzungstickets; Tray-Betrieb als späteres Ticket.
 
@@ -151,7 +151,7 @@ Für `dreaming-and-agentic-improvement` und den Dialog (always-on-agents/07, Q21
 - **Beanspruchen statt doppelt starten:** Ein abgeholtes Ticket ist sichtbar beansprucht, ein zweiter Wächter oder Neustart startet es nicht noch einmal. Im Konzept per Lease mit Ablauf; in Minimap über den Worktree des Tickets (Q12, Q24).
 - **Gleichzeitigkeit:** Ab Werk eine Umsetzung zur Zeit, einstellbar (Q8).
 - **Fragen statt raten:** Braucht der Orchestrator eine Entscheidung, hält er an und fragt (Konzept: `ask_owner`, Entscheidungskarte). In Minimap ist das der Status *braucht dich* der Session und, später, die `agent-inbox`.
-- **Grenzen nur für Fehlstarts:** nach 3 gescheiterten Starts hält der Wächter an (Q14). Zeit- und Tagesgrenzen des Konzepts (10 Minuten, 12 Läufe je Tag) sind weggelassen (Q28).
+- **Grenzen nur für Fehlstarts:** nach 3 gescheiterten Starts hält der Wächter an (Q14). Zeit- und Tagesgrenzen des Konzepts (10 Minuten, 12 Läufe je Tag) sind weggelassen (Q28, seit 2026-12-18 wieder offen, siehe `laufgrenzen/01`).
 - **Pause:** Ausschalten stoppt neue Abholungen, laufende Arbeit bleibt (Q20).
 - **Wiederaufnahme nach Neustart:** beanspruchte, aber verwaiste Tickets werden erkannt, nicht stillschweigend neu gestartet (Q13).
 - **Lernspur getrennt:** Abgeschlossene Läufe liefern Material für Dreaming; Dreaming löst sich nicht selbst aus.
@@ -170,7 +170,7 @@ Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht ver
 - **Abdeckung:** Die Entscheidungen oben decken G16, G24 und US06 weitgehend: nur `task` und `bug`, Anspruch über die Zielspalte, begrenzte Gleichzeitigkeit, kein neuer Versuch, kein Merge.
 - **Menschliche Kapazität begrenzen** (G16, widerspricht Q8): Nach Q8 gibt eine Session auf *braucht dich* ihren Platz frei. Die Recherche schlägt vor, auch den Menschen als Engpass zu zählen: Der Wächter holt nichts mehr, wenn eine einstellbare Zahl Tickets in der Prüfspalte wartet oder Sessions auf *braucht dich* stehen. Sonst wächst der Stapel ungeprüfter Arbeit. Erst nach Erfahrung mit Q8 entscheiden.
 - **Schutzschalter** (Risiko 11.3, erweitert Q14): Q14 hält nach 3 gescheiterten Starts an. Offen ist, ob auch mehrere Läufe mit rotem Check (Q7) in Folge den Wächter anhalten sollen.
-- **Budgets** (G27): Q28 schließt Kostengrenzen aus, `kosten` ebenso. Die Recherche sieht sie höchstens als Opt-in, und erst wenn `kosten` verlässlich misst.
+- **Budgets** (G27): Q28 schloss Kostengrenzen aus (seit 2026-12-18 wieder offen), `kosten` ebenso. Die Recherche sieht sie höchstens als Opt-in, und erst wenn `kosten` verlässlich misst.
 
 ## Tickets
 

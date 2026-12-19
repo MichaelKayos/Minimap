@@ -97,6 +97,10 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
         name: 'Fix bug automatically',
         description:
           'Reproduce a bug in its worktree with a failing test, fix it, run the checks, then move it to the review column.'
+      },
+      knapp: {
+        name: 'Concise',
+        description: 'Only describes the environment, the ticket and the check, with no steps to follow.'
       }
     },
     picker: {
