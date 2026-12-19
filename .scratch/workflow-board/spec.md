@@ -43,6 +43,10 @@ Entscheidungen aus dem Grilling zu [48: Features in Epics gruppieren](issues/48-
 20. **Zeile „brauchen dich“ oben.** Braucht mindestens ein sichtbares Feature dich, steht im Kopf des Feature Backlogs unter der Zeile mit Ordner und Zahlen eine ruhige Zeile: „5 Features brauchen dich: Gamepad (Zuschauer und Steuerung), Ideen, Kamera (Darstellung), …“, nach Dringlichkeit, das Epic in Klammern, Features ohne Epic ohne Klammer. Status-Wort mit Punkt in Bernstein, die Namen als Text, keine Sprungziele. Sie gleicht aus, dass die Epic-Karten in fester Reihenfolge stehen (Entscheidung 6) und lose Features darunter: Was dich braucht, ist immer auf dem ersten Bildschirm genannt. Ohne „braucht dich“ und bei der Suche entfällt sie; im geöffneten Epic zeigt der Kopf seine eigenen Chips.
 21. **Dialog „Features zuordnen“ bei vielen Features.** Oben ein Suchfeld mit Fokus („n Features durchsuchen“; Titel, Ordner, Name des Epics), darunter eine Liste mit fester Höhe, die scrollt, und unten „n ausgewählt“. Eine Zeile je Feature: Kästchen, Titel, Ordner. Zuerst die Gruppe „Ohne Epic“, offen; danach je anderes Epic (auch nicht eingetragene) eine zugeklappte Gruppe „In <Epic> (n) · wechseln von dort“. Eine Suche klappt passende Gruppen auf; Gewähltes bleibt sichtbar, auch wenn es nicht zur Suche passt. Pfeil nach unten springt vom Suchfeld in die Liste. Gibt es keine Features ohne Epic, sind die Gruppen offen.
 
+## Priorität (Grilling 2026-12-19)
+
+Epics und Features ordnet der Nutzer per Ziehen; die Reihenfolge steht in `workflow.json` (`epics[].features`, `looseFeatures`) und gilt im Feature Backlog und für den Autopilot. Ändert Entscheidung 6 und 11 von Ticket 48 („kein Ziehen“, Sortierung nach Dringlichkeit). Dazu das Wort „Autopilot“ an markierten Features. Plan in [always-on-agents/specs/rechneruebergreifend.md](../always-on-agents/specs/rechneruebergreifend.md) (Q87, Q93, Q104, Q105), Tickets 59–62.
+
 ## Hinweise aus der Produktrecherche (nicht entschieden)
 
 Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.

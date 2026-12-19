@@ -214,6 +214,26 @@ Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das wede
 _Avoid_: verwaist, kaputt
 _English_: Stuck
 
+**Priorität** (Feature Backlog):
+Die Reihenfolge der Epics und der Features darin, die der Nutzer im Feature Backlog per Ziehen oder Tastatur festlegt; Features ohne Epic haben eine eigene Liste nach allen Epics. Sie gilt im Feature Backlog und für den *Autopilot*. Gespeichert in der Workflow-Konfiguration (`epics[].features`, `looseFeatures`). Plan in `.scratch/always-on-agents/specs/rechneruebergreifend.md`.
+_Avoid_: Rang, Ranking, Dringlichkeit (das ist die Sortierung nach „braucht dich“)
+_English_: Priority
+
+**Prüfbremse**:
+Die Grenze, ab der der *Autopilot* nichts Neues holt: so viele seiner Tickets stehen in der Prüfspalte, ohne dass ihr Branch gemergt ist. Lokal je Rechner, ab Werk 5. In der Oberfläche „wartet auf Prüfung (n)“.
+_Avoid_: Limit, Drossel
+_English_: Review brake
+
+**Auf anderem Rechner**:
+Ein Ticket, dessen Branch des *Autopilots* auf dem Remote liegt, ohne Worktree auf diesem Rechner und nicht gemergt: Ein anderer Rechner hat es beansprucht. Nur lesend; nie *hängengeblieben*. Siehe ADR 0029.
+_Avoid_: fremd, remote (allein)
+_English_: On another machine
+
+**Frage offen**:
+Ergebnis eines Laufs des *Autopilots* ohne Fenster: Der *Orchestrator* hat eine Frage als `**Frage:**` ins Ticket geschrieben, gepusht und geendet, statt zu warten.
+_Avoid_: blockiert (das ist ein offener Blocker)
+_English_: Question open
+
 **Akteur** (Produktstudio):
 Ein Beteiligter mit eigener Identität, der in einem betrachteten System eine **Rolle** einnimmt. Das kann ein Mensch, ein KI-Teammitglied, ein anderes System oder eine Maschine sein.
 _English_: Actor
