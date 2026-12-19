@@ -27,6 +27,9 @@ export const APP_FILES = {
   nativeSessions: 'native-sessions.json',
   nativeAutomations: 'native-automations.json',
   automaticSessions: 'automatic-sessions.json',
+  /** Die Sessions je Umgebung und Epic, die „Neue Session in diesem Epic“ startete (kosten/13). */
+  epicSessions: 'epic-sessions.json',
+  prices: 'prices.json',
   layouts: 'layouts.json',
   workspaceLibrary: 'workspace-library.json',
   worktrees: 'worktrees.json',
@@ -75,6 +78,8 @@ export type AppFile =
   | `inbox-access-${string}.json`
   | `inbox-setup-${string}.json`
   | `inbox-history-${string}.json`
+  /** Das Kostenbuch einer Umgebung (kosten/05): eine Datei je Umgebung, damit ein großer Ordner nicht alle anderen neu schreibt. */
+  | `cost-book-${string}.json`
   | ExtensionFile
 /** Einstellungen und Daten einer Erweiterung, in ihrem eigenen Ordner (erweiterungen/09, Q18). */
 type ExtensionFile = `extension-data/${string}/settings.json` | `extension-data/${string}/data.json`

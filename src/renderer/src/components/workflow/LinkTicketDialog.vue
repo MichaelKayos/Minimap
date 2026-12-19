@@ -14,7 +14,7 @@ import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { statusLabel, statusTitle } from '../../workflow/ticket-words'
 import { anyLinkable, firstLinkable, linkGroups, sessionOwners } from '../../workflow/link-ticket'
 import { featureTitle } from '../../workflow/ticket-view'
-import type { SessionLink } from '../../sessions/dialog-preset'
+import type { BoardLink } from '../../sessions/dialog-preset'
 import WorkflowDialog from './WorkflowDialog.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -51,7 +51,7 @@ async function linkWith(write: () => Promise<boolean>): Promise<void> {
   }
 }
 
-const relink = (target?: SessionLink): Promise<void> => linkWith(() => writes.relinkSession(props.sessionId, target))
+const relink = (target?: BoardLink): Promise<void> => linkWith(() => writes.relinkSession(props.sessionId, target))
 const link = (path: string): Promise<void> => relink({ path })
 const linkFeature = (id: string): Promise<void> => relink({ feature: id })
 

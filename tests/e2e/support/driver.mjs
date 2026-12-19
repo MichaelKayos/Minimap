@@ -286,9 +286,10 @@ export const host = {
   tray: trayDriver(main),
 
   /**
-   * Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `chooseFile`, `fatal`).
-   * `message` löst mit der Nummer des Knopfs auf, `chooseFolder` mit einem Pfad
-   * oder `null`. Liefert `resolveWith`, `rejectWith`, `implement`, `calls` und `restore`.
+   * Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `chooseFile`, `chooseSaveFile`,
+   * `fatal`). `message` löst mit der Nummer des Knopfs auf, `chooseFolder`, `chooseFile` und
+   * `chooseSaveFile` mit einem Pfad oder `null`; `writeChosenFile` bleibt echt und schreibt an den
+   * Pfad (kosten/06). Liefert `resolveWith`, `rejectWith`, `implement`, `calls` und `restore`.
    */
   mockDialog: (method) => mockMain('dialog', method),
 

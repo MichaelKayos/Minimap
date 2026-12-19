@@ -4,13 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Environment } from '@src/shared/environment'
 import { defaultConfig } from '@src/shared/workflow/config'
-import { feature, snapshot } from '@tests/unit/builders'
+import { feature, snapshot, ticket } from '@tests/unit/builders'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { contract } from '@src/shared/contract'
+import { scopeData } from '@tests/fakes/cost-scopes'
+import { createFakeApi } from '@tests/unit/fake-api'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
 vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
@@ -174,5 +177,85 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
     const forward = vi.spyOn(history, 'forward')
     window.dispatchEvent(new MouseEvent('mouseup', { button: 4 }))
     expect(forward).toHaveBeenCalledOnce()
+  })
+})
+
+async function costsView() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
+  const api = createFakeApi({
+    sessions: { list: () => Promise.resolve({ revision: 1, sessions: [] }) },
+    newSession: { choices: () => Promise.resolve({ folder: '' }) }
+  })
+  api.answer(contract.costs.watch, () => undefined)
+  api.answer(contract.costs.snapshot, () => scopeData())
+  const { wrapper } = mountWithApp(EnvironmentView, { props: { environment }, api, pinia, stubs, attach: true })
+  mounted = wrapper
+  // Das Board kennt Feature und Ticket der Kostenseiten; Zurück und Vor prüfen sie dort.
+  useWorkflowStateStore().snapshot = snapshot({
+    features: [feature({ id: 'kosten', path: '.scratch/kosten', epic: 'analytics' })],
+    tickets: [ticket({ path: 'kosten/07.md', feature: 'kosten' })]
+  })
+  await settle()
+  return { api, wrapper, mainView: useViewStore(), history: useViewHistoryStore() }
+}
+
+/** Die Kostenseite lädt erst beim Öffnen (`defineAsyncComponent`); ihr Code braucht mehr als einen Takt. */
+async function shown(check: () => boolean): Promise<void> {
+  await vi.waitFor(async () => {
+    await settle()
+    if (!check()) throw new Error('noch nicht da')
+  })
+}
+
+function altLeft(): void {
+  // happy-dom meldet `AltGraph` schon bei Alt allein; ein echter Chromium nicht.
+  const alt = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, cancelable: true })
+  alt.getModifierState = () => false
+  window.dispatchEvent(alt)
+}
+
+const heading = () => document.querySelector('.costs-page h1')
+
+describe('EnvironmentView: Kostenseiten im Verlauf (kosten/07)', () => {
+  it('Kosten → Feature → Ticket; Alt+← und der Zurück-Link führen dorthin, woher man kam', async () => {
+    const { mainView, history } = await costsView()
+    await mainView.navigate({ type: 'costs' })
+    await shown(() => heading()?.textContent?.trim() === 'Kosten')
+    // Der Code der Seite lädt erst jetzt; ist die Überschrift da, setzt `MainPages` den Fokus.
+    expect(document.activeElement).toBe(heading())
+    await mainView.navigate({ type: 'costs', scope: { kind: 'feature', id: 'kosten' } })
+    await shown(() => heading()?.textContent?.trim() === 'Kosten und Analytics')
+    await mainView.navigate({ type: 'costs', scope: { kind: 'ticket', id: 'kosten/07.md' } })
+    await shown(() => heading()?.textContent?.trim() === '#07 Seiten')
+    expect(document.querySelector('.costs-page .back-link')?.textContent?.trim()).toBe('Kosten und Analytics')
+
+    altLeft()
+    await shown(() => heading()?.textContent?.trim() === 'Kosten und Analytics')
+    expect(mainView.view).toEqual({ kind: 'costs', scope: { kind: 'feature', id: 'kosten' } })
+    expect(document.activeElement).toBe(heading())
+    expect(document.querySelector('.costs-page .back-link')?.textContent?.trim()).toBe('Kosten')
+
+    document.querySelector<HTMLButtonElement>('.costs-page .back-link')?.click()
+    await shown(() => heading()?.textContent?.trim() === 'Kosten')
+    expect(mainView.view).toEqual({ kind: 'costs' })
+    expect(history.hasForward).toBe(true)
+  })
+
+  it('Zurück überspringt die Seite einer Session, die es im Stoff nicht mehr gibt', async () => {
+    const { api, mainView } = await costsView()
+    await mainView.navigate({ type: 'costs' })
+    await mainView.navigate({ type: 'costs', scope: { kind: 'session', id: 'a' } })
+    await mainView.navigate({ type: 'costs', scope: { kind: 'session', id: 'e' } })
+    await shown(() => heading()?.textContent?.trim() === 'Nebenarbeit')
+    const without = scopeData()
+    without.revision = 9
+    without.sessions = without.sessions.filter(({ sessionId }) => sessionId !== 'a')
+    api.emit('costs.changed', without)
+    await settle()
+    altLeft()
+    await shown(() => heading()?.textContent?.trim() === 'Kosten')
+    expect(mainView.view).toEqual({ kind: 'costs' })
   })
 })

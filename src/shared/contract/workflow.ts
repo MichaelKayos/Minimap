@@ -381,6 +381,15 @@ export const workflow = {
     out: featureEditResult
   }),
   /**
+   * Verknüpft eine Session mit einem Epic (kosten/13): nur lokal, in
+   * `epic-sessions.json` des Benutzerdatenordners, nie im Repo. Schon
+   * verknüpft gilt als gespeichert.
+   */
+  linkEpicSession: request('workflow.link-epic-session', {
+    in: v.object({ epic: epicId, sessionId }),
+    out: v.object({ kind: v.picklist(['saved', 'failed']) })
+  }),
+  /**
    * Löst eine Session vom Feature selbst (sessions/55): entfernt ihre IDs
    * (heutige und frühere) aus `sessions:` der `spec.md`; ohne `hash`, wie das Verknüpfen.
    */

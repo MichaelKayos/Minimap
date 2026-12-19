@@ -24,6 +24,7 @@ import type { Language } from '../../src/shared/i18n'
 import { settingDefaults } from '../../src/shared/settings'
 import { targets } from '../../src/shared/provider-settings'
 import { models, efforts } from '../../src/shared/new-session'
+import { emptyCostData } from '../fakes/cost-data'
 
 /** Die Bereiche mit Einträgen je Name; `events` ist `events.on` (erweiterungen/14). */
 type Section = Exclude<keyof typeof contract, 'events'>
@@ -143,6 +144,13 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   fake.answer(contract.mcpProject.status, () => ({ reason: 'folder-not-open' }))
   // Die Antworten der Kern-Erweiterungen, je eine Datei unter `tests/web/plugins/` (erweiterungen/05).
   pluginDefaults(fake)
+  // Die Ansicht „Kosten“ (kosten/06): ein Ordner ohne Sessions; Speichern als CSV bricht ab.
+  fake.answer(contract.costs.snapshot, () => emptyCostData())
+  fake.answer(contract.costs.exportCsv, () => ({ kind: 'cancelled' }))
+  fake.answer(contract.costs.saveTeamSnapshot, () => ({ kind: 'saved', file: '.minimap/usage/rechner.json' }))
+  // „Preise konfigurieren“ (kosten/08): keine eigenen Preise; Übernehmen gelingt.
+  fake.answer(contract.costs.prices, () => emptyCostData().prices)
+  fake.answer(contract.costs.setPrices, () => ({ kind: 'saved' }))
   fake.answer(contract.preview.reviewNotes, () => ({ notes: [], invalid: 0 }))
   fake.answer(contract.preview.readMarkdownDraft, () => ({ draft: null }))
   fake.answer(contract.preview.writeMarkdownDraft, ({ draft }) => ({ revision: draft ? 'test' : null }))

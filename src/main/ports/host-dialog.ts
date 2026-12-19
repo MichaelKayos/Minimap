@@ -15,6 +15,9 @@ interface DialogMessage {
   cancelId?: number
 }
 
+/** Warum eine gewählte Datei nicht geschrieben wurde: `denied` ohne Rechte am Ort, `io` sonst. */
+export type SaveFileReason = 'denied' | 'io'
+
 /** Welche Dateien die Dateiwahl zeigt: ein Name für die Auswahl und die Endungen. */
 interface FileFilter {
   name: string
@@ -27,6 +30,19 @@ export interface DialogHost {
   /** Ein Ordner, auch ein neu angelegter. `null`: abgebrochen. */
   chooseFolder(page: WindowConnection | null): Promise<string | null>
   chooseExecutable?(page: WindowConnection): Promise<string | null>
+  /**
+   * Der Speichern-Dialog: ein Ort für eine neue Datei, `suggestedName` vorgeschlagen,
+   * `extension` (ohne Punkt) als Filter. `null`: abgebrochen.
+   */
+  chooseSaveFile(
+    page: WindowConnection | null,
+    options: { suggestedName: string; extension: string }
+  ): Promise<string | null>
+  /**
+   * Schreibt `text` (UTF-8) an den Ort, den `chooseSaveFile` eben lieferte, auch außerhalb der
+   * Umgebung; eine Datei dort wird ersetzt, wie der Dialog des Systems es bestätigt hat.
+   */
+  writeChosenFile(path: string, text: string): Promise<{ ok: true } | { ok: false; reason: SaveFileReason }>
   /**
    * Eine vorhandene Datei mit einer der Endungen (`extensions` ohne Punkt),
    * etwa eine `DESIGN.md` zum Importieren (design-systems/06). `null`: abgebrochen.

@@ -41,7 +41,7 @@ import { electronProcessMetrics } from '../adapters/electron/process-metrics'
 import { electronMenuHost } from '../adapters/electron/menus'
 import { electronShell } from '../adapters/electron/shell'
 import { electronWindowHost, windowOfPage } from '../adapters/electron/windows'
-import { claudeData } from '../adapters/claude-data'
+import { claudeData, usageTranscripts } from '../adapters/claude-data'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { gitCliOn } from '../adapters/git-cli/git-cli'
 import { nativeIndex } from '../adapters/git-cli/native-index'
@@ -76,7 +76,8 @@ import type { AppShell } from '../ports/app-shell'
 import type { AppTray } from '../ports/app-tray'
 import type { HostPlatform, PlatformId } from '../ports/host-platform'
 import { createWindows } from '../windows'
-import type { AppParts } from './compose'
+import type { AppParts } from './app-parts'
+import { costParts } from './cost-parts'
 import { envValue, readEnv } from '../../shared/env-catalog'
 import { SAFE_MODE_SWITCH } from '../../shared/extension-api/host-process'
 
@@ -101,6 +102,7 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
       accountQuotas: (configured: () => string | undefined) => accountQuotas(platform, configured)
     }),
     imageNetwork,
+    costs: (needs) => costParts({ usageTranscripts: usageTranscripts(() => platform.claudeDir()), platform }, needs),
     files: environmentFiles,
     browserHost: (log, consoleLine) =>
       electronBrowserHost({

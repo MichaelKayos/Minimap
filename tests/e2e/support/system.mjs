@@ -17,6 +17,9 @@ export const primaryModifier = isMac ? 'meta' : 'control'
 /** Die Tasten, die gewählte Einträge im Explorer löschen: Cmd+Rückschritt unter macOS, sonst Entf. */
 export const deleteKeys = isMac ? [Key.Meta, Key.Backspace] : [Key.Delete]
 
+/** Zurück im Verlauf der Ansichten (`history-back`, app-rahmen/30): Cmd+[ unter macOS, sonst Alt+←. */
+export const historyBackKeys = isMac ? [Key.Meta, '['] : [Key.Alt, Key.ArrowLeft]
+
 /**
  * Kopiert die Markierung im Terminal mit dem Fokus. Unter macOS kopiert Cmd+C über das Menü des Systems,
  * das echte Tasten im Test nicht erreichen; dort löst der Treiber dasselbe Kopieren aus. Sonst Strg+C.

@@ -1,0 +1,37 @@
+---
+stage: build
+---
+
+# 12: Kennzahlen je Session
+
+**What to build:** Neben Tokens und Kosten liest Minimap aus dem Transkript jeder Session, was sich zählen lässt: Werkzeugaufrufe, Subagenten, geänderte Dateien und Zeilen, Prompts, Verdichtungen, Skills und mehr. Die Zahlen stehen überall dort, wo Kosten stehen.
+
+**Type:** task
+
+**Blocked by:** 02
+
+**Status:** ready-for-agent
+
+## Abnahmekriterien
+
+- [ ] Je Session (Subagenten einzeln abrufbar und zur Session addiert) zählt der Leser aus 02 mit:
+  - Werkzeugaufrufe gesamt und je Werkzeug (`tool_use` in Assistenten-Zeilen, je `message.id` einmal), MCP-Werkzeuge erkennbar (`mcp__<server>__<werkzeug>`);
+  - fehlgeschlagene Werkzeugaufrufe (`tool_result` mit `is_error: true`), gesamt und je Werkzeug;
+  - Subagenten: Zahl und Zahl je Typ (`agentType` aus `agent-*.meta.json`);
+  - geänderte Dateien: die Pfade aus `file_path` von Edit, Write, MultiEdit und NotebookEdit, relativ zur Umgebung (Pfade außerhalb zählen nur als Zahl „außerhalb“);
+  - geänderte Zeilen: `totalLinesAdded` und `totalLinesRemoved` aus der letzten `cost-state` (enthält Subagenten); ohne `cost-state` leer, gekennzeichnet;
+  - Prompts (Zeilen `user` mit Text des Nutzers, ohne Werkzeug-Ergebnisse und ohne Meta-Zeilen), Turns und ihre Dauer (`system` mit `turn_duration`);
+  - Verdichtungen (`system` mit `compact_boundary`, je `trigger`), genutzte Skills (Aufrufe des Werkzeugs `Skill` je Name), Websuchen und Abrufe (`usage.server_tool_use`);
+  - Werkzeugzeit (`totalToolDuration`) und Modellzeit ohne Wiederholungen (`totalAPIDurationWithoutRetries`) aus `cost-state`;
+  - verknüpfte Pull Requests (`pr-link`) und ob die Session in einem Worktree lief (`worktree-state`).
+- [ ] Bei einer Abzweigung zählen kopierte Zeilen nicht (Regel aus 02). Unbekannte Werkzeuge, Felder und Zeilenarten schaden nicht.
+- [ ] Gelesen werden nur Namen, Zahlen und Pfade: keine Prompts, Befehle, Werkzeug-Eingaben außer `file_path` und keine Ergebnisse.
+- [ ] Die Summen für Ticket, Feature, Epic und Ordner (Regeln aus 04) zählen jede Session einmal; geänderte Dateien zählen über Sessions hinweg je Pfad einmal.
+- [ ] Unit-Tests mit Fixtures unter `fixtures/claude-data/`, kein echtes `~/.claude`.
+
+## Comments
+
+- 2026-12-19: Gebaut in Welle 2 (implement-feature), Commits `c2c261650`, `f9df446b8`, `9c3f85d95` auf `worktree-kosten-felder`. Abweichung: getippte Slash-Befehle (`/…`) zählen als Prompt, Ausgaben lokaler Befehle und `!`-Befehle nicht. Dateien außerhalb der Umgebung zählen je Session einmal, über Sessions hinweg addiert. Prüfung am Ende.
+
+- 2026-12-19: Vom Nutzer gewünscht: alles festhalten, was eine Session an auswertbaren Daten liefert (etwa Werkzeuge, Subagenten, geänderte Dateien, geänderte Zeilen). Entschieden: die Kennzahlen stehen überall, wo Kosten stehen (Übersicht, Epic, Feature, Ticket, Session, alle CSV). Die Pfade der geänderten Dateien bleiben lokal im Kostenbuch, damit ein Feature jede Datei einmal zählt; die Momentaufnahme fürs Team (09) bekommt nur Zahlen.
+- 2026-12-19: Quellen gesichtet an den Transkripten dieses Rechners (Claude Code 2.1.352): Zeilenarten `tools-used`, `system` (`turn_duration`, `compact_boundary`), `pr-link`, `worktree-state`, `file-history-snapshot`/`file-history-delta`; `cost-state` mit `totalLinesAdded`, `totalLinesRemoved`, `totalToolDuration`, `totalAPIDurationWithoutRetries`.

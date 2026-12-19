@@ -49,6 +49,8 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   const resolves: Resolves = (view) => host.value?.resolves(view) ?? false
   const hasBack = computed(() => !!host.value && canBack(history.value, resolves))
   const hasForward = computed(() => !!host.value && canForward(history.value, resolves))
+  /** Die Ansicht, die Zurück zeigen würde, etwa für den Namen eines Zurück-Links (kosten/06). */
+  const previous = computed(() => (host.value ? go(history.value, -1, resolves)?.view : undefined))
 
   function snapshot(): History {
     const now = history.value
@@ -133,5 +135,5 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     }
   }
 
-  return { hasBack, hasForward, jump, record, recordWorkspace, back, forward, attach }
+  return { hasBack, hasForward, previous, jump, record, recordWorkspace, back, forward, attach }
 })

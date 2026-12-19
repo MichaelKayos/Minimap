@@ -168,6 +168,61 @@ The board's columns, status mapping, base folder and session templates are store
 - `worktreeDefault`, `worktreeLocation` (worktree-management/05): whether new sessions start in a new worktree by default when neither ticket nor feature has one (default `false`), and where worktrees live, absolute or relative to the folder (empty: next to the folder under `<folder name>.worktrees`).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the known keys in this order, indented by two spaces, with a newline at the end. Keys it does not know, at the top level and inside `epics` entries, are kept after the known ones when it writes the file.
 
+### Sessions in an epic: `epic-sessions.json` in the user data folder
+
+A session started with "Neue Session in diesem Epic" (an epic card's menu) hangs on no ticket and no feature, and the Sessions tab shows no epics (workflow-board, decision 14). So that its cost counts in the epic, Minimap remembers it locally, in `epic-sessions.json` in its user data folder, next to `started-from.json` and `automatic-sessions.json`. Nothing of this goes into the repository: not into `.minimap/workflow.json`, not into a `spec.md`. Others see the link only through a usage snapshot (kosten/09).
+
+```json
+{
+  "version": 1,
+  "/home/me/projects/minimap": {
+    "kosten": ["8f0c2a7e-…", "1b9d4c33-…"]
+  }
+}
+```
+
+- `version`: the format of Minimap's user data files, currently `1`, set when Minimap writes the file. A file with a newer `version` stays untouched.
+- Every other key is the path of an environment (the folder opened in Minimap); its value maps an epic `id` (as in `epics` of `workflow.json` or `epic:` in a `spec.md`) to the session IDs, oldest first, at most 500 per epic (the oldest drop out).
+- Only "Neue Session in diesem Epic" writes here, as soon as the new session's ID is known, also after "Mit Optionen …". There is no other way to link a session with an epic for now.
+- Read with a schema: an invalid file, environment entry, epic ID, list or session ID counts as empty and is dropped; the rest stays. The file is written atomically, all environments in one file.
+- Deleting an epic leaves the file as it is. Readers only take epics that exist (an entry in `epics` or an `epic:` line of a feature); the sessions of a deleted epic count as "Ohne Ticket" again. Unknown session IDs do no harm.
+
+### Usage snapshot for the team: `.minimap/usage/<computer>.json`
+
+The page "Kosten" counts the sessions of this computer only. "Für das Team speichern" on that page writes the sums of this computer into the repository, one file per computer, so that others see the cost of the whole team per ticket and feature once the file is committed and pulled (kosten/09). Minimap writes it only on that click, never in the background, and does not commit it.
+
+- Path: `.minimap/usage/<computer>.json`, relative to the folder opened in Minimap. `<computer>` is the host name made into a safe file name: the part before the first `.`, accents removed, lowercase, every run of characters other than `a`–`z`, `0`–`9`, `-` and `_` turned into one `-`, no `-` or `_` at either end, at most 63 characters; a Windows device name (`con`, `nul`, `com1` …) gets `-machine` appended, and when nothing is left the name is `machine`. `Luis-MacBook.local` becomes `luis-macbook`. Saving again replaces the file of this computer.
+- Reading: the page reads every other `*.json` in that folder whenever it reads its state, and follows the folder while it is open. The file of this computer is skipped. A file that is not valid JSON, has another `version` or lacks `machine` is ignored as a whole; an invalid session is dropped alone. A session this computer knows itself always counts from its own data; a session in several snapshots counts once, from the one with the latest `writtenAt`.
+- The switch "Nur ich" / "Team" appears on all cost pages once there is a snapshot of another computer. "Team" adds the sessions of the other computers to the sums, the history per day, features, epics, tickets, top sessions and breakdowns; each session (by its ID) counts once.
+
+```json
+{
+  "version": 1,
+  "machine": "luis-macbook",
+  "writtenAt": "2026-12-19T10:00:00.000Z",
+  "sessions": [
+    {
+      "sessionId": "8f0c2a7e-…",
+      "startedAt": "2026-12-18T08:00:00.000Z",
+      "endedAt": "2026-12-18T09:12:00.000Z",
+      "own": [{ "model": "claude-opus-4-5-20251101", "effort": "high", "day": "2026-12-18", "tokens": { "input": 2000, "output": 2000, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 20000, "webSearch": 0, "webFetch": 0, "answers": 2 } }],
+      "subagents": [],
+      "reported": { "kind": "own", "cost": { "totalCostUSD": 0.12, "byModel": { "claude-opus-4-5-20251101": 0.12 }, "totalDuration": 4320000, "hasUnknownModelCost": false } },
+      "runtime": { "ms": 4320000, "source": "reported" },
+      "route": { "provider": "anthropic", "credential": "login" },
+      "metrics": { "tools": { "Read": 10 }, "failedTools": {}, "changedFiles": 3, "outsideFiles": 0, "prompts": 2, "turns": 2, "turnMs": 60000, "compactions": {}, "skills": {}, "webSearches": 0, "webFetches": 0, "prs": 1, "worktree": false, "subagents": 0, "subagentTypes": {}, "reported": { "kind": "missing" } },
+      "links": { "tickets": [{ "feature": "kosten", "number": "09", "name": "09-momentaufnahme-fuers-team" }], "features": [], "epics": [] }
+    }
+  ]
+}
+```
+
+- `version`: the format, currently `1`. `machine`: the safe computer name, the only mark of origin. `writtenAt`: when it was saved (ISO 8601, UTC).
+- Per session: `sessionId`; `startedAt`, `endedAt` (first and last timestamp, optional); `own` and `subagents`: tokens per model, requested model (`requestedModel`, optional), effort and calendar day, for the session's transcript and for its subagents together; `reported`: the cost Claude Code reported (`missing`, `own`, or for a fork `without-origin` / `includes-origin` with `origin`); `runtime` and `modelTime` (ms, optional); `route`: provider and kind of login; `forkOf` for a fork (optional).
+- `metrics`: the figures of kosten/12 as numbers only: tool calls and failures per tool, changed files and pull requests as counts, files outside the folder, prompts, turns and their time, compactions, skills, web searches and fetches, whether it ran in a worktree, subagents per type, and the reported lines and times.
+- `links`: where the session counts. `tickets` names each ticket by feature folder, number and file name without `.md`; a reader finds it by feature and file name, after a rename by feature and number when that number is unique there, and drops what it cannot find. `features` and `epics` are the features and epics the session hangs on itself, including the local link with an epic from `epic-sessions.json`, so others see it without that file. A session that inherits its links from the session that started it carries the inherited ones.
+- Never included: user name or e-mail, session titles, prompts, answers or other content, tool inputs, paths of changed files, URLs of pull requests, the worktree path, the transcript path, or the folder's own path.
+
 ### Session templates: `.minimap/templates/`
 
 A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md`: the id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`, not `-a`, `a--b` or `a-`), at most 60 characters. Shared templates live in `.minimap/templates/` (relative to the folder opened in Minimap, like `workflow.json`); personal ones in `templates/` in Minimap's user data folder, next to the local workflow configuration, in the same format. A local template with the same id as one in the repository replaces it for that user. Minimap follows changes made outside the app; a file that does not fit (no frontmatter, invalid name, not UTF-8, larger than 1 MB, prompt longer than 10,000 characters) is skipped and the other templates stay.

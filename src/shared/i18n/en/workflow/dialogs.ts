@@ -126,6 +126,7 @@ export const dialogs: Pick<
     invalid: 'The base folder in the settings is no longer valid. Check it under Settings › Workflow › Board.',
     tooMany: 'No more epics are possible.',
     gone: 'The epic no longer exists.',
+    sessionLinkFailed: 'The session is running, but linking it to the epic failed.',
     invalidId: (id) =>
       `"${id}" is not a valid epic ID (lowercase letters, digits, - and _, at most 40 characters). Change epic: in the spec.md files of the features.`,
     notSaved: (features) =>

@@ -39,7 +39,14 @@ async function project(name: string) {
     imageNetwork: async () => ({ reason: 'blocked' as const }),
     previews: { showPreview: vi.fn(), begin: vi.fn() },
     system: {
-      dialog: { message: vi.fn(), chooseFolder: vi.fn(), chooseFile: vi.fn(), fatal: vi.fn() },
+      dialog: {
+        message: vi.fn(),
+        chooseFolder: vi.fn(),
+        chooseFile: vi.fn(),
+        chooseSaveFile: vi.fn(),
+        writeChosenFile: vi.fn(),
+        fatal: vi.fn()
+      },
       shell: { openUrl: vi.fn(), openPath: vi.fn(), openFolder: vi.fn(), reveal: vi.fn(), trash: vi.fn() }
     },
     registry: { environmentOf: () => ({ path: root, name }) }

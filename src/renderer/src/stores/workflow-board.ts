@@ -25,7 +25,7 @@ import { reportError } from '../errors/report-error'
 import type { TemplateChoice, TicketStart } from '../workflow/template-picker'
 import { ticketFileTarget } from '../workflow/ticket-view'
 import { phaseAction, phaseExplain } from '../workflow/ticket-words'
-import { applyProviderOverrides, templatePreset, type SessionLink } from '../sessions/dialog-preset'
+import { applyProviderOverrides, isEpicLink, templatePreset, type SessionLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
@@ -127,7 +127,9 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       reportError('Workflow lesen', error)
       useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
     })
-    newSessions.onTicketSessionStarted((link, sessionId) => void writes.writeLink({ ...link, sessionId }))
+    newSessions.onTicketSessionStarted((link, sessionId) =>
+      isEpicLink(link) ? void linkEpicSession(link.epic, sessionId) : void writes.writeLink({ ...link, sessionId })
+    )
     return [stopSnapshot, stopConfig, stopLinks, stopTemplates]
   })
 
@@ -384,8 +386,10 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
    * „Neue Session in diesem Epic“ (workflow-board/57): gleich eine Session mit
    * dem Epic und seinen nicht eingestellten Features im Prompt, ohne Dialog,
    * mit den gemerkten Optionen und der Standard-Vorlage für „Session im Epic“.
-   * Sie hängt an nichts: Der Sessions-Reiter kennt keine Epics (Entscheidung 14).
-   * Ein nicht eingetragenes Epic hat die ID als Titel und keine Beschreibung.
+   * Sie hängt an keinem Ticket und keinem Feature: Der Sessions-Reiter kennt keine Epics
+   * (Entscheidung 14). Nach dem Start merkt sich die App lokal, dass sie zum Epic gehört
+   * (kosten/13), auch über „Mit Optionen …“. Ein nicht eingetragenes Epic hat die ID als
+   * Titel und keine Beschreibung.
    */
   async function startEpicSession(id: string, choice?: TemplateChoice): Promise<void> {
     const template = choice?.template ?? workflowTemplates.defaultTemplate('epic-session')
@@ -393,15 +397,25 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     const epic = epicSubject(id, state.config.epics)
     try {
       const prompt = workflowTemplates.promptOf(choice ?? { template }, { kind: 'epic', epic })
+      const link = { epic: id }
       if (choice?.withOptions || template.agent)
-        return newSessions.openDialog({ name: epic.title, prompt, ...templatePreset(template) })
+        return newSessions.openDialog({ name: epic.title, prompt, link, ...templatePreset(template) })
       const { choices } = await api.newSession.form()
       const merged = applyProviderOverrides(choices, { providerId: template.provider, model: template.model })
-      await newSessions.startNewSession({ ...merged, folder: '', name: epic.title, prompt })
+      await newSessions.startNewSession({ ...merged, folder: '', name: epic.title, prompt }, link)
     } catch (error) {
       reportError('Session im Epic starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
     }
+  }
+
+  /** Merkt die gestartete Session lokal beim Epic (kosten/13); scheitert es, sagt es ein Hinweis. */
+  async function linkEpicSession(epic: string, sessionId: SessionId): Promise<void> {
+    const result = await api.workflow.linkEpicSession({ epic, sessionId }).catch((error: unknown) => {
+      reportError('Session mit dem Epic verknüpfen', error)
+      return { kind: 'failed' as const }
+    })
+    if (result.kind !== 'saved') notices.showNotice(m().workflow.epic.sessionLinkFailed)
   }
 
   /** Das Epic mit seinen nicht eingestellten Features; ohne Eintrag mit der ID als Titel. */

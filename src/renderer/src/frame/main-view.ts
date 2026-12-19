@@ -11,7 +11,7 @@ import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
 import { freeSlot, paneShowing } from './pane-showing'
-import type { SimplePage, WorkflowTarget } from './pages'
+import type { CostScope, SimplePage, WorkflowTarget } from './pages'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
 
@@ -67,6 +67,8 @@ export type ViewEvent =
   /** Eine Seite ohne Angaben statt des Rasters (`pages.ts`). */
   | { type: 'page'; kind: SimplePage }
   | { type: 'review'; path: string }
+  /** Eine Kostenseite (kosten/06, 07); ohne `scope` die Übersicht. */
+  | { type: 'costs'; scope?: CostScope | undefined }
   | ({ type: 'workflows' } & WorkflowTarget)
   /**
    * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
@@ -220,6 +222,22 @@ function changeLayout(layout: Layout, event: LayoutEvent, id: PaneId): Layout {
   }
 }
 
+/** Ereignisse, deren Ansicht nicht von der bisherigen abhängt: eine Seite statt des Rasters oder das Raster selbst. */
+type PageEvent = Extract<ViewEvent, { type: 'grid' | 'page' | 'review' | 'costs' | 'workflows' | 'worktree' }>
+
+const PAGE_VIEWS: { [K in PageEvent['type']]: (event: Extract<PageEvent, { type: K }>) => View } = {
+  grid: () => ({ kind: 'grid' }),
+  page: (event) => ({ kind: event.kind }),
+  review: (event) => ({ kind: 'review', path: event.path }),
+  costs: (event) => (event.scope ? { kind: 'costs', scope: event.scope } : { kind: 'costs' }),
+  workflows: ({ type, ...target }) => ({ kind: type, ...target }),
+  worktree: (event) => ({ kind: 'worktree', path: event.path })
+}
+
+const isPageEvent = (event: ViewEvent): event is PageEvent => Object.hasOwn(PAGE_VIEWS, event.type)
+
+const pageView = (event: PageEvent): View => (PAGE_VIEWS[event.type] as (event: PageEvent) => View)(event)
+
 /**
  * Die nächste Ansicht. Ein Ereignis, das nicht passt, etwa „teilen“ ohne
  * Vollbild, lässt die Ansicht, wie sie ist (dasselbe Objekt). `id`: die ID,
@@ -231,6 +249,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return view.layout.active === event.pane ? viewOfVia(view.via) : view
     return inLayout(view, (layout) => changeLayout(layout, event, id))
   }
+  if (isPageEvent(event)) return pageView(event)
   switch (event.type) {
     case 'show':
       return show(view, event.content, false, id)
@@ -242,18 +261,6 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'arrange':
       return withVia({ kind: 'open', layout: event.layout }, viaOf(view))
-    case 'grid':
-      return { kind: 'grid' }
-    case 'page':
-      return { kind: event.kind }
-    case 'review':
-      return { kind: 'review', path: event.path }
-    case 'workflows': {
-      const { type, ...target } = event
-      return { kind: type, ...target }
-    }
-    case 'worktree':
-      return { kind: 'worktree', path: event.path }
     case 'features':
       return workflow(view, withEpic({ kind: 'features' as const }, event.epic))
     case 'board':
@@ -334,7 +341,7 @@ function openDetail(frame: Frame, content: Content, via: Via | undefined, under?
 }
 
 /** Die Ansicht unter einem Overlay; ohne Overlay keine. */
-const underOf = (view: View): View | undefined => (view.kind === 'detail' ? view.under : undefined)
+export const underOf = (view: View): View | undefined => (view.kind === 'detail' ? view.under : undefined)
 
 /**
  * Overlay (git-integration): `content` bekommt den ganzen Hauptbereich, und
@@ -577,25 +584,6 @@ export function gitDiffOf(content: Content | undefined): Extract<Content, { kind
 /** Der Diff einer Datei aus der Ansicht eines Worktrees in einem Feld (worktree-management/30). */
 export function worktreeDiffOf(content: Content | undefined): Extract<Content, { kind: 'worktreeDiff' }> | undefined {
   return content?.kind === 'worktreeDiff' ? content : undefined
-}
-
-/**
- * Der Worktree der Übersicht (`null` der Hauptordner), auch wenn ein Overlay über ihr
- * liegt: So bleibt sie dahinter stehen, mit Listen, Filter und Fokus (worktree-management/30).
- */
-export function overviewWorktreeOf(view: View): { path: string | null } | undefined {
-  const shown = underOf(view) ?? view
-  return shown.kind === 'worktree' ? { path: shown.path } : undefined
-}
-
-/**
- * Der Worktree, in dem man gerade ist (`null` der Hauptordner): seine Ansicht oder der Diff
- * einer ihrer Dateien darüber. Dort starten „Neue Session“ und „Neues Terminal“, und der
- * Reiter markiert ihn; über jedem anderen Overlay und im Feld der Anordnung keiner.
- */
-export function worktreeHereOf(view: View): { path: string | null } | undefined {
-  const here = view.kind === 'worktree' || !!worktreeDiffOf(activePaneOf(view)?.content)
-  return here ? overviewWorktreeOf(view) : undefined
 }
 
 /** Die Tabelle der Remote-Branches auf `origin` in einem Feld (git-integration/11, I18). */

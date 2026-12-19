@@ -5,15 +5,13 @@ import type { NativeExtensions } from '../../ports/native-extensions'
  */
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
-import type { BrowserStudio } from '../../browser'
+import type { BrowserStudio, ChatPreview } from '../../browser'
 import { createAssignmentChanges, createHandoffsPending, type CheckApprovals, type StudioTool } from '../../studio'
 import type { ExplorerWatch, FileSearch, PreviewWatch, TextSearches } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper, ProviderStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
-import type { WorkflowCipher } from '../../ports/workflow-cipher'
-import type { ImageNetwork } from '../../ports/image-network'
 import type { AppData } from '../../ports/app-data'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
@@ -44,6 +42,8 @@ import { routeInterviews } from './interviews'
 import { routeIdeation } from './ideation'
 import { routeAutopilot } from './autopilot'
 import { routeClipboard } from './clipboard'
+import { costRequestsOf } from './cost-requests-parts'
+import { routeCosts } from './costs'
 import { disposeAll } from '../../lifecycle'
 import { mainPlugins, type PluginPorts } from '../plugins'
 import type { PluginContributions } from '../plugins/contributions'
@@ -60,7 +60,6 @@ import { routeNewSession, type NewSessionRouteDependencies } from './new-session
 import { gitWriterAuthorization } from './git-writer'
 import { chatTerminal } from './handoff-terminal'
 import { routeNative } from './native'
-import type { ChatPreview } from '../../browser'
 import { routeBrowser } from './browser'
 import { scheduledChecks } from './native-automation'
 import { routePreview } from './preview'
@@ -119,7 +118,7 @@ export interface RouteDependencies extends ImportSources {
   extensions?: NativeExtensions | undefined
   preview: ChatPreview
   workflowActors?: RunActors | undefined
-  workflowCipher?: WorkflowCipher | undefined
+  workflowCipher?: import('../../ports/workflow-cipher').WorkflowCipher | undefined
   platform: HostPlatform
   cli: ClaudeCli
   directTerminalFor?: NewSessionRouteDependencies['directTerminalFor']
@@ -134,7 +133,9 @@ export interface RouteDependencies extends ImportSources {
   windows: AppWindowShell
   /** Befehle des App-Menüs aus der Suche (suche/02). */
   commands: AppCommands
-  imageNetwork: ImageNetwork
+  imageNetwork: import('../../ports/image-network').ImageNetwork
+  /** Kostenbuch (kosten/05) und Preise (kosten/03) für die Ansicht „Kosten“ (kosten/06). */
+  costs: import('../../costs').CostParts
   gitFiles: GitFiles
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
@@ -283,6 +284,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       plugins,
       routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell, switchOff, plugins }),
       routeClipboard(router, system.clipboard, registry, log),
+      routeCosts(router, costRequestsOf(parts), parts.registry),
       routeEnvironments(router, parts.opener, log),
       routeEvents(router, parts.liveEvents, parts.eventJournal, extensionEvents),
       routeExtensionEvents(router, extensionEvents),

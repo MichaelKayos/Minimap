@@ -8,7 +8,7 @@ import { messages } from '../../../shared/i18n/current'
 import { Failed } from '../../../shared/failure'
 import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
@@ -211,6 +211,7 @@ export function createUnixPlatform(
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
+    machineName: () => hostname(),
     claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
     shellTerminal: () => unixShellCommand(flavor, shellHost),
     async gitTerminal() {

@@ -47,4 +47,9 @@ describe('Ticket und Verknüpfung im Dialog „Neue Session“ (infrastructure/2
   it('aus dem Board eines Features steht die Verknüpfung schon da', () => {
     expect(ticketDefaults({ name: '', prompt: '', link: featureLink }).link).toBe(featureLink)
   })
+
+  it('aus „Neue Session in diesem Epic“ mit Optionen steht das Epic schon da und bleibt bis zum Start (kosten/13)', () => {
+    const epicLink: SessionLink = { epic: 'farm' }
+    expect(ticketDefaults({ name: '', prompt: '', link: epicLink }).link).toBe(epicLink)
+  })
 })

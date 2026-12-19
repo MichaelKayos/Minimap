@@ -29,16 +29,15 @@ import {
   fileOf,
   layoutOf,
   leftContents,
-  overviewWorktreeOf,
   readingOf,
   retainedLayoutOf,
   terminalOf,
   viaOf,
-  worktreeHereOf,
   type Frame,
   type NavigationStep,
   type Step
 } from '../frame/main-view'
+import { overviewWorktreeOf, worktreeHereOf } from '../frame/worktree-here'
 import { pageOf } from '../frame/pages'
 import { createViewTransitions, type WorkspaceHistory } from '../frame/view-transitions'
 import type { LineTarget } from '../preview/line-target'

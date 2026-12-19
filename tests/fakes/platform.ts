@@ -347,6 +347,8 @@ export const platform: HostPlatform = {
       ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 }
       : { stdout: '', stderr: '', exitCode: 128 }
   },
+  // Die Momentaufnahme fürs Team (kosten/09) heißt im E2E immer gleich.
+  machineName: () => 'E2E-Rechner.local',
   claudeInstallCommand: isWindows
     ? 'irm https://claude.ai/install.ps1 | iex'
     : 'curl -fsSL https://claude.ai/install.sh | bash',

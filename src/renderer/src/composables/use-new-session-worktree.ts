@@ -10,7 +10,7 @@ import type { WorktreeForm, WorktreeRequest } from '../../../shared/new-session'
 import { placeWorktreeParagraph, type ParagraphState } from '../../../shared/git/worktree-agent'
 import { reportError } from '../errors/report-error'
 import { api } from '../app/api'
-import { isFeatureLink, presetSubject, type DialogPreset } from '../sessions/dialog-preset'
+import { presetSubject, type DialogPreset } from '../sessions/dialog-preset'
 import { NO_WORKTREE, worktreeNote, worktreeRequest, type WorktreeChoice } from '../sessions/worktree-choice'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
@@ -34,7 +34,7 @@ export function useNewSessionWorktree(
   const board = useWorkflowStateStore()
   // Ein Start, der nur mit einem Ticket verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue
   // Feature ist noch nicht committet. Aus der Ansicht eines Worktrees ist er gewählt.
-  const onlyLinksTicket = !!preset?.link && !isFeatureLink(preset.link)
+  const onlyLinksTicket = !!preset?.link && 'path' in preset.link
   const worktreeChoice = ref<WorktreeChoice>(
     preset?.worktree ??
       (onlyLinksTicket ? NO_WORKTREE : worktrees.choiceFor(subject, board.config?.worktreeDefault ?? false))

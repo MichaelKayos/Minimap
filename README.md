@@ -85,6 +85,14 @@ Each ticket names its earlier number (`**Früher:**`, e.g. `feinschliff/24`), fr
 
 The [glossary](GLOSSARY.md) explains the terms. The [user flows](docs/user-flows.md) describe what the app can do today, with a sitemap and a table of shortcuts. Decisions are in [docs/adr/](docs/adr/). How the project itself is developed with agents is described in [My AI workflow](docs/ai-workflow.md).
 
+## Costs and usage
+
+The Costs page shows what your Claude Code sessions used. The numbers come from the transcripts Claude Code keeps on this machine; Minimap only reads them and never writes into them.
+
+- **Money is an estimate.** Tokens are priced at the list prices of the Claude API (US dollars per million tokens, with the date they were checked). With a subscription you do not pay this amount. A model without a known price shows "price unknown" instead of 0.
+- **Reported cost** is what Claude Code itself states for a session. It includes background calls such as compaction, which the tokens do not show, so the two amounts differ. Both are shown, never mixed.
+- **Your own prices:** put a `prices.json` into the user data folder of Minimap. The dialog "Configure prices" writes the same file. Format: `{ "models": { "<model id>": { "input": 4, "output": 20, "cacheWrite5m": 5, "cacheWrite1h": 8, "cacheRead": 0.2, "webSearchPer1k": 10, "provider": "bedrock", "asOf": "2026-12-20" } } }`. All prices are US dollars per million tokens (web search per 1000 requests). An entry replaces the built-in model with the same ID or adds one. Without `provider` it applies to every provider. If the model has a built-in price for that provider, missing values come from there; otherwise all five token prices are required. `asOf` is a date `YYYY-MM-DD`. An invalid entry is ignored (the built-in price applies) and the page says so.
+
 ## Running locally
 
 You need Node.js 24 or 26 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)

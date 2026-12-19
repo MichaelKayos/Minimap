@@ -23,10 +23,23 @@ interface FeatureLink {
   feature: string
 }
 
-/** Womit eine neue Session nach dem Start verknüpft wird: ein Ticket oder ein Feature. */
-export type SessionLink = TicketLink | FeatureLink
+/**
+ * Das Epic, an das eine Session aus „Neue Session in diesem Epic“ kommt
+ * (kosten/13): nur lokal in den App-Daten, nie im Repo, und nicht im
+ * Sessions-Reiter (workflow-board, Entscheidung 14).
+ */
+interface EpicLink {
+  epic: string
+}
+
+/** Woran eine Session im Board hängt: ein Ticket oder ein Feature (`sessions:` im Repo). */
+export type BoardLink = TicketLink | FeatureLink
+
+/** Womit eine neue Session nach dem Start verknüpft wird: ein Ticket, ein Feature oder ein Epic. */
+export type SessionLink = BoardLink | EpicLink
 
 export const isFeatureLink = (link: SessionLink): link is FeatureLink => 'feature' in link
+export const isEpicLink = (link: SessionLink): link is EpicLink => 'epic' in link
 
 /**
  * Womit der Dialog „Neue Session“ beginnt: für ein Ticket, oder nur mit einem

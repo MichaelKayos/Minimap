@@ -257,20 +257,17 @@ describe('Start im Epic (workflow-board/57)', () => {
     }
   })
 
-  it('startet ohne Dialog mit Epic und seinen nicht eingestellten Features, an nichts gehängt', async () => {
+  it('startet ohne Dialog mit Epic und seinen nicht eingestellten Features, verknüpft nur mit dem Epic (kosten/13)', async () => {
     await useWorkflowBoardStore().startEpicSession('farm')
-    expect(started).toHaveBeenCalledWith({
-      model: 'opus',
-      folder: '',
-      name: 'Farm',
-      prompt: 'E Farm|Beschreibung: Der Hof.\n\n- Ställe: .scratch/staelle/spec.md'
-    })
+    const prompt = 'E Farm|Beschreibung: Der Hof.\n\n- Ställe: .scratch/staelle/spec.md'
+    expect(started).toHaveBeenCalledWith({ model: 'opus', folder: '', name: 'Farm', prompt }, { epic: 'farm' })
   })
 
   it('ein nicht eingetragenes Epic heißt wie seine ID und hat keine Beschreibung', async () => {
     await useWorkflowBoardStore().startEpicSession('stadt')
     expect(started).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'stadt', prompt: 'E stadt|- Stadt: .scratch/stadt/spec.md' })
+      expect.objectContaining({ name: 'stadt', prompt: 'E stadt|- Stadt: .scratch/stadt/spec.md' }),
+      { epic: 'stadt' }
     )
   })
 
@@ -280,7 +277,8 @@ describe('Start im Epic (workflow-board/57)', () => {
       template: useWorkflowTemplatesStore().defaultTemplate('epic-session')!,
       withOptions: true
     })
-    expect(dialog).toHaveBeenCalledWith({ name: 'Farm', prompt: expect.stringContaining('E Farm') })
+    const prompt = expect.stringContaining('E Farm')
+    expect(dialog).toHaveBeenCalledWith({ name: 'Farm', prompt, link: { epic: 'farm' } })
     expect(started).not.toHaveBeenCalled()
   })
 

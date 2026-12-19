@@ -132,6 +132,8 @@ export const dialogs = {
       'Der Basisordner der Einstellungen ist nicht mehr gültig. Prüfe ihn unter Einstellungen › Workflow › Board.',
     tooMany: 'Mehr Epics sind nicht möglich.',
     gone: 'Das Epic gibt es nicht mehr.',
+    /** „Neue Session in diesem Epic“: Die Session läuft, nur ihre lokale Verknüpfung fehlt (kosten/13). */
+    sessionLinkFailed: 'Die Session läuft, aber die Verknüpfung mit dem Epic ist gescheitert.',
     invalidId: (id: string) =>
       `„${id}“ ist keine gültige Epic-ID (Kleinbuchstaben, Ziffern, - und _, höchstens 40 Zeichen). Ändere epic: in den spec.md der Features.`,
     /** Features, deren spec.md nicht geschrieben wurde. */

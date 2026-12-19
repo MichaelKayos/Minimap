@@ -28,6 +28,8 @@ import { transcriptCwds } from './transcript-cwd'
 import { watchTranscripts } from './transcripts'
 
 export type { LocatedSession } from '../../ports/claude-data'
+/** Der Verbrauch je Session (kosten/02) für das Kostenbuch, Port `UsageTranscripts`. */
+export { usageTranscripts } from './usage-reader'
 
 interface ClaudeDataPlaces extends SettingsSources {
   /** `~/.claude` oder was `CLAUDE_CONFIG_DIR` nennt. */

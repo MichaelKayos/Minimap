@@ -15,7 +15,7 @@ import {
   type Layout,
   type LayoutNode
 } from './layout'
-import type { SimplePage, WorkflowTarget } from './pages'
+import type { CostScope, SimplePage, WorkflowTarget } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
 type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
@@ -34,6 +34,8 @@ export type View =
   /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
   | { kind: SimplePage }
   | { kind: 'review'; path: string }
+  /** Die Kosten (kosten/06): ohne `scope` die Übersicht des Ordners, sonst eine Seite aus kosten/07. */
+  | { kind: 'costs'; scope?: CostScope }
   | ({ kind: 'workflows' } & WorkflowTarget)
   /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
   | { kind: 'worktree'; path: string | null }

@@ -3,6 +3,7 @@ import { samplePlugins } from './plugin-samples'
 import { reviewVersion } from '../../src/renderer/src/preview/review-anchor'
 import { toLf } from '../../src/shared/text-shape'
 import { sampleHandoff } from './sample-handoff'
+import { sampleCosts } from './sample-costs'
 /**
  * Feste Beispieldaten für `npm run dev:web` (testing/16): ein Transport ohne
  * Hauptprozess, der die Oberfläche in einem Browser zeigt. Er beantwortet nur,
@@ -359,6 +360,7 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(terminal.showElsewhere, same(false))
   answer(setup.status, same(status))
   answer(workflow.config, same(configState))
+  sampleCosts(fake, { board: snapshot, sessions, config })
   answer(workflow.pendingLinks, same([]))
   answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
   answer(workflow.checkRoot, same(null))

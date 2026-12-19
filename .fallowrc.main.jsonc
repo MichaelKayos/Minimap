@@ -41,6 +41,7 @@
         "patterns": ["src/main/claude-check/**"],
         "publicFiles": ["src/main/claude-check/index.ts"]
       },
+      { "name": "costs", "patterns": ["src/main/costs/**"], "publicFiles": ["src/main/costs/index.ts"] },
       {
         "name": "diagnostics",
         "patterns": ["src/main/diagnostics/**"],
@@ -116,6 +117,9 @@
       // die Terminals nennen ihm ihre Prozessbäume und wohin „Zeigen“ führt (systemmonitor/02). Sein Messen
       // startet ohne die Kennung der Anfrage (diagnostics: `outsideRequests`, architecture/120).
       { "from": "system-monitor", "allow": ["diagnostics", "page", "terminal"] },
+      // Die Ansicht „Kosten“ (kosten/06) schickt ihren Stand über `publish`, ihr Abo endet mit dem Fensterbereich, und
+      // ihr Nachlesen gehört zu keiner Anfrage (diagnostics: `outsideRequests`, architecture/120); sonst Ports und shared.
+      { "from": "costs", "allow": ["diagnostics", "page"] },
       // Board und Einrichtung nichts aus dem Explorer (architecture/37): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
       { "from": "terminal", "allow": ["page", "providers", "rename"] },
@@ -141,6 +145,7 @@
           "browser",
           "autopilot",
           "claude-check",
+          "costs",
           "diagnostics",
           "environment",
           "explorer",

@@ -67,6 +67,8 @@ export interface HostPlatform extends ClaudeProcess {
   claudeDir(): string
   /** Ordner, in denen die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
   desktopSessionsDirs(): string[]
+  /** Der Hostname dieses Rechners, so wie das System ihn nennt; für die Momentaufnahme fürs Team (kosten/09). */
+  machineName(): string
   /** Befehl, den der Nutzer selbst eintippt, um Claude Code zu installieren. */
   claudeInstallCommand: string
   /**

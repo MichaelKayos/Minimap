@@ -2,12 +2,12 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature, snapshot } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useSettingsPageStore } from '@src/renderer/src/stores/settings-page'
-import { useViewStore } from '@src/renderer/src/stores/view'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 
@@ -148,7 +148,9 @@ describe('FeatureList', () => {
   it('„Neues Epic“ und „Neues Feature“ öffnen ihre Dialoge, „Workflow konfigurieren“ die Einstellungen bei Workflow › Board; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
     const { wrapper } = await mountList()
     expect(wrapper.get('[data-ideate-backlog]').text()).toBe('Idee ausarbeiten')
-    const buttons = wrapper.findAll('.actions button:not([data-ideate-backlog]):not([aria-haspopup])')
+    const buttons = wrapper.findAll(
+      '.actions button:not([data-ideate-backlog]):not([data-open-costs]):not([aria-haspopup])'
+    )
     expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
     await buttons[0]!.trigger('click')
     await flushPromises()
@@ -162,6 +164,14 @@ describe('FeatureList', () => {
     await buttons[2]!.trigger('click')
     expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
     expect(wrapper.find('button.back').exists()).toBe(false)
+  })
+
+  it('„Kosten“ steht neben „Workflow konfigurieren“ und öffnet die Seite der Kosten (kosten/06)', async () => {
+    const { wrapper } = await mountList()
+    const actions = wrapper.findAll('.actions button').map((button) => button.text())
+    expect(actions.indexOf('Kosten')).toBe(actions.indexOf('Workflow konfigurieren') - 1)
+    await wrapper.get('[data-open-costs]').trigger('click')
+    expect(useViewStore().view).toEqual({ kind: 'costs' })
   })
 
   it('ohne Features: der Weg hinein, bei fehlendem Ordner mit Hinweis', async () => {

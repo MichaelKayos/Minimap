@@ -1,7 +1,8 @@
 /** Port `DialogHost` mit den Dialogen von Electron (architecture/47). */
-import { dialog, type BaseWindow, type OpenDialogOptions } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { dialog, type BaseWindow, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import { absolutePath } from '../../../shared/brands'
-import type { DialogHost } from '../../ports/host-dialog'
+import type { DialogHost, SaveFileReason } from '../../ports/host-dialog'
 import type { WindowConnection } from '../../ports/connection'
 
 /**
@@ -27,6 +28,28 @@ export function electronDialog(windowOfPage: (page: WindowConnection) => BaseWin
     },
     chooseFolder: (page) => choose(windowOf(page), { properties: ['openDirectory', 'createDirectory'] }),
 
+    async chooseSaveFile(page, { suggestedName, extension }) {
+      const options: SaveDialogOptions = {
+        defaultPath: suggestedName,
+        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+        properties: ['createDirectory', 'showOverwriteConfirmation']
+      }
+      const parent = windowOf(page)
+      const { canceled, filePath } = await (parent
+        ? dialog.showSaveDialog(parent, options)
+        : dialog.showSaveDialog(options))
+      return canceled || !filePath ? null : filePath
+    },
+
+    async writeChosenFile(path, text) {
+      try {
+        await writeFile(path, text, 'utf8')
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, reason: saveReason(error) }
+      }
+    },
+
     fatal(title, detail) {
       dialog.showErrorBox(title, detail)
     }
@@ -37,4 +60,11 @@ async function choose(parent: BaseWindow | null, options: OpenDialogOptions) {
     ? dialog.showOpenDialog(parent, options)
     : dialog.showOpenDialog(options))
   return canceled ? null : (filePaths[0] ?? null)
+}
+
+const DENIED = new Set(['EACCES', 'EPERM', 'EROFS'])
+
+function saveReason(error: unknown): SaveFileReason {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined
+  return typeof code === 'string' && DENIED.has(code) ? 'denied' : 'io'
 }

@@ -25,6 +25,10 @@ describe('Ribbon: Bereich der Seite im Hauptbereich (app-rahmen/65)', () => {
     expect(areaOfPage({ ...grid, kind: 'ended', page: 'ended' })).toBeUndefined()
     expect(areaOfPage({ ...grid, kind: 'settings', page: 'settings' })).toBeUndefined()
   })
+
+  it('die Kosten gehören zu keinem Bereich: Man erreicht sie aus dem Raster wie aus dem Feature Backlog (kosten/06)', () => {
+    expect(areaOfPage({ ...grid, kind: 'costs', page: 'costs' })).toBeUndefined()
+  })
 })
 
 describe('Ribbon: der gewählte Bereich folgt der Seite (syncPlaceFromPage im Clickdummy)', () => {

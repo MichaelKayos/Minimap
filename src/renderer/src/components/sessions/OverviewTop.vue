@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
- * „Autopilot“, „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
+ * „Autopilot“, „Kosten“ (kosten/06), „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Das Zahnrad springt zur Gruppe Anbieter der Seite Einstellungen (app-rahmen/76). Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
@@ -104,6 +104,10 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         </div>
         <!-- Der Autopilot vor „Beendet“, der Zustand als Wort (always-on-agents/08). -->
         <AutopilotButton />
+        <!-- Die einzige Tür zu Beträgen im Raster (kosten/06): Kacheln und Baum zeigen keine. -->
+        <button type="button" class="button" data-open-costs @click="view.navigate({ type: 'costs' })">
+          <AppIcon name="table" /> {{ t.costs.title }}
+        </button>
         <button type="button" class="button" :disabled="!ended" @click="emit('list', 'ended')">
           <AppIcon name="history" /> {{ t.environment.view.ended(ended) }}
         </button>

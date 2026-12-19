@@ -9,7 +9,7 @@
  * 10, 11). Dazu die des Studios (Dev-URL, Session zuordnen, Designsystem importieren, duplizieren, löschen,
  * einrichten): Sie kommen auch aus
  * der rechten Seitenleiste, während die linke eingeklappt ist (design-studio/16). Dazu die Vertrauensfrage für
- * Erweiterungen aus dem Ordner (erweiterungen/11).
+ * Erweiterungen aus dem Ordner (erweiterungen/11) und „Preise konfigurieren“ (kosten/08).
  * Jeder ist ein `<dialog>` in der obersten Ebene; darum stehen sie ohne Hülle
  * nebeneinander.
  */
@@ -38,6 +38,7 @@ import StudioDesignSystemDeleteDialog from '../studio/StudioDesignSystemDeleteDi
 import { useStudioDesignSystemApplyStore } from '../../stores/studio-design-system-apply'
 import { useStudioDesignSystemsStore } from '../../stores/studio-design-systems'
 import ExtensionTrustQuestion from '../extensions/ExtensionTrustQuestion.vue'
+import CostPricesWindowDialog from '../costs/CostPricesWindowDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 import type { NewSessionRequest } from '../../../../shared/new-session'
 import { dialogRequest, presetSubject, templatePreset, type SessionLink } from '../../sessions/dialog-preset'
@@ -186,4 +187,5 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
   />
   <EnvironmentQuestions />
   <ExtensionTrustQuestion />
+  <CostPricesWindowDialog />
 </template>

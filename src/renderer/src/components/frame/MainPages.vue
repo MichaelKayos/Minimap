@@ -13,7 +13,8 @@ import {
   type Component,
   type ComponentPublicInstance
 } from 'vue'
-import { isSimplePage, isUserPage, pageWantsHidden, type PageKind } from '../../frame/pages'
+import { providePageHeading } from '../../composables/use-page-heading'
+import { headingFocusKey, isUserPage, pageWantsHidden, type PageKind } from '../../frame/pages'
 import { viaOf } from '../../frame/main-view'
 import { useViewStore } from '../../stores/view'
 import ArchiveList from '../sessions/ArchiveList.vue'
@@ -71,6 +72,12 @@ const components: Record<PageKind, Component> = {
     loadingComponent: PageLoading,
     delay: PAGE_LOADING_DELAY_MS
   }),
+  // Die Kosten (kosten/06) laden erst beim Öffnen.
+  costs: defineAsyncComponent({
+    loader: () => import('../costs/CostsPage.vue'),
+    loadingComponent: PageLoading,
+    delay: PAGE_LOADING_DELAY_MS
+  }),
   archive: ArchiveList,
   ended: EndedList,
   workflows: WorkflowsView,
@@ -102,26 +109,40 @@ function keepsFocus(root: HTMLElement): boolean {
   )
 }
 
+/** Der Schlüssel der gezeigten Seite, wenn ihre Überschrift den Fokus bekommen soll. */
+const focusKey = () => (mainView.page ? headingFocusKey(mainView.view) : undefined)
+
 /**
- * Zeigt sich eine Seite ohne Angaben, auch per Zurück und Vor, bekommt ihre Überschrift den
- * Fokus. Hat die Seite ihn schon selbst gesetzt oder setzt sie ihn selbst (`ownsFocus`: Einstellungen
- * mit Strg+, im Filter der Seitenleiste, app-rahmen/84), bleibt er dort.
+ * Gilt `key` noch und ist die Seite sichtbar, bekommt die Überschrift den Fokus (`found`, sonst die erste `h1`
+ * der Seite). Hat die Seite ihn schon selbst gesetzt oder setzt sie ihn selbst (`ownsFocus`: Einstellungen mit
+ * Strg+, im Filter der Seitenleiste, app-rahmen/84), bleibt er dort.
  */
-watch(
-  () => mainView.page,
-  async (kind) => {
-    if (!isSimplePage(kind)) return
-    await nextTick()
-    if (mainView.page !== kind || props.hidden) return
-    const root: unknown = current.value?.$el
-    if (!(root instanceof HTMLElement) || keepsFocus(root)) return
-    const heading = root.querySelector<HTMLHeadingElement>('h1')
-    if (heading) {
-      heading.tabIndex = -1
-      heading.focus({ preventScroll: true })
-    }
+function focusHeading(key: string, found?: HTMLElement): void {
+  if (focusKey() !== key || props.hidden) return
+  const root: unknown = current.value?.$el
+  if (!(root instanceof HTMLElement) || keepsFocus(root)) return
+  const heading = found ?? root.querySelector<HTMLHeadingElement>('h1')
+  if (heading) {
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
   }
-)
+}
+
+/**
+ * Zeigt sich eine Seite ohne Angaben oder eine Kostenseite (`headingFocusKey`), auch per Zurück
+ * und Vor, bekommt ihre Überschrift den Fokus.
+ */
+watch(focusKey, async (key) => {
+  if (key === undefined) return
+  await nextTick()
+  focusHeading(key)
+})
+
+// Eine Seite, deren Code erst lädt (Kostenseiten), meldet ihre Überschrift, sobald sie da ist (`usePageHeading`).
+providePageHeading((heading) => {
+  const key = focusKey()
+  if (key !== undefined) focusHeading(key, heading)
+})
 </script>
 
 <template>

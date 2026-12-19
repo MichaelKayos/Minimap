@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakePage } from '@tests/fakes/connection'
 
@@ -10,6 +13,10 @@ const electron = vi.hoisted(() => {
     contents,
     showMessageBox: vi.fn(async (..._args: unknown[]) => ({ response: 1 })),
     showOpenDialog: vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePaths: ['/gewaehlt'] })),
+    showSaveDialog: vi.fn(async (..._args: unknown[]): Promise<{ canceled: boolean; filePath?: string }> => ({
+      canceled: false,
+      filePath: '/gewaehlt/kosten.csv'
+    })),
     showErrorBox: vi.fn()
   }
 })
@@ -17,6 +24,7 @@ vi.mock('electron', () => ({
   dialog: {
     showMessageBox: electron.showMessageBox,
     showOpenDialog: electron.showOpenDialog,
+    showSaveDialog: electron.showSaveDialog,
     showErrorBox: electron.showErrorBox
   }
 }))
@@ -38,6 +46,9 @@ const page = (id: number, destroyed = false): Page => ({
 })
 
 beforeEach(() => vi.clearAllMocks())
+
+const folder = mkdtempSync(join(tmpdir(), 'minimap-dialog-'))
+afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
 describe('Dialoge über Electron (architecture/47)', () => {
   it('zeigt die Meldung über dem Fenster der Seite und gibt den Knopf zurück', async () => {
@@ -77,6 +88,52 @@ describe('Dialoge über Electron (architecture/47)', () => {
     expect(await electronDialog.chooseFolder(null)).toBeNull()
     expect(electron.showOpenDialog).toHaveBeenLastCalledWith({ properties: ['openDirectory', 'createDirectory'] })
   })
+
+  it('fragt mit dem Speichern-Dialog nach einem Ort, mit Vorschlag und Filter; abgebrochen ist null', async () => {
+    const options = {
+      defaultPath: 'kosten.csv',
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    }
+    expect(await electronDialog.chooseSaveFile(page(3), { suggestedName: 'kosten.csv', extension: 'csv' })).toBe(
+      '/gewaehlt/kosten.csv'
+    )
+    expect(electron.showSaveDialog).toHaveBeenCalledWith(electron.window, options)
+    electron.showSaveDialog.mockResolvedValueOnce({ canceled: true })
+    expect(await electronDialog.chooseSaveFile(null, { suggestedName: 'kosten.csv', extension: 'csv' })).toBeNull()
+    expect(electron.showSaveDialog).toHaveBeenLastCalledWith(options)
+  })
+
+  it('schreibt den Text an den gewählten Ort und ersetzt eine Datei dort', async () => {
+    const path = join(folder, 'kosten.csv')
+    expect(await electronDialog.writeChosenFile(path, 'alt')).toEqual({ ok: true })
+    expect(await electronDialog.writeChosenFile(path, 'Session;Betrag\nä;1\n')).toEqual({ ok: true })
+    expect(readFileSync(path, 'utf8')).toBe('Session;Betrag\nä;1\n')
+  })
+
+  it('meldet einen Fehler beim Schreiben als Grund, nie als Wurf', async () => {
+    expect(await electronDialog.writeChosenFile(join(folder, 'fehlt', 'kosten.csv'), 'x')).toEqual({
+      ok: false,
+      reason: 'io'
+    })
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'ohne Rechte am Ort heißt der Grund „denied“',
+    async () => {
+      const locked = join(folder, 'gesperrt')
+      mkdirSync(locked)
+      chmodSync(locked, 0o500)
+      try {
+        expect(await electronDialog.writeChosenFile(join(locked, 'kosten.csv'), 'x')).toEqual({
+          ok: false,
+          reason: 'denied'
+        })
+      } finally {
+        chmodSync(locked, 0o700)
+      }
+    }
+  )
 
   it('wählt eine Datei mit Filter; abgebrochen ist null (design-systems/06)', async () => {
     const filter = { name: 'Markdown', extensions: ['md'] }

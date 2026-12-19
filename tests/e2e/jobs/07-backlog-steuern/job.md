@@ -251,3 +251,24 @@ Datei: `anforderungen-importieren.e2e.mjs` (workflow-board/62)
 5. „Zum Feature Backlog“ → der Dialog schließt sich, die Epics „Ausleihe digital“ und „Veranstaltungen“ stehen da.
 6. Feature „Online-Verlängerung“ in der Seitenleiste öffnen → Board mit der Karte „PBI-101 Verlängerung im Konto“.
 7. Dateien → `spec.md` mit `imported_from`, Ticket `02-…` mit `imported_from` und `## Herkunft`; `settings.json` → `requirementsImport` mit der Zuordnung von „PBI“.
+
+## 11. Kosten überblicken
+
+Datei: `kosten-ueberblicken.e2e.mjs`
+
+- **Auslöser:** „Kosten“ im Kopf der Feature-Liste, Zeitraum „Alles“, „CSV exportieren“ (kosten/06); eine Zeile der Übersicht, eines Features und eines Tickets bis zur Session und mit Alt+← zurück (kosten/07); „Für das Team speichern“ (kosten/09).
+- **Ergebnis:** Die Seite „Kosten“ zeigt die Summe (geschätzt und gemeldet), das Feature mit Anteil am Ordner und unter „Teuerste Sessions“ nur die Session mit Verbrauch an ihrem Ticket; die CSV-Datei liegt am gewählten Ort; die Momentaufnahme dieses Rechners liegt unter `.minimap/usage/` im Ordner; die Seiten für Feature, Ticket und Session führen hin und im Verlauf zurück, die Überschrift hat jedes Mal den Fokus.
+- **Grenzen:** Transkript auf der Platte (Fixture `fixtures/kosten/transkript-mit-verbrauch.jsonl`, Session `…0061` an #02, mit dem Arbeitsordner Nordlicht als `cwd`), Session-Liste und Kostenbuch im Hauptprozess, Abo und Stand über IPC, Speichern-Dialog des Systems (`host.mockDialog('chooseSaveFile')`), CSV-Datei und `.minimap/usage/e2e-rechner.json` auf der Platte, Verlauf über die Tastatur.
+
+### Journey: Die Kosten des Ordners stehen nach Feature und Session da und landen als CSV auf der Platte
+
+1. Umgebung Nordlicht öffnen, Feature Backlog, „Kosten“ → Überschrift „Kosten“ mit Fokus, „Sessions dieses Rechners“.
+2. Zeitraum „Alles“ → „0,07 $ geschätzt“, „0,12 $ gemeldet“, Zeile Alpha mit „100 % des Ordners“.
+3. Teuerste Sessions → „Kosten ansehen“ an „#02 · Alpha“, ohne die Sessions der Vorlage ohne Verbrauch.
+4. „CSV exportieren“, im Dialog des Systems einen Ort wählen → „CSV gespeichert.“
+5. Die Datei: Kopfzeile und eine Zeile der Session mit „#02 Zwei“, ohne `.scratch`.
+6. „Für das Team speichern“ → „Für das Team gespeichert unter .minimap/usage/e2e-rechner.json.“; die Datei im Ordner nennt die Session mit #02, ohne Pfade.
+7. Zeile „Alpha“ → Seite des Features mit „Feature, jede Session einmal“ und „CSV des Features“, ohne „Preise konfigurieren“; „Zwei“ → Seite des Tickets mit „Ticket öffnen“; „Kosten ansehen“ → Seite der Session mit Kennung, gemeldetem Betrag und Kennzahlen. Dreimal Alt+← → Ticket, Feature, wieder die Übersicht; die Überschrift hat jedes Mal den Fokus.
+8. Zurück-Link „Feature Backlog“ → die Übersicht der Features.
+
+`beforeEach` schreibt das Transkript (das Fixture mit `cwd` in jeder Nachricht) und hängt die Session an #02; `afterEach` löscht Transkript, CSV und die Momentaufnahme fürs Team, samt `.minimap/usage/` (oder `.minimap/`), wenn der Test den Ordner angelegt hat. Das Kostenbuch im Profil behält die Summen der Session (so gewollt, kosten/05); nur die Seite „Kosten“ zeigt sie.

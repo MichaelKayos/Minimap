@@ -214,6 +214,56 @@ Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das wede
 _Avoid_: verwaist, kaputt
 _English_: Stuck
 
+**Verbrauch** (_English_: usage):
+Die Tokens einer Session, gelesen aus ihrem Transkript von Claude Code auf diesem Rechner, je Modell, Effort und Tag, jede Antwort einmal. Der Verbrauch ist die Grundlage der *Geschätzten Kosten*; Minimap hält ihn nur im Hauptprozess und schreibt nichts in die Transkripte.
+_Avoid_: Nutzung, Konsum
+_English_: Usage. _Not_: Consumption
+
+**Geschätzte Kosten** (_English_: estimated cost):
+Der Verbrauch mal die Preise der Tabelle (eingebaut oder aus `prices.json`), in US-Dollar, mit Stand der Preise. Es ist eine Schätzung nach API-Listenpreisen: Wer ein Abo hat, zahlt diesen Betrag nicht. Hat ein Modell keinen Preis, steht dort „Preis unbekannt“, nie 0.
+_Avoid_: Kosten (allein), Rechnung, Ausgaben
+_English_: Estimated cost. _Not_: Cost (alone), Bill
+
+**Gemeldete Kosten** (_English_: reported cost):
+Der Betrag, den Claude Code selbst für eine Session angibt (`cost-state`). Er enthält auch Aufrufe im Hintergrund wie Verdichtungen, die im Verbrauch fehlen, und bei einer Abzweigung (`--fork-session`) den Ursprung, falls er sich nicht abziehen lässt. Beide Beträge stehen nebeneinander und werden nie vermischt.
+_Avoid_: tatsächliche Kosten, echte Kosten
+_English_: Reported cost. _Not_: Actual cost
+
+**Laufzeit** (_English_: runtime):
+Die Dauer einer Session, wie Claude Code sie meldet; ohne Meldung die Spanne der Zeitstempel, dann mit dem Hinweis „aus Zeitstempeln“. Nicht zu verwechseln mit der *Laufzeit* einer Session-Art (siehe **Session-Art**), die ist die konkrete Ausführung.
+_Avoid_: Dauer (in der Kostenansicht)
+_English_: Runtime
+
+**Modellzeit** (_English_: model time):
+Die Zeit, in der Modelle antworteten, summiert über Session und Subagenten; sie kann größer sein als die *Laufzeit*, weil Subagenten parallel laufen. Gibt es sie nicht (ohne `cost-state`), steht „–“.
+_Avoid_: API-Zeit, Rechenzeit
+_English_: Model time
+
+**Effort** (_English_: effort):
+Die Stufe, mit der Claude Code eine Antwort anforderte (aus dem Transkript); die Kosten lassen sich danach aufteilen. Das Wort bleibt in beiden Sprachen Effort. Ohne Angabe: unbekannt.
+_Avoid_: Denktiefe, Aufwand
+_English_: Effort
+
+**Provider** (der Kosten):
+Der Weg zum Modell, über den eine Session lief: Anthropic (Claude API oder Abo), Bedrock oder Vertex. Er bestimmt, welcher Preis gilt; eigene Preise in `prices.json` können je Provider gelten. Nicht zu verwechseln mit dem *Agentenanbieter* (Claude Code oder Codex), dessen englisches Wort auch „provider“ ist: dort steht „Provider“ in der Kostenansicht nur für den Weg zum Modell.
+_Avoid_: Anbieter (das ist der *Agentenanbieter*), Cloud
+_English_: Provider
+
+**Kostenbuch** (_English_: cost ledger):
+Die lokale Datei je Umgebung im Benutzerdatenordner, in der Minimap die Summen je Session festhält (Schlüssel: die Session-ID). Die Summen bleiben, wenn Claude Code ein altes Transkript löscht; die Session steht dann mit „Transkript gelöscht“. Sie gehört dem Rechner und kommt nicht ins Repository.
+_Avoid_: Cache, Datenbank, Log
+_English_: Cost ledger
+
+**Kennzahlen** (einer Session; _English_: metrics):
+Was eine Session außer Tokens messbar macht: Werkzeugaufrufe (davon fehlgeschlagen), Subagenten, geänderte Dateien, hinzugefügte und entfernte Zeilen, Prompts, Turns, Verdichtungen, Skills, Websuchen, Abrufe, Werkzeugzeit, Pull Requests. Sie stehen überall, wo Kosten stehen. Die Pfade der geänderten Dateien bleiben lokal; später geteilt werden nur Zahlen.
+_Avoid_: Statistik, Telemetrie
+_English_: Metrics
+
+**Ohne Ticket** (_English_: Without ticket):
+Die Gruppe der Sessions mit Verbrauch, die weder über `sessions:` eines Tickets, eines Features noch über einen Epic-Link (`epic-sessions.json`) noch geerbt von einer startenden Session einem Ticket, Feature oder Epic zugeordnet sind. Ihre Summe gehört zum Ordner, aber zu keinem Ticket. Dasselbe gilt für „Ohne Epic“.
+_Avoid_: Nicht zugeordnet, Sonstige
+_English_: Without ticket
+
 **Akteur** (Produktstudio):
 Ein Beteiligter mit eigener Identität, der in einem betrachteten System eine **Rolle** einnimmt. Das kann ein Mensch, ein KI-Teammitglied, ein anderes System oder eine Maschine sein.
 _English_: Actor

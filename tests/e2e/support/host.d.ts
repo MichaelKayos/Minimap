@@ -117,7 +117,7 @@ export interface Host {
     quit(): Promise<void>
   }
 
-  /** Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `chooseFile`, `fatal`). */
+  /** Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `chooseFile`, `chooseSaveFile`, `fatal`). */
   mockDialog(method: string): Promise<HostMock>
   /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `openFolder`, `reveal`, `trash`). */
   mockShell(method: string): Promise<HostMock>

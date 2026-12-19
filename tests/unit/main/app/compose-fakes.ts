@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import { claudeProvider } from '@src/main/adapters/claude-provider'
-import type { AppParts } from '@src/main/app/compose'
+import type { AppParts } from '@src/main/app/app-parts'
+import { costParts, type CostBookNeeds } from '@src/main/app/cost-parts'
 import type { ScopeOf } from '@src/main/page/connection-scope'
 import type { MenuParts } from '@src/main/menu/menu'
 import type { Diagnostics } from '@src/main/ports/diagnostics'
@@ -250,6 +251,8 @@ export function parts(id: PlatformId = 'linux') {
     textSearch: fakeTextSearch(),
     workflowPorts: { markdownSource: memoryMarkdownSource({}), importPlanner: memoryImportPlanner() },
     imageNetwork: async () => ({ reason: 'blocked' as const }),
+    costs: (needs: CostBookNeeds) =>
+      costParts({ usageTranscripts: { read: async () => ({ sessions: {} }) }, platform }, needs),
     gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),
     setupShell: fakeSetupShell(),

@@ -1,6 +1,6 @@
 import { messages } from '../../../shared/i18n/current'
 import { Failed } from '../../../shared/failure'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { timingSink } from '../../../shared/util/timing'
@@ -333,6 +333,7 @@ export function createWindowsPlatform(
       const packaged = join(local, 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming')
       return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
     },
+    machineName: () => hostname(),
     claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
     shellTerminal: () => windowsShellCommand(shellHost),
     async gitTerminal() {

@@ -1,4 +1,4 @@
-/* Kopf des Feature Backlogs und der Seite eines Epics: Überschrift mit der Zeile darunter. */
+/* Kopf des Feature Backlogs, der Seite eines Epics und der Kostenseiten (CostsHead.vue): Überschrift mit der Zeile darunter. */
 .heading {
   display: flex;
   flex-direction: column;

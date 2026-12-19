@@ -10,6 +10,7 @@ import { ideation } from './ideation'
 import { personas } from './personas'
 import { researchPool } from './research-pool'
 import { clipboard } from './clipboard'
+import { costs } from './costs'
 import { entriesOf, type ApiOf } from './define'
 import { corePlugins } from '../plugins'
 import { contractOf, withPlugins } from '../plugins/registry'
@@ -75,6 +76,7 @@ const coreContract = {
   personas,
   researchPool,
   clipboard,
+  costs,
   git,
   gitActions,
   gitBar,
