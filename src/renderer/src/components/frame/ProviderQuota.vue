@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { QuotaWindow } from '../../../../shared/provider-quota'
+import { targets } from '../../../../shared/provider-settings'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useProviderQuota } from '../../composables/use-provider-quota'
 import ProviderQuotaDetails from './ProviderQuotaDetails.vue'
@@ -39,19 +40,26 @@ function indicator(highest: QuotaWindow | undefined, loading: boolean) {
   if (highest) return percent(highest)
   return loading ? '…' : '—'
 }
+/** Ollama läuft lokal (G21): statt „Keine Kontodaten“ das Wort „lokal“. */
+function statusOf(local: boolean, source: (typeof data.value)[number]['source']) {
+  if (local) return t.value.local
+  return source === 'unavailable' ? t.value.unknown : t.value[source]
+}
 const providerNames = computed(
   () =>
     new Map([
       ['claude', words.value.claude],
       ['codex', words.value.codex],
       ['gemini', words.value.gemini],
+      ['ollama', words.value.ollama],
       ['antigravity', t.value.antigravity]
     ])
 )
 const providers = computed(() =>
   data.value.map(({ instanceId, windows, source }) => {
     const name = providerNames.value.get(instanceId) ?? instanceId
-    const status = source === 'unavailable' ? t.value.unknown : t.value[source]
+    const local = instanceId === targets.ollama.instanceId
+    const status = statusOf(local, source)
     const highest = failed.value ? undefined : [...windows].sort((a, b) => b.used - a.used)[0]
     const summary = highest
       ? [
@@ -67,7 +75,7 @@ const providers = computed(() =>
       windows: windows.map(detail),
       warn: !!highest && highest.used >= 80,
       status,
-      indicator: indicator(highest, source === 'loading'),
+      indicator: local ? status : indicator(highest, source === 'loading'),
       label: [t.value.title, name, ...summary].filter(Boolean).join(' · ')
     }
   })

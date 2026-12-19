@@ -38,3 +38,27 @@ it('zeigt den höchsten Verbrauch pro Anbieter, trennt fehlende Werte und aktual
     wrapper.unmount()
   }
 })
+
+it('Ollama heißt mit Namen und „lokal“, ohne Kontodaten (G21)', async () => {
+  const api = createFakeApi()
+  api.answer(providers.quotaIds, () => [targets.ollama.instanceId])
+  api.answer(providers.quota, ({ instanceId }) => ({ instanceId, source: 'unavailable', windows: [] }))
+  const { wrapper } = mountWithApp(ProviderQuota, { api })
+  try {
+    await flushPromises()
+    const [button] = wrapper.findAll('button[popovertarget]')
+    expect(button?.attributes('aria-label')).toBe('Kontingente · Ollama · lokal')
+    expect(button?.text()).toBe('lokal')
+    expect(wrapper.get('article').text()).toBe('Ollamalokal')
+    expect(wrapper.text()).not.toContain('Keine Kontodaten')
+  } finally {
+    wrapper.unmount()
+  }
+  const english = mountWithApp(ProviderQuota, { api, language: 'en' })
+  try {
+    await flushPromises()
+    expect(english.wrapper.get('button[popovertarget]').attributes('aria-label')).toBe('Quota · Ollama · local')
+  } finally {
+    english.wrapper.unmount()
+  }
+})

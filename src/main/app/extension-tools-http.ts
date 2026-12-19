@@ -26,13 +26,23 @@ interface ExtensionToolsHttpWiring {
   template: string
 }
 
-export function serveExtensionToolsOverHttp(parts: ExtensionToolsHttpWiring): Disposable {
-  const server = parts.server({
+/**
+ * Was die Werkzeuge „extensions“ außerhalb einer eigenen Session brauchen: am Endpunkt und im Prozess für die
+ * Schleife von Ollama (ollama-integration/10). Offen ist eine Umgebung, solange ein Fenster sie zeigt.
+ */
+export function extensionToolsServed(
+  parts: Pick<ExtensionToolsHttpWiring, 'tools' | 'registry' | 'platform' | 'template'>
+): ExtensionToolsHttpParts {
+  return {
     template: parts.template,
     environments: () => parts.registry.environmentPages().map(({ environment }) => environment.path),
     platform: parts.platform,
     target: (environment) => parts.tools.atEndpoint(environment)
-  })
+  }
+}
+
+export function serveExtensionToolsOverHttp(parts: ExtensionToolsHttpWiring): Disposable {
+  const server = parts.server(extensionToolsServed(parts))
   return mountWhileOn({
     endpoint: parts.endpoint,
     settings: parts.settings,

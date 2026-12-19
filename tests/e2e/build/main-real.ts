@@ -14,7 +14,13 @@ compose(
   {
     ...parts,
     browserHost: observableBrowserHost(parts.browserHost),
-    logged: (log, environment) => ({ ...parts.logged(log, environment), ...replaceableSystemHost(log) }),
+    // Kein Ollama, wie ohne `MINIMAP_E2E_OLLAMA` in main.ts (G24): Die echten Teile fänden je nach Rechner ein
+    // echtes Ollama an `127.0.0.1:11434`. Ohne Probe gilt es als „nicht installiert“.
+    logged: (log, environment, appFiles) => {
+      const { ollama: _probe, ...services } = parts.logged(log, environment, appFiles)
+      const additionalProviders = (services.additionalProviders ?? []).filter((item) => item.instanceId !== 'ollama')
+      return { ...services, additionalProviders, ...replaceableSystemHost(log) }
+    },
     // Ohne Tray schließt Schließen wie bisher (Ticket 81); darauf baut das Schließen der Fenster in den Fällen.
     appTray: () => undefined
   },

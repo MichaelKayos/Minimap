@@ -5,7 +5,7 @@ import type { NativeExtensions } from '../../ports/native-extensions'
  */
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
-import type { BrowserStudio } from '../../browser'
+import type { BrowserStudio, ChatPreview } from '../../browser'
 import { createAssignmentChanges, createHandoffsPending, type CheckApprovals, type StudioTool } from '../../studio'
 import type { ExplorerWatch, FileSearch, PreviewWatch, TextSearches } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
@@ -60,11 +60,11 @@ import { routeNewSession, type NewSessionRouteDependencies } from './new-session
 import { gitWriterAuthorization } from './git-writer'
 import { chatTerminal } from './handoff-terminal'
 import { routeNative } from './native'
-import type { ChatPreview } from '../../browser'
 import { routeBrowser } from './browser'
 import { scheduledChecks } from './native-automation'
 import { routePreview } from './preview'
 import { routeProviders } from './providers'
+import { routeOllama } from './ollama'
 import type { ProviderRegistry, ProviderPolicy, ProviderPreferencesPort } from '../../providers'
 import { routeRecent } from './recent'
 import { routeSearch } from './search'
@@ -189,6 +189,8 @@ export interface RouteDependencies extends ImportSources {
   policy: ProviderPolicy
   ownership: import('../../providers').SessionOwnership
   preferences: ProviderPreferencesPort
+  /** Zustand und Modelle von Ollama für die Einstellungen (ollama-integration/09); fehlt: „nicht installiert“. */
+  ollama?: import('../../ports/ollama-api').OllamaProbe | undefined
   list: Sessions
   opener: EnvironmentOpener
   language: AppLanguage
@@ -312,6 +314,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         system.dialog,
         list?.invalidateSessionMetadata
       ),
+      routeOllama(router, parts.ollama),
       routeNewSession(router, { ...newSessionParts, checkout }),
       routeExplorer(router, {
         host: platform.id,

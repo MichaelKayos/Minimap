@@ -307,3 +307,25 @@ describe('report_result schreibt über den Hauptprozess (S8)', () => {
     expect(text).toContain('im Worktree')
   })
 })
+
+describe('report_result im Prozess (ollama-integration/10, G12, G28)', () => {
+  it('nur mit tragendem Grant der Session, mit denselben Prüfungen wie am Gateway', async () => {
+    const tool = toolWith()
+    expect(tool.inProcess.granted(session)).toBe(false)
+    expect(await tool.inProcess.report(session, { task, feedback: note, change: 'x' })).toEqual({ reason: 'not-bound' })
+    ;(await tool.start(env, env))!.bind(session)
+    await sentHandoff()
+    expect(tool.inProcess.granted(session)).toBe(true)
+    expect(tool.inProcess.granted(stranger)).toBe(false)
+    expect(await tool.inProcess.report(session, { task, feedback: note, change: 'x', sessionId: stranger })).toEqual({
+      reason: 'foreign-session'
+    })
+    expect(await tool.inProcess.report(session, { task, feedback: note, change: 'Knopf größer' })).toEqual({
+      ok: true,
+      result: { accepted: true, task, feedback: note, check: 'unchecked' }
+    })
+    expect(createHandoffJournal(appData).of(env)[0]?.refusals).toEqual([
+      { reason: 'foreign-session', at: new Date(1_000).toISOString() }
+    ])
+  })
+})

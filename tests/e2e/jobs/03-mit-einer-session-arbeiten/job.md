@@ -218,3 +218,21 @@ Datei: `codex-im-terminal.e2e.mjs` (übernommen von testing/58, Fall `70-codex-t
 9. Kachel öffnen → dasselbe Terminal mit seiner Ausgabe.
 10. Enter → derselbe Prozess zählt `PTY-<pid>-2`.
 11. „Weitere Aktionen“ › „Terminal schließen“, bestätigen → kein Terminal mehr, auch nicht im Hauptprozess.
+
+## 11. Mit Ollama arbeiten
+
+Datei: `mit-ollama-arbeiten.e2e.mjs` (ollama-integration/08)
+
+- **Auslöser:** „Mit Optionen“, Anbieter „Ollama“, ein Modell mit Werkzeugen, „Mit Dateifreigabe“, „Starten“; im Chat „Einmal erlauben“.
+- **Ergebnis:** Das lokale Modell legt nach der Freigabe die Datei im Projekt an; unter dem Eingabefeld stehen die Tokens des Laufs und „lokal“ statt Kosten.
+- **Grenzen:** HTTP zum Ersatz für Ollama (`MINIMAP_E2E_OLLAMA=1`, `tests/e2e/build/ollama.ts` mit `tests/fakes/ollama-server.ts`), die eigene Schleife im Hauptprozess, Datei im Projekt.
+- **Ausgangslage:** `agents.json` ohne Sessions, damit der Ordner für die Dateifreigabe frei ist (ADR 0024); `afterEach` schreibt die Vorlage zurück und löscht `notiz.md` und die Dateien `ollama-*` im Profil.
+
+### Journey: Nach einer Freigabe liegt die Notiz im Projekt, und der Chat nennt Tokens und „lokal“
+
+1. App mit dem Ersatz für Ollama, Nordlicht öffnen → „Mit Optionen“ bedienbar.
+2. „Mit Optionen“, Anbieter „Ollama“ → das erste Modell `gemma3:1b` mit „Nur Chat“ als Wort.
+3. Modell `qwen3:1.7b`, „Mit Dateifreigabe“, Erste Nachricht, „Starten“ → die Freigabe für `notiz.md`.
+4. „Einmal erlauben“ → die Antwort des Modells im Chat.
+5. Unter dem Eingabefeld → `328 ein · 34 aus` und „lokal“.
+6. Im Projekt → `notiz.md` mit dem Inhalt aus dem Werkzeugaufruf.

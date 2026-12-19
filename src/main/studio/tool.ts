@@ -29,6 +29,7 @@ import { isRecord } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { StudioToolCalls } from '../ports/local-tools'
 import type { Logger } from '../ports/logger'
 import type { StudioPipeListener, StudioToolHost } from '../ports/studio-tool'
 import { createHandoffJournal } from './handoff-journal'
@@ -200,7 +201,27 @@ export function createStudioTool(parts: StudioToolParts) {
     }))
   }
 
+  /** Der Grant der Session, wenn er aus diesem Lauf der App stammt und trägt. */
+  function liveGrant(session: SessionId): ToolGrant | undefined {
+    const entry = sessions()[session]
+    const grant = entry && current.get(entry.key)
+    return grant && grant.session === session && gateway.live(grant.id) ? grant : undefined
+  }
+
+  /**
+   * `report_result` direkt im Prozess (ollama-integration/10, G12): für die Schleife von Ollama. Das Recht ist der
+   * Grant der Session wie über die Pipe (G28); eine Session, die das Studio nicht mit Werkzeug gestartet hat, hat keins.
+   */
+  const inProcess: StudioToolCalls = {
+    granted: (session) => !!liveGrant(session),
+    async report(session, input) {
+      const grant = liveGrant(session)
+      return grant ? gateway.report(grant.id, input) : { reason: 'not-bound' }
+    }
+  }
+
   return {
+    inProcess,
     /** Ob dieser Build den MCP-Prozess starten kann. */
     available: (): boolean => !!host?.server,
     /** Ein Start aus dem Studio: die Datei für `--mcp-config`; `undefined` ohne Werkzeug (Dateiweg). */
@@ -232,10 +253,7 @@ export function createStudioTool(parts: StudioToolParts) {
       const entry = sessions()[session]
       if (!entry) return { kind: 'file', reason: 'not-studio-started' }
       // Nur mit einem Grant aus diesem Lauf der App: nach einem Neustart hängt der MCP-Prozess an einer toten Pipe.
-      const grant = current.get(entry.key)
-      return grant && grant.session === session && gateway.live(grant.id)
-        ? { kind: 'tool' }
-        : { kind: 'file', reason: 'unavailable' }
+      return liveGrant(session) ? { kind: 'tool' } : { kind: 'file', reason: 'unavailable' }
     },
     /**
      * Der jüngste Grant der Session, wenn er aus diesem Lauf der App stammt und

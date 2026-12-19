@@ -10,7 +10,7 @@ import type {
   NativeStart,
   NativeInterrupt,
   NativeSteer,
-  NativeAnswer
+  ProviderAnswer
 } from '../../shared/sessions/native-provider'
 import type { NativeEvent, NativeSnapshot } from '../../shared/sessions/native-session'
 import type { NativeReason } from '../../shared/sessions/native-values'
@@ -69,6 +69,13 @@ export interface NativeAgentProvider {
   start(input: NativeStart): Acknowledgement
   steer?(input: NativeSteer): Acknowledgement
   interrupt(input: NativeInterrupt): Acknowledgement
-  answer(input: NativeAnswer): Acknowledgement
+  /** „Für diese Session erlauben“ hält der Hauptprozess; der Anbieter sieht nur „approve“. */
+  answer(input: ProviderAnswer): Acknowledgement
   close(sessionId: SessionId): Acknowledgement
+  /**
+   * Die Session wurde gelöscht: Der Anbieter entfernt, was er selbst zu ihr hält (bei Ollama den vollen Kontext,
+   * ollama-integration/06, G10). Endet nie mit einer Ausnahme. Anbieter, deren Verlauf der fremden Laufzeit gehört,
+   * haben das nicht.
+   */
+  forget?(sessionId: SessionId, threadId: NativeSnapshot['threadId']): Promise<void>
 }

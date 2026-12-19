@@ -85,6 +85,12 @@ function nextProfile(
 /** Was das Optionsmenü vom Gespräch braucht; vor dem Start (rechte Seitenleiste) gibt es nur den Anbieter. */
 export type OptionsState = NativeSnapshot | { phase: 'draft'; providerId: NativeSnapshot['providerId'] }
 
+/** Das Modell, mit dem die Session lief (G22): des laufenden Laufs, sonst des letzten; vor dem ersten Lauf keines. */
+export function sessionModel(snapshot: OptionsState | undefined): string | undefined {
+  if (!snapshot || snapshot.phase === 'draft') return undefined
+  return snapshot.phase === 'active' ? snapshot.config.model : snapshot.lastRun?.config.model
+}
+
 export function nextOptions(data: NativeCapabilities, previous?: NativeDraft['options']) {
   const model = data.models.find((item) => item.id === previous?.model) ?? data.models[0]
   if (!model || !data.profiles.includes('read-only')) return

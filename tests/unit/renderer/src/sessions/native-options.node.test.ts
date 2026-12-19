@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { m } from '@src/renderer/src/composables/use-i18n'
-import { accessOf, canApprove, permissionItems, selectModel } from '@src/renderer/src/sessions/native-options'
+import {
+  accessOf,
+  canApprove,
+  permissionItems,
+  selectModel,
+  sessionModel
+} from '@src/renderer/src/sessions/native-options'
+import type { NativeSnapshot } from '@src/shared/sessions/native-session'
 import { permittedNativeProfiles, type NativeCapabilities } from '@src/shared/sessions/native-provider'
 
 const model = { id: 'g2', efforts: ['low', 'high'], defaultEffort: 'high' }
@@ -105,4 +112,16 @@ describe('Zugriff einer nativen Session (infrastructure/27)', () => {
     })
     expect(items.find(({ key }) => key === 'workspace')).toMatchObject({ detail: m().nativeOptions.autoEditHint })
   })
+})
+
+it('nennt das Modell der Session: des laufenden Laufs, sonst des letzten, vor dem ersten Lauf keines (G22)', () => {
+  const config = { model: 'gemma3:1b', effort: null, profile: 'approval' as const, cwd: '/arbeit' }
+  const base = { providerId: 'ollama', lastRun: null } as unknown as NativeSnapshot
+  expect(sessionModel(undefined)).toBeUndefined()
+  expect(sessionModel({ phase: 'draft', providerId: base.providerId })).toBeUndefined()
+  expect(sessionModel({ ...base, phase: 'free' } as NativeSnapshot)).toBeUndefined()
+  const ran = { runId: 'r', config, result: { kind: 'completed' } }
+  expect(sessionModel({ ...base, phase: 'free', lastRun: ran } as NativeSnapshot)).toBe('gemma3:1b')
+  const active = { ...base, phase: 'active', config: { ...config, model: 'qwen3:1.7b' } } as NativeSnapshot
+  expect(sessionModel(active)).toBe('qwen3:1.7b')
 })

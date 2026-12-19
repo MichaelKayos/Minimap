@@ -2,7 +2,15 @@ import { computed, type Ref } from 'vue'
 import type { Draft } from '../sessions/native-queue'
 import type { NativeDraft } from '../../../shared/contract/native'
 import { permittedNativeProfiles, type NativeCapabilities } from '../../../shared/sessions/native-provider'
-import { accessOf, permissionItems, selectModel, type OptionItem, type OptionsState } from '../sessions/native-options'
+import { targets } from '../../../shared/provider-settings'
+import {
+  accessOf,
+  permissionItems,
+  selectModel,
+  sessionModel,
+  type OptionItem,
+  type OptionsState
+} from '../sessions/native-options'
 import { useMessages } from './use-i18n'
 import { NOTICE_TTL, useNoticesStore } from '../stores/notices'
 
@@ -16,6 +24,10 @@ export function useNativeOptions(props: Source, options: Ref<Options>) {
   const notices = useNoticesStore()
   const active = computed(() => (props.snapshot.phase === 'active' ? props.snapshot.config : undefined))
   const model = computed(() => props.capabilities.models.find((item) => item.id === options.value.model))
+  // Bei Ollama ist das Modell je Session fest (G22): nach dem ersten Lauf keine Wahl mehr, ein anderes heißt neue Session.
+  const fixedModel = computed(
+    () => String(props.snapshot.providerId) === targets.ollama.instanceId && sessionModel(props.snapshot) !== undefined
+  )
   const profiles = computed(() => permittedNativeProfiles(props.capabilities))
   const approval = computed(() => profiles.value.includes('approval'))
   const commands = computed(() => approval.value && props.capabilities.features['command-approval'] === 'confirmed')
@@ -55,14 +67,21 @@ export function useNativeOptions(props: Source, options: Ref<Options>) {
         locked: props.snapshot.phase !== 'free' && props.snapshot.phase !== 'draft',
         hint: accessHint()
       }
-    const effort = kind === 'effort'
+    return kind === 'effort' ? effortMenu() : modelMenu()
+  }
+  function effortMenu() {
+    const selected = options.value.effort ?? ''
+    const items = effortOptions.value
+    return { kind: 'effort' as const, title: t.value.effort, items, selected, locked: false, hint: undefined }
+  }
+  function modelMenu() {
     return {
-      kind,
-      title: effort ? t.value.effort : t.value.model,
-      items: effort ? effortOptions.value : props.capabilities.models.map((item) => ({ key: item.id, label: item.id })),
-      selected: effort ? (options.value.effort ?? '') : options.value.model,
-      locked: false,
-      hint: undefined
+      kind: 'selection' as const,
+      title: t.value.model,
+      items: props.capabilities.models.map((item) => ({ key: item.id, label: item.id })),
+      selected: options.value.model,
+      locked: fixedModel.value,
+      hint: fixedModel.value ? t.value.modelFixed : undefined
     }
   }
   function accessHint() {
@@ -96,8 +115,11 @@ export function useNativeOptions(props: Source, options: Ref<Options>) {
         options.value = { ...options.value, effort: key || null }
       return
     }
+    chooseModel(key)
+  }
+  function chooseModel(key: string) {
     const item = props.capabilities.models.find((entry) => entry.id === key)
-    if (!item) return
+    if (!item || fixedModel.value) return
     const selected = selectModel(item, options.value.effort)
     options.value = { ...options.value, model: selected.model, effort: selected.effort }
     if (selected.adjusted)

@@ -39,4 +39,10 @@ describe('Anbieter und Art im gemischten Bestand', () => {
     expect(providerIcon('gemini')).toEqual({ glyph: '✦', tone: 'gemini' })
     expect(providerIcon('codex')).toEqual({ glyph: 'Co', tone: 'other' })
   })
+  it('nennt Ollama „Ollama“ mit neutralem Symbol statt Logo (G9)', () => {
+    expect(providerName('ollama', words)).toBe('Ollama')
+    expect(providerShortName('ollama', words)).toBe('Ollama')
+    expect(providerIcon('ollama')).toEqual({ glyph: '◎', tone: 'other' })
+    expect(providerLabel({ kind: 'native', providerId: 'ollama' }, words)).toBe('Ollama · Chat')
+  })
 })

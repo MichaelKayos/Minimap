@@ -9,7 +9,7 @@ import { localServer } from '@src/main/adapters/codex/process'
 import { checkoutOwners } from '@src/main/adapters/checkout-owners'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import { createCodex } from '@src/main/adapters/codex/provider'
-import { nativeOpen, nativeStart, nativeAnswer, nativeSteer } from '@src/shared/sessions/native-provider'
+import { nativeOpen, nativeStart, providerAnswer, nativeSteer } from '@src/shared/sessions/native-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
 import { open, config } from './test-server'
 
@@ -170,7 +170,7 @@ async function fixture(root: string, tools?: 'workspace') {
       }
       expect(
         await provider.answer(
-          parse(nativeAnswer, { sessionId: open.sessionId, runId, actionId, requestId, subject, decision })
+          parse(providerAnswer, { sessionId: open.sessionId, runId, actionId, requestId, subject, decision })
         )
       ).toEqual({ value: true })
     }

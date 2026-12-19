@@ -48,9 +48,11 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
   const coding = ref(false)
   const requiresApproval = requirement && templateProfile(requirement) === 'approval'
   const model = ref('')
+  /** Ohne Vorlage wählt der Dialog den Aufwand, etwa „Denken“ bei Ollama (ollama-integration/08). */
+  const effort = ref<string | null>(null)
   const options = (): NativeDraft['options'] => ({
     model: model.value,
-    effort: config?.effort ?? null,
+    effort: config?.effort ?? effort.value,
     profile: profile.value === 'coding' ? 'approval' : profile.value,
     ...(profile.value === 'coding' ? { shell: true as const } : {})
   })
@@ -74,6 +76,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
   function explanation(reason: NativeReason | undefined) {
     const labels = words.value
     if (reason === 'missing-folder') return labels.folderUnavailable
+    if (reason === 'permission-required') return labels.notPermitted
     if (reason === 'unclear') return t.value.nativeChat.lost
     if (reason === 'incompatible' || reason === 'unsupported-version' || reason === 'invalid-result')
       return t.value.providerSettings.protocol
@@ -296,6 +299,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     connection,
     models,
     model,
+    effort,
     coding,
     fileApproval,
     profile,

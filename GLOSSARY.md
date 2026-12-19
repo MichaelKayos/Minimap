@@ -18,7 +18,7 @@ _Avoid_: Agent, Chat, Konversation
 _English_: Session. _Not_: Chat, Conversation
 
 **Agentenanbieter** (_English_: provider):
-Agentenlaufzeit wie Claude Code oder Codex. Eine **Instanz** bezeichnet eine konfigurierte Installation oder ein Profil. Das **Konto** bezeichnet die angemeldete Identität. Der **Speicherbereich** bestimmt, in welchem Datenbestand ein Gespräch liegt.
+Agentenlaufzeit wie Claude Code oder Codex. Bei Ollama, einem lokalen Modellserver, stellt Minimap selbst die Laufzeit ([ADR 0029](docs/adr/0029-ollama-als-eigener-anbieter.md)). Eine **Instanz** bezeichnet eine konfigurierte Installation oder ein Profil. Das **Konto** bezeichnet die angemeldete Identität. Der **Speicherbereich** bestimmt, in welchem Datenbestand ein Gespräch liegt.
 
 **Gespräch** (_English_: conversation):
 Verlauf beim Anbieter, etwa ein Codex-Thread. Seine externe Kennung ist von der Minimap-ID getrennt. Die **Bindung** hält die Zuordnung fest.

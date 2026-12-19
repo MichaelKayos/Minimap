@@ -4,7 +4,7 @@ import {
   nativeOpen,
   nativeResume,
   nativeStart,
-  nativeAnswer,
+  providerAnswer,
   nativeInterrupt,
   nativeCapabilities
 } from '@src/shared/sessions/native-provider'
@@ -34,7 +34,7 @@ it.each(['reply', 'deny'] as const)('spielt die Rückfrage bis zum Abschluss mit
   const waiting = events.at(-1)
   if (waiting?.kind !== 'requested') throw Error('Rückfrage fehlt')
   const { actionId, requestId, subject } = waiting.request
-  const answer = v.parse(nativeAnswer, {
+  const answer = v.parse(providerAnswer, {
     sessionId: input.sessionId,
     runId: start.runId,
     actionId,

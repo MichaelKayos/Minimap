@@ -21,6 +21,9 @@ const SECTIONS: Record<SectionId, Component> = {
   // Anbieter › Verbindungen und Diagnose (app-rahmen/86)
   connections: lazy(() => import('./SettingsProviderChecks.vue')),
 
+  // Anbieter › Ollama (ollama-integration/09, G23)
+  ollama: lazy(() => import('./ProviderOllama.vue')),
+
   // Inbox › Nachrichten (app-rahmen/87)
   'inbox-messages': lazy(() => import('./SettingsInboxMessages.vue')),
 

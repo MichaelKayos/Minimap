@@ -10,7 +10,7 @@ import type { SettingsPageMessages } from '../../../shared/i18n/de/settings-page
 export const SETTINGS_GROUPS = {
   general: ['general'],
   documents: ['documents'],
-  providers: ['providers', 'connections'],
+  providers: ['providers', 'connections', 'ollama'],
   inbox: ['inbox-messages', 'inbox-execution', 'inbox-communication', 'inbox-connections'],
   autopilot: ['autopilot'],
   workflow: ['workflow', 'workflow-templates'],

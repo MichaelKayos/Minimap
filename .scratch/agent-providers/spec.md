@@ -36,7 +36,7 @@ Eine Entwicklerin beginnt in Claude Code, öffnet parallel ein Codex-Terminal un
 
 ## Produktgrenzen
 
-**Q1 · Anbieter** — Die Agentenlaufzeit bestimmt den Anbieter. Claude Code bleibt Claude Code, auch wenn ein anderes System das Modell bereitstellt.
+**Q1 · Anbieter** — Die Agentenlaufzeit bestimmt den Anbieter. Claude Code bleibt Claude Code, auch wenn ein anderes System das Modell bereitstellt. Ausnahme: Ollama, für das Minimap selbst die Laufzeit stellt ([ADR 0029](../../docs/adr/0029-ollama-als-eigener-anbieter.md)).
 
 **Q2 · Session-Art** — Jeder Anbieter kann Terminal, nativen Chat oder beides anbieten. „Neues Terminal“ öffnet weiterhin eine eigenständige Shell.
 

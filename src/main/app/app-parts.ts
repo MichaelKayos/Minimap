@@ -7,6 +7,9 @@ import type { ResolveExecutable } from '../providers'
 import type { AppWindows, WindowParts } from '../windows'
 import type { StartClock } from '../diagnostics'
 import type { ProviderInstance } from '../ports/provider-instance'
+import type { OllamaProbe } from '../ports/ollama-api'
+import type { LocalToolSources } from '../ports/local-tools'
+import type { Settings } from '../settings'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { TextSearch } from '../ports/text-search'
@@ -108,9 +111,19 @@ export interface AppParts extends StudioAppParts {
   /**
    * Die Teile, die ins Protokoll schreiben. Den Ordner der Protokolle kennt erst
    * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (architecture/80). `environment`: die
-   * Variablen des MCP-Endpunkts für die Turns ohne Terminal (mcp-server/03, Q9).
+   * Variablen des MCP-Endpunkts für die Turns ohne Terminal (mcp-server/03, Q9). `appFiles`: die Ordner der App,
+   * etwa für die Kontextdateien von Ollama (ollama-integration/06). `settings`: die Einstellungen, erst beim Aufruf
+   * gefragt, etwa für Port und `num_ctx` je Modell von Ollama (ollama-integration/09); fehlt, gelten die Vorgaben.
+   * `localTools`: Minimaps eigene Werkzeuge (Erweiterungen, Studio) für die Schleife von Ollama, erst bei einem
+   * Lauf gefragt, denn sie entstehen nach diesen Teilen (ollama-integration/10).
    */
-  logged(log: Logger, environment?: EndpointVariables): LoggedParts
+  logged(
+    log: Logger,
+    environment?: EndpointVariables,
+    appFiles?: Pick<AppFiles, 'file'>,
+    settings?: () => Pick<Settings, 'get'>,
+    localTools?: () => LocalToolSources
+  ): LoggedParts
   /** Die Uhr für die Zeile `start`; nur Tests geben eine andere (performance/03). */
   startClock?: StartClock
   /** Nur für den E2E-Einstieg. */
@@ -126,4 +139,8 @@ interface LoggedParts extends SystemHost {
   agentProvider: AgentProvider & { sessions: AgentSessions }
   additionalProviders?: readonly ProviderInstance[]
   sessionPreferences: SessionPreferences
+  /** Zustand und Modelle von Ollama für die Einstellungen (ollama-integration/09); fehlt: „nicht installiert“. */
+  ollama?: OllamaProbe
+  /** Gespräche und MCP-Server der Schleife von Ollama (ollama-integration/11); ihr Abbau mit der App beendet sie. */
+  localServers?: Disposable
 }

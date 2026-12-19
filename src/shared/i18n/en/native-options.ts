@@ -41,6 +41,7 @@ export const nativeOptions = {
     'For one task, Claude can change files in the working folder without asking. Shell commands stay blocked.',
   bypassHint:
     'For one task, Claude makes changes and runs shell commands without asking. File tools stay limited to the working folder; commands run with your user rights and can reach beyond it. Only choose this in projects you trust.',
+  modelFixed: 'The model is fixed for this session. Another model means a new session.',
   locked: 'You can change permissions once the current task ends.',
   unavailable: 'The runtime has not confirmed the safeguards required for changes.',
   denied: 'The task could not start with the selected permissions. Confirmed permissions remain unchanged.',
@@ -48,9 +49,20 @@ export const nativeOptions = {
   unset: 'The previous effort is unavailable. The provider has not confirmed a default.',
   expired: 'The request has expired.',
   accepted: 'Allowed once',
+  acceptedSession: 'Allowed for this session',
   rejected: 'Declined',
   answered: 'Answered',
   resolved: 'Request resolved',
   single: 'This decision applies only to the action shown.',
+  sessionScope:
+    '“Allow once” applies only to the action shown, “Allow for this session” to all file changes until the session closes.',
+  toolScope: (name: string) =>
+    `“Allow once” applies only to the action shown, “Allow for this session” to all calls of ${name} until the session closes.`,
+  systemPrompt: 'System prompt',
+  facts: {
+    local: 'local',
+    chatOnly: 'Chat only',
+    tokens: (input: string, output: string) => `${input} in · ${output} out`
+  },
   choose: 'Select an answer'
 }

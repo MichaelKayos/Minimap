@@ -8,7 +8,7 @@ import type { NativeAgentProvider, NativeReply, SkillCatalog } from '../ports/na
 import type { Disposable } from '../ports/disposable'
 import type { NativeFolders } from '../ports/native-folders'
 import { workspaceFiles, prepareContext, type ContextFiles } from './native-context'
-import { acceptsPlan, providerPrompt, checkCommand, refusedStart, steerTurn } from './native-commands'
+import { acceptsPlan, providerPrompt, checkCommand, refusedStart, steerTurn, interruptRun } from './native-commands'
 import { createReview } from './native-review'
 import { nativeChanges } from './native-changes'
 import type { NativeIndex } from '../ports/native-index'
@@ -67,7 +67,8 @@ export function createNativeConversation(
     approvalAllowed
   })
 
-  function advance(event: NativeEvent, next: NativeSnapshot) {
+  function advance(confirmed: NativeEvent, next: NativeSnapshot) {
+    const event = answers.settle(current(), confirmed)
     entry.conversation.snapshot = next
     const transient = events.record(event)
     inspection.note(event)
@@ -83,6 +84,7 @@ export function createNativeConversation(
     save(transient, entry)
     if (!transient) changed(entry.environment)
     events.publish(event)
+    answers.follow(next)
   }
 
   function end(kind: 'closed' | 'connection-lost') {
@@ -327,19 +329,7 @@ export function createNativeConversation(
     }
     return persist()
   }
-  async function interrupt(input: NativeInterrupt): Promise<NativeReply<true>> {
-    const state = current()
-    if (state.phase !== 'active' || input.runId !== state.runId) return { reason: 'wrong-run' }
-    if (state.control) return { reason: 'busy' }
-    refresh({ ...state, control: 'interrupting' })
-    const result = await provider.interrupt(input)
-    const latest = current()
-    if ('reason' in result && latest.phase === 'active' && latest.runId === state.runId) {
-      if (result.reason === 'connection-lost') lost()
-      else refresh({ ...latest, control: undefined })
-    }
-    return result
-  }
+  const interrupt = (input: NativeInterrupt) => interruptRun(provider, input, current, refresh, lost)
 
   async function close(): Promise<NativeReply<true>> {
     if (running() || binding || changes.modifying) return { reason: 'busy' }
@@ -403,6 +393,7 @@ export function createNativeConversation(
     start,
     resume,
     answer: answers.answer,
+    grants: answers.grants,
     steer: (input: NativeSteer) =>
       steerTurn(provider, current(), input, attached && !closing && approvalAllowed(current())),
     interrupt,

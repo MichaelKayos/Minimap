@@ -56,7 +56,13 @@ function providerEntries(t: Messages): SettingEntry[] {
     { label: p.installations, section: 'providers', setting: 'installations' },
     { label: p.managed, section: 'providers', setting: 'managed' },
     { label: t.settingsPage.rules, section: 'providers', setting: 'policy' },
-    { label: p.cliOverview, section: 'connections', setting: 'cli' }
+    { label: p.cliOverview, section: 'connections', setting: 'cli' },
+    // Ollama (ollama-integration/09, G23)
+    { label: p.ollama, section: 'ollama', setting: 'ollama-state' },
+    { label: p.ollamaSettings.port, section: 'ollama', setting: 'ollama-port' },
+    { label: p.ollamaSettings.model, section: 'ollama', setting: 'ollama-model' },
+    { label: p.ollamaSettings.contexts, section: 'ollama', setting: 'ollama-contexts' },
+    { label: p.ollamaSettings.servers, section: 'ollama', setting: 'ollama-servers' }
   ]
 }
 

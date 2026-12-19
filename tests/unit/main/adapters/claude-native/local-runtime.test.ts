@@ -9,7 +9,7 @@ import { runClaudePrint } from '@src/main/adapters/platform/claude-print-process
 import { nativeClaudeProvider } from '@src/main/adapters/claude-native'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import type { Print } from '@src/main/adapters/claude-native/access'
-import { nativeOpen, nativeStart, nativeAnswer } from '@src/shared/sessions/native-provider'
+import { nativeOpen, nativeStart, providerAnswer } from '@src/shared/sessions/native-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
 
 // Keine Anmeldedaten übernehmen. Nur der Test leitet die echte CLI an einen
@@ -196,7 +196,7 @@ async function chat(file: string, cwd: string) {
     if (event?.kind !== 'requested') throw Error('Anfrage fehlt')
     const { actionId, requestId, subject } = event.request
     if (kind === 'command') expect(subject).toBe('node check.cjs')
-    const input = parse(nativeAnswer, {
+    const input = parse(providerAnswer, {
       sessionId,
       runId: event.runId,
       actionId,

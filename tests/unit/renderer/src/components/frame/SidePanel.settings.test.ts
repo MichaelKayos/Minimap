@@ -84,7 +84,7 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
     await flushPromises()
     expect(useSettingsPageStore().section).toBe('providers')
     expect(groups(wrapper)[2]!.attributes('aria-expanded')).toBe('true')
-    expect(subs(wrapper).map((button) => button.text())).toEqual(['Vorgaben', 'Verbindungen und Diagnose'])
+    expect(subs(wrapper).map((button) => button.text())).toEqual(['Vorgaben', 'Verbindungen und Diagnose', 'Ollama'])
     expect(marked(wrapper)).toEqual([['Vorgaben', 'page']])
     await subs(wrapper)[1]!.trigger('click')
     await flushPromises()

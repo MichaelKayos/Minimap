@@ -23,6 +23,7 @@ export function providerName(id: string, words: Labels) {
   if (id === targets.background.instanceId) return words.claude
   if (id === 'gemini') return words.gemini
   if (id === targets.chat.instanceId) return words.codex
+  if (id === targets.ollama.instanceId) return words.ollama
   return id
 }
 
@@ -31,6 +32,7 @@ export function providerShortName(id: string, words: Labels): string {
   if (id === targets.background.instanceId) return words.claudeShort
   if (id === 'gemini') return words.gemini
   if (id === targets.chat.instanceId) return words.codex
+  if (id === targets.ollama.instanceId) return words.ollama
   return id
 }
 
@@ -38,6 +40,8 @@ export function providerShortName(id: string, words: Labels): string {
 export function providerIcon(id: string): { glyph: string; tone: 'claude' | 'gemini' | 'other' } {
   if (id === targets.background.instanceId) return { glyph: 'C', tone: 'claude' }
   if (id === 'gemini') return { glyph: '✦', tone: 'gemini' }
+  // Neutral statt des Ollama-Logos (G9).
+  if (id === targets.ollama.instanceId) return { glyph: '◎', tone: 'other' }
   const short = id.trim().slice(0, 2)
   const glyph = short ? short[0]!.toUpperCase() + short.slice(1) : '?'
   return { glyph, tone: 'other' }

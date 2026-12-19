@@ -14,6 +14,7 @@ describe('Hinweis zu einem Ereignis', () => {
   it('nennt die Frage und die Entscheidung dazu', () => {
     expect(notice({ kind: 'requested', request: { subject: 'Datei schreiben?' } })).toBe('Datei schreiben?')
     expect(notice({ kind: 'resolved', decision: 'approve' })).toBe(messages.nativeOptions.accepted)
+    expect(notice({ kind: 'resolved', decision: 'approve-session' })).toBe('Für diese Session erlaubt')
     expect(notice({ kind: 'resolved', decision: 'deny' })).toBe(messages.nativeOptions.rejected)
     expect(notice({ kind: 'resolved', decision: 'reply' })).toBe(messages.nativeOptions.answered)
     expect(notice({ kind: 'resolved', decision: 'unknown' })).toBe(messages.nativeOptions.resolved)
@@ -32,6 +33,17 @@ describe('Hinweis zu einem Ereignis', () => {
       messages.sessionDialogs.newSession.native.expired
     )
     expect(notice({ kind: 'failed', reason: 'offline', reusable: true })).toBe(words.failed)
+  })
+
+  it('nennt die Enden eines Laufs der eigenen Schleife als Wort (ollama-integration/06)', () => {
+    const failed = (reason: string) => notice({ kind: 'failed', reason, reusable: true }, { provider: 'ollama' })
+    expect(failed('step-limit')).toBe('Schrittgrenze erreicht')
+    expect(failed('context-full')).toBe('Kontext voll')
+    expect(failed('server-crashed')).toBe('Ollama abgestürzt (vermutlich zu wenig Speicher)')
+    const english = messagesFor('en')
+    expect(activityNotice(event({ kind: 'failed', reason: 'step-limit', reusable: true }), english, {})).toBe(
+      'Step limit reached'
+    )
   })
 
   it('beendet einen Lauf mit Fehlern unterwegs, wieder gefangen oder schlicht', () => {

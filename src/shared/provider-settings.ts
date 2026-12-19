@@ -7,7 +7,9 @@ export const targets = {
   direct: v.parse(providerTarget, { instanceId: 'codex', kind: 'terminal' }),
   claudeChat: v.parse(providerTarget, { instanceId: 'claude', kind: 'native' }),
   chat: v.parse(providerTarget, { instanceId: 'codex', kind: 'native' }),
-  gemini: v.parse(providerTarget, { instanceId: 'gemini', kind: 'terminal' })
+  gemini: v.parse(providerTarget, { instanceId: 'gemini', kind: 'terminal' }),
+  // Nur als Chat (G1): Ollama hat keine Agenten-CLI, die ein Terminal tragen könnte.
+  ollama: v.parse(providerTarget, { instanceId: 'ollama', kind: 'native' })
 }
 export function sameTarget(a: ProviderTarget, b: ProviderTarget) {
   return a.instanceId === b.instanceId && a.kind === b.kind

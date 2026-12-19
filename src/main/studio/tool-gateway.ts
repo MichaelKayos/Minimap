@@ -293,6 +293,13 @@ export function createToolGateway(parts: ToolGatewayParts) {
       if (!grant || check(grant)) return false
       return grant.state === 'issued' || (open.get(id) ?? 0) > 0
     },
+    /** `report_result` ohne Pipe, für eine Session im Prozess (ollama-integration/10): dieselben Prüfungen. */
+    async report(id: string, input: unknown): Promise<Answer> {
+      const grant = byId.get(id)
+      const answer = await call(REPORT_RESULT, input, grant)
+      if ('reason' in answer) parts.refused?.(answer.reason, grant, input)
+      return answer
+    },
     connect
   }
 }

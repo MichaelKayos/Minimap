@@ -28,7 +28,7 @@ describe('Register der Seite Einstellungen (app-rahmen/84, Entscheidungen 3, 13 
       'extensions',
       'mcp-server'
     ])
-    expect(SETTINGS_GROUPS.providers).toEqual(['providers', 'connections'])
+    expect(SETTINGS_GROUPS.providers).toEqual(['providers', 'connections', 'ollama'])
     expect(SETTINGS_GROUPS.inbox).toEqual([
       'inbox-messages',
       'inbox-execution',

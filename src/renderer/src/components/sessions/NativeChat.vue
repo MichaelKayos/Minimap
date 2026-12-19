@@ -46,10 +46,12 @@ const {
   status,
   rows,
   texts,
+  usage,
   disconnected,
   refused,
   canSend,
   busy,
+  grants,
   submit,
   implement,
   interrupt,
@@ -280,6 +282,8 @@ function quote(text: string) {
               :capabilities="capabilities"
               :can-send="canSend"
               :busy="busy"
+              :grants="grants"
+              :tokens="usage"
               @submit="submit"
               @interrupt="interrupt"
               @context="showContext"

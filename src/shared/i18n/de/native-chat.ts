@@ -164,6 +164,14 @@ export const nativeChat = {
   claudeExpired:
     'Die Anmeldung bei Claude Code ist abgelaufen. Führe „claude auth login --claudeai“ im Terminal aus und versuche den Auftrag erneut.',
   failed: 'Auftrag fehlgeschlagen',
+  // Die Enden eines Laufs der eigenen Schleife von Ollama (ollama-integration/06, G7, G18, G27).
+  runEnds: {
+    'step-limit': 'Schrittgrenze erreicht',
+    'context-full': 'Kontext voll',
+    'server-crashed': 'Ollama abgestürzt (vermutlich zu wenig Speicher)'
+  },
+  /** Die eingeklappten Denkschritte eines Modells (ollama-integration/08, G20). */
+  thinking: 'Denken',
   closed: 'Session beendet',
   lost: 'Verbindung verloren · Ausgang unbekannt',
   proposal: 'Vorschlag',

@@ -62,6 +62,11 @@
       },
       { "name": "lifecycle", "patterns": ["src/main/lifecycle/**"], "publicFiles": ["src/main/lifecycle/index.ts"] },
       {
+        "name": "local-agent",
+        "patterns": ["src/main/local-agent/**"],
+        "publicFiles": ["src/main/local-agent/index.ts"]
+      },
+      {
         "name": "mcp-endpoint",
         "patterns": ["src/main/mcp-endpoint/**"],
         "publicFiles": ["src/main/mcp-endpoint/index.ts"]
@@ -97,6 +102,8 @@
       { "from": "diagnostics", "allow": [] },
       { "from": "host", "allow": [] },
       { "from": "lifecycle", "allow": [] },
+      // Werkzeugregister und eigene Werkzeuge der eigenen Schleife (ollama-integration/05): nur Ports und shared.
+      { "from": "local-agent", "allow": [] },
       // Der MCP-Endpunkt (mcp-server/03) kennt nur Ports und shared; Einstellungen und Fenster gibt ihm der Zusammenbau.
       { "from": "mcp-endpoint", "allow": [] },
       { "from": "providers", "allow": [] },
@@ -149,6 +156,7 @@
           "i18n",
           "independent-review",
           "lifecycle",
+          "local-agent",
           "mcp-endpoint",
           "menu",
           "providers",

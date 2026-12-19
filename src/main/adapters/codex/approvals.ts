@@ -1,7 +1,7 @@
 import { win32 } from 'node:path'
 import * as v from 'valibot'
 import { sameFolder, containsPath } from '../../../shared/path-containment'
-import type { NativeAnswer, NativeStart } from '../../../shared/sessions/native-provider'
+import type { ProviderAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import { actionId, nativeRequestId as requestId, subject } from '../../../shared/sessions/native-values'
 import type { Message, Rpc } from './rpc'
@@ -86,7 +86,7 @@ export function approvals(input: NativeStart, rpc: Rpc, emit: Emit) {
     pending.set(parsed.output.requestId, { ...parsed.output, id })
     emit({ kind: 'requested', request: parsed.output })
   }
-  function answer(input: NativeAnswer): NativeReply<true> {
+  function answer(input: ProviderAnswer): NativeReply<true> {
     const binding = pending.get(input.requestId)
     if (!binding || binding.decision || binding.actionId !== input.actionId || binding.subject !== input.subject)
       return { reason: 'wrong-request' }

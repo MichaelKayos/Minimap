@@ -22,6 +22,7 @@ import { teamState, teamLaunch, teamEvidence } from '../sessions/native-team'
 import { mailCommand, mailState } from '../sessions/native-mail'
 import { gitQuery, gitRequest, gitStatus, gitOutcome } from '../sessions/native-git'
 import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
+import { nativeGrant } from '../sessions/native-grants'
 import {
   identifier,
   nativeReason,
@@ -182,7 +183,9 @@ export const native = {
       v.strictObject({
         ...conversation.entries,
         draft: v.optional(savedDraft),
-        observing: v.exactOptional(v.literal(true))
+        observing: v.exactOptional(v.literal(true)),
+        // Nur aus dem Speicher des Hauptprozesses, nie aus der gespeicherten Session (G15).
+        grants: v.exactOptional(v.array(nativeGrant))
       })
     ),
     reads: true

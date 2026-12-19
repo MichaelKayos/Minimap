@@ -116,9 +116,11 @@ function nativeConformance(name: string, create: Factory) {
       assert('value' in reply)
       expect(reply.value.options.models).toEqual(models)
       for (const profile of profiles) {
+        // Ohne Shell (Ollama, ollama-integration/06) braucht die Einzelfreigabe keine Befehlsfreigabe.
+        const commands = features['command-approval']
         const allowed =
           profile === 'read-only' ||
-          (features['command-approval'] === 'confirmed' && features['file-approval'] === 'confirmed')
+          ((commands === 'confirmed' || commands === 'unsupported') && features['file-approval'] === 'confirmed')
         expect(reply.value.options.profiles.includes(profile)).toBe(allowed)
         for (const { id: model, efforts } of models) {
           for (const effort of [null, ...efforts, 'fremd']) {

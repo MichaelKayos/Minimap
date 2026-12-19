@@ -48,6 +48,11 @@ async function page(section: SectionId) {
   })
   api.answer(contract.providers.targets, () => [targets.background, targets.chat, targets.direct])
   api.answer(contract.autopilot.config, () => DEFAULT_AUTOPILOT)
+  // Die Kontexte je Modell erscheinen nur mit einem installierten Modell (ollama-integration/09).
+  api.answer(contract.ollama.status, () => ({
+    availability: { state: 'ready' as const, version: '0.13.0' },
+    models: [{ name: 'qwen3:1.7b', size: 1, tools: true, thinking: false, contextLength: null }]
+  }))
   const { pinia } = seedWorkflow()
   const result = mountWithApp(SettingsPage, { api, pinia, attach: true })
   mounted = result.wrapper

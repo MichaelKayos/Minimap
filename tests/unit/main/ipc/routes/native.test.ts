@@ -3,6 +3,7 @@ import { native } from '@src/shared/contract/native'
 import { nativeAppData } from '@tests/fakes/native-app-data'
 import { setup, page } from './native-harness'
 import { parse } from 'valibot'
+import { absolutePath } from '@src/shared/brands'
 import { actionId as actionIdSchema } from '@src/shared/sessions/native-values'
 describe('Native Sessions am Router', () => {
   it('bindet auch nach Neustart an denselben Anbieter und sperrt die CLI-ID für das Terminal', async () => {
@@ -322,4 +323,15 @@ it('lässt nur das anfragende Fenster die Anmeldung abbrechen', async () => {
   expect(cancel).toHaveBeenCalledOnce()
   done()
   await signing
+})
+it('liefert die Erlaubnis für die Session nur mit dem Snapshot aus dem Speicher, nie aus dem Verlauf', async () => {
+  const { a, b, open, call, sessions, data } = setup('complete')
+  const draft = await open()
+  expect(await call(native.snapshot, draft.sessionId, a)).not.toHaveProperty('value.grants')
+  const found = sessions.find(absolutePath('/root'), draft.sessionId)
+  if ('reason' in found) throw Error(found.reason)
+  vi.spyOn(found.value, 'grants').mockReturnValue([{ kind: 'file' }])
+  expect(await call(native.snapshot, draft.sessionId, a)).toMatchObject({ value: { grants: [{ kind: 'file' }] } })
+  expect(await call(native.snapshot, draft.sessionId, b)).toMatchObject({ value: { grants: [{ kind: 'file' }] } })
+  expect(JSON.stringify(data.readChecked('native-sessions.json'))).not.toMatch(/grant/i)
 })

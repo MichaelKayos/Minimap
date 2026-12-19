@@ -1,0 +1,42 @@
+{
+  "parameters": "stop                           \"<end_of_turn>\"\ntemperature                    1\ntop_k                          64\ntop_p                          0.95",
+  "details": {
+    "parent_model": "dhiltgen/gemma3:1b-it-q4_K_M-llamacpp",
+    "format": "gguf",
+    "family": "gemma3",
+    "families": [
+      "gemma3"
+    ],
+    "parameter_size": "999.89M",
+    "quantization_level": "Q4_K_M",
+    "runner": "llamacpp"
+  },
+  "model_info": {
+    "gemma3.attention.head_count": 4,
+    "gemma3.attention.head_count_kv": 1,
+    "gemma3.attention.key_length": 256,
+    "gemma3.attention.layer_norm_rms_epsilon": 0.000001,
+    "gemma3.attention.sliding_window": 512,
+    "gemma3.attention.value_length": 256,
+    "gemma3.block_count": 26,
+    "gemma3.context_length": 32768,
+    "gemma3.embedding_length": 1152,
+    "gemma3.feed_forward_length": 6912,
+    "gemma3.rope.freq_base": 1000000,
+    "gemma3.rope.freq_base_swa": 10000,
+    "general.architecture": "gemma3",
+    "general.basename": "google-gemma-3",
+    "general.file_type": 15,
+    "general.finetune": "it",
+    "general.parameter_count": 999885952,
+    "general.quantization_version": 2,
+    "general.sampling.top_k": 64,
+    "general.sampling.top_p": 0.95,
+    "general.size_label": "1B",
+    "general.type": "model"
+  },
+  "capabilities": [
+    "completion"
+  ],
+  "modified_at": "2026-12-19T06:04:02.524357004+01:00"
+}

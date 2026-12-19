@@ -2,6 +2,7 @@
 import { computed, ref, watch, useId, useTemplateRef } from 'vue'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
 import type { NativeReason } from '../../../../shared/sessions/native-values'
+import { grantFor } from '../../../../shared/sessions/native-grants'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeDecisions } from '../../stores/native-decisions'
@@ -22,15 +23,34 @@ const failure = ref<NativeReason>()
 const locked = computed(() => sent.value || expired.value)
 const question = computed(() => request.value?.kind === 'question')
 const command = computed(() => request.value?.kind === 'command')
+// Ein Werkzeug der Schleife (ollama-integration/10): `subject` ist „Name\n{JSON}“; Name als Überschrift, Eingabe als Code.
+const toolCall = computed(() => {
+  const item = request.value
+  if (item?.kind !== 'tool') return undefined
+  const [first = '', ...input] = item.subject.split('\n')
+  return { name: item.tool ?? first, input: input.join('\n') }
+})
+const subject = computed(() => (toolCall.value ? toolCall.value.input || '{}' : request.value?.subject))
 const warningId = useId()
 const description = computed(() => (command.value ? warningId : undefined))
-const warning = computed(() => (command.value ? t.value.nativeOptions.shellWarning : t.value.nativeOptions.single))
 const folder = computed(() => active.value?.config.cwd)
 const primary = computed(() => {
   if (question.value) return { decision: 'reply' as const, disabled: locked.value || !text.value.trim() }
   if (command.value && !active.value?.config.shell) return undefined
   if (active.value?.config.profile === 'approval') return { decision: 'approve' as const, disabled: locked.value }
   return undefined
+})
+// „Für diese Session erlauben“ nur neben „Einmal erlauben“ und nur, wo die Anfrage eine Erlaubnis kennt (G3).
+// Ein Werkzeug je Name (ollama-integration/11): Der Hinweis nennt, für welches die Erlaubnis gilt.
+const grant = computed(() =>
+  primary.value?.decision === 'approve' && request.value ? grantFor(request.value) : undefined
+)
+const forSession = computed(() => !!grant.value)
+const warning = computed(() => {
+  const labels = t.value.nativeOptions
+  if (command.value) return labels.shellWarning
+  if (grant.value?.kind === 'tool') return labels.toolScope(grant.value.name)
+  return grant.value ? labels.sessionScope : labels.single
 })
 const details = computed(() => {
   const config = active.value?.config
@@ -68,7 +88,7 @@ watch(
   },
   { immediate: true, flush: 'post' }
 )
-async function decide(decision: 'reply' | 'approve' | 'deny') {
+async function decide(decision: 'reply' | 'approve' | 'approve-session' | 'deny') {
   const state = active.value
   const item = request.value
   if (!state || !item || locked.value) return
@@ -91,7 +111,8 @@ async function decide(decision: 'reply' | 'approve' | 'deny') {
 function rejected(decision: string, reason: NativeReason) {
   failure.value = reason
   // Nur eine vor dem Versand verweigerte Freigabe lässt eine weitere Entscheidung zu.
-  if (decision === 'approve' && (reason === 'missing-folder' || reason === 'folder-busy')) sent.value = false
+  const approving = decision === 'approve' || decision === 'approve-session'
+  if (approving && (reason === 'missing-folder' || reason === 'folder-busy')) sent.value = false
 }
 </script>
 
@@ -107,7 +128,8 @@ function rejected(decision: string, reason: NativeReason) {
     <strong>{{ t.nativeDecision[request.kind] }}</strong>
     <div class="folder">{{ folder }}</div>
     <div>{{ details }}</div>
-    <pre tabindex="0">{{ request.subject }}</pre>
+    <code v-if="toolCall" class="tool-name">{{ toolCall.name }}</code>
+    <pre tabindex="0">{{ subject }}</pre>
     <template v-if="request.change">
       <strong>{{ t.nativeOptions.change[request.change.operation] }}</strong>
       <pre class="preview" tabindex="0">{{ request.change.preview }}</pre>
@@ -115,7 +137,7 @@ function rejected(decision: string, reason: NativeReason) {
     <span :id="warningId" v-show="!question">{{ warning }}</span>
     <NativeQuestionInput v-if="question" v-model="text" :choices="request.choices" :locked="locked" />
     <div class="actions" @keydown.enter.space.capture="ignoreRepeat">
-      <span v-if="status" role="status">{{ status }}</span>
+      <span role="status">{{ status }}</span>
       <button class="button" type="button" :disabled="locked" @click="decide('deny')">
         {{ t.nativeDecision.deny }}
       </button>
@@ -128,6 +150,16 @@ function rejected(decision: string, reason: NativeReason) {
         @click="decide(primary.decision)"
       >
         {{ t.nativeDecision[primary.decision] }}
+      </button>
+      <button
+        v-if="forSession"
+        type="button"
+        class="button"
+        :aria-describedby="warningId"
+        :disabled="locked"
+        @click="decide('approve-session')"
+      >
+        {{ t.nativeDecision.session }}
       </button>
     </div>
   </section>
@@ -147,6 +179,7 @@ function rejected(decision: string, reason: NativeReason) {
   border-radius: var(--radius-m);
 }
 .folder,
+.tool-name,
 pre {
   font: var(--text-m)/1.5 var(--mono);
   white-space: pre-wrap;
@@ -155,6 +188,9 @@ pre {
 }
 .folder {
   color: var(--muted);
+}
+.tool-name {
+  font-weight: 600;
 }
 pre {
   margin: 0;

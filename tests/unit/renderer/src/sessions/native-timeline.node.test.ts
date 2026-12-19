@@ -84,3 +84,18 @@ it('erhält kompakte Historien mit ausgesparten Zwischenständen', () => {
   expect(parseEvents([start, first, last]).events).toEqual([start, first, last])
   expect(() => parseEvents([start, last, first])).toThrow()
 })
+
+it('fasst die Denkschritte eines Laufs in einer Zeile zusammen; Tokens bekommen keine (ollama-integration/08)', () => {
+  const { rows, record } = setup()
+  record({ kind: 'thinking-delta', text: 'Hm, ' })
+  record({ kind: 'thinking-delta', text: 'erst lesen.' })
+  record({ kind: 'usage', inputTokens: 146, outputTokens: 21 })
+  expect(rows).toMatchObject([{ id: 'e2', kind: 'event', event: { kind: 'thinking-delta', text: 'Hm, erst lesen.' } }])
+  record({ kind: 'failed', reason: 'step-limit', reusable: true })
+  record({ kind: 'thinking-delta', text: 'Neu' })
+  expect(rows.map((row) => row.kind === 'event' && row.event.kind)).toEqual([
+    'thinking-delta',
+    'failed',
+    'thinking-delta'
+  ])
+})

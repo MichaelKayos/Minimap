@@ -4,7 +4,7 @@ import { pathPlatformFor } from '../../../shared/path-containment'
 import type { NativeEvent, NativeSnapshot } from '../../../shared/sessions/native-session'
 import {
   nativeStart,
-  type NativeAnswer,
+  type ProviderAnswer,
   type NativeOpen,
   type NativeResume,
   type NativeStart,
@@ -307,7 +307,7 @@ export function nativeClaudeProvider(
       if (!session) return { reason: 'wrong-session' }
       return session.skills.list()
     },
-    async answer(answer: NativeAnswer) {
+    async answer(answer: ProviderAnswer) {
       const active = sessions.get(answer.sessionId)?.active
       if (!active || active.stop.signal.aborted) return { reason: 'wrong-run' }
       return active.answers.answer(answer)

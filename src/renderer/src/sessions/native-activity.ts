@@ -9,7 +9,13 @@ import type { NativeEvent } from '../../../shared/sessions/native-session'
 import { failureHint } from './provider-diagnostics'
 
 /** Die Entscheidung auf eine Frage, als Wort aus `nativeOptions`. */
-const decision = { approve: 'accepted', deny: 'rejected', reply: 'answered', unknown: 'resolved' } as const
+const decision = {
+  approve: 'accepted',
+  'approve-session': 'acceptedSession',
+  deny: 'rejected',
+  reply: 'answered',
+  unknown: 'resolved'
+} as const
 
 /** Das Wort für das Ende eines Laufs; andere Ereignisse haben keins. */
 function resultNotice(kind: NativeEvent['kind'], words: Messages['nativeChat']): string {

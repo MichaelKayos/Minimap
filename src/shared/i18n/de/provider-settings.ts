@@ -7,6 +7,8 @@ export const providerSettings = {
     account: 'CLI-Konto',
     chat: 'Letzte Chatmeldung',
     antigravity: 'Antigravity',
+    // Ollama läuft auf dem Rechner (G21): kein Konto, kein Kontingent, kein Preis.
+    local: 'lokal',
     failed: 'Kontingente nicht verfügbar',
     weekly: 'Wöchentlich',
     hours: (n: number) => `${n} Stunden`,
@@ -85,6 +87,43 @@ export const providerSettings = {
   claudeShort: 'Claude',
   gemini: 'Gemini',
   codex: 'Codex',
+  ollama: 'Ollama',
+  // Die Zustände der Probe ohne Modellanfrage, je `OllamaAvailability['state']` (ollama-integration/04).
+  ollamaStates: {
+    ready: 'Bereit',
+    'not-running': 'Ollama läuft nicht. Starte das Programm Ollama und prüfe erneut.',
+    'not-installed': 'Ollama ist nicht installiert.'
+  },
+  // Der Eintrag „Ollama“ unter Anbieter (ollama-integration/09, G23).
+  ollamaSettings: {
+    state: 'Zustand',
+    port: 'Port',
+    model: 'Standardmodell',
+    none: 'Keine Vorgabe',
+    contexts: 'Kontext je Modell',
+    context: (model: string) => `Kontext für ${model}`,
+    tools: 'Werkzeuge',
+    chatOnly: 'Nur Chat',
+    recheck: 'Erneut prüfen',
+    // Eigene MCP-Server der Schleife (ollama-integration/11, G12).
+    servers: 'MCP-Server',
+    server: 'MCP-Server',
+    addServer: 'Server hinzufügen',
+    edit: 'Bearbeiten',
+    remove: 'Entfernen',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    name: 'Name',
+    scope: 'Geltung',
+    transport: 'Verbindung',
+    stdio: 'Programm (stdio)',
+    http: 'HTTP',
+    command: 'Befehl',
+    args: 'Argumente je Zeile',
+    env: 'Variablen je Zeile (NAME=Wert)',
+    url: 'URL',
+    failures: { invalid: 'Eintrag ungültig', duplicate: 'Name schon vergeben' }
+  },
   active: 'Aktiv',
   inactive: 'Deaktiviert',
   terminal: 'Terminal',

@@ -201,7 +201,7 @@ export function removeQueued({ queue }: Draft, index: number) {
 function progress(event: NativeEvent) {
   if (event.kind === 'unknown-message') return !event.interactive
   if (event.kind === 'tool') return ['running', 'completed'].includes(event.tool.status) && !event.tool.exitCode
-  return event.kind === 'text-delta' || event.kind === 'context-usage'
+  return event.kind === 'text-delta' || event.kind === 'thinking-delta' || event.kind === 'context-usage'
 }
 
 /** Nur lückenlos und live beobachtete Abschlüsse können den nächsten Auftrag auslösen. */

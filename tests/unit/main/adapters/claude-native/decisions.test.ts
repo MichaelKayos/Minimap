@@ -6,7 +6,7 @@ import { parse } from 'valibot'
 import { tryFileSymlink } from '@tests/file-symlink'
 import { decisions } from '@src/main/adapters/claude-native/decisions'
 import { pathPlatformFor } from '@src/shared/path-containment'
-import { nativeAnswer, nativeStart } from '@src/shared/sessions/native-provider'
+import { providerAnswer, nativeStart } from '@src/shared/sessions/native-provider'
 
 type Update = Parameters<Parameters<typeof decisions>[1]>[0]
 type Card = Extract<Update, { kind: 'requested' }>['request']
@@ -51,7 +51,7 @@ function request(name: string, input: unknown, id = requestId, action = actionId
 
 function answer(card: Card, decision: 'approve' | 'deny' | 'reply', text?: string) {
   const { requestId, actionId, subject } = card
-  return parse(nativeAnswer, {
+  return parse(providerAnswer, {
     ...run,
     requestId,
     actionId,
@@ -174,11 +174,11 @@ describe('Einmalige Dateifreigaben', () => {
     channel.control(request('Write', writeFileInput))
     const card = channel.card()
     for (const mismatch of [{ sessionId: 'ef07c88d-a322-46ac-bb25-d8637607069f' }, { runId: 'other' }]) {
-      const wrong = parse(nativeAnswer, { ...answer(card, 'approve'), ...mismatch })
+      const wrong = parse(providerAnswer, { ...answer(card, 'approve'), ...mismatch })
       expect(await channel.answer(wrong)).toEqual({ reason: 'wrong-run' })
     }
     for (const mismatch of [{ requestId: 'other' }, { actionId: 'other' }, { subject: 'Andere Datei' }]) {
-      const wrong = parse(nativeAnswer, { ...answer(card, 'approve'), ...mismatch })
+      const wrong = parse(providerAnswer, { ...answer(card, 'approve'), ...mismatch })
       expect(await channel.answer(wrong)).toEqual({ reason: 'wrong-request' })
     }
     expect(await channel.answer(answer(card, 'reply', 'Ja'))).toEqual({ reason: 'invalid-input' })

@@ -331,10 +331,11 @@ export function routeNative(
     snapshot: (id, page) =>
       run(page, id, (item) => {
         watch(page, item)
+        const grants = item.grants().length ? { grants: [...item.grants()] } : {}
         return {
           value: observing(page, id)
-            ? { ...item.entry.conversation, observing: true as const }
-            : { ...item.entry.conversation, ...(item.entry.draft ? { draft: item.entry.draft } : {}) }
+            ? { ...item.entry.conversation, ...grants, observing: true as const }
+            : { ...item.entry.conversation, ...grants, ...(item.entry.draft ? { draft: item.entry.draft } : {}) }
         }
       }),
     replay: ({ sessionId, after }, page) =>

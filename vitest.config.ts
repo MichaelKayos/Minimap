@@ -50,6 +50,7 @@ const ioSuites = [
   'adapters/event-journal/journal',
   'adapters/extension-tools/build',
   'adapters/extension-tools/server',
+  'adapters/mcp-client/client',
   'app/mcp-server-mode',
   'app/extension-tools-gateway',
   'adapters/sqlite/conformance',

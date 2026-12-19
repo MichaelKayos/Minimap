@@ -1,0 +1,2 @@
+{"model":"llama3.2:1b","created_at":"2026-12-19T05:05:08.207840655Z","message":{"role":"assistant","content":"","tool_calls":[{"id":"call_38j5vcp1","function":{"index":0,"name":"read_file","arguments":{"path":"README.md"}}}]},"done":false}
+{"model":"llama3.2:1b","created_at":"2026-12-19T05:05:08.244600331Z","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","total_duration":5147708116,"load_duration":2924439796,"prompt_eval_count":156,"prompt_eval_cached_count":0,"prompt_eval_duration":1454460000,"eval_count":18,"eval_duration":757553000}

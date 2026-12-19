@@ -1,7 +1,8 @@
 /**
  * Die plattformabhängigen Bausteine des Zusammenbaus (`host-parts.ts`): Codex im
  * Terminal nur unter Windows x64, die DBus-Prüfung des Trays nur unter Linux
- * (app-rahmen/81), PTY und Systemmonitor mit derselben Prozessliste.
+ * (app-rahmen/81), PTY und Systemmonitor mit derselben Prozessliste, eigene MCP-Server mit dem PATH der Login-Shell
+ * (ollama-integration/11).
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { HostPlatform } from '@src/main/ports/host-platform'
@@ -14,7 +15,9 @@ const fake = vi.hoisted(() => ({
   unixPty: vi.fn((..._args: unknown[]) => ({ kind: 'unix' })),
   windowsPty: vi.fn((..._args: unknown[]) => ({ kind: 'windows' })),
   jobObjectAddon: vi.fn(() => '/addon.node'),
-  codexTerminal: vi.fn((..._args: unknown[]) => ({ kind: 'codex' }))
+  codexTerminal: vi.fn((..._args: unknown[]) => ({ kind: 'codex' })),
+  ollamaOn: vi.fn((..._args: unknown[]) => ({ kind: 'ollama' })),
+  mcpClients: vi.fn((..._args: unknown[]) => ({ kind: 'mcp' }))
 }))
 // Electron gibt es im Test nicht; die Bausteine fassen es beim Laden nicht an.
 vi.mock('electron', () =>
@@ -46,7 +49,11 @@ vi.mock('@src/main/adapters/codex/terminal', () => ({
   resolveCodex: vi.fn()
 }))
 
-const { directTerminalOn, ptyOn, systemProcessesOn, trayOn } = await import('@src/main/app/host-parts')
+vi.mock('@src/main/adapters/ollama', () => ({ ollamaOn: fake.ollamaOn }))
+vi.mock('@src/main/adapters/mcp-client', () => ({ mcpClients: fake.mcpClients }))
+
+const { directTerminalOn, localAgentEnd, mcpClientsOn, ollamaParts, ptyOn, systemProcessesOn, trayOn } =
+  await import('@src/main/app/host-parts')
 const { noSystemProcesses } = await import('@src/main/adapters/node-pty/process-list')
 
 const log = {} as Logger
@@ -92,5 +99,55 @@ describe('Bausteine je Plattform', () => {
     const processList = vi.fn(async () => undefined)
     await systemProcessesOn('darwin', processList).list()
     expect(processList).toHaveBeenCalledWith('recent')
+  })
+
+  it('Ollama liest Port und Kontext je Modell bei jedem Aufruf aus den Einstellungen, ohne sie mit den Vorgaben', () => {
+    const values: Record<string, unknown> = { ollamaPort: 12345, ollamaContexts: { 'qwen3:1.7b': 16384 } }
+    const settings = () => ({ get: (key: string) => values[key] }) as never
+    const noForeign = { tools: async () => [], end: async () => {}, dispose: async () => {} } as never
+    const folder = { file: (...parts: string[]) => `/daten/${parts.join('/')}` }
+    expect(ollamaParts('linux', folder, settings, undefined, noForeign)).toEqual({ kind: 'ollama' })
+    const [system, port, chat] = fake.ollamaOn.mock.calls.at(-1) as [
+      string,
+      () => number,
+      { folder: string; contextLength: (model: string) => number }
+    ]
+    expect(system).toBe('linux')
+    expect(chat.folder).toBe('/daten/ollama')
+    values['ollamaPort'] = 23456
+    expect(port()).toBe(23456)
+    expect(chat.contextLength('qwen3:1.7b')).toBe(16384)
+    expect(chat.contextLength('gemma3:1b')).toBe(8192)
+
+    ollamaParts('darwin', undefined, undefined, undefined, noForeign)
+    expect(fake.ollamaOn).toHaveBeenLastCalledWith('darwin', undefined, undefined)
+  })
+
+  it('eigene MCP-Server bekommen unter macOS und Linux je Start den PATH der Login-Shell, unter Windows nicht', async () => {
+    const shellVariables = vi.fn(async (names: readonly string[]) => ({ [names[0] ?? '']: '/opt/homebrew/bin' }))
+    for (const id of ['darwin', 'linux'] as const) {
+      expect(mcpClientsOn({ id, shellVariables } as never)).toEqual({ kind: 'mcp' })
+      const [options] = fake.mcpClients.mock.calls.at(-1) as [{ loginPath: () => Promise<string | undefined> }]
+      await expect(options.loginPath()).resolves.toBe('/opt/homebrew/bin')
+      expect(shellVariables).toHaveBeenLastCalledWith(['PATH'])
+    }
+    shellVariables.mockClear()
+    mcpClientsOn({ id: 'win32', shellVariables } as never)
+    expect(fake.mcpClients).toHaveBeenLastCalledWith({})
+    expect(shellVariables).not.toHaveBeenCalled()
+  })
+
+  it('beendet mit der App erst die Gespräche von Ollama, danach die eigenen MCP-Server', async () => {
+    const order: string[] = []
+    let closed: () => void = () => {}
+    const ollama = {
+      dispose: vi.fn(() => new Promise<void>((resolve) => (closed = resolve)).then(() => void order.push('ollama')))
+    }
+    const foreign = { dispose: vi.fn(async () => void order.push('server')) }
+    localAgentEnd(ollama, foreign).dispose()
+    expect(ollama.dispose).toHaveBeenCalledOnce()
+    expect(foreign.dispose).not.toHaveBeenCalled()
+    closed()
+    await vi.waitFor(() => expect(order).toEqual(['ollama', 'server']))
   })
 })

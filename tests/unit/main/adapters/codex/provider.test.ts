@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest'
 import * as v from 'valibot'
 import { threadId } from '@src/shared/sessions/native-values'
-import { nativeStart, nativeAnswer } from '@src/shared/sessions/native-provider'
+import { nativeStart, providerAnswer } from '@src/shared/sessions/native-provider'
 import { applyNativeEvent } from '@src/shared/sessions/native-session'
 import { createCodex } from '@src/main/adapters/codex/provider'
 import { open, config, bound, setup } from './test-server'
@@ -180,7 +180,7 @@ it('beantwortet eine gebundene Befehlsanfrage einmal und wartet auf die Auflösu
   const request = events.at(-1)
   if (request?.kind !== 'requested') throw new Error('Anfrage fehlt')
   const { actionId, requestId, subject } = request.request
-  const answer = v.parse(nativeAnswer, {
+  const answer = v.parse(providerAnswer, {
     actionId,
     requestId,
     subject,

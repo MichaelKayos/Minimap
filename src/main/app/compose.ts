@@ -51,7 +51,7 @@ import { withWorkflowActors } from './workflow-actors'
 import { routeAll, type RouteDependencies } from '../ipc/routes/all'
 import { autopilotWiring } from './autopilot-parts'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
-import { detailOf, showNotice } from '../page/window-notice'
+import { messageFailedNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import type { WindowConnection } from '../ports/connection'
 import { createAppStudio } from './studio-parts'
@@ -113,7 +113,9 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   // Der Abbau beendet jedes Terminal (und unter Windows den Helfer).
   // Der MCP-Endpunkt (mcp-server/03), ab Werk aus; jede PTY und jeder Agent bekommt MINIMAP_MCP_TOKEN und _PORT (Q9).
   const { mcpEndpoint, pty } = composeMcpEndpoint(parts, { appFiles, log, own }, () => ({ settings, broadcast }))
-  const loggedParts = logged(log, mcpEndpoint.environment)
+  // Minimaps eigene Werkzeuge für Ollama entstehen weiter unten; erst ein Lauf fragt sie (ollama-integration/10).
+  const localTools = () => ({ extensions: hostProcess.inProcess, studio: studioTool.inProcess })
+  const loggedParts = logged(log, mcpEndpoint.environment, appFiles, () => settings, localTools)
   const { dialog, shell: systemShell, clipboard } = loggedParts
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
@@ -301,9 +303,7 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
   const { claudeReady, claudeStatus, providersStatus } = startupStatus
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const failedNotice = (sender: AppIpcEvent['sender'], error: unknown) =>
-    showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) })
-  const router = createRouter(shell.ipc, fromAppWindow(windows), log.error, failedNotice, requests.run)
+  const router = createRouter(shell.ipc, fromAppWindow(windows), log.error, messageFailedNotice(dialog), requests.run)
 
   // Der Erweiterungs-Host-Prozess (erweiterungen/12): Kern und Host mit demselben Build; er startet nach den Routen.
   const needs = { router, scopes, userExtensions, settings, liveEvents, events, broadcast, log, appFiles, appData }
@@ -335,6 +335,7 @@ function build(parts: AppParts, shell: AppShell<AppIpcEvent>, failure: StartFail
       preferences,
       policy,
       ownership,
+      ollama: loggedParts.ollama,
       windows: {
         showStartPage: windows.showStartWindow,
         showMenu: (page, point) => parts.menus.popupAppMenu(page, point)

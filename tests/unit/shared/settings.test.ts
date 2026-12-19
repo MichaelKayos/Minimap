@@ -60,8 +60,48 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       mcpEndpointAutoStart: false,
       mcpEndpointPort: 47615,
       mcpServerExtensions: true,
-      mcpServerInbox: true
+      mcpServerInbox: true,
+      ollamaPort: 11434,
+      ollamaModel: null,
+      ollamaFolderModels: {},
+      ollamaContexts: {},
+      ollamaMcpServers: [],
+      ollamaFolderMcpServers: {}
     })
+  })
+
+  it('MCP-Server für Ollama (ollama-integration/11): aus beiden Listen fallen nur die ungültigen Server', () => {
+    const docs = { name: 'docs', transport: { type: 'http', url: 'http://127.0.0.1:3000/mcp' } }
+    const files = { name: 'files', transport: { type: 'stdio', command: 'node', args: ['server.js'], env: { A: '1' } } }
+    const { values, invalid } = readSettings({
+      ollamaMcpServers: [docs, { name: 'kaputt', transport: { type: 'shell', command: 'x' } }, { name: '' }],
+      ollamaFolderMcpServers: { '/a': [files, { ...docs, transport: { type: 'http', url: 'ftp://x' } }], '/b': 'nein' }
+    })
+    expect(invalid).toEqual([])
+    expect(values.ollamaMcpServers).toEqual([docs])
+    expect(values.ollamaFolderMcpServers).toEqual({ '/a': [files] })
+  })
+
+  it('Ollama (ollama-integration/09): ein ungültiger Port oder ein ungültiges Modell gilt als Vorgabe', () => {
+    expect(readSettings({ ollamaPort: 11500, ollamaModel: 'qwen3:1.7b' }).values).toMatchObject({
+      ollamaPort: 11500,
+      ollamaModel: 'qwen3:1.7b'
+    })
+    expect(readSettings({ ollamaPort: 70000, ollamaModel: '' })).toMatchObject({
+      values: { ollamaPort: 11434, ollamaModel: null },
+      invalid: ['ollamaPort', 'ollamaModel']
+    })
+    expect(settingChange('ollamaPort', 1.5)).toBeUndefined()
+  })
+
+  it('Ollama (ollama-integration/09): aus Kontext je Modell und Modell je Ordner fallen nur die fremden Einträge', () => {
+    const { values, invalid } = readSettings({
+      ollamaContexts: { 'qwen3:1.7b': 16384, 'llama3.2:1b': 100, 'gemma3:1b': 'viel', '': 8192 },
+      ollamaFolderModels: { '/a': 'llama3.2:1b', '/b': 7 }
+    })
+    expect(invalid).toEqual([])
+    expect(values.ollamaContexts).toEqual({ 'qwen3:1.7b': 16384 })
+    expect(values.ollamaFolderModels).toEqual({ '/a': 'llama3.2:1b' })
   })
 
   it('Port des MCP-Endpunkts (mcp-server/03): außerhalb von 1024 bis 65535 gilt die Vorgabe', () => {

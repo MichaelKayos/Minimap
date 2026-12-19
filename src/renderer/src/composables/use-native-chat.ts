@@ -11,6 +11,7 @@ import {
 } from '../../../shared/sessions/native-session'
 import { isUnattended, type NativeReason } from '../../../shared/sessions/native-values'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
+import { nextGrants, type NativeGrant } from '../../../shared/sessions/native-grants'
 import { contextFailure, readAttachments } from '../sessions/native-references'
 import { nextOptions } from '../sessions/native-options'
 import * as messages from '../sessions/native-queue'
@@ -19,7 +20,7 @@ import { api } from '../app/api'
 import { useNativeChatStore, type Draft } from '../stores/native-chat'
 import { useMarkdownHandoffStore } from '../stores/markdown-handoff'
 import { useNativeDraft, queueActions } from './use-native-draft'
-import { useNativeStream } from './use-native-stream'
+import { shownOf, useNativeStream } from './use-native-stream'
 
 type Conversation = InferOutput<typeof conversation>
 
@@ -31,6 +32,8 @@ function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) =
   const snapshot = shallowRef<NativeSnapshot>()
   const disconnected = ref(false)
   const observing = ref(false)
+  // Nur aus dem Hauptprozess und den bestätigten Ereignissen, nie aus dem gespeicherten Verlauf (G15).
+  const grants = shallowRef<readonly NativeGrant[]>([])
   let disposed = false
   const backlog: NativeEvent[] = []
   let loading = false
@@ -52,6 +55,7 @@ function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) =
     const next = applyNativeEvent(state, event)
     if ('reason' in next) return false
     if (!observing.value) plans.append(event)
+    grants.value = nextGrants(grants.value, state, event)
     stream.append(event)
     snapshot.value = next
     return true
@@ -67,6 +71,7 @@ function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) =
     const result = await api.native.snapshot(sessionId)
     if ('reason' in result || disposed) return false
     observing.value = !!result.value.observing
+    grants.value = result.value.grants ?? []
     if (!observing.value) persisted.restore(result.value.draft, result.value.history)
     reset(result.value)
     return true
@@ -121,7 +126,7 @@ function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) =
     store.unsubscribe(sessionId)
   })
   void sync()
-  return { ...stream, snapshot, reset, disconnected, sync, persisted, observing }
+  return { ...stream, snapshot, reset, disconnected, sync, persisted, observing, grants }
 }
 
 export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
@@ -388,12 +393,12 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     reason,
     contextProblem,
     status,
-    rows: feed.rows,
-    texts: feed.texts,
+    ...shownOf(feed),
     disconnected,
     refused,
     canSend,
     busy,
+    grants: feed.grants,
     submit: () => submit(),
     implement: () => submit(true),
     resume,

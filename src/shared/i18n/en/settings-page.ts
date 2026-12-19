@@ -17,6 +17,7 @@ export const settingsPage: SettingsPageMessages = {
     documents: 'Documents',
     providers: 'Defaults',
     connections: 'Connections and diagnosis',
+    ollama: providerSettings.ollama,
     'inbox-messages': 'Messages',
     'inbox-execution': 'Execution',
     'inbox-communication': 'Communication',

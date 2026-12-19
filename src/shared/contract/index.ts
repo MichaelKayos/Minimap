@@ -28,6 +28,7 @@ import { mcpEndpoint } from './mcp-endpoint'
 import { mcpProject } from './mcp-project'
 import { newSession } from './new-session'
 import { native } from './native'
+import { ollama } from './ollama'
 import { extensions } from './extensions'
 import { preview } from './preview'
 import { providers } from './providers'
@@ -62,6 +63,7 @@ const coreContract = {
   environments,
   sessions,
   native,
+  ollama,
   providers,
   newSession,
   terminal,

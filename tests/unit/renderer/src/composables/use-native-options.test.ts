@@ -21,7 +21,7 @@ const capabilities: NativeCapabilities = {
   }
 }
 
-function setup(providerId: string, offered = capabilities) {
+function setup(providerId: string, offered = capabilities, extra: Partial<NativeSnapshot> = {}) {
   const options = ref<NativeDraft['options']>({ model: 'default', effort: null, profile: 'read-only' })
   let api!: ReturnType<typeof useNativeOptions>
   const Host = defineComponent({
@@ -29,7 +29,7 @@ function setup(providerId: string, offered = capabilities) {
       api = useNativeOptions(
         {
           capabilities: offered,
-          snapshot: { phase: 'free', providerId } as NativeSnapshot,
+          snapshot: { phase: 'free', providerId, lastRun: null, ...extra } as NativeSnapshot,
           draft: {} as Draft,
           busy: false
         },
@@ -66,5 +66,27 @@ describe('useNativeOptions: Profile ohne Einzelfreigabe', () => {
     without.api.choose('access', 'bypass')
     expect(without.options.value.profile).toBe('read-only')
     expect(rows(without.api).map((item) => item.key)).not.toContain('bypass')
+  })
+})
+
+describe('useNativeOptions: festes Modell bei Ollama (G22)', () => {
+  const two = { ...capabilities, models: [...capabilities.models, { id: 'other', efforts: [], defaultEffort: null }] }
+  const config = { model: 'default', effort: null, profile: 'read-only' as const, cwd: '/arbeit' }
+  const lastRun = { runId: 'r', config, result: { kind: 'completed' } } as NativeSnapshot['lastRun']
+
+  it('sperrt die Wahl des Modells nach dem ersten Lauf, mit Hinweis, und behält das Modell', () => {
+    const { api, options } = setup('ollama', two, { lastRun })
+    expect(api.menu('selection')).toMatchObject({ locked: true, hint: expect.stringMatching(/neue Session/) })
+    api.choose('selection', 'other')
+    expect(options.value.model).toBe('default')
+  })
+
+  it('lässt das Modell vor dem ersten Lauf und bei anderen Anbietern wählen', () => {
+    const before = setup('ollama', two)
+    expect(before.api.menu('selection').locked).toBe(false)
+    before.api.choose('selection', 'other')
+    expect(before.options.value.model).toBe('other')
+    const codex = setup('codex', two, { lastRun })
+    expect(codex.api.menu('selection').locked).toBe(false)
   })
 })

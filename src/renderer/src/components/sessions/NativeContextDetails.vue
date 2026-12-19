@@ -11,6 +11,8 @@ import type { Draft } from '../../stores/native-chat'
 import { useWorktreesStore } from '../../stores/worktrees'
 import { providerLabel } from '../../sessions/session-identity'
 import { useSessionsStore } from '../../stores/sessions'
+import { targets } from '../../../../shared/provider-settings'
+import NativeSystemPrompt from './NativeSystemPrompt.vue'
 
 const props = defineProps<{ snapshot: NativeSnapshot; draft: Draft; cwd?: string | undefined }>()
 const messages = useMessages()
@@ -34,6 +36,7 @@ const branch = computed(() => {
 
 const references = computed(() => props.draft.references.map((item) => referenceName(item, messages.value)))
 const count = computed(() => references.value.length + Number(!!props.draft.quote))
+const ollama = computed(() => String(props.snapshot.providerId) === targets.ollama.instanceId)
 </script>
 
 <template>
@@ -63,6 +66,7 @@ const count = computed(() => references.value.length + Number(!!props.draft.quot
         <li v-for="(label, index) in references" :key="index" dir="auto">{{ label }}</li>
       </ul>
     </section>
+    <NativeSystemPrompt v-if="ollama" :session-id="snapshot.sessionId" />
   </div>
 </template>
 
