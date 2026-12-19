@@ -32,3 +32,5 @@ Bezug: [Spec](../spec.md) (M1–M23), [Clickdummy Designsysteme](../../design-sy
   - Prüfung: standard · Jeder Zustand ohne Vorarbeit erreichbar · manual
 
 ## Comments
+
+- Runde 1 gebaut: [README](../prototype/deliverables/README.md) mit Links in jeden Zustand. Typprüfung (`vue-tsc -p tsconfig.web.json`) und `npm run clickdummy:build` ohne Fehler; alle 16 Zustände und 4 Randfälle bei 1280 px mit Playwright aufgenommen, keine Konsolenfehler; „Weiter“ am Halt per Klick geprüft. Kriterien bleiben offen, bis die Durchsicht durch den Nutzer stattgefunden hat.
