@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man ihn erreicht und welcher Agent zu wem gehört. Heute kennt die [Agent Inbox](../agent-inbox/spec.md) nur Agentenprofile und einen einzigen Menschen, `human:owner`. Kontakte machen daraus ein Adressbuch des Projekts: eine Markdown-Datei mit Frontmatter je Kontakt unter `.minimap/contacts/`, versioniert mit dem Projekt. Wer Minimap nutzt, pflegt in der App ein kleines eigenes Profil und legt es mit einem Klick als Kontakt im Projekt an. So erscheint jedes Projektmitglied, das mit Minimap arbeitet, mit Namen in der Inbox und lässt sich mit seinen Agenten verknüpfen.
 
-**Stand am 19. Dezember 2026.** Fünfzehn Entscheidungen des Nutzers (E1–E15), dazu Vorschläge (V1–V13) aus dem Plan und dem Clickdummy [01](issues/01-clickdummy-kontakte.md). Erst werden die Anforderungen geklärt, gebaut wird danach; Probebauten von 02 und 04 liegen auf `feature/kontakte-02` und `feature/kontakte-04` und gelten nicht als abgenommen.
+**Stand am 19. Dezember 2026.** Die Anforderungen sind abgenommen: Entscheidungen E1–E15 und die Vorschläge V1–V13. Offen bleiben nur die Fragen für später unten. Gebaut wird danach; Probebauten von 02 und 04 liegen ungeprüft auf `feature/kontakte-02` und `feature/kontakte-04`.
 
 ## Entscheidungen des Nutzers (2026-12-19)
 
@@ -28,7 +28,7 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **E14 Erwähnung:** Eine `@`-Erwähnung erscheint als Link auf die Kontaktkarte.
 - **E15 Clickdummy im Repository:** Die gebaute HTML-Datei (27 MB) wird wie bei den anderen Werkbank-Clickdummys nicht committet; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`.
 
-## Vorschläge
+## Weitere Entscheidungen (V1–V13, abgenommen am 2026-12-19)
 
 - **V1 Ablage:** ein Kontakt je Datei `.minimap/contacts/<id>.md`, Markdown mit Frontmatter, Dateiname gleich ID. Die Dateien gehören zum Projekt und werden mit Git geteilt. Minimap ändert `.gitignore` nicht.
 - **V2 Format:** siehe [Format](#format). Unbekannte Felder und der Text bleiben beim Schreiben erhalten. Ungültige Felder fallen auf Vorgaben zurück; eine unlesbare Datei erscheint mit dem Zustand *fehlerhaft* und ihrem Grund, nie still verworfen.
