@@ -18,4 +18,4 @@
 
 ## Comments
 
-- 19.12.2026 · Probebau auf `feature/kontakte-02` angehalten: Der Nutzer klärt zuerst die Anforderungen, gebaut wird danach. Commits bleiben dort, ungeprüft.
+- 19.12.2026 · Probebau auf `feature/kontakte-02` angehalten: Der Nutzer klärt zuerst die Anforderungen, gebaut wird danach. Am selben Tag verworfen; der Bau beginnt neu.
