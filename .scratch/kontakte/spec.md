@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man ihn erreicht und welcher Agent zu wem gehört. Heute kennt die [Agent Inbox](../agent-inbox/spec.md) nur Agentenprofile und einen einzigen Menschen, `human:owner`. Kontakte machen daraus ein Adressbuch des Projekts: eine Markdown-Datei mit Frontmatter je Kontakt unter `.minimap/contacts/`, versioniert mit dem Projekt. Wer Minimap nutzt, pflegt in der App ein kleines eigenes Profil und legt es mit einem Klick als Kontakt im Projekt an. So erscheint jedes Projektmitglied, das mit Minimap arbeitet, mit Namen in der Inbox und lässt sich mit seinen Agenten verknüpfen.
 
-**Stand am 19. Dezember 2026.** Vier Entscheidungen des Nutzers (E1–E4), der Rest sind Vorschläge (V1–V13) zur Prüfung im Clickdummy [01](issues/01-clickdummy-kontakte.md). Noch nichts gebaut.
+**Stand am 19. Dezember 2026.** Sechs Entscheidungen des Nutzers (E1–E6), der Rest sind Vorschläge (V1–V13) zur Prüfung im Clickdummy [01](issues/01-clickdummy-kontakte.md). Noch nichts gebaut.
 
 ## Entscheidungen des Nutzers (2026-12-19)
 
@@ -16,6 +16,8 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **E2 Verweis per ID:** Ein Kontakt verweist auf ein [Agentenprofil](../agent-inbox/spec.md) (`agent: <id>`) und später auf einen [Akteur](../agents-actors-and-personas/spec.md) (`actor: <id>`). Das Agentenprofil bleibt die Quelle für Anbieter, Rechte, Empfänger und Laufzeit; nichts wird zusammengelegt oder migriert.
 - **E3 Eigener Bereich:** `.scratch/kontakte/`, Epic „Agentic Development“, verlinkt mit der Agent Inbox.
 - **E4 Nur auf Klick:** Das eigene Profil lebt in der App; „Als Kontakt im Projekt anlegen“ schreibt die Datei erst nach dem Klick, nie automatisch beim Öffnen.
+- **E5 Menschen als Empfänger:** Personenkontakte sind Empfänger, auch wenn die Nachricht den Rechner nicht verlässt; V1 hält damit Zuständigkeiten fest (V6).
+- **E6 Ein Agent je Person:** Eine Person ist mit höchstens einem Agenten verbunden (`agent:` ist ein Wert, keine Liste).
 
 ## Vorschläge
 
@@ -58,7 +60,6 @@ Ansprechpartner für Abnahme und Priorisierung. Erreichbar Mo–Do.
 ## Offene Fragen
 
 - **Übertragung:** Wie Nachrichten andere Projektmitglieder auf ihren Rechnern erreichen (geteilter Chat-Ordner, eigener Austausch), ist ein eigenes Vorhaben nach V1 und braucht Herkunft und Vertrauen aus dem Inbox-Vertrag.
-- **Mehrere Agenten je Person:** V1 erlaubt einen verbundenen Agenten je Person. Ob eine Liste nötig ist, zeigt der Clickdummy.
 - **Vertrag:** V5 und V6 ändern, wer in der Inbox als Mensch gilt (`human:owner` an mehreren Stellen in `src/main/agent-inbox/`). Vor dem Bau ein ADR oder ein Eintrag im [Inbox-Vertrag](../agent-inbox/specs/inbox-v2-vertrag.md).
 - **Akteure:** `actor:` wird erst gefüllt, wenn Akteure im Projekt gespeichert werden ([agents-actors-and-personas/63](../agents-actors-and-personas/issues/63-index-und-verwaltung.md)).
 
