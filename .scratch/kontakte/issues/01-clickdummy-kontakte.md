@@ -17,3 +17,17 @@
 - [ ] Der Nutzer nimmt ihn ab; angenommene oder geänderte Vorschläge V1–V13 stehen im Plan als Entscheidungen.
 
 ## Comments
+
+**2026-12-19, Clickdummy Runde 1 steht** — [prototype/kontakte/](../prototype/kontakte/README.md) (Werkbank, echte App mit Entwürfen), `npm run clickdummy -- kontakte/kontakte`, statisch `prototype/kontakte/clickdummy.html` (rund 27 MB, nicht eingecheckt; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`). Bilder unter `prototype/kontakte/shots/`. Durchgeklickt im Browser: Liste, Karten, Agentenprofil öffnen, Anlegen mit *vergeben*, Löschen mit Rückfrage, Vorschau und Anlegen aus „Mein Profil“, Erwähnung öffnet die Karte, leerer Zustand. Nur als Bild gesehen: Last, lange Namen, 700 px.
+
+Zur Abnahme offen (Vorschläge des Clickdummys, noch keine Entscheidungen):
+
+- Ort der Liste: eigener Reiter „Kontakte“ zwischen „Agenten“ und „Einstellungen“ der Inbox (V10).
+- Ort von „Mein Profil“: am Ende von Einstellungen › Allgemein mit „Alle Ordner“; die Zeile „In diesem Projekt“ (Dieser Ordner) trägt Stand und Aktion. Alternative: eigene Gruppe „Profil“.
+- Spalten der Liste: Kontakt (mit Rolle darunter), Art, Agent, Zustand; Personen vor Agenten, Ich zuerst.
+- Initialen: Ring bei Personen, eckiger Rahmen bei Agenten, Bühnenfarbe aus der ID (keine Statusfarbe).
+- *fehlerhaft* rot, *verwaist* und *doppelt* grau, immer als Wort.
+- Zustellung an einen Menschen: „an Mara Schulz · offen“ mit hohlem Punkt, ohne Statusfarbe.
+- Erwähnung `@<id>` erscheint als Link „@Name“ auf die Kontaktdatei; ein Klick öffnet die Karte.
+- „Neue Unterhaltung“ ist bei Ich-Kontakt und bei *verwaist* gesperrt.
+- Kein Bearbeiten in der Karte einer unlesbaren Datei, nur Editor und Löschen.
