@@ -16,7 +16,7 @@
 - [ ] Mit Zuordnung schreibt die Inbox `from: human:<eigene-id>`; `human:owner` und die eigene ID gelten beide als „ich“ (Zählung „braucht dich“, Rückweg von Fragen). Ohne Zuordnung wie bisher. Gespeicherte Nachrichten bleiben unverändert.
 - [ ] `agent:<id>` erscheint mit dem Namen des verknüpften Kontakts, sonst mit dem Profilnamen.
 - [ ] Im Composer lassen sich Kontakte mit `@` erwähnen; die Erwähnung verlinkt die Kontaktkarte.
-- [ ] Die Empfängerauswahl zeigt Personenkontakte; eine Zustellung an einen Menschen startet keinen Turn und zählt nur bei dessen Ich-Kontakt als offen (V6).
+- [ ] Die Empfängerauswahl zeigt Personenkontakte; eine Zustellung an einen Menschen startet keinen Turn und zählt nur bei dessen Ich-Kontakt als offen, bis dieser Mensch im Chat antwortet (V6, E8).
 - [ ] Kontakte ändern `allowed_targets`, Rechte und die Aktivierung von Agenten nicht (Test).
 - [ ] Unbekannte `human:<id>` erscheinen als ID mit dem Wort *unbekannt*.
 

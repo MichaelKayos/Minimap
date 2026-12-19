@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man ihn erreicht und welcher Agent zu wem gehört. Heute kennt die [Agent Inbox](../agent-inbox/spec.md) nur Agentenprofile und einen einzigen Menschen, `human:owner`. Kontakte machen daraus ein Adressbuch des Projekts: eine Markdown-Datei mit Frontmatter je Kontakt unter `.minimap/contacts/`, versioniert mit dem Projekt. Wer Minimap nutzt, pflegt in der App ein kleines eigenes Profil und legt es mit einem Klick als Kontakt im Projekt an. So erscheint jedes Projektmitglied, das mit Minimap arbeitet, mit Namen in der Inbox und lässt sich mit seinen Agenten verknüpfen.
 
-**Stand am 19. Dezember 2026.** Sechs Entscheidungen des Nutzers (E1–E6), der Rest sind Vorschläge (V1–V13) zur Prüfung im Clickdummy [01](issues/01-clickdummy-kontakte.md). Noch nichts gebaut.
+**Stand am 19. Dezember 2026.** Neun Entscheidungen des Nutzers (E1–E9), der Rest sind Vorschläge (V1–V13) und Fragen aus dem Clickdummy [01](issues/01-clickdummy-kontakte.md). Erst werden die Anforderungen geklärt, gebaut wird danach; Probebauten von 02 und 04 liegen auf `feature/kontakte-02` und `feature/kontakte-04` und gelten nicht als abgenommen.
 
 ## Entscheidungen des Nutzers (2026-12-19)
 
@@ -18,6 +18,9 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **E4 Nur auf Klick:** Das eigene Profil lebt in der App; „Als Kontakt im Projekt anlegen“ schreibt die Datei erst nach dem Klick, nie automatisch beim Öffnen.
 - **E5 Menschen als Empfänger:** Personenkontakte sind Empfänger, auch wenn die Nachricht den Rechner nicht verlässt; V1 hält damit Zuständigkeiten fest (V6).
 - **E6 Ein Agent je Person:** Eine Person ist mit höchstens einem Agenten verbunden (`agent:` ist ein Wert, keine Liste).
+- **E7 Mein Profil als eigener Abschnitt:** „Mein Profil“ ist eine eigene Gruppe in der Einstellungsnavigation, nicht Teil von „Allgemein“.
+- **E8 Offen bis zur Antwort:** Eine Zustellung an einen Menschen bleibt *offen*, bis dieser Mensch im Chat antwortet; seine erste Nachricht nach der Zustellung schließt sie. Kein eigener Knopf „Erledigt“.
+- **E9 Probleme als leise Zeile:** Kontakte mit Zustand *fehlerhaft*, *verwaist* oder *doppelt* bleiben an ihrem Platz (Ich-Kontakt zuerst, dann alphabetisch). Über der Liste steht eine leise Zeile wie „2 fehlerhaft · 1 verwaist“, die als Filter wirkt; ohne Probleme keine Zeile.
 
 ## Vorschläge
 
@@ -27,7 +30,7 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **V4 Adressen:** Ein Personenkontakt hat die Adresse `human:<id>`, ein Agentenkontakt die seines Profils `agent:<profil-id>`. `participantSchema` gilt unverändert.
 - **V5 Ich-Kontakt:** Welcher Kontakt der Nutzer selbst ist, entscheidet nur dieser Rechner: eine Zuordnung je Umgebung in den App-Daten, nicht im Repository. Mit Zuordnung schreibt die Inbox neue Nachrichten des Nutzers als `from: human:<eigene-id>`; `human:owner` bleibt als Alias des lokalen Nutzers lesbar, für bestehende Chats und Umgebungen ohne Zuordnung. Keine Migration gespeicherter Nachrichten. Ob `.minimap/chats/` geteilt wird, entscheidet das Projekt (hier steht es in `.gitignore`); in geteilten Chats ist `human:owner` mehrdeutig, `human:<id>` nicht.
 - **V6 Menschen als Empfänger:** Personenkontakte stehen in der Empfängerauswahl. Eine Zustellung an einen Menschen startet keinen Turn; sie zählt bei dem Menschen als offen, dessen Ich-Kontakt sie adressiert, auf jedem Rechner, der den Chat liest. Erwähnungen mit `@` verlinken die Kontaktkarte, ohne zu adressieren.
-- **V7 Mein Profil:** Name, Kurzname für die ID, Rolle, E-Mail (optional) und ein kurzer Text in den Einstellungen, für alle Projekte, nur auf diesem Rechner.
+- **V7 Mein Profil:** Name, Kurzname für die ID, Rolle, E-Mail (optional) und ein kurzer Text im Abschnitt „Mein Profil“ (E7), für alle Projekte, nur auf diesem Rechner. Die Zeile „In diesem Ordner“ zeigt den Stand und genau eine Aktion: „Kontakt öffnen“, „Als Kontakt im Projekt anlegen“, „Das bin ich“ oder „Kontakt aktualisieren“.
 - **V8 Vorschau:** Vor dem Anlegen zeigt Minimap die Datei und dass sie mit Git geteilt wird. „Kontakt aktualisieren“ erscheint nur bei Abweichung zwischen Profil und Kontakt.
 - **V9 Zuordnung finden:** Gibt es einen Kontakt mit der ID des Profils oder derselben E-Mail, bietet Minimap „Das bin ich“ statt eines zweiten Kontakts an. Minimap liest dafür keine Git-Konfiguration.
 - **V10 Ort in der App:** Bis es „Agents und Inbox“ gibt ([agents-actors-and-personas/54](../agents-actors-and-personas/issues/54-agents-leitstelle.md), bisher nur im Clickdummy), stehen Kontakte als eigene Liste auf der Inbox-Seite; danach ziehen sie dorthin (G6). Die Kontaktkarte öffnet sich aus jeder Nachricht, jedem Agentenprofil und jeder Erwähnung.
@@ -58,6 +61,17 @@ Ansprechpartner für Abnahme und Priorisierung. Erreichbar Mo–Do.
 - Initialen und Farbe leitet die App aus Name und ID ab; ein Bildfeld gibt es in V1 nicht.
 
 ## Offene Fragen
+
+Aus dem Clickdummy, zur Abnahme durch den Nutzer:
+
+- **Reiter:** Kontakte als eigener Reiter „Kontakte“ der Inbox zwischen „Agenten“ und „Einstellungen“ (V10).
+- **„Das bin ich“ auch in der Liste:** Ohne Zuordnung bietet nicht nur „Mein Profil“, sondern auch die Leiste der Kontaktliste „Das bin ich · <Name>“ an.
+- **Unlesbare Datei:** Die Karte eines *fehlerhaften* Kontakts bietet nur „Im Editor öffnen“ und „Löschen“, kein Bearbeiten.
+- **Wortwahl:** Der Knopf heißt wie im Katalog „Neue Unterhaltung“ (nicht „Neuer Chat“) und ist beim Ich-Kontakt und bei *verwaist* gesperrt; die Zeile in „Mein Profil“ heißt „In diesem Ordner“ (Glossar: Ordner), die Knöpfe sagen „im Projekt“.
+- **Erwähnung:** Eine `@`-Erwähnung erscheint als Link auf die Kontaktkarte.
+- **Clickdummy im Repository:** Die gebaute HTML-Datei (27 MB) wird wie bei den anderen Werkbank-Clickdummys nicht committet; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`.
+
+Für später:
 
 - **Übertragung:** Wie Nachrichten andere Projektmitglieder auf ihren Rechnern erreichen (geteilter Chat-Ordner, eigener Austausch), ist ein eigenes Vorhaben nach V1 und braucht Herkunft und Vertrauen aus dem Inbox-Vertrag.
 - **Vertrag:** V5 und V6 ändern, wer in der Inbox als Mensch gilt (`human:owner` an mehreren Stellen in `src/main/agent-inbox/`). Vor dem Bau ein ADR oder ein Eintrag im [Inbox-Vertrag](../agent-inbox/specs/inbox-v2-vertrag.md).

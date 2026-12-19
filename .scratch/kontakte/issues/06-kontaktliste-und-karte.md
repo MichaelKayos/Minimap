@@ -13,6 +13,7 @@
 ## Abnahmekriterien
 
 - [ ] Die Liste zeigt Personen und Agenten mit Initialen, Rolle und Zustand als Wort (*fehlerhaft*, *verwaist*, *doppelt*); der eigene Kontakt ist als „Ich“ markiert.
+- [ ] Bei Problemen steht über der Liste eine leise Zeile mit Anzahl je Zustand, die als Filter wirkt; die Reihenfolge bleibt (E9).
 - [ ] Die Karte bietet „Bearbeiten“, „Im Editor öffnen“ und „Löschen“; bei verknüpftem Agenten „Agentenprofil öffnen“; „Neuer Chat“ mit dem Kontakt als Empfänger.
 - [ ] Leerer Zustand nur mit „Kontakt anlegen“ und „Als Kontakt im Projekt anlegen“ (Inbox-Q27, keine Erklärtexte).
 - [ ] Eine E2E-Journey nach `docs/howto/e2e-journey.md` legt einen Kontakt an, findet ihn per Suche und öffnet die Karte.
