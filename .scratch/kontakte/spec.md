@@ -19,7 +19,7 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **E5 Menschen als Empfänger:** Personenkontakte sind Empfänger, auch wenn die Nachricht den Rechner nicht verlässt; V1 hält damit Zuständigkeiten fest (V6).
 - **E6 Ein Agent je Person:** Eine Person ist mit höchstens einem Agenten verbunden (`agent:` ist ein Wert, keine Liste).
 - **E7 Mein Profil als eigener Abschnitt:** „Mein Profil“ ist eine eigene Gruppe in der Einstellungsnavigation, nicht Teil von „Allgemein“.
-- **E8 Offen bis zur Antwort:** Eine Zustellung an einen Menschen bleibt *offen*, bis dieser Mensch im Chat antwortet; seine erste Nachricht nach der Zustellung schließt sie. Kein eigener Knopf „Erledigt“.
+- **E8 Offen bis zur Antwort:** Eine Zustellung an einen Menschen bleibt *offen*, bis dieser Mensch im Chat antwortet; seine erste Nachricht nach der Zustellung schließt sie, die Zeile zeigt dann „beantwortet“ mit grünem Punkt. Kein eigener Knopf „Erledigt“.
 - **E9 Probleme als leise Zeile:** Kontakte mit Zustand *fehlerhaft*, *verwaist* oder *doppelt* bleiben an ihrem Platz (Ich-Kontakt zuerst, dann alphabetisch). Über der Liste steht eine leise Zeile wie „2 fehlerhaft · 1 verwaist“, die als Filter wirkt; ohne Probleme keine Zeile.
 - **E10 Reiter:** Kontakte als eigener Reiter „Kontakte“ der Inbox zwischen „Agenten“ und „Einstellungen“ (V10).
 - **E11 „Das bin ich“ auch in der Liste:** Ohne Zuordnung bietet nicht nur „Mein Profil“, sondern auch die Leiste der Kontaktliste „Das bin ich · <Name>“ an.
