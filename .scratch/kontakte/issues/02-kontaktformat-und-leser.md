@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
+**Status:** ready-for-agent
 
 [Plan](../spec.md) V1–V4, [Format](../spec.md#format) · Vorbild: `src/shared/agent-profiles/model.ts`, `src/main/agent-profiles/markdown.ts`
 

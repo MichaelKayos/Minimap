@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** needs-triage — wartet auf Abnahme des Clickdummys 01
+**Status:** ready-for-agent
 
 [Plan](../spec.md) V7 · `src/shared/settings.ts`
 
