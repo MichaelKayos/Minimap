@@ -116,7 +116,11 @@ async function run(
     },
     quota,
     usage(usage) {
-      session.emit({ kind: 'context-usage', usage, runId, sessionId, sequence: ++session.state.sequence })
+      const stamped = usage && { ...usage, measuredAt: Date.now() }
+      session.emit({ kind: 'context-usage', usage: stamped, runId, sessionId, sequence: ++session.state.sequence })
+    },
+    compacted() {
+      session.emit({ kind: 'compacted', outcome: 'completed', runId, sessionId, sequence: ++session.state.sequence })
     },
     settled: answers.settled,
     denied: answers.denied,

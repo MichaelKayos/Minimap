@@ -34,6 +34,8 @@ export interface HeadingActionServices {
   newFeature(): void
   newWorkflow(): void
   addPrototype(opener: HTMLElement): void
+  /** Legt einen Arbeitsstand an; die Liste trägt das Feld für den Namen (M15, Ticket 53). */
+  addWorkContext(): void
   /** Ob „Neuer Workspace …“ gerade geht: mit Anordnung, geladener und ruhender Bibliothek. */
   canAddWorkspace: boolean
   /** Der Titel von „Neue Session …“ mit dem Kürzel dieses Systems. */
@@ -80,6 +82,8 @@ const AREA_ACTIONS: Record<Exclude<HeadingArea, PluginRibbonArea> | 'settings', 
   features: (s) => (s.reviewing ? [] : [plus(m().sidebar.nav.newFeature, () => s.newFeature())]),
   workflows: (s) => [plus(m().workflows.newWorkflow, () => s.newWorkflow())],
   explorer: (s) => [collapse(() => s.collapse())],
+  // Das Plus legt einen Arbeitsstand an; die Liste trägt das Feld für den Namen (M15, Ticket 53).
+  workContexts: (s) => [plus(m().workContexts.create, () => s.addWorkContext())],
   studio: (s) => [plus(m().studio.add, (opener) => s.addPrototype(opener), { popup: 'menu' })],
   settings: () => []
 }

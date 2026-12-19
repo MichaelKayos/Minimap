@@ -187,6 +187,8 @@ const coreAppMenuCommands = {
   // Die übrigen Ribbon-Bereiche in seiner Reihenfolge (`ribbon-areas.ts`); kein Kürzel, auch später nicht.
   'go-workspace': goArea('workspace', 'areas'),
   'go-workflows': goArea('workflows', 'areas'),
+  'go-workContexts': goArea('workContexts', 'areas'),
+  'go-worktrees': goArea('worktrees', 'areas'),
   'go-studio': goArea('studio', 'areas'),
   // Die Seite Einstellungen (app-rahmen/75, Entscheidung 27): ohne Kürzel, wie die Bereiche ohne.
   'go-settings': goArea('settings', 'areas'),

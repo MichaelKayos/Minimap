@@ -6,9 +6,12 @@ import { name } from '../../shared/contract/values'
 import type { NativeDraft } from '../../shared/contract/native'
 import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { parentLink } from '../../shared/sessions/native-team'
+import { lastKnown } from '../../shared/sessions/native-context-usage'
 import { conversation } from '../../shared/contract/native'
+import { compactionLog, restoredCompactions } from '../../shared/sessions/native-compaction'
 import type { NativeEvent } from '../../shared/sessions/native-session'
 import { cwd, identifier, nativeReason } from '../../shared/sessions/native-values'
+import { randomUUID } from 'node:crypto'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { NativeReply } from '../ports/native-agent-provider'
 
@@ -34,9 +37,36 @@ const entry = v.strictObject({
   lastActivity: v.optional(v.number()),
   folder: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
   cwd,
-  conversation
+  conversation,
+  /** Verdichtungen dieser Session mit Herkunft und Werten davor und danach (M15, Ticket 71). */
+  // Ein unlesbares Protokoll fällt weg, statt das ganze Register unlesbar zu machen.
+  compactions: v.optional(v.fallback(v.optional(compactionLog), undefined))
 })
 export type NativeEntry = v.InferOutput<typeof entry>
+
+/** Der Eintrag einer neu geöffneten Session; aus einer Abspaltung mit Name, Verweis und Entwurf (`seed`). */
+export function newEntry(
+  place: Pick<NativeEntry, 'environment' | 'cwd' | 'folder' | 'conversation'>,
+  mailTools: boolean,
+  seed?: NativeSeed
+): NativeEntry {
+  return {
+    kind: 'native',
+    environment: place.environment,
+    ...(mailTools && { mailTools: true as const }),
+    cwd: place.cwd,
+    folder: place.folder,
+    conversation: place.conversation,
+    lastActivity: Date.now(),
+    ...(seed
+      ? {
+          title: seed.name,
+          ...(seed.parentLink ? { parentLink: seed.parentLink } : {}),
+          draft: { revision: randomUUID(), text: seed.text, quote: '', items: [], references: seed.references ?? [] }
+        }
+      : {})
+  }
+}
 
 const file = v.strictObject({ format: v.literal(1), entries: v.array(entry) })
 const newer = v.object({ format: v.pipe(v.number(), v.minValue(2)) })
@@ -87,6 +117,14 @@ export function nativeStore(data: Pick<AppData, 'readChecked'>): NativeReply<Nat
     if (v.is(newer, read.value)) return { reason: 'unsupported-version' }
     const parsed = v.safeParse(file, read.value)
     if (!parsed.success || !consistent(parsed.output.entries)) return { reason: 'corrupt' }
+    // Nach dem Neustart ist keine gespeicherte Messung mehr aktuell.
+    for (const item of parsed.output.entries) {
+      const { conversation } = item
+      if (conversation.snapshot.contextUsage)
+        conversation.snapshot.contextUsage = lastKnown(conversation.snapshot.contextUsage)
+      // Einen offenen Auftrag zur Verdichtung bestätigt nach dem Neustart niemand mehr.
+      if (item.compactions) item.compactions = restoredCompactions(item.compactions, Date.now())
+    }
     return { value: parsed.output.entries }
   } catch {
     return { reason: 'storage' }

@@ -28,6 +28,7 @@ export function activityNotice(
   if (event.kind === 'resolved') return messages.nativeOptions[decision[event.decision]]
   if (event.kind === 'unknown-message') return words.unknown
   if (event.kind === 'connection-lost') return words.lost
+  if (event.kind === 'compacted') return messages.nativeCompaction.notices[event.outcome]
   if (event.kind === 'failed')
     return failureHint(messages, context.provider, event.reason) ?? resultNotice(event.kind, words)
   if (event.kind === 'completed' && context.hadFailure) return words.completedWithErrors

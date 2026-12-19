@@ -67,6 +67,12 @@ export interface NativeAgentProvider {
   start(input: NativeStart): Acknowledgement
   steer?(input: NativeSteer): Acknowledgement
   interrupt(input: NativeInterrupt): Acknowledgement
+  /**
+   * Nur nach ausdrücklichem Auftrag des Nutzers und nur mit nachgewiesenen Fähigkeiten
+   * `compaction-request` und `compaction-completion` (M15, Ticket 71). Der Abschluss kommt als
+   * Ereignis `compacted` mit derselben `requestId`. Kein echter Adapter bietet das heute an.
+   */
+  compact?(input: { sessionId: SessionId; requestId: string }): Acknowledgement
   answer(input: NativeAnswer): Acknowledgement
   close(sessionId: SessionId): Acknowledgement
 }

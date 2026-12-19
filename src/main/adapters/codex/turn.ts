@@ -90,18 +90,26 @@ export function createTurn(
     if (params['turnId'] !== turnId) return
     observe(method, params)
   }
+  /** Vom Anbieter gemeldet, nie von Minimap verlangt; danach ist die Belegung unbekannt (Ticket 71). */
+  function compacted() {
+    emit({ kind: 'compacted', outcome: 'completed' })
+    emit({ kind: 'context-usage', usage: null })
+  }
   function observe(method: string, params: Record<string, unknown>) {
     switch (method) {
       case 'thread/tokenUsage/updated': {
         const parsed = v.safeParse(reading, params['tokenUsage'])
         if (parsed.success) {
           const { last, modelContextWindow } = parsed.output
-          emit({ kind: 'context-usage', usage: { used: last.totalTokens, limit: modelContextWindow } })
+          emit({
+            kind: 'context-usage',
+            usage: { used: last.totalTokens, limit: modelContextWindow, origin: 'reported', measuredAt: Date.now() }
+          })
         }
         break
       }
       case 'thread/compacted':
-        emit({ kind: 'context-usage', usage: null })
+        compacted()
         break
       case 'item/agentMessage/delta':
         emit({ kind: 'text-delta', text: params['delta'] })
@@ -117,7 +125,7 @@ export function createTurn(
         failure = classify(params['error'])
         break
       case 'item/completed':
-        if (v.is(compaction, params['item'])) emit({ kind: 'context-usage', usage: null })
+        if (v.is(compaction, params['item'])) compacted()
         tools.complete(params['item'])
         break
       case 'turn/started':

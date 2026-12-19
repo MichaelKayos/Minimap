@@ -109,15 +109,16 @@ nordlicht(({ openProject }) => {
         await choose('explorer')
     })
 
-    test('Name und erste Zeilen beginnen in Sessions, Dateien, Worktrees und Studio bei 16 px', async () => {
+    test('Name und erste Zeilen beginnen in Sessions, Dateien, Arbeitsständen mit Worktrees und Studio bei 16 px', async () => {
       await openProject()
       // Je Bereich: die Zeilen, die gemessen werden, und worauf zu warten ist. Der Chip „Filter aktiv“ steht nur mit
-      // einem Filter (app-rahmen/72), der Hauptordner in Worktrees fehlt ohne Git; dann steht dort ein zentrierter
+      // einem Filter (app-rahmen/72), der Hauptordner unter Worktrees fehlt ohne Git; dann steht dort ein zentrierter
       // Hinweis. Dateien hat kein Suchfeld mehr (app-rahmen/63), dort steht der Baum gleich unter der Kopfzeile.
       const cases = [
         ['sessions', ['.filter-line', '#session-tree li[role="treeitem"]'], '#session-tree'],
         ['explorer', ['[role="tree"] li[role="treeitem"]'], '[role="tree"] li[role="treeitem"]'],
-        ['worktrees', ['.main-row'], '.main-row, .empty'],
+        // Die Worktrees stehen als Gruppe unter Arbeitsstände (M15, 74): deren Name und die Zeile des Hauptordners.
+        ['workContexts', ['#sidebar-panel-worktrees .main-row'], '#sidebar-panel-worktrees :is(.main-row, .empty)'],
         ['studio', ['.side-section', '[data-studio-unset]'], '[data-studio-unset]']
       ]
       for (const [area, selectors, ready] of cases) {

@@ -21,6 +21,8 @@ export const settingsPage = {
   removeHost: (host: string) => `Freigabe für ${host} entfernen`,
   noImages: 'Keine Freigaben',
   autopilot: 'Autopilot-Einstellungen',
+  contextHints: 'Kontexthinweise',
+  contextHint: { 0: 'Dezent (%)', 1: 'Übergabe anbieten (%)', 2: 'Deutlich (%)' },
   closeButton: {
     label: 'Knopf Schließen',
     tray: 'In den Tray',

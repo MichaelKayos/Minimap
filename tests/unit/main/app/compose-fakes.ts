@@ -25,6 +25,7 @@ import type { PtyPort } from '@src/main/ports/pty'
 import type { AppIpcEvent } from '@src/main/ipc/sender'
 import type { AppWindows, WindowParts } from '@src/main/windows/windows'
 import { memoryFiles } from '@tests/fakes/memory-files'
+import { memoryWorkContextStore } from '@tests/fakes/work-context-store'
 import { fakeSystemHost } from '@tests/unit/fake-system-host'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { fakeCaptureStore } from '@tests/fakes/capture-store'
@@ -255,6 +256,7 @@ export function parts(id: PlatformId = 'linux') {
     setupShell: fakeSetupShell(),
     captureStore: () => fakeCaptureStore(),
     appData: createAppData,
+    workContexts: () => memoryWorkContextStore(),
     eventJournal: () => memoryJournal(),
     mcpEndpoint: () => ({ http: fakeMcpHttpHost(), tokenFile: memoryTokenFile() }),
     browserHost: () => fakeBrowserHost(),

@@ -40,6 +40,7 @@ describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
       rightSidebarWidth: null,
       markdownImageAccess: {},
       markdownPositions: {},
+      contextThresholds: [70, 85, 95],
       markdownHistory: { enabled: true, days: 30, perFile: 50, mib: 250 },
       markdownFolds: {},
       markdownSelection: true,

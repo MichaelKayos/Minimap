@@ -28,8 +28,14 @@ const {
   failure,
   label,
   prepare,
-  confirm
+  confirm,
+  context
 } = form
+const carried = computed(() => {
+  const chosen = preview.value?.workContext
+  const shown = context.shown.value
+  return chosen && shown?.id === chosen.id ? { ...chosen, title: shown.title, text: shown.text } : undefined
+})
 const links = computed(() => (created.value ? [created.value] : (info.value?.links ?? [])))
 const reviewing = computed(() => !!preview.value && !created.value)
 const paused = computed(() => props.snapshot.phase === 'active')
@@ -39,15 +45,25 @@ const description = computed(() => (terminal.value ? t.value.cli : t.value.mode)
 const action = computed(() => (terminal.value ? t.value.send : t.value.confirm))
 </script>
 <template>
-  <ModalDialog class="modal-dialog handoff" :aria-label="t.title" :busy="busy" return-focus @close="close">
+  <ModalDialog
+    class="modal-dialog native-dialog handoff"
+    :aria-label="t.title"
+    :busy="busy"
+    return-focus
+    @close="close"
+  >
     <h2>{{ t.title }}</h2>
     <p v-if="created" role="status">{{ t.success }}</p>
     <template v-else-if="preview">
-      <strong>{{ name }}</strong>
+      <strong>{{ name }} · {{ t.ownAccount }}</strong>
       <code>{{ place?.path }}</code>
       <p>{{ description }}</p>
       <pre>{{ content }}</pre>
       <p v-if="!terminal">{{ files.join(' · ') }}</p>
+      <details v-if="carried" class="carried">
+        <summary>{{ t.version(carried.title, carried.revision) }} · {{ t.contextModes.attach }}</summary>
+        <div class="context-text">{{ carried.text }}</div>
+      </details>
       <p>{{ t.sensitive }}</p>
     </template>
     <NativeHandoffForm v-else :form="form" />
@@ -68,22 +84,14 @@ const action = computed(() => (terminal.value ? t.value.send : t.value.confirm))
     </div>
   </ModalDialog>
 </template>
+<style scoped src="./native-dialog.css"></style>
 <style scoped>
 .handoff[open] {
   width: min(580px, 92vw);
-  max-height: 85vh;
-  overflow: auto;
-  display: grid;
-  gap: 12px;
-  padding: 18px;
-  font-size: var(--text-m);
-  overflow-wrap: anywhere;
 }
-h2 {
-  font-size: var(--text-base);
-  margin: 0;
-}
-pre {
+
+pre,
+.context-text {
   max-height: 22vh;
   overflow: auto;
   background: var(--inset);

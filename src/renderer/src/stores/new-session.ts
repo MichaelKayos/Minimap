@@ -95,6 +95,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function onQuickStart(route: () => boolean): void {
     quickStartInWorktree = route
   }
+  /**
+   * Der native Schnellstart (M15, Ticket 58, D47): `true`, wenn er bei nativem Standard einen Chat
+   * rechts geöffnet hat; sonst bleibt es beim Dialog.
+   */
+  let nativeQuickStart: (() => Promise<boolean>) | undefined
+  function onNativeQuickStart(start: () => Promise<boolean>): void {
+    nativeQuickStart = start
+  }
 
   /**
    * Der Start im Vollbild. Eine offene Anordnung kommt hinter das Raster
@@ -123,6 +131,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function quickStart(fromMenu: boolean) {
     if (fromMenu || !providerSettings.current) await providerSettings.refreshBackground()
     if (!providerSettings.backgroundDefault || settings.values.preferredSessionKind === 'native') {
+      if (!startup.sessionBlock && nativeQuickStart && (await nativeQuickStart())) return
       const shown = fromMenu ? view.worktree : undefined
       return openDialog(shown && { name: '', prompt: '', worktree: shown.path ?? NO_WORKTREE })
     }
@@ -512,6 +521,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     onTicketSessionStarted,
     onSessionLaunched,
     onQuickStart,
+    onNativeQuickStart,
     openDialog,
     startHandoff,
     showAgent,

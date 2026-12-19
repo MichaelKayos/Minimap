@@ -26,6 +26,7 @@ import SessionTargetChoice from './SessionTargetChoice.vue'
 import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionActions from './NewSessionActions.vue'
+import NewSessionWorkContexts from './NewSessionWorkContexts.vue'
 import NewSessionCaption from './NewSessionCaption.vue'
 import { blocksDirect, showsLinkField, ticketDefaults, ticketSubtitle } from '../../sessions/dialog-preset'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
@@ -254,6 +255,7 @@ function openProviderSettings() {
           :picked-gemini-mode="pickedGeminiMode"
           :bypass="bypass"
         />
+        <NewSessionWorkContexts v-model="input.workContexts" :provider-id="input.providerId" :disabled="locked" />
       </template>
 
       <label class="field">

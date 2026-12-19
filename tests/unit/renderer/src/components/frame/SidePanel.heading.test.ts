@@ -57,7 +57,6 @@ describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', 
     ['inbox', 'Inbox', []],
     ['workflows', 'Workflows', ['Neuer Workflow']],
     ['explorer', 'Dateien', ['Alle zuklappen']],
-    ['worktrees', 'Worktrees', []],
     ['studio', 'Studio', ['Prototyp hinzufügen']]
   ] as const)('„%s“: h2 „%s“ benennt die Region, Aktionen %j', async (area, name, actions) => {
     const wrapper = await panel(area)
@@ -80,12 +79,12 @@ describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', 
     expect(actionNames(wrapper, 'sessions')).toEqual(['New session with options …', 'Filter', 'Collapse all'])
   })
 
-  it.each(['workspace', 'explorer', 'worktrees'] as const)('„%s“: der Name bleibt Text', async (area) => {
+  it.each(['workspace', 'explorer'] as const)('„%s“: der Name bleibt Text', async (area) => {
     const wrapper = await panel(area)
     expect(heading(wrapper, area).find('h2 button').exists()).toBe(false)
   })
 
-  it('keine eigene Kopfzeile mehr in Studio und keine Zeile mit der Anzahl in Worktrees', async () => {
+  it('keine eigene Kopfzeile mehr in Studio und keine Zeile mit der Anzahl in der Worktree-Liste', async () => {
     const wrapper = await panel('studio')
     expect(region(wrapper, 'studio').findAll('h2')).toHaveLength(1)
     expect(wrapper.find('.studio-panel .head').exists()).toBe(false)

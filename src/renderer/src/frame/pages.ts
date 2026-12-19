@@ -27,7 +27,7 @@ export const isUserPage = (kind: string | undefined): kind is UserPage => kind !
 export type SimplePage = (typeof simplePages)[number] | UserPage
 
 /** Alle Hauptseiten einschließlich Board und Workflow-Bibliothek. */
-export type PageKind = SimplePage | 'features' | 'board' | 'workflows' | 'review'
+export type PageKind = SimplePage | 'features' | 'board' | 'workflows' | 'workContext' | 'review'
 
 /** Eine Auswahl gehört zum Verlauf. Ein neuer Entwurf hat erst nach der Anlage eine ID. */
 export type WorkflowTarget =
@@ -39,6 +39,8 @@ export type WorkflowTarget =
 export interface PageFacts {
   featureExists(id: string): boolean
   epicExists(id: string): boolean
+  /** Den Arbeitsstand gibt es im Projekt dieses Fensters (M15, Ticket 53); ohne Angabe gilt er. */
+  workContextExists?(id: string): boolean
 }
 
 /** Die Angaben einer Seite, so weit eine Bedingung sie liest. */
@@ -46,13 +48,16 @@ interface PageView {
   kind: string
   feature?: string
   epic?: string
+  id?: string
 }
 
 /** Je Seite, wann Zurück und Vor sie noch zeigen dürfen; ohne Eintrag immer. */
 const resolvers: Partial<Record<PageKind, (view: PageView, facts: PageFacts) => boolean>> = {
   features: (view, facts) => !view.epic || facts.epicExists(view.epic),
   board: (view, facts) =>
-    view.feature !== undefined && facts.featureExists(view.feature) && (!view.epic || facts.epicExists(view.epic))
+    view.feature !== undefined && facts.featureExists(view.feature) && (!view.epic || facts.epicExists(view.epic)),
+  // Ein Stand eines anderen Projekts oder ein gelöschter wird übersprungen (D50).
+  workContext: (view, facts) => !view.id || (facts.workContextExists?.(view.id) ?? true)
 }
 
 /** Eine Seite ohne Angaben, etwa das Archiv. */
@@ -60,7 +65,12 @@ export const isSimplePage = (kind: string | undefined): kind is SimplePage =>
   (simplePages as readonly (string | undefined)[]).includes(kind) || isUserPage(kind)
 
 const isPage = (kind: string): kind is PageKind =>
-  kind === 'features' || kind === 'board' || kind === 'workflows' || kind === 'review' || isSimplePage(kind)
+  kind === 'features' ||
+  kind === 'board' ||
+  kind === 'workflows' ||
+  kind === 'workContext' ||
+  kind === 'review' ||
+  isSimplePage(kind)
 
 /** Die Seite der Ansicht, oder `undefined` für Raster, Anordnung und Start. */
 export function pageOf(view: { kind: string }): PageKind | undefined {

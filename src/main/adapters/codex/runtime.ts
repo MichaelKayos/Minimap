@@ -8,7 +8,7 @@ import type { NativeReply } from '../../ports/native-agent-provider'
 import type { CodexAccess } from './access'
 import type { Pipe } from './process'
 import { createRpc, type Observer, type Rpc } from './rpc'
-import { capabilities } from './catalogue'
+import { codexCapabilities } from './catalogue'
 import { mailTools } from './mail-tools'
 
 type Server = {
@@ -93,7 +93,7 @@ async function launch(state: State, backend: Backend, observe: Observer, mail = 
     return { reason: 'invalid-result' } as const
   }
   rpc.send({ method: 'initialized' })
-  const data = await capabilities(rpc, server.version, models)
+  const data = await codexCapabilities(rpc, server.version, models)
   if ('reason' in data) {
     rpc.close()
     return data

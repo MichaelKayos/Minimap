@@ -17,6 +17,8 @@ export const settingsPage: SettingsPageMessages = {
   removeHost: (host: string) => `Remove permission for ${host}`,
   noImages: 'No permissions',
   autopilot: 'Autopilot settings',
+  contextHints: 'Context alerts',
+  contextHint: { 0: 'Subtle (%)', 1: 'Offer handoff (%)', 2: 'Prominent (%)' },
   closeButton: {
     label: 'Close button',
     tray: 'To the tray',

@@ -21,8 +21,9 @@ import { nativeOverview } from './native-overview'
 import { nativeCheckpoints } from './native-persistence'
 import { createSessionOwnership } from '../providers'
 import { createNativeConversation, type NativeConversation } from './native-conversation'
+import { nativeObservers } from './native-observer'
 import type { SessionEventSource } from './session-events'
-import { nativeStore, restored, saveNative, type NativeEntry, type NativeSeed } from './native-store'
+import { newEntry, nativeStore, restored, saveNative, type NativeEntry, type NativeSeed } from './native-store'
 
 type Current = NativeEntry['conversation']
 type Registry = Map<SessionId, NativeConversation>
@@ -43,6 +44,7 @@ export function createNativeSessions(
   others: NativeAgentProvider[] = [],
   { index, readInventory, sessions }: NativeExtras = {}
 ) {
+  const observers = nativeObservers()
   const providers = new Map([primary, ...others].map((item) => [item.id, item]))
   const providerFor = (id: NativeSnapshot['providerId']) => providers.get(id)
   function accessFor(instanceId: NativeSnapshot['providerId']) {
@@ -89,6 +91,7 @@ export function createNativeSessions(
           files,
           index,
           accessFor(entry.conversation.snapshot.providerId),
+          observers.notify,
           sessions
         )
       )
@@ -277,28 +280,7 @@ export function createNativeSessions(
     const id = snapshot.sessionId
     const conversation: Current = { snapshot, history: [] }
     const item = createNativeConversation(
-      {
-        kind: 'native',
-        environment: root,
-        ...(provider.supportsMail?.(id) && { mailTools: true as const }),
-        cwd,
-        folder,
-        conversation,
-        lastActivity: Date.now(),
-        ...(seed
-          ? {
-              title: seed.name,
-              ...(seed.parentLink ? { parentLink: seed.parentLink } : {}),
-              draft: {
-                revision: randomUUID(),
-                text: seed.text,
-                quote: '',
-                items: [],
-                references: seed.references ?? []
-              }
-            }
-          : {})
-      },
+      newEntry({ environment: root, cwd, folder, conversation }, !!provider.supportsMail?.(id), seed),
       provider,
       save,
       folders,
@@ -307,6 +289,7 @@ export function createNativeSessions(
       files,
       index,
       accessFor(provider.id),
+      observers.notify,
       // Still bis `announce`: Scheitert das Speichern unten, kam nie ein Ereignis, auch kein `session.ended`.
       sessions && { watchNative: (origin) => sessions.watchNative(origin, 'announce') }
     )
@@ -382,6 +365,7 @@ export function createNativeSessions(
   }
   return {
     name: 'native.stop',
+    observe: observers.observe,
     review: independentReview(providerFor, files, (root, use, cwd) => !disposed && !!allows?.(root, use, cwd)),
     shutdown,
     stop,

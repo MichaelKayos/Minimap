@@ -45,5 +45,14 @@ export const nativeHandoff = {
   reply: 'Add a note or paste a result from this terminal. Nothing will be sent automatically.',
   replyButton: 'Open source chat',
   replyFailed: 'Source chat is unavailable or busy. Reopen it from the project list.',
-  targetLabel: 'Handoff'
+  targetLabel: 'Handoff',
+  workContext: 'Work context',
+  withoutContext: 'No work context',
+  contextModes: { attach: 'Attachment · Not sent yet', text: 'No attachment at destination · Text only' },
+  contextText: 'Insert as text',
+  contextEmpty: 'No base context',
+  version: (title: string, revision: number) => `${title} · V${revision}`,
+  ownAccount: 'Own account',
+  contextChanged: 'Work context changed. Review the handoff again.',
+  contextFailed: 'Chat created, work context not attached.'
 }

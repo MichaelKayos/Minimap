@@ -5,6 +5,7 @@ import type { ReviewNote } from '../../../shared/workflow/review-notes'
 import { openQuestions } from '../../../shared/agent-inbox/questions'
 import { api } from '../app/api'
 import { useDrawerStore } from './drawer'
+import { useEnvironmentStore } from './environment'
 import { useInboxStore } from './inbox'
 
 export const useReviewChatStore = defineStore('review-chat', () => {
@@ -13,7 +14,19 @@ export const useReviewChatStore = defineStore('review-chat', () => {
   const rows = shallowReactive(new Map<string, ReviewThread>())
   const selected = shallowRef<{ path: string; key?: string | undefined }>()
   const origin = shallowRef<{ path: string; note: ReviewNote; line: boolean }>()
-  const drafts = shallowReactive(new Map<string, { body: string; recipient: string }>())
+  const environment = useEnvironmentStore()
+  type Draft = { body: string; recipient: string }
+  /**
+   * Entwürfe je Projekt und Ticketpfad (M15, Ticket 77; D50): Derselbe relative Pfad in einem
+   * anderen Projekt ist ein anderes Ticket und bekommt nie dessen Entwurf.
+   */
+  const draftsByFolder = new Map<string, Map<string, Draft>>()
+  const drafts = computed(() => {
+    const folder = environment.environment?.path ?? ''
+    let found = draftsByFolder.get(folder)
+    if (!found) draftsByFolder.set(folder, (found = shallowReactive(new Map<string, Draft>())))
+    return found
+  })
   const paused = ref(false)
   const failed = ref(new Set<string>())
   const busy = ref(new Set<string>())
@@ -68,6 +81,14 @@ export const useReviewChatStore = defineStore('review-chat', () => {
     selected.value = undefined
     if (drawer.rightExpanded && (!wasOpen || drawer.narrow)) drawer.toggleRight()
   }
+  // Ein anderes Projekt hat eigene Threads: Der offene Prüfchat des bisherigen bleibt nicht sendebereit.
+  watch(
+    () => environment.environment?.path,
+    () => {
+      selected.value = undefined
+      origin.value = undefined
+    }
+  )
   watch(
     () => drawer.rightExpanded,
     (visible) => {
@@ -82,7 +103,8 @@ export const useReviewChatStore = defineStore('review-chat', () => {
   async function send(path: string, recipient: string, body: string) {
     if (!recipient || !body.trim() || busy.value.has(path)) return false
     const row = rows.get(path)
-    const draft = drafts.get(path)
+    const box = drafts.value
+    const draft = box.get(path)
     const requestId = row?.pending?.requestId ?? requestFor(path, recipient, body)
     sending.set(path, { body, recipient, requestId })
     busy.value.add(path)
@@ -92,7 +114,7 @@ export const useReviewChatStore = defineStore('review-chat', () => {
       if (!reply || 'reason' in reply) return false
       if (rows.get(path)?.chatId !== reply.id) return false
       sending.delete(path)
-      if (drafts.get(path) === draft) drafts.delete(path)
+      if (box.get(path) === draft) box.delete(path)
       return true
     } catch {
       return false
@@ -112,7 +134,7 @@ export const useReviewChatStore = defineStore('review-chat', () => {
       if (!reply || 'reason' in reply) return false
       sending.delete(path)
       // Der Text bleibt zum Ändern oder erneuten Senden stehen.
-      if (!drafts.has(path)) drafts.set(path, { body: pending.body, recipient: pending.recipient })
+      if (!drafts.value.has(path)) drafts.value.set(path, { body: pending.body, recipient: pending.recipient })
       return true
     } catch {
       return false

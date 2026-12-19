@@ -10,13 +10,10 @@ import {
 const at = (kind: string, more: Partial<HeadingView> = {}): HeadingView => ({ kind, sessionOpen: false, ...more })
 
 describe('Kopfzeile der Seitenleiste: Name als Weg zur Übersicht (app-rahmen/66, Entscheidung 12)', () => {
-  it.each(['workspace', 'explorer', 'worktrees'] as const)(
-    '„%s“ hat keine Übersicht dort: Der Name bleibt Text',
-    (area) => {
-      expect(headingLink(area, at('grid'))).toBeUndefined()
-      expect(headingLink(area, at('open', { sessionOpen: true }))).toBeUndefined()
-    }
-  )
+  it.each(['workspace', 'explorer'] as const)('„%s“ hat keine Übersicht dort: Der Name bleibt Text', (area) => {
+    expect(headingLink(area, at('grid'))).toBeUndefined()
+    expect(headingLink(area, at('open', { sessionOpen: true }))).toBeUndefined()
+  })
 
   it('Sessions: im Raster aktuell, mit offener Session der Pfeil zurück', () => {
     expect(headingLink('sessions', at('grid'))).toEqual({ current: true, back: false })

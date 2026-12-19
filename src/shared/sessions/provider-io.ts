@@ -31,11 +31,13 @@ export interface ListedAgent {
 /**
  * Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht.
  * `studio`: Das Studio startet die Session (design-studio/24); `mcpConfig`: die
- * Datei des Studio-Werkzeugs für diesen ersten Start, sobald es sie gibt. `extension`: Die Session baut eine
+ * Datei des Studio-Werkzeugs für diesen ersten Start, sobald es sie gibt; `workContextConfig`: die
+ * Datei des Arbeitsstand-Zugangs (Ticket 69), nur bei diesem ersten Start. `extension`: Die Session baut eine
  * Erweiterung (erweiterungen/17); `extensionToolsConfig`: die Datei des Werkzeugsatzes „extensions“ dafür.
  */
 export type StartInput = NewSessionChoices &
-  Partial<Pick<NewSessionRequest, 'name' | 'prompt' | 'studio' | 'extension'>> & {
+  Partial<Pick<NewSessionRequest, 'name' | 'prompt' | 'studio' | 'workContexts' | 'extension'>> & {
     mcpConfig?: string | undefined
+    workContextConfig?: string | undefined
     extensionToolsConfig?: string | undefined
   }

@@ -29,18 +29,24 @@ interface AreaStep {
 /**
  * Was „Gehe zu“ je Ribbon-Bereich zeigt (app-rahmen/65): Jeder wird im Ribbon gewählt. Nur
  * wer den Fokus in die Seitenleiste bringt, klappt sie aus (`reveal` folgt `focus` in
- * `use-ribbon-areas.ts`): Dateien und Worktrees bringen den Fokus in ihren Baum wie früher
- * die Reiter (Strg+Umschalt+E); Studio zeigt Seite und Liste. Feature Backlog
+ * `use-ribbon-areas.ts`): Dateien bringt den Fokus in seinen Baum wie früher der Reiter
+ * (Strg+Umschalt+E); Arbeitsstände und Studio zeigen Seite und Liste. Feature Backlog
  * (Strg+Umschalt+F), Workspace und Workflows zeigen nur ihre Seite und lassen die
- * Seitenleiste, wie sie ist. „Gehe zu › Sessions“ (Strg+Umschalt+S) steht unten bei `SESSIONS_STEP`.
+ * Seitenleiste, wie sie ist. „Gehe zu › Sessions“ (Strg+Umschalt+S) und „Gehe zu › Worktrees“
+ * stehen unten bei `FORMER_STEPS`.
  */
 const AREA_STEPS: Record<CoreRibbonArea, AreaStep> = {
   workspace: { overview: true, focus: false },
   features: { overview: true, focus: false },
   workflows: { overview: true, focus: false },
   explorer: { overview: false, focus: true },
+  // Arbeitsstände zeigen ihre Übersicht und die Liste (M15, Ticket 53), wie Studio.
+  workContexts: { overview: true, focus: true },
   studio: { overview: true, focus: true }
 }
+
+/** Ein Abschnitt in der Seitenleiste eines Bereichs, der früher ein eigener Bereich war. */
+export type AreaSection = 'sessions' | 'worktrees'
 
 /** Der Schritt eines Bereichs: im Kern aus `AREA_STEPS`, bei einer Erweiterung aus ihren Daten (erweiterungen/18). */
 function areaStep(area: RibbonArea): AreaStep {
@@ -50,11 +56,15 @@ function areaStep(area: RibbonArea): AreaStep {
 }
 
 /**
- * „Gehe zu › Sessions“ (Strg+Umschalt+S): Der frühere Bereich Sessions steht jetzt im
- * Workspace. Wie früher behält es die Seite im Hauptbereich und bringt den Fokus in den
- * Session-Baum (Entscheidung 16: Kürzel bleiben, wie sie sind).
+ * Die früheren Bereiche behalten ihren Befehl. Wie früher behalten sie die Seite im Hauptbereich
+ * und bringen den Fokus in ihre Liste (Entscheidung 16: Kürzel bleiben, wie sie sind).
+ * „Gehe zu › Sessions“ (Strg+Umschalt+S): Der Session-Baum steht im Workspace. „Gehe zu ›
+ * Worktrees“: Die Worktrees stehen als aufgeklappte Gruppe unter Arbeitsstände (M15, D46, Ticket 74).
  */
-const SESSIONS_STEP = { area: 'workspace', overview: false, focus: true, section: 'sessions' } as const
+const FORMER_STEPS = {
+  sessions: { area: 'workspace', overview: false, focus: true, section: 'sessions' },
+  worktrees: { area: 'workContexts', overview: false, focus: true, section: 'worktrees' }
+} as const
 
 /** Was die Ansicht jetzt tun soll. */
 type GoPlan =
@@ -62,7 +72,7 @@ type GoPlan =
   | { do: 'nothing' }
   | { do: 'backToGrid' }
   /** Ein Ribbon-Bereich wählen (app-rahmen/64, 65) und zeigen, was er unter „Gehe zu“ mitbringt. */
-  | ({ do: 'area'; area: RibbonArea; section?: 'sessions' } & AreaStep)
+  | ({ do: 'area'; area: RibbonArea; section?: AreaSection } & AreaStep)
   /** Die Seite „Einstellungen“ (app-rahmen/75, Entscheidung 27). */
   | { do: 'settings' }
   /** Öffnet die Session, im Vollbild über die gemeinsame Leiste, sonst über das Raster. */
@@ -139,7 +149,8 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
   if (isRibbonArea(command)) return { do: 'area', area: command, ...areaStep(command) }
   switch (command) {
     case 'sessions':
-      return { do: 'area', ...SESSIONS_STEP }
+    case 'worktrees':
+      return { do: 'area', ...FORMER_STEPS[command] }
     case 'backToGrid':
       return { do: 'backToGrid' }
     case 'settings':

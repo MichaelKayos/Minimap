@@ -9,7 +9,7 @@ import { ribbonAreasOf } from '@src/shared/plugins/registry'
 import { inRibbonOrder, pluginRibbonAreas, RIBBON_AREAS } from '@src/shared/ribbon-areas'
 import { ribbonProbe } from '@tests/support/ribbon-probe'
 
-const core = ['workspace', 'features', 'inbox', 'workflows', 'explorer', 'worktrees', 'studio']
+const core = ['workspace', 'features', 'inbox', 'workflows', 'explorer', 'workContexts', 'studio']
 
 describe('Ribbon-Bereiche aus der Liste (erweiterungen/18)', () => {
   it('kommen aus den Daten der Erweiterung, der Name aus ihrem Katalog; ohne sie aus der Liste keine', () => {
@@ -29,11 +29,10 @@ describe('Ribbon-Bereiche aus der Liste (erweiterungen/18)', () => {
     expect(ribbonAreasOf([])).toEqual([])
   })
 
-  it('Inbox und Worktrees bringen als Kern-Erweiterungen ihre Bereiche mit (erweiterungen/08), der Systemmonitor seinen am Ende (systemmonitor/04)', () => {
+  it('die Inbox bringt als Kern-Erweiterung ihren Bereich mit (erweiterungen/08), der Systemmonitor seinen am Ende (systemmonitor/04), Arbeitsstände stehen im Kern (M15, 74)', () => {
     expect(pluginRibbonAreas.map(({ id, before }) => ({ id, before }))).toEqual([
       { id: 'monitor', before: undefined },
-      { id: 'inbox', before: 'workflows' },
-      { id: 'worktrees', before: 'studio' }
+      { id: 'inbox', before: 'workflows' }
     ])
     expect(RIBBON_AREAS).toEqual([...core, 'monitor'])
   })
@@ -46,7 +45,7 @@ describe('Ribbon-Bereiche aus der Liste (erweiterungen/18)', () => {
       'probe',
       'workflows',
       'explorer',
-      'worktrees',
+      'workContexts',
       'studio',
       'last'
     ])

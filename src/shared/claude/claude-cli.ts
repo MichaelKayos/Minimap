@@ -109,7 +109,9 @@ export function newSessionArguments(input: StartInput): string[] {
     ...option('--name', clean(input.name).trim()),
     // Nur beim ersten Start einer Session aus dem Studio; Fortsetzen geht ohne (Spike 06 §2.3).
     ...(input.mcpConfig ? studioStartArguments(input.mcpConfig) : []),
-    ...(input.extensionToolsConfig && !input.mcpConfig ? extensionToolsStartArguments(input.extensionToolsConfig) : [])
+    ...(input.extensionToolsConfig && !input.mcpConfig ? extensionToolsStartArguments(input.extensionToolsConfig) : []),
+    // Arbeitsstand-Zugang (Ticket 69): nur dazu, ohne `--strict-mcp-config`; die Server des Nutzers bleiben.
+    ...option('--mcp-config', input.workContextConfig)
   ]
   if (prompt.trim()) {
     // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein

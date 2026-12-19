@@ -6,11 +6,15 @@ import { useTerminalsStore } from './terminals'
 import { useShellsStore } from './shells'
 import { useNativeChatStore } from './native-chat'
 import { MAX_PROMPT } from '../../../shared/contract/values'
+import { useWorkContextSessionsStore } from './work-context-sessions'
+
+type Confirmed = NonNullable<HandoffRequest['workContext']>
 
 export const useNativeHandoffStore = defineStore('native-handoff', () => {
   const terminals = useTerminalsStore()
   const shells = useShellsStore()
   const chat = useNativeChatStore()
+  const contexts = useWorkContextSessionsStore()
   async function openChat(id: SessionId, resume = false) {
     const row = (await api.native.overview()).sessions.find((item) => item.id === id)
     if (!row) return false
@@ -44,8 +48,21 @@ export const useNativeHandoffStore = defineStore('native-handoff', () => {
     draft.text = message
     return true
   }
+  /**
+   * Bereitet im neuen Chat genau die geprüfte Fassung als Anhang vor (Ticket 59). Instanz und Konto
+   * bestimmt der Hauptprozess aus dessen Bindung; Freigaben der Quelle gehen nicht mit, und
+   * übermittelt wird erst mit dem ersten ausdrücklich gesendeten Auftrag.
+   */
+  async function carry(session: SessionId, { id, revision, digest }: Confirmed) {
+    const reply = await api.workContexts
+      .attachSession({ contextId: id, session, origin: true, attached: { revision, digest } })
+      .catch(() => undefined)
+    await contexts.load()
+    return !!reply && 'value' in reply
+  }
   return {
     open,
+    carry,
     openChat,
     back,
     remember: (input: HandoffDraft) => api.native.saveTransfer(input),

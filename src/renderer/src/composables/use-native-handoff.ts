@@ -16,6 +16,8 @@ import { api } from '../app/api'
 import { useNativeHandoffStore } from '../stores/native-handoff'
 import { providerName } from '../sessions/session-identity'
 import { MAX_PROMPT } from '../../../shared/contract/values'
+import { withContext } from '../sessions/handoff-context'
+import { useHandoffContext } from './use-handoff-context'
 
 type Entry = HandoffRequest['files'][number]
 export type HandoffProps = {
@@ -27,6 +29,8 @@ export type HandoffProps = {
   cwd?: string | undefined
   disabled: boolean
   excerpt?: string | undefined
+  /** Ein eben aus diesem Chat angelegter Stand, vorgewählt statt des Schreibziels (Ticket 59). */
+  contextId?: string | undefined
 }
 type Folder = { key: string; path: string; busy: boolean }
 export function useNativeHandoff(props: HandoffProps, close: () => void) {
@@ -65,8 +69,16 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
   const long = computed(() => content.value.length > (terminal.value ? 30000 : MAX_PROMPT))
   const stale = computed(() => props.snapshot.sequence !== sequence || sessionId !== props.snapshot.sessionId)
   const blocked = computed(() => props.disabled || props.snapshot.phase === 'active' || stale.value)
+  const context = useHandoffContext(sessionId, target, props.contextId)
   const ready = computed(
-    () => !blocked.value && !busy.value && !!target.value && !!place.value && !!text.value.trim() && !long.value
+    () =>
+      !blocked.value &&
+      !busy.value &&
+      !context.waiting.value &&
+      !!target.value &&
+      !!place.value &&
+      !!text.value.trim() &&
+      !long.value
   )
   function latest(kind: 'assistant' | 'user') {
     const row = props.rows.findLast((item) => item.kind === kind)
@@ -83,6 +95,10 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
       { label: t.value.latest, text: latest('assistant') }
     ].filter((item) => !!item.text)
   )
+  /** Ohne Anhang beim Ziel: der Grundkontext sichtbar im Übergabetext. */
+  function appendContext() {
+    if (context.shown.value) text.value = withContext(text.value, context.shown.value.text)
+  }
   function restore() {
     const pending = info.value?.pending
     if (!pending) return
@@ -91,6 +107,7 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
     files.value = [...data.files]
     choice.value = data.kind + ':' + data.providerId
     folder.value = folders.value.find((item) => item.path === data.folder.path)?.key ?? ''
+    if (data.workContext) context.chosen.value = data.workContext.id
     failure.value = pending.unclear ? t.value.unclear : ''
   }
   async function load() {
@@ -106,6 +123,7 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
       if ('value' in locations) folders.value = locations.value
       choices.value = available
       folder.value = folders.value.find((item) => item.path === props.cwd)?.key ?? ''
+      await context.load()
       const found = await api.native.files(sessionId)
       if ('value' in found) sourceFiles.value = found.value
     } catch {
@@ -120,6 +138,7 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
     busy.value = true
     failure.value = ''
     try {
+      await context.refresh()
       const result = safeParse(handoffDraft, {
         id: crypto.randomUUID(),
         sessionId,
@@ -129,7 +148,8 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
         folder: { key, path },
         text: text.value,
         files: [...files.value],
-        name: (t.value.targetLabel + ' · ' + props.title).slice(0, 1000)
+        name: (t.value.targetLabel + ' · ' + props.title).slice(0, 1000),
+        ...(context.attachable.value && { workContext: context.attachable.value })
       })
       if (!result.success || 'reason' in (await store.remember(result.output))) {
         failure.value = t.value.failed
@@ -151,7 +171,14 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
   async function confirm() {
     if (!preview.value || blocked.value || busy.value || created.value) return
     busy.value = true
+    const confirmed = preview.value.workContext
     try {
+      // Nur die geprüfte Fassung: Hat sich der Stand seither geändert, wird neu geprüft.
+      if (confirmed && !(await context.fresh(confirmed))) {
+        failure.value = t.value.contextChanged
+        preview.value = undefined
+        return
+      }
       const reply = await store.send(preview.value)
       if ('reason' in reply) {
         failure.value = reply.reason === 'unclear' ? t.value.unclear : t.value.failed
@@ -159,6 +186,10 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
         return
       }
       created.value = reply.value
+      if (confirmed && reply.value.kind === 'native' && !(await store.carry(reply.value.sessionId, confirmed))) {
+        failure.value = t.value.contextFailed
+        return
+      }
       if (!disposed && (await store.open(reply.value))) close()
     } catch {
       failure.value = t.value.unclear
@@ -194,6 +225,8 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
     confirm,
     snippets,
     append,
-    restore
+    appendContext,
+    restore,
+    context
   }
 }

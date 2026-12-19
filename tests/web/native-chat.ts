@@ -109,7 +109,7 @@ export function showNativeChat(fake: FakeTransport) {
       phase: 'free',
       sequence: 0,
       lastRun: { runId: 'demo', config, result: { kind: 'completed' } },
-      contextUsage: { used: 48640, limit: 128000 },
+      contextUsage: { used: 48640, limit: 128000, origin: 'reported', model: 'demo', current: true },
       providerId: demoProvider(query),
       accountId: 'local',
       threadId: 'demo',

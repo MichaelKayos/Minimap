@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { contextPercent } from '../../util/format'
-import { watch, computed, nextTick, shallowRef, useId, useTemplateRef, ref, defineAsyncComponent } from 'vue'
+import { useContextView } from '../../composables/use-context-view'
+import { watch, computed, nextTick, shallowRef, useId, useTemplateRef, ref, defineAsyncComponent, toRef } from 'vue'
 import { X, ChevronRight } from '@lucide/vue'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
 import type { Draft } from '../../stores/native-chat'
-import { currentLocale, useMessages } from '../../composables/use-i18n'
+import { useMessages } from '../../composables/use-i18n'
 import NativeContextDetails from './NativeContextDetails.vue'
+import NativeContextTransmitted from './NativeContextTransmitted.vue'
+import NativeContextUsage from './NativeContextUsage.vue'
+import NativeCompaction from './NativeCompaction.vue'
 import NativePopover from './NativePopover.vue'
 
 const props = defineProps<{
@@ -15,17 +18,24 @@ const props = defineProps<{
   cwd?: string | undefined
   capabilities?: NativeCapabilities | undefined
   viewOnly?: boolean
+  /** Eine andere Ansicht bedient die Session: Verdichten ist gesperrt (Ticket 71). */
+  observing?: boolean
 }>()
 const NativeInventory = defineAsyncComponent(() => import('./NativeInventory.vue'))
+const NativeContinuation = defineAsyncComponent(() => import('./NativeContinuation.vue'))
 const inventory = ref(false)
+/** Fortsetzung in einem neuen Chat (Ticket 70): immer angeboten, unabhängig von nativer Verdichtung. */
+const continuing = ref(false)
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
 const anchor = shallowRef<HTMLElement>()
 const trigger = useTemplateRef('trigger')
 const closeButton = useTemplateRef('closeButton')
 const id = useId()
-const usage = computed(() => props.snapshot.contextUsage)
-const percent = computed(() => contextPercent(usage.value))
+const { view, percent } = useContextView(
+  toRef(() => props.snapshot),
+  toRef(() => props.draft)
+)
 watch(anchor, (button, _, cleanup) => {
   if (!button) return
   button.setAttribute('aria-expanded', 'true')
@@ -35,12 +45,7 @@ watch(anchor, (button, _, cleanup) => {
     button.removeAttribute('aria-controls')
   })
 })
-const counts = computed(() => {
-  const value = usage.value
-  if (!value) return t.value.noUsage
-  const format = new Intl.NumberFormat(currentLocale())
-  return t.value.tokens(format.format(value.used), format.format(value.limit))
-})
+const summary = computed(() => [percent.value, t.value.measure.states[view.value.state]].filter(Boolean).join(' · '))
 function dismiss() {
   anchor.value = undefined
 }
@@ -62,9 +67,9 @@ defineExpose({ show })
     type="button"
     class="button quiet context"
     :aria-label="t.context"
-    :aria-description="[percent, counts].filter(Boolean).join(' · ')"
+    :aria-description="summary"
     aria-expanded="false"
-    :title="counts"
+    :title="summary"
     @click="show(trigger)"
   >
     {{ t.context }}
@@ -86,19 +91,23 @@ defineExpose({ show })
         <X :size="14" aria-hidden="true" />
       </button>
     </div>
-    <div class="usage">
-      <div class="caption"><span>{{ t.usage }}</span><b>{{ percent ?? '—' }}</b></div>
-      <meter
-        v-if="usage"
-        :aria-label="t.usage"
-        min="0"
-        :max="usage.limit"
-        :value="Math.min(usage.used, usage.limit)"
-        :aria-valuetext="counts"
-      />
-      <small>{{ counts }}</small>
-    </div>
-    <NativeContextDetails :snapshot="snapshot" :draft="draft" :cwd="cwd" />
+    <NativeContextUsage :snapshot="snapshot" :draft="draft" />
+    <NativeContextTransmitted :session-id="snapshot.sessionId" />
+    <NativeContextDetails :snapshot="snapshot" :draft="draft" :cwd="cwd" :view-only="viewOnly" />
+    <NativeCompaction :snapshot="snapshot" :capabilities="capabilities" :observing="observing" :view-only="viewOnly">
+      <button
+        type="button"
+        class="button continue"
+        aria-haspopup="dialog"
+        :disabled="viewOnly"
+        @click="
+          close();
+          continuing = true
+        "
+      >
+        {{ messages.nativeContinuation.action }}
+      </button>
+    </NativeCompaction>
     <button
       type="button"
       class="button quiet inventory"
@@ -121,6 +130,13 @@ defineExpose({ show })
     :view-only="viewOnly"
     @close="inventory = false"
   />
+  <NativeContinuation
+    v-if="continuing"
+    :source="snapshot.sessionId"
+    :provider-id="snapshot.providerId"
+    :cwd="cwd"
+    @close="continuing = false"
+  />
 </template>
 <style scoped>
 .context {
@@ -128,6 +144,9 @@ defineExpose({ show })
   padding: 3px 6px;
   min-height: 28px;
   gap: 6px;
+}
+.continue {
+  font-size: var(--text-m);
 }
 .inventory {
   margin-top: 10px;
@@ -141,16 +160,11 @@ defineExpose({ show })
   background: var(--composer-control);
   color: var(--text);
 }
-b {
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
 .context-popup[popover] {
   padding: 10px 14px 14px;
   white-space: normal;
 }
-.top,
-.caption {
+.top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,25 +180,5 @@ b {
 .close {
   margin-right: -4px;
   outline-offset: -2px;
-}
-.usage {
-  display: grid;
-  gap: 6px;
-  margin: 6px 0 12px;
-  border-bottom: 1px solid var(--composer-edge);
-  padding-bottom: 12px;
-}
-small,
-.caption {
-  color: var(--composer-label);
-  font-size: var(--text-s);
-  font-weight: 400;
-}
-meter {
-  width: 100%;
-  background: var(--composer-edge);
-}
-meter::-webkit-meter-bar {
-  background: var(--composer-edge);
 }
 </style>

@@ -6,6 +6,7 @@ import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 import { conversation } from '@src/shared/contract/native'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { nativeEvent } from '@src/shared/sessions/native-session'
+import { formatTime } from '@src/renderer/src/util/format'
 
 const sessionId = '75cc9116-cc41-48df-a12e-8daf5cd164a1'
 const run = { sessionId, runId: 'run' }
@@ -89,15 +90,63 @@ it('zeigt den letzten Kontextstand auch während einer Rückfrage und löscht ih
   expect(indicator.text()).toBe('—')
   await wrapper.get('.context').trigger('click')
   expect(wrapper.find('meter').exists()).toBe(false)
-  update({ kind: 'context-usage', usage: { used: 12345, limit: 50000 }, sequence: 3 })
+  expect(wrapper.get('.usage .origin').text()).toBe('Unbekannt')
+  update({ kind: 'context-usage', usage: { used: 12345, limit: 50000, origin: 'reported' }, sequence: 3 })
   await flushPromises()
   expect(indicator.text()).toContain('25')
   expect(wrapper.get('meter').attributes('max')).toBe('50000')
-  expect(wrapper.get('.usage').text()).toContain('12.345 von 50.000')
+  expect(wrapper.get('.usage').text()).toContain('12.345 von 50.000 Tokens · 37.655 frei')
+  expect(wrapper.get('.usage .origin').text()).toBe('Gemeldet')
   update({ kind: 'context-usage', usage: null, sequence: 4 })
   await flushPromises()
   expect(indicator.text()).toBe('—')
   expect(wrapper.find('meter').exists()).toBe(false)
+  expect(wrapper.get('.usage .origin').text()).toBe('Unbekannt')
+  wrapper.unmount()
+})
+
+it('zeigt eine Schätzung mit Wert und Zeitpunkt, aber ohne Prozent, freie Kapazität und Balken', async () => {
+  const { wrapper, update } = await setup()
+  const measuredAt = Date.UTC(2026, 11, 18, 9, 30)
+  update({ kind: 'context-usage', usage: { used: 48000, limit: 50000, origin: 'estimated', measuredAt }, sequence: 3 })
+  await flushPromises()
+  const meter = wrapper.get('.context-meter')
+  expect(meter.attributes('aria-description')?.replace(/\s/g, ' ')).toBe(
+    'Kontext belegt · Geschätzt · Nur wenig Kontext verfügbar'
+  )
+  expect(wrapper.get('.percentage').text()).toBe('—')
+  await meter.trigger('click')
+  expect(wrapper.find('meter').exists()).toBe(false)
+  const usage = wrapper.get('.usage').text()
+  expect(usage).toContain('48.000 von 50.000 Tokens')
+  expect(usage).not.toContain('frei')
+  expect(usage).not.toMatch(/96\s%/)
+  expect(wrapper.get('.usage .origin').text()).toBe('Geschätzt')
+  expect(wrapper.get('.usage .measured-at').text()).toBe(formatTime(measuredAt))
+  wrapper.unmount()
+})
+
+it('entwertet die Anzeige beim Modellwechsel im Entwurf und sperrt bei Warnstufe nichts', async () => {
+  const { wrapper, update } = await setup()
+  update({ kind: 'context-usage', usage: { used: 48000, limit: 50000, origin: 'reported' }, sequence: 3 })
+  update({ kind: 'resolved', decision: 'deny', requestId: 'q', actionId: 'a', sequence: 4 })
+  update({ kind: 'completed', sequence: 5 })
+  await flushPromises()
+  const meter = wrapper.get('.context-meter')
+  const label = () => meter.attributes('aria-description')?.replace(/\s/g, ' ')
+  expect(label()).toBe('Kontext belegt · 96 % · Gemeldet · Nur wenig Kontext verfügbar')
+  await wrapper.get('textarea').setValue('Weiter')
+  expect(wrapper.get('.send').attributes('disabled')).toBeUndefined()
+  const choose = async (model: string) => {
+    await wrapper.get('.selection').trigger('click')
+    await wrapper.get('[data-option="' + model + '"]').trigger('click')
+    await flushPromises()
+  }
+  await choose('small')
+  expect(label()).toBe('Kontext belegt · Unbekannt')
+  expect(wrapper.get('.percentage').text()).toBe('—')
+  await choose('original')
+  expect(wrapper.get('.percentage').text()).toMatch(/^96\s%$/)
   wrapper.unmount()
 })
 

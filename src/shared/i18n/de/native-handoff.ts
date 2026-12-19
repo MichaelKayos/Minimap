@@ -45,5 +45,15 @@ export const nativeHandoff = {
   reply: 'Ergänze eine Notiz oder füge ein Ergebnis aus diesem Terminal ein. Es wird nichts automatisch gesendet.',
   replyButton: 'Ursprünglichen Chat öffnen',
   replyFailed: 'Der ursprüngliche Chat ist nicht verfügbar oder belegt. Öffne ihn in der Projektliste.',
-  targetLabel: 'Übergabe'
+  targetLabel: 'Übergabe',
+  /** Arbeitsstand in der Übergabe (M15, Ticket 59). */
+  workContext: 'Arbeitsstand',
+  withoutContext: 'Ohne Arbeitsstand',
+  contextModes: { attach: 'Anhang · Noch nicht gesendet', text: 'Kein Anhang beim Ziel · Nur als Text' },
+  contextText: 'Als Text einfügen',
+  contextEmpty: 'Kein Grundkontext',
+  version: (title: string, revision: number) => `${title} · V${revision}`,
+  ownAccount: 'Eigenes Konto',
+  contextChanged: 'Arbeitsstand geändert. Prüfe die Übergabe erneut.',
+  contextFailed: 'Chat erstellt, Arbeitsstand nicht angehängt.'
 }

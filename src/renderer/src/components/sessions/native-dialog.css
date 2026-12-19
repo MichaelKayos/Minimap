@@ -1,0 +1,14 @@
+/* Der gemeinsame Rahmen der Dialoge eines nativen Chats: Übergabe, Fortsetzen, Auszüge (M15). */
+.native-dialog[open] {
+  max-height: 85vh;
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+.native-dialog h2 {
+  font-size: var(--text-base);
+  margin: 0;
+}

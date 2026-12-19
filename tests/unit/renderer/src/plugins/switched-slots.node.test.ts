@@ -33,16 +33,16 @@ describe('Behälter des Rahmens mit dem Schalter der Liste (erweiterungen/08)', 
       overview: slots.sessionOverviewItems.length,
       agents: slots.agentProfilesOf !== undefined
     })
-    // Die Worktrees tragen ebenso bei (erweiterungen/08): eine Quelle, Liste und Zähler ihres Bereichs; der
-    // Systemmonitor nur seine Liste (systemmonitor/04).
+    // Die Worktrees tragen ebenso bei (erweiterungen/08): eine Quelle; ihre Liste steht unter Arbeitsstände (M15, 74).
+    // Der Systemmonitor bringt nur seine Liste (systemmonitor/04).
     const on = {
       followers: ['inbox'],
       sources: 2,
       status: 1,
       settings: 1,
       stdio: 1,
-      lists: ['monitor', 'inbox', 'worktrees'],
-      counts: ['inbox', 'worktrees'],
+      lists: ['monitor', 'inbox'],
+      counts: ['inbox'],
       overview: 1,
       agents: true
     }
@@ -56,8 +56,8 @@ describe('Behälter des Rahmens mit dem Schalter der Liste (erweiterungen/08)', 
       status: 0,
       settings: 0,
       stdio: 0,
-      lists: ['monitor', 'worktrees'],
-      counts: ['worktrees'],
+      lists: ['monitor'],
+      counts: [],
       overview: 0,
       agents: false
     })
@@ -69,35 +69,25 @@ describe('Behälter des Rahmens mit dem Schalter der Liste (erweiterungen/08)', 
 })
 
 describe('Worktrees mit dem Schalter der Liste (erweiterungen/08, nur die Verwaltung)', () => {
-  it('abgeschaltet sind Liste, Zähler, Suche, Rückfragen, Hinweise am Ticket und Ansicht weg, ohne Neustart', async () => {
+  it('abgeschaltet sind Suche, Rückfragen, Hinweise am Ticket und Ansicht weg, ohne Neustart', async () => {
     providePluginSlots()
     const slots = usePluginSlotsStore()
     const filled = () => ({
-      lists: slots.sidebarLists.map(([area]) => area).includes('worktrees'),
-      counts: Object.keys(slots.counts).includes('worktrees'),
       sources: slots.searchSources.length,
       dialogs: slots.dialogs.length,
       hints: slots.ticketHints.length,
       view: slots.worktreeView !== undefined
     })
-    const on = { lists: true, counts: true, sources: 2, dialogs: 1, hints: 1, view: true }
+    const on = { sources: 2, dialogs: 1, hints: 1, view: true }
     expect(filled()).toEqual(on)
 
     usePluginStates().setEnabled('worktrees', false)
     await nextTick()
-    expect(filled()).toEqual({ lists: false, counts: false, sources: 1, dialogs: 0, hints: 0, view: false })
+    expect(filled()).toEqual({ sources: 1, dialogs: 0, hints: 0, view: false })
 
     usePluginStates().setEnabled('worktrees', true)
     await nextTick()
     expect(filled()).toEqual(on)
-  })
-
-  it('der Ribbon-Bereich Worktrees steht abgeschaltet nicht im Ribbon', async () => {
-    const layout = useRibbonLayout()
-    expect(layout.order.value).toContain('worktrees')
-    usePluginStates().setEnabled('worktrees', false)
-    await nextTick()
-    expect(layout.visible.value).not.toContain('worktrees')
   })
 })
 

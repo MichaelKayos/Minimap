@@ -66,3 +66,23 @@ export function ownTerminalDrain(
   for (const resource of [...meanwhile].reverse()) own(resource)
   own({ name: 'terminals.detach', shutdown: () => drain.detach() })
 }
+
+/** Die Terminals der App beim Beenden: trennen, `meanwhile` ausführen, höchstens `quitWaitMs` warten. */
+export function ownQuitDrain(
+  own: (resource: Shutdown) => unknown,
+  parts: {
+    pty: QuitDrainDependencies['pty']
+    terminals: { detachAllTerminals(): void; pendingTerminalExits(): Promise<void>[] }
+    platform: PlatformId
+  },
+  meanwhile: readonly Shutdown[]
+): void {
+  const { pty, terminals, platform } = parts
+  const drain = terminalDrain({
+    pty,
+    detachAll: terminals.detachAllTerminals,
+    pendingExits: terminals.pendingTerminalExits,
+    waitMs: quitWaitMs(platform)
+  })
+  ownTerminalDrain(own, drain, meanwhile)
+}

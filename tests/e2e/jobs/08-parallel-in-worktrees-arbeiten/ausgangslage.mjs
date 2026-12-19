@@ -18,7 +18,7 @@ import {
   test,
   waitUntil
 } from '../../support/harness.mjs'
-import { project, sidebarTab } from '../../support/shared.mjs'
+import { goTo, project, ribbonArea } from '../../support/shared.mjs'
 import { folderKey, gitPath } from '../../support/folders.mjs'
 import { agentsFile, restoreAgents, runInBackground as runSessions } from '../../support/start-state.mjs'
 
@@ -143,10 +143,17 @@ export const checkInSetup = (command) =>
 
 export const sidebarPanel = () => byRole('region', 'Worktrees', byRole('complementary', 'Seitenleiste'))
 
-/** Der Bereich „Worktrees“ im Ribbon; eine Journey davor kann einen anderen gewählt haben. */
+/**
+ * Die Gruppe „Worktrees“ unter Arbeitsstände (M15, D46, Ticket 74), über den früheren Weg
+ * „Gehe zu › Worktrees“: Er wählt Arbeitsstände und klappt die Gruppe auf. Eine Journey davor
+ * kann einen anderen Bereich gewählt haben; einen eigenen Eintrag im Ribbon gibt es nicht mehr.
+ */
 export async function showWorktrees() {
-  await sidebarTab('worktrees').click()
+  await goTo('worktrees')
+  await expect(ribbonArea('workContexts')).toHaveAttribute('aria-current', 'true')
+  await expect(ribbonArea('worktrees')).toHaveCount(0)
   await expect(sidebarPanel()).toBeVisible()
+  await expect(byRole('button', 'Worktrees', sidebarPanel())).toHaveAttribute('aria-expanded', 'true')
 }
 
 /** Der Eintrag eines Worktrees im Bereich; sein Name beginnt mit dem des Worktrees, dann der Zustand. */

@@ -17,6 +17,7 @@ import { nativeDesk } from './native-desk'
 import { nativeActions } from './native-actions'
 import { browser } from './browser'
 import { nativeHandoff } from './native-handoff'
+import { nativeExcerpts } from './native-excerpts'
 import { nativeFork } from './native-fork'
 import { nativeExecution } from './native-execution'
 import { nativeInventory } from './native-inventory'
@@ -42,6 +43,7 @@ import { workflows } from './workflows'
 import { workspace } from './workspace'
 import { search } from './search'
 import { keyOverview } from './key-overview'
+import { workContextsEn } from './work-context-catalog'
 import { mcpServer } from './mcp-server'
 import { corePlugins } from '../../plugins'
 import { messagesOf } from '../../plugins/registry'
@@ -62,6 +64,7 @@ export const en: Messages = {
   nativeDesk,
   browser,
   nativeHandoff,
+  nativeExcerpts,
   nativeFork,
   nativeExecution,
   nativeInventory,
@@ -100,6 +103,7 @@ export const en: Messages = {
   keyOverview,
   mcpServer,
   autopilot,
+  ...workContextsEn,
   // Die Teile der Kern-Erweiterungen (erweiterungen/03); dass sie keinen Namen des Kerns tragen, prüft `de`.
   ...messagesOf(corePlugins, 'en')
 }

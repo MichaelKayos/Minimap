@@ -17,7 +17,7 @@ const report = {
   unchecked: []
 } as const
 type Input = Parameters<NativeSessions['review']>[1]
-function setup(cliVersion?: () => Promise<string | undefined>) {
+function setup(cliVersion?: () => Promise<string | undefined>, account?: () => Promise<string | undefined>) {
   const { appData, files } = memoryAppData()
   let time = 0
   const review = vi.fn<NativeSessions['review']>(async (_root, input) => ({
@@ -37,7 +37,8 @@ function setup(cliVersion?: () => Promise<string | undefined>) {
       notify: vi.fn(),
       finding,
       now: () => time,
-      ...(cliVersion ? { cliVersion } : {})
+      ...(cliVersion ? { cliVersion } : {}),
+      ...(account ? { account } : {})
     })
   const service = make()
   const observe = (item = ready) => service.observe(root, [item], config)
@@ -85,6 +86,32 @@ it('prüft einen Übergang genau einmal über parallele Meldungen und Neustart h
   expect(await restarted.read(root, ready.path)).toMatchObject({ enabled: true, state: 'complete', report })
   expect(review).toHaveBeenCalledTimes(1)
   expect((await restarted.read(absolutePath('/other'), ready.path)).enabled).toBe(false)
+})
+it('gibt einen Bericht nach einem Kontowechsel nicht mehr als aktuell aus (77.3, S-79)', async () => {
+  let account: string | undefined = 'konto-1'
+  const { service, observe, make } = setup(undefined, async () => account)
+  service.set(root, true)
+  await observe(build)
+  await observe()
+  expect(await service.read(root, ready.path)).toMatchObject({ state: 'complete', report })
+  // Ein anderes Konto: Der Bericht bleibt mit seiner Herkunft lesbar, gilt aber nicht als aktuell.
+  account = 'konto-2'
+  expect(await service.read(root, ready.path)).toMatchObject({ state: 'stale', report })
+  expect(await make().read(root, ready.path)).toMatchObject({ state: 'stale', report })
+  // Ein unbekanntes Konto beweist keinen Wechsel; zurück beim ersten Konto ist er wieder aktuell.
+  account = undefined
+  expect(await service.read(root, ready.path)).toMatchObject({ state: 'complete' })
+  account = 'konto-1'
+  expect(await service.read(root, ready.path)).toMatchObject({ state: 'complete' })
+})
+it('lässt einen Bericht ohne gemerktes Konto bei jedem Konto gelten', async () => {
+  const current: { account?: string } = {}
+  const { service, observe } = setup(undefined, async () => current.account)
+  service.set(root, true)
+  await observe(build)
+  await observe()
+  current.account = 'konto-2'
+  expect(await service.read(root, ready.path)).toMatchObject({ state: 'complete', report })
 })
 it('bricht die Session auch bei einer Änderung außerhalb des Tickets ab', async () => {
   const { service, observe, review, material } = setup()

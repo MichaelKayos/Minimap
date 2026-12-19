@@ -8,6 +8,8 @@ import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-ma
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useWorktreePreparationStore } from '@src/renderer/src/stores/worktree-preparation'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { Ticket } from '@src/shared/workflow/model'
 import { snapshot, ticket } from '@tests/unit/builders'
@@ -182,6 +184,17 @@ describe('WorktreeTop: Zustand und Schritt (worktree-management/24, 28)', () => 
       expect(nav.get('button').text()).toBe('Alle Sessions')
       wrapper.unmount()
     }
+  })
+
+  it('im Bereich Arbeitsstände führt der Rückweg zu den Arbeitsständen (M15, Ticket 74)', async () => {
+    const { wrapper } = await top(worktree())
+    useSidebarStore().setArea('/repo', 'workContexts')
+    await flushPromises()
+    const back = wrapper.get('nav button')
+    expect(back.text()).toBe('Arbeitsstände')
+    await back.trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toMatchObject({ kind: 'workContext' })
   })
 })
 

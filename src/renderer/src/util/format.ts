@@ -96,12 +96,11 @@ export function formatSpan(start: number, end: number, now = Date.now()): { star
 }
 
 /**
- * Wie voll der Kontext einer nativen Session ist, als Prozent in der Sprache der App; unter einem
- * Prozent „<1%“ statt „0 %“. Ohne Messung `undefined`.
+ * Wie voll der Kontext einer nativen Session ist (Anteil 0 bis 1, nach der Bindung ans Modell, M15 D41),
+ * als Prozent in der Sprache der App; unter einem Prozent „<1%“ statt „0 %“. Ohne Messung `undefined`.
  */
-export function contextPercent(usage: { used: number; limit: number } | undefined): string | undefined {
-  if (!usage) return undefined
-  const fraction = usage.used / usage.limit
+export function fractionPercent(fraction: number | undefined): string | undefined {
+  if (fraction === undefined) return undefined
   if (fraction > 0 && fraction < 0.01) return '<1%'
   return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(fraction)
 }

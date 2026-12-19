@@ -38,6 +38,12 @@ function question(id: string | null) {
   return thread.value?.messages.find((item) => item.id === id)?.body
 }
 const empty = computed(() => !timeline.value.length && !unavailable.value)
+// Beim Schließen kehrt der Fokus dorthin zurück, wo der Prüfchat geöffnet wurde (M15, Ticket 77).
+const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+function close() {
+  store.close()
+  if (opener?.isConnected) opener.focus()
+}
 let focused: typeof store.selected
 watch(
   [() => store.selected, timeline] as const,
@@ -60,7 +66,7 @@ watch(
   <section v-if="store.selected" ref="panel" class="review-chat" :aria-label="words.chat">
     <header>
       <strong>{{ words.chat }}</strong
-      ><button type="button" class="button quiet close-review-chat" @click="store.close()">
+      ><button type="button" class="button quiet close-review-chat" @click="close()">
         {{ closeLabel }}
       </button>
     </header>

@@ -35,9 +35,12 @@ describe('Ribbon: der gewählte Bereich folgt der Seite (syncPlaceFromPage im Cl
     expect(followedArea('studio', 'inbox')).toBe('inbox')
   })
 
-  it('Dateien und Worktrees bleiben stehen', () => {
+  it('Dateien bleibt stehen; Arbeitsstände bleiben bei Session und Raster wie früher Worktrees (M15, 74)', () => {
     expect(followedArea('explorer', 'features')).toBeUndefined()
-    expect(followedArea('worktrees', 'workspace')).toBeUndefined()
+    expect(followedArea('workContexts', 'workspace')).toBeUndefined()
+    // Seiten anderer Bereiche wählen weiter ihren Bereich.
+    expect(followedArea('workContexts', 'inbox')).toBe('inbox')
+    expect(followedArea('workContexts', 'features')).toBe('features')
   })
 
   it('nichts zu tun ohne Bereich der Seite oder beim selben Bereich', () => {
@@ -54,7 +57,7 @@ describe('Ribbon: Klick auf einen Bereich (Entscheidung 4)', () => {
   it('ein anderer zeigt sich mit seiner Übersicht, wo es eine gibt', () => {
     expect(chooseArea('features', 'workspace')).toEqual({ do: 'show', area: 'features', overview: true })
     expect(chooseArea('explorer', 'workspace')).toEqual({ do: 'show', area: 'explorer', overview: false })
-    expect(chooseArea('worktrees', 'explorer')).toEqual({ do: 'show', area: 'worktrees', overview: false })
+    expect(chooseArea('workContexts', 'explorer')).toEqual({ do: 'show', area: 'workContexts', overview: true })
   })
 
   it('auf der Seite Einstellungen verlässt jeder Bereich die Seite, auch der gewählte, ohne einzuklappen (Entscheidung 28)', () => {
@@ -63,7 +66,7 @@ describe('Ribbon: Klick auf einen Bereich (Entscheidung 4)', () => {
     expect(chooseArea('explorer', 'explorer', true)).toEqual({ do: 'show', area: 'explorer', overview: false })
   })
 
-  it('Übersichten haben alle außer Dateien und Worktrees', () => {
-    expect(RIBBON_AREAS.filter((area) => !hasOverview(area))).toEqual(['explorer', 'worktrees'])
+  it('Übersichten haben alle außer Dateien', () => {
+    expect(RIBBON_AREAS.filter((area) => !hasOverview(area))).toEqual(['explorer'])
   })
 })

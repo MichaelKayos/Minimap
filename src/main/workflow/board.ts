@@ -18,9 +18,7 @@ import type { AppData } from '../ports/app-data'
 import { createBoardWatch } from './watch'
 import type { createAssignments } from './assignment'
 import { readBoard } from './worktree-board'
-
-/** Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist (`createSerially`). */
-type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
+import { createSerially, type Serially } from '../../shared/util/serially'
 
 /**
  * Was das Board zwischen zwei Aufrufen hält: das Gedächtnis des Lesens und die Warteschlange der Nummern. Der
@@ -52,25 +50,10 @@ export interface BoardWrite {
 }
 
 /**
- * Die Warteschlange: Sie führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
- * für die Vergabe von Nummern: Alle Fenster legen über diesen Prozess an, und
- * zwei gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
+ * Die Warteschlange der Nummern (`createSerially`): Alle Fenster legen über diesen Prozess an, und zwei
+ * gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
  */
-export function createSerially(): Serially {
-  const queues = new Map<string, Promise<unknown>>()
-  return function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
-    const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
-    const tail = result.then(
-      () => undefined,
-      () => undefined
-    )
-    queues.set(key, tail)
-    void tail.then(() => {
-      if (queues.get(key) === tail) queues.delete(key)
-    })
-    return result
-  }
-}
+export { createSerially }
 
 /** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */
 export const queueKey = (environmentPath: AbsolutePath, entry: string): string =>

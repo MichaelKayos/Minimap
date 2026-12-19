@@ -43,6 +43,8 @@ export const menu = {
     nextNeedsYou: 'Nächste Session, die dich braucht',
     workspace: 'Workspace',
     workflows: 'Workflows',
+    workContexts: 'Arbeitsstände',
+    worktrees: 'Worktrees',
     studio: 'Studio',
     settings: 'Einstellungen',
     splitRight: 'Rechts teilen',

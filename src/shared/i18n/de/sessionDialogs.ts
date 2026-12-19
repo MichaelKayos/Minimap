@@ -165,6 +165,8 @@ export const sessionDialogs = {
     optional: '(optional)',
     /** Feld „Verknüpfen mit“ (sessions/60): Ticket oder Feature, an das die neue Session kommt. */
     link: 'Verknüpfen mit',
+    /** Arbeitsstand-Zugang über lokales MCP für diesen Start (M15, Ticket 69). */
+    workContexts: 'Arbeitsstand-Zugang',
     noLink: 'Nichts',
     linkHits: 'Tickets und Features',
     clearLink: 'Verknüpfung entfernen',

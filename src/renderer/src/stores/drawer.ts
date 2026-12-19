@@ -28,6 +28,8 @@ export const useDrawerStore = defineStore('drawer', () => {
       !focus.active && (rightContent.value === 'git' || (narrow.value ? rightDrawerOpen.value : rightColumnOpen.value))
   )
   const rightDrawerVisible = computed(() => narrow.value && rightExpanded.value)
+  /** Die rechte Leiste hält einen Entwurf (M15, D53); die Umgebung meldet es (`use-right-draft.ts`). */
+  const rightDraft = ref(false)
   /**
    * Die Marke: Nach dem Schließen soll der Fokus in den Arbeitsbereich (Terminal, Vorschau
    * oder Raster). Die Umgebung löst sie ein (`use-sidebar-drawer.ts`), sie hält das DOM.
@@ -155,6 +157,7 @@ export const useDrawerStore = defineStore('drawer', () => {
     focusOpener,
     rightDrawerVisible,
     rightExpanded,
+    rightDraft,
     toggleRight,
     revealRight,
     closeRightDrawer,

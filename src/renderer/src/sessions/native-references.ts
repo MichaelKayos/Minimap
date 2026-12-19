@@ -57,6 +57,18 @@ export function addReference(items: Reference[], entry: Reference) {
   items.push(entry)
   return true
 }
+interface DraftParts {
+  references: Reference[]
+  attachments: { name: string }[]
+  collisions: { name: string }[]
+}
+/** Entfernt nur aus dem ungesendeten Entwurf, eine Anlage samt ihrer Datei. */
+export function removeReference(draft: DraftParts, index: number) {
+  const [item] = draft.references.splice(index, 1)
+  if (item?.kind !== 'attachment') return
+  draft.attachments = draft.attachments.filter((entry) => entry.name !== item.name)
+  draft.collisions = draft.collisions.filter((entry) => entry.name !== item.name)
+}
 export function referenceName(ref: Reference, messages: Messages) {
   const name = referenceLabel(ref)
   if (ref.kind === 'skill' || ref.kind === 'attachment') return messages.nativeReferences[ref.kind] + ' · ' + name

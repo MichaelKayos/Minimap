@@ -24,6 +24,11 @@ describe('Hinweis zu einem Ereignis', () => {
     expect(notice({ kind: 'connection-lost' })).toBe(words.lost)
   })
 
+  it('markiert eine Verdichtung im Verlauf mit ihrem Ausgang (Ticket 71)', () => {
+    expect(notice({ kind: 'compacted', outcome: 'completed' })).toBe('Verdichtet')
+    expect(notice({ kind: 'compacted', outcome: 'interrupted' })).toBe('Verdichtung abgebrochen')
+  })
+
   it('gibt bei einem Fehler den Rat des Anbieters, ohne Rat das Wort für den Fehler', () => {
     expect(notice({ kind: 'failed', reason: 'expired', reusable: true }, { provider: 'claude' })).toBe(
       words.claudeExpired

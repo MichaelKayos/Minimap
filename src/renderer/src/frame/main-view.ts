@@ -11,7 +11,8 @@ import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
 import { freeSlot, paneShowing } from './pane-showing'
-import type { SimplePage, WorkflowTarget } from './pages'
+import type { WorkflowTarget } from './pages'
+import { isPlaceEvent, placeView, type PlaceEvent } from './place-events'
 import type { View } from './view-history'
 import type { SessionId } from '../../../shared/brands'
 
@@ -61,11 +62,8 @@ export type ViewEvent =
    * Board darunter bleibt darunter.
    */
   | { type: 'arrange'; layout: Layout }
-  | { type: 'grid' }
-  /** Die Ansicht eines Worktrees; `null` der Hauptordner (worktree-management/09). */
-  | { type: 'worktree'; path: string | null }
-  /** Eine Seite ohne Angaben statt des Rasters (`pages.ts`). */
-  | { type: 'page'; kind: SimplePage }
+  /** Raster, Seite, Worktree, Arbeitsstand: `place-events.ts`. */
+  | PlaceEvent
   | { type: 'review'; path: string }
   | ({ type: 'workflows' } & WorkflowTarget)
   /**
@@ -231,6 +229,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return view.layout.active === event.pane ? viewOfVia(view.via) : view
     return inLayout(view, (layout) => changeLayout(layout, event, id))
   }
+  if (isPlaceEvent(event)) return placeView(event)
   switch (event.type) {
     case 'show':
       return show(view, event.content, false, id)
@@ -242,18 +241,12 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'arrange':
       return withVia({ kind: 'open', layout: event.layout }, viaOf(view))
-    case 'grid':
-      return { kind: 'grid' }
-    case 'page':
-      return { kind: event.kind }
     case 'review':
       return { kind: 'review', path: event.path }
     case 'workflows': {
       const { type, ...target } = event
       return { kind: type, ...target }
     }
-    case 'worktree':
-      return { kind: 'worktree', path: event.path }
     case 'features':
       return workflow(view, withEpic({ kind: 'features' as const }, event.epic))
     case 'board':

@@ -86,6 +86,8 @@ describe('Seite Einstellungen: Gruppen (app-rahmen/75)', () => {
         'width',
         // Die Bereiche in der Leiste (app-rahmen/77).
         ...RIBBON_AREAS.map((area) => `ribbon-${area}`),
+        // Die Kontexthinweise im nativen Chat (M15, D41).
+        ...[0, 1, 2].map((index) => `context-threshold-${index}`),
         // Die Schalter der Kern-Erweiterungen (erweiterungen/07, Inbox, Canvas und Worktrees seit 08).
         'extension-system-monitor',
         'extension-inbox',

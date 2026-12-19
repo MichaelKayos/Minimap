@@ -3,6 +3,7 @@ import type { NativeEvent, NativeSnapshot } from '../../shared/sessions/native-s
 import { permittedNativeProfiles, type NativeAnswer } from '../../shared/sessions/native-provider'
 import type { NativeDraft } from '../../shared/contract/native'
 import type { NativeReason } from '../../shared/sessions/native-values'
+import { lastKnown } from '../../shared/sessions/native-context-usage'
 
 // Eine belegte Ordnerbindung lässt einen neuen Versuch zu, eine bereits versandte Antwort nicht.
 export function claimReason(reason: NativeReason): NativeReason {
@@ -50,7 +51,12 @@ export async function recoverActive(provider: NativeAgentProvider, before: Activ
   const after = result.value
   if (after.phase !== 'active' || !sameThread(before, after) || after.runId !== before.runId) return
   if (after.config.cwd !== before.config.cwd || after.config.profile !== before.config.profile) return
-  return after
+  return { ...after, contextUsage: lastKnown(after.contextUsage) }
+}
+
+/** Nach Wiederanbindung gilt der frühere Wert bis zur nächsten Messung nur als zuletzt bekannt. */
+export function reattached(after: NativeSnapshot, before: NativeSnapshot): NativeSnapshot {
+  return { ...after, contextUsage: lastKnown(before.contextUsage) }
 }
 
 export async function startAllowed(

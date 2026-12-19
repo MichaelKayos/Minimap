@@ -10,9 +10,10 @@ describe('Renderer-Teil der Worktrees (erweiterungen/08)', () => {
     expect(worktreesRenderer.commands).toEqual({})
   })
 
-  it('trägt in die Behälter des Rahmens bei: Liste, Zahl, Suche, Rückfragen, Hinweise am Ticket, Ansicht', () => {
-    expect(Object.keys(worktreesRenderer.sidebarLists ?? {})).toEqual(['worktrees'])
-    expect(Object.keys(worktreesRenderer.ribbonCount ?? {})).toEqual(['worktrees'])
+  it('trägt in die Behälter des Rahmens bei: Suche, Rückfragen, Hinweise am Ticket, Ansicht', () => {
+    // Liste und Zahl stehen seit M15, Ticket 74 in der Gruppe Worktrees unter Arbeitsstände, nicht im Ribbon.
+    expect(worktreesRenderer.sidebarLists).toBeUndefined()
+    expect(worktreesRenderer.ribbonCount).toBeUndefined()
     expect(worktreesRenderer.searchSources).toBeTypeOf('function')
     expect(worktreesRenderer.dialogs).toHaveLength(1)
     expect(worktreesRenderer.ticketHints).toHaveLength(1)

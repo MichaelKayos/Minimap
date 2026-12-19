@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { contextPercent, formatSpan, formatTime, formatWhen } from '@src/renderer/src/util/format'
+import { fractionPercent, formatSpan, formatTime, formatWhen } from '@src/renderer/src/util/format'
 import { setLanguage } from '@src/renderer/src/composables/use-i18n'
 import { attachBuild, reach, stepDuration } from '@src/renderer/src/sessions/start-steps'
 
@@ -85,11 +85,11 @@ describe('Füllstand des Kontexts einer nativen Session (infrastructure/27)', ()
   afterEach(() => setLanguage('de'))
 
   it('ohne Messung nichts, unter einem Prozent „<1%“, sonst gerundet in der Sprache der App', () => {
-    expect(contextPercent(undefined)).toBeUndefined()
-    expect(contextPercent({ used: 1, limit: 1000 })).toBe('<1%')
-    expect(contextPercent({ used: 0, limit: 1000 })).toBe('0\u00a0%')
-    expect(contextPercent({ used: 48_640, limit: 128_000 })).toBe('38\u00a0%')
+    expect(fractionPercent(undefined)).toBeUndefined()
+    expect(fractionPercent(1 / 1000)).toBe('<1%')
+    expect(fractionPercent(0)).toBe('0\u00a0%')
+    expect(fractionPercent(48_640 / 128_000)).toBe('38\u00a0%')
     setLanguage('en')
-    expect(contextPercent({ used: 48_640, limit: 128_000 })).toBe('38%')
+    expect(fractionPercent(48_640 / 128_000)).toBe('38%')
   })
 })

@@ -9,6 +9,7 @@ const services = (more: Partial<HeadingActionServices> = {}): HeadingActionServi
   newFeature: vi.fn(),
   newWorkflow: vi.fn(),
   addPrototype: vi.fn(),
+  addWorkContext: vi.fn(),
   canAddWorkspace: true,
   newSessionTitle: 'Neue Session … (Strg+Umschalt+N)',
   reviewing: false,
@@ -26,7 +27,7 @@ describe('Kopfzeile der Seitenleiste: Aktionen je Bereich (app-rahmen/66)', () =
     ['inbox', []],
     ['workflows', ['plus']],
     ['explorer', ['collapse']],
-    ['worktrees', []],
+    ['workContexts', ['plus']],
     ['studio', ['plus']],
     ['settings', []]
   ] as const)('„%s“ zeigt %j in dieser Reihenfolge', (area, expected) => {

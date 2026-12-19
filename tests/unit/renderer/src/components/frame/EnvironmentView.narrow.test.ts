@@ -89,10 +89,10 @@ describe('EnvironmentView: schmales Fenster mit Ribbon und Schublade (app-rahmen
 
   it('ein Klick auf den Hintergrund schließt sie ebenso, der Fokus geht ans Ribbon', async () => {
     const { wrapper, drawer } = await narrowView()
-    await click(wrapper, '#ribbon-worktrees')
+    await click(wrapper, '#ribbon-workContexts')
     await wrapper.get('.sidebar-scrim').trigger('click')
     expect(drawer.visible).toBe(false)
-    expect(document.activeElement).toBe(wrapper.get('#ribbon-worktrees').element)
+    expect(document.activeElement).toBe(wrapper.get('#ribbon-workContexts').element)
   })
 
   it('über den Knopf der Titelzeile geöffnet geht der Fokus wie bisher an den Knopf', async () => {

@@ -39,8 +39,18 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
     expect(planGo('workspace', state())).toEqual({ do: 'area', area: 'workspace', overview: true, focus: false })
     expect(planGo('inbox', state())).toEqual({ do: 'area', area: 'inbox', overview: true, focus: false })
     expect(planGo('workflows', state())).toEqual({ do: 'area', area: 'workflows', overview: true, focus: false })
-    expect(planGo('worktrees', state())).toEqual({ do: 'area', area: 'worktrees', overview: false, focus: true })
+    expect(planGo('workContexts', state())).toEqual({ do: 'area', area: 'workContexts', overview: true, focus: true })
     expect(planGo('studio', state())).toEqual({ do: 'area', area: 'studio', overview: true, focus: true })
+  })
+
+  it('„Gehe zu › Worktrees“ wählt Arbeitsstände und bringt den Fokus in die Gruppe Worktrees, ohne die Seite zu wechseln (M15, 74)', () => {
+    expect(planGo('worktrees', state())).toEqual({
+      do: 'area',
+      area: 'workContexts',
+      overview: false,
+      focus: true,
+      section: 'worktrees'
+    })
   })
 
   it('„Einstellungen“ öffnet die Seite Einstellungen; kein Ribbon-Bereich (app-rahmen/75)', () => {

@@ -12,6 +12,8 @@ import TicketReview from './TicketReview.vue'
 import SeriesResult from './SeriesResult.vue'
 import { useReviewSeriesStore } from '../../stores/review-series'
 import { useMessages } from '../../composables/use-i18n'
+import { useReviewReturnStore } from '../../stores/work-context-review-return'
+import { useWorkContextsStore } from '../../stores/work-contexts'
 const series = useReviewSeriesStore()
 const t = useMessages()
 const view = useViewStore()
@@ -19,6 +21,14 @@ const board = useWorkflowStateStore()
 const path = computed(() => (view.view.kind === 'review' ? view.view.path : undefined))
 const ticket = computed(() => board.tickets.find((item) => item.path === path.value))
 const book = useRunbook(() => ticket.value)
+// Aus dem Reiter „Reviews“ eines Arbeitsstands geöffnet: der Weg dorthin zurück (M15, Ticket 76).
+const returning = useReviewReturnStore()
+const contexts = useWorkContextsStore()
+const backLabel = computed(() => {
+  const id = returning.origin?.contextId
+  const name = contexts.contexts.find((entry) => entry.id === id)?.title
+  return name ? t.value.workContextReviews.back(name) : t.value.workContextReviews.backFallback
+})
 watch(
   [path, ticket, () => board.snapshot] as const,
   ([current, found, snapshot]) => {
@@ -36,8 +46,20 @@ watch(
     :ticket="ticket"
     :editing-step="!!book.draft"
     :select-step="book.reveal"
+    ><template v-if="returning.origin" #back
+      ><button type="button" class="button quiet back-link" @click="returning.back()">
+        {{ backLabel }}
+      </button></template
     ><template #series="{ guide }">
-      <template v-if="series.current?.path === ticket.path">
+      <button
+        type="button"
+        class="series-resume"
+        v-if="series.current?.path === ticket.path && !series.running"
+        @click="series.resume()"
+      >
+        {{ t.workflow.reviewSeries.resume }}
+      </button>
+      <template v-else-if="series.current?.path === ticket.path">
         <span class="series-position">{{
           t.workflow.reviewSeries.position(series.outcomes.length + 1, series.count)
         }}</span>

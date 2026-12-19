@@ -22,6 +22,8 @@ const entry = v.object({
   report: v.nullable(independentReport),
   reason: v.optional(v.picklist(['incompatible'])),
   cliVersion: v.optional(v.nullable(v.string())),
+  /** Das Anbieterkonto beim Start der Review; ältere Einträge haben keins (77.3). */
+  account: v.optional(v.string()),
   at: v.optional(v.number())
 })
 type ReviewEntry = v.InferOutput<typeof entry>

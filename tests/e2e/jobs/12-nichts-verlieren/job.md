@@ -76,7 +76,40 @@ Datei: `beendete-session-zurueckholen.e2e.mjs`
 4. „Fortsetzen“ → der Hinweis ist weg.
 5. Ohne Rückfrage zum geteilten Ordner (ADR 0024) → Mitschrift `eingabe-weiter16`: das Terminal der fortgesetzten Session hängt an.
 
-## 4. Fenster schließen, während eine Shell läuft
+## 4. Arbeitsstand über einen Neustart
+
+Datei: `arbeitsstand-ueber-neustart.e2e.mjs` (M15, Ticket 53)
+
+- **Auslöser:** Einen Arbeitsstand anlegen, einen Eintrag bestätigen, einen weiteren nur tippen; dann Minimap neu starten.
+- **Ergebnis:** Der Stand steht in der Liste mit Zustand als Wort; der Editor zeigt den bestätigten Eintrag und den offenen Entwurf.
+- **Grenzen:** Bestand der Arbeitsstände im Profil (`work-contexts.sqlite`, Hauptprozess), Neustart von Electron mit demselben Profil. Der Name trägt die Zeit des Laufs; der Bestand bleibt bis zum nächsten frischen Profil.
+
+### Journey: Bestätigter Inhalt und offener Entwurf stehen nach dem Neustart wieder im Editor
+
+1. Umgebung Nordlicht öffnen, Gehe zu › Arbeitsstände (ein Klick im Ribbon klappte einen gemerkten Bereich ein) → Bereich gewählt, Überschrift „Arbeitsstände“.
+2. Plus „Arbeitsstand anlegen“, Namen eingeben, „Anlegen“ → der Editor mit dem Namen als Überschrift.
+3. Abschnitt „Ziel und Beschreibung“ mit dem Stift öffnen, „Eintrag hinzufügen“ (ohne gewählte Vorlage: Feature-Entwicklung, Ticket 54), Text tippen → „Entwurf gesichert“.
+4. „Bestätigen“ → „Bestätigt · Version 2“.
+5. Noch einen Eintrag tippen, nicht bestätigen → „Entwurf gesichert“.
+6. App neu starten, Nordlicht öffnen, Gehe zu › Arbeitsstände → der Stand steht in der Liste, mit „Aktiv“.
+7. Den Stand öffnen → bestätigter Text und Entwurf sind da, der Zustand nennt den Entwurf.
+
+## 5. Aufgaben eines Arbeitsstands
+
+Datei: `arbeitsstand-aufgaben.e2e.mjs` (M15, Ticket 54, Clickdummy Weg 01, D42)
+
+- **Auslöser:** Einen Arbeitsstand aus einer Vorlage anlegen und im rechten Bereich die erste Aufgabe mit Priorität anlegen; dann Minimap neu starten.
+- **Ergebnis:** Ohne Aufgaben steht „Noch keine Aufgaben“ ohne Balken; danach stimmen Zähler, Balken und Priorität, auch nach dem Neustart.
+- **Grenzen:** wie Use Case 4. Die Aufgabe ändert den bestätigten Inhalt sofort; kein Board-Ticket ist beteiligt.
+
+### Journey: Die erste Aufgabe aus dem rechten Bereich zählt und bleibt über den Neustart
+
+1. Nordlicht öffnen, Gehe zu › Arbeitsstände, „Arbeitsstand anlegen“, Namen, Vorlage „Bugfix“ und Ziel → Editor mit den Abschnitten der Vorlage.
+2. Rechten Bereich öffnen → „Noch keine Aufgaben“, kein Balken.
+3. „Aufgabe anlegen“, Beschreibung, Priorität P1, „Aufgabe anlegen“ → „0 von 1 erledigt“, Balken, „P1“.
+4. Neu starten, den Stand öffnen → Zähler und Priorität stehen wieder rechts; das Ziel im Editor.
+
+## 6. Fenster schließen, während eine Shell läuft
 
 Datei: `schliessen-verbirgt-das-fenster.e2e.mjs`
 

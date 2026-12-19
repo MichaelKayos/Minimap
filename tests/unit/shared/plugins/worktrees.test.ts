@@ -1,7 +1,7 @@
 /**
- * Die Verwaltung der Worktrees als Kern-Erweiterung (erweiterungen/08, nur die Verwaltung): Vertrag, Texte und
- * Ribbon-Bereich kommen aus ihrem Eintrag, unter den alten Kanälen und an ihrem alten Platz. Anlegen, Vorbereiten
- * und die Liste der Worktrees bleiben im Bereich Git des Kerns.
+ * Die Verwaltung der Worktrees als Kern-Erweiterung (erweiterungen/08, nur die Verwaltung): Vertrag und Texte kommen
+ * aus ihrem Eintrag, unter den alten Kanälen. Einen Ribbon-Bereich bringt sie nicht mehr mit: Die Worktrees stehen
+ * als Gruppe unter Arbeitsstände (M15, Ticket 74). Anlegen, Vorbereiten und die Liste der Worktrees bleiben im Kern.
  */
 import { describe, expect, it } from 'vitest'
 import { appMenuCommands } from '@src/shared/app-menu-commands'
@@ -51,19 +51,17 @@ describe('Worktrees als Kern-Erweiterung (erweiterungen/08)', () => {
     for (const name of core) expect(git).toHaveProperty(name)
   })
 
-  it('der Ribbon-Bereich kommt aus ihrem Eintrag und steht wie bisher zwischen Dateien und Studio', () => {
-    expect(isCoreRibbonArea('worktrees')).toBe(false)
-    expect(ribbonAreasOf([worktreesPlugin])).toMatchObject([
-      { id: 'worktrees', icon: 'branch', overview: false, focus: true, before: 'studio' }
-    ])
-    expect(RIBBON_AREAS.indexOf('worktrees')).toBe(RIBBON_AREAS.indexOf('explorer') + 1)
-    expect(RIBBON_AREAS.indexOf('worktrees')).toBe(RIBBON_AREAS.indexOf('studio') - 1)
+  it('bringt keinen Ribbon-Bereich mit: Die Worktrees stehen als Gruppe unter Arbeitsstände (M15, Ticket 74)', () => {
+    expect(ribbonAreasOf([worktreesPlugin])).toEqual([])
+    expect(RIBBON_AREAS).not.toContain('worktrees')
+    expect(isCoreRibbonArea('workContexts')).toBe(true)
+    expect(RIBBON_AREAS.indexOf('workContexts')).toBe(RIBBON_AREAS.indexOf('studio') - 1)
   })
 
-  it('„Gehe zu › Worktrees“ steht vor Studio; in der Suche mit dem Symbol des Branches', () => {
+  it('„Gehe zu › Worktrees“ bleibt im Kern und steht vor Studio, ohne Befehl der Erweiterung (M15, Ticket 74)', () => {
     const menu = Object.keys(appMenuCommands)
     expect(menu.indexOf('go-worktrees')).toBe(menu.indexOf('go-studio') - 1)
     expect(appMenuCommands['go-worktrees' as keyof typeof appMenuCommands].title(messagesFor('de'))).toBe('Worktrees')
-    expect(iconsOf(corePlugins)).toHaveProperty('go-worktrees', 'branch')
+    expect(iconsOf(corePlugins)).not.toHaveProperty('go-worktrees')
   })
 })

@@ -83,6 +83,8 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Workspace', undefined],
       ['Inbox', undefined],
       ['Workflows', undefined],
+      // Arbeitsstände (M15, 53); „Worktrees“ bleibt als früherer Weg zur Gruppe darunter (74).
+      ['Arbeitsstände', undefined],
       ['Worktrees', undefined],
       ['Studio', undefined],
       ['Systemmonitor', undefined],
@@ -129,6 +131,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       'Workspace',
       'Inbox',
       'Workflows',
+      'Arbeitsstände',
       'Worktrees',
       'Studio',
       'Systemmonitor',

@@ -161,7 +161,7 @@ it('öffnet die Session-Aktionen an der Tastatur und schließt sie mit Escape', 
   mounted.push(wrapper)
   await wrapper.get('.session-actions').trigger('keydown', { key: 'ArrowDown' })
   await flushPromises()
-  expect(wrapper.findAll('[role=menuitem]')).toHaveLength(4)
+  expect(wrapper.findAll('[role=menuitem]')).toHaveLength(5)
   await wrapper.get('[role=menu]').trigger('keydown', { key: 'ArrowDown' })
   await wrapper.get('[role=menu]').trigger('keydown', { key: 'Escape' })
   expect(wrapper.find('[role=menu]').exists()).toBe(false)

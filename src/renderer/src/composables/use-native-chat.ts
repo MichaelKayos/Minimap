@@ -18,6 +18,8 @@ import { planMonitor, beginPlan, rejectPlan } from '../sessions/native-plan'
 import { api } from '../app/api'
 import { useNativeChatStore, type Draft } from '../stores/native-chat'
 import { useMarkdownHandoffStore } from '../stores/markdown-handoff'
+import { useWorkContextSessionsStore } from '../stores/work-context-sessions'
+import { useNativeContinuationStore } from '../stores/native-continuation'
 import { useNativeDraft, queueActions } from './use-native-draft'
 import { useNativeStream } from './use-native-stream'
 
@@ -128,6 +130,8 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const store = useNativeChatStore()
   const draft = store.draftFor(sessionId)
   const handoff = useMarkdownHandoffStore()
+  const contexts = useWorkContextSessionsStore()
+  const continuations = useNativeContinuationStore()
   const { queue } = draft
   let disposed = false
   const feed = useConversation(sessionId, observed, pane)
@@ -152,7 +156,8 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       status.value === 'free' &&
       available() &&
       (!draft.review || draft.review.state === 'ready') &&
-      messages.canPrepare(draft, capabilities.value)
+      messages.canPrepare(draft, capabilities.value) &&
+      !contexts.blocks(sessionId)
   )
   function pause() {
     queue.waiting = null
@@ -239,7 +244,10 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     if (queue.sending && !messages.queueReady(message, draft.options, !!after))
       return { reason: 'permission-required' } as const
     if (attachments.length) input.attachments = contents.value
-    if (!pending) return store.start(input)
+    // Offene Wahl, geänderter oder widerrufener Anhang: auch kein Folgeauftrag ohne Prüfung (Ticket 58).
+    if (contexts.blocks(sessionId)) return { reason: 'permission-required' } as const
+    // Eine gebundene Übergabe (Ticket 70) zeigt danach Ausgang oder Sperre.
+    if (!pending) return continuations.after(sessionId, () => store.start(input))
     return handoff.send(
       input,
       pending.review,

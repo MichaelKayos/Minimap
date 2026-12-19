@@ -6,8 +6,6 @@ import type { Disposable } from '../ports/disposable'
 import { reserveSessionFolder, type SessionFolderUse } from './session-folder'
 import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { ExtensionToolsStart } from '../../shared/extension-tools/tools'
-import { extensionToolsFor } from './start-tools'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
 import { Failed, failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -26,6 +24,7 @@ import type { SetupOrigin } from '../../shared/git/worktree-setup'
 import { gitFolder } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { launch } from './launch-background'
+import { startTools, type StartToolParts, type StartTools } from './start-tools'
 import { launchDirect, prepareStartInput, type DirectStartOutcome } from './direct-start'
 import { backgroundWriter, type ManualWriter } from './background-writer'
 import { resolveFolder } from '../environment'
@@ -39,7 +38,7 @@ import type { WindowConnection } from '../ports/connection'
 export type { StartInput }
 
 /** Was der Start von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
-export interface NewSessionDependencies extends ManualWriter {
+export interface NewSessionDependencies extends ManualWriter, StartToolParts {
   literalPrompt?: boolean
   terminalAllowed?: (root: string, cwd?: string, model?: string, instanceId?: string) => boolean
   /** Bei verwalteten Starts unmittelbar vor dem CLI-Aufruf erneut prüfen. */
@@ -119,24 +118,6 @@ export interface NewSessionDependencies extends ManualWriter {
      */
     agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
-  /**
-   * Das Studio-Werkzeug (design-studio/24): Für einen Start aus dem Studio die
-   * Datei für `--mcp-config`, danach `bind` mit der Session oder `cancel`.
-   * Fehlt es oder gibt es nichts, bleibt die Session auf dem Dateiweg.
-   */
-  studioTool?:
-    | {
-        start(
-          environment: AbsolutePath,
-          root: AbsolutePath
-        ): Promise<{ config: string; bind(session: SessionId): void; cancel(): void } | undefined>
-      }
-    | undefined
-  /**
-   * Der Werkzeugsatz „extensions“ (erweiterungen/17): Nur ein Start mit `extension` (Vorlage „Neue Erweiterung“ oder
-   * Freigabe des Nutzers) bekommt die Datei für `--mcp-config`; jede andere Session bleibt ohne den Server.
-   */
-  extensionTools?: ExtensionToolsStart | undefined
 }
 
 /**
@@ -342,8 +323,7 @@ async function launchPrepared(
   cwd: AbsolutePath,
   env: Readonly<Record<string, string>> | undefined,
   options: {
-    /** Die Datei für `--mcp-config`: Studio (`mcpConfig`) oder „extensions“ (`extensionToolsConfig`). */
-    tools?: Pick<StartInput, 'mcpConfig' | 'extensionToolsConfig'> | undefined
+    configs: StartTools['configs']
     progress: (phase: StartPhase) => void
     viaTerminal: RunInTerminal | undefined
     accepted?: ReturnType<typeof backgroundWriter>['accepted'] | undefined
@@ -353,8 +333,7 @@ async function launchPrepared(
   if (direct) return launchDirect(dependencies, direct, filled, cwd, env, options.progress)
   if (filled.providerId && filled.providerId !== DEFAULT_PROVIDER_ID)
     return { failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
-  const launchInput = { ...filled, ...options.tools }
-  return launch(dependencies, launchInput, cwd, env, {
+  return launch(dependencies, { ...filled, ...options.configs }, cwd, env, {
     progress: options.progress,
     viaTerminal: options.viaTerminal,
     accepted: options.accepted
@@ -383,10 +362,9 @@ async function start(
   // Was der Agent über seinen Worktree erfährt: Platzhalter jeder Vorlage, ohne Worktree leer, und die Variablen.
   const env = worktree && worktreeEnvironment(worktree)
   const filled = prepareStartInput(input, worktree, dependencies.literalPrompt)
-  // Aus dem Studio: das Werkzeug `report_result` nur bei diesem ersten Start (design-studio/24).
-  const tool = input.studio ? await dependencies.studioTool?.start(environmentPath, root) : undefined
-  // Baut die Session eine Erweiterung, bekommt sie den Werkzeugsatz „extensions“; nie zusammen mit dem Studio.
-  const extensionToolsConfig = await extensionToolsFor(dependencies.extensionTools, environmentPath, input)
+  // Studio-Werkzeug und Arbeitsstand-Zugang nur bei diesem ersten Start (design-studio/24, Ticket 69).
+  const direct = !!dependencies.directTerminalFor?.(input.providerId)
+  const tools = await startTools(dependencies, { environment: environmentPath, root, cwd, direct }, input)
   let reservation: ReturnType<typeof backgroundWriter> | undefined
   let bound = false
   try {
@@ -397,18 +375,18 @@ async function start(
       if (!allowed()) return denied()
     }
     const started = await launchPrepared(dependencies, filled, cwd, env, {
-      tools: { mcpConfig: tool?.config, extensionToolsConfig },
+      configs: tools.configs,
       progress,
       viaTerminal,
       accepted: reservation?.accepted
     })
     if ('failure' in started) return started
-    tool?.bind(started.sessionId)
+    tools.bind(started.sessionId)
     bound = true
     return started
   } finally {
     reservation?.dispose()
-    if (!bound) tool?.cancel()
+    if (!bound) tools.cancel()
   }
 }
 

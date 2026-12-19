@@ -15,6 +15,7 @@ import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkspaceLibraryStore } from '../stores/workspace-library'
+import { useWorktreeGroupStore } from '../stores/worktree-group'
 import { measureAfterPaint } from '../util/performance'
 import { useItemDetail } from './use-item-detail'
 import { useQuickStartHere } from './use-quick-start-here'
@@ -125,7 +126,7 @@ export function useSidebarActions() {
       return mainView.navigate([{ type: 'park' }, { type: 'page', kind }])
     },
     /**
-     * Ein Bereich ohne Übersicht (Dateien, Worktrees) aus dem Ribbon verlässt die Seite
+     * Ein Bereich ohne Übersicht (Dateien) oder ein früherer (Worktrees, Sessions) aus dem Ribbon verlässt die Seite
      * Einstellungen (Entscheidung 28): zurück zur Anordnung, sonst ins Raster.
      */
     async leaveSettings(): Promise<boolean> {
@@ -161,6 +162,15 @@ export function useSidebarActions() {
       drawer.close()
       drag.closePicker()
       await mainView.navigate([{ type: 'park' }, { type: 'worktree', path }])
+    },
+    /**
+     * Der Worktree-Chip im Kopf einer Session (M15, Ticket 74): seine Ansicht und links die Gruppe
+     * unter Arbeitsstände mit seiner Zeile im Fokus.
+     */
+    async showWorktree(path: string): Promise<void> {
+      const shown = await mainView.navigate([{ type: 'park' }, { type: 'worktree', path }])
+      drag.closePicker()
+      if (shown) useWorktreeGroupStore().focusRow(path)
     },
     /**
      * Eine Datei aus dem Explorer ist in der Vorschau offen. Die Schublade schließt
@@ -215,6 +225,15 @@ export function useSidebarActions() {
       drag.closePicker()
       await mainView.navigate([{ type: 'park' }, { type: 'workflows', ...target }])
     },
+    /**
+     * Ein Arbeitsstand im Editor oder, ohne `id`, die Übersicht der Arbeitsstände (M15, Ticket 53);
+     * die Anordnung bleibt dahinter behalten.
+     */
+    async openWorkContext(id?: string): Promise<boolean> {
+      drawer.close()
+      drag.closePicker()
+      return mainView.navigate([{ type: 'park' }, { type: 'workContext', id }])
+    },
     /** Das Plus neben „Features“: dort „Neues Feature“; der Dialog gehört zur Feature-Ansicht. */
     newFeature(): void {
       features()
@@ -239,6 +258,7 @@ export function useSidebarActions() {
       return true
     },
     workflows: () => actions.workflows(),
+    workContexts: () => actions.openWorkContext(),
     studio: () => actions.studio()
   }
 

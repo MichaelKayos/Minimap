@@ -18,6 +18,12 @@ function flag(args: string[], key: string) {
 
 it('bietet die lokale Modellwahl, Bilder und getrennte Freigaben an', () => {
   const data = parse(nativeCapabilities, capabilities(false, '2.1.346', true))
+  // Verdichtung: nur die Beobachtung ist erkannt, unbestätigt; Auftrag und Abschluss fehlen (Ticket 71).
+  expect(data.features).toMatchObject({
+    'compaction-observe': 'unconfirmed',
+    'compaction-request': 'unsupported',
+    'compaction-completion': 'unsupported'
+  })
   expect(data.models.map((model) => model.id)).toEqual(['default', 'sonnet', 'opus', 'haiku'])
   for (const model of data.models) {
     expect(model.images).toBe(true)

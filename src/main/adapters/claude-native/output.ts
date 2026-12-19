@@ -46,7 +46,7 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
   let count = 0
   let streamed = 0
   const actions = activities(extra)
-  const context = contextUsage(extra?.usage)
+  const context = contextUsage(extra?.usage, extra?.compacted)
   const content = messages(actions, delta, context)
 
   function invalidate() {

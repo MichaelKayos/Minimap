@@ -141,6 +141,7 @@ export const sessionDialogs: SessionDialogsMessages = {
     prompt: 'First message',
     optional: '(optional)',
     link: 'Link to',
+    workContexts: 'Work context access',
     noLink: 'Nothing',
     linkHits: 'Tickets and features',
     clearLink: 'Remove link',

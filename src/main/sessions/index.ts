@@ -15,6 +15,8 @@ export { createSessions, type Sessions } from './sessions'
 export type { SessionEventSource } from './session-events'
 export { createHandoffs, type LaunchHandoff } from './native-handoff'
 export { createNativeSessions, type NativeSessions } from './native-sessions'
+// Mithören der technischen Ereignisse (M15, Ticket 62).
+export type { NativeObserver } from './native-observer'
 export { createNativeAutomations, type NativeAutomations } from './native-automations'
 export { createNativeTeam } from './native-team'
 export { createNativeMail } from './native-mail'

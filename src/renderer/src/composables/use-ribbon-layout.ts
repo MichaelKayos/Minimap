@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { areaRuns, type RibbonArea } from '../../../shared/ribbon-areas'
+import { areaRuns, storedRibbonAreas, type RibbonArea } from '../../../shared/ribbon-areas'
 import { isCustomised, orderedAreas, placeArea } from '../frame/ribbon-order'
 import { useSettingsStore } from '../stores/settings'
 import { usePluginStates } from './use-plugin-states'
@@ -16,7 +16,9 @@ export function useRibbonLayout() {
   /** Alle mit gemerktem Platz, auch die einer Erweiterung, die nicht läuft: So behalten sie ihn. */
   const all = computed(() => orderedAreas(settings.values.ribbonOrder))
   const order = computed(() => all.value.filter((area) => areaRuns(area, running.value)))
-  const isHidden = (area: RibbonArea): boolean => settings.values.ribbonHidden.includes(area)
+  // Ein ausgeblendetes `worktrees` blendet Arbeitsstände aus, die es abgelöst haben (M15, Ticket 74).
+  const hiddenAreas = computed(() => storedRibbonAreas(settings.values.ribbonHidden))
+  const isHidden = (area: RibbonArea): boolean => hiddenAreas.value.includes(area)
   const visible = computed(() => order.value.filter((area) => !isHidden(area)))
   const hidden = computed(() => order.value.filter(isHidden))
   const customised = computed(() => isCustomised(order.value, hidden.value))

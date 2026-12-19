@@ -1,8 +1,23 @@
 export const nativeOptions = {
   providerDefault: 'Anbieterstandard',
   usage: 'Kontext belegt',
-  tokens: (used: string, limit: string) => `${used} von ${limit} Tokens · zuletzt gemeldet`,
-  noUsage: 'Der Anbieter hat noch keine Kontextbelegung gemeldet.',
+  measure: {
+    states: {
+      reported: 'Gemeldet',
+      estimated: 'Geschätzt',
+      'last-known': 'Zuletzt bekannt',
+      unknown: 'Unbekannt'
+    },
+    origin: 'Herkunft',
+    measuredAt: 'Zeitpunkt',
+    tokens: (used: string, limit: string) => `${used} von ${limit} Tokens`,
+    free: (free: string) => `${free} frei`,
+    hints: { 1: 'Kontext füllt sich', 2: 'Verdichtung oder Übergabe empfohlen', 3: 'Nur wenig Kontext verfügbar' },
+    parts: 'Anteile',
+    part: { instructions: 'Anweisungen', skills: 'Skills', files: 'Dateien', conversation: 'Gespräch' },
+    remove: (name: string) => `${name} aus dem Entwurf entfernen`,
+    quote: 'Zitat'
+  },
   change: {
     write: 'Datei anlegen oder vollständig überschreiben',
     edit: 'Ein Vorkommen ersetzen',

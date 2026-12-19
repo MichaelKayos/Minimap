@@ -90,13 +90,22 @@ describe('useRibbonAreas: Bereiche wählen (app-rahmen/65)', () => {
 
   it('„Gehe zu“: der Fokus in den Baum klappt die Seitenleiste aus; nur die Seite lässt sie, wie sie ist', async () => {
     const { context, navigate, areas } = setup()
-    await areas.show('worktrees', { overview: false, focus: true })
-    expect(useSidebarStore().areaOf(folder)).toBe('worktrees')
+    await areas.show('explorer', { overview: false, focus: true })
+    expect(useSidebarStore().areaOf(folder)).toBe('explorer')
     expect(context.reveal).toHaveBeenCalledExactlyOnceWith()
     expect(context.focusPanel).toHaveBeenCalledOnce()
     await areas.show('inbox', { overview: true, focus: false })
     expect(navigate).toHaveBeenCalledWith([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
     expect(context.reveal).toHaveBeenCalledOnce()
+  })
+
+  it('„Gehe zu › Worktrees“: Arbeitsstände ohne ihre Übersicht, der Fokus in die Gruppe Worktrees (M15, 74)', async () => {
+    const { context, navigate, areas } = setup()
+    await areas.show('workContexts', { overview: false, focus: true, section: 'worktrees' })
+    expect(useSidebarStore().areaOf(folder)).toBe('workContexts')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(context.reveal).toHaveBeenCalledExactlyOnceWith()
+    expect(context.focusPanel).toHaveBeenCalledExactlyOnceWith('worktrees')
   })
 
   it('„Gehe zu › Sessions“ wählt den Workspace, klappt aus und bringt den Fokus in den Session-Baum', async () => {

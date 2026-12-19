@@ -15,7 +15,7 @@ Aus Nordlicht (`seedFixtures`): Umgebung Nordlicht ohne Git, ohne `.scratch` und
 - **Befehle der Vorbereitung** (nur Use Case 1, Abzweig): `.minimap/worktree.json` im Hauptordner.
 - **Tickets** (nur Use Case 4): Feature Alpha unter `.scratch/` im Hauptordner und im Worktree `alpha-02`.
 
-`afterEach` schreibt `agents.json` zurück und löscht `git-antworten.json`, `Nordlicht.worktrees/`, `.git`, `.scratch` und `.minimap`. Jede Journey wählt den Bereich der Seitenleiste im Ribbon selbst.
+`afterEach` schreibt `agents.json` zurück und löscht `git-antworten.json`, `Nordlicht.worktrees/`, `.git`, `.scratch` und `.minimap`. Jede Journey wählt den Bereich der Seitenleiste selbst, die Worktrees über „Gehe zu › Worktrees“.
 
 Ersatzteile: git antwortet aus Aufzeichnungen; `claude --bg` gelingt mit dem Auftrag „langsamer Start“ ohne Terminal, sonst fragt es im Terminal nach dem Vertrauen (`fake-claude-bg.cjs`). Beide schreiben die Session mit ihrem Startordner nach `agents.json`; dort prüft der letzte Schritt, wo sie startete.
 
@@ -52,14 +52,14 @@ Datei: `session-im-eigenen-worktree.e2e.mjs`
 
 Datei: `worktree-im-blick.e2e.mjs`
 
-- **Auslöser:** Kachel, Bereich „Worktrees“ im Ribbon, Klick auf einen Worktree; ein Wechsel des Branches von außen.
+- **Auslöser:** Kachel, „Gehe zu › Worktrees“ (Gruppe „Worktrees“ unter Arbeitsstände, M15 74), Klick auf einen Worktree; ein Wechsel des Branches von außen.
 - **Ergebnis:** Kachel, Eintrag, Ansicht des Worktrees und Fußzeile der Session nennen den Worktree mit Zustand als Wort, Commits und geänderten Dateien; die Statusleiste nennt den Branch des Ordners.
 - **Grenzen:** git (Liste, Status, Log, Diff), IPC, Fenster. Abzweig: Dateiwächter auf `.git/HEAD`, ohne git.
 
 ### Journey: Kachel, Reiter, Ansicht und Fußzeile der Session nennen den Worktree mit Zustand, Commits und Dateien
 
 1. Session im Worktree `karte-12`, Umgebung Nordlicht öffnen → die Kachel „Karte im Worktree bauen“ nennt „Worktree karte-12“.
-2. Bereich „Worktrees“ → Eintrag „karte-12, 2 Commits voraus, …“.
+2. Gruppe „Worktrees“ unter Arbeitsstände → Eintrag „karte-12, 2 Commits voraus, …“.
 3. Eintrag anklicken → Ansicht mit der Überschrift „karte-12“.
 4. → Bereich „Commits“ mit „Karte: erste Fassung“.
 5. → geänderte Datei `src/karte.ts`, „geändert“, 12 hinzugefügt, 3 entfernt.
@@ -85,7 +85,7 @@ Datei: `worktree-zusammenfuehren.e2e.mjs`
 
 ### Journey: Eine Session mit der Vorlage „Worktree zusammenführen“ arbeitet im Worktree, neben der laufenden
 
-1. Session im Worktree `karte-12`, Umgebung Nordlicht öffnen, Bereich „Worktrees“ → der Eintrag nennt die Session.
+1. Session im Worktree `karte-12`, Umgebung Nordlicht öffnen, Gruppe „Worktrees“ unter Arbeitsstände → der Eintrag nennt die Session.
 2. Eintrag anklicken → Ansicht „karte-12“.
 3. „Zusammenführen …“ → „Session mit Vorlage starten“, „Worktree zusammenführen“ gewählt.
 4. → Der Prompt nennt Worktree, `Branch: minimap/board/12-karte` und `Basis: main`.
@@ -123,18 +123,18 @@ Datei: `tickets-im-worktree.e2e.mjs`
 
 Datei: `worktree-aufraeumen.e2e.mjs`
 
-- **Auslöser:** „Aufräumen“ im Menü eines Eintrags im Bereich „Worktrees“, Rückfrage bestätigen.
+- **Auslöser:** „Aufräumen“ im Menü eines Eintrags in der Gruppe „Worktrees“, Rückfrage bestätigen.
 - **Ergebnis:** Worktree und Ordner sind weg; die Rückfrage nannte vorher die ignorierten Dateien, die verloren gehen.
 - **Grenzen:** Beobachter von git über die Zeit, Dialog im Fenster, git (`worktree remove`, `branch -d`), Dateisystem.
 
 ### Journey: Nach der Rückfrage sind Worktree und Ordner weg
 
-1. Worktree `aufraeumen-35` zwei Commits voraus, Umgebung Nordlicht öffnen, Bereich „Worktrees“ → Eintrag „aufraeumen-35, 2 Commits voraus, …“.
+1. Worktree `aufraeumen-35` zwei Commits voraus, Umgebung Nordlicht öffnen, Gruppe „Worktrees“ unter Arbeitsstände → Eintrag „aufraeumen-35, 2 Commits voraus, …“.
 2. → kein „Aufräumen“ am Eintrag.
 3. Die Basis bekommt den Branch → Eintrag „aufraeumen-35, zusammengeführt, …“.
 4. Rechtsklick auf den Eintrag, „Aufräumen“ → Rückfrage „aufraeumen-35 aufräumen?“ nennt `.env`.
 5. „Aufräumen“ bestätigen → die Rückfrage ist zu.
-6. → der Bereich nennt „Keine Worktrees“.
+6. → die Gruppe nennt „Keine Worktrees“.
 7. Ordner `Nordlicht.worktrees/aufraeumen-35` → weg.
 
 ## 6. Die Änderungen eines Worktrees durchsehen

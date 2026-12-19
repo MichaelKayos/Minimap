@@ -20,7 +20,12 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       policy: {},
       log: { error: () => {}, warn: () => {}, info: () => {} },
       sessions: {},
-      nativeSessions: { mailProviders: [], overview: { onChanged: () => ({ dispose() {} }) } },
+      // Mithören an nativen Sessions meldet sich beim Zusammenbau an (Ticket 62).
+      nativeSessions: {
+        mailProviders: [],
+        overview: { onChanged: () => ({ dispose() {} }) },
+        observe: () => ({ dispose() {} })
+      },
       windows: {},
       files: {},
       scopes: createConnectionScopes(() => {}),
@@ -28,6 +33,8 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       appFiles: { file: (name: string) => `/profil/${name}` },
       claudeReady: {},
       opener: {},
+      // Melden sich beim Zusammenbau an (Tickets 62, 58): Meldung neuer Fakten und erledigter Versände.
+      workContexts: { onFacts: () => ({ dispose() {} }), onSettled: () => ({ dispose() {} }) },
       // Der Schalter der Liste (erweiterungen/07): keine Erweiterung aus.
       settings: { get: () => [], onSet: () => () => {} },
       ...parts

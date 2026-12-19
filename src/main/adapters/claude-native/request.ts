@@ -36,7 +36,14 @@ export function capabilities(
       bypass: bypass ? 'confirmed' : 'unsupported',
       sandbox: 'confirmed',
       'file-approval': approval ? 'confirmed' : 'unconfirmed',
-      'command-approval': approval ? 'confirmed' : 'unconfirmed'
+      'command-approval': approval ? 'confirmed' : 'unconfirmed',
+      // Minimap bietet der CLI keine Werkzeuge für Arbeitsstände an (keine MCP-Server, Forschung 46): Textweg.
+      'work-context-tools': 'unsupported',
+      // compact_boundary wird erkannt (isoliert getestet), aber ohne autorisierten echten Nachweis;
+      // einen Auftrag mit korreliertem Abschluss bietet Minimap der CLI nicht an (Forschung 46, Ticket 71).
+      'compaction-observe': 'unconfirmed',
+      'compaction-request': 'unsupported',
+      'compaction-completion': 'unsupported'
     }
   }
 }

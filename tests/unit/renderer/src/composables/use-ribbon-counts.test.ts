@@ -53,11 +53,11 @@ describe('useRibbonCounts: Zähler des Ribbons aus den Stores (app-rahmen/69)', 
     expect(badges.value.workspace).toBeUndefined()
   })
 
-  it('Worktrees als bloße Zahl, die nicht in den Namen des Knopfs gehört; 0 zeigt nichts', async () => {
+  it('Worktrees zählen nicht im Ribbon: Ihre Zahl steht am Kopf der Gruppe unter Arbeitsstände (M15, 74)', async () => {
     const { counts: words } = await counts()
-    expect(words.value.worktrees).toBeUndefined()
     useWorktreesStore().worktrees = [{ path: '/a' }, { path: '/b' }] as WorktreeView[]
-    expect(words.value.worktrees).toEqual({ text: '2', spoken: false })
+    expect(words.value.workContexts).toBeUndefined()
+    expect(Object.keys(words.value)).not.toContain('worktrees')
   })
 
   it('die Filter der Seitenleiste wirken nicht auf die Zähler (Entscheidung 10)', async () => {

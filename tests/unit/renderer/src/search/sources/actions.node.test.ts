@@ -96,6 +96,8 @@ describe('Quelle „Aktionen“ aus dem Befehlsregister (suche/02, Q3)', () => {
     ['de', 'Workspace', 'go-workspace'],
     ['de', 'Inbox', 'go-inbox'],
     ['de', 'Workflows', 'go-workflows'],
+    ['de', 'Arbeitsstände', 'go-workContexts'],
+    ['en', 'Work Contexts', 'go-workContexts'],
     ['de', 'Worktrees', 'go-worktrees'],
     ['de', 'Studio', 'go-studio'],
     ['en', 'Studio', 'go-studio']
@@ -108,6 +110,11 @@ describe('Quelle „Aktionen“ aus dem Befehlsregister (suche/02, Q3)', () => {
       expect(hit!.parts.map(({ text }) => text).join('')).toBe(title)
     }
   )
+
+  it.each(['de', 'en'] as const)('„Worktrees“ findet unter Aktionen genau einen Eintrag (%s, M15, 74)', (lang) => {
+    const { actions } = source({ messages: messagesFor(lang) })
+    expect(ids(actions.search('Worktrees', signal)).filter((id) => id.startsWith('go-'))).toEqual(['go-worktrees'])
+  })
 
   it.each([
     ['de', 'Einstellungen'],

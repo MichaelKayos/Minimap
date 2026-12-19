@@ -37,6 +37,8 @@ export type View =
   | ({ kind: 'workflows' } & WorkflowTarget)
   /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
   | { kind: 'worktree'; path: string | null }
+  /** Ein Arbeitsstand im Editor; ohne `id` die Übersicht des Bereichs (M15, Ticket 53). */
+  | { kind: 'workContext'; id?: string }
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
   | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true }

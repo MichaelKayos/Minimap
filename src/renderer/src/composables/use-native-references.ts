@@ -12,6 +12,7 @@ import {
   insertSkillAt,
   keepSelectedSkills,
   queryAt,
+  removeReference,
   type Query,
   type Tab
 } from '../sessions/native-references'
@@ -148,11 +149,7 @@ export function useNativeReferences(
     }
   }
   function remove(index: number) {
-    const [item] = draft.references.splice(index, 1)
-    if (item?.kind === 'attachment') {
-      draft.attachments = draft.attachments.filter((entry) => entry.name !== item.name)
-      draft.collisions = draft.collisions.filter((entry) => entry.name !== item.name)
-    }
+    removeReference(draft, index)
   }
   function resolveCollision(replace: boolean) {
     const file = draft.collisions.shift()

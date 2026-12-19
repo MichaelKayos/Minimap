@@ -92,6 +92,11 @@ export interface NewSessionRequest extends NewSessionChoices {
   /** Das Studio startet die Session für einen Prototyp: Sie bekommt das Werkzeug `report_result` (design-studio/24). */
   studio?: true | undefined
   /**
+   * Arbeitsstand-Zugang über lokales MCP (M15, Ticket 69): Nur beim Start einer Claude-Terminal-Session
+   * durch Minimap bekommt sie die Datei für `--mcp-config`; der Nutzer wählt es ausdrücklich.
+   */
+  workContexts?: true | undefined
+  /**
    * Die Session baut diese Erweiterung: Sie bekommt den Werkzeugsatz „extensions“ (erweiterungen/17, Q35). Nur aus der
    * Vorlage „Neue Erweiterung“ oder nach Freigabe des Nutzers für diese Session (erweiterungen/13); sonst fehlt es.
    */

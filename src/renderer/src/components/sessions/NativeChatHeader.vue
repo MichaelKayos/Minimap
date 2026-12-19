@@ -21,6 +21,7 @@ const props = defineProps<{
   snapshot: NativeSnapshot | undefined
   capabilities?: NativeCapabilities | undefined
   viewOnly?: boolean
+  observing?: boolean
   draft: Draft
   cwd?: string | undefined
 }>()
@@ -43,6 +44,7 @@ const highlighted = computed(() => view.isSplit && view.activePane === props.pan
       :cwd="cwd"
       :capabilities="capabilities"
       :view-only="viewOnly"
+      :observing="observing"
     />
     <PaneActions v-if="pane" ref="actions" :pane="pane" beside />
     <SplitSessionButton v-else />

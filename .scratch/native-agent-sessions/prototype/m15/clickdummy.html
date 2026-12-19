@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M15 · Arbeitsstände – Minimap Clickdummy</title>
+<link rel="stylesheet" href="../../../../src/renderer/src/styles/tokens.css">
+<style>
+*{box-sizing:border-box;scrollbar-color:#3c4656 transparent;scrollbar-width:thin}
+:root{color-scheme:dark;--base:#111419;--sidebar:#15191f;--surface:#1a1f27;--line:#2b333e;--muted:#a4afbf;--text:#ebeff5;--accent:#b7ceff;--selected:#23344e;--hover:#242c36;--amber:#f0bf78;--green:#83d6af;--red:#ffa9ac}
+body{margin:0;color:var(--text);background:var(--base);font:var(--text-m,13px)/1.5 var(--sans,system-ui)}
+#app{display:flex;height:100dvh;flex-direction:column;overflow:hidden}
+header,footer,.row,.tabs,.bar,.actions,.meta{display:flex;align-items:center;gap:8px;min-width:0}
+header,footer,.bar{background:var(--sidebar);padding:0 10px;border-bottom:1px solid var(--line);height:40px;flex:none}
+footer{height:27px;border-top:1px solid var(--line);border-bottom:0;font-size:12px;color:var(--muted)}
+main{display:flex;min-height:0;flex:1;position:relative}
+nav,aside{display:flex;flex-direction:column;background:var(--sidebar);border-right:1px solid var(--line);overflow:auto;width:min(252px,calc(100vw - 44px));flex:none}
+nav{width:44px;padding:8px 5px;gap:2px}
+nav.wide{width:176px}
+nav button{min-height:36px;padding:0;justify-content:center}
+nav.wide button{justify-content:flex-start;padding:0 8px;gap:10px}
+nav:not(.wide) span{display:none}
+nav svg{width:18px;height:18px}
+aside.end{width:clamp(280px,23vw,358px);border-left:1px solid var(--line);border-right:none}
+article{min-width:0;flex:1;display:flex;flex-direction:column}
+.scroll{overflow:auto;min-height:0;flex:1}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.pad{padding:14px}
+.gap{height:12px}
+.dim,small,.meta{color:var(--muted);font-size:12px}
+.meta{gap:6px;flex-wrap:wrap}
+.blue{color:var(--accent)}
+.green{color:var(--green)}
+.amber{color:var(--amber)}
+.red{color:var(--red)}
+svg{width:16px;height:16px;flex:none;vertical-align:middle}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid transparent;border-radius:var(--radius-m,7px);background:none;padding:6px 9px;min-width:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;cursor:pointer;line-height:1.35;color:var(--muted)}
+button:hover{background:var(--hover);color:var(--text)}
+button.on,.on:hover{background:var(--selected);color:var(--text)}
+button.solid{border-color:var(--field-line);color:var(--text);background:var(--surface)}
+button.solid:hover{background:var(--hover)}
+button.primary{color:var(--on-primary);background:var(--primary-fill);font-weight:600}
+button.primary:hover{background:var(--primary-fill-hover)}
+button.danger{background:var(--red);color:#3a1214}
+button:disabled{opacity:.42;cursor:default}
+button.icon{padding:5px}
+button.full{width:100%;text-align:left;justify-content:flex-start;padding:9px}
+button.compact,footer button{padding:3px 5px;font-size:12px}
+input,textarea,select{border-color:var(--field-line);background:var(--base);width:100%}
+textarea{resize:vertical;min-height:76px;line-height:1.6}
+input[type=checkbox],input[type=radio]{width:15px;height:15px;accent-color:var(--accent);flex:none;margin:0}
+label{display:block;color:var(--muted);margin:12px 0 5px}
+label.row{margin:9px 0;color:var(--text)}
+label input,label select,label textarea{margin-top:5px;color:var(--text)}
+select.auto{width:auto;max-width:100%;padding:4px 6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+hr{margin:12px 0;border:none;border-top:1px solid var(--line)}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1{font-size:var(--text-display,29px);line-height:1.25;letter-spacing:-.55px;font-weight:700}
+h2{font-size:16px;font-weight:600;letter-spacing:-.25px}
+h3{font-size:14px;font-weight:590}
+b,strong{font-weight:600}
+p{margin:7px 0 10px;line-height:1.65}
+code,pre,.mono{font:var(--text-s,12px)/1.65 var(--mono,monospace)}
+pre,.copy{white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:var(--base);padding:12px;border:1px solid var(--line);border-radius:var(--radius-m,7px);max-height:34vh;overflow:auto}
+.ell{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pill,.count{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:var(--radius-s,4px);padding:2px 6px;font-size:12px;white-space:nowrap}
+.count{background:#2b333e;border:0;border-radius:var(--radius-round,999px);padding:1px 6px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.item{align-items:flex-start;gap:9px;line-height:1.6;color:var(--text)}
+.item .dot{margin-top:6px}
+.item small{display:block;margin-top:3px}
+.list{padding:6px 8px}
+.list .item{margin-bottom:3px}
+section{max-width:906px;margin:auto;padding:26px clamp(17px,3vw,48px) 68px}
+.tabs{gap:20px;border-bottom:1px solid var(--line);margin:17px 0 4px;overflow:auto}
+.tabs button{padding:9px 1px;border-radius:0;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs button.active{border-bottom-color:var(--accent);color:var(--text)}
+.block{padding:18px 0;border-bottom:1px solid var(--line)}
+.block:last-child{border:0}
+.block p{font-size:14px;color:var(--text);margin:7px 0 2px}
+.block .row>svg,.bar>svg{color:var(--muted)}
+.box,.notice{border:1px solid var(--line);background:var(--surface);padding:12px 14px;border-radius:var(--radius-m,7px);margin:12px 0}
+.notice{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber)}
+.note{background:var(--accent-bg);border-color:var(--line-strong);color:var(--accent)}
+.bad{background:var(--diff-removed-bg);color:var(--red)}
+.good{background:var(--diff-added-bg);color:var(--green)}
+.actions{justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.track{height:6px;border-radius:var(--radius-s,4px);background:var(--line);overflow:hidden;margin:10px 0}
+.track div{height:100%;background:var(--accent)}
+.timeline{padding:0 0 16px 21px;position:relative;border-left:1px solid var(--line);margin-left:8px}
+.timeline svg{position:absolute;left:-9px;top:2px;background:var(--sidebar);color:var(--muted)}
+.timeline:last-child{border-color:transparent;padding-bottom:0}
+dialog{background:var(--surface);border:1px solid var(--field-line);color:inherit;border-radius:12px;padding:0;width:min(560px,94vw);max-height:91dvh}
+dialog::backdrop{background:#090c12b8}
+dialog .bar{position:sticky;top:0;z-index:1;height:49px;padding:0 18px}
+dialog .pad{padding:16px 20px 20px}
+dialog .box{background:var(--base)}
+#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:var(--hover);border:1px solid var(--line-strong);padding:10px 16px;border-radius:var(--radius-m,7px);z-index:8;pointer-events:none}
+#toast:empty{display:none}
+.composer{background:var(--composer-background);border:1px solid var(--composer-edge);border-radius:12px;margin:12px auto 20px;padding:12px;width:min(92%,780px)}
+.composer textarea{border:0;background:transparent}
+.chat{max-width:720px;margin:auto;padding:22px}
+.bubble{margin:18px 0 18px auto;background:var(--selected);border-radius:12px;padding:11px 15px;max-width:80%;width:fit-content}
+@media(max-width:1120px){aside.end{position:absolute;right:0;inset-block:0;z-index:2;width:min(340px,88vw)}}
+@media(max-width:850px){aside.left{position:absolute;left:44px;inset-block:0;z-index:3;}nav.wide{width:44px}nav.wide span,.optional{display:none}nav.wide button{justify-content:center;padding:0}section{padding:14px}.grid{grid-template-columns:1fr}header{gap:3px}.tabs{gap:10px}}
+
+::selection{background:var(--selection);color:var(--selection-text)}
+input,textarea{caret-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+button:focus-visible,select:focus-visible{outline-offset:-2px}
+button:disabled{opacity:1;color:var(--muted);background:var(--inset);border-color:var(--line)}
+input[aria-invalid=true]{border-color:var(--red)}
+[tabindex="-1"]:focus{outline:none}
+small,.meta,.dim,.mono,footer,.count{font-variant-numeric:tabular-nums;font-weight:400}
+.item svg{margin-top:3px;color:var(--muted)}
+.on small,.on svg,.on .dim,.note small,.note .meta,.note button{color:var(--accent)}
+nav .on svg{color:var(--text)}
+.item small{line-height:1.4}
+.version{font-size:var(--text-m);font-weight:500;letter-spacing:normal;color:var(--muted);padding-inline-start:10px;vertical-align:middle}
+.sectionTitle{font-size:var(--text-base);letter-spacing:normal}
+.block p{max-width:72ch;line-height:1.6}
+.block p.dim{font-size:var(--text-m);color:var(--muted)}
+.block .row>h2,.block .row>b,.change p,button.full,small{overflow-wrap:anywhere}
+.block .row:has(>h2),.block .row:has(>b){flex-wrap:wrap}
+.block .row:has(>h2)>.grow{flex-basis:10em}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line-strong);border-radius:var(--radius-m);background:var(--sidebar);margin-top:12px}
+.pair>div{padding:12px 14px}
+.pair>div+div{border-left:1px solid var(--line-strong)}
+.pair small{font-weight:600;color:var(--accent)}
+article{container-type:inline-size}
+@container(max-width:590px){
+ .pair{display:block}.pair>div+div{border-left:0;border-top:1px solid var(--line-strong)}
+ .change .actions{justify-content:flex-start}
+ .row h1{flex-basis:100%;font-size:22px}
+ .tabs{gap:12px}
+}
+.group{margin:18px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.guide{height:auto;min-height:40px;padding-block:6px;font-size:var(--text-s)}
+dialog .pad>p:first-child{margin-top:0}
+dialog .actions{position:sticky;bottom:0;background:var(--surface);padding:12px 0;margin-bottom:-10px;border-top:1px solid var(--line-strong)}
+dialog .actions>.primary,dialog .actions>.danger{min-height:34px}
+dialog{scroll-padding:58px 0 80px}
+dialog h2{line-height:1.2}
+aside.end .pad{padding:16px}
+aside.end hr{margin-block:18px}
+aside.end .item{padding:7px 4px}
+aside.end h2{margin-bottom:6px}
+aside.end b{font-size:var(--text-base)}
+aside .list .item.on{outline:1px solid var(--line-strong);outline-offset:-1px}
+aside .list .item{padding:10px}
+aside .list .item b{font-size:var(--text-base)}
+header>button{flex:none}
+header [data-a=project]{min-width:0;flex:0 1 auto}
+#toast{max-width:min(90vw,540px)}
+#modal .item small{margin-top:4px}
+@media(max-width:850px){
+ aside.left,aside.end{border-color:var(--line-strong)}
+ header [data-a=tour]{font-size:0;gap:0}
+ header [data-a=tour] svg{width:18px}
+ header [data-a=project]{padding:4px}
+ .bar{gap:4px;padding-inline:6px}
+}
+@media(max-width:520px){
+ .guide{align-items:flex-start}
+ .bar>button{flex:none}
+ .bar>button[data-a=start]{max-width:100px}
+ .bar>[data-a=md]{font-size:0;gap:0}
+ dialog .pad{padding:12px}
+ dialog .bar{height:auto;min-height:48px}
+ button{min-height:32px}
+ .tabs{gap:10px}
+ .tabs button{font-size:12px}
+ footer button{min-height:24px}
+ .composer{margin-bottom:8px}
+ .actions{gap:5px}
+ .change .actions button{flex-grow:1}
+}
+@media(prefers-reduced-motion:no-preference){.track div{transition:width 150ms ease-out}}
+.treeGroup{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+.treeGroup .item{padding-block:6px}
+.wtInfo{white-space:normal;line-height:1.55}
+#newBranch[hidden],#attachBranch[hidden]{display:none}
+.treeGroup .item .grow{min-width:0}
+.treeGroup .item .ell{overflow-wrap:anywhere;white-space:normal}
+.treeGroup>.full:first-child{color:var(--text)}
+details{color:var(--muted);font-size:var(--text-s);margin-top:4px}
+summary{cursor:pointer}
+[data-conflict] label[hidden]{display:none}
+.choices{margin-top:12px}
+.choices button[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}
+.choices button[aria-pressed=true]::before{content:"";height:6px;width:6px;background:var(--accent);border-radius:50%}
+#toast{overflow-wrap:anywhere}
+aside.end.hasChat{width:clamp(332px,28vw,440px);overflow:hidden}
+.sideChat{min-height:0;display:flex;flex-direction:column;flex:1}
+.sideTop{border-bottom:1px solid var(--line)}
+.sideChat .scroll{padding:24px 16px}
+.sideChat h2{font-size:18px}
+.sideChat .composer{margin:8px 12px 12px;width:auto;padding:8px}
+.sideChat .composer:focus-within{border-color:var(--line-accent)}
+.sideChat textarea{background:transparent;outline:0}
+.attachment{padding:12px;border:1px solid var(--line-strong);border-radius:var(--radius-m);margin-top:16px}
+.attachment .row{overflow-wrap:anywhere}
+.attachment summary{color:var(--accent);padding-block:5px}
+.attachment .copy{margin-top:8px;font-size:var(--text-m);color:var(--text)}
+.sessionRow{border-bottom:1px solid var(--line);padding-block:6px}
+.sessionRow>.item{min-width:0;flex:1}
+.sessionRow small{overflow-wrap:anywhere}
+@media(max-width:1120px){aside.end.hasChat{width:min(410px,100vw)}}
+@container(max-width:550px){.tabs{flex-wrap:wrap;gap:0 12px}.tabs button{padding-block:7px}}
+.reviewRow{border-bottom:1px solid var(--line);border-radius:0}
+.reviewRow .grow{display:grid;gap:4px;overflow-wrap:anywhere}
+.reviewRow b{font-size:var(--text-base)}
+.reviewRow svg{margin-top:5px}
+@container(max-width:680px){.tabs{flex-wrap:wrap;gap:0 12px}}
+.sessionTarget{display:flex;align-items:flex-start;gap:6px;color:var(--muted);font-size:var(--text-s);padding:4px 5px 8px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.sessionTarget b{color:var(--text)}
+.sessionTarget.differs{color:var(--text);background:var(--accent-bg);padding:7px;border-radius:var(--radius-s)}
+.draftToggle{color:var(--accent);font-size:var(--text-s);padding:4px}
+@media(max-width:520px){header .draftToggle span{display:none}header .draftToggle{border-color:var(--accent)}}
+</style></head>
+<body><div id="app"></div><dialog id="modal" aria-labelledby="modalName"></dialog><div id="toast" role="status"></div>
+<script>
+// M15 · Clickdummy. Zustände und Aktionen sind ausschließlich lokale Beispieldaten.
+const paths={"folder":"M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z","history":"M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5","archive":"M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3","plus":"M10 4v12M4 10h12","minus":"M4 10h12","undo":"M7.5 4.5 4 8l3.5 3.5M4.5 8h7a4 4 0 0 1 0 8H9","fetch":"M15.6 8A6 6 0 0 0 4.7 6.3M4.4 3.2v3.4h3.4M4.4 12a6 6 0 0 0 10.9 1.7m.3 3.1v-3.4h-3.4","pull":"M10 3v10m-4-4 4 4 4-4M4 16.5h12","push":"M10 17V7m-4 4 4-4 4 4M4 3.5h12","spark":"M10 2.5c.6 3.7 1.8 4.9 5.5 5.5-3.7.6-4.9 1.8-5.5 5.5-.6-3.7-1.8-4.9-5.5-5.5 3.7-.6 4.9-1.8 5.5-5.5ZM15 13c.3 1.6.8 2.1 2.4 2.4-1.6.3-2.1.8-2.4 2.4-.3-1.6-.8-2.1-2.4-2.4 1.6-.3 2.1-.8 2.4-2.4Z","back":"M16 10H4m5 5-5-5 5-5","forward":"M4 10h12m-5-5 5 5-5 5","reload":"M15.5 7.5A6 6 0 1 0 16 11m-.5-3.5V3.5m0 4h-4","menu":"M3.5 5.5h13M3.5 10h13M3.5 14.5h13","search":"M8.5 3.8a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4ZM12 12l4 4","swap":"M3 7h14l-3.5-3.5M17 13H3l3.5 3.5","split":"M4 3.5h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1ZM10 3.5v13","expand":"M4 9V4h5M4 4l5 5m7 2v5h-5m5 0-5-5","restore":"M9 4v5H4m5 0L4 4m7 12v-5h5m-5 0 5 5","panel":"M4.5 3.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM7 4v12","close":"m6 6 8 8m0-8-8 8","right":"m8 5 5 5-5 5","save":"M4 3.5h10l2.5 2.5v10.5H4zM7 3.5v4.8h6V3.5m-6 13v-5h6v5","rename":"M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5","play":"m7 4 8.5 6L7 16z","terminal":"M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3","app":"M3 4.5h14v11H3zm0 3h14","appPlus":"M10 4.5H3v11h14v-5M3 7.5h7m4-3h6m-3-3v6","terminalPlus":"M10 4.5H3v11h14v-5M6 8l2 2-2 2m4 0h3m1-7.5h6m-3-3v6","branch":"M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3","code":"m7 6-4 4 4 4m6-8 4 4-4 4","layers":"m10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4","chat":"M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z","ticket":"M8 3.5 6.5 16.5m7-13L12 16.5M4 7.5h13M3 12.5h13","stop":"M6.25 5h7.5A1.25 1.25 0 0 1 15 6.25v7.5A1.25 1.25 0 0 1 13.75 15h-7.5A1.25 1.25 0 0 1 5 13.75v-7.5A1.25 1.25 0 0 1 6.25 5Z","more":"M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0","board":"M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14","file":"M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4M7.5 10h5m-5 3h5","link":"M8.5 7H6a3 3 0 1 0 0 6h2.5m3-6H14a3 3 0 1 1 0 6h-2.5M7 10h6","lock":"M7 8.5h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM7 8.5V6a3 3 0 0 1 6 0v2.5","check":"m4.5 10 3.7 3.6 7.3-7.3","settings":"M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4","left":"m12 5-5 5 5 5","grip":"M7 5.5h.01m5.99 0h.01M7 10h.01m5.99 0h.01M7 14.5h.01m5.99 0h.01","collapseAll":"M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4","arrow":"M4 10h11m-5-5 5 5-5 5","list":"M7.5 5.5h9m-9 4.5h9m-9 4.5h9M3.5 5.5h.5m-.5 4.5h.5m-.5 4.5h.5","cards":"M3.5 3.5h5v5h-5zm8 0h5v5h-5zm-8 8h5v5h-5zm8 0h5v5h-5z","table":"M3.5 4h13v12h-13zM4 8h12m-12 4h12M9 4v12","warning":"M10 3.5 17.5 16.5h-15L10 3.5ZM10 8.5v3.5M10 14.2v.1","bug":"M7.5 6.5a2.5 2.5 0 0 1 5 0M6.5 8.5h7v3.5a3.5 3.5 0 0 1-7 0V8.5ZM10 8.5v7M3.5 9.5h3m7 0h3M4 14.5h2.6m6.8 0H16M6 4l1.5 2.3M14 4l-1.5 2.3","inbox":"M3 11.5 5 4.5h10l2 7v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4Zm0 0h4l1 2h4l1-2h4","workflow":"M3.5 4h5v4h-5zM11.5 12h5v4h-5zM6 8v2.5a1.5 1.5 0 0 0 1.5 1.5h4","studio":"M3 4h14v9.5H3zM7.5 16.5h5M10 13.5v3M7 9.5l2-2 1.5 1.5 2.5-2.5","filter":"M3.5 4.5h13l-5 6v4.5l-3 1.5v-6z","down":"m5 8 5 5 5-5","trash":"M4.5 6h11M8 6V4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6m-6 0 .7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L14 6"};
+
+paths.pause='M7 4v12M13 4v12'
+const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)], copy=structuredClone
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const icon=k=>k?`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`:''
+const b=(label,action,k='',cls='',disabled=false)=>`<button data-a="${action}" class="${cls}" ${disabled?'disabled':''}>${icon(k)}${label}</button>`
+const ib=(name,action,k)=>`<button title="${name}" aria-label="${name}" class="icon" data-a="${action}">${icon(k)}</button>`
+const opts=(arr,v)=>arr.map((x,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(x)}</option>`).join('')
+const pick=(id,arr,v=0,cls='')=>`<select aria-label="${id}" id="${id}" class="${cls}">${opts(arr,v)}</select>`
+const txt=(id,v,rows=4)=>`<textarea aria-label="${id}" id="${id}" rows="${rows}">${esc(v)}</textarea>`
+const check=(id,l,v=false,d=false)=>`<label class="row"><input type="checkbox" id="${id}" ${v?'checked':''} ${d?'disabled':''}>${esc(l)}</label>`
+const foot=(l,a,d=false)=>`<div class="actions">${b('Abbrechen','close')}${b(l,a,'',d?'danger':'primary')}</div>`
+const row=(l,r='')=>`<div class="row"><div class="grow">${l}</div>${r}</div>`
+const modal=$('#modal'), val=id=>$('#'+id)?.value?.trim(), yes=id=>$('#'+id)?.checked
+let timer
+function say(s){clearTimeout(timer);$('#toast').textContent=s;timer=setTimeout(()=>$('#toast').textContent='',3500)}
+function pop(title,s){modal.innerHTML=`<div class="bar"><h2 id="modalName" tabindex="-1" class="grow">${title}</h2>${ib('Schließen','close','close')}</div><div class="pad">${s}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;accessible(modal);(Array.from(modal.querySelectorAll('input[type=text],textarea')).find(el=>el.getClientRects().length)||$('#modalName')).focus({preventScroll:true})}
+const labels=['Ziel und Beschreibung','Anforderungen','Entscheidungen und Begründungen','Architektur','Erledigte Aufgaben','Offene Aufgaben','Blocker und Risiken','Verworfene Ansätze','Relevante Dateien und Verknüpfungen','Tests und Prüfergebnisse','Nächste Schritte']
+const symbols=['spark','list','check','split','check','board','warning','archive','link','code','forward','lock']
+const types=['Feature-Entwicklung','Bugfix','Architekturentscheidung','Recherche','Release-Vorbereitung','Freies Vorhaben']
+const modes=['Privat','Nur lesen','Vorschlagen','Bearbeiten'],states=['Aktiv','Pausiert','Abgeschlossen','Archiviert'],colors=['dim','dim','dim','dim']
+const projects=['Minimap','Atlas'],branches=[['feature/git-panel','main','fix/kontext'],['main','feature/api']]
+const agents=['Codex · Luis','Claude Code · Luis','Codex · Team','Terminal · Textübergabe']
+const ways=['Anlegen und bearbeiten','Projekt und Worktree wechseln','Session aktivieren','Wissensquellen verwalten','Freigaben konfigurieren','Vorschläge und Konflikte prüfen','Fassungen vergleichen','Markdown abgleichen','Kontext und Verdichtung','Lebenszyklus und Löschen']
+const hints=['Vorlage wählen, Namen und Ziel eingeben. Im Editor einen Abschnitt ändern.','Worktree ansehen, Arbeitsstände zuordnen und die Arbeitskopie bewusst wechseln.','Im rechten Chat den angehängten Kontext prüfen und Gedanken teilen.','Eine zusätzliche Quelle verknüpfen und eine Fassung nachladen.','Abschnittsrecht, Bestätigung und Export getrennt einstellen.','Einen Vorschlag annehmen und zwei Fassungen zusammenführen.','Einen Meilenstein benennen und eine ältere Fassung wiederherstellen.','Export prüfen, extern bearbeiten und Unterschiede übernehmen.','Messung ändern, verdichten oder mit einem Entwurf fortsetzen.','Pausieren, fortsetzen, abschließen, archivieren und wiederherstellen.']
+let seq=0, docs=[],project=0,branch=0,id=0,tab=0,chat=false,left=innerWidth>850,right=innerWidth>1120,wide=false,pane=0,filter=0,q='',way=-1,agent=0,sessions=[],si=0,draft='',used=86,meter=0,limits=[70,85,95],log=[],folderDraft='',terminal='',back=[],forward=[],compare=0,sourceId,sourceVer,fromChat='',template=0
+function make(name,p,state,target,ref,type=0){
+ const d={id:seq++,name,p,state,ref,type,rev:0,hist:[],pending:[],order:[[0,5,2,1,3,4,6,7,8,9,10],[0,6,9,1,5,2,3,4,7,8,10],[0,3,2,7,1,4,5,6,8,9,10],[0,1,8,7,2,3,4,5,6,9,10],[0,9,6,5,4,1,2,3,7,8,10],[0,1,2,3,4,5,6,7,8,9,10]][type],sections:labels.map((n,i)=>({n,v:i?'':target,r:[4,8,9].includes(i)?3:2,ask:![4,8,9].includes(i),out:[0,1,2].includes(i),base:[0,2,4,5].includes(i),hide:type===5&&i>0})),files:{},grants:[],mcp:false,queue:0}
+ docs.push(d);save(d,'Angelegt','Luis');return d
+}
+function save(d,msg,author='Luis'){d.rev++;d.hist.unshift({rev:d.rev,body:d.sections.map(s=>s.v),msg,author,time:'Gerade eben',mark:''});d.changed='jetzt'}
+const find=n=>docs.find(d=>d.id==n),cur=()=>find(id),ss=()=>sessions[si],can=d=>d&&d.state<2
+function seed(){
+ const d=make('Git-Integration',0,0,'Git-Aktionen im gemeinsamen rechten Seitenbereich bündeln. Der Wechsel zwischen Branches soll laufende Sessions erhalten.','#84 · Git-Leiste')
+ const a=['','Bestätigung vor jedem Push.','Ein gemeinsames Sidepanel für Git, Terminal und Studio.','Git-Operationen laufen über den bestehenden CLI-Adapter.','Statusanzeige im Sidepanel\nBranch-Auswahl mit Suche\nLaufende Sessions beim Wechsel erhalten','P0 Konflikt bei parallelem Push prüfen\nP1 Regressionstest für Worktrees ergänzen\nP2 Tastaturkürzel dokumentieren','Windows-Lauf steht noch aus.','Separate Git-Seitenleiste','src/renderer/src/components/frame/RightSidebarContent.vue','28 Tests bestanden · macOS','Review der verbleibenden Änderungen vorbereiten.']
+ a.forEach((v,i)=>{if(i)d.sections[i].v=v})
+ save(d,'Architektur festgelegt');d.hist[0].mark='Erster Entwurf'
+ d.sections[1].v='Remote und Zielbranch vor dem Push anzeigen.';save(d,'Anforderungen präzisiert','Claude Code')
+ d.sections[9].v='32 Tests bestanden · macOS und Linux';save(d,'Regressionstests bestanden','Minimap')
+ d.hist.forEach((h,i)=>h.time=['vor 3 Min.','vor 18 Min.','gestern','12. Dez.'][i]);d.changed='3 Min.'
+ d.pending=[{i:3,v:'Jeder Schreibvorgang prüft vor dem Start die ausgewählte Arbeitskopie.',author:'Claude Code'},{i:1,v:'Vor dem Push alle ausgehenden Commits und das Ziel zeigen.',author:'Codex',old:'Bestätigung vor jedem Push.'}]
+ d.sections.push({n:'Persönliche Notizen',v:'Interne Rücksprache mit dem Team am Freitag.',r:0,ask:true});d.order.push(11)
+ let a2=make('App-Architektur',0,0,'Gemeinsame Grenzen für Renderer, Fachlogik und Hauptprozess festhalten.','Feature · App-Rahmen',2)
+ a2.sections[3].v='Fachlogik bleibt unabhängig von Electron.';save(a2,'Schichten dokumentiert');a2.hist[1].mark='Grundlage';a2.changed='26 Min.'
+ make('Kontextanzeige',0,1,'Modellgrenzen und Verbrauch transparent machen.','#37 · Native Sessions').changed='2 Std.'
+ make('Release 2.12',0,2,'Alle unterstützten Plattformen prüfen.','Release · 2.12',4).changed='gestern'
+ make('Terminal-Fokus',0,3,'Fokus nach dem Fensterwechsel erhalten.','#61 · Terminal',1).changed='9. Dez.'
+ make('API-Vertrag',1,0,'Öffentliche Schnittstellen gemeinsam versionieren.','Atlas · API',2)
+ make('Designsystem',1,2,'Farben und Abstände vereinheitlichen.','Atlas · UI')
+ sessions.push({id:0,agent:0,ver:4,p:0,branch:0,src:[],msgs:[],draft:'',grant:true,used:86,log:[],meter:0})
+}
+seed()
+const status=d=>`<span class="dim">${states[d.state]}</span>`
+
+// Eine gemeinsame Navigation, zwei unabhängige Auswahlen. Keine Git-Aktion im Prototyp.
+let tree=null,showTrees=true
+const mainIndex=p=>branches[p].indexOf('main')
+const treeLinks=new Map([[0,[0]],[1,[1,0]],[2,[2]],[5,[1]]])
+const linksOf=d=>treeLinks.get(d.id)||[]
+const linked=i=>docs.filter(d=>d.p===project&&linksOf(d).includes(i))
+const running=i=>sessions.map((s,index)=>({...s,index})).filter(s=>s.p===project&&s.branch===i)
+const wtName=i=>i===mainIndex(project)?'Hauptordner':branches[project][i]
+const prepared=new Set()
+const wtState=i=>prepared.has(project+'-'+i)?'Sauber':project===0&&i===0?'2 Commits voraus':project===0&&i===2?'Nicht vorbereitet':'Sauber'
+function treeList(){
+ const matches=branches[project].map((name,i)=>i).filter(i=>(wtName(i)+' '+branches[project][i]+' '+linked(i).map(d=>d.name).join(' ')).toLowerCase().includes(q.toLowerCase()))
+ matches.sort((a,b)=>Number(b===mainIndex(project))-Number(a===mainIndex(project)))
+ if(filter===4)return ''
+ return `<div class="treeGroup"><button class="full" data-a="toggleTrees" aria-expanded="${showTrees||!!q}">${icon(showTrees||q?'down':'right')}<b class="grow">Worktrees</b><span class="count">${branches[project].length-1}</span></button>`+
+ (showTrees||q?matches.map(i=>b(`<span class="grow"><b class="ell">${esc(wtName(i))}</b><small class="wtInfo">${i===branch?'Aktuell · ':''}${i===mainIndex(project)?'main':wtState(i)}${running(i).length?' · '+running(i).length+' '+(running(i).length===1?'Session':'Sessions'):''}</small></span>`,'tree:'+i,i===mainIndex(project)?'folder':'branch','full item '+(tree===i?'on':''))).join('')||'<p class="dim">Keine passenden Arbeitskopien.</p>':'')+'</div>'
+}
+function linkedTrees(d){
+ const assigned=linksOf(d)
+ return `<hr>${row('<b>Worktrees</b>',ib('Arbeitskopien zuordnen','treeLinks','link'))}`+
+ (assigned.length?assigned.map(i=>b(`<span class="grow ell">${esc(wtName(i))}<small>${i===branch?'Aktuell · ':''}${wtState(i)}</small></span>`,'tree:'+i,'branch','full item')).join(''):'<p class="dim">Keine Arbeitskopie verknüpft</p>')
+}
+function treeSide(){
+ const copies=running(tree)
+ return `<h2>Sessions</h2><p class="dim">${esc(branches[project][tree])}</p>`+(copies.map(s=>b(`<span class="grow ell">${agents[s.agent]}<small>${esc(find(s.id)?.name||'Ohne Arbeitsstand')}</small></span>`,'session:'+s.index,'chat','full item')).join('')||'<p>Keine verknüpften Sessions</p>')+
+ `<hr><b>Aktuelle Arbeitskopie</b><p class="mono">${esc(branches[project][branch])}</p>${tree!==branch?'<small>Die Vorschau ändert den Arbeitsordner nicht.</small>':''}`
+}
+function treeDetail(){
+ const items=linked(tree).filter(d=>d.state!==3),name=branches[project][tree],main=tree===mainIndex(project)
+ return `<div class="bar">${icon('branch')}<span class="grow ell">Arbeitsstände　/　Worktrees</span>${b('Projekt wechseln','project','folder','compact')}${ib('Zurück zum Arbeitsstand','editor','close')}</div>
+ <div class="scroll" id="center"><section>
+ <div class="row wrap"><h1 class="grow">${esc(wtName(tree))}</h1>${tree!==branch?b('Als Arbeitskopie wählen','useTree','swap','solid'):'<span class="pill">Aktuelle Arbeitskopie</span>'}</div>
+ <p class="meta">${icon('branch')}${esc(name)} · ${wtState(tree)}${main?'':' · Basis main'}</p>
+ <div class="block">${row('<h2>Verknüpfte Arbeitsstände</h2>',b('Zuordnen','treeAssign','link','solid'))}
+ ${items.map(d=>b(`<span class="grow">${esc(d.name)}<small>${states[d.state]} · V${d.rev} · ${esc(d.ref||types[d.type])}</small></span>${icon('right')}`,'open:'+d.id,'layers','full item')).join('')||'<p>Kein Arbeitsstand zugeordnet. Die Arbeitskopie bleibt unabhängig nutzbar.</p>'}
+ ${b('Neuer Arbeitsstand für diese Arbeitskopie','treeNew','plus','compact')}</div>
+ <div class="block"><h2>Arbeitskopie</h2><p class="mono">${esc(projects[project])}${main?'':'/.worktrees/'+esc(name.split('/').pop())}</p>
+ ${!right||pane!==0?row('Sessions',String(running(tree).length))+running(tree).map(s=>b(agents[s.agent]+' · '+esc(find(s.id)?.name||'Freier Chat'),'session:'+s.index,'chat','full')).join(''):''}
+ <div class="row wrap">${wtState(tree)==='Nicht vorbereitet'?b('Vorbereiten','treePrepare','play','solid'):b('Neue Session','treeStart','plus','primary')}${b('Git öffnen','treeGit','branch','solid',tree!==branch)}${b('Terminal öffnen','treeTerm','terminal','solid',tree!==branch)}${b('Weitere Aktionen','treeMenu','more','solid')}</div>
+ ${tree!==branch?'<p class="dim">Für Git und Terminal zuerst diese Arbeitskopie wählen.</p>':''}</div>
+ ${!main&&wtState(tree)==='2 Commits voraus'?'<div class="block"><h2>Commits gegenüber main</h2><p>Branch-Auswahl mit Suche</p><p>Statusanzeige ins gemeinsame Sidepanel verschoben</p><h3>Geänderte Dateien</h3><p class="mono">M　RightSidebarContent.vue</p></div>':''}
+ </section></div>`
+}
+function treeAction(a,n,d){
+ switch(a){
+ case 'toggleTrees':showTrees=!showTrees;break
+ case 'tree':
+  back.push({id,project,branch,si,chat,tab,tree});forward=[];tree=n;chat=false;showTrees=true;filter=0;q=''
+  if(innerWidth<=850)left=false
+  if(innerWidth<=1120)right=false
+  break
+ case 'treeLinks':return pop('Arbeitskopien zuordnen',`<h3>${esc(d.name)}</h3><p>Eine Verknüpfung ändert weder den aktuellen Ordner noch die Freigaben.</p>`+branches[project].map((v,i)=>check('wt'+i,(i===mainIndex(project)?'Hauptordner · ':'')+v,linksOf(d).includes(i))).join('')+foot('Zuordnung speichern','treeSave'))
+ case 'treeSave':treeLinks.set(id,branches[project].flatMap((_,i)=>yes('wt'+i)?[i]:[]));return end('Zuordnung gespeichert')
+ case 'treeAssign':return pop('Arbeitsstände zuordnen',`<p>${esc(wtName(tree))} · ${projects[project]}</p>`+docs.filter(x=>x.p===project&&x.state!==3).map(x=>check('stand'+x.id,x.name,linksOf(x).includes(tree))).join('')+'<small>Entfernen einer Verknüpfung lässt Arbeitsstand und Worktree bestehen.</small>'+foot('Speichern','treeStore'))
+ case 'treeStore':
+  for(const x of docs.filter(x=>x.p===project&&x.state!==3)){
+   const next=linksOf(x).filter(i=>i!==tree)
+   if(yes('stand'+x.id))next.push(tree)
+   treeLinks.set(x.id,next)
+  }
+  return end('Zuordnungen gespeichert')
+ case 'treeNew':action('new');$('#goal').closest('label').before(Object.assign(document.createElement('p'),{textContent:'Verknüpfen mit '+wtName(tree)}));modal.querySelector('[data-a=created]').dataset.a='treeCreate';return
+ case 'treeCreate':
+  if(!val('name'))return fail('Gib dem Arbeitsstand einen Namen.')
+  treeLinks.set(seq,[tree]);return action('created')
+ case 'useTree':
+  back.push({id,project,branch,si,chat,tab,tree});forward=[];branch=tree;return end('Aktuelle Arbeitskopie · '+branches[project][branch])
+ case 'treeGit':case 'treeTerm':pane=a==='treeGit'?1:2;right=true;break
+ case 'treePrepare':return pop('Worktree vorbereiten','<p>Simulation für '+esc(wtName(tree))+'. In dieser Vorschau laufen keine Befehle.</p>'+foot('Vorbereitung simulieren','treePrepared'))
+ case 'treePrepared':prepared.add(project+'-'+tree);return end('Vorbereitung simuliert')
+ case 'treeStart':{
+  if(preferredSessionKind==='native')return startNative(null,tree)
+  const active=linked(tree).filter(x=>!x.state)
+  return pop('Session in '+esc(wtName(tree)),'<p>Aktiven Arbeitsstand für die Vorschau auswählen. Das Schreibziel wird erst im nächsten Schritt bestätigt.</p>'+active.map(x=>b(esc(x.name),'treeBegin:'+x.id,'layers','full')).join('')+b('Ohne Arbeitsstand','treeBegin:-1','chat','full'))
+ }
+ case 'treeBegin':return start(n===-1,n,false,tree)
+ case 'treeMenu':return pop('Worktree-Aktionen',`<h3>${esc(wtName(tree))}</h3><p>Vorschau · Ordner öffnen, Terminal öffnen und Pfad kopieren.</p>`+(tree===mainIndex(project)?'<p>Der Hauptordner bleibt bestehen.</p>':wtState(tree)==='Nicht vorbereitet'?'<p>Vorbereiten · Worktree entfernen</p>':`<p>Zusammenführen · Worktree entfernen${running(tree).length?' gesperrt (Session)':''}</p>`)+'<small>Vor einer Änderung prüft Minimap den Zustand, laufende Sessions, Terminals und Sperren. Kein Arbeitsstand wird mit dem Worktree gelöscht.</small>'+b('Schließen','close','','full'))
+ }
+ end('',true)
+}
+
+const titles=['Workspace','Sessions','Arbeitsstände','Feature Backlog','Inbox','Workflows','Dateien','Studio']
+const icons=['split','cards','layers','board','inbox','workflow','folder','studio']
+function list(){return documentList()+treeList()}
+function documentList(){
+ const arr=docs.filter(d=>d.p===project&&(filter?d.state===filter-1:d.state!==3)&&(d.name+' '+d.ref).toLowerCase().includes(q.toLowerCase()))
+ return arr.map(d=>b(`${icon(['layers','pause','check','archive'][d.state])}<span class="grow"><b class="ell">${esc(d.name)}</b><small class="ell">${esc(d.ref||types[d.type])}</small><small>${states[d.state]} · ${d.changed}</small></span>${d.pending.length?`<span class="count">${d.pending.length}</span>`:''}`,'open:'+d.id,'','full item '+(id===d.id&&!chat&&tree===null?'on':''))).join('')||'<p class="pad dim">Keine passenden Arbeitsstände.</p>'
+}
+function side(){
+return chat?`<div class="bar"><b class="grow">Sessions</b>${ib('Neue Session','start','plus')}</div><div class="list">${sessions.map((s,i)=>b(`<span class="grow ell">${esc(find(s.id)?.name||'Freier Chat')}<small>${agents[s.agent]} · ${projects[s.p]}</small></span>`,'session:'+i,'chat','full item '+(si===i?'on':''))).join('')}${b('Arbeitsstände','editor','layers','full')}</div>`:
+`<div class="bar"><b class="grow">Arbeitsstände</b>${ib('Arbeitsstand anlegen','new','plus')}</div><div class="list"><div class="row"><input id="query" aria-label="Arbeitsstände und Worktrees durchsuchen" placeholder="Stand oder Worktree …" value="${esc(q)}">${ib('Nach Zustand filtern','filter','filter')}</div>${filter?b(states[filter-1]+' ×','all','','compact on'):''}</div><div class="list scroll" id="list">${list()}</div><div class="list">${b('Archiv','archive','archive','full '+(filter===4?'on':''))}${b('Neuer Arbeitsstand','new','plus','full solid')}</div>`
+}
+
+
+function display(d,i){
+ const s=d.sections[i]
+ if(!s.v)return `<small>Noch kein Eintrag</small>`
+ if(i===5||i===4)return s.v.split('\n').map((v,j)=>`<label class="row"><input type="checkbox" data-task="${i}:${j}" ${i===4?'checked':''} ${!can(d)?'disabled':''}>${/^P\d /.test(v)?`<span class="mono dim">${v.slice(0,2)}</span>`:''}<span class="copy">${esc(v.replace(/^P\d /,''))}</span></label>`).join('')
+ return `<p class="copy">${esc(s.v)}</p>`
+}
+
+let preferredSessionKind='native',defaultAgent=0,sideIndex=null,previousPane=0,previousRight=false
+sessions[0].msgs.push({text:'Wie behalten wir die laufenden Sessions beim Branchwechsel?',info:'Die Sessions bleiben an ihre Arbeitskopie gebunden. Vor dem Wechsel prüfen wir offene Änderungen.'})
+sessions.push({...copy(sessions[0]),agent:1,branch:1,msgs:[{text:'Welche Regressionstests fehlen für die Git-Leiste?',info:'Prüfe den Wechsel zwischen zwei Worktrees bei geöffnetem Studio-Entwurf.'}],used:32,ver:3})
+
+// Der Demo-Bestand speichert je Projekt nur die Auswahl. Der Entwurf gehört zur Session.
+const panelByProject=new Map()
+function switchProject(next){
+ if(project===next)return
+ panelByProject.set(project,{right,pane,sideIndex,previousPane,previousRight,folderDraft,terminal,si})
+ project=next
+ const old=panelByProject.get(project)
+ pane=old?.pane??0
+ sideIndex=old?.sideIndex??null
+ previousPane=old?.previousPane??0
+ previousRight=old?.previousRight??false
+ right=innerWidth>1120&&(old?.right??true)
+ folderDraft=old?.folderDraft??''
+ terminal=old?.terminal??''
+ si=old?.si??sessions.findIndex(s=>s.p===project)
+}
+function projectSession(){
+ return sessions[si]?.p===project?si:sessions.findIndex(s=>s.p===project)
+}
+function noChat(){
+ return pop('Noch keine Session',`<p>Für ${projects[project]} ist noch kein Chat geöffnet.</p>${b('Neue Session','start','plus','solid')}`)
+}
+function sessionDestination(s){
+ const different=s.branch!==branch||s.p!==project
+ return `<div class="sessionTarget${different?' differs':''}">${icon('branch')}<span>Session in <b>${esc(branches[s.p][s.branch])}</b>${different?` · Aktuelle Arbeitskopie: ${esc(branches[project][branch])}`:''}</span></div>`
+}
+function panelToggle(){
+ const hasDraft=reviewChatTicket?reviewChatTicket.message?.trim():pane===4?sessions[sideIndex]?.draft.trim():pane===3?folderDraft.trim():pane===2?terminal.trim():''
+ if(right||!hasDraft)return ib('Rechter Seitenbereich','right','panel')
+ return `<button aria-label="Rechter Seitenbereich · Entwurf vorhanden" title="Entwurf wieder öffnen" data-a="right" class="draftToggle">${icon('panel')}<span>Entwurf</span></button>`
+}
+function recordUse(s){
+ if(s.id!=null&&s.pending)(s.usedVersions??={})[s.id]=s.ver
+}
+function relationText(s,d){
+ const source=s.src.find(x=>x.id===d.id)
+ const used=s.usedVersions?.[d.id]
+ if(s.id===d.id){
+  if(s.revoked)return 'Zugriff widerrufen'
+  if(s.pending)return sideStale(s,d)?'Kontext erneut prüfen':`Kontext angehängt · V${s.ver}`
+  if(used)return `Verwendet · V${used}`
+  return 'Ohne Kontext'
+ }
+ if(source)return source.revoked?'Zugriff widerrufen':source.loaded?`Wissensquelle · V${source.loaded}`:'Wissensquelle · Noch nicht verwendet'
+ if(used)return `Früherer Arbeitsstand · V${used} verwendet`
+ if(s.sourceHistory?.[d.id])return `Frühere Wissensquelle · V${s.sourceHistory[d.id]} verwendet`
+ return s.originId===d.id?'Hier gestartet · Ohne Kontext':'Früher zugeordnet · Ohne Kontext'
+}
+
+for(const s of sessions){s.originId=s.id; s.usedVersions={[s.id]:s.ver}}
+function rememberStand(s){
+ if(s.id!=null)s.prior=[...new Set([...(s.prior||[]),s.id])]
+}
+function related(d){
+ return sessions.map((s,i)=>({s,i})).filter(({s})=>s.id===d.id||s.prior?.includes(d.id)||s.sourceHistory?.[d.id]||s.src.some(x=>x.id===d.id)).reverse()
+}
+function heading(s){
+ const first=s.msgs[0]?.text||s.draft.trim()
+ return first?first.split('\n')[0]:'Neuer Chat'
+}
+function sessionTab(d){
+ const items=related(d)
+ return `<div class="block">${row('<h2>Sessions zu diesem Arbeitsstand</h2>',ib('Standard für neue Sessions','preferences','settings'))}<p class="dim">Öffne einen Chat rechts oder wechsle zur Hauptansicht.</p></div>`+
+ (items.map(({s,i})=>{
+  const role=relationText(s,d)
+  const label=s.draft||!s.msgs.length?'Entwurf':`${s.msgs.length} ${s.msgs.length===1?'Auftrag':'Aufträge'}`
+  return `<div class="row sessionRow">${b(`<span class="grow"><b class="ell">${esc(heading(s))}</b><small>${agents[s.agent]} · ${esc(branches[s.p][s.branch])}</small><small>${label} · ${role}</small></span>`,'sideOpen:'+i,'chat','full item '+(pane===4&&right&&sideIndex===i?'on':''))}${ib('In Hauptansicht öffnen · Session '+(i+1),'session:'+i,'expand')}</div>`
+ }).join('')||'<p>Noch keine Sessions zu diesem Arbeitsstand.</p>')
+}
+function showSide(i){
+ if(!sessions[i]||sessions[i].p!==project)return
+ if(pane!==4||!right){previousPane=pane===4?0:pane;previousRight=right}
+ sideIndex=i;pane=4;right=true
+ if(!chat)si=i
+ if(innerWidth<=850)left=false
+ end()
+ $('#sideDraft')?.focus({preventScroll:true})
+ if($('#sideHistory'))$('#sideHistory').scrollTop=1e6
+}
+function startNative(d,folder){
+ const options=tree!==null&&!chat?linked(folder).filter(t=>t.state===0):[]
+ const target=tree!==null&&!chat?(options.length===1?options[0]:null):d&&!d.state?d:null
+ const payload=target?preview(target):''
+ const s={originId:target?.id??null,id:target?.id??null,agent:defaultAgent,p:project,branch:folder,ver:target?.rev??null,src:[],msgs:[],draft:'',grant:false,used:0,log:[],meter:0,pending:!!payload,proof:payload,choices:options.length>1?options.map(t=>t.id):[],nativeDraft:true}
+ sessions.push(s);showSide(sessions.length-1)
+}
+function sideStale(s,d){
+ return !d||d.state!==0||d.rev!==s.ver||preview(d)!==s.proof||!s.proof
+}
+function blockedSide(s){
+ return !!(s.choices?.length||s.revoked||s.id!=null&&(!find(s.id)||s.pending&&sideStale(s,find(s.id))||s.nativeDraft&&!s.pending&&!s.grant))
+}
+
+function attachment(s){
+ const d=find(s.id)
+ if(s.choices?.length){
+  const options=s.choices.filter(i=>find(i)?.state===0)
+  return `<h3>Arbeitsstand auswählen</h3><p class="dim">Mehrere Vorhaben sind verknüpft.</p>${options.map(i=>b(esc(find(i).name),'sideAttach:'+i,'layers','full')).join('')}${b('Ohne Kontext','sideDetach','','solid')}`
+ }
+ if(s.id==null)return '<p class="dim">Kein Arbeitsstand angehängt</p>'
+ if(blockedSide(s)){
+  const issue=!d?'Quelle gelöscht':s.revoked?'Freigabe widerrufen':d.state?'Arbeitsstand nicht aktiv':'Kontext hat sich geändert oder ist leer.'
+  return `<div class="notice">${issue}<div class="row wrap">${d&&!d.state&&!s.revoked&&preview(d)?b('Neu prüfen','sideReview','reload','solid'):''}${b('Ohne Kontext','sideDetach','','solid')}</div></div>`
+ }
+ if(!s.pending)return `<p class="dim">${esc(d.name)} · V${s.ver} · ${s.grant?'Grundkontext verwendet':'Zugriff widerrufen'}</p>`
+ return `<div class="attachment">${row(`<span class="row">${icon('layers')}<b>${esc(d.name)} · V${s.ver}</b></span>`,ib('Kontext entfernen','sideDetach','close'))}<small>Angehängt · Noch nicht gesendet</small><details id="sidePreview"><summary>Grundkontext ansehen</summary><div class="copy">${esc(s.proof)}</div></details></div>`
+}
+function sideConversation(s){
+ return `<div class="sideChat">
+ <div class="pad sideTop">${row(`<strong>${agents[s.agent]}</strong>`,ib('In Hauptansicht öffnen','session:'+sideIndex,'expand'))}<div class="meta">${projects[s.p]} · ${esc(branches[s.p][s.branch])}</div></div>
+ <div class="scroll pad" id="sideHistory">
+ ${!s.msgs.length?`<h2>Teile deine Gedanken</h2><p class="dim">Was möchtest du klären oder als Nächstes ausprobieren?</p>`:''}
+ ${attachment(s)}
+ ${s.msgs.map(m=>`<div class="bubble copy">${esc(m.text)}</div><b>${agents[s.agent]}</b><p>${esc(m.info)}</p>`).join('')}
+ </div>
+ <div class="composer">${sessionDestination(s)}<textarea id="sideDraft" aria-label="Deine Gedanken" rows="4" placeholder="Schreib deine Gedanken auf …">${esc(s.draft)}</textarea>
+ <div class="row wrap">${ib('Standard für neue Sessions','preferences','settings')}<span class="grow"></span>${b(s.pending?'Mit Kontext senden':'Senden','sideSend','push','primary',!s.draft.trim()||blockedSide(s))}</div></div></div>`
+}
+function sideAction(a,n){
+ const s=sessions[sideIndex]
+ if(a==='sideOpen')return sessions[n].p===project?showSide(n):action('session:'+n)
+ if(a==='sideDetach'){
+  rememberStand(s);s.id=null;s.ver=null;s.pending=false;s.proof='';s.revoked=false;s.grant=false;s.choices=[]
+ }else if(a==='sideAttach'){
+  const d=find(n)
+  if(!d||d.state)return
+  s.originId??=n;s.id=n;s.pending=true;s.ver=d.rev;s.proof=preview(d);s.choices=[];s.grant=false
+ }else if(a==='sideReview'){
+  const d=find(s.id)
+  if(!d||s.revoked||d.state||!preview(d))return
+  s.pending=true;s.ver=d.rev;s.proof=preview(d);render()
+  $('#sidePreview').open=true;$('#sidePreview').scrollIntoView({block:'nearest'});return
+ }else if(a==='sideSend'){
+  if(!s.draft.trim()||blockedSide(s))return
+  const info=s.pending?'Grundkontext V'+s.ver+' erhalten · Auftrag simuliert.':'Auftrag im Demo-Chat erhalten.'
+  recordUse(s);if(s.pending)s.grant=true
+  s.msgs.push({text:s.draft,info});s.pending=false;s.proof='';s.draft='';s.used=Math.min(100,s.used+3)
+ }
+ showSide(sideIndex)
+}
+
+
+// Beispielwerte für die vorhandene Prüfliste. Arbeitsstände halten ausschließlich Verweise.
+const reviewExamples=[
+ ['git-integration/84-leiste','84','Git-Integration','Git-Leiste im gemeinsamen Sidepanel','feature/git-panel','a24df17','Beim Wechsel bleibt der Entwurf erhalten.','Git und Studio teilen sich den rechten Bereich.'],
+ ['git-integration/85-status','85','Git-Integration','Status nach dem Branchwechsel','feature/git-panel','b387210','Die Anzeige nennt den aktuellen Branch.','Laufende Sessions bleiben ihrer Arbeitskopie zugeordnet.'],
+ ['app-rahmen/84-fokus','84','App-Rahmen','Tastaturfokus im Seitenbereich','main','f82a013','Der Fokus folgt dem gewählten Bereich.','Escape führt zum letzten Auslöser zurück.']
+].map(([key,num,feature,title,folder,hash,...criteria],index)=>({
+ path:'.scratch/'+key.replace('/','/issues/')+'.md',num,feature,title,folder,hash,criteria,index,point:0,marks:[],notes:[],draft:{},status:'Ungeprüft',closed:false
+}))
+const reviewRefs=new Map([[0,[0,1]],[1,[0,2]]].map(([key,ids])=>[key,ids.map(i=>reviewExamples[i].path)]))
+const ticketsFor=d=>!d||d.p!==0?[]:reviewExamples.filter(t=>reviewRefs.get(d.id)?.includes(t.path))
+const waitingFor=d=>ticketsFor(d).filter(t=>!t.closed)
+let reviewPage=null,series=[],reviewReturn=null,inSeries=false
+const reviewLabel=t=>t.feature+' · #'+t.num
+function reviewRow(t){
+ return b(`<span class="grow"><small>${reviewLabel(t)} · ${t.folder}</small><b>${t.title}</b><small>${t.status} · ${t.marks.filter(x=>x==='Erfüllt').length} von ${t.criteria.length} manuell bestätigt${t.notes.length?' · '+t.notes.length+' Prüfnotiz(en)':''}</small></span>${icon('right')}`,'rvOpen:'+t.index,'ticket','full item reviewRow')
+}
+function reviewOverview(d){
+ const all=ticketsFor(d),pending=waitingFor(d),done=all.filter(t=>t.closed)
+ return `<div class="block">${row('<h2>Zu prüfen</h2>',pending.length?b(series.length?'Prüfung fortsetzen':'Prüfung starten','rvSeries','play','solid'):'')}
+ <p class="dim">Tickets dieses Arbeitsstands aus der Prüfliste im Feature Backlog.</p>
+ ${d.p===0?b('Tickets zuordnen','rvLink','link','compact'):''}</div>
+ ${pending.map(reviewRow).join('')||'<p>Nichts zu prüfen</p>'}
+ ${done.length?'<h3 class="group">Entschieden</h3>'+done.map(reviewRow).join(''):''}
+ <div class="actions">${b('Zur Prüfliste im Backlog','rvBoard','board','compact')}</div>`
+}
+function reviewSidebar(){
+ const t=reviewPage
+ return `<div class="bar"><b class="grow">Abnahme</b>${ib('Zurück zum Ursprung','rvBack','back')}</div><div class="list scroll">
+ ${reviewExamples.filter(x=>!x.closed||x===t).map(x=>b(`<span class="grow"><b>${x.title}</b><small>${reviewLabel(x)}</small><small>${x.status}</small></span>`,'rvOpen:'+x.index,'ticket','full item '+(t===x?'on':''))).join('')}</div>`
+}
+function reviewScreen(){
+ const t=reviewPage,origin=reviewReturn,home=origin?.board?'Feature Backlog':find(origin?.id)?.name||'Arbeitsstände'
+ if(t==='board'){
+ return `<div class="bar">${icon('board')} Feature Backlog</div><div class="scroll" id="center"><section><h1>Zu prüfen</h1><p class="dim">Alle Features im Ordner Minimap</p>${reviewExamples.filter(x=>!x.closed).map(reviewRow).join('')||'<p>Nichts zu prüfen</p>'}${b('Zum Arbeitsstand','rvBack','back','solid')}</section></div>`
+ }
+ const i=t.point,final=i===t.criteria.length,paused=t.status==='Prüfung pausiert'
+ const current=inSeries&&series[0]===t.index
+ const choice=final?`<h2>Entscheidung zum Ticket</h2><p>${t.marks.filter(x=>x==='Erfüllt').length} von ${t.criteria.length} manuell bestätigt</p>`:
+ `<small>Punkt ${i+1} von ${t.criteria.length} · ${t.marks[i]||'Nicht gesichtet'}</small><h2>${t.criteria[i]}</h2><p class="dim">Prüfstand ${t.hash} · ${t.folder}</p>
+ <label>Prüfnotiz zu Punkt ${i+1}${txt('rvNote',t.draft[i]||'',3)}</label>
+ <div class="row wrap">${b('Beanstanden','rvObject','warning','solid')}${b('Später prüfen','rvLater','','solid')}${b('Erfüllt','rvConfirm','check','solid')}</div>`
+ return `<div class="bar">${b(esc(home),'rvBack','back','compact')}<span class="grow ell dim">/ Abnahme</span>${current?`<small>Serie · ${series.length} offen</small>`:''}</div>
+ <div class="scroll" id="center"><section><div class="meta">${reviewLabel(t)} · ${t.folder} · ${t.hash}</div>
+ <h1>${t.title}</h1><div class="row wrap"><span class="grow">${t.status}</span>${b('Prüfchat','rvChat','chat','solid')}</div>
+ ${t.closed?`<p>Dieses Ticket ist nicht mehr in „Zu prüfen“.</p>${t.reason?`<p class="copy">${esc(t.reason)}</p>`:''}${b('Zurück','rvBack','back','solid')}`:
+ `<div class="row wrap">${b(t.guided?'Detailansicht':paused?'Fortsetzen':'Geführt prüfen','rvGuide','play','solid')}${t.guided?b('Pausieren','rvPause','pause'):''}</div>
+ ${t.guided?`<div class="block">${choice}<div class="actions">${b('Zurück','rvPrev','back','',!i)}${b(final?'Entscheidung':i===t.criteria.length-1?'Zur Entscheidung':'Nächster Punkt','rvNext','forward','',final)}</div></div>`:
+ `<div class="block"><h2>Abnahme</h2>${t.criteria.map((c,k)=>b(`<span class="grow">${c}</span><small>${t.marks[k]||'Offen'}</small>`,'rvPoint:'+k,'','full')).join('')}</div>`}
+ ${!t.guided||final?`<div class="actions">${b('Zurückgeben …','rvReturn','undo','solid')}${b('Abnehmen','rvAccept','check','solid')}</div>`:''}`}
+ <div class="block"><h2>Prüfnotizen</h2>${t.notes.map(x=>`<p class="copy">${esc(x.text)}</p><small>Punkt ${x.i+1} · ${x.hash}</small>`).join('')||'<p class="dim">Noch keine Prüfnotizen.</p>'}</div>
+ <small>Demo des Übergangs zur Ticketprüfung · Kein echtes Ticket wird geändert.</small></section></div>`
+}
+
+let reviewChatTicket=null,priorReviewPane=null
+function closeReviewChat(){
+ if(!priorReviewPane)return
+ const prev=priorReviewPane
+ reviewChatTicket=null;priorReviewPane=null
+ right=prev.right&&innerWidth>1120;pane=prev.pane;sideIndex=prev.sideIndex
+}
+function showReviewChat(t){
+ if(!reviewChatTicket)priorReviewPane={right,pane,sideIndex,focus:document.activeElement.dataset.a}
+ reviewChatTicket=t;right=true
+ if(innerWidth<=850)left=false
+ render()
+ $('#reviewMessage').focus()
+}
+function reviewChatPane(t){
+ return `<aside class="end hasChat"><div class="bar">${icon('chat')}<b class="grow">Prüfchat</b>${ib('Prüfchat schließen','rvChatClose','close')}</div>
+ <div class="sideChat"><div class="pad sideTop"><b>${reviewLabel(t)}</b><p>${t.title}</p><small>Prüfstand ${t.hash} · ${t.folder}</small></div>
+ <div class="scroll pad">${!t.notes.length?'<p>Eine Nachricht an die Umsetzung vorbereiten.</p>':''}
+ ${t.notes.map(x=>`<div class="block"><small>Prüfnotiz · Punkt ${x.i+1} · ${x.hash}</small><p class="copy">${esc(x.text)}</p>${b('Zur Prüfnotiz','rvOrigin:'+x.i,'back','compact')}</div>`).join('')}
+ ${(t.messages||[]).map(msg=>`<div class="bubble copy">${esc(msg)}</div>`).join('')}</div>
+ <div class="composer"><small>Empfänger · Umsetzung dieses Tickets</small><textarea id="reviewMessage" rows="3" aria-label="Nachricht im Prüfchat" placeholder="Rückfrage zum Ticket …">${esc(t.message)}</textarea>
+ <div class="actions">${b('Senden','rvSend','push','primary',!t.message?.trim())}</div></div></div></aside>`
+}
+function restoreReviewChat(){
+ const focus=priorReviewPane?.focus
+ closeReviewChat();render()
+ if(focus)$('[data-a="'+focus+'"]')?.focus()
+}
+
+function openReview(t,fromBoard=false){
+ closeReviewChat();if(!reviewReturn)reviewReturn={id,tab,tree,chat,project,branch,si,left,right,pane,sideIndex,scroll:$('#center')?.scrollTop||0,board:fromBoard,focus:document.activeElement.dataset.a}
+ reviewPage=t;left=innerWidth>850;if(innerWidth<=1120)right=false
+ end('',true)
+ if(t!=='board'&&t.scroll)$('#center').scrollTop=t.scroll
+}
+function exitReview(){
+ inSeries=false
+ const origin=reviewReturn
+ if(!origin)return
+ if(reviewPage!=='board'&&reviewPage)reviewPage.scroll=$('#center')?.scrollTop||0
+ closeReviewChat();reviewPage=null;reviewReturn=null
+ ;({id,tab,tree,chat,project,branch,si,left,right,pane,sideIndex}=origin)
+ if(innerWidth<=1120)right=false
+ if(innerWidth<=850)left=false
+ end('',true)
+ if($('#center'))$('#center').scrollTop=origin.scroll
+ const focus=origin.focus&&$('[data-a="'+origin.focus+'"]')||$('.tabs .active')
+ if(focus){focus.focus({preventScroll:true});focus.scrollIntoView({block:'nearest',inline:'nearest'})}
+}
+function reviewAction(a,n){
+ const t=reviewPage,d=cur()
+ if(a==='rvLink'){
+  return pop('Prüftickets zuordnen',`<h3>${esc(d.name)}</h3><p>Die Auswahl ändert nur den Bezug zu diesem Arbeitsstand. Offene Prüfungen, Prüfnotizen und Ticketstatus bleiben erhalten.</p>`+reviewExamples.map(x=>check('refTicket'+x.index,reviewLabel(x)+' · '+x.title,ticketsFor(d).includes(x))+ `<div class="dim mono">${esc(x.path)}</div>`).join('')+foot('Zuordnung speichern','rvLinked'))
+ }
+ if(a==='rvLinked'){
+  reviewRefs.set(d.id,reviewExamples.filter(x=>yes('refTicket'+x.index)).map(x=>x.path))
+  return end('Zuordnung gespeichert')
+ }
+ if(a==='rvChat')return showReviewChat(t)
+ if(a==='rvChatClose')return restoreReviewChat()
+ if(a==='rvOrigin'){closeReviewChat();if(!t.closed)return reviewAction('rvPoint',n);return render()}
+ if(a==='rvSend'){
+  if(!t.message?.trim())return
+  ;(t.messages??=[]).push(t.message);t.message='';render();$('#reviewMessage').focus();return
+ }
+ if(a==='rvBoard'){
+  if(project!==0)return pop('Feature Backlog','<p>In Atlas gibt es keine Prüftickets.</p>'+b('Zurück','close'))
+  if(t)return exitReview()
+  return openReview('board',true)
+ }
+ if(a==='rvBack'){
+  inSeries=false
+  if(t!=='board'&&reviewReturn.board){t.scroll=$('#center').scrollTop;return openReview('board')}
+  return exitReview()
+ }
+ if(a==='rvOpen'){
+  inSeries=false
+  if(t&&t!=='board')t.scroll=$('#center').scrollTop
+  return openReview(reviewExamples[n])
+ }
+ if(a==='rvActive'){inSeries=true;modal.close();const next=reviewExamples[series[0]];next.guided=true;next.status='Prüfung begonnen';return openReview(next)}
+ if(a==='rvSeries'){
+  if(series.length){
+   const next=reviewExamples[series[0]]
+   if(!waitingFor(d).includes(next))return pop('Andere Prüfserie aktiv','<p>Die laufende Serie bleibt erhalten.</p>'+b('Zurück','close')+b('Laufende Serie öffnen','rvActive','','solid'))
+   inSeries=true;next.guided=true;next.status='Prüfung begonnen';return openReview(next)
+  }
+  return pop('Prüfserie zusammenstellen',`<p>${esc(d.name)} · Jedes Ticket einzeln entscheiden.</p>`+waitingFor(d).map(x=>check('rvTicket'+x.index,reviewLabel(x)+' · '+x.title,true)).join('')+foot('Serie starten','rvBegin'))
+ }
+ if(a==='rvBegin'){
+  series=waitingFor(d).filter(x=>yes('rvTicket'+x.index)).map(x=>x.index)
+  if(!series.length)return fail('Wähle mindestens ein Ticket.')
+  modal.close();return reviewAction('rvSeries')
+ }
+ if(!t||t==='board'||t.closed)return
+ const i=t.point
+ switch(a){
+ case 'rvPoint':t.point=n;t.guided=true;t.status='Prüfung begonnen';break
+ case 'rvGuide':t.guided=!t.guided;t.status='Prüfung begonnen';break
+ case 'rvPause':inSeries=false;t.guided=false;t.status='Prüfung pausiert';break
+ case 'rvNext':t.point++;break
+ case 'rvPrev':t.point--;break
+ case 'rvObject':
+  if(!t.draft[i]?.trim()){ $('#rvNote').focus();return say('Beschreibe zuerst deine Beanstandung.') }
+  t.notes.push({i,hash:t.hash,text:t.draft[i]});t.draft[i]='';t.marks[i]='Beanstandet';t.point++;break
+ case 'rvLater':case 'rvConfirm':
+  t.marks[i]=a==='rvLater'?'Zurückgestellt':'Erfüllt';t.point++;break
+ case 'rvReturn':case 'rvAccept':{
+  const accept=a==='rvAccept',open=t.criteria.filter((_,k)=>t.marks[k]!=='Erfüllt')
+  const notes=[...t.notes.map(x=>x.text),...Object.values(t.draft).filter(Boolean)]
+  return pop(accept?'Ticket abnehmen?':'Zur Nacharbeit zurückgeben',`<h3>${t.title}</h3><p>${open.length} offene Kriterien · ${t.notes.length} Prüfnotizen</p>${open.map(c=>`<p>${c}</p>`).join('')}`+(accept?'<p>Nur dieses Prüfticket wird in der Demo abgeschlossen. Der Arbeitsstand bleibt unverändert.</p>':`<label>Nacharbeitsauftrag${txt('rvReason',notes.join('\n'),4)}</label>`)+foot(accept?'Dieses Ticket abnehmen':'Zurückgeben',accept?'rvAccepted':'rvReturned'))
+ }
+ case 'rvAccepted':case 'rvReturned':
+  closeReviewChat()
+  if(a==='rvReturned'&&!val('rvReason'))return fail('Gib einen Nacharbeitsauftrag ein.')
+  if(a==='rvReturned')t.reason=val('rvReason')
+  t.status=a==='rvAccepted'?'Abgenommen':'Zurückgegeben';t.closed=true;t.guided=false;t.scroll=0
+  if(series.includes(t.index)){
+   const advance=inSeries&&series[0]===t.index
+   series=series.filter(x=>x!==t.index)
+   if(!advance){modal.close();return reviewAction('rvBack')}
+   if(series.length){
+    const next=reviewExamples[series[0]];next.guided=true;next.status='Prüfung begonnen';return openReview(next)
+   }
+  }
+  break
+ }
+ end('',true)
+}
+
+const tabs=['Inhalt','Änderungen','Versionen','Freigaben','Sessions','Reviews']
+function editor(d){
+if(!d)return `<section><h1>Arbeitsstände</h1><p>Lege einen neuen Arbeitsstand an oder öffne das Archiv.</p>${b('Anlegen','new','plus','primary')}${b('Archiv','archive','archive')}</section>`
+return `<div class="bar">${icon('layers')}<span class="grow ell dim">Arbeitsstände　/　${esc(d.name)}</span>${'<button class="compact" aria-label="Markdown" title="Markdown" data-a="md">'+icon('code')+'Markdown</button>'}${ib('Zustand und weitere Aktionen','life','more')}</div>
+<div class="scroll" id="center"><section>
+<div class="row wrap"><h1 class="grow">${esc(d.name)}<span class="version" aria-label="Version ${d.rev}">V${d.rev}</span></h1>${d.state?b('Zustand ändern','life','swap','solid'):b('Neue Session','start','plus',tab===0&&!(right&&pane===4)?'primary':'solid')+ib('Startoptionen für neue Session','advanced','down')}</div>
+<div class="gap"></div><div class="meta">${b(status(d),'life','down','compact')}${b(esc(d.ref||'Verknüpfen'),'link','ticket','compact')}${b('Aktuell · '+esc(branches[project][branch]),'tree:'+branch,'branch','compact')+b('Zuordnen','treeLinks','link','compact')}</div>
+<div class="tabs">${[0,4,5,1,2,3].map(i=>b(tabs[i]+(i===5?` <span class="count">${waitingFor(d).length}</span>`:'')+(i===4?` <span class="count">${related(d).length}</span>`:'')+(i===1&&d.pending.length?` <span class="count">${d.pending.length}</span>`:''),'tab:'+i,'',tab===i?'active':'')).join('')}</div>
+${d.state?`<div class="notice">${states[d.state]} · ${d.state===1?'Automatik pausiert. '+d.queue+' Ergebnis vorgemerkt.':'Nur lesbar.'} ${b(['','Fortsetzen','Wiederaufnehmen','Wiederherstellen'][d.state],'resume','','solid compact')}</div>`:''}
+${[content,changes,versions,rights,sessionTab,reviewOverview][tab](d)}</section></div>`
+}
+function content(d){
+return `<div class="row wrap" style="margin-top:12px">${b('Struktur','structure','list','compact',!can(d))}${b('Abschnitt','add','plus','compact',!can(d))}<span class="grow"></span>${b('Aktualisieren','update','reload','compact',!!d.state)}</div>`+d.order.filter(i=>!d.sections[i].hide).map(i=>{
+ const s=d.sections[i]
+ return `<div class="block"><div class="row">${icon(symbols[i]||'file')}<h2 class="grow sectionTitle">${esc(s.n)}</h2>${!s.r?'<small>Privat</small>':''}${i===5?b('Aufgabe','task','plus','compact',!can(d)):''}${can(d)?ib('Bearbeiten · '+esc(s.n),'edit:'+i,'rename'):''}</div>${display(d,i)}</div>`
+}).join('')
+}
+function changes(d){
+const undo=d.dismissed?row('<span role="status">Bisherige Fassung behalten.</span>',b('Rückgängig','undoReject','undo','solid',!!d.state)):''
+return `<div class="block">${row('<h2>Offene Änderungen</h2>',b('Beispiel erzeugen','simulate','spark','compact',!!d.state))}<p class="dim">Entscheide je Eintrag. Alle anderen Abschnitte bleiben bearbeitbar.</p></div>${undo}`+d.pending.map((c,i)=>`<div class="block change">
+<div class="row wrap"><h3 class="grow">${esc(d.sections[c.i].n)}</h3><span class="meta">${icon(c.old?'warning':'inbox')} ${c.old?'Konflikt':'Vorschlag'} · ${c.author}</span></div>
+${c.old?`<p class="dim">Gemeinsame Basis · ${esc(c.old)}</p>`:''}
+<div class="pair"><div><small>Aktuelle Fassung</small><p class="copy">${esc(d.sections[c.i].v)||'Leer'}</p></div><div><small>${c.author}</small><p class="copy">${esc(c.v)}</p></div></div>
+<div class="actions">${b(c.old?'Meine behalten':'Ablehnen','reject:'+i,'','solid',!!d.state)}${b('Kombinieren','combine:'+i,'rename','solid',!!d.state)}${b(c.old?'Andere übernehmen':'Annehmen','accept:'+i,'check','solid',!!d.state)}</div></div>`).join('')+(!d.pending.length?'<p>Keine offenen Änderungen.</p>':'')
+}
+function versions(d){
+return `<div class="block">${row('<h2>Versionsverlauf</h2>',b('Meilenstein','mark:0','plus','solid'))}</div>`+d.hist.map((h,i)=>`<div class="block">${row(`<strong>V${h.rev}　${esc(h.msg)}</strong>${h.mark?`　<span class="pill blue">${esc(h.mark)}</span>`:''}<div class="meta">${h.author} · ${h.time}</div>`,ib('Meilenstein benennen','mark:'+i,'rename'))}${b('Vergleichen','compare:'+i,'split','compact',d.hist.length<2)}${b('Wiederherstellen','restore:'+i,'history','compact',!can(d)||!i)}</div>`).join('')
+}
+function rights(d){
+return `<div class="block">${row('<h2>Agentenzugriff</h2>',b('Freigaben verwalten','grants','lock','solid'))}<p>„Bearbeiten“ lässt die Bestätigungspflicht bestehen. Erst wenn du den Haken entfernst, darf der Agent direkt ändern.</p></div>`+
+d.sections.map((s,i)=>`<div class="block">${row(`<b>${esc(s.n)}</b>`,pick('r'+i,modes,s.r,'auto'))}<div class="row wrap">${check('ask'+i,'Bestätigung',s.r===2||s.r===3&&s.ask,s.r!==3)}${check('base'+i,'Grundkontext',s.base,!s.r)}${check('out'+i,'Markdown',s.out,!s.r)}</div></div>`).join('')
+}
+function mini(d){
+if(!d)return '<p>Kein Arbeitsstand ausgewählt.</p>'+b('Auswählen','start','plus','solid')
+const count=i=>d.sections[i].v.split('\n').filter(Boolean).length
+return `${chat?`<div class="meta">${status(d)} · V${d.rev} · ${projects[d.p]}</div><div class="gap"></div><h2>${esc(d.name)}</h2>
+<p class="dim">${esc(d.sections[0].v)}</p>`:`<h2>Überblick</h2><p class="dim">${d.state?'Automatische Aktualisierung ruht':'Demo · Änderungen bis zum Neuladen'}</p>`}
+${count(4)+count(5)?`${row('<b>Aufgaben</b>',`<small>${count(4)} von ${count(4)+count(5)} erledigt</small>`)}
+<div class="track"><div style="width:${100*count(4)/(count(4)+count(5))}%"></div></div>`:row('<small>Noch keine Aufgaben</small>',can(d)?b('Aufgabe anlegen','task','plus','compact'):'')}
+${d.pending.length?`<hr>${row('<b>Änderungen am Arbeitsstand</b>',b('Alle öffnen','review','right','compact'))}${d.pending.map((c,i)=>b(`<span class="grow ell">${esc(d.sections[c.i].n)}<small>${c.old?'Konflikt':'Vorschlag'} · ${c.author}</small></span>`,'inspect:'+i,c.old?'warning':'inbox','full item')).join('')}`:'<small>Keine offenen Änderungen</small>'}
+${chat?`<hr>${row('<b>Verknüpfungen</b>',ib('Verknüpfungen bearbeiten','link','rename'))}
+<p class="dim">${icon('ticket')}　${esc(d.ref||'Kein Ticket')}</p><p class="dim">${icon('branch')}　${esc(branches[project][branch])}</p>`:''}
+${!chat?`<hr>${b(`<span class="grow">Reviews · ${waitingFor(d).length} zu prüfen</span>${icon('right')}`,'tab:5','ticket','full')}`+linkedTrees(d):''}
+<hr>${row('<b>Letzte Änderungen</b>',ib('Verlauf','history','history'))}<div class="gap"></div>
+${d.hist.slice(0,4).map(h=>`<div class="timeline">${icon(h.author==='Minimap'?'check':'history')}<span>${esc(h.msg)}</span><div class="dim">${h.author} · ${h.time}</div></div>`).join('')}
+<hr>${b('Wissensquellen','sources','layers','full')}${b('Kontext anzeigen','context','list','full')}${b('Zustand ändern','life','swap','full')}`
+}
+function panel(d){
+const hasChat=pane===4&&sideIndex!==null&&sessions[sideIndex]?.p===project
+return `<aside class="end${hasChat?' hasChat':''}"><div class="bar">${icon('grip')}<div class="grow">${pick('pane',['Arbeitsstand','Git','Terminal','Studio','Session'],pane,'auto')}</div>${ib(hasChat?'Chat schließen':'Rechts schließen',hasChat?'sideClose':'right','close')}</div>${hasChat?sideConversation(sessions[sideIndex]):`<div class="pad">${[()=>tree!==null?treeSide():mini(d),()=>`<h2>Git</h2><p>${icon('branch')} ${branches[project][branch]}</p>${b('Worktree wechseln','project','swap','solid')}<hr><b>Änderungen</b><p class="mono">M　SidePanel.vue</p>${d?.files[branch]?'<p class="mono">M　Arbeitsstand.md</p>':''}${b('Markdown prüfen','md','code','full',!d)}`,()=>`<h2>Terminal · Demo</h2><pre>git status\\nOn branch ${branches[project][branch]}</pre><label>Eingabe ohne Ausführung${txt('terminal',terminal)}</label>`,()=>`<h2>Studio</h2><label>Feedbackentwurf${txt('studio',folderDraft)}</label>`,()=>`<p>Keine offene Session für ${projects[project]}</p>${b('Neue Session','start','plus','solid')}`][pane]()}</div>`}</aside>`
+}
+function accessible(root){
+ const names={agent:'Agent und Konto',pane:'Rechter Seitenbereich',scope:'Umfang der Wiederherstellung',meter:'Herkunft des Messwerts',older:'Erste Version',newer:'Zweite Version',draft:'Auftrag eingeben',name:'Name',body:'Inhalt',combo:'Gemeinsame Fassung',mark:'Meilenstein',wide:wide?'Ribbon einklappen':'Ribbon ausklappen',preferences:'Einstellungen',settings:'Kontexthinweise',left:'Linke Navigation',right:'Rechter Seitenbereich'}
+ for(const el of root.querySelectorAll('input,textarea,select,button')){
+  const k=el.dataset.a||el.id,block=el.closest('.block')
+  if(['preferences','settings','wide'].includes(k))el.title=names[k]
+  if(k==='left'||k==='right')el.setAttribute('aria-expanded',String(k==='left'?left:right))
+  if(el.closest('.tabs')||el.closest('nav')&&k.startsWith('area:'))el.setAttribute('aria-pressed',String(el.matches('.active,.on')))
+  if(el.labels?.length&&el.closest('label').firstChild.nodeType===3)el.removeAttribute('aria-label')
+  else if(names[k]&&!el.getAttribute('aria-label'))el.setAttribute('aria-label',names[k])
+  else if(names[k]&&el.tagName!=='BUTTON')el.setAttribute('aria-label',names[k])
+  const m=k.match(/^(r|ask|base|out)(\d+)$/)
+  if(m)el.setAttribute('aria-label',({r:'Agentenzugriff',ask:'Bestätigung',base:'Grundkontext',out:'Markdown'})[m[1]]+' · '+cur().sections[m[2]].n)
+  if(k.startsWith('source'))el.setAttribute('aria-label','Version · '+block?.querySelector('b')?.textContent)
+ }
+}
+function render(reset=false){
+ const active=document.activeElement, focusId=active.id, cmd=active.dataset?.a,task=active.dataset?.task
+ const caret=active.selectionStart,center=$('#center'),sideTop=$('aside.end')?.scrollTop||0
+ if(innerWidth<=850&&right)left=false
+ const pos=reset?0:$('#center')?.scrollTop||0,d=cur()
+ $('#app').innerHTML=`<header><img src="../../../../docs/brand/minimap-logo-klein.svg" width="23" alt="Minimap">${ib('Menü','tour','menu')}${ib('Linke Navigation','left','panel')}<span class="optional">${ib('Zurück','back','back')}${ib('Vorwärts','forward','forward')}</span>${b(projects[project]+' '+icon('down'),'project','folder','compact')}<span class="grow"></span>${'<button aria-label="Rundgang · 10 Wege" title="Rundgang · 10 Wege" data-a="tour" class="solid compact">'+icon('play')+'Rundgang · 10 Wege</button>'}${ib('Suchen','search','search')}${panelToggle()}</header>
+<main><nav class="${wide?'wide':''}">${titles.map((n,i)=>`<button title="${n}" aria-label="${n}" data-a="area:${i}" class="${(reviewPage?3:chat?1:2)===i?'on':''}">${icon(icons[i])}<span>${n}</span></button>`).join('')}<div class="grow"></div>${b('<span>Einstellungen</span>','preferences','settings')}${b('<span>Einklappen</span>','wide',wide?'left':'right')}</nav>
+${left?`<aside class="left">${reviewPage?reviewSidebar():side()}</aside>`:''}
+<article>${way!==-1&&!reviewPage?`<div class="bar guide">${b((way+1)+'/10','tour','','compact on')}<span class="grow" title="${hints[way]}">${hints[way]}</span>${ib('Nächster Weg','way:'+((way+1)%10),'forward')}${ib('Rundgang beenden','end','close')}</div>`:''}${reviewPage?reviewScreen():chat?conversation():tree!==null?treeDetail():editor(d)}</article>${right?(reviewChatTicket?reviewChatPane(reviewChatTicket):panel(d)):''}</main>
+<footer>${b(branches[project][branch],'git','branch')}${b('Git','git','code')}<span class="grow"></span><span class="optional">M15 · Clickdummy　·　Nur Beispieldaten</span>${b('Zurücksetzen','reset','reload')}</footer>`
+ accessible($('#app'))
+ if($('#center'))$('#center').scrollTop=pos
+ if($('aside.end'))$('aside.end').scrollTop=sideTop
+ if(!modal.open){
+  const next=focusId&&document.getElementById(focusId)||cmd&&document.querySelector('[data-a="'+cmd+'"]')||task&&document.querySelector('[data-task="'+task+'"]')
+  if(next&&!next.disabled){next.focus({preventScroll:true});if(caret!=null&&next.setSelectionRange)next.setSelectionRange(caret,caret)}
+  else if(cmd||task||focusId){const dest=$(chat?'#draft':'.tabs .active')||$('article button');dest?.focus({preventScroll:true})}
+ }
+}
+
+
+function preview(d,body=d.sections.map(s=>s.v),base=true){
+return d.sections.map((s,i)=>s.r&&(!base||s.base)&&body[i]?`${s.n}\n${body[i]}`:'').filter(Boolean).join('\n\n')
+}
+let chosen,changing=false,sessionChoice=null
+function start(free=false,target=id,same=false,folder=branch){
+ chosen=target;changing=same
+ const d=find(chosen)
+ agent=ss()?.agent??defaultAgent
+ pop(same?'Schreibziel wechseln':'Neue Session',`<label>Agent und Konto${same?agents[agent]:pick('agent',agents,agent)}</label><div class="meta">${projects[project]} · ${same?branches[project][branch]:'Neue Session'}</div>
+ ${same?'':`<label>Arbeitskopie${pick('sessionFolder',[...branches[project].map((v,i)=>v+(i===mainIndex(project)?' · Hauptordner':'')+(i===branch?' · Aktuell':'')),'Neuen Worktree anlegen …'],folder)}</label>
+ <div id="newBranch" hidden>${field('Neuer Branch · Simulation','branchName','feature/arbeit-'+sessions.length)}<small>Basis main · Kein Git-Befehl wird ausgeführt.</small></div>
+ <div id="attachBranch" ${!d||d.state||linksOf(d).includes(folder)?'hidden':''}>${check('alsoLink','Diese Arbeitskopie auch dauerhaft zuordnen')}</div>`}
+ ${d&&!free&&!d.state?`<div class="box">${row(`<b>${esc(d.name)} · V${d.rev}</b>`,b('Wechseln','choose','swap','compact'))}<small>${d.ref?'Bezug · '+esc(d.ref):'Im Projekt ausgewählt'}</small></div>
+ <b>Grundkontext prüfen</b><pre>${esc(preview(d)||'Keine freigegebenen Inhalte')}</pre>${check('durable','Leserecht für dieses Konto dauerhaft erlauben',false)}
+ <small>Der nächste gesendete Auftrag übergibt die Auswahl. Nur diese Session darf im Rahmen der Abschnittsrechte schreiben.</small>`:`<p>${d?.state?'Dieser Stand ist kein aktives Schreibziel. ':''}Freier Chat ohne Grundkontext.</p>${b('Arbeitsstand auswählen','choose','layers','solid')}`}
+ <div class="actions">${b('Abbrechen','close')}${b(same?'Zuordnung aufheben':'Ohne Arbeitsstand','begin:0','','solid')}${d&&!free&&!d.state?b('Aktivieren','begin:1','check','primary'):''}</div>`)
+}
+function conversation(){
+const s=ss(),d=find(s.id)
+return `<div class="bar">${icon('chat')}<b class="grow ell">${agents[s.agent]}</b>${b('Neue Session','start','swap','compact')}${ib('Neuer Chat','continue','plus')}</div>
+<div class="scroll" id="center"><div class="chat">
+${d?`<div class="box note">${row(`<b>${esc(d.name)} · V${s.ver}</b>`,b('Öffnen','editor','layers','compact'))}${s.nativeDraft&&s.pending?'Angehängt · Noch nicht gesendet':!s.grant?'Freigabe widerrufen':s.pending?'Bestätigt · Noch nicht übermittelt':'Grundkontext verwendet'}${d.rev!==s.ver?' · Neue Version verfügbar':''}${d.state?' · Schreibzugriff ruht':''}</div>`:s.id!=null?'<p>Quelle gelöscht</p>':'<p>Freier Chat ohne Arbeitsstand</p>'}
+${!s.msgs.length?'<h2>Woran möchtest du arbeiten?</h2><p class="dim">Dieser Chat simuliert die Übergabe. Es wird kein Anbieter kontaktiert.</p>':''}
+${s.msgs.map(m=>`<div class="bubble copy">${esc(m.text)}</div><b>${agents[s.agent]}</b><p>${esc(m.info)}</p>`).join('')}
+${s.src.map(x=>`<p class="dim">${esc(find(x.id)?.name||'Quelle gelöscht')} · Nur lesen · ${x.fixed?'Fest V'+x.rev:'Dynamisch'} ${x.loaded?'· verwendet V'+x.loaded:''}</p>`).join('')}</div></div>
+<div class="composer"><div class="row wrap">${b(esc(d?.name||'Arbeitsstand wählen'),'changeTarget','layers','compact solid')}${b('Quellen · '+s.src.length,'sources','plus','compact')}${b('Übernahme','fromchat','file','compact')}</div>${sessionDestination(s)}${txt('draft',s.draft,3)}<div class="row">${b(s.meter?'Kontext':s.used+' % Kontext','context','list','compact')}<span class="grow"></span>${b(s.pending?'Mit Kontext senden':'Senden','send','push','primary')}</div></div>`
+}
+function sources(){
+const s=ss()
+pop('Wissensquellen',`<small>Ziel · Session ${si+1} · ${agents[s.agent]}</small><h3>${projects[s.p]} / ${esc(find(s.id)?.name||'Freier Chat')}</h3><small>${branches[s.p][s.branch]}</small><p>Weitere Quellen sind schreibgeschützt. Die Auswahl gibt keine Projektdateien frei.</p>`+
+docs.filter(d=>d.id!==s.id).map((d,j,arr)=>{
+const x=s.src.find(x=>x.id===d.id)
+return `${arr[j-1]?.p!==d.p?`<h3 class="group">${projects[d.p]}${d.p!==s.p?' · Anderes Projekt':''}</h3>`:'' }<div class="block">${row(`<b>${esc(d.name)}</b><div class="meta">${projects[d.p]} · ${states[d.state]} · V${d.rev}</div>`,x?ib('Quelle entfernen','remove:'+d.id,'close'):b('Verknüpfen','attach:'+d.id,'plus','solid'))}${x?`<div class="gap"></div>${row(pick('source'+d.id,['Dynamisch',...d.hist.map(h=>'Fest · V'+h.rev+' '+h.mark)],x.fixed?d.hist.findIndex(h=>h.rev===x.rev)+1:0,'auto'),b('Nachladen','load:'+d.id,'pull','solid'))}<small>${x.grant?(x.loaded?'Verwendet · V'+x.loaded:'Noch nicht verwendet'):x.revoked?'Freigabe widerrufen':'Verknüpft · Noch nicht freigegeben'} ${!x.fixed&&x.rev<d.rev?' · Neue Version verfügbar':''}</small>`:''}</div>`}).join('')+`<div class="actions">${b('Fertig','close','','primary')}</div>`)
+}
+function loadSource(n){
+const d=find(n),x=ss().src.find(x=>x.id===n),h=d.hist.find(h=>h.rev===(x.fixed?x.rev:d.rev))
+sourceId=n;sourceVer=h.rev
+pop('Nachladen bestätigen',`<p>${esc(d.name)} · V${h.rev} → ${agents[ss().agent]} · Session ${si+1} in ${projects[ss().p]}</p><small>Nur ausgewählte Abschnitte werden in dieser Demo an die laufende Session übergeben.</small>`+d.sections.map((s,i)=>s.r&&h.body[i]?check('load'+i,s.n,s.base)+`<pre>${esc(h.body[i])}</pre>`:'').join('')+foot('Auswahl freigeben und laden','confirmload'))
+}
+function context(){
+const s=ss(),p=s.used,live=s.meter===0,level=limits.filter(n=>n<=p).length
+pop('Kontext',`<div class="meta">${projects[s.p]} · Session ${si+1} · ${agents[s.agent]} · ${['Gemeldet','Geschätzt','Zuletzt bekannt','Unbekannt'][s.meter]}</div>
+<h2>${s.meter===3?'Verbrauch unbekannt':(p*2000).toLocaleString('de-DE')+' / 200.000 Tokens'}</h2>
+${live?`<div class="track"><div style="width:${p}%;background:var(--${level>1?'amber':'accent'})"></div></div>${p} % belegt · ${((100-p)*2000).toLocaleString('de-DE')} frei${level?`<div class="${level===1?'box':'notice'}">${['','Kontext füllt sich','Verdichtung oder Übergabe empfohlen','Nur wenig Kontext verfügbar'][level]}</div>`:''}`:'<p>Keine aktuelle, vergleichbare Belegung.</p>'}
+<div class="box">${row('Grundkontext',s.pending?'Im Entwurf':s.ver?'V'+s.ver+' · geschätzt 1.600':'–')}${row('Nachgeladen',s.src.filter(x=>x.loaded).length+' Quellen')}${row('Gespräch','Unbekannt')}${row('Dateien','ca. 3.400')}${row('Anweisungen und Skills','Unbekannt')}</div>
+<small>Quellenanteile sind unvollständig. Übermittlung, aktuelle Belegung und Abrechnung unterscheiden sich.</small>
+<div class="row wrap">${b('Schwellen','settings','settings')}${b('Messung simulieren','measure','swap')}</div>
+${s.log.map(esc).join('<br>')}
+${s.agent>1?'<p>Native Verdichtung in diesem Beispiel nicht verfügbar.</p>':s.block?'<p>Verdichtung gesperrt · '+s.block+'</p>':''}
+<div class="actions">${b('In neuem Chat fortsetzen','continue','chat','solid')}${b('Verdichten','compact','collapseAll','primary',s.agent>1||!!s.block)}</div>`)
+}
+function life(){
+let d=cur()
+pop('Arbeitsstand verwalten',`<h2>${esc(d.name)}</h2><p>${status(d)} · V${d.rev}</p>`+
+(d.state?b(['','Fortsetzen','Wiederaufnehmen','Aus Archiv holen'][d.state],'resume','play','full solid'):b('Pausieren','pause','stop','full'))+
+(d.state<2?b('Abschließen …','finish','check','full')+b('PR-Merge simulieren','merge','branch','full'):'')+
+(d.state<3?b('Archivieren','archiveDoc','archive','full'):'')+b('Name und Verknüpfungen','link','rename','full')+'<hr>'+b('Endgültig löschen …','delete','trash','full red'))
+}
+function structure(){
+let d=cur()
+pop('Struktur anpassen','<p>Ausblenden verändert weder Inhalt noch Freigaben.</p>'+d.order.map((i,j)=>row(`<span class="ell">${esc(d.sections[i].n)}</span>`,`<div class="row">${b('↑','up:'+j,'','compact',!j)}${b('↓','down:'+j,'','compact',j===d.order.length-1)}${b(d.sections[i].hide?'Einblenden':'Ausblenden','hide:'+i,'','compact')}${ib('Umbenennen','edit:'+i,'rename')}</div>`)).join('')+`<div class="actions">${b('Fertig','close','','primary')}</div>`)
+}
+function md(){
+let d=cur(),f=d.files[branch]
+pop('Markdown-Abgleich',`<div class="meta">${icon('branch')} ${branches[project][branch]} · V${d.rev}</div><pre>.minimap/contexts/stand-${d.id}.md</pre><p>${f?'Austauschfassung vorhanden.':'Noch keine Datei in dieser Arbeitskopie.'} Nur simuliert. Kein Commit oder Push.</p><div class="notice">Dateien im Repository können auch andere Personen und Prozesse lesen.</div>${b('Export prüfen','export','push','full solid')}${b('Externe Bearbeitung simulieren','external','rename','full',!f)}${b('Änderungen importieren','import','pull','full',!f||!can(d))}${b('Abschnitte freigeben','tab:3','lock','full')}`)
+}
+function syncReady(){
+ const pending=all('#modal [data-conflict]').filter(el=>!el.dataset.choice||
+  (el.dataset.choice==='both'&&!val('merge'+el.dataset.conflict)))
+ const apply=$('#modal [data-a="write"],#modal [data-a="read"]')
+ if(apply)apply.disabled=pending.length>0
+ const hint=$('#unresolved')
+ if(hint)hint.textContent=pending.length?pending.length+' Entscheidung'+(pending.length===1?'':'en')+' offen':'Alle Konflikte entschieden'
+ return !pending.length
+}
+function chooseVersion(i,choice){
+ const el=$('#modal [data-conflict="'+i+'"]')
+ el.dataset.choice=choice
+ el.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.a.endsWith(':'+choice))))
+ const field=$('#merge'+i)
+ field.closest('label').hidden=choice!=='both'
+ if(choice==='both')field.focus()
+ syncReady()
+}
+function diff(out){
+ const d=cur(),f=d.files[branch]||{base:{},file:{}}
+ let count=0,conflicts=0
+ const s=d.sections.map((x,i)=>{
+  const allowed=x.out&&x.r,ext=f.file[i],base=f.base[i],local=x.v
+  if(!allowed)return out&&ext!=null?(count++,`<div class="notice">Nicht mehr freigegebenen Abschnitt entfernen · Inhalt verborgen</div>`):''
+  if(ext===local||(!out&&(ext===undefined||ext===base)))return ''
+  count++
+  const title=`<b>${esc(x.n)}</b><details><summary>Technische Kennung</summary><code>&lt;!-- minimap:section=${d.id}a${i} --&gt;</code></details>`
+  if(ext!==base&&(local!==base||out)){
+   conflicts++
+   return `<div class="block" data-conflict="${i}">${title}
+   <p><b>Konflikt</b> · Gemeinsame Basis</p><pre>${esc(base)}</pre>
+   <div class="pair"><div><small>Lokal</small><p class="copy">${esc(local)}</p></div><div><small>Datei</small><p class="copy">${esc(ext)}</p></div></div>
+   <div class="row wrap choices" role="group" aria-label="Ergebnis für ${esc(x.n)}">
+   ${b('Lokale Fassung','chooseVersion:'+i+':local','','solid')}${b('Kombinieren','chooseVersion:'+i+':both','rename','solid')}${b('Dateifassung','chooseVersion:'+i+':file','','solid')}</div>
+   <label hidden>Gemeinsame Fassung${txt('merge'+i,local+'\n'+ext,4)}</label></div>`
+  }
+  return `<div class="block">${title}
+  <div class="box bad copy">− ${out?'Datei':'Lokal'} · ${esc((out?ext:local)??'Noch nicht vorhanden')}</div><div class="box good copy">+ ${out?'Lokal':'Datei'} · ${esc(out?local:ext)}</div></div>`
+ }).join('')
+ const decision=conflicts?'<span class="grow dim" id="unresolved" role="status"></span>':''
+ const controls=`<div class="actions">${decision}${b('Abbrechen','close')}${b(out?'Datei schreiben':'Import bestätigen',out?'write':'read','','primary',!!conflicts)}</div>`
+ pop(out?'Export prüfen':'Import prüfen',`<div class="meta">${branches[project][branch]} · ${count} Unterschied${count===1?'':'e'}</div>${s||'<p>Keine freigegebenen Änderungen.</p>'}${count?controls:b('Zurück','md')}`)
+ modal.querySelectorAll('.choices button').forEach(button=>button.setAttribute('aria-pressed','false'))
+ $('#modalName').focus({preventScroll:true})
+ syncReady()
+}
+
+function go(n,t=0){
+ back.push({id,project,branch,si,chat,tab,tree});forward=[];tree=null;id=n;tab=t;chat=false;filter=cur()?.state===3?4:0;q='';if(innerWidth<=850)left=false;if(innerWidth<=1120)right=false;end('',true)
+}
+function end(msg,reset=false){modal.close();render(reset);if(msg)say(msg)}
+function update(msg,author){save(cur(),msg,author);end(msg)}
+function state(n,msg){cur().state=n;filter=n===3?4:0;tab=0;update(msg)}
+function fail(t){
+ const el=$('#error')||document.createElement('p')
+ const field=Array.from(modal.querySelectorAll('input[type=text],textarea,input[type=checkbox],#sessionFolder')).filter(el=>el.getClientRects().length).sort((a,b)=>Number(b.id==='branchName')-Number(a.id==='branchName'))[0]
+ el.id='error';el.className='red';el.role='alert';el.textContent=t
+ if(!field){modal.querySelector('.pad').prepend(el);return}
+ field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','error')
+ field.closest('label').after(el);field.focus();el.scrollIntoView({block:'nearest'})
+}
+function field(label,id,v=''){return `<label>${label}<input type="text" id="${id}" value="${esc(v)}"></label>`}
+function action(key){
+const [a,z,choice]=key.split(':'),n=Number(z),d=cur()
+ if(a.startsWith('rv'))return reviewAction(a,n)
+ if(reviewPage&&a==='back')return reviewAction('rvBack')
+ if(reviewChatTicket&&right&&a==='right')return restoreReviewChat()
+ if(reviewPage&&['area','open','project','way','search','tab','editor','history','inspect','review','life','session','git','tree','start','sources','context','md','link','treeLinks','treeStart','forward'].includes(a)){
+  if(a==='area'&&n===3){closeReviewChat();reviewPage='board';return end('',true)}
+  exitReview()
+  if(a==='area'&&n===2)return
+ }
+ if(a==='tree'||a==='toggleTrees'||a==='useTree'||a.startsWith('tree'))return treeAction(a,n,d)
+ if(a==='start'&&modal.open)modal.close()
+ if(a==='sideClose'){pane=previousPane;right=previousRight&&innerWidth>1120;end();$('.tabs .active')?.focus();return}
+ if(a.startsWith('side'))return sideAction(a,n)
+ if(a==='preferences')return pop('Einstellungen · Demo',`<label>Standard für neue Sessions${pick('mode',['Nativ · Chat rechts','Terminal · Startdialog'],preferredSessionKind==='native'?0:1)}</label><label>Nativer Agent und Konto${pick('preferredAgent',agents.slice(0,3),defaultAgent)}</label><p class="dim">Gilt für neue Chats in dieser Demo. Offene Entwürfe behalten ihren Empfänger.</p>${b('Kontexthinweise','settings','settings','solid')}${foot('Übernehmen','preferencesSave')}`)
+ if(a==='preferencesSave'){preferredSessionKind=val('mode')==='0'?'native':'terminal';defaultAgent=+val('preferredAgent');return end('Standard für neue Sessions gespeichert')}
+ if(a==='chooseVersion')return chooseVersion(n,choice)
+switch(a){
+ case 'close':return modal.close()
+ case 'reset':return pop('Demo zurücksetzen','<p>Alle Änderungen im Clickdummy gehen verloren.</p>'+foot('Zurücksetzen','reload',true))
+ case 'reload':return location.reload()
+ case 'tour':return pop('M15 · Zehn Nutzerwege','<p>Direkt einsteigen und mit Beispieldaten arbeiten. Beim Neuladen beginnt die Demo von vorn.</p>'+ways.map((w,i)=>({0:'<h3 class="group">Arbeitsstand vorbereiten</h3>',2:'<h3 class="group">Mit Agenten arbeiten</h3>',5:'<h3 class="group">Prüfen und abgleichen</h3>',8:'<h3 class="group">Fortsetzen und abschließen</h3>'}[i]||'')+b(`<span class="mono blue">${String(i+1).padStart(2,'0')}</span><span class="grow">${w}<small>${hints[i]}</small></span>${icon('right')}`,'way:'+i,'','full item')).join(''))
+ case 'way':{
+  way=n;let target=d
+  if(!d||[2,5,6].includes(n)&&(d.state||n===6&&d.hist.length<2))target=docs.find(x=>!x.state&&x.hist.length>1)
+  if(!target)return action('new')
+  if(project!==target.p){switchProject(target.p);branch=0}
+  go(target.id,({4:3,5:1,6:2})[n]||0)
+  return action(['new','tree:'+branch,'start','sources','close','close','close','md','context','life'][n])}
+ case 'end':way=-1;break
+ case 'left':left=!left;if(innerWidth<=850)right=false;break
+ case 'right':right=!right;if(innerWidth<=850)left=false;break
+ case 'wide':if(innerWidth<=850)return action('left');wide=!wide;break
+ case 'back':case 'forward':{
+  let list=a==='back'?back:forward,other=a==='back'?forward:back
+  if(!list.length)return say('Keine weiteren Einträge')
+  other.push({id,project,branch,si,tab,chat,tree});const next=list.pop();switchProject(next.project);({id,branch,si,tab,chat,tree}=next);filter=0;q='';break}
+ case 'area':
+  if(n===2&&innerWidth<=850)right=false
+  if(n===2){if(!chat)return action('left');chat=false;left=true;break}
+  if(n===1)return action('session:'+(pane===4&&right&&sideIndex!==null?sideIndex:projectSession()))
+  if(n===0)return action('project')
+  if(n===7){pane=3;right=true;break}
+  if(n===3)return action('rvBoard')
+  if(n===4&&d)return action('review')
+  if(n===6&&d&&tree===null)return action('md')
+  return pop(titles[n],'<p>Dieser Bereich gehört zum umgebenden Minimap-Rahmen. Im M15-Rundgang kannst du Arbeitsstände mit Tickets und Features verknüpfen.</p>'+b('Zum Arbeitsstand','editor','layers','solid'))
+ case 'git':pane=1;right=true;break
+ case 'search':chat=false;left=true;filter=0;right=innerWidth>1120&&right;render();$('#query').focus();return
+ case 'open':return go(n)
+ case 'editor':return go(id)
+ case 'history':return go(id,2)
+ case 'inspect':go(id,1);all('.change')[n]?.scrollIntoView({block:'center'});all('.change')[n]?.querySelector('button')?.focus();return
+ case 'review':return go(id,1)
+ case 'tab':return go(id,n)
+ case 'all':filter=0;q='';break
+ case 'archive':tree=null;filter=4;q='';break
+ case 'filter':return pop('Arbeitsstände filtern',['Alle außer Archiv',...states].map((t,i)=>b(t,'setfilter:'+i,i===filter?'check':'','full')).join(''))
+ case 'setfilter':tree=null;filter=n;break
+ case 'project':return pop('Projekt und Arbeitskopie',projects.map((p,j)=>`<h3>${p}</h3><small>${j?'Eigenständiger Klon':'Gemeinsamer Projektbestand'}</small>`+branches[j].map((v,i)=>b(v,'switch:'+(10*j+i),'branch','full '+(j===project&&i===branch?'on':''))).join('')).join('<hr>'))
+ case 'switch':{
+  const p=Math.floor(n/10)
+  back.push({id,project,branch,si,tab,chat,tree});forward=[]
+  if(p!==project||!d)id=docs.find(x=>x.p===p&&x.state!==3)?.id
+  switchProject(p);branch=n%10;tab=0;filter=0;q='';tree=null;chat=false;left=innerWidth>850;return end('Arbeitskopie gewechselt · '+branches[p][branch],true)}
+ case 'new':fromChat='';return action('create')
+ case 'create':return pop('Arbeitsstand anlegen',`<small>${projects[project]} · Privat gespeichert</small>${field('Name','name')}<label>Vorlage${pick('type',types)}</label><label>Ziel und Beschreibung${txt('goal',fromChat,3)}</label>${field('Ticket, Feature oder Branch · optional','ref')}`+foot('Anlegen','created'))
+ case 'created':if(!val('name'))return fail('Gib dem Arbeitsstand einen Namen.');return go(make(val('name'),project,0,val('goal'),val('ref'),+val('type')).id)
+ case 'link':return pop('Name und Verknüpfungen',field('Name','name',d.name)+field('Feature, Ticket oder Branch','ref',d.ref)+foot('Speichern','rename'))
+ case 'rename':if(!val('name'))return fail('Name fehlt.');d.name=val('name');d.ref=val('ref');return update('Verknüpfungen aktualisiert')
+ default:return editAction(a,n,d)
+}
+end()
+}
+function editAction(a,n,d){
+const x=d?.sections[n],c=d?.pending[n],h=d?.hist[n]
+switch(a){
+ case 'structure':return structure()
+ case 'hide':x.hide=!x.hide;render();return structure()
+ case 'up':case 'down':d.order.splice(n+(a==='up'?-1:1),0,d.order.splice(n,1)[0]);render();return structure()
+ case 'add':case 'edit':return pop(x?'Abschnitt bearbeiten':'Privater Abschnitt',field('Titel','name',x?.n)+`<label>Inhalt${txt('body',x?.v||'',7)}</label><small>${x?modes[x.r]:'Privat · Keine automatische Aktualisierung'}${n===5?' · Eine Aufgabe pro Zeile':''}</small>`+foot('Speichern','saved:'+(x?n:-1)))
+ case 'saved':if(!val('name'))return fail('Bitte Titel angeben.')
+ if(x){x.n=val('name');x.v=val('body')}else {d.order.push(d.sections.length);d.sections.push({n:val('name'),v:val('body'),r:0,ask:true})}return update('Abschnitt gespeichert')
+ case 'task':return pop('Aufgabe hinzufügen',field('Beschreibung','name')+`<label>Priorität${pick('prio',['Keine','P0','P1','P2','P3'])}</label>`+foot('Hinzufügen','added'))
+ case 'added':if(!val('name'))return fail('Beschreibung fehlt.');d.sections[5].v+='\n'+(+val('prio')?'P'+(+val('prio')-1)+' ':'')+val('name');d.sections[5].v=d.sections[5].v.trim();return update('Aufgabe hinzugefügt')
+ case 'undoReject':d.pending.splice(d.dismissed.n,0,d.dismissed.c);d.dismissed=null;return end('Änderung wieder offen')
+ case 'simulate':{
+ const target=d.sections.findIndex(t=>t.r>=2)
+ if(target<0)return say('Keine Vorschläge erlaubt')
+ const v='Vor dem Release zwei Worktrees gemeinsam prüfen.',t=d.sections[target]
+ if(t.r===3&&!t.ask){t.v+='\n'+v;return update('Agentenbeitrag automatisch ergänzt','Codex')}
+ d.pending.push({i:target,v,author:'Codex'})
+ if(!d.pending.some(c=>c.old))d.pending.push({i:target,old:t.v||'Erster Entwurf',v:'Prüfung auf drei Plattformen erweitern.',author:'Claude Code'})
+ break}
+ case 'update':d.sections[9].v='36 Tests bestanden · '+branches[project][branch];return update('Testergebnis erfasst','Minimap')
+ case 'reject':case 'combine':case 'accept':case 'combined':
+ if(a==='combine')return pop('Fassungen kombinieren',`<small>Dein Entwurf · ${c.author}</small>${txt('combo',d.sections[c.i].v+'\n'+c.v,7)}`+foot('Kombination übernehmen','combined:'+n))
+ d.pending.splice(n,1);d.dismissed=null
+ if(a==='reject'){d.dismissed={n,c};end();$('[data-a="undoReject"]').focus();return}
+ d.sections[c.i].v=a==='accept'?c.v:val('combo');return update('Änderung übernommen · '+c.author)
+ case 'grants':return pop('Freigaben verwalten',`<h3>Sessions</h3>${sessions.map((s,i)=>s.id===id&&s.grant||s.src.some(x=>x.id===id&&x.grant)?row(`${agents[s.agent]} · ${i+1}`,b('Widerrufen','revoke:'+i,'lock','compact')):'').join('')||'<small>Keine aktive Freigabe</small>'}<hr><h3>Dauerhaft lesen</h3>`+agents.slice(0,3).map((a,i)=>row(a,b(d.grants.includes(i)?'Widerrufen':'Erlauben','grant:'+i,'','compact solid'))).join('')+`<hr>${check('mcp','Lokales MCP · geprüfte Demo-Identität',d.mcp)}<small>Keine echte Konfiguration. Bereits übermittelte Inhalte bleiben im Chat.</small><div class="actions">${b('Fertig','close','','primary')}</div>`)
+ case 'grant':if(d.grants.includes(n))d.grants=d.grants.filter(i=>i!==n);else d.grants.push(n);return action('grants')
+ case 'revoke':{let t=sessions[n];if(t.id===id){t.grant=false;t.pending=false;t.proof='';t.revoked=true}t.src.forEach(x=>{if(x.id===id){x.grant=false;x.revoked=true}});return end('Sessionfreigabe widerrufen')}
+ case 'mark':return pop('Meilenstein · V'+h.rev,field('Name','mark',h.mark)+foot('Benennen','marked:'+n))
+ case 'marked':if(!val('mark'))return fail('Name fehlt.');h.mark=val('mark');break
+ case 'compare':return comparison(n,n===0?1:0)
+ case 'restore':return pop('V'+h.rev+' wiederherstellen',`<label>Umfang${pick('scope',['Gesamter Inhalt',...d.sections.map(s=>s.n)])}</label><p>Erzeugt eine neue Version. Heutige Rechte und frühere Fassungen bleiben erhalten.</p>`+foot('Wiederherstellen','restored:'+n))
+ case 'restored':d.sections.forEach((s,i)=>{if(!+val('scope')||+val('scope')===i+1)s.v=h.body[i]??''});return update('V'+h.rev+' wiederhergestellt')
+ default:return fileAction(a,n,d)
+}
+end()
+}
+
+
+function comparison(i,j){
+const d=cur(),names=d.hist.map(h=>'V'+h.rev+' '+h.mark)
+pop('Versionen vergleichen',`<div class="grid">${pick('older',names,i)}${pick('newer',names,j)}</div>`+(d.sections.map((s,k)=>{
+ const a=d.hist[i].body[k],b=d.hist[j].body[k];return a===b?'':`<div class="block">${esc(s.n)}${s.r?`<div class="box bad copy">− ${esc(a)}</div><div class="box good copy">+ ${esc(b)}</div>`:' · Privat'}</div>`
+}).join('')||'<p>Inhalte sind identisch.</p>')+b('Schließen','close','','solid'))
+}
+function fileAction(a,n,d){
+switch(a){
+ case 'md':return md()
+ case 'external':{let f=d.files[branch];return pop('Externer Editor · Simulation',Object.keys(f.file).map(i=>d.sections[i].out&&d.sections[i].r?`<label>${esc(d.sections[i].n)}${txt('ext'+i,f.file[i],3)}</label>`:'').join('')+foot('Extern speichern','externalSave'))}
+ case 'externalSave':Object.keys(d.files[branch].file).forEach(i=>{if($('#ext'+i))d.files[branch].file[i]=val('ext'+i)});return md()
+ case 'export':case 'import':return diff(a==='export')
+ case 'write':case 'read':{
+ if(!syncReady())return
+ const f=d.files[branch]??={file:{},base:{}}
+ d.sections.forEach((o,i)=>{
+ const choice=$('#modal [data-conflict="'+i+'"]')?.dataset.choice
+ const result=choice==='both'?val('merge'+i):choice==='local'?o.v:choice==='file'?f.file[i]:undefined
+ if(a==='write'){if(o.out&&o.r)f.file[i]=result??o.v;else delete f.file[i]}
+ else if(o.r&&o.out&&f.file[i]!=null&&f.file[i]!==f.base[i])o.v=result??f.file[i]
+ })
+ f.base=copy(f.file)
+ if(a==='read')return update('Externe Änderungen übernommen')
+ return end('Markdown simuliert gespeichert · Kein Commit')}
+ case 'life':return life()
+ case 'pause':d.queue=1;return state(1,'Pausiert · Testlauf in der Demo eingetroffen')
+ case 'resume':if(d.state===1&&d.queue)return pop('Arbeit fortsetzen','<p>Während der Pause eingegangen · 38 Tests bestanden.</p>'+b('Ohne Übernahme','skip','','solid')+b('Übernehmen und fortsetzen','take','','primary'))
+ return state(d.state===3?d.prev??2:0,'Arbeitsstand wiederhergestellt')
+ case 'skip':case 'take':if(a==='take')d.sections[9].v='38 Tests bestanden';d.queue=0;return state(0,'Arbeit fortgesetzt')
+ case 'merge':case 'finish':return pop('Arbeitsstand abschließen?',`<p>${a==='merge'?'Zugehöriger Pull Request gemergt. ':''}${esc(d.name)} bleibt als Wissensquelle erhalten.</p>${d.sections[5].v?'<div class="notice">Es gibt noch offene Aufgaben.</div>':''}<div class="actions">${b('Später','close')}${b('Weiterarbeiten','close','','solid')}${b('Abschließen','finished','','primary')}</div>`)
+ case 'finished':return state(2,'Abgeschlossen')
+ case 'archiveDoc':d.prev=d.state;return state(3,'Archiviert')
+ case 'delete':return pop('Endgültig löschen?',`<h3>${esc(d.name)}</h3><p>${d.hist.length} Versionen · ${d.hist.filter(h=>h.mark).length} Meilensteine · ${d.pending.length} offene Änderungen</p><p>Alle lokalen Inhalte, Freigaben und Entwürfe dieses Arbeitsstands gehen verloren. Chats und externe Dateien bleiben bestehen.</p>${d.state!==3?b('Stattdessen archivieren','archiveDoc','archive','solid'):''}`+foot('Endgültig löschen','deleted',true))
+ case 'deleted':sessions.filter(s=>s.id===id).forEach(s=>{s.proof='';s.pending=false;s.grant=false});docs=docs.filter(a=>a!==d);go(docs.find(x=>x.p===project&&x.state!==3)?.id);return say('„'+d.name+'“ wurde endgültig gelöscht.')
+ default:return chatAction(a,n,d,ss())
+}
+}
+function chatAction(a,n,d,s){
+ switch(a){
+ case 'start':return preferredSessionKind==='native'?startNative(d,branch):start()
+ case 'advanced':return start()
+ case 'changeTarget':changing=true;return action('choose')
+ case 'choose':
+ sessionChoice=$('#sessionFolder')?{folder:+val('sessionFolder'),agent:+val('agent'),name:val('branchName')}:null
+ return pop('Arbeitsstand wählen',docs.filter(x=>x.p===project&&!x.state).map(x=>b(esc(x.name),'pick:'+x.id,'layers','full')).join('')+b('Neu anlegen','new','plus','full'))
+ case 'pick':{
+ const choice=sessionChoice
+ start(false,n,changing,choice?.folder??branch)
+ if(choice&&!changing){
+  $('#agent').value=choice.agent;$('#agent').dispatchEvent(new Event('change',{bubbles:true}))
+  $('#branchName').value=choice.name;$('#sessionFolder').dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ return
+ }
+ case 'begin':{
+ let ag=changing?s.agent:+val('agent'),target=find(chosen)
+ const remember=()=>{if(n&&yes('durable')&&ag<3&&!target.grants.includes(ag))target.grants.push(ag)}
+ const binding={id:n?chosen:null,ver:n?target.rev:null,grant:!!n,pending:!!n,proof:n?preview(target):''}
+ if(changing){
+  remember();rememberStand(s);Object.assign(s,binding,{revoked:false,choices:[]});s.src=s.src.filter(x=>x.id!==binding.id);id=s.id
+  return end(n?'Schreibziel geändert · Noch nicht gesendet':'Zuordnung aufgehoben')
+ }
+ let work=+val('sessionFolder')
+ if(work===branches[project].length){
+  const name=val('branchName')
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]*(\/[a-zA-Z0-9_-]+)*$/.test(name)||branches[project].includes(name))return fail('Bitte einen neuen, eindeutigen Demo-Branch angeben, z. B. feature/suche.')
+  branches[project].push(name)
+ }
+ if(wtState(work)==='Nicht vorbereitet')return fail('Diesen Worktree zuerst unter Arbeitsstände vorbereiten.')
+ remember();if(n&&yes('alsoLink')&&!linksOf(target).includes(work))treeLinks.set(chosen,[...linksOf(target),work])
+ sessions.push({...binding,originId:binding.id,agent:ag,p:project,branch:work,src:[],msgs:[],draft:'',used:0,log:[],meter:0})
+ return action('session:'+(sessions.length-1))}
+ case 'session':{
+ if(!sessions[n])return noChat()
+ back.push({id,project,branch,si,chat,tab,tree});tree=null;switchProject(sessions[n].p)
+ if(right&&pane===4){right=previousRight&&innerWidth>1120;pane=previousPane}
+ si=n;let t=ss();branch=t.branch;chat=true;id=t.id;tab=0;if(innerWidth<=850)left=false;return end('',true)}
+ case 'send':
+ if(!s.draft.trim())return say('Gib einen Auftrag ein.')
+ if(s.nativeDraft&&s.pending&&d&&!sideStale(s,d))s.grant=true
+ if(s.nativeDraft&&blockedSide(s)){showSide(si);return}
+ if(s.pending&&(!s.grant||!d||d.rev!==s.ver||s.proof!==preview(d)))return pop('Auswahl erneut prüfen',d&&s.grant?`<pre>${esc(preview(d))}</pre>`+foot('Vorschau bestätigen','refresh'):'<p>Freigabe fehlt. Kein Versand.</p>')
+ recordUse(s);s.msgs.push({text:s.draft,info:s.pending?'Grundkontext V'+s.ver+' erhalten · Auftrag simuliert.':'Auftrag im Demo-Chat erhalten.'});s.draft='';s.proof='';s.pending=false;s.used=Math.min(100,s.used+3);end();$('#draft').focus();$('#center').scrollTop=1e6;return
+ case 'refresh':s.ver=d.rev;s.proof=preview(d);return end('Bestätigt · Auftrag erneut senden')
+ case 'fromchat':return pop('Aus Chat erstellen',s.msgs.length?s.msgs.map((m,i)=>check('msg'+i,m.text)).join('')+foot('Entwurf prüfen','extract'):'<p>Sende zuerst einen Demoauftrag.</p>')
+ case 'extract':fromChat=s.msgs.filter((_,i)=>yes('msg'+i)).map(m=>m.text).join('\n');return action('create')
+ case 'sources':
+ if(!s)return noChat()
+ if(!chat&&s.id!==id)return pop('Zielsession wählen','<p>Wissensquellen gehören zu einer Session. Wähle den Empfänger vor dem Verknüpfen.</p>'+sessions.map((t,i)=>b(esc(projects[t.p]+' · '+(find(t.id)?.name||'Freier Chat')+' · '+agents[t.agent]),'targetSession:'+i,'chat','full')).join('')+b('Neue Session','start','plus','solid'))
+ return sources()
+ case 'targetSession':action('session:'+n);return sources()
+ case 'attach':{let t=find(n);s.src.push({id:n,rev:t.rev,fixed:!!t.state,grant:false});render();return sources()}
+ case 'remove':s.src=s.src.filter(x=>x.id!==n);render();return sources()
+ case 'load':return loadSource(n)
+ case 'confirmload':{
+ let selected=all('input[id^=load]:checked');if(!selected.length)return fail('Mindestens einen Abschnitt auswählen.')
+ let x=s.src.find(x=>x.id===sourceId);x.loaded=x.rev=sourceVer;(s.sourceHistory??={})[sourceId]=sourceVer;x.grant=true;x.revoked=false;s.log.push('Nachgeladen · V'+sourceVer+' · '+selected.length+' Abschnitte');render();return sources()}
+ case 'context':
+ if(!s)return noChat()
+ if(!chat&&s.id!==id)return pop('Kontext einer Session prüfen','<p>Verbrauch und Verdichtung gelten für die gewählte Session.</p>'+sessions.map((t,i)=>b(esc(projects[t.p]+' · '+(find(t.id)?.name||'Freier Chat')+' · '+agents[t.agent]),'contextSession:'+i,'chat','full')).join('')+b('Neue Session','start','plus','solid'))
+ return context()
+ case 'contextSession':action('session:'+n);return context()
+ case 'settings':return pop('Kontexthinweise',limits.map((v,i)=>field(['Dezenter Hinweis (%)','Übergabe anbieten (%)','Deutliche Warnung (%)'][i],'limit'+i,v)).join('')+foot('Speichern','limits'))
+ case 'limits':{let vs=limits.map((v,i)=>+val('limit'+i));if(!vs.every((v,i)=>v>(vs[i-1]||0)&&v<=100))return fail('Aufsteigende Werte zwischen 1 und 100 eingeben.');limits=vs;return context()}
+ case 'measure':return pop('Anbieterantwort simulieren',field('Belegung in Prozent','used',s.used)+pick('meter',['Gemeldet','Geschätzt','Zuletzt bekannt','Unbekannt'],s.meter)+`<label>Sessionzustand${pick('block',['Bereit','Arbeit läuft','Offene Entscheidung','Beobachterzugriff'],0)}</label>`+foot('Anzeigen','measured'))
+ case 'measured':s.used=Math.max(0,Math.min(100,+val('used')||0));s.meter=+val('meter');s.block=+val('block')?$('#block').selectedOptions[0].text:'';render();return context()
+ case 'compact':return pop('Native Verdichtung simulieren',`<p>Der lokale Verlauf und der Arbeitsstand bleiben erhalten. Minimap prüft neue Informationen.</p>${b('Unklare Antwort simulieren','unclear','','solid')}`+foot('Jetzt verdichten','compactNow'))
+ case 'unclear':s.log.push('Ausgang unklar · Keine automatische Wiederholung');s.block='Ergebnis unklar';return context()
+ case 'compactNow':s.log.push('Gerade eben · '+agents[s.agent]+' · '+(s.meter?'Unbekannt':s.used+' %')+' → 12 % · Stand geprüft');s.used=12;s.meter=0;render();return context()
+ case 'continue':{
+ let t=find(s.id)
+ return pop('In neuem Chat fortsetzen',`<p>Nur der geprüfte Entwurf wird vorbereitet. Nachgeladene Details und Rechte bleiben im bisherigen Chat.</p><label>Ziel${pick('agent',agents,s.agent)}</label><label>Übergabe${txt('handoff',t&&s.grant?preview(t):'',8)}</label>`+foot('Neuen Entwurf öffnen','handoff'))}
+ case 'handoff':sessions.push({id:null,agent:+val('agent'),p:s.p,branch:s.branch,src:[],msgs:[],draft:val('handoff'),grant:false,used:0,log:[],meter:0});return action('session:'+(sessions.length-1))
+ }
+}
+
+
+document.addEventListener('click',e=>{let k=e.target.closest('[data-a]')?.dataset.a;if(k)action(k)})
+document.addEventListener('input',e=>{
+ const t=e.target
+ if(t.id.startsWith('merge'))syncReady()
+ if(t.id==='rvNote'&&reviewPage)reviewPage.draft[reviewPage.point]=t.value
+ if(t.id==='reviewMessage'&&reviewChatTicket){reviewChatTicket.message=t.value;$('[data-a=rvSend]').disabled=!t.value.trim()}
+ if(t.id==='query'){q=t.value;$('#list').innerHTML=list()}
+ if(t.id==='draft'){ss().draft=t.value;if(si===sideIndex&&$('#sideDraft')){$('#sideDraft').value=t.value;$('[data-a="sideSend"]').disabled=!t.value.trim()||blockedSide(ss())}}
+ if(t.id==='sideDraft'){
+  const s=sessions[sideIndex];s.draft=t.value;if(si===sideIndex&&$('#draft'))$('#draft').value=s.draft
+  $('[data-a="sideSend"]').disabled=!s.draft.trim()||blockedSide(s)
+  const title=$('[data-a="sideOpen:'+sideIndex+'"] b')
+  if(title)title.textContent=heading(s)
+ }
+ if(t.id==='terminal')terminal=t.value
+ if(t.id==='studio')folderDraft=t.value
+})
+document.addEventListener('change',e=>{
+ const t=e.target,k=t.id,d=cur()
+ if(k==='pane'){pane=+t.value;if(pane===4&&sideIndex===null&&projectSession()>=0)sideIndex=projectSession();render();$('aside.end').scrollTop=0;return}
+ if(k==='mcp'){d.mcp=t.checked;return}
+ if(k==='older'||k==='newer')return comparison(+val('older'),+val('newer'))
+ if(k==='sessionFolder'){
+  const d=find(chosen)
+  const creating=+t.value===branches[project].length
+  $('#newBranch').hidden=!creating
+  if(modal.querySelector('[data-a="begin:1"]'))modal.querySelector('[data-a="begin:1"]').textContent=creating?'Worktree anlegen und aktivieren':'Aktivieren'
+  modal.querySelector('[data-a="begin:0"]').textContent=creating?'Worktree ohne Arbeitsstand anlegen':'Ohne Arbeitsstand'
+  $('#attachBranch').hidden=!d||d.state!==0||linksOf(d).includes(+t.value)
+  $('#alsoLink').checked=false
+ }
+ if(k==='agent'&&$('#durable')){$('#durable').disabled=+t.value===3;if(+t.value===3)$('#durable').checked=false}
+ if(k.startsWith('source')){
+  let i=+k.slice(6),x=ss().src.find(x=>x.id===i)
+  x.fixed=!!+t.value;x.rev=find(i).hist[Math.max(0,+t.value-1)].rev;render();return sources()
+ }
+ if(t.dataset.task){
+ const [i,j]=t.dataset.task.split(':').map(Number),lines=d.sections[i].v.split('\n'),v=lines.splice(j,1)[0]
+ d.sections[i].v=lines.join('\n');d.sections[9-i].v=(d.sections[9-i].v+'\n'+v).trim();return update('Aufgaben aktualisiert')
+ }
+ let m=k.match(/^(r|ask|base|out)(\d+)$/)
+ if(m){let f=d.sections[+m[2]]
+ if(m[1]==='r'){f.r=+t.value;if(f.r===2)f.ask=true;if(!f.r){f.base=false;f.out=false}}
+ else f[m[1]]=t.checked
+ render();say('Freigabe gespeichert')}
+})
+document.addEventListener('keydown',e=>{
+ if(modal.open)return
+ if(e.key==='Escape'){
+  if(reviewChatTicket)return restoreReviewChat()
+  if(right&&innerWidth<=1120){right=false;render();$('[data-a=right]').focus()}
+  else if(left&&innerWidth<=850){left=false;render();$('[data-a=left]').focus()}
+ }
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&['draft','sideDraft'].includes(e.target.id)){
+ e.preventDefault();action(e.target.id==='sideDraft'?'sideSend':'send')
+ }
+ if(e.target.closest('nav')&&['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+ const items=all('nav button'),i=items.indexOf(e.target)
+ items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();e.preventDefault()
+ }
+})
+for(const breakpoint of [850,1120])matchMedia('(max-width:'+breakpoint+'px)').addEventListener('change',()=>{
+ if(innerWidth<=1120)right=false
+ left=innerWidth>850
+ render()
+})
+render()
+if(location.hash==='#reviews')action('tab:5')
+if(location.hash==='#sessions')action('tab:4')
+if(location.hash==='#rundgang')action('tour')
+const entry=Number(location.hash.slice(1))
+if(entry>=1&&entry<=10)action('way:'+(entry-1))
+
+
+</script></body></html>

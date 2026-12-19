@@ -24,6 +24,7 @@ import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import { historyShortcut } from '../../frame/history-keys'
+import { rightToggle } from '../../frame/right-draft'
 import { useInterviewsStore } from '../../stores/interviews'
 import { useMessages } from '../../composables/use-i18n'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -56,6 +57,8 @@ const mac = api.host.id === 'darwin'
 /** Zu sehen ist die Seitenleiste als Schublade (schmal) oder als Spalte (breit, nicht eingeklappt). */
 const sidebarExpanded = computed(() => !focus.active && (drawer.narrow ? drawer.visible : !sidebar.collapsed))
 const drawerOpen = computed(() => drawer.visible || drawer.rightDrawerVisible)
+/** Bei geschlossener rechter Leiste mit Entwurf: Wort und Name sagen es (M15, D53). */
+const right = computed(() => rightToggle(drawer.rightExpanded, drawer.rightDraft, t.value.sidebar))
 /** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
 const sidebarClosed = computed(() => focus.active || (!drawer.narrow && sidebar.collapsed))
 const menuButton = useTemplateRef('menuButton')
@@ -209,14 +212,16 @@ if (!mac) {
       ref="rightToggleButton"
       type="button"
       class="bar-button right-sidebar-toggle"
-      :aria-label="t.sidebar.rightLabel"
-      :title="t.sidebar.rightLabel"
+      :class="{ 'has-draft': right.word }"
+      :aria-label="right.label"
+      :title="right.label"
       aria-controls="environment-right-sidebar"
       :aria-expanded="drawer.rightExpanded"
       :inert="drawer.visible"
       @click="drawer.toggleRight()"
     >
       <AppIcon name="panel" />
+      <span v-if="right.word" class="draft-word">{{ right.word }}</span>
     </button>
   </header>
 </template>
@@ -310,6 +315,16 @@ if (!mac) {
 
 .right-sidebar-toggle .ui-icon {
   transform: scaleX(-1);
+}
+
+/* Mit Entwurf in der geschlossenen Leiste: Symbol und Wort (D53). */
+.right-sidebar-toggle.has-draft {
+  grid-auto-flow: column;
+  gap: 4px;
+  width: auto;
+  padding-inline: 6px 8px;
+  color: var(--text);
+  font-size: var(--text-s);
 }
 
 .app-search-toggle[aria-expanded='true'],

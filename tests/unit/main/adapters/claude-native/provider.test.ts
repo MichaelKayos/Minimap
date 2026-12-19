@@ -232,7 +232,7 @@ it('bietet Arbeitsordner und Ohne Rückfragen nur bei erkannten Modi an und star
   })
   provider.dispose()
 })
-it('misst nur die letzte Hauptantwort mit dem passenden Modellfenster einschließlich Cache', async () => {
+it('misst nur die letzte Hauptantwort mit dem passenden Modellfenster einschließlich Cache und Zeitpunkt', async () => {
   const usage = { input_tokens: 12, output_tokens: 8, cache_read_input_tokens: 100, cache_creation_input_tokens: 7 }
   const content = [{ type: 'text', text: 'Antwort' }]
   const assistant = {
@@ -264,7 +264,13 @@ it('misst nur die letzte Hauptantwort mit dem passenden Modellfenster einschlie�
   await provider.start(request)
   await vi.waitFor(() => expect(events.at(-1)?.kind).toBe('completed'))
   expect(events.filter((item) => item.kind === 'context-usage')).toEqual([
-    { kind: 'context-usage', usage: { used: 127, limit: 2048 }, sessionId, runId: request.runId, sequence: 5 }
+    {
+      kind: 'context-usage',
+      usage: { used: 127, limit: 2048, origin: 'estimated', measuredAt: expect.any(Number) },
+      sessionId,
+      runId: request.runId,
+      sequence: 5
+    }
   ])
   provider.dispose()
 })

@@ -1,8 +1,23 @@
 export const nativeOptions = {
   providerDefault: 'Provider default',
   usage: 'Context used',
-  tokens: (used: string, limit: string) => `${used} of ${limit} tokens · last reported`,
-  noUsage: 'The provider has not reported context usage yet.',
+  measure: {
+    states: {
+      reported: 'Reported',
+      estimated: 'Estimated',
+      'last-known': 'Last known',
+      unknown: 'Unknown'
+    },
+    origin: 'Source',
+    measuredAt: 'Time',
+    tokens: (used: string, limit: string) => `${used} of ${limit} tokens`,
+    free: (free: string) => `${free} free`,
+    hints: { 1: 'Context is filling up', 2: 'Compaction or handoff recommended', 3: 'Little context left' },
+    parts: 'Shares',
+    part: { instructions: 'Instructions', skills: 'Skills', files: 'Files', conversation: 'Conversation' },
+    remove: (name: string) => `Remove ${name} from the draft`,
+    quote: 'Quote'
+  },
   change: {
     write: 'Create or overwrite the entire file',
     edit: 'Replace one occurrence',

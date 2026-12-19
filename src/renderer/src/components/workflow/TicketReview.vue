@@ -151,8 +151,9 @@ function focusCriterion(index: number | undefined) {
 }
 </script>
 <template>
-  <section ref="reviewRoot" class="page review-page">
+  <section ref="reviewRoot" class="page review-page" :class="{ 'has-back': !!$slots['back'] }">
     <header>
+      <slot name="back" />
       <div class="crumbs">{{ featureTitle }} / {{ words.title }}</div>
       <h1 class="page-title" tabindex="-1" ref="heading"><span>#{{ ticket.number }}</span> {{ ticket.title }}</h1>
       <ReviewMeta :counts="counts" :total="ticket.criteria.length" :head="head" />

@@ -20,6 +20,8 @@ export interface HeadingView {
   run?: string | undefined
   definition?: string | undefined
   create?: boolean | undefined
+  /** Der Arbeitsstand im Editor (M15, Ticket 53). */
+  id?: string | undefined
   /** Ein Feld zeigt eine Session, oder eine neue startet. */
   sessionOpen: boolean
 }
@@ -35,7 +37,7 @@ const workflowItem = (view: HeadingView): boolean => !!(view.run || view.definit
 /**
  * Je Bereich mit Übersicht, wann sie steht und wann ein Eintrag offen ist; Sessions ist der
  * Abschnitt im Workspace mit dem Raster „Alle Sessions“. Workspace (die
- * Felder sind schon die Seite), Dateien und Worktrees fehlen: Ihr Name bleibt Text. Studio
+ * Felder sind schon die Seite), Dateien fehlt: Sein Name bleibt Text. Studio
  * bekommt den Pfeil erst mit einer
  * Übersicht ohne gewählten Prototyp (Spec, Offen).
  */
@@ -49,7 +51,11 @@ const RULES: Partial<Record<HeadingArea, (view: HeadingView) => HeadingLink>> = 
     const here = view.kind === 'workflows'
     return { current: here && !workflowItem(view), back: here && workflowItem(view) }
   },
-  studio: (view) => ({ current: view.kind === 'studio', back: false })
+  studio: (view) => ({ current: view.kind === 'studio', back: false }),
+  workContexts: (view) => {
+    const here = view.kind === 'workContext'
+    return { current: here && !view.id, back: here && !!view.id }
+  }
 }
 
 /**

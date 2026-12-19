@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { ticket } from '@tests/unit/builders'
 import { memoryAppData } from '@tests/fakes/app-data'
-import { cliVersionOf, wireReviews } from '@src/main/app/wire-reviews'
+import { accountOf, cliVersionOf, wireReviews } from '@src/main/app/wire-reviews'
 import { workflow } from '@src/shared/contract/workflow'
 
 // Die Verdrahtung der automatischen Review (verified-delivery/09): Material, Meldungen, CLI-Version, Aufräumen.
@@ -79,4 +79,20 @@ it('fragt die CLI-Version nur mit Freigabe zum Nachsehen ab', async () => {
   expect(await version(root)).toBe('2.1.346')
   inspectRuntime.mockResolvedValueOnce({ version: null, protocol: 'blocked', reason: 'not-installed' } as never)
   expect(await version(root)).toBeUndefined()
+})
+
+it('nennt das Konto der Review nur mit Freigabe und fragt höchstens alle 30 Sekunden (77.3)', async () => {
+  let time = 0
+  const connection = vi.fn(async () => ({ state: 'ready', subscription: true, accountId: 'konto-1' }))
+  const sessions = { canProbe: vi.fn(() => false), providerFor: () => ({ connection }) }
+  const account = accountOf(sessions as never, () => time)
+  expect(await account(root)).toBeUndefined()
+  expect(connection).not.toHaveBeenCalled()
+  sessions.canProbe.mockReturnValue(true)
+  expect(await account(root)).toBe('konto-1')
+  connection.mockResolvedValue({ state: 'sign-in-required', subscription: false, reason: 'signed-out' } as never)
+  expect(await account(root)).toBe('konto-1')
+  time += 30_001
+  expect(await account(root)).toBeUndefined()
+  expect(connection).toHaveBeenCalledTimes(2)
 })

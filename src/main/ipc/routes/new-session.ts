@@ -87,7 +87,9 @@ function dialogInput(
   sender: WindowConnection
 ): StartInput {
   const choices = toChoices(request)
-  if (request.remember === false) return { ...choices, name: request.name, prompt: request.prompt }
+  // Den Arbeitsstand-Zugang (Ticket 69) merkt sich die App nie: Er gilt nur für diesen Start.
+  const access = request.workContexts && { workContexts: true as const }
+  if (request.remember === false) return { ...choices, name: request.name, prompt: request.prompt, ...access }
   try {
     rememberChoices(appData, environmentPath, choices)
     void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) =>
@@ -97,7 +99,7 @@ function dialogInput(
     // Der Start geht vor.
     log.error('Wahl für den Schnellstart merken', error)
   }
-  return { ...choices, name: request.name, prompt: request.prompt, ...(request.studio && { studio: true }) }
+  return { ...choices, name: request.name, prompt: request.prompt, ...(request.studio && { studio: true }), ...access }
 }
 
 /** Löst Anbieter und Modell beim Schnellstart ohne Dialog auf (gemini-integration). */

@@ -2,11 +2,14 @@
  * Reihenfolge und Sichtbarkeit der Ribbon-Bereiche (app-rahmen/77): reine Regeln ohne Vue
  * über die gemerkten Listen `ribbonOrder` und `ribbonHidden` (`src/shared/settings.ts`).
  */
-import { RIBBON_AREAS, type RibbonArea } from '../../../shared/ribbon-areas'
+import { RIBBON_AREAS, storedRibbonAreas, type ListedRibbonArea, type RibbonArea } from '../../../shared/ribbon-areas'
 
-/** Alle Bereiche in der gemerkten Reihenfolge, jeder einmal; was dort fehlt, steht am Ende. */
-export function orderedAreas(stored: readonly RibbonArea[]): RibbonArea[] {
-  return [...new Set([...stored, ...RIBBON_AREAS])]
+/**
+ * Alle Bereiche in der gemerkten Reihenfolge, jeder einmal; was dort fehlt, steht am Ende. Ein
+ * gemerktes `worktrees` steht als Arbeitsstände an seiner Stelle (M15, Ticket 74).
+ */
+export function orderedAreas(stored: readonly ListedRibbonArea[]): RibbonArea[] {
+  return [...new Set([...storedRibbonAreas(stored), ...RIBBON_AREAS])]
 }
 
 /** Weicht die Reihenfolge oder die Sichtbarkeit von der Vorgabe ab? */

@@ -109,9 +109,9 @@ nordlicht(({ openProject }) => {
         await expect(viewHeading()).toBeVisible()
       })
 
-      await test.step('„Alle Sessions“', async () => {
-        await byRole('button', 'Alle Sessions', main()).click()
-        await expect(byRole('heading', 'Sessions', main())).toBeVisible()
+      await test.step('Der Rückweg im Bereich Arbeitsstände führt zu den Arbeitsständen (M15, Ticket 74)', async () => {
+        await byRole('button', 'Arbeitsstände', main()).click()
+        await expect(byRole('heading', 'Arbeitsstände', main())).toBeVisible()
       })
     })
 

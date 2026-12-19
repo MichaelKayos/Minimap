@@ -85,6 +85,25 @@ export function branchFromHead(text: string): string | undefined {
   return HASH.test(head) ? head.slice(0, SHORT_HASH_LENGTH) : undefined
 }
 
+/** Ist der Text ein voller Commit-Hash (SHA-1 oder SHA-256)? */
+export const isCommitHash = (text: string): boolean => HASH.test(text)
+
+/** Die Datei einer losen Referenz wie `refs/heads/main` unter einem Git-Ordner. */
+export const looseRefPath = (gitDir: string, ref: string, paths: Pick<GitPaths, 'join'>): string =>
+  paths.join(gitDir, ...ref.split('/'))
+
+/**
+ * Der Commit zu `ref` aus dem Text von `packed-refs`: Zeilen „<Hash> <Referenz>“. Kommentare und
+ * die abgeleiteten `^`-Zeilen zählen nicht; ohne gültigen Hash gibt es nichts.
+ */
+export function packedRefHash(text: string, ref: string): string | undefined {
+  for (const line of text.split(/\r?\n/)) {
+    const [hash, name] = line.trim().split(' ')
+    if (name === ref && hash && HASH.test(hash)) return hash
+  }
+  return undefined
+}
+
 /**
  * Die Wurzel des Repositorys zu einem Fund: In einem Worktree ist `.git` eine
  * Datei, die nach `<Wurzel><sep>.git<sep>worktrees<sep>…` zeigt; dann gilt die

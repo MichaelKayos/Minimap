@@ -45,7 +45,13 @@ const feature = v.picklist([
   'command-approval',
   'diff',
   'output',
-  'exit-code'
+  'exit-code',
+  // Werkzeuge für Arbeitsstände im laufenden Auftrag (M15, Ticket 66); fehlt der Nachweis, bleibt der Textweg.
+  'work-context-tools',
+  // Native Verdichtung (M15, Ticket 71): Beobachtung, Auftrag und korrelierter Abschluss getrennt nachgewiesen.
+  'compaction-observe',
+  'compaction-request',
+  'compaction-completion'
 ])
 const model = v.pipe(
   v.strictObject({

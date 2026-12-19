@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { revealAction, ribbonToggleAction, sidebarStyleVars, sidebarToggleAction } from '../frame/sidebar-drawer'
+import type { AreaSection } from '../frame/go-commands'
 import { closesDrawerOn } from '../frame/workspace-view'
 import { useDocumentFocusStore } from '../stores/document-focus'
 import { useDragStore } from '../stores/drag'
@@ -9,7 +10,7 @@ import { useWindowKey } from './use-window-key'
 
 /** Was die Schublade an der Seitenleiste (`SidePanel.vue`) aufruft. */
 interface SidebarPanel {
-  focusCurrent(section?: 'sessions'): Promise<void>
+  focusCurrent(section?: AreaSection): Promise<void>
 }
 
 /**
@@ -85,7 +86,7 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
   }
 
   /** Der Fokus in den Baum des gewählten Bereichs, etwa nach Strg+Umschalt+E; mit `sessions` (Strg+Umschalt+S) in den Session-Baum. */
-  async function focusPanel(section?: 'sessions'): Promise<void> {
+  async function focusPanel(section?: AreaSection): Promise<void> {
     await panel()?.focusCurrent(section)
   }
 

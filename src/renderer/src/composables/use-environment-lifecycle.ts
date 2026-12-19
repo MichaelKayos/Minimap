@@ -1,5 +1,6 @@
 import { useProjectStart } from './use-project-start'
 import { useDragStore } from '../stores/drag'
+import { useNativeQuickStartStore } from '../stores/native-quick-start'
 import { useNewSessionStore } from '../stores/new-session'
 import { useShellsStore } from '../stores/shells'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
@@ -38,5 +39,8 @@ export function useEnvironmentLifecycle(path: () => string) {
   const startup = useProjectStart(async () => !!(await shells.restore()))
   // Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
   useNewSessionStore().onQuickStart(useQuickStartHere())
+  // Bei nativem Standard ohne Dialog in den rechten Seitenbereich (M15, Ticket 58, D47).
+  const nativeQuickStart = useNativeQuickStartStore()
+  useNewSessionStore().onNativeQuickStart(() => nativeQuickStart.start())
   return startup
 }

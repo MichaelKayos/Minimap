@@ -83,6 +83,11 @@
       { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
       { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
       { "name": "workflows", "patterns": ["src/main/workflows/**"], "publicFiles": ["src/main/workflows/index.ts"] },
+      {
+        "name": "work-contexts",
+        "patterns": ["src/main/work-contexts/**"],
+        "publicFiles": ["src/main/work-contexts/index.ts"]
+      },
       // Was der Hauptprozess von einer Seite weiß: keine Funktion, jede Datei darf importiert werden.
       { "name": "page", "patterns": ["src/main/page/**"] },
       // Zusammenbau, IPC und der Einstieg src/main/index.ts: kennen jede Funktion über ihren Einstieg.
@@ -111,6 +116,8 @@
       { "from": "workflows", "allow": ["providers"] },
       // Rückgabe, schnelle Abnahme und Hintergrundprüfungen lesen Worktrees, Laufjournal und Chat der Prüfung.
       { "from": "workflow", "allow": ["agent-inbox", "git", "lifecycle", "page", "workflows"] },
+      // Arbeitsstände (M15): nur Ports, kein anderer Ordner.
+      { "from": "work-contexts", "allow": [] },
       { "from": "studio", "allow": ["page", "providers"] },
       // Der Systemmonitor schickt seinen Stand über `publish` und endet mit dem Fensterbereich (systemmonitor/01);
       // die Terminals nennen ihm ihre Prozessbäume und wohin „Zeigen“ führt (systemmonitor/02). Sein Messen
@@ -163,6 +170,7 @@
           "windows",
           "workflow",
           "workflows",
+          "work-contexts",
           "page"
         ]
       }

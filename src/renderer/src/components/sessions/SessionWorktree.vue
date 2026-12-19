@@ -7,7 +7,8 @@ import WorktreeName from './WorktreeName.vue'
  * Ist er entfernt, steht ohne Namen nur der Zustand „Worktree entfernt“ (sessions/65).
  * Vorgelesen nennt WorktreeName.vue das Wort „Worktree“; Zustand und Branch sprechen für sich.
  * Mit `path`, einem bekannten Worktree, ist der Name ein Weg zu seiner Ansicht,
- * gestaltet wie der Ticket-Chip daneben (worktree-management/22).
+ * gestaltet wie der Ticket-Chip daneben (worktree-management/22). Er öffnet links Arbeitsstände mit
+ * aufgeklappter Gruppe Worktrees und der Zeile im Fokus (M15, Ticket 74).
  */
 defineProps<{ worktree: { name: string; state: string; branch: string }; path?: string | undefined }>()
 
@@ -17,7 +18,7 @@ const actions = useSidebarActions()
 <template>
   <span class="session-worktree" :class="{ stateless: !worktree.state }">
     <span class="worktree-main">
-      <button v-if="path" type="button" class="chip-button worktree-link" @click="actions.openWorktree(path)">
+      <button v-if="path" type="button" class="chip-button worktree-link" @click="actions.showWorktree(path)">
         <WorktreeName :name="worktree.name" />
       </button>
       <WorktreeName v-else-if="worktree.name" :name="worktree.name" />

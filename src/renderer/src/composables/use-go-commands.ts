@@ -1,7 +1,7 @@
 import type { RibbonArea } from '../../../shared/ribbon-areas'
 import type { GoCommand } from '../../../shared/app-menu-commands'
 import type { Session } from '../../../shared/session'
-import { goHandlers, planGo, type PaneAction } from '../frame/go-commands'
+import { goHandlers, planGo, type AreaSection, type PaneAction } from '../frame/go-commands'
 import { canOpen } from '../sessions/session-facts'
 import { useDragStore } from '../stores/drag'
 import { useNoticesStore } from '../stores/notices'
@@ -23,7 +23,7 @@ interface GoContext {
   /** Zurück ins Raster bzw. dorthin, wo das Vollbild geöffnet wurde; mit dem Fokus dort. */
   backToGrid(): Promise<void>
   /** Wählt einen Ribbon-Bereich und zeigt, was der Plan nennt (`use-ribbon-areas.ts`). */
-  showArea(area: RibbonArea, step: { overview: boolean; focus: boolean; section?: 'sessions' }): Promise<unknown>
+  showArea(area: RibbonArea, step: { overview: boolean; focus: boolean; section?: AreaSection }): Promise<unknown>
   /** Deckt die Session im Session-Baum auf. */
   reveal(sessionId: SessionId): void
   /** Die Sessions der Kacheln in der Folge des Rasters. */

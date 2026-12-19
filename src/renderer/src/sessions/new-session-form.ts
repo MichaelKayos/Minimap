@@ -18,6 +18,8 @@ export interface NewSessionInput {
   mode: GeminiMode | ''
   name: string
   prompt: string
+  /** Arbeitsstand-Zugang über lokales MCP, nur für diesen Start einer Claude-Terminal-Session (Ticket 69). */
+  workContexts?: boolean | undefined
 }
 
 /** Anfangswerte des Dialogs „Neue Session“; `''` steht in jeder Auswahl für „Standard“. */
@@ -131,7 +133,8 @@ export function startRequest(input: NewSessionInput): LaunchRequest {
     effort: input.effort || undefined,
     permissionMode: input.permissionMode || undefined,
     name: input.name,
-    prompt: input.prompt
+    prompt: input.prompt,
+    ...(input.workContexts && { workContexts: true as const })
   }
 }
 

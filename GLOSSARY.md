@@ -12,6 +12,18 @@ Im sichtbaren Text der Oberfläche heißt sie überall **Ordner** (_English_: fo
 _Avoid_: Workspace, Projekt, Repo
 _English_: Environment (im Code). _Not_: Workspace, Project
 
+**Arbeitsstand** (M15, _English_ Work Context)
+Ein benannter, lokal versionierter und bearbeitbarer Bestand zu einem Vorhaben. Er gehört zum Projekt und überdauert einzelne Sessions. Eindeutig zusammengehörige Worktrees teilen das Projekt. Die jeweilige Arbeitskopie bleibt als Herkunft erkennbar. Siehe [M15](.scratch/native-agent-sessions/spec.md#m15--dauerhaft-bearbeitbare-arbeitsstände).
+
+**Schreibziel** (einer Session in M15)
+Höchstens ein ausgewählter Arbeitsstand, an dem der Agent gemäß Zustand und Freigabe Änderungen vornehmen darf. Mehrere Sessions können denselben Arbeitsstand bearbeiten.
+
+**Wissensquelle** (M15)
+Ein zusätzlich ausgewählter Arbeitsstand, den die Session nur lesen darf. Die Fassung kann fest gewählt sein oder dynamisch zum Nachladen bereitstehen.
+
+**Grundkontext** (M15)
+Bestätigte Auswahl aus Ziel, Prioritäten, verbindlichen Entscheidungen, offenen Aufgaben und Kurzfortschritt für den nächsten ausdrücklich gesendeten Auftrag. Details können später gezielt nachgeladen werden.
+
 **Session**:
 Eine dauerhaft identifizierbare Arbeitseinheit in Minimap. Sie kann von außerhalb stammen und mehrere Prozesse überleben. Bisherige Claude-Sessions behalten ihre Verweise.
 _Avoid_: Agent, Chat, Konversation

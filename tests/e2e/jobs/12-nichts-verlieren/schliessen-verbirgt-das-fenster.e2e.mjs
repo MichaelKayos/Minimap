@@ -1,4 +1,4 @@
-// Job 12 „Nichts verlieren“, Use Case 4 (job.md): Schließen verbirgt das Fenster (ADR 0025, app-rahmen/79).
+// Job 12 „Nichts verlieren“, Use Case 6 (job.md): Schließen verbirgt das Fenster (ADR 0025, app-rahmen/79).
 // Die Journey läuft in einer eigenen App mit dem Ersatz des Trays (`MINIMAP_E2E_TRAY=1`, `exposedAppTray`);
 // ohne ihn hat die E2E-App keinen Tray, und Schließen schließt wie vorher (app-rahmen/81). Das Dock unter
 // macOS prüft der Unit-Test (`compose-routen.test.ts`). Portiert aus dem früheren Fall 72.

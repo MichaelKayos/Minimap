@@ -48,6 +48,13 @@ const WorkflowsView = defineAsyncComponent({
   delay: PAGE_LOADING_DELAY_MS
 })
 
+// Arbeitsstände (M15, Ticket 53): Übersicht und Editor, erst beim Öffnen geladen.
+const WorkContextPage = defineAsyncComponent({
+  loader: () => import('../work-contexts/WorkContextPage.vue'),
+  loadingComponent: PageLoading,
+  delay: PAGE_LOADING_DELAY_MS
+})
+
 /** Die Seiten der Kern-Erweiterungen (erweiterungen/03): gleich geladen oder erst beim Öffnen; welche fehlt, prüft `rendererPlugins`. */
 const pluginComponents = Object.fromEntries(
   pluginPages.map(([kind, page]) => [
@@ -78,7 +85,8 @@ const components: Record<PageKind, Component> = {
   settings: SettingsPage,
   ...pluginComponents,
   features: WorkflowView,
-  board: WorkflowView
+  board: WorkflowView,
+  workContext: WorkContextPage
 }
 
 /** Die Seite, auch das Board unter einem Vollbild. */
@@ -92,6 +100,10 @@ const pageProps = computed(() => {
   if (isUserPage(page.value)) return { page: page.value }
   if (page.value === 'features' || page.value === 'board' || page.value === 'workflows')
     return { environmentPath: props.environmentPath }
+  if (page.value === 'workContext') {
+    const shown = mainView.view
+    return { id: shown.kind === 'workContext' ? shown.id : undefined, hidden: props.hidden }
+  }
   return pageWantsHidden(page.value) ? { hidden: props.hidden } : {}
 })
 

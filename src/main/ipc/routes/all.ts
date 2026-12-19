@@ -5,8 +5,8 @@ import type { NativeExtensions } from '../../ports/native-extensions'
  */
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
-import type { BrowserStudio } from '../../browser'
-import { createAssignmentChanges, createHandoffsPending, type CheckApprovals, type StudioTool } from '../../studio'
+import type { BrowserStudio, ChatPreview } from '../../browser'
+import type { CheckApprovals, StudioTool } from '../../studio'
 import type { ExplorerWatch, FileSearch, PreviewWatch, TextSearches } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper, ProviderStatusKeeper } from '../../claude-check'
@@ -60,27 +60,23 @@ import { routeNewSession, type NewSessionRouteDependencies } from './new-session
 import { gitWriterAuthorization } from './git-writer'
 import { chatTerminal } from './handoff-terminal'
 import { routeNative } from './native'
-import type { ChatPreview } from '../../browser'
-import { routeBrowser } from './browser'
 import { scheduledChecks } from './native-automation'
 import { routePreview } from './preview'
 import { routeProviders } from './providers'
 import type { ProviderRegistry, ProviderPolicy, ProviderPreferencesPort } from '../../providers'
 import { routeRecent } from './recent'
+import { routeWorkContextAreas } from './work-context-areas'
+import type { McpAccess, WorkContexts } from '../../work-contexts'
 import { routeSearch } from './search'
 import { routeSessions, type SessionsDependencies } from './sessions'
 import { routeSettings } from './settings'
 import { routeMcpEndpoint } from './mcp-endpoint'
 import { routeMcpProject } from './mcp-project'
 import { routeSetup } from './setup'
+import { routeStudioAreas } from './studio-areas'
 import { routeShell } from './shell'
 import { routePersonas } from './personas'
 import { routeResearchPool } from './research-pool'
-import { routeStudio } from './studio'
-import { routeStudioNotes } from './studio-notes'
-import { routeStudioHandoffs } from './studio-handoffs'
-import { routeStudioCheck } from './studio-check'
-import { routeStudioDesignSystems } from './studio-design-systems'
 import { routeTerminal } from './terminal'
 import { routeWorkflow, type WorkflowParts } from './workflow'
 import { routeWorkflowRuns, type RunActors } from './workflow-runs'
@@ -212,6 +208,10 @@ export interface RouteDependencies extends ImportSources {
   browser: BrowserStudio
   /** Das Studio-Werkzeug `report_result` (design-studio/24) mit den Prüftab-Freigaben (design-studio/20). */
   studioTool: StudioTool & { checks: Pick<CheckApprovals, 'state' | 'approve' | 'revoke'> }
+  /** Die Arbeitsstände je Projekt (M15, Ticket 49). */
+  workContexts: WorkContexts
+  /** Der optionale lokale MCP-Zugang der Arbeitsstände (M15, Ticket 69). */
+  workContextMcp: McpAccess
   /** Der Werkzeugsatz „extensions“ für Sessions, die eine Erweiterung bauen (erweiterungen/17). */
   extensionTools?: Pick<ExtensionTools, 'start'>
   /** Die Ports, die nur Erweiterungen brauchen (`AppParts.pluginPorts`, erweiterungen/05). */
@@ -228,14 +228,6 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
   const { platform, claudeStatus, data, pty, terminals, sessions } = parts
   const { gitFiles, gitCli, files, watcher, registry, system, appData, appFiles, list, log, scopes } = parts
   const { scopeOf } = scopes
-  const studioFiles = { files, watcher, appData, registry, log }
-  const studioParts = {
-    ...studioFiles,
-    scopeOf,
-    sessionsOf: (...args: Parameters<typeof list.environmentSessions>) => list.environmentSessions(...args),
-    assignmentChanges: createAssignmentChanges(),
-    handoffs: createHandoffsPending()
-  }
   const setupAllowed = setupPolicy(parts)
   const checkout = { nativeSessions: parts.nativeSessions }
   const newSessionParts: NewSessionRouteDependencies = {
@@ -300,7 +292,10 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         chatTerminal(newSessionParts, shellParts),
         jobs,
         parts.preview,
-        parts.extensions
+        parts.extensions,
+        // Erst beim Versand: Die Route meldet sich auch ohne Bestand der Arbeitsstände an.
+        { prepare: (item, draft) => parts.workContexts.gate.prepare(item, draft) },
+        { prepare: (item, draft) => parts.workContexts.sourceGate.prepare(item, draft) }
       ),
       routeProviders(
         router,
@@ -408,6 +403,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeMcpEndpoint(router, parts.mcpEndpoint),
       routeMcpProject(router, { files, registry, port: () => parts.settings.get('mcpEndpointPort') }),
       routeRecent(router, appData, files, registry, log),
+      ...routeWorkContextAreas(router, parts),
       routeAutopilot(router, parts.autopilot, registry),
       routeTerminal(router, {
         data,
@@ -432,18 +428,13 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         scopes,
         log
       }),
-      routeBrowser(router, parts.browser, registry),
-      routeStudio(router, studioParts),
-      routeStudioNotes(router, { files, watcher, registry, scopeOf, log, captures: parts.browser }),
-      routeStudioDesignSystems(router, { ...studioParts, sessions: list, terminals, dialog: system.dialog }),
-      routeStudioHandoffs(router, {
-        ...studioParts,
+      ...routeStudioAreas(router, {
+        ...parts,
         sessions: list,
-        terminals,
         platform: pathPlatformFor(platform.id),
-        tool: parts.studioTool
-      }),
-      routeStudioCheck(router, () => parts.studioTool.checks, registry)
+        scopeOf,
+        dialog: system.dialog
+      })
     ],
     log
   )

@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Activity, Cpu, Folder, GitBranch, Paperclip, Quote } from '@lucide/vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
+import { Activity, Cpu, Folder, GitBranch, Paperclip, Quote, X } from '@lucide/vue'
 import { nativeStatus, type NativeSnapshot } from '../../../../shared/sessions/native-session'
 import { useMessages } from '../../composables/use-i18n'
-import { referenceName } from '../../sessions/native-references'
+import { referenceName, removeReference } from '../../sessions/native-references'
 import { statusClass } from '../../sessions/status'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useGitBranchStore } from '../../stores/git-branch'
-import type { Draft } from '../../stores/native-chat'
+import { useNativeChatStore, type Draft } from '../../stores/native-chat'
 import { useWorktreesStore } from '../../stores/worktrees'
 import { providerLabel } from '../../sessions/session-identity'
 import { useSessionsStore } from '../../stores/sessions'
 
-const props = defineProps<{ snapshot: NativeSnapshot; draft: Draft; cwd?: string | undefined }>()
+const props = defineProps<{ snapshot: NativeSnapshot; draft: Draft; cwd?: string | undefined; viewOnly?: boolean }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
 const environment = useEnvironmentStore()
@@ -32,35 +32,83 @@ const branch = computed(() => {
   return undefined
 })
 
-const references = computed(() => props.draft.references.map((item) => referenceName(item, messages.value)))
+const references = computed(() =>
+  props.draft.references.map((item) => ({ label: referenceName(item, messages.value), skill: item.kind === 'skill' }))
+)
 const count = computed(() => references.value.length + Number(!!props.draft.quote))
+/** Was die Angaben zeigen; Fehlendes heißt „unbekannt“. */
+const shown = computed(() => ({
+  folder: folder.value ?? t.value.unknown,
+  branch: branch.value ?? t.value.unknown,
+  account: account.value ?? t.value.unknown
+}))
+const removable = (item: { skill: boolean }): boolean => !props.viewOnly && !item.skill
+
+const chat = useNativeChatStore()
+const list = useTemplateRef('list')
+const section = useTemplateRef('section')
+// Skills hängen am Text des Entwurfs und gehen nur mit ihm.
+function remove(index: number | 'quote') {
+  if (props.viewOnly) return
+  // Geändert wird der Entwurf im Store, derselbe, den das Eingabefeld zeigt.
+  const draft = chat.draftFor(props.snapshot.sessionId)
+  const position = index === 'quote' ? 0 : index + Number(!!draft.quote)
+  if (index === 'quote') draft.quote = ''
+  else removeReference(draft, index)
+  // Der Fokus bleibt in der Liste: beim nächsten entfernbaren Eintrag, sonst beim vorigen.
+  void nextTick(() => {
+    const items = Array.from(list.value?.children ?? [], (item) => item.querySelector('button'))
+    const next = items.slice(position).find(Boolean) ?? items.slice(0, position).findLast(Boolean)
+    ;(next ?? list.value ?? section.value)?.focus({ preventScroll: true })
+  })
+}
 </script>
 
 <template>
   <div class="context-details">
     <dl class="facts">
       <dt><Folder :size="12" aria-hidden="true" />{{ t.cwd }}</dt>
-      <dd dir="auto">{{ folder ?? t.unknown }}</dd>
+      <dd dir="auto">{{ shown.folder }}</dd>
       <dt><GitBranch :size="12" aria-hidden="true" />{{ t.branch }}</dt>
-      <dd dir="auto">{{ branch ?? t.unknown }}</dd>
+      <dd dir="auto">{{ shown.branch }}</dd>
       <dt><Cpu :size="12" aria-hidden="true" />{{ t.provider }}</dt>
       <dd>{{ providerLabel({ kind: 'native', providerId: snapshot.providerId }, messages.providerSettings) }}</dd>
       <dt>{{ messages.providerSettings.account }}</dt>
-      <dd>{{ account ?? t.unknown }}</dd>
+      <dd>{{ shown.account }}</dd>
       <dt><Activity :size="12" aria-hidden="true" />{{ t.phase }}</dt>
       <dd class="status-label" role="status" :class="statusClass(status)">
         <span class="status-dot" aria-hidden="true"></span>{{ messages.status.session[status] }}
       </dd>
     </dl>
-    <section class="draft">
+    <section ref="section" class="draft" tabindex="-1">
       <h2><Paperclip :size="12" aria-hidden="true" />{{ t.references }}</h2>
       <span class="count">{{ count || t.none }}</span>
-      <ul v-if="count" tabindex="0" :aria-label="t.references">
+      <ul v-if="count" ref="list" tabindex="0" :aria-label="t.references">
         <li v-if="draft.quote" class="excerpt">
           <Quote :size="12" aria-hidden="true" />
           <span dir="auto">{{ draft.quote }}</span>
+          <button
+            v-if="!viewOnly"
+            type="button"
+            class="icon-button remove"
+            :aria-label="t.measure.remove(t.measure.quote)"
+            @click="remove('quote')"
+          >
+            <X :size="12" aria-hidden="true" />
+          </button>
         </li>
-        <li v-for="(label, index) in references" :key="index" dir="auto">{{ label }}</li>
+        <li v-for="(item, index) in references" :key="index">
+          <span dir="auto">{{ item.label }}</span>
+          <button
+            v-if="removable(item)"
+            type="button"
+            class="icon-button remove"
+            :aria-label="t.measure.remove(item.label)"
+            @click="remove(index)"
+          >
+            <X :size="12" aria-hidden="true" />
+          </button>
+        </li>
       </ul>
     </section>
   </div>
@@ -132,6 +180,17 @@ ul {
 }
 li {
   padding-block: 3px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+li > span {
+  flex: 1;
+  min-width: 0;
+}
+.remove {
+  flex: none;
+  margin-block: -2px;
 }
 .excerpt {
   align-items: flex-start;

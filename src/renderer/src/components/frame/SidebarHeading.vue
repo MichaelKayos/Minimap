@@ -34,7 +34,12 @@ const props = defineProps<{
   /** Das Menü, das das Plus öffnet (Studio): ob es offen ist und seine Id. */
   menu?: { open: boolean; id: string } | undefined
 }>()
-const emit = defineEmits<{ collapse: []; 'add-prototype': [opener: HTMLElement]; 'add-workspace': [] }>()
+const emit = defineEmits<{
+  collapse: []
+  'add-prototype': [opener: HTMLElement]
+  'add-workspace': []
+  'add-work-context': []
+}>()
 
 const t = useMessages()
 const mainView = useViewStore()
@@ -63,7 +68,8 @@ const runs = {
   newSessionDialog: () => void actions.newSessionDialog(),
   newFeature: () => actions.newFeature(),
   newWorkflow: () => void actions.workflows(true),
-  addPrototype: (opener: HTMLElement) => emit('add-prototype', opener)
+  addPrototype: (opener: HTMLElement) => emit('add-prototype', opener),
+  addWorkContext: () => emit('add-work-context')
 }
 const buttons = computed(() =>
   headingActions(props.area, {
@@ -84,6 +90,7 @@ const link = computed(() => {
     kind: view.kind,
     epic: mainView.epic,
     ...(view.kind === 'workflows' && { run: view.run, definition: view.definition, create: view.create }),
+    ...(view.kind === 'workContext' && { id: view.id }),
     sessionOpen: mainView.newSessionShown || mainView.panes.some(({ content }) => content?.kind === 'session')
   })
 })

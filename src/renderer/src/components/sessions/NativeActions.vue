@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { inject, computed, defineAsyncComponent, nextTick, ref, useTemplateRef } from 'vue'
-import { Ellipsis, Monitor, Files, ListChecks, SquareTerminal, ArrowRightLeft, Users, CalendarClock } from '@lucide/vue'
+import {
+  Ellipsis,
+  Monitor,
+  Files,
+  ListChecks,
+  SquareTerminal,
+  ArrowRightLeft,
+  Users,
+  CalendarClock,
+  Layers
+} from '@lucide/vue'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
 import type { Draft } from '../../stores/native-chat'
@@ -27,6 +37,7 @@ const t = computed(() => ({ ...messages.value.nativeActions, ...messages.value.n
 const dialogs = {
   preview: defineAsyncComponent(() => import('./NativePreview.vue')),
   handoff: defineAsyncComponent(() => import('./NativeHandoff.vue')),
+  excerpts: defineAsyncComponent(() => import('./NativeExcerpts.vue')),
   team: defineAsyncComponent(() => import('./NativeTeam.vue')),
   automation: defineAsyncComponent(() => import('./NativeAutomations.vue'))
 }
@@ -36,6 +47,7 @@ const choices = computed(
     [
       { id: 'preview', icon: Monitor },
       { id: 'handoff', icon: ArrowRightLeft },
+      { id: 'excerpts', icon: Layers },
       { id: 'team', icon: Users },
       { id: 'automation', icon: CalendarClock },
       ...(desk
@@ -51,9 +63,12 @@ const trigger = useTemplateRef('trigger')
 const list = useTemplateRef('list')
 const open = ref(false)
 const chosen = ref<Choice>()
+/** Ein eben aus dem Chat angelegter Stand, vorgewählt in der Übergabe (Ticket 59). */
+const contextId = ref<string>()
 const bindings = computed(() => {
   const { capabilities, rows, texts, cwd, ...base } = props
-  if (chosen.value === 'handoff') return { ...base, rows, texts, cwd }
+  if (chosen.value === 'excerpts') return { rows, texts, title: props.title }
+  if (chosen.value === 'handoff') return { ...base, rows, texts, cwd, contextId: contextId.value }
   return chosen.value === 'preview' ? { ...base, capabilities } : { ...base, cwd }
 })
 function toggle(event: MouseEvent | KeyboardEvent) {
@@ -83,12 +98,19 @@ function move(event: KeyboardEvent) {
 function select(id: Choice | Companion | 'terminal') {
   open.value = false
   trigger.value?.focus()
-  if (id !== 'handoff' && id !== 'automation' && desk) return desk.show(id, trigger.value)
+  if (id !== 'handoff' && id !== 'automation' && id !== 'excerpts' && desk) return desk.show(id, trigger.value)
   if (id === 'changes' || id === 'plan' || id === 'terminal') return
+  contextId.value = undefined
   chosen.value = id
+}
+/** Aus „Arbeitsstand aus Chat“ direkt in die Übergabe mit dem neuen Stand. */
+function handoff(id: string) {
+  contextId.value = id
+  chosen.value = 'handoff'
 }
 function close(focus?: boolean) {
   chosen.value = undefined
+  contextId.value = undefined
   if (focus) void nextTick(() => emit('focus'))
 }
 </script>
@@ -123,7 +145,7 @@ function close(focus?: boolean) {
       </button>
     </div>
   </NativePopover>
-  <component v-if="chosen" :is="dialogs[chosen]" v-bind="bindings" @close="close" />
+  <component v-if="chosen" :is="dialogs[chosen]" v-bind="bindings" @close="close" @handoff="handoff" />
 </template>
 <style scoped>
 .session-action {

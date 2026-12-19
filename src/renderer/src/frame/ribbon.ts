@@ -44,6 +44,7 @@ export interface ShownPage {
  */
 const PAGE_AREAS: Partial<Record<string, RibbonArea>> = {
   workflows: 'workflows',
+  workContext: 'workContexts',
   studio: 'studio',
   review: 'features',
   ...Object.fromEntries(pluginRibbonAreas.flatMap(({ id, page }) => (page ? [[page, id as RibbonArea]] : [])))
@@ -67,11 +68,14 @@ export function areaOfPage(shown: ShownPage): RibbonArea | undefined {
 
 /**
  * Öffnet der Hauptbereich die Seite eines anderen Bereichs (Gehe zu, Suche, Zurück), folgt
- * der gewählte Bereich, solange er selbst eine Seite hat; Dateien und Worktrees bleiben stehen.
+ * der gewählte Bereich, solange er selbst eine Seite hat; Dateien bleibt stehen. Arbeitsstände
+ * bleiben bei Sessions und Raster stehen, wie früher Worktrees: Eine Session aus der Gruppe
+ * Worktrees nimmt sie nicht weg (M15, Ticket 74). Andere Seiten wählen ihren Bereich.
  * Gibt den neuen Bereich oder `undefined` (nichts ändern).
  */
 export function followedArea(current: RibbonArea, shown: RibbonArea | undefined): RibbonArea | undefined {
-  return shown && shown !== current && hasOverview(current) ? shown : undefined
+  if (!shown || shown === current || !hasOverview(current)) return undefined
+  return current === 'workContexts' && shown === 'workspace' ? undefined : shown
 }
 
 /** Was ein Klick auf einen Bereich im Ribbon tut. */
