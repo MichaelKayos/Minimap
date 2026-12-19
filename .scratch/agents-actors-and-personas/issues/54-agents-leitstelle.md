@@ -39,6 +39,6 @@
 16.12.2026 · Impeccable-Review und Überarbeitung im [Clickdummy](../../design-studio/prototype/produktstudio-gesamt/clickdummy.html#agents&stress). Die Ausgangsbewertung war 30/40. Bei 1030 × 800 sind acht Profile vollständig sichtbar. Ein leerer Betreff übernimmt die erste Textzeile. Offene Rückfragen sind in den letzten Gesprächen erkennbar. „Nachricht senden“ lässt die fachliche Entscheidung im Studio offen. Nach „Als ungelesen markieren“ bleiben Filter und Tastaturfokus erhalten. Die Liste zeigt bei schmalem Fenster keine Auswahl ohne sichtbare Detailansicht. Die Simulation wurde in Chromium mit 390, 700, 1030 und 1280 Pixeln geprüft.
 
 
-16.12.2026 · [Zweite unabhängige Impeccable-Review](../research/agent-runtime/review-agents-inbox.md) zu `71dd23ca7`. Geprüft wurden sechs Einstiege bei vier Fensterbreiten. Der überarbeitete Profilchat und seine Vorlagen sind separat in [57](57-profil-composer.md) erfasst.
+16.12.2026 · [Zweite unabhängige Impeccable-Review](../research/agent-runtime/review-agents-inbox.md) zu `71dd23ca7`. Geprüft wurden sechs Einstiege bei vier Fensterbreiten. Der überarbeitete Profilchat und seine Vorlagen sind separat in [composer/03](../../composer/issues/03-profil-composer.md) erfasst.
 
 16.12.2026 · G14 sortiert die Favoriten an den Anfang der Direktchat-Liste. Der Direktchat folgt vor Aufträgen, Inbox und Verwaltung. Die Sterne ändern den Interview-Standard nicht. [Prüfweg 58](58-agent-editor.md)

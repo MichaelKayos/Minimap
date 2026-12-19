@@ -8,7 +8,7 @@ stage: build
 
 **Type:** task
 
-**Blocked by:** 05, 06, 09
+**Blocked by:** 05, composer/01, 09
 
 **Status:** ready-for-agent
 

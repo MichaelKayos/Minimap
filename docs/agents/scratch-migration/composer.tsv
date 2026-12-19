@@ -1,0 +1,4 @@
+oldPath	newPath	oldRef	newRef	status	title
+.scratch/native-agent-sessions/issues/06-nativen-chat-im-session-feld-anzeigen.md	.scratch/composer/issues/01-nativen-chat-im-session-feld-anzeigen.md	native-agent-sessions/06	composer/01	ready-for-agent	06: Nativen Chat im Session-Feld anzeigen
+.scratch/native-agent-sessions/issues/11-dateien-zeilen-und-skills-als-auftragskontext-uebergeben.md	.scratch/composer/issues/02-dateien-zeilen-und-skills-als-auftragskontext-uebergeben.md	native-agent-sessions/11	composer/02	ready-for-agent	11: Dateien, Zeilen und Skills als Auftragskontext übergeben
+.scratch/agents-actors-and-personas/issues/57-profil-composer.md	.scratch/composer/issues/03-profil-composer.md	agents-actors-and-personas/57	composer/03	needs-info	57: Profil-Composer und Standardaufgaben gegen die native Session prüfen

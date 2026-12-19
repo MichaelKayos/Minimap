@@ -50,7 +50,7 @@
     {
       "id": "cross-cutting-concerns",
       "title": "Cross Cutting Concerns",
-      "description": "Querschnitt jedes Features: Sicherheit, Compliance, Performance, Oberfläche, Robustheit. Architektur, Qualität, Tests und Infrastruktur stehen in Software Design."
+      "description": "Querschnitt jedes Features: Sicherheit, Compliance, Performance, Robustheit. Architektur, Qualität, Tests und Infrastruktur stehen in Software Design."
     },
     {
       "id": "agentic-development",
@@ -86,6 +86,11 @@
       "id": "software-design",
       "title": "Software Design",
       "description": "Architektur von Minimap: je Baustein eine Karte mit Grenzen, Schulden und Tickets für gezielte Sessions, dazu Architektur, Qualität, Tests und Infrastruktur."
+    },
+    {
+      "id": "user-interface",
+      "title": "User Interface",
+      "description": "Die Oberfläche als Ganzes: gemeinsame Bausteine, Overlays, Navigation und der Composer, mit dem man Agenten Aufträge gibt und ihre Antworten liest."
     }
   ],
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",
