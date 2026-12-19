@@ -2,7 +2,7 @@
 /**
  * „Mein Profil“ auf der Seite Einstellungen (V7, Ticket 04 und 05): Name, Kurzname (aus dem Namen vorgeschlagen, als
  * `profileIdSchema` geprüft), Rolle, E-Mail und ein kurzer Text, für alle Ordner, nur auf diesem Rechner. Darunter die
- * Zeile „In diesem Projekt“ mit dem Stand als Wort und genau einer Aktion: „Als Kontakt im Projekt anlegen“ ohne
+ * Zeile „In diesem Ordner“ mit dem Stand als Wort und genau einer Aktion: „Als Kontakt im Projekt anlegen“ ohne
  * Kontakt, „Das bin ich“ bei passendem Kontakt (V9), „Kontakt aktualisieren“ bei Abweichung (V8). Schreiben nur auf
  * Klick, nach der Vorschau (E4).
  */
@@ -81,7 +81,7 @@ const fieldWord = (field: ProfileField) => words.value.form[field]
       @change="change('body', ($event.target as HTMLTextAreaElement).value)"
     ></textarea>
   </SettingsRow>
-  <SettingsRow :label="words.profile.project" setting="profile-contact" scope="folder" group>
+  <SettingsRow :label="words.profile.project" setting="profile-contact" group>
     <template v-if="mine">
       <span v-if="changed.length" class="state" role="status"
         >{{ words.profile.differs }} · {{ changed.map(fieldWord).join(', ') }}</span

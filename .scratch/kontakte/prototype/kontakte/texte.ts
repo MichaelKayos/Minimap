@@ -51,7 +51,7 @@ const de = {
   },
   profile: {
     heading: 'Mein Profil',
-    project: 'In diesem Projekt',
+    project: 'In diesem Ordner',
     none: 'kein Kontakt',
     found: (name: string) => `Kontakt gefunden: ${name}`,
     linked: 'verknüpft',
@@ -117,7 +117,7 @@ const en: ContactWords = {
   },
   profile: {
     heading: 'My profile',
-    project: 'In this project',
+    project: 'In this folder',
     none: 'no contact',
     found: (name: string) => `Contact found: ${name}`,
     linked: 'linked',

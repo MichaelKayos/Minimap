@@ -24,7 +24,7 @@ await mountClickdummy({
   states,
   edgeCases: {
     ...edgeCases,
-    leer: { ...edgeCases.leer!, data: (sample) => sample.answer(contract.inbox.list, () => inboxSnapshot([])) }
+    leer: { ...edgeCases['leer']!, data: (sample) => sample.answer(contract.inbox.list, () => inboxSnapshot([])) }
   },
   hint,
   host: 'darwin',

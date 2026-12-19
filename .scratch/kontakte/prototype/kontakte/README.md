@@ -3,7 +3,7 @@
 Kontaktliste und Kontaktkarte auf der Inbox-Seite, „Mein Profil“ in den Einstellungen, „Als Kontakt im Projekt anlegen“ mit Vorschau und Kontakte im Chat. Gebaut mit der Clickdummy-Werkbank aus den echten Komponenten der App ([Rezept](../../../../docs/howto/clickdummy.md)). Plan: [spec.md](../../spec.md), Ticket: [01](../../issues/01-clickdummy-kontakte.md).
 
 - Mit Neuladen: `npm run clickdummy -- kontakte/kontakte`, dann die Adresse aus der Ausgabe.
-- Ohne Server: [clickdummy.html](clickdummy.html) in diesem Ordner (gebaut mit `npm run clickdummy:build -- kontakte/kontakte`), oder neu bauen: Die Datei entsteht unter `dist/clickdummy.html`.
+- Ohne Server: `npm run clickdummy:build -- kontakte/kontakte` schreibt `dist/clickdummy.html` (rund 27 MB, nicht im Repository), dann `file:///…/dist/clickdummy.html#<zustand>`.
 
 ## Durchklicken
 
@@ -11,7 +11,7 @@ Kontaktliste und Kontaktkarte auf der Inbox-Seite, „Mein Profil“ in den Eins
 2. **Karte** per Klick auf eine Zeile: Person mit Agent (`#karte-person`, Mara Schulz → Reviewer), Agent (`#karte-agent`, Assistent, „Verbunden mit“ Luis Mendez), unlesbare Datei (`#karte-fehlerhaft`, nur Editor und Löschen). „Agentenprofil öffnen“ steht beim Agenten und öffnet das echte Agentenprofil im Reiter Agenten.
 3. **Anlegen und Bearbeiten** (`#anlegen`, `#bearbeiten`): Der Kurzname folgt dem Namen; „Jonas Berg“ zeigt *vergeben*, ein ungültiger Kurzname den Grund. Speichern schreibt ins Protokoll und öffnet die Karte.
 4. **Löschen** (`#loeschen`): Rückfrage der App (`ConfirmDialog`) mit „Die Git-Historie bleibt.“
-5. **Mein Profil** (`#profil`): am Ende von Einstellungen › Allgemein, „Alle Ordner“. Die Zeile „In diesem Projekt“ zeigt den Stand als Wort und genau eine Aktion:
+5. **Mein Profil** (`#profil`): am Ende von Einstellungen › Allgemein, „Alle Ordner“. Die Zeile „In diesem Ordner“ zeigt den Stand als Wort und genau eine Aktion:
    - verknüpft: „Kontakt öffnen“ (`#profil`)
    - ohne Kontakt: „Als Kontakt im Projekt anlegen“ (`#profil-neu`), Vorschau der Datei mit „Die Datei wird mit Git geteilt.“ (`#vorschau`)
    - passender Kontakt (gleiche ID oder E-Mail), keine Zuordnung: „Das bin ich“ (`#das-bin-ich`)
@@ -25,7 +25,7 @@ Kontaktliste und Kontaktkarte auf der Inbox-Seite, „Mein Profil“ in den Eins
 | `&leer` | keine Kontakte: nur „Kontakt anlegen“ und „Als Kontakt im Projekt anlegen“ |
 | `&ohne-ich` | keine Zuordnung auf diesem Rechner: kein „Ich“; die Liste bietet „Das bin ich · Luis Mendez“, weil ein Kontakt zum Profil passt (ohne passenden: „Als Kontakt im Projekt anlegen“) |
 | `&lange-namen` | ein sehr langer Name, Rolle und E-Mail |
-| `&last` | 92 Kontakte |
+| `&last` | 92 Kontakte (84 weitere Personen) |
 
 Weitere Teile: `&host=win32|linux`, `&lang=en`, `&panel`.
 
@@ -37,7 +37,7 @@ Weitere Teile: `&host=win32|linux`, `&lang=en`, `&panel`.
   - der Reiter: ein Eintrag `contacts` in `inboxTabs` (06); der Rahmen kopiert dafür die Stile des Reiters;
   - „Mein Profil“: ein Abschnitt in `SETTINGS_GROUPS` (04);
   - Kopfzeile und Zustellung an Menschen: Teil von `InboxMessageRow.vue` und `InboxMessageDeliveries.vue` (07);
-  - Erwähnungen: Der Rahmen wandelt `@<id>` vor dem Anzeigen in einen Verweis auf die Kontaktdatei (`linkMentions` in `daten.ts`); beim Bau macht das die Nachricht selbst (07).
+  - Erwähnungen: Der Rahmen wandelt `@<id>` vor dem Anzeigen in einen Verweis auf die Kontaktdatei (`linkMentions` aus `kontakte.ts`, aufgerufen in `daten.ts`); beim Bau macht das die Nachricht selbst (07).
 - **Erfunden:** Kontakte, Profil, Zuordnung und Chat (`daten.ts`). Es gibt noch keinen Vertrag für Kontakte (02); Anlegen, Speichern, Löschen, „Das bin ich“, „Im Editor öffnen“ und „Neue Unterhaltung“ schreiben nichts, stehen aber im Protokoll des Panels. Die Kanäle sind Vorschläge.
 
 ## Abweichungen zur App, die bleiben

@@ -41,7 +41,7 @@ const chatOpen = useInboxChatOpenStore()
 const words = useContactWords()
 
 const entries = ref<ContactEntry[]>(contactsFor(isOn, load))
-const profile = ref<MyProfile>(scenes.liste!.profile)
+const profile = ref<MyProfile>(scenes['liste']!.profile)
 const self = ref<string | null>(null)
 const contactsTab = ref(false)
 const query = ref('')
@@ -78,7 +78,7 @@ function scan(): void {
   settings.value = general?.querySelector('[data-setting="auto-save"]') ? general : null
   const found = [...document.querySelectorAll<HTMLElement>('article[data-inbox-message]')].flatMap((article) => {
     const head = article.querySelector<HTMLElement>(':scope > .message-head')
-    return head?.querySelector(':scope > .who') ? [{ id: article.dataset.inboxMessage!, head, article }] : []
+    return head?.querySelector(':scope > .who') ? [{ id: article.dataset['inboxMessage']!, head, article }] : []
   })
   const same =
     found.length === messages.value.length && found.every((one, i) => one.article === messages.value[i]?.article)
@@ -120,9 +120,11 @@ async function show(scene: Scene): Promise<void> {
 watch(
   state,
   async (name) => {
-    const scene = scenes[name] ?? scenes.liste!
+    const scene = scenes[name] ?? scenes['liste']!
     card.value = edit.value = preview.value = undefined
     while (dialogs.question) dialogs.answer(false)
+    // Jeder Zustand beginnt mit denselben Kontakten, damit ein Hash-Link immer dasselbe zeigt.
+    entries.value = contactsFor(isOn, load)
     profile.value = scene.profile
     self.value = isOn('ohne-ich') || isOn('leer') ? null : scene.self
     query.value = scene.query ?? ''

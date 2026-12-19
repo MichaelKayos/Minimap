@@ -90,7 +90,7 @@ const first = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Felix', 'Greta', 'Hannes
 const last = ['Albrecht', 'Brandt', 'Conrad', 'Dietz', 'Engel', 'Frank']
 const roles = ['Entwicklung', 'Design', 'Test', 'Produkt', 'Betrieb']
 
-/** Lastdaten: 72 Personen und zwölf Agentenkontakte zu den Profilen. */
+/** Lastdaten: 84 weitere Personen, jede sechste mit dem Tester verbunden. */
 export const loadContacts: ContactEntry[] = [
   ...contacts,
   ...first.flatMap((given, i) =>
@@ -102,7 +102,7 @@ export const loadContacts: ContactEntry[] = [
       })
     })
   ),
-  ...Array.from({ length: 12 }, (_, i) => agent(`helfer-${i + 1}`, `Helfer ${i + 1}`, 'Hilfsagent', 'tester'))
+  ...Array.from({ length: 12 }, (_, i) => person(`gast-${i + 1}`, `Gast ${i + 1}`, 'Gast'))
 ]
 
 const THREAD = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d01'
