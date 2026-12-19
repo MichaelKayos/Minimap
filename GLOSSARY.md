@@ -376,6 +376,21 @@ _Avoid_: Design, Variante, Preview
 Die verbindliche Gestaltung, nach der Prototypen im Studio entstehen: eine `DESIGN.md` (Tokens im Frontmatter, Leitlinien als Text) mit erzeugter `tokens.css` und einer Musterseite `preview.html`, abgelegt unter `.minimap/studio/design-systems/ds-<id>/` oder mit einer vorhandenen `DESIGN.md` verknüpft. Im Studio ein Prototyp der Art `design-system` mit eigener Session. Eines ist der *Standard* des Projekts; jeder Prototyp ist mit höchstens einem verknüpft. Plan in `.scratch/design-systems/spec.md`.
 _Avoid_: Theme, Styleguide, Vorlage
 
+**Artefakt** (Studio, _English_: Artifact):
+Etwas, das im Studio als Tab geöffnet, markiert und über Aufträge bearbeitet wird; der Oberbegriff für die Arten `prototype` (**Prototyp**), `design-system` (**Designsystem**), `user-flow`, `architecture` und `decision`. Ein Datensatz `prototypes/pr-<id>.json` mit `kind` und genau einer Session. Flows, Architektur und Entscheidungen sind Markdown mit Frontmatter und Mermaid; Minimap rendert sie mit den IDs der Quelle als Anker. Erfüllt ein **Deliverable**. Plan in `.scratch/studio-methoden/spec.md` (M1–M5).
+_Avoid_: Prototyp (für andere Arten als `prototype`), Dokument, Asset
+
+**Methode** (Studio, _English_: Method):
+Eine Vorlage, nach der ein **Deliverable** entsteht: Name, Zweck, Disziplin, Phase, erzeugte Artefaktart, Startauftrag mit Platzhaltern, vorgeschlagene Abnahmekriterien und eine Folge benannter Schritte, von denen einzelne als Halt auf den Nutzer warten. Sie führt nichts selbst aus, erteilt keine Rechte und bindet keinen Agenten. Mitgelieferte Methoden kommen aus dem Katalog, eigene liegen eingecheckt unter `.minimap/studio/methods/`. Plan in `.scratch/studio-methoden/spec.md` (M6–M9).
+_Avoid_: Skill, Vorlage (allein; das sind die Startvorlagen des Boards), Workflow
+
+**Deliverable** (_English_: Deliverable):
+Ein zugesagtes Ergebnis des Studios: was vorliegen soll, wofür und woran die Abnahme erkennbar ist (etwa ein User Flow, ein Designsystem, eine Architekturentscheidung). Ein Ticket der Art `deliverable` unter `.scratch/<bereich>/issues/` mit den Zeilen `**Art:**` und `**Methode:**`; ein oder mehrere Artefakte in `references` erfüllen es. Seine Zustände *beschrieben*, *in Arbeit*, *zur Prüfung*, *abgenommen* und *verworfen* leitet das Studio aus Status und Spalte des Tickets ab. Die Abnahme fixiert je Artefakt den Inhalts-Hash (`**Abgenommen:**`); Umsetzungstickets verweisen mit `**Grundlage:**` darauf. Das Studio-Backlog ist eine Ansicht auf diese Tickets. Plan in `.scratch/studio-methoden/spec.md` (M17–M23).
+_Avoid_: Arbeitsergebnis (kollidiert mit dem Ergebnis eines Auftrags), Liefergegenstand, Artefakt (das ist die Datei, die es erfüllt)
+
+**Grundlage geändert** (_English_: Basis changed):
+Das Zustandswort an einem **Artefakt**, wenn sich ein Artefakt geändert hat, auf das es sich mit `based_on` stützt, gemessen am Hash, den Minimap in seinem Datensatz merkt. „Übernehmen“ stellt der Session die Änderung als Auftrag zu, „Ignorieren“ lässt den Stand gelten. Wirkt nur eine Stufe weit. Am Umsetzungsticket heißt `**Grundlage:**` dagegen der Verweis auf ein **Deliverable**. Plan in `.scratch/studio-methoden/spec.md` (M13, M15).
+
 **Token-Block** (_English_: Token block):
 Der Block `<style data-design-system="ds-…">` mit den `--ds-*`-Variablen eines **Designsystems** in der Quelle eines damit verknüpften Prototyps. Er gehört Minimap: Es ersetzt nur seinen Inhalt, deterministisch und ohne Auftrag, und schreibt ihn nur ohne Session oder bei *frei*, mit `expect` auf den gelesenen Stand; alles außerhalb bleibt, wie es war. Bis dahin steht der Prototyp auf **Tokens warten**. Im Code `src/shared/studio/token-block.ts`, `src/main/studio/token-blocks.ts`.
 _Avoid_: Theme-Block, Stilblock
