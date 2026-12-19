@@ -17,3 +17,17 @@
 - [ ] Der Nutzer nimmt ihn ab; angenommene oder geänderte Vorschläge V1–V13 stehen im Plan als Entscheidungen.
 
 ## Comments
+
+**2026-12-19, Clickdummy Runde 1 steht** — [prototype/kontakte/](../prototype/kontakte/README.md) (Werkbank, echte App mit Entwürfen), `npm run clickdummy -- kontakte/kontakte`, statisch `prototype/kontakte/clickdummy.html` (rund 27 MB, nicht eingecheckt; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`). Bilder unter `prototype/kontakte/shots/`. Durchgeklickt im Browser (Dev-Server, 1211 px): Liste, Suche, alle drei Karten, „Agentenprofil öffnen“, „Neue Unterhaltung“ aus der Karte (Reiter Kontakte und Chat), Anlegen mit *vergeben*, Bearbeiten → Speichern, Löschen mit Rückfrage bis zum Ende (auch den Ich-Kontakt; danach bietet die Liste „Als Kontakt im Projekt anlegen“, Vorschau, Anlegen), „Das bin ich“ in Einstellungen und Liste, „Kontakt aktualisieren“ → Vorschau → Aktualisieren, im Chat Absender, „an Mara Schulz · offen“ und Erwähnung öffnen die Karte, leerer Zustand, lange Namen mit Karte. Nur als Bild gesehen: Lastdaten (`#last`) und alle Ansichten bei 700 px und 1280 px.
+
+Zur Abnahme offen (Vorschläge des Clickdummys, noch keine Entscheidungen):
+
+- Ort der Liste: eigener Reiter „Kontakte“ zwischen „Agenten“ und „Einstellungen“ der Inbox (V10).
+- Ort von „Mein Profil“: am Ende von Einstellungen › Allgemein mit „Alle Ordner“; die Zeile „In diesem Ordner“ trägt Stand und Aktion (Glossar: in der Oberfläche „Ordner“; die Knöpfe sagen wie im Plan „im Projekt“). Alternative: eigene Gruppe „Profil“.
+- Spalten der Liste: Kontakt (mit Rolle darunter), Art, Agent, Zustand; Personen vor Agenten, Ich zuerst.
+- Initialen: Ring bei Personen, eckiger Rahmen bei Agenten, Bühnenfarbe aus der ID (keine Statusfarbe).
+- *fehlerhaft* rot, *verwaist* und *doppelt* grau, immer als Wort.
+- Zustellung an einen Menschen: „an Mara Schulz · offen“ mit hohlem Punkt, ohne Statusfarbe.
+- Erwähnung `@<id>` erscheint als Link „@Name“ auf die Kontaktdatei; ein Klick öffnet die Karte.
+- „Neue Unterhaltung“ ist bei Ich-Kontakt und bei *verwaist* gesperrt.
+- Kein Bearbeiten in der Karte einer unlesbaren Datei, nur Editor und Löschen.
