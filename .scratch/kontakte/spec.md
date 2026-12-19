@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man ihn erreicht und welcher Agent zu wem gehört. Heute kennt die [Agent Inbox](../agent-inbox/spec.md) nur Agentenprofile und einen einzigen Menschen, `human:owner`. Kontakte machen daraus ein Adressbuch des Projekts: eine Markdown-Datei mit Frontmatter je Kontakt unter `.minimap/contacts/`, versioniert mit dem Projekt. Wer Minimap nutzt, pflegt in der App ein kleines eigenes Profil und legt es mit einem Klick als Kontakt im Projekt an. So erscheint jedes Projektmitglied, das mit Minimap arbeitet, mit Namen in der Inbox und lässt sich mit seinen Agenten verknüpfen.
 
-**Stand am 19. Dezember 2026.** Neun Entscheidungen des Nutzers (E1–E9), der Rest sind Vorschläge (V1–V13) und Fragen aus dem Clickdummy [01](issues/01-clickdummy-kontakte.md). Erst werden die Anforderungen geklärt, gebaut wird danach; Probebauten von 02 und 04 liegen auf `feature/kontakte-02` und `feature/kontakte-04` und gelten nicht als abgenommen.
+**Stand am 19. Dezember 2026.** Fünfzehn Entscheidungen des Nutzers (E1–E15), dazu Vorschläge (V1–V13) aus dem Plan und dem Clickdummy [01](issues/01-clickdummy-kontakte.md). Erst werden die Anforderungen geklärt, gebaut wird danach; Probebauten von 02 und 04 liegen auf `feature/kontakte-02` und `feature/kontakte-04` und gelten nicht als abgenommen.
 
 ## Entscheidungen des Nutzers (2026-12-19)
 
@@ -21,6 +21,12 @@ Ein Projekt kennt seine Beteiligten: wer mitarbeitet, in welcher Rolle, wie man 
 - **E7 Mein Profil als eigener Abschnitt:** „Mein Profil“ ist eine eigene Gruppe in der Einstellungsnavigation, nicht Teil von „Allgemein“.
 - **E8 Offen bis zur Antwort:** Eine Zustellung an einen Menschen bleibt *offen*, bis dieser Mensch im Chat antwortet; seine erste Nachricht nach der Zustellung schließt sie. Kein eigener Knopf „Erledigt“.
 - **E9 Probleme als leise Zeile:** Kontakte mit Zustand *fehlerhaft*, *verwaist* oder *doppelt* bleiben an ihrem Platz (Ich-Kontakt zuerst, dann alphabetisch). Über der Liste steht eine leise Zeile wie „2 fehlerhaft · 1 verwaist“, die als Filter wirkt; ohne Probleme keine Zeile.
+- **E10 Reiter:** Kontakte als eigener Reiter „Kontakte“ der Inbox zwischen „Agenten“ und „Einstellungen“ (V10).
+- **E11 „Das bin ich“ auch in der Liste:** Ohne Zuordnung bietet nicht nur „Mein Profil“, sondern auch die Leiste der Kontaktliste „Das bin ich · <Name>“ an.
+- **E12 Unlesbare Datei:** Die Karte eines *fehlerhaften* Kontakts bietet nur „Im Editor öffnen“ und „Löschen“, kein Bearbeiten.
+- **E13 Wortwahl:** Der Knopf heißt wie im Katalog „Neue Unterhaltung“ (nicht „Neuer Chat“) und ist beim Ich-Kontakt und bei *verwaist* gesperrt; die Zeile in „Mein Profil“ heißt „In diesem Ordner“ (Glossar: Ordner), die Knöpfe sagen „im Projekt“.
+- **E14 Erwähnung:** Eine `@`-Erwähnung erscheint als Link auf die Kontaktkarte.
+- **E15 Clickdummy im Repository:** Die gebaute HTML-Datei (27 MB) wird wie bei den anderen Werkbank-Clickdummys nicht committet; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`.
 
 ## Vorschläge
 
@@ -62,17 +68,6 @@ Ansprechpartner für Abnahme und Priorisierung. Erreichbar Mo–Do.
 
 ## Offene Fragen
 
-Aus dem Clickdummy, zur Abnahme durch den Nutzer:
-
-- **Reiter:** Kontakte als eigener Reiter „Kontakte“ der Inbox zwischen „Agenten“ und „Einstellungen“ (V10).
-- **„Das bin ich“ auch in der Liste:** Ohne Zuordnung bietet nicht nur „Mein Profil“, sondern auch die Leiste der Kontaktliste „Das bin ich · <Name>“ an.
-- **Unlesbare Datei:** Die Karte eines *fehlerhaften* Kontakts bietet nur „Im Editor öffnen“ und „Löschen“, kein Bearbeiten.
-- **Wortwahl:** Der Knopf heißt wie im Katalog „Neue Unterhaltung“ (nicht „Neuer Chat“) und ist beim Ich-Kontakt und bei *verwaist* gesperrt; die Zeile in „Mein Profil“ heißt „In diesem Ordner“ (Glossar: Ordner), die Knöpfe sagen „im Projekt“.
-- **Erwähnung:** Eine `@`-Erwähnung erscheint als Link auf die Kontaktkarte.
-- **Clickdummy im Repository:** Die gebaute HTML-Datei (27 MB) wird wie bei den anderen Werkbank-Clickdummys nicht committet; neu bauen mit `npm run clickdummy:build -- kontakte/kontakte`.
-
-Für später:
-
 - **Übertragung:** Wie Nachrichten andere Projektmitglieder auf ihren Rechnern erreichen (geteilter Chat-Ordner, eigener Austausch), ist ein eigenes Vorhaben nach V1 und braucht Herkunft und Vertrauen aus dem Inbox-Vertrag.
 - **Vertrag:** V5 und V6 ändern, wer in der Inbox als Mensch gilt (`human:owner` an mehreren Stellen in `src/main/agent-inbox/`). Vor dem Bau ein ADR oder ein Eintrag im [Inbox-Vertrag](../agent-inbox/specs/inbox-v2-vertrag.md).
 - **Akteure:** `actor:` wird erst gefüllt, wenn Akteure im Projekt gespeichert werden ([agents-actors-and-personas/63](../agents-actors-and-personas/issues/63-index-und-verwaltung.md)).
@@ -84,7 +79,7 @@ Für später:
 - [03](issues/03-kontakte-schreiben.md) Kontakte anlegen, bearbeiten und löschen
 - [04](issues/04-eigenes-profil.md) Eigenes Profil in den Einstellungen
 - [05](issues/05-mich-als-kontakt.md) Mich als Kontakt im Projekt anlegen und zuordnen
-- [06](issues/06-kontaktliste-und-karte.md) Kontaktliste und Kontaktkarte in „Agents und Inbox“
+- [06](issues/06-kontaktliste-und-karte.md) Kontaktliste und Kontaktkarte im Reiter „Kontakte“ der Inbox
 - [07](issues/07-inbox-mit-kontakten.md) Inbox zeigt Kontakte
 - [08](issues/08-agent-und-kontakt-verknuepfen.md) Agentenprofil und Kontakt verknüpfen
 - [09](issues/09-kontakte-ueber-mcp.md) Kontakte lesend über das Inbox-MCP
