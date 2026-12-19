@@ -23,8 +23,12 @@ export const states: Record<string, string> = {
   abweichung: 'Profil weicht vom Kontakt ab',
   'abweichung-vorschau': 'Vorschau vor dem Aktualisieren',
   chat: 'Inbox: Chat mit Ich-Kontakt',
-  'chat-karte': 'Chat: Karte aus Erwähnung'
+  'chat-karte': 'Chat: Karte aus Erwähnung',
+  'chat-beantwortet': 'Chat: Mara hat geantwortet'
 }
+
+/** Der Zustand, in dem Mara im Chat geantwortet hat; ihre Zustellung ist nicht mehr offen. */
+export const ANSWERED = 'chat-beantwortet'
 
 /** Was ein Zustand zeigt. */
 export interface Scene {
@@ -58,7 +62,8 @@ export const scenes: Record<string, Scene> = {
   abweichung: { page: 'settings', profile: changed, self: SELF },
   'abweichung-vorschau': { page: 'settings', profile: changed, self: SELF, preview: 'update' },
   chat: { page: 'chat', ...linked },
-  'chat-karte': { page: 'chat', ...linked, card: 'jonas-berg' }
+  'chat-karte': { page: 'chat', ...linked, card: 'jonas-berg' },
+  [ANSWERED]: { page: 'chat', ...linked }
 }
 
 export const edgeCases: Record<string, EdgeCase> = {
@@ -75,6 +80,8 @@ export function contactsFor(isOn: (edgeCase: string) => boolean, withLoad: boole
 }
 
 export const hint =
-  'Kontakte stehen als Reiter „Kontakte“ auf der Inbox-Seite; „Mein Profil“ am Ende von Einstellungen › Allgemein. ' +
-  'Im Chat öffnen Absender, „an … · offen“ und die Erwähnung @Jonas Berg die Kontaktkarte. ' +
+  'Kontakte stehen als Reiter „Kontakte“ auf der Inbox-Seite; „Mein Profil“ ist eine eigene Gruppe der Einstellungen. ' +
+  'Die Zeile über der Liste filtert nach fehlerhaft, verwaist oder doppelt. ' +
+  'Im Chat öffnen Absender, „an … · offen“ und die Erwähnung @Jonas Berg die Kontaktkarte; offen bleibt die ' +
+  'Zustellung, bis Mara antwortet (#chat-beantwortet). ' +
   'Anlegen, Speichern, Löschen und „Das bin ich“ schreiben nichts, stehen aber im Protokoll (Kanäle sind Vorschläge).'

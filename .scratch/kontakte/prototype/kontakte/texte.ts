@@ -67,7 +67,9 @@ const de = {
     create: 'Anlegen',
     update: 'Aktualisieren'
   },
-  delivery: { open: 'offen' }
+  delivery: { open: 'offen', answered: 'beantwortet' },
+  /** Die leise Zeile über der Liste: Anzahl und Zustand, je ein Filter. */
+  summary: { count: (count: number, problem: string) => `${count} ${problem}` }
 }
 
 export type ContactWords = typeof de
@@ -133,7 +135,8 @@ const en: ContactWords = {
     create: 'Create',
     update: 'Update'
   },
-  delivery: { open: 'open' }
+  delivery: { open: 'open', answered: 'answered' },
+  summary: { count: (count: number, problem: string) => `${count} ${problem}` }
 }
 
 /** Die neuen Texte nach der Sprache der App; `useMessages()` hält die Sprache reaktiv. */

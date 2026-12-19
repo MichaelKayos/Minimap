@@ -31,3 +31,11 @@ Zur Abnahme offen (Vorschläge des Clickdummys, noch keine Entscheidungen):
 - Erwähnung `@<id>` erscheint als Link „@Name“ auf die Kontaktdatei; ein Klick öffnet die Karte.
 - „Neue Unterhaltung“ ist bei Ich-Kontakt und bei *verwaist* gesperrt.
 - Kein Bearbeiten in der Karte einer unlesbaren Datei, nur Editor und Löschen.
+
+**2026-12-19, Clickdummy Runde 2 nach den Entscheidungen des Nutzers** — drei Änderungen, Kriterien bleiben offen (Abnahme durch den Nutzer):
+
+- „Mein Profil“ ist eine eigene Gruppe, die erste der Gliederung in den Einstellungen, mit eigener Seite „Mein Profil · Alle Ordner“ (`#profil`, `#profil-neu`, `#vorschau`, `#das-bin-ich`, `#abweichung`, `#abweichung-vorschau`). Ein Klick auf eine andere Gruppe verlässt sie. Beim Bau eine Gruppe `profile` in `SETTINGS_GROUPS`. Ist die Gliederung nicht zu sehen (Seitenleiste eingeklappt, schmales Fenster), fehlt „Mein Profil“ in der Auswahl „Gruppe › Abschnitt“; auch der Filter der Einstellungen findet die Felder noch nicht (04).
+- Zustellung an einen Menschen: „an Mara Schulz · offen“ bleibt, bis Mara im selben Chat antwortet. Neu `#chat-beantwortet`: Maras Antwort steht im Chat, die Zustellung zeigt „beantwortet“ mit grünem Punkt wie „erledigt“ bei Agenten. Offen zur Abnahme: Wort „beantwortet“ mit grünem Punkt, oder die Zeile entfällt nach der Antwort.
+- Über der Liste eine leise Zeile „1 fehlerhaft · 1 verwaist · 1 doppelt“ (`#liste`), mit `&last` „2 fehlerhaft · 1 verwaist · 1 doppelt“; jedes Wort filtert die Liste, ein zweiter Klick hebt den Filter auf; die Reihenfolge bleibt. Ohne Probleme (`&leer`) keine Zeile. Offen zur Abnahme: ob *doppelt* mitzählt (der Nutzer nannte fehlerhaft und verwaist).
+
+Durchgeklickt (Dev-Server): alle sechs Profil-Anker, Wechsel Allgemein ↔ Mein Profil, `#chat` → `#chat-beantwortet` → `#chat` im Panel und `#chat-beantwortet` direkt geladen, Filter der Zeile (fehlerhaft, doppelt, wieder aus), `#liste&last`, `#liste&leer`. Nur als Bild: 700 px und 1280 px. vue-tsc der Werkbank grün; `clickdummy.html` neu gebaut (nicht eingecheckt).

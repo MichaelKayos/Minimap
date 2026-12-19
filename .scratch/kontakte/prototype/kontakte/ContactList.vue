@@ -4,7 +4,9 @@
  * Suche, Auswahl der Art, Tabelle aus `InboxDataTable`. Personen und Agenten mit Initialen, Rolle, verbundenem Agenten
  * und Zustand als Wort (*fehlerhaft*, *verwaist*, *doppelt*); der eigene Kontakt trägt „Ich“. Ohne Ich-Kontakt steht
  * „Als Kontakt im Projekt anlegen“ neben „Kontakt anlegen“, bei passendem Kontakt
- * „Das bin ich“. Leer: nur die zwei Aktionen.
+ * „Das bin ich“. Leer: nur die zwei Aktionen. Gibt es Probleme, steht über der Tabelle eine leise Zeile wie
+ * „2 fehlerhaft · 1 verwaist“; jedes Wort filtert die Liste, ein zweiter Klick hebt den Filter auf. Die Reihenfolge
+ * bleibt (Ich-Kontakt zuerst, dann nach Namen); ohne Probleme gibt es keine Zeile.
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import type { AgentProfile } from '@src/shared/agent-profiles/model'
@@ -13,7 +15,15 @@ import { useInboxSearchKey } from '@src/renderer/src/composables/use-inbox-searc
 import AppIcon from '@src/renderer/src/components/ui/AppIcon.vue'
 import InboxDataTable from '@src/renderer/src/components/agent-inbox/InboxDataTable.vue'
 import ContactMark from './ContactMark.vue'
-import { matches, ordered, problemOf, type Contact, type ContactEntry, type ContactKind } from './kontakte'
+import {
+  matches,
+  ordered,
+  problemOf,
+  type Contact,
+  type ContactEntry,
+  type ContactKind,
+  type ContactProblem
+} from './kontakte'
 import { useContactWords } from './texte'
 
 const props = defineProps<{
@@ -43,8 +53,21 @@ const rows = computed(() =>
     agent: props.profiles.find(({ id }) => id === entry.contact.agent)?.name ?? entry.contact.agent
   }))
 )
+const problems: ContactProblem[] = ['faulty', 'orphaned', 'duplicate']
+const counts = computed(() =>
+  problems
+    .map((problem) => ({ problem, count: rows.value.filter((row) => row.problem === problem).length }))
+    .filter(({ count }) => count > 0)
+)
+const shown = ref<ContactProblem>()
+const toggle = (problem: ContactProblem) => (shown.value = shown.value === problem ? undefined : problem)
 const visible = computed(() =>
-  rows.value.filter(({ contact }) => (!kind.value || contact.kind === kind.value) && matches(contact, query.value))
+  rows.value.filter(
+    ({ contact, problem }) =>
+      (!kind.value || contact.kind === kind.value) &&
+      (!shown.value || problem === shown.value) &&
+      matches(contact, query.value)
+  )
 )
 </script>
 
@@ -82,6 +105,14 @@ const visible = computed(() =>
         </button>
         <button v-else-if="!self" class="button quiet" type="button" @click="emit('addMe')">{{ words.addMe }}</button>
       </div>
+      <p v-if="counts.length" class="summary">
+        <template v-for="({ problem, count }, index) in counts" :key="problem">
+          <span v-if="index" aria-hidden="true">·</span>
+          <button type="button" :aria-pressed="shown === problem" @click="toggle(problem)">
+            {{ words.summary.count(count, words.problems[problem]) }}
+          </button>
+        </template>
+      </p>
       <InboxDataTable>
         <thead>
           <tr>
@@ -188,6 +219,38 @@ input[type='search'] {
 
 .state[data-state='faulty'] {
   color: var(--red);
+}
+
+/* Leise: gedämpft und klein; der gewählte Filter ist unterstrichen und hell. */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.summary button {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.summary button:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.summary button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .no-matches {
