@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * „Mein Profil“ auf der Seite Einstellungen (V7, Ticket 04 und 05): Name, Kurzname (aus dem Namen vorgeschlagen, als
+ * Der Abschnitt „Mein Profil“ der Seite Einstellungen, eine eigene Gruppe der Gliederung (V7, Ticket 04 und 05); den
+ * Titel als `h1` setzt die Seite wie bei jedem Abschnitt. Name, Kurzname (aus dem Namen vorgeschlagen, als
  * `profileIdSchema` geprüft), Rolle, E-Mail und ein kurzer Text, für alle Ordner, nur auf diesem Rechner. Darunter die
  * Zeile „In diesem Ordner“ mit dem Stand als Wort und genau einer Aktion: „Als Kontakt im Projekt anlegen“ ohne
  * Kontakt, „Das bin ich“ bei passendem Kontakt (V9), „Kontakt aktualisieren“ bei Abweichung (V8). Schreiben nur auf
  * Klick, nach der Vorschau (E4).
  */
 import { computed } from 'vue'
-import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import SettingsRow from '@src/renderer/src/components/settings/SettingsRow.vue'
 import {
   differences,
@@ -23,7 +23,6 @@ import { useContactWords } from './texte'
 const props = defineProps<{ entries: ContactEntry[]; self: string | null }>()
 const profile = defineModel<MyProfile>({ required: true })
 const emit = defineEmits<{ addMe: []; isMe: [id: string]; update: []; open: [id: string] }>()
-const t = useMessages()
 const words = useContactWords()
 
 function change(field: keyof MyProfile, value: string) {
@@ -43,9 +42,6 @@ const fieldWord = (field: ProfileField) => words.value.form[field]
 </script>
 
 <template>
-  <h2 class="with-action" data-setting="my-profile">
-    {{ words.profile.heading }}<span class="scope">{{ t.settingsPage.allFolders }}</span>
-  </h2>
   <SettingsRow :label="words.form.name" setting="profile-name">
     <input :value="profile.name" name="profile-name" autocomplete="name" @input="changeName(($event.target as HTMLInputElement).value)" />
   </SettingsRow>

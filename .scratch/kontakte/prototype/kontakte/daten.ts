@@ -90,7 +90,7 @@ const first = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Felix', 'Greta', 'Hannes
 const last = ['Albrecht', 'Brandt', 'Conrad', 'Dietz', 'Engel', 'Frank']
 const roles = ['Entwicklung', 'Design', 'Test', 'Produkt', 'Betrieb']
 
-/** Lastdaten: 84 weitere Personen, jede sechste mit dem Tester verbunden. */
+/** Lastdaten: 84 weitere Personen, jede sechste mit dem Tester verbunden, und eine zweite unlesbare Datei. */
 export const loadContacts: ContactEntry[] = [
   ...contacts,
   ...first.flatMap((given, i) =>
@@ -102,26 +102,35 @@ export const loadContacts: ContactEntry[] = [
       })
     })
   ),
-  ...Array.from({ length: 12 }, (_, i) => person(`gast-${i + 1}`, `Gast ${i + 1}`, 'Gast'))
+  ...Array.from({ length: 12 }, (_, i) => person(`gast-${i + 1}`, `Gast ${i + 1}`, 'Gast')),
+  { contact: { id: 'nina-kraus', kind: 'person', name: 'nina-kraus', role: '', body: '' }, fault: 'id-mismatch' }
 ]
 
 const THREAD = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d01'
 export const MESSAGE_SELF = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d11'
 const MESSAGE_AGENT = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d12'
-const MESSAGE_MARA = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d13'
+const MESSAGE_FOLLOW = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d13'
+const MESSAGE_ANSWER = '7d1c4a52-6e0b-4c3a-9f21-0b5e3a1c2d14'
 export const threadId = THREAD
 
-/** Ein Chat: Luis (Ich-Kontakt) an Mara und den Assistenten, mit Erwähnung von Jonas. */
-export function inboxSnapshot(entries: readonly ContactEntry[]): InboxSnapshot {
+/**
+ * Ein Chat: Luis (Ich-Kontakt) an Mara und den Assistenten, mit Erwähnung von Jonas. Mit `answered` hat Mara im Chat
+ * geantwortet (`#chat-beantwortet`); ihre Zustellung ist dann nicht mehr offen. `revision` steigt bei jedem Wechsel,
+ * damit die Inbox den neuen Stand annimmt.
+ */
+export function inboxSnapshot(
+  entries: readonly ContactEntry[],
+  { answered = false, revision = 2 }: { answered?: boolean; revision?: number } = {}
+): InboxSnapshot {
   const at = (minute: number) => `2026-12-19T09:${String(minute).padStart(2, '0')}:00.000Z`
-  const message = (id: string, from: string, to: string[], body: string, minute: number, kind = 'message' as const) => ({
+  const message = (id: string, from: string, to: string[], body: string, minute: number, replyTo: string | null = null) => ({
     id,
     threadId: THREAD,
     createdAt: at(minute),
     from,
     to,
-    kind,
-    replyTo: null,
+    kind: 'message' as const,
+    replyTo,
     correlationId: id,
     expectsResponse: false,
     references: [],
@@ -130,7 +139,7 @@ export function inboxSnapshot(entries: readonly ContactEntry[]): InboxSnapshot {
     isNew: false
   })
   return {
-    revision: 2,
+    revision,
     baseline: 1,
     threads: [
       {
@@ -158,7 +167,19 @@ export function inboxSnapshot(entries: readonly ContactEntry[]): InboxSnapshot {
             'Ich habe die drei Zustände *fehlerhaft*, *verwaist* und *doppelt* in der Liste gefunden. @mara-schulz ist als Empfängerin eingetragen.',
             6
           ),
-          message(MESSAGE_MARA, `human:${SELF}`, ['agent:assistent'], 'Danke. Bitte fasse die offenen Fragen zusammen.', 9)
+          message(MESSAGE_FOLLOW, `human:${SELF}`, ['agent:assistent'], 'Danke. Bitte fasse die offenen Fragen zusammen.', 9),
+          ...(answered
+            ? [
+                message(
+                  MESSAGE_ANSWER,
+                  'human:mara-schulz',
+                  [`human:${SELF}`],
+                  'Die Rollen passen. Bei @reviewer-alt ist mir nicht klar, wozu es ihn neben dem Reviewer gibt.',
+                  14,
+                  MESSAGE_SELF
+                )
+              ]
+            : [])
         ]
       }
     ],

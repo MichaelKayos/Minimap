@@ -2,9 +2,10 @@
 /**
  * Der Rahmen des Clickdummys kontakte/01: das echte Fenster der App (`App.vue`) mit der echten Inbox und der echten
  * Seite Einstellungen. Was neu ist, hängt der Rahmen per Teleport hinein, weil `src/` dafür noch keinen Platz hat:
- * den Reiter „Kontakte“ und die Liste in die Inbox (beim Bau ein Eintrag in `inboxTabs`), „Mein Profil“ an das Ende
- * von Einstellungen › Allgemein (beim Bau ein Abschnitt), Absender, Empfänger und offene Zustellung an Menschen in die
- * echten Nachrichten (beim Bau Teil von `InboxMessageRow.vue`). Er hält die erfundenen Kontakte, das Profil und die
+ * den Reiter „Kontakte“ und die Liste in die Inbox (beim Bau ein Eintrag in `inboxTabs`), „Mein Profil“ als eigene
+ * Gruppe in die Gliederung der Einstellungen und als eigene Seite an die Stelle des Abschnitts (beim Bau eine Gruppe
+ * in `SETTINGS_GROUPS` mit einem Abschnitt in `SettingsSection.vue`), Absender, Empfänger und Zustellung an Menschen
+ * in die echten Nachrichten (beim Bau Teil von `InboxMessageRow.vue`). Er hält die erfundenen Kontakte, das Profil und die
  * Zuordnung und schreibt jede Änderung ins Protokoll des Panels.
  */
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -12,6 +13,7 @@ import App from '@src/renderer/src/App.vue'
 import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-actions'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import { useClickdummy } from '@clickdummy/kit'
 import ContactList from './ContactList.vue'
 import ContactCard from './ContactCard.vue'
@@ -32,18 +34,21 @@ import {
   type MyProfile
 } from './kontakte'
 import { useContactWords } from './texte'
-import { contactsFor, scenes, type Scene } from './zustaende'
+import { ANSWERED, contactsFor, scenes, type Scene } from './zustaende'
 
 const { state, isOn, load, record } = useClickdummy()
 const actions = useSidebarActions()
 const dialogs = useDialogsStore()
 const chatOpen = useInboxChatOpenStore()
 const words = useContactWords()
+const t = useMessages()
 
 const entries = ref<ContactEntry[]>(contactsFor(isOn, load))
 const profile = ref<MyProfile>(scenes['liste']!.profile)
 const self = ref<string | null>(null)
 const contactsTab = ref(false)
+/** Die Seite „Mein Profil“ steht vorn (eigene Gruppe der Einstellungen). */
+const profilePage = ref(false)
 const query = ref('')
 const card = ref<string>()
 const edit = ref<string>()
@@ -69,13 +74,19 @@ const previewContact = computed(() => contactFromProfile(profile.value, preview.
 const nav = shallowRef<HTMLElement | null>(null)
 const inbox = shallowRef<HTMLElement | null>(null)
 const settings = shallowRef<HTMLElement | null>(null)
+const outline = shallowRef<HTMLElement | null>(null)
+const groups = shallowRef<HTMLElement | null>(null)
 const messages = shallowRef<{ id: string; head: HTMLElement; article: HTMLElement }[]>([])
 function scan(): void {
   inbox.value = document.querySelector<HTMLElement>('.inbox')
   nav.value = inbox.value?.querySelector<HTMLElement>('.top nav') ?? null
-  // Erst wenn Allgemein geladen ist: „Mein Profil“ steht am Ende des Abschnitts.
-  const general = document.querySelector<HTMLElement>('.settings-page[data-section="general"] .settings-page-inner')
-  settings.value = general?.querySelector('[data-setting="auto-save"]') ? general : null
+  settings.value = document.querySelector<HTMLElement>('.settings-page .settings-page-inner')
+  // Die Gliederung in der Seitenleiste; ihre Liste der Gruppen (nicht die Treffer des Filters).
+  outline.value = document.querySelector<HTMLElement>('.settings-outline:not(.filter-only)')
+  groups.value =
+    [...(outline.value?.querySelectorAll<HTMLElement>(':scope > ul') ?? [])].find((ul) =>
+      ul.querySelector(':scope > li > button[data-group]:not([data-group="profile"])')
+    ) ?? null
   const found = [...document.querySelectorAll<HTMLElement>('article[data-inbox-message]')].flatMap((article) => {
     const head = article.querySelector<HTMLElement>(':scope > .message-head')
     return head?.querySelector(':scope > .who') ? [{ id: article.dataset['inboxMessage']!, head, article }] : []
@@ -89,8 +100,15 @@ observer.observe(document.body, { childList: true, subtree: true })
 onBeforeUnmount(() => observer.disconnect())
 
 watch([inbox, contactsTab], ([element, on]) => element?.toggleAttribute('data-contacts', on), { immediate: true })
+watch([settings, outline, profilePage], ([page, list, on]) => {
+  page?.parentElement?.toggleAttribute('data-my-profile', on)
+  list?.toggleAttribute('data-my-profile', on)
+})
+// Wer die Seite Einstellungen verlässt, findet beim nächsten Öffnen den echten Abschnitt.
+watch(settings, (page) => page || (profilePage.value = false))
 
-const snapshot = computed(() => inboxSnapshot(entries.value))
+const snapshot = computed(() => inboxSnapshot(entries.value, { answered: state.value === ANSWERED }))
+const thread = computed(() => snapshot.value.threads[0]?.messages ?? [])
 const messageOf = (id: string) => snapshot.value.threads[0]?.messages.find((message) => message.id === id)
 
 async function until(test: () => unknown): Promise<void> {
@@ -103,10 +121,12 @@ async function show(scene: Scene): Promise<void> {
     contactsTab.value = false
     await actions.settings('general')
     await until(() => settings.value)
+    profilePage.value = true
     await nextTick()
-    document.querySelector('[data-setting="my-profile"]')?.scrollIntoView({ block: 'start' })
+    settings.value?.parentElement?.scrollTo?.({ top: 0 })
     return
   }
+  profilePage.value = false
   if (scene.page === 'chat') {
     contactsTab.value = false
     await chatOpen.openChat(threadId)
@@ -137,10 +157,13 @@ watch(
   { immediate: true }
 )
 
-/* Ein Klick auf einen echten Reiter verlässt die Kontakte. */
+/* Ein Klick auf einen echten Reiter verlässt die Kontakte, einer auf eine echte Gruppe oder einen Treffer „Mein Profil“. */
 function leaveTab(event: MouseEvent): void {
-  const tab = (event.target as Element | null)?.closest('.inbox .top nav .inbox-tab')
+  const target = event.target as Element | null
+  const tab = target?.closest('.inbox .top nav .inbox-tab')
   if (tab && !tab.classList.contains('contacts-tab')) contactsTab.value = false
+  const group = target?.closest('.settings-outline button')
+  if (group && !group.classList.contains('my-profile-group')) profilePage.value = false
 }
 document.addEventListener('click', leaveTab, { capture: true })
 onBeforeUnmount(() => document.removeEventListener('click', leaveTab, { capture: true }))
@@ -253,16 +276,35 @@ function openProfileContact(id: string): void {
       @add-me="preview = 'create'"
     />
   </Teleport>
-  <Teleport v-if="settings" :to="settings">
-    <SettingsMyProfile
+  <Teleport v-if="groups" :to="groups">
+    <li class="my-profile-item">
+      <button
+        type="button"
+        class="my-profile-group"
+        data-group="profile"
+        :aria-current="profilePage ? 'page' : undefined"
+        @click="profilePage = true"
+      >
+        {{ words.profile.heading }}
+      </button>
+    </li>
+  </Teleport>
+  <Teleport v-if="settings && profilePage" :to="settings">
+    <div class="my-profile-page">
+      <header class="settings-page-head">
+        <h1 tabindex="-1">{{ words.profile.heading }}</h1>
+        <span class="scope">{{ t.settingsPage.allFolders }}</span>
+      </header>
+      <SettingsMyProfile
       v-model="profile"
       :entries="entries"
       :self="self"
       @add-me="preview = 'create'"
       @is-me="mapSelf"
       @update="preview = 'update'"
-      @open="openProfileContact"
-    />
+        @open="openProfileContact"
+      />
+    </div>
   </Teleport>
   <template v-for="one in messages" :key="one.id">
     <template v-if="messageOf(one.id)">
@@ -276,7 +318,13 @@ function openProfileContact(id: string): void {
         />
       </Teleport>
       <Teleport :to="one.article">
-        <InboxContactDeliveries :message="messageOf(one.id)!" :entries="entries" :self="self" @open="card = $event" />
+        <InboxContactDeliveries
+          :message="messageOf(one.id)!"
+          :thread="thread"
+          :entries="entries"
+          :self="self"
+          @open="card = $event"
+        />
       </Teleport>
     </template>
   </template>
@@ -350,6 +398,30 @@ function openProfileContact(id: string): void {
 .inbox[data-contacts] > :is(.inbox-body, .empty, .agent-directory, .jobs, .overview, .role-notice),
 .inbox[data-contacts] [data-inbox-create] {
   display: none;
+}
+
+/* „Mein Profil“ ist die erste Gruppe der Gliederung; beim Bau ein Eintrag in `SETTINGS_GROUPS`. */
+.settings-outline .my-profile-item {
+  order: -1;
+}
+
+/* Steht „Mein Profil“ vorn, ist keine echte Gruppe die aktuelle und der echte Abschnitt weicht der eigenen Seite. */
+.settings-outline[data-my-profile] button:not(.my-profile-group):is([aria-current], .open) {
+  background: none;
+  color: var(--muted);
+  font-weight: inherit;
+}
+
+.settings-outline[data-my-profile] ul ul {
+  display: none;
+}
+
+.settings-page[data-my-profile] .settings-page-inner > :not(.my-profile-page) {
+  display: none;
+}
+
+.my-profile-page {
+  display: contents;
 }
 
 /* In den Nachrichten ersetzt die Kopfzeile mit Kontakten die bisherige. */
