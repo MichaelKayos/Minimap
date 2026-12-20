@@ -43,7 +43,7 @@ Zustände je Ziel: *nicht eingerichtet*, *aktuell*, *veraltet*, *abweichend*, *v
 ## Was schon da ist
 
 - **Bestand der Anbieter** (`src/main/adapters/node-files/native-inventory.ts`): liest für Claude Code `.claude/rules` und `.claude/skills`, für Codex `.agents/skills`, aber keine Agenten-Ordner. Kommt `.claude/agents` hinzu, erscheinen die Kopien von Minimap dort mit ihrem Marker als eigene, nicht als fremde Agenten.
-- **Gemeinsame Identität** ([Ticket 68](../issues/68-gemeinsames-schema-fuer-identitaet.md) auf dem Zweig `claude/agent-harness-freehand-b64312`, zurückgestellt): trennt Agent-ID, Rolle, Anbieterinstanz, Session und Konto. Die Kopie trägt nur die Agent-ID aus dem Profil, nie Session oder Konto; A3 hängt nicht davon ab.
+- **Gemeinsame Identität** ([Ticket 68](../issues/68-gemeinsames-schema-fuer-identitaet.md) auf dem Zweig `claude/agent-harness-freehand-b64312`, zurückgestellt): trennt Agent-ID, Rolle, Anbieterinstanz, Session und Konto. Die Kopie trägt nur die Agent-ID aus dem Profil, nie Session oder Konto; die Abbildung hängt nicht davon ab.
 - **Laufzeit** ([agent-runtime.md](agent-runtime.md)): `agentId + profileRevision` beschreibt das Profil; die Prüfsumme im Marker steht für diese Revision.
 
 ## Erster Schnitt
