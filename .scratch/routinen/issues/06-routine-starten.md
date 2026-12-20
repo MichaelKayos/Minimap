@@ -8,7 +8,7 @@ Plan: [Routinen](../spec.md), D2, D8, D9. Ersetzt den Teil „Agent als Zuständ
 
 **Blocked by:** 04, agenten-zugriff/14, agenten-zugriff/15
 
-**Status:** needs-info — der Teil „erledigt über die Agenten-API“ hängt an Entscheidungen, die noch fehlen
+**Status:** needs-info
 
 ## Abnahmekriterien
 
@@ -30,3 +30,5 @@ Plan: [Routinen](../spec.md), D2, D8, D9. Ersetzt den Teil „Agent als Zuständ
 - Der Teil ohne Agenten-API (Starten mit Workflow, Vorlage und Profil) braucht diese Antworten nicht; er kann vorab als eigenes Ticket abgespalten werden, wenn der Nutzer das will.
 
 ## Comments
+
+- 2026-12-20 · Bleibt `needs-info` (R16): Starten mit Agent und „erledigt“ über die Agenten-API brauchen `agenten-zugriff/14` und `/15`, die nur auf `feature/agenten-zugriff` (PR #280) liegen. Wieder `ready-for-agent`, sobald #280 auf `main` ist.

@@ -29,4 +29,6 @@ Plan: [Routinen](../spec.md), D3, D4, D8, D10, V1–V6, V9. [ADR 0043](../../../
 
 ## Comments
 
-- 2026-12-20 · V1–V9 sind abgeleitete Vorschläge, vom Nutzer noch nicht bestätigt (siehe Spec). Ändert der Clickdummy 01 sie, gelten die geänderten.
+- 2026-12-20 · V1–V9 hat der Nutzer bestätigt (siehe Spec). Ändert die Abnahme des Clickdummys 01 eine davon, gilt die geänderte.
+
+- 2026-12-20 · Übergabe an den Autopilot.

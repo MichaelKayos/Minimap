@@ -30,3 +30,5 @@ Plan: [Routinen](../spec.md), D1, D4, D5, D7, D10, D11, V3. Rezept `docs/howto/n
   - Prüfung: critical · Nutzer vergleicht in der laufenden App · manual
 
 ## Comments
+
+- 2026-12-20 · Übergabe an den Autopilot.

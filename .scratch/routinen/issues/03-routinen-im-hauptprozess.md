@@ -28,3 +28,5 @@ Plan: [Routinen](../spec.md), D3, D5, D11, V7, V9. [ADR 0043](../../../docs/adr/
   - Prüfung: standard · Vertragstest · manual
 
 ## Comments
+
+- 2026-12-20 · Übergabe an den Autopilot.

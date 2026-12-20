@@ -36,13 +36,13 @@ Jedes Projekt hat Pflichten, die immer wiederkommen: Abhängigkeiten aktualisier
 - **D10 Rhythmus:** `every` ist eine Zahl mit Einheit `d`, `w`, `m` oder `y` (`3d`, `2w`, `1m`, `1y`). Alles andere ist ungültig, und die Routine steht als *ungültig* mit Grund da.
 - **D11 Neu zuweisen:** Jeder weist auf der Seite der Routine neu zu, nach dem Diff. Es gibt keine Anfrage und keine Zustimmung.
 
-## Vorschläge zu offenen Lücken (abgeleitet, vom Nutzer noch nicht bestätigt)
+## Entscheidungen zu den Lücken (vom Nutzer bestätigt 2026-12-20)
 
-D1–D11 lassen ein paar Fälle offen. Die Tickets bauen nach diesen Vorschlägen; wer sie ändern will, ändert sie hier und in Ticket [02](issues/02-modell-lesen-faelligkeit.md).
+D1–D11 ließen ein paar Fälle offen. Der Nutzer hat V1–V9 am 2026-12-20 so bestätigt; die Tickets bauen danach. Ticket 06 bleibt `needs-info`, bis die Agenten-API (`agenten-zugriff/14`, `/15`, PR #280) auf `main` ist.
 
 - **V1 Kalendertage:** `starts` und `last_done` sind Kalenderdaten `YYYY-MM-DD` ohne Uhrzeit. Fälligkeit zählt in Kalendertagen des Rechners (Ortszeit).
 - **V2 Grenze fällig/überfällig:** *fällig* am Tag der Fälligkeit, *überfällig* ab dem Tag danach, mit den Tagen seit der Fälligkeit (`überfällig seit 3 Tagen`). Vor der Fälligkeit und mit `last_done` steht *erledigt*.
-- **V3 Noch nicht begonnen:** Nie erledigt und `starts` in der Zukunft: Zustand *geplant* mit Datum. Keines der fünf Wörter aus D4 passt; das sechste Wort ist ein Vorschlag.
+- **V3 Noch nicht begonnen:** Nie erledigt und `starts` in der Zukunft: Zustand *geplant* mit Datum. Keines der fünf Wörter aus D4 passt; das sechste Wort hat der Nutzer bestätigt.
 - **V4 Monate und Jahre:** `1m` ab dem 31. Januar ist der letzte Tag des Februars; `1y` ab dem 29. Februar ist der 28. Februar. Die Zahl ist eine ganze Zahl von 1 bis 999; `0d` ist ungültig.
 - **V5 Zukunft und Lücken:** `last_done` nach heute ist ungültig (Grund: liegt in der Zukunft). Fehlen `last_done` und `starts`, ist die Routine ungültig.
 - **V6 Workflow oder Vorlage:** höchstens eins von beiden. Beide zugleich: ungültig.

@@ -26,7 +26,7 @@ Plan: [Routinen](../spec.md), D1, D2, D4, D5, D6, D7, D11, V2, V3, V8.
   - Prüfung: standard · Anlegen und Fehler am Feld durchgespielt · manual
 - [ ] Die Inbox zeigt eigene fällige Routinen leise in einer Gruppe „Routinen“, ein Eintrag je Routine, ohne Zähler am Ribbon (D6, V8). Fremde Routinen stehen dort nicht.
   - Prüfung: critical · Nutzer nimmt Ort und Ruhe der Einträge ab · manual
-- [ ] Der Nutzer nimmt den Clickdummy ab; angenommene oder geänderte Vorschläge V1–V9 stehen in der Spec als Entscheidungen.
+- [ ] Der Nutzer nimmt den Clickdummy ab; ändert er dabei eine der bestätigten Entscheidungen V1–V9, steht die Änderung in der Spec und in Ticket 02.
   - Prüfung: critical · Abnahme des Nutzers im Ticket vermerkt · manual
 - [ ] Texte aus dem Katalog `src/shared/i18n/` wie im Rezept, neue Texte in de und en; keine erklärenden Hinweissätze.
   - Prüfung: standard · Umschalten auf Englisch zeigt keine deutschen Reste · manual

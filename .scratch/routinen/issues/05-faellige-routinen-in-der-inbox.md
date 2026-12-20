@@ -26,3 +26,5 @@ Plan: [Routinen](../spec.md), D6, V7, V8.
   - Prüfung: critical · Nutzer prüft in der laufenden App · manual
 
 ## Comments
+
+- 2026-12-20 · Übergabe an den Autopilot.
