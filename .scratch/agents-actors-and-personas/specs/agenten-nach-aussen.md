@@ -32,6 +32,12 @@ Wer das Repository klont, findet die Agenten des Projekts in seinem Werkzeug (Cl
 - **A6 Rechte:** nie weitere Rechte als im Werkzeug eingestellt (ADR 0041). Die Werkzeuge des MCP-Endpunkts von Minimap stehen nicht in der Kopie; dafür gibt es die Projekteinträge aus ADR 0028.
 - **A7 Ort in der Oberfläche:** im Profil eines Agenten ein Abschnitt „Für Agenten-Werkzeuge“ mit je Ziel einer Zeile (Datei, Zustand als Wort, Knopf), und in Einstellungen › Ordner (`ENVIRONMENT.md`, ADR 0038) eine Zeile je Agent, damit alles, was das Projekt nach außen gibt, an einer Stelle steht.
 
+## Was schon da ist
+
+- **Bestand der Anbieter** (`src/main/adapters/node-files/native-inventory.ts`): liest für Claude Code `.claude/rules` und `.claude/skills`, für Codex `.agents/skills`, aber keine Agenten-Ordner. Kommt `.claude/agents` hinzu, erscheinen die Kopien von Minimap dort mit ihrem Marker als eigene, nicht als fremde Agenten.
+- **Gemeinsame Identität** ([Ticket 68](../issues/68-gemeinsames-schema-fuer-identitaet.md) auf dem Zweig `claude/agent-harness-freehand-b64312`, zurückgestellt): trennt Agent-ID, Rolle, Anbieterinstanz, Session und Konto. Die Kopie trägt nur die Agent-ID aus dem Profil, nie Session oder Konto; A3 hängt nicht davon ab.
+- **Laufzeit** ([agent-runtime.md](agent-runtime.md)): `agentId + profileRevision` beschreibt das Profil; die Prüfsumme im Marker steht für diese Revision.
+
 ## Offene Fragen
 
 1. Welche Ziele zuerst? Vorschlag: `.claude/agents/` allein erreicht drei Werkzeuge; Codex und Gemini folgen im selben Ticket, weil das Format nah ist.

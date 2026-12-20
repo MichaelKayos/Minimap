@@ -4,7 +4,9 @@
 
 **Type:** feature
 
-**Status:** ready-for-agent (nach 69)
+**Blocked by:** 69
+
+**Status:** needs-info — ADR 0041 erst beschließen
 
 [Spec](../specs/agenten-nach-aussen.md) · [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md)
 

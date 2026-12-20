@@ -4,7 +4,9 @@
 
 **Type:** feature
 
-**Status:** needs-info (Clickdummy zuerst, offene Fragen 1 und 5)
+**Blocked by:** 70
+
+**Status:** needs-info — Clickdummy zuerst, offene Fragen 1 und 5
 
 [Spec](../specs/agenten-nach-aussen.md) · [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md)
 

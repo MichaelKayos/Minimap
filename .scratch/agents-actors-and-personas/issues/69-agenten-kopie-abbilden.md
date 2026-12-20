@@ -4,7 +4,7 @@
 
 **Type:** feature
 
-**Status:** needs-info (offene Fragen 2, 3 und 6 der Spec)
+**Status:** needs-info — offene Fragen 2, 3 und 6 der Spec, ADR 0041 vorgeschlagen
 
 [Spec](../specs/agenten-nach-aussen.md) · [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md)
 
