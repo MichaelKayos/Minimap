@@ -1,6 +1,6 @@
 # Agenten nach außen
 
-Die Agenten von Minimap sollen auch in Agenten-Werkzeugen außerhalb der App zur Verfügung stehen, so wie Claude Code `.claude/agents/` liest. Gegenstück zu den Workflows als Skills (ADR 0035, Zweig `claude/workflows-als-skills-6e7bc2`). Entschieden ist der Vorschlag in [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md); dieses Papier ist ohne Grilling entstanden, die Fragen unten sind offen.
+Die Agenten von Minimap sollen auch in Agenten-Werkzeugen außerhalb der App zur Verfügung stehen, so wie Claude Code `.claude/agents/` liest. Gegenstück zu den Workflows als Skills (ADR 0035, Zweig `claude/workflows-als-skills-6e7bc2`). Gegrillt am 20. Dezember 2026 (G1 bis G15); festgehalten in [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md).
 
 Grundlage: [Recherche der Agenten-Dateien](../research/agenten-nach-aussen/agenten-dateien.md).
 
@@ -8,29 +8,37 @@ Grundlage: [Recherche der Agenten-Dateien](../research/agenten-nach-aussen/agent
 
 Wer das Repository klont, findet die Agenten des Projekts in seinem Werkzeug (Claude Code, Codex, Gemini CLI, VS Code/Copilot, Cursor), ohne Minimap. In Minimap bleibt das Profil die eine Quelle; was nach außen geht, ist eine erzeugte Kopie mit Zustand als Wort.
 
-## Entscheidungen (Vorschlag)
+## Entscheidungen
 
-- **A1 Quelle:** `.minimap/agents/<id>.md` bleibt die einzige Quelle; die Kopien entstehen daraus und werden nie zurückgelesen.
-- **A2 Ziele:** `.claude/agents/minimap-<id>.md` (Claude Code, VS Code/Copilot, Cursor), `.codex/agents/minimap-<id>.toml`, `.gemini/agents/minimap-<id>.md`. Der Präfix `minimap-` vermeidet Namensgleichheit mit eigenen Agenten des Nutzers und mit den eingebauten von Codex (`default`, `worker`, `explorer`).
-- **A3 Abbildung:**
+- **G1 Eine Quelle, eine Richtung:** `.minimap/agents/<id>.md` ist die einzige Quelle. Die Kopien entstehen daraus und werden nie zurückgelesen; eine Änderung von Hand zeigt *abweichend* mit Diff.
+- **G2 Schreiben nur auf Klick:** „Für Agenten-Werkzeuge speichern …“ zeigt den Diff, geschrieben wird nach Bestätigung. Speichern eines Profils macht seine Kopien nur *veraltet*.
+- **G3 Ziele:** zuerst `.claude/agents/` (Claude Code, VS Code/Copilot, Cursor), im selben Feature danach `.codex/agents/` (TOML) und `.gemini/agents/`. Keine Ordner für Copilot oder Cursor.
+- **G4 Name:** `minimap-<id>` (Aufruf `@minimap-chief-of-staff`). Liegt dort eine Datei ohne Marker, ist sie *fremd*: Minimap schreibt nicht.
+- **G5 Rechte:** nie `permissionMode`, `hooks`, `mcpServers`, `skills` oder Befehle. `read-only` schränkt die Werkzeuge ein, wo das Format es kann; `edit` und `full` lassen das Feld weg.
+- **G6 Was nach außen geht:** nur Agentenprofile mit `activation` nicht `disabled` und `provider` nicht `mailbox`, je Profil auf Klick; „Alle speichern …“ mit einem gemeinsamen Diff ist erlaubt. Keine Personas, keine Akteure.
+- **G7 Marker:** ein Kommentar am Anfang des Texts, `<!-- minimap-agent: <id> · v1 · <prüfsumme> -->`, in TOML `# minimap-agent: …`. Die Prüfsumme steht für die Profilrevision.
+- **G8 Im Repository:** Die Kopien sind gewöhnliche Projektdateien und gehören ins Repository; Minimap ändert keine `.gitignore`.
+- **G9 Verwaist:** Ist das Profil gelöscht oder umbenannt, bleibt die Kopie mit dem Zustand *verwaist* und bietet „Entfernen …“ mit Diff. Nie Löschen mit dem Profil ohne Frage.
+- **G10 Text der Kopie:** die Anweisungen des Profils und ein fester Absatz aus dem Katalog mit der Herkunft („Agent aus Minimap, Profil `.minimap/agents/<id>.md`; Änderungen dort“). Keine Werkzeuge von Minimap; der Verweis auf die Agenten-API folgt in [73](../issues/73-agenten-kopie-verweist-auf-die-agenten-api.md).
+- **G11 Oberfläche:** im Profil der Abschnitt „Für Agenten-Werkzeuge“ mit je Ziel Datei, Zustand als Wort und Knopf; in Einstellungen › Ordner die Zeile „Agenten für Werkzeuge“ mit der Zahl je Zustand und „Alle speichern …“.
+- **G12 `ENVIRONMENT.md`:** nennt die Agenten nicht; `.minimap/agents/` ist die Liste.
+- **G13 Nur im Projekt:** nie in `~/.claude/agents/`, `~/.codex/agents/` oder `~/.gemini/agents/`.
+- **G14 Modell und Aufwand:** `model: default` schreibt kein Modell. Ein bestimmtes Modell und `effort` stehen nur in der Kopie für den Anbieter des Profils (Claude Code `model`, `effort`; Codex `model`, `model_reasoning_effort`; Gemini `model`).
+- **G15 Lesewerkzeuge bei `read-only`:** Claude Code `tools: Read, Grep, Glob, WebFetch, WebSearch`; Gemini CLI die Lese- und Webwerkzeuge (Namen in 69 gegen die Dokumentation geprüft). Wo das Format nichts einschränkt (Codex), steht im Text „Nur lesen, nichts ändern.“, und Minimap zeigt „Rechte nicht übertragbar“.
 
-  | Profil | Claude Code | Codex | Gemini CLI |
-  |---|---|---|---|
-  | `id` | `name: minimap-<id>` | `name` | `name` |
-  | `description` | `description` | `description` | `description` |
-  | Text | Text | `developer_instructions` | Text |
-  | `model` (nicht `default`, nur beim eigenen Anbieter) | `model` | `model` | `model` |
-  | `effort` | `effort` | `model_reasoning_effort` | – |
-  | `capability_profile: read-only` | `tools: Read, Grep, Glob` | – (kein Feld, das einschränkt) | `tools` mit Lesewerkzeugen |
-  | `edit`, `full` | Feld fehlt | – | Feld fehlt |
-  | `name` (Anzeigename) | erste Zeile im Text | Kommentar | erste Zeile im Text |
-  | `activation`, `allowed_targets`, `max_concurrent_runs`, `provider: mailbox` | nicht übertragen | | |
+Zustände je Ziel: *nicht eingerichtet*, *aktuell*, *veraltet*, *abweichend*, *verwaist*, *fremd*.
 
-  Ein Profil mit `activation: disabled` oder `provider: mailbox` geht nicht nach außen.
-- **A4 Marker:** ein Kommentar am Anfang des Texts (`<!-- minimap-agent: <id> · v1 · <prüfsumme> -->`, in TOML `# minimap-agent: …`), nicht in der Frontmatter: Nicht jedes Werkzeug übergeht unbekannte Felder sicher (Gemini unbestätigt).
-- **A5 Schreiben:** nur auf Klick mit Diff, gegen den gelesenen Stand; Zustände *nicht eingerichtet*, *aktuell*, *veraltet*, *abweichend*; Entfernen nur mit Marker (ADR 0028, 0035).
-- **A6 Rechte:** nie weitere Rechte als im Werkzeug eingestellt (ADR 0041). Die Werkzeuge des MCP-Endpunkts von Minimap stehen nicht in der Kopie; dafür gibt es die Projekteinträge aus ADR 0028.
-- **A7 Ort in der Oberfläche:** im Profil eines Agenten ein Abschnitt „Für Agenten-Werkzeuge“ mit je Ziel einer Zeile (Datei, Zustand als Wort, Knopf), und in Einstellungen › Ordner (`ENVIRONMENT.md`, ADR 0038) eine Zeile je Agent, damit alles, was das Projekt nach außen gibt, an einer Stelle steht.
+### Abbildung
+
+| Profil | Claude Code | Codex | Gemini CLI |
+|---|---|---|---|
+| `id` | `name: minimap-<id>` | `name` | `name` |
+| `description` | `description` | `description` | `description` |
+| Text | Text | `developer_instructions` | Text |
+| `model`, `effort` | nach G14 | nach G14 | nach G14 |
+| `capability_profile` | nach G15 | Textzeile | nach G15 |
+| `name` (Anzeigename) | im Absatz der Herkunft | Kommentar | im Absatz der Herkunft |
+| `activation`, `allowed_targets`, `max_concurrent_runs` | nicht übertragen | | |
 
 ## Was schon da ist
 
@@ -38,15 +46,6 @@ Wer das Repository klont, findet die Agenten des Projekts in seinem Werkzeug (Cl
 - **Gemeinsame Identität** ([Ticket 68](../issues/68-gemeinsames-schema-fuer-identitaet.md) auf dem Zweig `claude/agent-harness-freehand-b64312`, zurückgestellt): trennt Agent-ID, Rolle, Anbieterinstanz, Session und Konto. Die Kopie trägt nur die Agent-ID aus dem Profil, nie Session oder Konto; A3 hängt nicht davon ab.
 - **Laufzeit** ([agent-runtime.md](agent-runtime.md)): `agentId + profileRevision` beschreibt das Profil; die Prüfsumme im Marker steht für diese Revision.
 
-## Offene Fragen
-
-1. Welche Ziele zuerst? Vorschlag: `.claude/agents/` allein erreicht drei Werkzeuge; Codex und Gemini folgen im selben Ticket, weil das Format nah ist.
-2. Präfix `minimap-` im Namen, oder der `id` allein (kürzer beim Aufruf, `@chief-of-staff`)?
-3. Soll `read-only` in Codex über `features.*` (Shell aus) abgebildet werden? Die Seite nennt keinen sicheren Schalter für Schreiben.
-4. Gehört eine Liste der Agenten in `ENVIRONMENT.md` (Feld `agents`), oder reicht der Ordner?
-5. Auch nach `.github/agents/` und `.cursor/agents/` schreiben, oder genügt `.claude/agents/`, das beide lesen?
-6. Persona und Akteur (Produktstudio): Gehen sie mit nach außen, oder nur Agenten mit Profil?
-
 ## Erster Schnitt
 
-Tickets 69 bis 72 unter `issues/`: Abbildung als reine Funktion, Schreiben mit Diff und Zuständen, Oberfläche nach Clickdummy, Doku und E2E.
+Tickets 69 bis 73 unter `issues/`: Abbildung als reine Funktion (69), Schreiben mit Diff und Zuständen (70), Oberfläche nach Clickdummy (71), Doku und E2E (72), Verweis auf die Agenten-API (73, nach agent-control).

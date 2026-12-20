@@ -6,7 +6,7 @@
 
 **Blocked by:** 69
 
-**Status:** needs-info — ADR 0041 erst beschließen
+**Status:** ready-for-agent
 
 [Spec](../specs/agenten-nach-aussen.md) · [ADR 0041](../../../docs/adr/0041-eigene-agenten-dateien-fuer-minimap-agenten.md)
 
@@ -14,6 +14,8 @@
 
 - [ ] Vertrag mit Stand je Agent und Ziel samt Diff, und Schreiben nach Bestätigung (Muster `mcp-project.*`, ADR 0028); die Umgebung ist die des Fensters.
 - [ ] Anlegen überschreibt nie (`expect: 'absent'`); Aktualisieren und Entfernen nur mit Marker und gegen den gezeigten Stand (`changed`).
-- [ ] Entfernen löscht nur die Datei, leere Ordner bleiben.
+- [ ] Entfernen löscht nur die Datei, leere Ordner bleiben; eine *verwaiste* Kopie wird nur auf Klick entfernt, nie mit dem Profil.
+- [ ] „Alle speichern …“ schreibt alle gewählten Kopien nach einem gemeinsamen Diff; scheitert eine, bleiben die anderen geschrieben und die eine nennt ihren Grund.
+- [ ] Nur Ordner im Projekt, nie unter `~`; keine Änderung an `.gitignore`.
 - [ ] Nichts geschieht beim Öffnen, beim Start oder beim Speichern eines Profils (Test).
 - [ ] Die Sperrliste der Erweiterungs-API gilt weiter: Erweiterungen schreiben diese Dateien nicht.
