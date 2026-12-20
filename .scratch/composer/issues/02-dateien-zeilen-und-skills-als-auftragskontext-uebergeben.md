@@ -2,17 +2,19 @@
 stage: build
 ---
 
-# 11: Dateien, Zeilen und Skills als Auftragskontext übergeben
+# 02: Dateien, Zeilen und Skills als Auftragskontext übergeben
+
+**Früher:** `native-agent-sessions/11`
 
 **What to build:** Datei- und Skill-Auswahl sowie Drag-and-drop im Composer mit strukturierter Übergabe beim Senden ergänzen. Der Hauptprozess prüft den Arbeitsbereich, den Anhang und die Fähigkeiten des Providers vor jeder Übergabe.
 
 **Type:** task
 
-**Blocked by:** 06, 10
+**Blocked by:** 01, native-agent-sessions/10
 
 **Status:** ready-for-agent
 
-Der [Explorer-Vertrag](../../../src/shared/contract/explorer.ts) und der vorhandene [Drag-Store](../../../src/renderer/src/stores/drag.ts) bleiben Bezugspunkte für Dateikontext. [Clickdummy „Skills und Dateien“](../prototype/agent-sessions/clickdummy.html#demo=code-skills) zeigt die Eingabe. Zeilenbezüge und ihre Fassungsprüfung kommen aus Ticket 10.
+Der [Explorer-Vertrag](../../../src/shared/contract/explorer.ts) und der vorhandene [Drag-Store](../../../src/renderer/src/stores/drag.ts) bleiben Bezugspunkte für Dateikontext. [Clickdummy „Skills und Dateien“](../../native-agent-sessions/prototype/agent-sessions/clickdummy.html#demo=code-skills) zeigt die Eingabe. Zeilenbezüge und ihre Fassungsprüfung kommen aus [native-agent-sessions/10](../../native-agent-sessions/issues/10-code-nachweise-diff-und-zeilenreview-anzeigen.md).
 
 ## Abnahmekriterien
 
@@ -25,5 +27,5 @@ Der [Explorer-Vertrag](../../../src/shared/contract/explorer.ts) und der vorhand
 
 ## Comments
 - 49b59c0d, c06dc524, bd7639eb, 7c581d8e, b24fb32b: gebaut in Welle 6, Prüfung am Ende.
-- Integrierte Prüfung: Formatierung, Typprüfung und Lint bestanden. `npm run check` scheiterte in `npm test`: 13 fehlgeschlagen, 8587 bestanden, 34 übersprungen. Elf Zeitüberschreitungen in Regel-, CLI-, Setup- und Workflow-Tests. `delivery-crash.test.ts`: `expected '' to contain „Persistenzgrenze erreicht“`. `branch-watch.test.ts`: `expected 7 to be 5`. Alle sieben Fehler der Electron-Stufe bestanden im Einzeltest. [Paketabnahme und Grenzen](13-codex-paketabnahme.md).
+- Integrierte Prüfung: Formatierung, Typprüfung und Lint bestanden. `npm run check` scheiterte in `npm test`: 13 fehlgeschlagen, 8587 bestanden, 34 übersprungen. Elf Zeitüberschreitungen in Regel-, CLI-, Setup- und Workflow-Tests. `delivery-crash.test.ts`: `expected '' to contain „Persistenzgrenze erreicht“`. `branch-watch.test.ts`: `expected 7 to be 5`. Alle sieben Fehler der Electron-Stufe bestanden im Einzeltest. [Paketabnahme und Grenzen](../../native-agent-sessions/issues/13-codex-paketabnahme.md).
 - Nachlauf: `npm run quality:change -- --base 324d9e2c` bestanden. Die betroffenen Anwendungs- und Regeltests bestanden über getrennte Läufe. Der gemeinsame Prüfaufruf blieb rot, daher bleibt das Ticket in der Bauspalte.

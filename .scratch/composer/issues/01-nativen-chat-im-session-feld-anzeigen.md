@@ -2,17 +2,19 @@
 stage: build
 ---
 
-# 06: Nativen Chat im Session-Feld anzeigen
+# 01: Nativen Chat im Session-Feld anzeigen
+
+**Früher:** `native-agent-sessions/06`
 
 **What to build:** Vue-Chat und Composer für eine Agenten-Session im vorhandenen Session-Feld anzeigen. Validierte Minimap-Ereignisse über eine IPC-Connection in den TanStack-AI-Vue-Client übertragen.
 
 **Type:** task
 
-**Blocked by:** 03, 05
+**Blocked by:** native-agent-sessions/03, native-agent-sessions/05
 
 **Status:** ready-for-agent
 
-Der Renderer verwendet den Session- und Laufvertrag aus [Spezifikation](../spec.md) und [Architektur](../../../docs/architecture.md). Der Stream-Adapter übersetzt die Darstellungsereignisse. Berechtigungen, Laufzustand und Ergebnis kommen vom Hauptprozess. Den Einstieg in [LayoutPane.vue](../../../src/renderer/src/components/frame/LayoutPane.vue) verwenden. [Clickdummy](../prototype/agent-sessions/clickdummy.html#scene=chat) und [langer Verlauf](../prototype/agent-sessions/clickdummy.html#scene=long) liefern die Interaktionsreferenz.
+Der Renderer verwendet den Session- und Laufvertrag aus [Spezifikation](../../native-agent-sessions/spec.md) und [Architektur](../../../docs/architecture.md). Der Stream-Adapter übersetzt die Darstellungsereignisse. Berechtigungen, Laufzustand und Ergebnis kommen vom Hauptprozess. Den Einstieg in [LayoutPane.vue](../../../src/renderer/src/components/frame/LayoutPane.vue) verwenden. [Clickdummy](../../native-agent-sessions/prototype/agent-sessions/clickdummy.html#scene=chat) und [langer Verlauf](../../native-agent-sessions/prototype/agent-sessions/clickdummy.html#scene=long) liefern die Interaktionsreferenz.
 
 ## Abnahmekriterien
 
@@ -25,5 +27,5 @@ Der Renderer verwendet den Session- und Laufvertrag aus [Spezifikation](../spec.
 
 ## Comments
 - 39a88555, 4d6c0c9a: gebaut in Welle 4, Prüfung am Ende.
-- Integrierte Prüfung: Formatierung, Typprüfung und Lint bestanden. `npm run check` scheiterte in `npm test`: 13 fehlgeschlagen, 8587 bestanden, 34 übersprungen. Elf Zeitüberschreitungen in Regel-, CLI-, Setup- und Workflow-Tests. `delivery-crash.test.ts`: `expected '' to contain „Persistenzgrenze erreicht“`. `branch-watch.test.ts`: `expected 7 to be 5`. Alle sieben Fehler der Electron-Stufe bestanden im Einzeltest. [Paketabnahme und Grenzen](13-codex-paketabnahme.md).
+- Integrierte Prüfung: Formatierung, Typprüfung und Lint bestanden. `npm run check` scheiterte in `npm test`: 13 fehlgeschlagen, 8587 bestanden, 34 übersprungen. Elf Zeitüberschreitungen in Regel-, CLI-, Setup- und Workflow-Tests. `delivery-crash.test.ts`: `expected '' to contain „Persistenzgrenze erreicht“`. `branch-watch.test.ts`: `expected 7 to be 5`. Alle sieben Fehler der Electron-Stufe bestanden im Einzeltest. [Paketabnahme und Grenzen](../../native-agent-sessions/issues/13-codex-paketabnahme.md).
 - Nachlauf: `npm run quality:change -- --base 324d9e2c` bestanden. Die betroffenen Anwendungs- und Regeltests bestanden über getrennte Läufe. Der gemeinsame Prüfaufruf blieb rot, daher bleibt das Ticket in der Bauspalte.

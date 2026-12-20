@@ -8,6 +8,8 @@ Erzeugt von `scripts/scratch-migration/mapping.mjs` vor dem Verschieben (`move.m
 
 **Nachtrag 2026-12-18:** Das Epic „Software Design“ fasst die acht Bausteine der Architektur zusammen (`prozesse-und-zusammenbau`, `vertrag-und-ipc`, `kern-und-ports`, `agenten-anbindung`, `oberflaechen-architektur`, `geteilte-domaene`, `daten-und-persistenz`, `testarchitektur`), dazu `architecture`, `quality`, `testing` und `infrastructure`. Offene technische Tickets, die klar zu einem Baustein gehören, zogen dorthin und bekamen eine neue Nummer; die alte steht vorn in ihrer Zeile **Früher:**, die ganze Zuordnung in [software-design.tsv](software-design.tsv).
 
+**Nachtrag 2026-12-18:** Neuer Bereich `composer` im neuen Epic „User Interface“, in das auch der Bereich `user-interface` wechselt. Drei Tickets zogen um und tragen ihre alte Nummer unter **Früher:**: `native-agent-sessions/06` ist `composer/01`, `native-agent-sessions/11` ist `composer/02`, `agents-actors-and-personas/57` ist `composer/03` (Tabelle: [composer.tsv](composer.tsv)).
+
 | Bereich | Tickets | offen | davon Blocker in anderem Bereich |
 |---|---|---|---|
 | `sessions` | 39 | 4 | 7 |

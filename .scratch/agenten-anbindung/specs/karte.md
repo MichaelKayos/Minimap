@@ -526,12 +526,12 @@ Produktfunktionen bleiben in ihrem Fachbereich. Technische Tickets bleiben, wenn
 - native-agent-sessions/03 — Vertrag und Zustandsmodell für native Agenten-Sessions — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/04 — Codex-Abo-Anmeldung und App-Server-Adapter — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/05 — Native Sessions speichern und Läufe im Hauptprozess führen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
-- native-agent-sessions/06 — Nativen Chat im Session-Feld anzeigen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
+- composer/01 (früher native-agent-sessions/06) — Nativen Chat im Session-Feld anzeigen — ready-for-agent (stage build) — Bleibt: steht im Bereich `composer`, Epic „User Interface“.
 - native-agent-sessions/07 — Session-Art in Start und Workspace integrieren — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/08 — Sessionkontext, Modell und Freigaben bedienen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/09 — Arbeitsordner binden und Aktionsfreigaben durchsetzen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/10 — Code-Nachweise, Diff und Zeilenreview anzeigen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
-- native-agent-sessions/11 — Dateien, Zeilen und Skills als Auftragskontext übergeben — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
+- composer/02 (früher native-agent-sessions/11) — Dateien, Zeilen und Skills als Auftragskontext übergeben — ready-for-agent (stage build) — Bleibt: steht im Bereich `composer`, Epic „User Interface“.
 - native-agent-sessions/12 — Native Aufträge nach Fenster- oder Laufzeitverlust weiterführen — ready-for-agent (stage build) — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts) Bleibt: steht in der Spalte „Bauen“.
 - native-agent-sessions/13 — Codex im gepackten Minimap abnehmen — needs-triage — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts)
 - native-agent-sessions/14 — Antigravity ACP als zweiten Anbieter qualifizieren — needs-triage — passt, weil native Chat-Sessions (src/main/sessions/native-*.ts)

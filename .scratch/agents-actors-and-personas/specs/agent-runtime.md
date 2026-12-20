@@ -54,7 +54,7 @@ Der [gemeinsame Clickdummy](../../design-studio/prototype/produktstudio-gesamt/R
 
 **Daten.** Vorlagen enthalten nur Namen, Text, Reihenfolge und Zuordnung. Sie verleihen keine Rechte. Für den Clickdummy bleiben sie je HTML-Pfad und Beispielprojekt im lokalen Browserspeicher. Es gibt keine automatische Synchronisation. Entwürfe für neue Nachrichten gehören zum jeweiligen Agenten, Antworten zur Unterhaltung. Die App muss stabile Identitäten verwenden und bei Konflikten fremde Änderungen erhalten.
 
-**Grenzen.** Der Browser simuliert Antworten, Dateibeispiele, Berechtigungen, Kontextverbrauch und Zeitabläufe. Bei selbst gewählten Anhängen ist nur die lokale Bild- und Textvorschau real. Office-Dateien werden nicht extrahiert. Der Entwurf simuliert keine echte Anbieteranmeldung, Wiederherstellung lokaler Dateien, parallelen Schreibzugriffe oder Befehlsausführung. Zustellfehler, Konfliktauflösung und unbestätigte Starts brauchen die nativen Verträge. Diese Punkte prüft [57](../issues/57-profil-composer.md).
+**Grenzen.** Der Browser simuliert Antworten, Dateibeispiele, Berechtigungen, Kontextverbrauch und Zeitabläufe. Bei selbst gewählten Anhängen ist nur die lokale Bild- und Textvorschau real. Office-Dateien werden nicht extrahiert. Der Entwurf simuliert keine echte Anbieteranmeldung, Wiederherstellung lokaler Dateien, parallelen Schreibzugriffe oder Befehlsausführung. Zustellfehler, Konfliktauflösung und unbestätigte Starts brauchen die nativen Verträge. Diese Punkte prüft [composer/03](../../composer/issues/03-profil-composer.md).
 
 ## Was bereits vorhanden ist
 
