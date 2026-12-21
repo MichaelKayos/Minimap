@@ -235,6 +235,11 @@ Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das wede
 _Avoid_: verwaist, kaputt
 _English_: Stuck
 
+**Routine**:
+Eine wiederkehrende Pflicht eines Projekts mit einem Zuständigen (`human:<id>` oder `agent:<id>`): Titel, Rhythmus (`every`, etwa `2w`), Schritte als Markdown-Checkliste und die letzte Erledigung (`last_done`, `last_done_by`), sonst kein Verlauf. Eine Datei `.minimap/routines/<id>.md`, committet mit dem Repository. Ihr Zustand steht als Wort: *fällig*, *überfällig*, *erledigt*, *pausiert*, *ungültig* (vorgeschlagen dazu *geplant*). Eine Routine läuft nie von selbst, auch nicht mit einem Agenten als Zuständigem: Eine Person hakt sie ab oder startet mit einem Klick den Workflow oder die Vorlage, die sie nennt. Das unterscheidet sie von einem Workflow mit Zeitplan-Auslöser, der ohne Menschen startet, und vom *Autopilot*, der einmalige Tickets umsetzt. Ribbon-Bereich „Routinen“ (`routines`). Spec `.scratch/routinen/spec.md`, [ADR 0043](docs/adr/0043-routinen-als-markdown-dateien-in-minimap.md). Claude Code nannte seine geplanten Aufgaben in der Cloud früher ebenfalls „Routinen“; das ist etwas anderes.
+_Avoid_: Aufgabe (allein), Zeitplan, Job, wiederkehrendes Ticket
+_English_: Routine
+
 **Verbrauch** (_English_: usage):
 Die Tokens einer Session, gelesen aus ihrem Transkript von Claude Code auf diesem Rechner, je Modell, Effort und Tag, jede Antwort einmal. Der Verbrauch ist die Grundlage der *Geschätzten Kosten*; Minimap hält ihn nur im Hauptprozess und schreibt nichts in die Transkripte.
 _Avoid_: Nutzung, Konsum
