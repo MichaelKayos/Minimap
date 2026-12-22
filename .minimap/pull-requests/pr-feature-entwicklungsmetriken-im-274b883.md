@@ -3,8 +3,6 @@ schema_version: 3
 id: "pr-feature-entwicklungsmetriken-im-274b883"
 title: "Entwicklungsmetriken im Produkt zeigen"
 stage: "refinement"
-assignees:
-  - "Luis85"
 claim:
   status: "claimed"
   since: "2026-12-22T20:03:55.964Z"
@@ -15,13 +13,53 @@ branch: "feature/entwicklungsmetriken-im-produkt"
 base: "main"
 worktree: ".claude/worktrees/feature-entwicklungsmetriken"
 created_at: "2026-12-22T20:03:55.964Z"
-updated_at: "2026-12-22T20:23:13.307Z"
-github: null
+updated_at: "2026-12-22T20:25:31.277Z"
+github:
+  number: 329
+  url: "https://github.com/MichaelKayos/Minimap/pull/329"
+  node_id: "PR_kwDOWAAyNc8AAAABZMdEFg"
+  state: "open"
+  draft: true
+  author: "Luis85"
+  assignees:
+    - "Luis85"
+  labels:
+    - "claimed"
+    - "stage:refinement"
+  milestone: null
+  head_sha: "1b51c9cff8e9685909ba43af016431e6a4abea80"
+  head_repository: "MichaelKayos/Minimap"
+  cross_repository: false
+  maintainer_can_modify: false
+  mergeable: "mergeable"
+  merge_state: "unstable"
+  auto_merge: false
+  review_decision: null
+  review_requests: []
+  reviews: []
+  checks:
+    passing: 0
+    failing: 0
+    pending: 2
+    skipped: 9
+    failing_names: []
+  additions: 1288
+  deletions: 4
+  changed_files: 17
+  commits: 2
+  comments: 0
+  closing_issues: []
+  created_at: "2026-12-22T20:25:26Z"
+  updated_at: "2026-12-22T20:25:29Z"
+  closed_at: null
+  merged_at: null
+  merged_by: null
+  synced_at: "2026-12-22T20:25:31.277Z"
 ---
 
 # Entwicklungsmetriken im Produkt zeigen
 
-`pr-feature-entwicklungsmetriken-im-274b883` · noch nicht auf GitHub · Stufe: refinement
+`pr-feature-entwicklungsmetriken-im-274b883` · [#329](https://github.com/MichaelKayos/Minimap/pull/329) · Stufe: refinement
 
 ## Worum es geht
 
@@ -53,5 +91,9 @@ Nutzer sehen die Entwicklungsmetriken ihres Projekts in Minimap, als eigene Kern
 ## Offen
 
 - der Bau (02 bis 07)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+<!-- minimap-pr: pr-feature-entwicklungsmetriken-im-274b883 -->
 
 ## Kommentare
