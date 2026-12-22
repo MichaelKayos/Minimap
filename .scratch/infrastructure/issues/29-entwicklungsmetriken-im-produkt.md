@@ -10,8 +10,10 @@
 
 ## Abnahmekriterien
 
-- [ ] Ort entschieden: Teil des Projekt-Dashboards (PR #60) oder eigene Ansicht.
-- [ ] Quellen entschieden: Umgebungen ohne GitHub, andere Workflow-Namen, andere Labels als `stage:…`.
+- [x] Ort entschieden: Teil des Projekt-Dashboards (PR #60) oder eigene Ansicht.
+- [x] Quellen entschieden: Umgebungen ohne GitHub, andere Workflow-Namen, andere Labels als `stage:…`.
 - [ ] Auswahl der Metriken und ihre Darstellung in einem Clickdummy abgenommen.
 
 ## Comments
+
+- 22.12.2026: Ort (eigene Kern-Erweiterung), Quellen und Umfang hat der Nutzer entschieden, siehe [Spezifikation](../../entwicklungsmetriken/spec.md). Der Clickdummy entsteht in entwicklungsmetriken/01.
