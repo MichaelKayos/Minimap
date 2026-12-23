@@ -7,21 +7,13 @@ claim:
   status: "claimed"
   since: "2026-12-21T10:04:24.740Z"
 collaborators: []
-blocked_by:
-  - ref: "#280"
-    kind: "pr"
-    reason: "braucht die Agenten-API (agenten-zugriff/14)"
-    since: "2026-12-21T10:05:06.848Z"
-  - ref: "#276"
-    kind: "pr"
-    reason: "braucht den Workflow-Skill und das Ticket workflows/33"
-    since: "2026-12-21T10:05:08.140Z"
+blocked_by: []
 arbeitsstand: null
 branch: "feature/workflows-skill-agenten-api"
 base: "main"
 worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-23T09:13:31.567Z"
+updated_at: "2026-12-23T09:14:33.831Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -92,7 +84,3 @@ Noch nichts gebaut (Stufe ideation).
 <!-- minimap-pr: pr-feature-workflows-skill-agenten-a6b0d39 -->
 
 ## Kommentare
-
-## Kommentare auf GitHub
-
-- 2026-12-21 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7908535742))
