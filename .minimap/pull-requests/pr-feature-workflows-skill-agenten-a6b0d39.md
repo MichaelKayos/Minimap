@@ -7,13 +7,21 @@ claim:
   status: "claimed"
   since: "2026-12-21T10:04:24.740Z"
 collaborators: []
-blocked_by: []
+blocked_by:
+  - ref: ".scratch/agenten-zugriff/issues/24-operationen-aus-kern-erweiterungen.md"
+    kind: "ticket"
+    reason: "Katalog nimmt Operationen aus Kern-Erweiterungen auf"
+    since: "2026-12-23T09:17:00.732Z"
+  - ref: ".scratch/agenten-zugriff/issues/26-interaktionen-als-operationen.md"
+    kind: "ticket"
+    reason: "Fortschritt und Rückfragen als Operationen des Katalogs"
+    since: "2026-12-23T09:17:00.826Z"
 arbeitsstand: null
 branch: "feature/workflows-skill-agenten-api"
 base: "main"
 worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-23T09:14:46.430Z"
+updated_at: "2026-12-23T09:17:00.826Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -83,8 +91,3 @@ Noch nichts gebaut (Stufe ideation).
 <!-- minimap-pr: pr-feature-workflows-skill-agenten-a6b0d39 -->
 
 ## Kommentare
-
-## Kommentare auf GitHub
-
-- 2026-12-21 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7908535742))
-- 2026-12-23 · Luis85 · Blocker gelöst: #280 (Agenten-API) und #276 (Workflows als Skills) sind gemergt; `origin/main` ist in den Branch gemergt ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7986844418))

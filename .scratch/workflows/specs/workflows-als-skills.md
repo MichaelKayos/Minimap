@@ -86,7 +86,7 @@ Minimap ist an keinen Anbieter gebunden (Stand `claude/produktwissen-anbieter`, 
 
 ### Später
 
-- **S18 Mit Minimap berichten (Q5):** ein freiwilliger Abschnitt, der Fortschritt über die Agenten-API meldet (ADR 0034), wenn Minimap läuft. Ticket 33, zurückgestellt.
+- **S18 Mit Minimap berichten (Q5):** ein freiwilliger Abschnitt, der Fortschritt über die Agenten-API meldet (ADR 0034), wenn Minimap läuft. Ticket 33, zurückgestellt, bis Fortschritt und Rückfragen Operationen des Katalogs sind (agenten-zugriff/24, agenten-zugriff/26; ADR 0047).
 - **S19 Evals (Q19):** Testanfragen (`evals/`) für den Auslöser und für das Ergebnis erzeugen. Ticket 36, zurückgestellt.
 
 ## Berührungspunkte
@@ -104,7 +104,7 @@ Minimap ist an keinen Anbieter gebunden (Stand `claude/produktwissen-anbieter`, 
 | [30](../issues/30-skill-pruefen-vor-dem-schreiben.md) | Prüfung vor dem Schreiben | 29 |
 | [31](../issues/31-skill-ordner-schreiben-und-zustaende.md) | Ordner schreiben, Marker, Zustände, Entfernen | 29, 30 |
 | [32](../issues/32-als-skill-speichern-in-der-bibliothek.md) | Dialog und Zustandswort in der Bibliothek | 31 |
-| [33](../issues/33-mit-minimap-berichten.md) | Später: Abschnitt „Wenn Minimap läuft“ | 32, agenten-zugriff/14 |
+| [33](../issues/33-mit-minimap-berichten.md) | Später: Abschnitt „Wenn Minimap läuft“ | 32, agenten-zugriff/14, agenten-zugriff/24, agenten-zugriff/26 |
 | [34](../issues/34-vorlage-projekt-aufsetzen.md) | Vorlage „Projekt aufsetzen“ | — |
 | [35](../issues/35-doku-und-zusage-fuer-skills.md) | Doku, `PRODUCT.md` und Nachtrag in ADR 0028 | 31 |
 | [36](../issues/36-evals-fuer-workflow-skills.md) | Später: Evals | 32 |
