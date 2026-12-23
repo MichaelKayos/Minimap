@@ -118,3 +118,5 @@ async function reset(entry: CallEntry): Promise<void> {
   />
   <ProviderCallFixed v-if="fixedRows.length" :rows="fixedRows" :open="readOnly" />
 </template>
+
+<!-- Probe testarchitektur/99, wird nicht gemergt. -->
