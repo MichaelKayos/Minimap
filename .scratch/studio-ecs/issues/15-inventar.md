@@ -4,7 +4,9 @@
 
 **Type:** task
 
-**Plan:** [Entscheidungen D1, D8, D11](../spec.md#bedienung) · [Arbeitsvertrag und PR-Abgleich](../specs/autopilot.md) · [Prüfwege](../../projektkarte/prototype/projektkarte/README.md)
+**Plan:** [Quellnavigation](../specs/quellnavigation.md) · [Entscheidungen D1, D8, D11](../spec.md#bedienung) · [Arbeitsvertrag und PR-Abgleich](../specs/autopilot.md) · [Prüfwege](../../projektkarte/prototype/projektkarte/README.md)
+
+**Anforderungen:** A1, A2, A3
 
 **Blocked by:** 06, 07, 09
 
@@ -24,6 +26,8 @@ Bestandsfund und Laufzeitmeldung getrennt filtern. Nur Quellen des gewählten St
   - Prüfung: review · Studio-Test mit zwei Ständen, gleichnamigen Dateien, abgelaufener Beobachtung und Filterwechsel · studio
 
 ## Comments
+
+23.12.2026 · #331 beginnt nach den Merges von #317 und #280 auf 565b2ce70. Die Anmeldungen von workflow.board und workflow.config sind als getrennte Fundstellen verifiziert. Die Navigationsfunktion bleibt offen.
 
 ![Gemeinsamer Wächter für workflow.config und workflow.board](assets/15-inventar-1.png)
 
