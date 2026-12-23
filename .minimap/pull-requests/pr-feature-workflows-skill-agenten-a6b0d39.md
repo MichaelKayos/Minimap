@@ -21,7 +21,7 @@ branch: "feature/workflows-skill-agenten-api"
 base: "main"
 worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-23T09:17:00.826Z"
+updated_at: "2026-12-23T09:17:22.451Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -34,8 +34,9 @@ github:
   labels:
     - "claimed"
     - "stage:ideation"
+    - "blocked"
   milestone: null
-  head_sha: "decb6b2f1aa0a95a43ba8179dfc6ca90c724751a"
+  head_sha: "5ae549744252519c79a169be0d6485ff6ccbf276"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
@@ -51,18 +52,18 @@ github:
     pending: 0
     skipped: 0
     failing_names: []
-  additions: 86
-  deletions: 0
-  changed_files: 1
-  commits: 5
-  comments: 2
+  additions: 99
+  deletions: 4
+  changed_files: 3
+  commits: 7
+  comments: 3
   closing_issues: []
   created_at: "2026-12-21T10:04:49Z"
-  updated_at: "2026-12-23T09:14:46Z"
+  updated_at: "2026-12-23T09:17:22Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-23T09:14:46.430Z"
+  synced_at: "2026-12-23T09:17:22.451Z"
 ---
 
 # workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft
@@ -91,3 +92,9 @@ Noch nichts gebaut (Stufe ideation).
 <!-- minimap-pr: pr-feature-workflows-skill-agenten-a6b0d39 -->
 
 ## Kommentare
+
+## Kommentare auf GitHub
+
+- 2026-12-21 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7908535742))
+- 2026-12-23 · Luis85 · Blocker gelöst: #280 (Agenten-API) und #276 (Workflows als Skills) sind gemergt; `origin/main` ist in den Branch gemergt ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7986844418))
+- 2026-12-23 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7986922266))
