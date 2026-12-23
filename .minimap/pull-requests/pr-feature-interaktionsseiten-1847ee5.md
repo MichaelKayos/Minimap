@@ -3,25 +3,63 @@ schema_version: 3
 id: "pr-feature-interaktionsseiten-1847ee5"
 title: "Interaktionsseiten: Antworten erreichen die Session auch ohne offenes Warten"
 stage: "ideation"
-assignees:
-  - "Luis85"
-collaborators: []
 claim:
   status: "claimed"
   since: "2026-12-23T17:36:49.396Z"
+collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/interaktionsseiten-antworten-zustellen"
 base: "main"
 worktree: ".claude/worktrees/feature-interaktionsseiten-antworten-zustellen"
 created_at: "2026-12-23T17:36:49.396Z"
-updated_at: "2026-12-23T17:36:49.396Z"
-github: null
+updated_at: "2026-12-23T17:37:28.033Z"
+github:
+  number: 343
+  url: "https://github.com/MichaelKayos/Minimap/pull/343"
+  node_id: "PR_kwDOWAAyNc8AAAABZh_6tA"
+  state: "open"
+  draft: true
+  author: "Luis85"
+  assignees:
+    - "Luis85"
+  labels:
+    - "claimed"
+    - "stage:ideation"
+  milestone: null
+  head_sha: "097c7049676bd7237b5d5811d5bf3564aaa90f67"
+  head_repository: "MichaelKayos/Minimap"
+  cross_repository: false
+  maintainer_can_modify: false
+  mergeable: "mergeable"
+  merge_state: "unstable"
+  auto_merge: false
+  review_decision: null
+  review_requests: []
+  reviews: []
+  checks:
+    passing: 0
+    failing: 0
+    pending: 2
+    skipped: 14
+    failing_names: []
+  additions: 65
+  deletions: 0
+  changed_files: 1
+  commits: 1
+  comments: 0
+  closing_issues: []
+  created_at: "2026-12-23T17:37:23Z"
+  updated_at: "2026-12-23T17:37:26Z"
+  closed_at: null
+  merged_at: null
+  merged_by: null
+  synced_at: "2026-12-23T17:37:28.033Z"
 ---
 
 # Interaktionsseiten: Antworten erreichen die Session auch ohne offenes Warten
 
-`pr-feature-interaktionsseiten-1847ee5` · noch nicht auf GitHub · Stufe: ideation
+`pr-feature-interaktionsseiten-1847ee5` · [#343](https://github.com/MichaelKayos/Minimap/pull/343) · Stufe: ideation
 
 ## Worum es geht
 
@@ -61,5 +99,9 @@ Noch kein Code. Voraussichtlich betroffen:
 - Wie wird die Erlaubnis für einen neuen Lauf erteilt, wie lange gilt sie, und wie wird sie widerrufen?
 - Gilt das nur für native Sessions oder auch für Sessions im Terminal?
 - Kann ein Anbieter eine Antwort in einen laufenden Auftrag geben (`push`)?
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+<!-- minimap-pr: pr-feature-interaktionsseiten-1847ee5 -->
 
 ## Kommentare
