@@ -21,7 +21,7 @@ branch: "feature/workflows-skill-agenten-api"
 base: "main"
 worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-23T09:17:22.451Z"
+updated_at: "2026-12-23T09:43:05.810Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -36,7 +36,7 @@ github:
     - "stage:ideation"
     - "blocked"
   milestone: null
-  head_sha: "5ae549744252519c79a169be0d6485ff6ccbf276"
+  head_sha: "c1a0cd5a834134629035c21ca16056c4b9873289"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
@@ -52,18 +52,18 @@ github:
     pending: 0
     skipped: 0
     failing_names: []
-  additions: 99
-  deletions: 4
-  changed_files: 3
-  commits: 7
+  additions: 156
+  deletions: 7
+  changed_files: 4
+  commits: 9
   comments: 3
   closing_issues: []
   created_at: "2026-12-21T10:04:49Z"
-  updated_at: "2026-12-23T09:17:22Z"
+  updated_at: "2026-12-23T09:43:05Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-23T09:17:22.451Z"
+  synced_at: "2026-12-23T09:43:05.810Z"
 ---
 
 # workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft
@@ -72,20 +72,25 @@ github:
 
 ## Was und warum
 
-Ein Workflow-Skill bekommt einen freiwilligen Abschnitt „Wenn Minimap läuft“: Er meldet Fortschritt und Rückfragen über die Agenten-API. Ohne Minimap bleibt der Skill unverändert ausführbar.
+Ein Workflow-Skill bekommt einen freiwilligen Abschnitt „Wenn Minimap läuft“: Er meldet Fortschritt auf einer Seite je Lauf und stellt Rückfragen als Interaktionsseiten, wenn der Agent die Werkzeuge des Servers `minimap` hat. Ohne Minimap bleibt der Skill unverändert ausführbar.
 
 ## Tickets
 
-- workflows/33 „Später: Abschnitt ‚Wenn Minimap läuft‘“ (Plan `workflows-als-skills`, S6, S18, ADR 0034). Das Ticket liegt bis zum Merge von #276 auf dessen Branch.
+- agent-driven-interactions/69 „Vorlage ‚Fortschritt eines Laufs‘“ (S26, S33), zuerst.
+- workflows/33 „Später: Abschnitt ‚Wenn Minimap läuft‘“ (Plan `workflows-als-skills`, S6, S18, S24 bis S33, ADR 0034, ADR 0047), gegrillt am 23.12.2026.
 
 ## Blocker
 
-- #280 (Agenten-Zugriff, Ticket agenten-zugriff/14): die Agenten-API, über die der Skill berichtet.
-- #276 (Workflows als Skills): der Workflow-Skill selbst.
+- agenten-zugriff/24 (Operationen aus Kern-Erweiterungen) und agenten-zugriff/26 (Interaktionen als Operationen): Erst sie bringen Fortschritt und Rückfragen in den Katalog der Agenten-API; heute nennt er nur `view.show`, `view.capture` und `view.windows`.
+- Gelöst: #280 (Agenten-API) und #276 (Workflows als Skills) sind gemergt.
+
+## Erster Schritt
+
+Nach dem Merge von agenten-zugriff/24 und /26: Ticket agent-driven-interactions/69 bauen, dann workflows/33.
 
 ## Prüfung
 
-Noch nichts gebaut (Stufe ideation).
+Noch nichts gebaut (Stufe ideation); Entscheidungen und Kriterien liegen in Plan und Tickets.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
